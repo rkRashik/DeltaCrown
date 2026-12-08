@@ -2225,3 +2225,36 @@ class TournamentHostingFeePaymentAdmin(ModelAdmin):
             self.message_user(request, f"{count} failed payment(s) marked as reviewed.", messages.SUCCESS)
         else:
             self.message_user(request, "No FAILED records found in selection.", messages.WARNING)
+
+
+# ---------------------------------------------------------------------------
+# Quick Join links (CL-02). Staff create/revoke links here until the Quick Ops page ships.
+# ---------------------------------------------------------------------------
+from apps.tournaments.models.join_link import TournamentJoinLink  # noqa: E402
+
+
+@admin.register(TournamentJoinLink)
+class TournamentJoinLinkAdmin(ModelAdmin):
+    list_display = ['tournament', 'label', 'share_url', 'join_count', 'created_at', 'expires_at', 'revoked_at']
+    list_filter = ['revoked_at', 'created_at']
+    search_fields = ['tournament__name', 'label', 'token']
+    readonly_fields = ['token', 'share_url', 'join_count', 'created_by', 'created_at']
+    autocomplete_fields = ['tournament']
+    list_select_related = ['tournament']
+    actions = ['revoke_links']
+
+    @display(description='Share link')
+    def share_url(self, obj):
+        if not obj.pk:
+            return '—'
+        return format_html('<code>{}</code>', reverse('quick_join', kwargs={'token': obj.token}))
+
+    def save_model(self, request, obj, form, change):
+        if not change and not obj.created_by_id:
+            obj.created_by = request.user
+        super().save_model(request, obj, form, change)
+
+    @admin.action(description='Revoke selected links')
+    def revoke_links(self, request, queryset):
+        updated = queryset.filter(revoked_at__isnull=True).update(revoked_at=timezone.now())
+        messages.success(request, f'{updated} link(s) revoked.')

@@ -13,6 +13,7 @@ from .lifecycle_cron import lifecycle_cron
 from django.views.generic import TemplateView
 from apps.search import views as search_views
 from apps.siteui import views as site_views
+from apps.tournaments.views.quick_join import QuickJoinView
 from apps.support import views as support_views
 from apps.common import seo_views
 from django.views.generic import RedirectView
@@ -44,6 +45,9 @@ urlpatterns = [
     path("", include("apps.siteui.urls")),
     path("healthz/", healthz, name="healthz"),
     path("readiness/", readiness, name="readiness"),  # Module 2.4: Security Hardening
+
+    # Community launch Quick Join (CL-02): organizer-shared, revocable tournament entry link
+    path("j/<str:token>/", QuickJoinView.as_view(), name="quick_join"),
     
     # Free-tier lifecycle cron (replaces Celery Beat for critical tasks)
     path("api/lifecycle/cron/", lifecycle_cron, name="lifecycle_cron"),

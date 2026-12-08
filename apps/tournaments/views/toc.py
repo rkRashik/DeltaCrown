@@ -263,3 +263,47 @@ class TOCFormConfigurationView(TOCView):
     """Dedicated modern page for organizer form configuration management."""
 
     template_name = 'tournaments/toc/form_configuration.html'
+
+
+class TOCRegistrationMethodView(TOCView):
+    """Organizer picks how players join: full form, Quick Join link, or a Google Form (CL-02)."""
+
+    template_name = 'tournaments/toc/registration_method.html'
+
+    def _load(self, request):
+        tournament = self.get_tournament()
+        if not self.check_permission(tournament, request.user):
+            raise Http404('Not authorized')
+        return tournament
+
+    def _page(self, request, tournament, **extra):
+        from django.shortcuts import render
+        from apps.tournaments.services import registration_method as rm
+        from apps.tournaments.services.quick_join_service import quick_mode
+        method = rm.get_method(tournament)
+        link = rm.active_link(tournament)
+        ctx = {
+            'tournament': tournament,
+            'method': method,
+            'link': link,
+            'link_url': request.build_absolute_uri(reverse('quick_join', kwargs={'token': link.token})) if link else '',
+            'needs_full_form': quick_mode(tournament) == 'full_form',
+            'saved': request.GET.get('saved') == '1',
+        }
+        ctx.update(extra)
+        return render(request, self.template_name, ctx)
+
+    def get(self, request, *args, **kwargs):
+        return self._page(request, self._load(request))
+
+    def post(self, request, *args, **kwargs):
+        from django.shortcuts import redirect
+        from apps.tournaments.services import registration_method as rm
+        tournament = self._load(request)
+        mode = request.POST.get('mode', '')
+        url = request.POST.get('google_form_url', '')
+        try:
+            rm.set_method(tournament, mode, request.user, google_form_url=url, new_link=request.POST.get('new_link') == '1')
+        except ValueError as exc:
+            return self._page(request, tournament, error=str(exc), posted_mode=mode, posted_url=url)
+        return redirect(reverse('toc:registration_method', kwargs={'slug': tournament.slug}) + '?saved=1')
