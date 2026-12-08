@@ -224,6 +224,29 @@ class TestFullLifecycleE2E:
         result4 = TournamentLifecycleService.auto_advance(tournament)
         assert result4 is None
 
+    def test_auto_advance_finalizes_live_after_tournament_end(self, tournament, organizer, monkeypatch):
+        """Date-driven LIVE→COMPLETED must reach finalize (has_winner was unbound on this path)."""
+        from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
+
+        for status in [Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN,
+                       Tournament.REGISTRATION_CLOSED, Tournament.LIVE]:
+            TournamentLifecycleService.transition(
+                tournament.id, status, actor=organizer, force=True,
+            )
+        tournament.refresh_from_db()
+        tournament.tournament_end = timezone.now() - timedelta(hours=1)
+        tournament.save(update_fields=['tournament_end'])
+
+        calls = []
+
+        def fake_finalize(tournament_id, *, actor=None, force=False):
+            calls.append(force)
+            return True, None
+
+        monkeypatch.setattr(TournamentLifecycleService, 'maybe_finalize_tournament', fake_finalize)
+        assert TournamentLifecycleService.auto_advance(tournament) == Tournament.COMPLETED
+        assert calls == [False]
+
     def test_completion_pipeline_rejects_non_completed(self, tournament, organizer):
         """Pipeline should not run on a LIVE tournament."""
         from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
