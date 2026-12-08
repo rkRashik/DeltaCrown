@@ -1,6 +1,6 @@
 # Community launch program
 
-Started 2026-12-08 on branch `feature/community-launch` from master `691f9ebd`. Task state lives in [BACKLOG](BACKLOG.md#community-launch-cl) (CL-xx); decisions in [DECISIONS](DECISIONS.md) (ADR-010 to ADR-013); continuation brief in [HANDOFF](HANDOFF.md). This file is the plan, requirements and checklists. Keep it current at every checkpoint.
+Started 2026-12-08 on branch `feature/community-launch` from master `691f9ebd`. Task state lives in [BACKLOG](BACKLOG.md#community-launch-cl) (CL-xx); decisions in [DECISIONS](DECISIONS.md) (ADR-010 to ADR-014); continuation brief in [HANDOFF](HANDOFF.md). This file is the plan, requirements and checklists. Keep it current at every checkpoint.
 
 ## Goal
 
@@ -12,6 +12,13 @@ Run OwnLobby's first real community competitions, starting with eFootball Mobile
 * Least-friction sign-in: a 6-digit email code for new and returning players. Google is a secondary button outside in-app browsers. Facebook Login is deferred (new Meta app, privacy/deletion endpoints, unverified-email linking risk); it is the first candidate after the pilot.
 * The private demo runs on an isolated local database with a recorded walkthrough; no new provider resources.
 * Quick Join collects an optional Messenger/Facebook name, visible to organizers only.
+
+Owner decisions (2026-12-09):
+
+* Quick Join works for every game, not only eFootball. The organizer turns it on per tournament.
+* No Bangla text. The page is English, visual first (game art, icons, a step track), so players who don't read much still follow it.
+* Registration method per tournament: Quick Join link, the OwnLobby form, or the organizer's Google Form.
+* Admins get one easy page to add a player (new or existing) to a team and/or a tournament.
 * Still open for the owner: competition name, dates, prize, card restrictions, rules text, public announcement timing.
 
 ## Game facts the rules may rely on
@@ -21,7 +28,11 @@ Run OwnLobby's first real community competitions, starting with eFootball Mobile
 
 ## Requirements
 
-**Quick Join (CL-02).** An organizer creates a revocable, optionally expiring link per tournament. Opening it (including Messenger's link preview) writes nothing. Bangla first with an English toggle; mobile first. Sign in or sign up with an email code; existing accounts are never linked on an unverified email. Fields: eFootball in-game name, eFootball user ID, optional Messenger name. The Game Passport is created or updated automatically. Registration reuses `RegistrationService.register_participant` (capacity lock, waitlist, duplicate checks); a repeat submit returns the existing registration. The success screen shows pending, confirmed or waitlisted (with position) and links to the participant hub. In-app browsers get an "open in browser" helper for Google; the email-code path works inside them.
+**Quick Join (CL-02).** The organizer picks "Quick Join link" under TOC → How players join; that keeps one revocable link per tournament, and the tournament's Register button follows it. Opening the link (including Messenger's link preview) writes nothing. English, visual first, mobile first. Sign in or sign up with an email code; existing accounts are never linked on an unverified email. Fields: the game's own required identity fields (dropdowns for region, server or platform; the tournament's platform is filled in when the game offers it), its in-game name, an optional Messenger name. Team, paid or extra-question tournaments get the quick sign-in, then the full form. The Game Passport is created or updated automatically. Registration reuses `RegistrationService.register_participant` (capacity lock, waitlist, duplicate checks); a repeat submit returns the existing registration. The success screen shows pending, confirmed or waitlisted (with position) and links to the participant hub. In-app browsers get an "open in browser" helper for Google; the email-code path works inside them.
+
+**Registration method (CL-02).** `Tournament.config['registration_method']`: `form` (default), `quick`, or `google_form` (https Google Forms hosts only, never any other redirect). Leaving Quick Join revokes its links. Google Form entries reach OwnLobby through Admin → Add player.
+
+**Admin Add player (CL-02).** `/admin/players/add/`: find or create the account (no password, unverified until the email owner signs in by code; a missing email gets a non-delivering placeholder), add to a team roster, register in a tournament (solo player, or the picked team with its roster snapshot), optionally confirm. One transaction; any failure saves nothing.
 
 **External operations (CL-03).** A per-tournament operations block in `Tournament.config['operations']`: lobby on/off, check-in required, players submit results, organizer-only results, external pairings, evidence required. Defaults reproduce today's managed behaviour, so existing tournaments are unchanged. With the lobby off, players see opponent, round, room code (participants and staff only) and "result recorded by organizer", never lobby steps.
 
@@ -31,16 +42,16 @@ Run OwnLobby's first real community competitions, starting with eFootball Mobile
 
 **Duo (CL-04).** Pair registration on `Registration` (captain plus confirmed partner), not temporary teams. Self-selected partners via an invite link; organizer pairing for players who join alone. History is recorded for both players.
 
-**Organizer Quick Ops (CL-05).** One mobile page inside the TOC permissions: registrations and waitlist, join links, draw, pools and pairing import, room codes and schedule windows, results with evidence, corrections, champion, and copy-ready Bangla and English Messenger messages.
+**Organizer Quick Ops (CL-05).** One mobile page inside the TOC permissions: registrations and waitlist, join links, draw, pools and pairing import, room codes and schedule windows, results with evidence, corrections, champion, and copy-ready Messenger messages.
 
-**Design (CL-05).** Use the OwnLobby tokens (`static/ownlobby/brand-tokens.json`), no platform redesign. Review rendered screenshots at 320, 360, 390, 430, 768 and 1280 px. 44 px touch targets, visible focus, AA contrast, Noto Sans Bengali on Bangla pages.
+**Design (CL-05).** Use the OwnLobby tokens (`static/ownlobby/brand-tokens.json`), no platform redesign. Review rendered screenshots at 320, 360, 390, 430, 768 and 1280 px. 44 px touch targets, visible focus, AA contrast.
 
 ## Sprints
 
 | Sprint | Tasks | State |
 |---|---|---|
 | 1 Foundation and security | CL-01 | In review |
-| 2 Quick Join (Solo) | CL-02 | Next |
+| 2 Quick Join, registration method, Add player | CL-02 | In progress |
 | 3 External competition engine | CL-03 | Planned |
 | 3b Duo | CL-04 | Planned, release after device check |
 | 4 Quick Ops and premium UI | CL-05 | Planned |
@@ -58,13 +69,16 @@ Automated (local `deltacrown_test` / `ownlobby_test` only, never production):
 - [x] Withdrawal saves and promotes the waitlist head in order
 - [x] Registration is one transaction; a concurrent duplicate submit is not a server error
 - [x] Team minimum roster follows the game config
-- [ ] Quick Join: new signup, existing login, unverified-account refusal, preview GET writes nothing
-- [ ] Quick Join: revoked and expired links, duplicate submit, concurrent last seat, waitlist position, private fields
+- [x] Quick Join: new signup, existing login, unverified-account password removal, preview GET writes nothing
+- [x] Quick Join: revoked and expired links, duplicate submit, concurrent last seat, waitlist position, private fields
+- [x] Quick Join for any game: game-specific fields and dropdowns, platform from the tournament
+- [x] Registration method: Quick link redirect (no login wall), Google Form allowlist, links revoked on switch, no loop for team tournaments
+- [x] Add player: new/existing account, username conflict, rollback on failure, team roster plus team registration, admin-only page
 - [ ] 8/16/32 pools, reproducible frozen draw, pairing import guards
 - [ ] Penalties, walkovers, advancement, correction blocking, completion, history and stats
 - [ ] Lobby off and managed-mode regression; evidence access for participant, staff, outsider, other tournament
 - [ ] Duo partner invite, organizer pairing, roster integrity, both players' history
-- [ ] Playwright screenshots at all widths; accessibility pass
+- [ ] Playwright screenshots at all widths; accessibility pass (Quick Join: done at 320-1280, no overflow; rest pending)
 - [ ] Full CI-equivalent batch green on the sprint PR
 
 Owner, on real devices (not claimed by automation):

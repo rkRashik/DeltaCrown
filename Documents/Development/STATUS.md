@@ -12,12 +12,14 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 
 * Program started on `feature/community-launch` from master `691f9ebd` (matches the 2026-12-08 audit; production reported on the same revision). Plan and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.md); tasks CL-01 to CL-06 in [BACKLOG](BACKLOG.md#community-launch-cl).
 * CL-01 (Sprint 1) code complete on the branch, not merged or deployed. The OTP brand-string baseline failure is fixed there.
+* CL-02 (2026-12-09) built on the branch, not merged or deployed: Quick Join for every game (English, visual first), TOC "How players join" (Quick link, OwnLobby form, Google Form), Admin → Add player. Two additive migrations (join links, email-code login purpose).
 * Local verification runs only on the disposable test database (`ops/docker-compose.test.yml`, port 5433).
 
 ## Open
 
 * PR #77, wallet PIN (6-digit policy, verified changes, shared lockout): reviewed, mergeable, no migrations, **not live**. Residual wallet risk until it ships: withdrawal requests are reachable and processed by staff in the Django admin, so verify each request. The lockout in `withdraw_request` and `pin_verify` is not atomic even after #77 (follow-up needed). See [security.md](../../docs/operations/security.md#wallet-and-coins).
 * Draft PR #47 (inactive QA I/O deadline contracts): not live, leave untouched.
+* Found 2026-12-09, not fixed yet: creating a duplicate Game Passport returns 500 (`game_passports_api.py` passes `message=` to `duplicate_error_response`), and `apps/user_profile/tests/test_phase7b_game_passports_ui_api.py` (6 tests) still posts the retired payload shape.
 * Not verified at launch: a pre-deploy Supabase backup (confirm one exists), live Google OAuth callback and email delivery, Redis and memory behaviour under real traffic, real-device and non-Chromium QA.
 * OL-13 formal launch acceptance and the OL-01 provider-side verification need owner evidence (see BACKLOG).
 

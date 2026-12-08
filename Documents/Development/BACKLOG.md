@@ -221,7 +221,7 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 | ID | Task | Priority | Status | Next action |
 |---|---|---|---|---|
 | CL-01 | Foundation and security fixes | P0 | REVIEW | Owner review of the Sprint 1 PR |
-| CL-02 | Quick Join (Solo) with email-code sign-in | P0 | TODO | Join-link model, read-only preview, email-code auth, join form |
+| CL-02 | Quick Join for every game, registration method, Admin Add player | P0 | IN PROGRESS | Join-link model, read-only preview, email-code auth, game-specific join form; TOC "How players join" (Quick link / form / Google Form); `/admin/players/add/` |
 | CL-03 | External operations, pools, results, evidence, stats | P0 | TODO | After CL-02; includes the leaderboard event-handler repair |
 | CL-04 | Duo pair registration | P1 | TODO | After CL-03; release gated on device check of Co-op Friend Match |
 | CL-05 | Organizer Quick Ops and pilot UI polish | P0 | TODO | Mobile Quick Ops page, Messenger copy, rendered review |
