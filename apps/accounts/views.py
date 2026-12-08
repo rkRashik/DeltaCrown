@@ -625,6 +625,16 @@ def _resolve_google_user(*, request, sub, email, email_verified, name):
                 )
                 messages.error(request, "This account is currently disabled. Contact support.")
                 return (None, None, False)
+            if not existing.is_verified:
+                # Whoever set this unverified account's password may not own the email: never auto-link.
+                logger.warning(
+                    "Refused Google link by email: user_id=%s has an unverified email", existing.id
+                )
+                messages.error(
+                    request,
+                    "An unverified account already uses this email. Sign in with your password and verify your email, or reset your password.",
+                )
+                return (None, None, False)
             try:
                 identity = GoogleIdentity.objects.create(
                     user=existing, google_sub=sub, email=email
@@ -667,6 +677,10 @@ def _resolve_google_user(*, request, sub, email, email_verified, name):
         try:
             existing = User.objects.get(email__iexact=email)
         except (User.DoesNotExist, User.MultipleObjectsReturned):
+            messages.error(request, "Google sign-in failed. Please try again.")
+            return (None, None, False)
+        # Same linking rules as step 2: only a verified Google email onto a verified, usable account.
+        if not (email_verified and existing.is_verified) or _account_link_blocked(existing):
             messages.error(request, "Google sign-in failed. Please try again.")
             return (None, None, False)
         return (existing, GoogleIdentity.objects.create(user=existing, google_sub=sub, email=email), False)
