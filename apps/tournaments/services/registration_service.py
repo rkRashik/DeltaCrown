@@ -2228,8 +2228,7 @@ class RegistrationService:
         Returns:
             int: Number of participants promoted from waitlist
         """
-        promoted = RegistrationService.promote_from_waitlist(tournament_id=tournament_id)
-        return len(promoted)
+        return 1 if RegistrationService.auto_promote_waitlist(tournament_id) else 0
     
     @staticmethod
     @transaction.atomic
@@ -2479,7 +2478,7 @@ class RegistrationService:
         if not hasattr(registration, 'cancelled_at'):
             registration.registration_data['cancelled_at'] = timezone.now().isoformat()
             registration.registration_data['cancellation_reason'] = reason or "User withdrawal"
-            registration.registration_data['refund_info'] = refund_info
+            registration.registration_data['refund_info'] = {**refund_info, 'refund_amount': str(refund_info['refund_amount'])}
         
         registration.save()
         
@@ -2528,38 +2527,9 @@ class RegistrationService:
     
     @staticmethod
     def _promote_from_waitlist(tournament: Tournament):
-        """Promote next waitlisted registration if space available"""
-        # Count active registrations
-        active_count = Registration.objects.filter(
-            tournament=tournament,
-            status__in=[Registration.PENDING, Registration.PAYMENT_SUBMITTED, Registration.CONFIRMED],
-            is_deleted=False
-        ).count()
-        
-        # Check if space available
-        if active_count < tournament.max_participants:
-            # Get next waitlisted registration
-            next_waitlist = Registration.objects.filter(
-                tournament=tournament,
-                status=Registration.WAITLISTED,
-                is_deleted=False
-            ).order_by('registered_at').first()
-            
-            if next_waitlist:
-                next_waitlist.status = Registration.PENDING
-                if not hasattr(next_waitlist, 'promoted_from_waitlist_at'):
-                    next_waitlist.registration_data['promoted_from_waitlist_at'] = timezone.now().isoformat()
-                next_waitlist.save()
+        """Promote the next waitlisted registration if a seat is free (locked, FIFO, renumbers)."""
+        RegistrationService.auto_promote_waitlist(tournament.id)
 
-                # Notify participant about promotion
-                try:
-                    from apps.tournaments.services.notification_service import TournamentNotificationService
-                    deadline_hours = tournament.payment_deadline_hours or 48
-                    payment_deadline = timezone.now() + timezone.timedelta(hours=deadline_hours)
-                    TournamentNotificationService.notify_waitlist_promotion(next_waitlist, payment_deadline)
-                except Exception as _e:
-                    logger.warning("Failed to send waitlist promotion notification: %s", _e)
-    
     @staticmethod
     @transaction.atomic
     def disqualify_registration(registration: Registration, reason: str, disqualified_by, auto_refund: bool = False) -> dict:
