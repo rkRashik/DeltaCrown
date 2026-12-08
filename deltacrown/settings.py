@@ -1882,6 +1882,11 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:tournaments_registration_changelist"),
                     },
                     {
+                        "title": "Add Player",
+                        "icon": "person_add",
+                        "link": reverse_lazy("admin_add_player"),
+                    },
+                    {
                         "title": "Matches",
                         "icon": "swords",
                         "link": reverse_lazy("admin:tournaments_match_changelist"),

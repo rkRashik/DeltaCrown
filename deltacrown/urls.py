@@ -14,6 +14,7 @@ from django.views.generic import TemplateView
 from apps.search import views as search_views
 from apps.siteui import views as site_views
 from apps.tournaments.views.quick_join import QuickJoinView
+from apps.tournaments.views.admin_add_player import add_player_view
 from apps.support import views as support_views
 from apps.common import seo_views
 from django.views.generic import RedirectView
@@ -66,6 +67,7 @@ urlpatterns = [
     path("admin/competition/status/",
          staff_member_required(competition_admin_status),
          name="competition_status"),
+    path("admin/players/add/", admin.site.admin_view(add_player_view), name="admin_add_player"),
     path("admin/competition/operations/",
          admin.site.admin_view(competitive_operations_console),
          name="competitive_operations_admin"),

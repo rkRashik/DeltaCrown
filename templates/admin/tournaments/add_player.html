@@ -1,0 +1,109 @@
+{% extends "admin/base_site.html" %}
+
+{% block title %}Add player | {{ site_title|default:"Admin" }}{% endblock %}
+
+{% block extrahead %}
+{{ block.super }}
+<style nonce="{{ request.csp_nonce }}">
+  .ap { max-width: 46rem; margin: 0 auto; padding: 1rem 0 3rem; font-size: .9375rem; }
+  .ap h1 { margin: 0 0 .25rem; font-size: 1.5rem; font-weight: 700; }
+  .ap-sub { margin: 0 0 1.5rem; opacity: .7; }
+  .ap-card { margin-bottom: 1rem; padding: 1.25rem; border: 1px solid rgb(128 128 128 / .28); border-radius: 14px; }
+  .ap-card__head { display: flex; align-items: center; gap: .75rem; margin-bottom: 1rem; }
+  .ap-num { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; border: 1.5px solid currentColor; font-weight: 700; flex-shrink: 0; }
+  .ap-card__title { margin: 0; font-size: 1.0625rem; font-weight: 700; }
+  .ap-card__hint { margin: .125rem 0 0; font-size: .8125rem; opacity: .65; }
+  .ap-grid { display: grid; gap: .875rem; grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+  .ap label { display: grid; gap: .375rem; font-weight: 600; font-size: .875rem; }
+  .ap label small { font-weight: 400; opacity: .65; }
+  .ap input[type=text], .ap input[type=email], .ap select {
+    width: 100%; box-sizing: border-box; min-height: 2.75rem; padding: .5rem .75rem; font: inherit; font-weight: 400;
+    border: 1px solid rgb(128 128 128 / .4); border-radius: 10px; background: transparent; color: inherit;
+  }
+  .ap select option { color: #111; }
+  .ap-check { display: flex !important; grid-template-columns: none; align-items: center; gap: .5rem !important; font-weight: 500 !important; }
+  .ap-check input { width: 1.125rem; height: 1.125rem; }
+  .ap-btn { min-height: 2.875rem; padding: 0 1.5rem; border: 0; border-radius: 10px; background: #E2B761; color: #0B0C0C; font: inherit; font-weight: 700; cursor: pointer; }
+  .ap-btn:hover { background: #edc57a; }
+  .ap-alert { display: flex; gap: .75rem; align-items: flex-start; margin-bottom: 1rem; padding: 1rem 1.125rem; border-radius: 12px; }
+  .ap-alert--ok { border: 1px solid rgb(34 160 90 / .45); background: rgb(34 160 90 / .1); }
+  .ap-alert--err { border: 1px solid rgb(220 60 50 / .45); background: rgb(220 60 50 / .1); }
+  .ap-alert ul { margin: .375rem 0 0; padding-left: 1.125rem; }
+  .ap-alert a { font-weight: 600; }
+  .ap svg { width: 1.25rem; height: 1.25rem; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; flex-shrink: 0; }
+</style>
+{% endblock %}
+
+{% block content_title %}{% endblock %}
+
+{% block content %}
+<div class="ap">
+  <h1>Add player</h1>
+  <p class="ap-sub">New or existing player → team → tournament, in one go. Leave a step empty to skip it.</p>
+
+  {% if done_user %}
+  <div class="ap-alert ap-alert--ok" role="status">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+    <div>
+      <strong>{{ done_user.username }}</strong> — {% if request.GET.new == '1' %}new account created{% else %}existing account{% endif %}
+      <ul>
+        {% if request.GET.team %}<li>Team: {% if request.GET.joined == '1' %}added{% else %}already on the team{% endif %}</li>{% endif %}
+        {% if request.GET.tournament %}<li>Tournament: {% if request.GET.reg == 'exists' %}already registered{% else %}{{ request.GET.reg }}{% endif %}</li>{% endif %}
+      </ul>
+      <a href="{% url 'admin:accounts_user_change' done_user.pk %}">Open account</a>
+      {% if '@noemail.ownlobby.invalid' in done_user.email %} · No email yet: add one on the account so they can sign in.{% endif %}
+    </div>
+  </div>
+  {% endif %}
+  {% if error %}
+  <div class="ap-alert ap-alert--err" role="alert">
+    <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 8v4"/><path d="M12 16h.01"/></svg>
+    <div>{{ error }}<br><small>Nothing was saved.</small></div>
+  </div>
+  {% endif %}
+
+  <form method="post" novalidate>
+    {% csrf_token %}
+    <section class="ap-card">
+      <div class="ap-card__head"><span class="ap-num">1</span><div><h2 class="ap-card__title">Player</h2><p class="ap-card__hint">Matches an existing account by email, then username. Otherwise creates one (no password: they sign in with an email code).</p></div></div>
+      <div class="ap-grid">
+        <label>Username <input type="text" name="username" value="{% if not done_user %}{{ form.username }}{% endif %}" autocomplete="off"></label>
+        <label><span>Email <small>optional</small></span><input type="email" name="email" value="{% if not done_user %}{{ form.email }}{% endif %}" autocomplete="off"></label>
+      </div>
+    </section>
+
+    <section class="ap-card">
+      <div class="ap-card__head"><span class="ap-num">2</span><div><h2 class="ap-card__title">Team <small>optional</small></h2><p class="ap-card__hint">Adds them to the active roster.</p></div></div>
+      <div class="ap-grid">
+        <label>Team
+          <select name="team"><option value="">— No team —</option>
+            {% for team in teams %}<option value="{{ team.pk }}"{% if form.team == team.pk|stringformat:"s" %} selected{% endif %}>{{ team.name }}</option>{% endfor %}
+          </select>
+        </label>
+        <label>Slot
+          <select name="slot">
+            <option value="STARTER"{% if form.slot != 'SUBSTITUTE' %} selected{% endif %}>Starter</option>
+            <option value="SUBSTITUTE"{% if form.slot == 'SUBSTITUTE' %} selected{% endif %}>Substitute</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section class="ap-card">
+      <div class="ap-card__head"><span class="ap-num">3</span><div><h2 class="ap-card__title">Tournament <small>optional</small></h2><p class="ap-card__hint">Solo: registers the player. Team tournament: registers the team picked above.</p></div></div>
+      <div class="ap-grid">
+        <label>Tournament
+          <select name="tournament"><option value="">— No tournament —</option>
+            {% for t in tournaments %}<option value="{{ t.pk }}"{% if form.tournament == t.pk|stringformat:"s" %} selected{% endif %}>{{ t.name }} · {{ t.game.display_name }} · {{ t.get_participation_type_display }} · {{ t.get_status_display }}</option>{% endfor %}
+          </select>
+        </label>
+        <label><span>Game ID <small>solo · optional</small></span><input type="text" name="game_id" autocomplete="off"></label>
+        <label><span>In-game name <small>solo · optional</small></span><input type="text" name="ign" autocomplete="off"></label>
+        <label class="ap-check"><input type="checkbox" name="confirm" checked> Confirm the spot now</label>
+      </div>
+    </section>
+
+    <button class="ap-btn" type="submit">Add player</button>
+  </form>
+</div>
+{% endblock %}
