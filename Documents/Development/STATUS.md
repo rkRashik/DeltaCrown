@@ -8,6 +8,12 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 * Rollback target: `044b9cfb836281868dd37d95c4e944babfcf1e4b` (PR #74, deploy `dep-dbop5b9srm7s73cma4c0`). No migrations, dependency or settings differences between the two. Procedure: [deployment.md](../../docs/operations/deployment.md#rollback).
 * Live content: PRs #72-#76 and #78-#82 (#77 is the only one in that range not merged; branding/SEO, eFootball pilot readiness, release QA, Batch 0A route fixes, public UI/UX Sprint 1 Batches A-E including the login open-redirect and password-change 500 fixes).
 
+## Community launch (2026-12-08)
+
+* Program started on `feature/community-launch` from master `691f9ebd` (matches the 2026-12-08 audit; production reported on the same revision). Plan and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.md); tasks CL-01 to CL-06 in [BACKLOG](BACKLOG.md#community-launch-cl).
+* CL-01 (Sprint 1) code complete on the branch, not merged or deployed. The OTP brand-string baseline failure is fixed there.
+* Local verification runs only on the disposable test database (`ops/docker-compose.test.yml`, port 5433).
+
 ## Open
 
 * PR #77, wallet PIN (6-digit policy, verified changes, shared lockout): reviewed, mergeable, no migrations, **not live**. Residual wallet risk until it ships: withdrawal requests are reachable and processed by staff in the Django admin, so verify each request. The lockout in `withdraw_request` and `pin_verify` is not atomic even after #77 (follow-up needed). See [security.md](../../docs/operations/security.md#wallet-and-coins).

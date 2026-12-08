@@ -8,6 +8,7 @@ Current status, open tasks and decisions. Technical documentation (architecture,
 | [BACKLOG](BACKLOG.md) | Canonical task IDs (OL-xx), status, acceptance criteria, next action |
 | [DECISIONS](DECISIONS.md) | Accepted vs proposed architecture/operations decisions |
 | [HANDOFF](HANDOFF.md) | Short continuation brief for the next session |
+| [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.md) | Community launch plan, requirements, testing and release checklists (CL-xx) |
 
 ## Working rules
 

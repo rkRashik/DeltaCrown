@@ -1,8 +1,9 @@
 # Continuation brief
 
-Updated 2026-11-10. Read [STATUS](STATUS.md) first.
+Updated 2026-12-08. Read [STATUS](STATUS.md) and [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.md) first.
 
-* Production is live on master `7afd6f68`; rollback target `044b9cfb`. Deploys are manual and owner-approved.
-* Next safe work: owner decision on PR #77 (merge, then re-run the focused tests on the combined tree), an atomic PIN lockout follow-up, confirming a Supabase backup and the Render environment checklist ([deployment.md](../../docs/operations/deployment.md#environment-variables)), then the remaining OL-01/OL-13 acceptance items in [BACKLOG](BACKLOG.md).
-* Do not touch PR #77 or Draft #47 without instruction. Do not run production tests, migrations, deploys, secret rotation or media changes without explicit authorization.
-* Verification before any PR: targeted tests for the touched area, `python scripts/verify_ownlobby.py --collect-static` for template/URL changes, documentation and hygiene checks for docs.
+* Active program: community launch on branch `feature/community-launch` (from master `691f9ebd`). Current task: CL-01 in review; next CL-02 Quick Join. Task state: [BACKLOG](BACKLOG.md#community-launch-cl).
+* Production is live on master (rollback target in STATUS). Deploys, production migrations, merges and public links are owner-approved only.
+* Do not touch PR #77 or Draft #47 without instruction.
+* Tests: start `docker compose -f ops/docker-compose.test.yml up -d`, then `python -m pytest <paths>`; the CI batch runs with `--ds=deltacrown.settings_media_qa` and `DATABASE_URL_TEST` pointing at a local `ownlobby_test`. Never run `manage.py` with default settings locally: the local `.env` points at a hosted database.
+* Before any PR: targeted tests, `python scripts/verify_ownlobby.py --collect-static` for template/URL changes, `python scripts/check_documentation.py --all`, `python scripts/ops/check_repo_hygiene.py`, `git diff --check`.
