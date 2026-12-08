@@ -26,7 +26,7 @@ from django.conf import settings
 from django.urls import reverse
 from django.utils.crypto import salted_hmac
 from django.utils import timezone
-from django.db import models as db_models
+from django.db import IntegrityError, models as db_models, transaction
 from django.http import JsonResponse
 
 from apps.tournaments.models import Tournament, Registration, Payment
@@ -84,7 +84,9 @@ class SmartRegistrationView(LoginRequiredMixin, View):
             return redirect('tournaments:detail', slug=actual_slug)
 
         try:
-            registration = self._process_registration(request, tournament, eligibility)
+            # One transaction: a late lineup/roster failure must not leave an orphan registration row.
+            with transaction.atomic():
+                registration = self._process_registration(request, tournament, eligibility)
             try:
                 self._send_registration_success_emails(request, tournament, registration)
             except Exception as mail_error:
@@ -100,6 +102,10 @@ class SmartRegistrationView(LoginRequiredMixin, View):
             messages.error(request, error_msg)
             context = self._build_context(request, tournament, eligibility)
             return render(request, self.template_name, context)
+        except IntegrityError:
+            # Concurrent double submit: the unique constraint kept one registration.
+            messages.info(request, "You're already registered for this tournament.")
+            return redirect('tournaments:detail', slug=actual_slug)
         except Exception as e:
             logger.exception(f"Registration failed for {request.user.username} in {actual_slug}: {e}")
             messages.error(request, "Something went wrong. Please try again.")
