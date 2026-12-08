@@ -437,14 +437,13 @@ class RegistrationService:
             active_members = TeamMembership.objects.filter(
                 team_id=team_id, status=TeamMembership.Status.ACTIVE
             ).count()
-            min_roster = 5  # default for Valorant
+            min_roster = 5  # conservative fallback when the game has no roster config
             try:
                 from apps.games.services import game_service
-                spec = game_service.get_game_spec(tournament.game_id) if tournament.game_id else None
-                if spec and hasattr(spec, 'roster_config'):
-                    min_roster = getattr(spec.roster_config, 'min_starters', 5)
+                if tournament.game_id:
+                    min_roster = game_service.get_roster_limits(tournament.game)['min_team_size']
             except Exception:
-                pass
+                logger.warning("Roster limits unavailable for tournament %s; using %s", tournament.id, min_roster)
             if tournament.config and isinstance(tournament.config, dict):
                 min_roster = tournament.config.get('min_roster_size', min_roster)
             if active_members < min_roster:

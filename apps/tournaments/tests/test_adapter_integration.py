@@ -284,3 +284,27 @@ class TestQueryCountPerformance(TransactionTestCase):
         # Current vNext route includes permission/team discovery, adapter routing,
         # duplicate-registration check, and GameRosterConfig-backed validation.
         self.assertLessEqual(query_count, 18, f"vNext path exceeded 18 queries: {query_count}")
+
+
+class TestTeamMinimumRosterFromGameConfig(TestCase):
+    """The team minimum comes from the game's roster config, not a hard-coded 5."""
+
+    def _setup(self, active_players):
+        from apps.tournaments.services.registration_service import RegistrationService
+
+        game = create_game(slug="duo-game", min_team_size=2, max_team_size=2)
+        tournament = create_tournament(game, slug=f"duo-cup-{active_players}")
+        owner = create_user(f"duo_owner_{active_players}")
+        team = create_team_with_roster(game, owner, active_players=active_players, slug=f"duo-team-{active_players}")
+        return RegistrationService, tournament, owner, team
+
+    def test_two_player_team_meets_two_player_minimum(self):
+        service, tournament, owner, team = self._setup(2)
+        service.check_eligibility(tournament, owner, team_id=team.id)
+
+    def test_one_player_team_is_below_two_player_minimum(self):
+        from django.core.exceptions import ValidationError
+
+        service, tournament, owner, team = self._setup(1)
+        with self.assertRaisesMessage(ValidationError, "at least 2 active players"):
+            service.check_eligibility(tournament, owner, team_id=team.id)
