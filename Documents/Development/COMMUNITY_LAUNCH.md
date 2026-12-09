@@ -51,7 +51,7 @@ OwnLobby stores these as organizer-entered metadata and setup instructions; it n
 
 **Draw and pools (CL-03).** One active, frozen, auditable draw per tournament: raw seed, algorithm version, confirmed roster snapshot and its hash, balanced assignment into 4- or 8-player pools, who and when. A re-draw needs a logged reset, allowed only before the bracket exists. For each external block (a pool, or an external final stage) the organizer stores the in-game Tournament ID, the optional password (participants of that block and staff only), the creation time (expiry at 168 hours, warnings before it) and organizer-entered settings. The organizer imports the actual in-game pairs, with the in-game screenshot shown beside the picker on the device; OwnLobby never shows a pairing as real before that.
 
-**Results (CL-03).** Organizer quick entry per match and per round (score, penalties winner and shoot-out score when level, walkover, disqualification) through the existing TOC match service, so advancement, correction blocking and the completion pipeline are unchanged. Player submission is used only where the organizer allows it. Corrections stay safe until a dependent match is played. Completed matches feed profile history and stats.
+**Results (CL-03).** Player stats read the match rows directly (solo by user id, team by team id), so a correction updates history and win counts with no separate sync. Organizer quick entry per match and per round (score, penalties winner and shoot-out score when level, walkover, disqualification) through the existing TOC match service, so advancement, correction blocking and the completion pipeline are unchanged. Player submission is used only where the organizer allows it. Corrections stay safe until a dependent match is played. Completed matches feed profile history and stats.
 
 **Duo (CL-04).** Pair registration on `Registration` (captain plus confirmed partner), not temporary teams. Released only after the device check.
 
@@ -65,7 +65,7 @@ OwnLobby stores these as organizer-entered metadata and setup instructions; it n
 |---|---|---|
 | 1 Foundation and security | CL-01 | In review (PR #86) |
 | 2 Quick Join, registration methods, Add player, response import | CL-02 | In review (PR #87) |
-| 3 Competition operations: pools, external rooms, pairings, results | CL-03 | In progress |
+| 3 Competition operations: pools, external rooms, pairings, results | CL-03 | In review |
 | 3b Duo | CL-04 | Planned, release after device check |
 | 4 Quick Ops and premium UI | CL-05 | Planned |
 | 5 Launch readiness and demo | CL-06 | Planned |
@@ -89,12 +89,14 @@ Automated (local `deltacrown_test` / `ownlobby_test` only, never production):
 - [x] Response import: column guess, every preview status, nothing written before confirm, selected rows only, re-import adds nobody, organizer-only page, bad files refused
 - [x] Add player: new/existing account, username conflict, rollback on failure, team roster plus team registration, admin-only page
 - [x] Duplicate Game Passport returns 409 (was 500); passport API tests follow the current contract
-- [ ] 4/8-player pools, 16 and 32 players, reproducible frozen draw, reset rules, pairing import guards
-- [ ] Penalties, walkovers, disqualification, advancement across stages, correction blocking, completion, history
-- [ ] Rooms: password visibility (participant of that block, staff, outsider), expiry warnings
-- [ ] Player result submission off; managed-mode regression
+- [x] 4/8-player pools, 16 and 32 players, reproducible frozen draw, reset rules, pairing import guards
+- [x] Penalties, walkovers, disqualification, third place, advancement across stages, correction blocking, completion, player stats
+- [x] Rooms: password visibility (participant of that block, staff, outsider), expiry warnings
+- [x] Match room off: players sent to Play, result POSTs refused, staff keep access; managed-mode regression
+- [x] Organizer page: players refused, cross-tournament match ids refused; Play page for pool members only
 - [ ] Duo partner invite, organizer pairing, roster integrity, both players' history
 - [x] Playwright screenshots, Quick Join and organizer registration pages at 320-1280 (Chromium emulation; no overflow)
+- [x] Playwright screenshots, competition page and Play page at 320, 390 and 1280 (Chromium emulation; no overflow)
 - [ ] Full CI-equivalent batch green on the sprint PR
 
 Owner, on real devices (not claimed by automation):

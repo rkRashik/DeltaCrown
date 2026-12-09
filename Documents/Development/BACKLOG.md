@@ -222,7 +222,7 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 |---|---|---|---|---|
 | CL-01 | Foundation and security fixes | P0 | REVIEW | Owner review of the Sprint 1 PR |
 | CL-02 | Quick Join for every game, registration methods, response import, Admin Add player | P0 | REVIEW | Owner review of PR #87 (stacked on #86) |
-| CL-03 | Competition operations: pools, external rooms, pairing import, results, stats | P0 | IN PROGRESS | `PoolDraw` and `ExternalRoom` models, competition config, draw, pairing import, quick and bulk results, participant room view; leaderboard handler repair |
+| CL-03 | Competition operations: pools, external rooms, pairing import, results, stats | P0 | REVIEW | Owner review of the Sprint 3 PR (stacked on #87) |
 | CL-04 | Duo pair registration | P1 | TODO | After CL-03; release gated on device check of Co-op Friend Match |
 | CL-05 | Organizer Quick Ops and pilot UI polish | P0 | TODO | Mobile Quick Ops page, Messenger copy, rendered review; email-code usernames from the in-game name |
 | CL-06 | Launch readiness and private demo | P0 | TODO | Demo seed command, Playwright walkthrough, release checklist |
@@ -234,6 +234,14 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 - Done (each with a regression test): date-driven LIVE to COMPLETED now reaches finalize; TOC announcement edit/delete scoped to the URL's tournament; Google sign-in links by email only to verified accounts; player withdrawal no longer fails on save and promotes the waitlist head under lock; registration is one transaction and a concurrent duplicate submit is handled; team minimum roster follows the game config; stale OTP brand assertion replaced by a stricter one.
 - Moved to CL-03: the match-completed leaderboard handler reads match participants as objects and silently does nothing; repair it with the stats verification.
 - Owner gates (not code): [release checklist](COMMUNITY_LAUNCH.md#release-checklist).
+
+### CL-03
+
+**Competition operations — P0 / REVIEW**
+
+- Done: `Tournament.config['competition']` (pool size 4/8, Friend Match or Custom Tournament final, player match room on/off, screenshot off/optional/required, third place); frozen auditable draw with logged reset; in-game Tournament ID, private password, 168-hour expiry warnings and organizer-entered settings per pool or external final; in-game pair import with an on-device screenshot beside the picker; bracket built only once every pool is paired; per-match result rows (score, penalties, walkover, DQ, evidence) through `TOCMatchesService`; third-place match in the final stage; player Play page (pool, room, opponent, results); with the match room off, players are sent from the lobby routes to Play and their result POSTs are refused.
+- Stats: player profile history, win counts and `UserProfileStats` recompute read solo matches by user id and team matches by team id (they used Registration ids, so solo history was empty). Organizer results do not publish `match.completed`, so the leaderboard event handler (D4) stays unused on this path; repair it only if leaderboard stats are scoped in.
+- Owner gates: production migration `0067` (additive), real-device check of a native Custom Tournament imported end to end.
 
 ### CL-02
 
