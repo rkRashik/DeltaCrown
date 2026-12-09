@@ -55,14 +55,30 @@ function Set-UatEnvironment {
     $env:PYTHONIOENCODING = 'utf-8'
 }
 
+function Find-Python {
+    # The project's own virtual environment first; a bare `python` on PATH usually lacks the dependencies.
+    $needs = 'dotenv', 'django', 'psycopg2', 'channels', 'daphne', 'dj_database_url'
+    $candidates = @((Join-Path $Root '.venv\Scripts\python.exe'), (Join-Path $Root 'venv\Scripts\python.exe'))
+    $onPath = Get-Command python -ErrorAction SilentlyContinue
+    if ($onPath) { $candidates += $onPath.Source }
+    $report = @()
+    foreach ($c in $candidates) {
+        if (-not (Test-Path $c)) { continue }
+        $missing = & $c -c "import importlib.util,sys; m=[x for x in $(('[' + (($needs | ForEach-Object { "'$_'" }) -join ',') + ']')) if importlib.util.find_spec(x) is None]; print(','.join(m)); sys.exit(1 if m else 0)"
+        if ($LASTEXITCODE -eq 0) { return $c }
+        $report += "  $c is missing: $missing"
+    }
+    throw ("No Python with the project's dependencies was found.`n" + ($report -join "`n") + "`nFix: in the project folder run  python -m venv .venv  then  .venv\Scripts\pip install -r requirements.txt")
+}
+
 function Run-Manage([string[]]$Rest) {
-    & python manage.py @Rest --settings=deltacrown.settings_uat
+    & $script:Py manage.py @Rest --settings=deltacrown.settings_uat
     if ($LASTEXITCODE -ne 0) { throw "manage.py $($Rest -join ' ') failed" }
 }
 
 function Start-Server {
     Stop-Uat
-    Start-Process -WindowStyle Minimized -FilePath 'python' -RedirectStandardOutput $Log -RedirectStandardError "$Log.err" `
+    Start-Process -WindowStyle Minimized -FilePath $script:Py -RedirectStandardOutput $Log -RedirectStandardError "$Log.err" `
         -ArgumentList @('manage.py', 'runserver', "0.0.0.0:$Port", '--settings=deltacrown.settings_uat', '--noreload', '--insecure')
     for ($i = 0; $i -lt 60; $i++) {
         Start-Sleep 1
@@ -101,6 +117,8 @@ switch ($Action) {
     default {
         Write-Host 'OwnLobby UAT: preparing the private rehearsal (local only)...'
         Stop-Uat
+        $script:Py = Find-Python
+        Write-Host "Using Python: $script:Py"
         Ensure-Database
         Set-UatEnvironment
         if ($Action -eq 'reset') {
