@@ -64,7 +64,8 @@
         <h2 class="qj-title">Join in 1 minute</h2>
         {% if google_enabled and not in_app %}
           <p class="qj-lead">No password. New here? Your account is made for you.</p>
-          <a class="qj-btn qj-btn--google" href="{{ google_url }}">{% include "tournaments/quick_join/_google.html" %} Continue with Google</a>
+          <a class="qj-btn qj-btn--google" href="{{ google_url }}" data-google>{% include "tournaments/quick_join/_google.html" %} Continue with Google</a>
+          <label class="qj-keep"><input type="checkbox" data-google-keep> Keep me signed in on this device for {{ remember_days }} days</label>
           <div class="qj-or"><span>or get an email code</span></div>
         {% else %}
           <p class="qj-lead">We email you a 6-digit code. No password. New here? Your account is made for you.</p>
@@ -100,6 +101,7 @@
           {% csrf_token %}<input type="hidden" name="action" value="code">
           <label class="qj-sr" for="qj-code">6-digit code</label>
           <input class="qj-input qj-input--code" id="qj-code" name="code" required minlength="6" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="••••••" data-digits autofocus aria-describedby="qj-code-help">
+          <label class="qj-keep"><input type="checkbox" name="keep" value="1"> Keep me signed in on this device for {{ remember_days }} days</label>
           <p class="qj-help" id="qj-code-help">{% include "tournaments/quick_join/_icon.html" with name="clock" %}<span>Paste the whole code, or type it. It works for 10 minutes.</span></p>
           <button class="qj-btn qj-btn--primary" type="submit" data-busy="Checking…">Verify {% include "tournaments/quick_join/_icon.html" with name="arrow" %}</button>
         </form>

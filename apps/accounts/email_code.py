@@ -155,7 +155,7 @@ def clear(request) -> None:
         request.session.pop(key, None)
 
 
-def verify(request, code: str):
+def verify(request, code: str, keep: bool = False):
     """Check ``code`` for the session's email and sign the user in. Returns the user."""
     from apps.accounts.views import _account_link_blocked
 
@@ -190,5 +190,6 @@ def verify(request, code: str):
         user.save(update_fields=['password'])
     clear(request)
     login(request, user, backend=_BACKEND)
-    remember_device(request)
+    if keep:  # opt-in: the player ticked "keep me signed in"
+        remember_device(request)
     return user

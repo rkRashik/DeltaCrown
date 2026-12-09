@@ -24,6 +24,13 @@
     document.querySelectorAll('[data-qj-form][data-sent]').forEach(function (form) { delete form.dataset.sent; });
   });
 
+  // "Keep me signed in" for the Google route: the choice rides along as ?keep=1.
+  var keepBox = document.querySelector('[data-google-keep]'), gLink = document.querySelector('[data-google]');
+  if (keepBox && gLink) {
+    var gBase = gLink.getAttribute('href');
+    keepBox.addEventListener('change', function () { gLink.setAttribute('href', keepBox.checked ? gBase + '&keep=1' : gBase); });
+  }
+
   // Code box: keep digits only, accept a pasted "123 456" / "Code: 123-456", and submit once all 6 are in.
   document.querySelectorAll('[data-digits]').forEach(function (input) {
     var form = input.form;

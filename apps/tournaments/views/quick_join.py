@@ -128,6 +128,7 @@ class QuickJoinView(View):
                 'chrome_intent': 'intent://' + self_url.split('://', 1)[-1] + '#Intent;scheme=https;package=com.android.chrome;end',
                 'google_enabled': bool(getattr(settings, 'QUICK_JOIN_GOOGLE', False) and settings.GOOGLE_OAUTH_CLIENT_ID),
                 'google_url': reverse('account:google_login') + '?next=' + here,
+                'remember_days': settings.REMEMBER_DEVICE_DAYS,
                 'password_url': reverse('account:login') + '?next=' + here,
             })
         ctx.update(extra)
@@ -192,7 +193,7 @@ class QuickJoinView(View):
                     email_code.resend(request)
                     return self._render(request, 'code', email=email_code.pending_email(request), notice='New code sent.')
                 if action == 'code':
-                    email_code.verify(request, request.POST.get('code', ''))
+                    email_code.verify(request, request.POST.get('code', ''), keep=request.POST.get('keep') == '1')
                     return redirect(here)
             except email_code.EmailCodeError as exc:
                 error = ERRORS.get(exc.code, ERRORS['email_failed']).format(minutes=exc.minutes or 1)

@@ -79,10 +79,10 @@ def _url(link):
     return reverse('quick_join', kwargs={'token': link.token})
 
 
-def _sign_up_by_code(client, link, email, mailoutbox):
+def _sign_up_by_code(client, link, email, mailoutbox, keep=False):
     client.post(_url(link), {'action': 'email', 'email': email})
     code = mailoutbox[-1].subject.rsplit(' ', 1)[-1]
-    return client.post(_url(link), {'action': 'code', 'code': code})
+    return client.post(_url(link), {'action': 'code', 'code': code, **({'keep': '1'} if keep else {})})
 
 
 def _join(client, link, user_id='ABCD-123-456-789', ign='rk10', **extra):
@@ -546,14 +546,17 @@ def test_mail_shortcut_only_for_known_providers(world, mailoutbox):
     assert 'qj-mail' not in other.get(_url(link)).content.decode()
 
 
-def test_code_sign_in_is_remembered_but_password_sign_in_is_not(world, mailoutbox, settings):
+def test_remembered_session_is_opt_in_and_password_sign_in_is_untouched(world, mailoutbox, settings):
     _, _, _, link = world
     settings.REMEMBER_DEVICE_DAYS = 60
+    default = Client()
+    _sign_up_by_code(default, link, 'nokeep@example.com', mailoutbox)
+    assert 'remember_device' not in default.session and default.session.get_expiry_age() <= 14 * 86400 + 5
     client = Client()
-    _sign_up_by_code(client, link, 'keep@example.com', mailoutbox)
+    _sign_up_by_code(client, link, 'keep@example.com', mailoutbox, keep=True)
     assert client.session.get('remember_device') is True
     assert 59 * 86400 < client.session.get_expiry_age() <= 60 * 86400
-    user = User.objects.create_user(username='pwuser', email='pw@example.com', password=PW)
+    User.objects.create_user(username='pwuser', email='pw@example.com', password=PW)
     plain = Client()
     plain.login(username='pwuser', password=PW)
     assert 'remember_device' not in plain.session and plain.session.get_expiry_age() <= 14 * 86400 + 5
@@ -563,7 +566,7 @@ def test_remembered_session_slides_forward_when_half_used(world, mailoutbox, set
     _, _, _, link = world
     settings.REMEMBER_DEVICE_DAYS = 60
     client = Client()
-    _sign_up_by_code(client, link, 'slide@example.com', mailoutbox)
+    _sign_up_by_code(client, link, 'slide@example.com', mailoutbox, keep=True)
     session = client.session
     session.set_expiry(20 * 86400)  # 40 days used
     session.save()

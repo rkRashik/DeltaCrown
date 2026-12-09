@@ -315,6 +315,8 @@
 .qj-btn--google:hover { background: #f1f1f1; }
 .qj-gl { width: 1.375rem; height: 1.375rem; flex-shrink: 0; }
 .qj-mail { justify-self: start; margin-bottom: .25rem; }
+.qj-keep { display: flex; gap: .55rem; align-items: center; font-size: .85rem; opacity: .8; margin: .15rem 0 .5rem; }
+.qj-keep input { width: 1.15rem; height: 1.15rem; flex: none; }
 .qj-link:disabled { opacity: .55; cursor: default; }
 .qj-btn--small { white-space: nowrap; width: auto; min-height: 2.75rem; padding: .5rem .875rem; font-size: .875rem; }
 
