@@ -15,6 +15,7 @@
 {% endblock %}
 
 {% block extra_css %}
+{% include "partials/mobile_sheet_assets.html" %}
 <style>
   /* --- GLOBAL ESPORTS VIBE --- */
   .arena-root {
@@ -641,6 +642,9 @@ document.addEventListener("DOMContentLoaded", () => {
   const btnToggle = document.getElementById("date-display");
   const calModal = document.getElementById("calendar-modal");
   const calMonthTitle = document.getElementById("cal-month-title");
+  const mobileArena = window.matchMedia('(max-width: 1023px)');
+  const gameTrigger = document.getElementById('arm-filter-btn');
+  const mobileGameChoices = document.querySelectorAll('[data-arena-choice]');
   const calGrid = document.getElementById("cal-days-grid");
   const calPrevBtn = document.getElementById("cal-prev-month");
   const calNextBtn = document.getElementById("cal-next-month");
@@ -673,20 +677,18 @@ document.addEventListener("DOMContentLoaded", () => {
           else chip.classList.remove("active");
       });
 
-      // Mobile: sync segmented control + chips + filter button
-      document.querySelectorAll('#arm-root .arm-seg-btn[data-arena-tab]').forEach(b => {
-          b.classList.toggle('on', b.dataset.arenaTab === state.tab);
+      // Mobile: sync segmented controls and the game picker.
+      document.querySelectorAll('#arm-root .arm-seg-btn[data-arena-tab]').forEach(button => {
+          const selected = button.dataset.arenaTab === state.tab;
+          button.classList.toggle('on', selected);
+          button.setAttribute('aria-pressed', String(selected));
       });
-      document.querySelectorAll('#arm-root .arm-chip[data-arena-game]').forEach(c => {
-          c.classList.toggle('on', (c.dataset.arenaGame || '') === (state.game || ''));
-      });
-      const armFilterBtn = document.getElementById('arm-filter-btn');
-      if (armFilterBtn) {
-          const hasFilter = !!state.game;
-          armFilterBtn.style.color = hasFilter ? '#0A84FF' : '#8E8E93';
-          armFilterBtn.style.background = hasFilter ? 'rgba(10,132,255,0.14)' : 'rgba(255,255,255,0.06)';
-          armFilterBtn.style.boxShadow = 'inset 0 0 0 1px ' + (hasFilter ? 'rgba(10,132,255,0.4)' : 'rgba(255,255,255,0.1)');
+      for (const choice of mobileGameChoices) {
+          const selected = choice.dataset.arenaChoice === state.game;
+          choice.setAttribute('aria-pressed', String(selected));
+          if (selected) gameTrigger.querySelector('.ol-sheet-trigger__label').textContent = choice.querySelector('.ol-sheet__label').textContent;
       }
+      gameTrigger.toggleAttribute('data-active', Boolean(state.game));
       // Featured Broadcasts only on Live; date strip only on Upcoming/Results.
       const armBroadcasts = document.getElementById('arm-broadcasts');
       if (armBroadcasts) armBroadcasts.style.display = (state.tab === 'live') ? '' : 'none';
@@ -816,7 +818,9 @@ document.addEventListener("DOMContentLoaded", () => {
       return date.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit', hour12: true });
   }
 
-  async function fetchArenaData(showLoading = true) {
+  let latestArenaRequest = 0;
+  async function fetchArenaData(showLoading = true, writeHistory = true) {
+      const requestId = ++latestArenaRequest;
       if (!matchContainer) return;
       if (showLoading) matchContainer.classList.add("arena-loading");
       
@@ -831,6 +835,7 @@ document.addEventListener("DOMContentLoaded", () => {
               headers: { "X-Requested-With": "XMLHttpRequest", "Accept": "application/json" }
           });
           const data = await response.json();
+          if (mobileArena.matches && requestId !== latestArenaRequest) return;
           
           let safeGroups = [];
           if (data.groups && Array.isArray(data.groups)) safeGroups = data.groups;
@@ -858,7 +863,9 @@ document.addEventListener("DOMContentLoaded", () => {
           if (state.game) newUrl.searchParams.set('game', state.game); else newUrl.searchParams.delete('game');
           if (state.q) newUrl.searchParams.set('q', state.q); else newUrl.searchParams.delete('q');
           if (state.tab !== 'live' && state.date) newUrl.searchParams.set('date', state.date); else newUrl.searchParams.delete('date');
-          window.history.pushState(state, '', newUrl);
+          if (writeHistory && (!mobileArena.matches || (newUrl.href !== location.href && !history.state?.olMobileSheet))) {
+              window.history.pushState(state, '', newUrl);
+          }
 
       } catch (error) {
           console.error("Error fetching arena data:", error);
@@ -1219,12 +1226,28 @@ document.addEventListener("DOMContentLoaded", () => {
           fetchArenaData();
       });
   });
-  document.querySelectorAll('#arm-root .arm-chip[data-arena-game]').forEach(chip => {
-      chip.addEventListener("click", () => {
-          state.game = chip.dataset.arenaGame || '';
-          syncUI();
-          fetchArenaData();
+  for (const choice of mobileGameChoices) {
+      choice.addEventListener('click', () => {
+          window.OwnLobbySheets?.commit(() => {
+              if (state.game === choice.dataset.arenaChoice) return;
+              state.game = choice.dataset.arenaChoice;
+              syncUI();
+              fetchArenaData();
+          });
       });
+  }
+
+  window.addEventListener('popstate', () => {
+      if (!mobileArena.matches) return;
+      const params = new URLSearchParams(location.search);
+      state.tab = params.get('tab') || 'live';
+      state.game = params.get('game') || '';
+      state.q = params.get('q') || '';
+      state.date = params.get('date') || new Date().toISOString().split('T')[0];
+      calCurrentDate = new Date(state.date);
+      if (searchInput) searchInput.value = state.q;
+      syncUI();
+      fetchArenaData(true, false);
   });
 
   // Accordion Logic

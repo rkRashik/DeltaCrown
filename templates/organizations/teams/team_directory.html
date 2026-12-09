@@ -6,6 +6,7 @@
 {% block og_title %}{% if is_recruiting_filter %}Find Team - Scouting Grounds{% else %}Team Directory{% endif %} | {{ brand.name }}{% endblock %}
 
 {% block extra_css %}
+{% if is_recruiting_filter %}{% include "partials/mobile_sheet_assets.html" %}{% endif %}
 <style>
   .directory-hero {
     background:

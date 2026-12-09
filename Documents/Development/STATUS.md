@@ -21,6 +21,12 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 * GitGuardian flags synthetic fixture passwords in PR #86/#87 (no real credentials). Fixtures now generate passwords; the owner marks the two incidents as false positives.
 * Local verification runs only on the disposable test database (`ops/docker-compose.test.yml`, port 5433).
 
+## Mobile discovery (2026-12-09)
+
+* OL-10 review candidate developed on an isolated branch based on master `2d8fdbac` (Community Launch PR #90 merged). Production deployment status was outside this verification.
+* Changelog: tournament discovery now shows compact Game and Status controls, tournament search and advanced filters above the feed. Arena, Teams Hub and Scouting Grounds use the same searchable game picker. Public tournament detail shows all available section controls without a horizontal rail.
+* The public Community feed, Teams Directory, participant hub and site navigation were considered in the audit. The public Community feed and Teams Directory retain their existing controls. See [HANDOFF](HANDOFF.md) for device verification still needed.
+
 ## Open
 
 * PR #77, wallet PIN (6-digit policy, verified changes, shared lockout): reviewed, mergeable, no migrations, **not live**. Residual wallet risk until it ships: withdrawal requests are reachable and processed by staff in the Django admin, so verify each request. The lockout in `withdraw_request` and `pin_verify` is not atomic even after #77 (follow-up needed). See [security.md](../../docs/operations/security.md#wallet-and-coins).

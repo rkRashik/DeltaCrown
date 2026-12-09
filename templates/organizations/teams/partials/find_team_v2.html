@@ -141,8 +141,17 @@
         <div class="results-head">
           <div class="results-count"><strong data-result-count>{{ recruiting_result_count }}</strong> <span data-result-label>LFP teams</span></div>
           <div class="results-tools">
-            <button type="button" class="btn btn-secondary btn-sm filter-mobile-btn" data-open-mobile-filter><i class="ph-bold ph-sliders-horizontal"></i>Filters</button>
-            <button type="button" class="btn btn-secondary btn-sm" data-open-cmdk><i class="ph-bold ph-game-controller"></i>Games</button>
+            <div class="scouting-mobile-tools">
+              <button type="button" class="ol-sheet-trigger" data-sheet-open="scouting-game-sheet"
+                      aria-haspopup="dialog" aria-controls="scouting-game-sheet" aria-expanded="false">
+                <span class="ol-sheet-trigger__label" data-mobile-game-label>All games</span>
+              </button>
+              <button type="button" class="ol-sheet-trigger" data-sheet-open="scouting-filters-sheet"
+                      aria-haspopup="dialog" aria-controls="scouting-filters-sheet" aria-expanded="false">
+                Filters
+              </button>
+            </div>
+            <button type="button" class="btn btn-secondary btn-sm scouting-desktop-games" data-open-cmdk><i class="ph-bold ph-game-controller"></i>Games</button>
           </div>
         </div>
 
@@ -523,13 +532,35 @@
     </div>
   </div>
 
-  <!-- ============ MOBILE FILTER ============ -->
-  <div class="mfilter-overlay" data-mobile-filter-overlay></div>
-  <aside class="mfilter" data-mobile-filter aria-label="Filters (mobile)">
-    <div class="mfilter-head"><span class="filter-head" style="margin:0"><span class="ttl"><i class="ph-bold ph-sliders-horizontal"></i>Filters</span></span>
-      <button type="button" class="icon-btn" data-close-mobile-filter aria-label="Close filters"><i class="ph-bold ph-x" aria-hidden="true"></i></button></div>
-    <div class="mfilter-body no-bar">
-      <label class="search-wrap" style="margin-bottom:16px"><i class="ph ph-magnifying-glass"></i><input type="search" placeholder="Search…" data-find-search></label>
+  <dialog id="scouting-game-sheet" class="ol-sheet ol-sheet--picker" aria-labelledby="scouting-game-title">
+    <div class="ol-sheet__panel">
+      {% include "partials/mobile_sheet_header.html" with heading_id="scouting-game-title" title="Choose a game" only %}
+      {% include "partials/mobile_sheet_search.html" %}
+      <div class="ol-sheet__body">
+        {% for opt in game_selector_options %}
+        {% firstof opt.icon_url opt.logo_url opt.design_logo_url as icon %}
+        <a href="{{ opt.url }}" class="ol-sheet__option" data-game-option data-game="{{ opt.slug }}"
+           data-sheet-option="{{ opt.label }} {{ opt.short_label }} {{ opt.slug }}" {% if opt.is_active %}aria-current="true"{% endif %}>
+          {% if opt.slug %}
+          {% if opt.is_available %}
+          {% include "partials/mobile_sheet_game.html" with label=opt.label image_url=icon only %}
+          {% else %}
+          {% include "partials/mobile_sheet_game.html" with label=opt.label image_url=icon note="Not enabled yet" only %}
+          {% endif %}
+          {% else %}
+          {% include "partials/mobile_sheet_game.html" with label="All games" all_games=True only %}
+          {% endif %}
+        </a>
+        {% endfor %}
+        <p class="ol-sheet__empty" data-sheet-empty role="status" hidden>No games match your search.</p>
+      </div>
+    </div>
+  </dialog>
+
+  <dialog id="scouting-filters-sheet" class="ol-sheet" aria-labelledby="scouting-filters-title">
+    <div class="ol-sheet__panel">
+      {% include "partials/mobile_sheet_header.html" with heading_id="scouting-filters-title" title="Filters" only %}
+      <div class="ol-sheet__body">
       <form class="filter-stack" action="{{ find_team_url }}" method="get">
         <div class="fgroup nopad"><div class="fttl"><span><i class="ph ph-globe-hemisphere-west"></i>Region</span></div>
           <select name="region" class="fselect" data-filter-control="region" aria-label="Region"><option value="">Any region</option>{% for region in regions %}<option value="{{ region }}" {% if region == region_filter %}selected{% endif %}>{{ region }}</option>{% endfor %}</select></div>
@@ -539,13 +570,12 @@
           <select name="sort" class="fselect" data-filter-control="sort" aria-label="Sort by"><option value="match" {% if sort_by == 'match' %}selected{% endif %}>Best Match</option><option value="newest" {% if sort_by == 'newest' %}selected{% endif %}>Newest</option><option value="name" {% if sort_by == 'name' %}selected{% endif %}>Name A–Z</option><option value="members" {% if sort_by == 'members' %}selected{% endif %}>Most members</option></select></div>
         <div data-filter-advanced-m style="margin-top:16px"></div>
       </form>
+      </div>
+      <div class="scouting-sheet-actions">
+        <button type="button" class="btn btn-ghost" data-reset-filters>Clear filters</button>
+        <button type="button" class="btn btn-primary" data-sheet-close>Done</button>
+      </div>
     </div>
-    <div class="mfilter-foot">
-      <button type="button" class="btn btn-ghost" data-reset-filters style="flex:1">Clear</button>
-      <button type="button" class="btn btn-primary" data-close-mobile-filter style="flex:2">Apply Filters</button>
-    </div>
-  </aside>
-
-  <button type="button" class="fab" data-open-mobile-filter><i class="ph-bold ph-sliders-horizontal"></i>Filters</button>
+  </dialog>
   <div class="toast-wrap" data-toast-wrap></div>
 </div>

@@ -55,3 +55,40 @@
 .mdm-info-card{background:#1C1C1E;border-radius:14px;overflow:hidden;}
 .mdm-row{display:flex;align-items:center;padding:12px 14px;}
 .mdm-row+.mdm-row{border-top:1px solid rgba(255,255,255,0.05);}
+
+/* All tournament sections stay visible, even on narrow phones. */
+.tdm-section-nav {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 88px), 1fr));
+    gap: 6px;
+    margin: 16px 16px 0;
+}
+.tdm-section-nav button {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    min-width: 0;
+    min-height: 44px;
+    padding: 6px 3px;
+    border: 1px solid var(--ol-border);
+    border-radius: 9px;
+    background: var(--ol-surface);
+    color: var(--ol-text-muted);
+    font-size: 12px;
+    font-weight: 650;
+    line-height: 1.2;
+    cursor: pointer;
+}
+.tdm-section-nav button.active {
+    border-color: var(--ol-saffron);
+    background: var(--ol-surface-raised);
+    color: var(--ol-saffron);
+}
+.tdm-section-nav button:focus-visible { outline: 2px solid var(--ol-saffron); outline-offset: -2px; }
+.tdm-section-nav svg { width: 14px; height: 14px; flex: none; }
+#arm-root .arm-seg-btn { min-height: 44px; }
+@media (prefers-reduced-motion: reduce) {
+    .tdm-section-nav button, #arm-root .arm-seg-btn { transition: none; }
+    .tdm-section-nav button:active { transform: none; }
+}

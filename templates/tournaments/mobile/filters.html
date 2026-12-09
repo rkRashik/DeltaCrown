@@ -1,0 +1,108 @@
+<section class="tm-discovery" aria-labelledby="tm-discovery-title">
+  <div class="tm-discovery__heading">
+    <h1 id="tm-discovery-title">Tournaments</h1>
+    {% if current_game or current_status or current_search or current_format or current_free_only %}
+    <a href="{% querystring game=None status=None search=None format=None free_only=None page=None %}">Clear filters</a>
+    {% endif %}
+  </div>
+
+  <div class="tm-discovery__search-row">
+    <form method="get" role="search">
+      {% for key, values in request.GET.lists %}{% if key != 'search' and key != 'page' %}
+        {% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+      {% endif %}{% endfor %}
+      <div class="ol-sheet__search">
+        <button type="submit" class="tm-search-submit" aria-label="Submit tournament search">
+          <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="5.5"/><path d="m15 15 4 4"/></svg>
+        </button>
+        <input type="search" name="search" aria-label="Search tournaments" placeholder="Search tournaments" value="{{ current_search }}" enterkeyhint="search">
+      </div>
+    </form>
+    <button type="button" class="ol-sheet-trigger tm-discovery__more" data-sheet-open="tm-advanced-sheet"
+            aria-controls="tm-advanced-sheet" aria-expanded="false" aria-haspopup="dialog"
+            aria-label="More filters{% if current_format or current_free_only %}, active{% endif %}" {% if current_format or current_free_only %}data-active{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M4 7h7m4 0h5M4 17h3m4 0h9"/><circle cx="13" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>
+    </button>
+  </div>
+
+  <div class="tm-discovery__controls">
+    <button type="button" class="ol-sheet-trigger" data-sheet-open="tm-game-sheet"
+            aria-controls="tm-game-sheet" aria-expanded="false" aria-haspopup="dialog" {% if current_game %}data-active{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h10c3 0 4 3 4.5 6.5S20 19 18 17l-2-2H8l-2 2c-2 2-4 .5-3.5-3.5S4 7 7 7Z"/><path d="M7 10v4m-2-2h4m6-1h.01m3 2h.01"/></svg>
+      <span class="ol-sheet-trigger__label">{% if current_game %}<span class="sr-only">Game: </span>{% for game in games %}{% if game.slug == current_game %}{{ game.name }}{% endif %}{% endfor %}{% else %}All games{% endif %}</span>
+    </button>
+    <button type="button" class="ol-sheet-trigger" data-sheet-open="tm-status-sheet"
+            aria-controls="tm-status-sheet" aria-expanded="false" aria-haspopup="dialog" {% if current_status %}data-active{% endif %}>
+      <svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12h4l2-5 4 10 2-5h6"/></svg>
+      <span class="ol-sheet-trigger__label">{% if current_status %}<span class="sr-only">Status: </span>{% for opt in status_options %}{% if opt.value == current_status %}{{ opt.label }}{% endif %}{% endfor %}{% else %}Any status{% endif %}</span>
+    </button>
+  </div>
+  {% if current_format or current_free_only %}
+  <p class="tm-discovery__active">
+    {% if current_format %}{% for opt in format_options %}{% if current_format == opt.value %}{{ opt.label }}{% endif %}{% endfor %}{% endif %}
+    {% if current_free_only %}{% if current_format %}<span aria-hidden="true"> ? </span>{% endif %}Free entry only{% endif %}
+  </p>
+  {% endif %}
+</section>
+
+<dialog id="tm-game-sheet" class="ol-sheet ol-sheet--picker" aria-labelledby="tm-game-title">
+  <div class="ol-sheet__panel">
+    {% include "partials/mobile_sheet_header.html" with heading_id="tm-game-title" title="Choose a game" only %}
+    {% include "partials/mobile_sheet_search.html" %}
+    <div class="ol-sheet__body">
+      <a href="{% querystring game=None page=None %}" class="ol-sheet__option" data-sheet-navigate data-sheet-option="All games" {% if not current_game %}aria-current="true"{% endif %}>
+        {% include "partials/mobile_sheet_game.html" with label="All games" all_games=True only %}
+      </a>
+      {% for game in games %}
+      <a href="{% querystring game=game.slug page=None %}" class="ol-sheet__option" data-sheet-navigate data-sheet-option="{{ game.name }} {{ game.slug }}" {% if current_game == game.slug %}aria-current="true"{% endif %}>
+        {% include "partials/mobile_sheet_game.html" with image_url=game.icon|default:game.logo|default:game.card|default:game.banner label=game.name only %}
+      </a>
+      {% endfor %}
+      <p class="ol-sheet__empty" data-sheet-empty role="status" hidden>No games match your search.</p>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="tm-status-sheet" class="ol-sheet" aria-labelledby="tm-status-title">
+  <div class="ol-sheet__panel">
+    {% include "partials/mobile_sheet_header.html" with heading_id="tm-status-title" title="Tournament status" only %}
+    <div class="ol-sheet__body">
+      {% for opt in status_options %}
+      <a class="ol-sheet__option" href="{% if opt.value %}{% querystring status=opt.value page=None %}{% else %}{% querystring status=None page=None %}{% endif %}" data-sheet-navigate {% if current_status == opt.value %}aria-current="true"{% endif %}>
+        <span class="tm-status-dot{% if opt.value %} tm-status-dot--{{ opt.value }}{% endif %}" aria-hidden="true"></span>
+        <span class="ol-sheet__label">{% if opt.value %}{{ opt.label }}{% else %}Any status{% endif %}</span>
+      </a>
+      {% endfor %}
+    </div>
+  </div>
+</dialog>
+
+<dialog id="tm-advanced-sheet" class="ol-sheet" aria-labelledby="tm-advanced-title">
+  <div class="ol-sheet__panel">
+    {% include "partials/mobile_sheet_header.html" with heading_id="tm-advanced-title" title="More filters" only %}
+    <div class="ol-sheet__body">
+      <form class="tm-advanced" method="get" data-sheet-submit>
+        {% for key, values in request.GET.lists %}{% if key != 'format' and key != 'free_only' and key != 'page' %}
+          {% for value in values %}<input type="hidden" name="{{ key }}" value="{{ value }}">{% endfor %}
+        {% endif %}{% endfor %}
+        <label class="tm-advanced__format">
+          Format
+          <select name="format" data-sheet-omit-empty>
+            {% for opt in format_options %}
+            <option value="{{ opt.value }}" {% if current_format == opt.value %}selected{% endif %}>{{ opt.label }}</option>
+            {% endfor %}
+          </select>
+        </label>
+        <label class="tm-advanced__check">
+          <input type="checkbox" name="free_only" value="1" {% if current_free_only %}checked{% endif %}> Free entry only
+        </label>
+        <div class="tm-advanced__actions">
+          {% if current_format or current_free_only %}
+          <a href="{% querystring format=None free_only=None page=None %}" data-sheet-navigate>Reset</a>
+          {% endif %}
+          <button class="tm-cta tm-cta-gold" type="submit">Apply filters</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</dialog>

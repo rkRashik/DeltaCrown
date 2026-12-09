@@ -141,30 +141,30 @@
     </div>
     {% endif %}
 
-    <div class="tdm-scroll" id="tdm-tabs" style="display:flex;gap:6px;overflow-x:auto;padding:18px 16px 0;">
-      <button class="tdm-tap tdm-tab-btn active" data-tdm-tab="info" style="flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 15px;border-radius:999px;font-size:13.5px;font-weight:600;white-space:nowrap;border:none;cursor:pointer;background:rgba(var(--theme-rgb),0.18);color:#fff;box-shadow:inset 0 0 0 1px var(--theme-primary);">
-        <i data-lucide="info" style="width:15px;height:15px;"></i>Info
+    <div id="tdm-tabs" class="tdm-section-nav" role="group" aria-label="Tournament sections">
+      <button type="button" class="tdm-tap tdm-tab-btn active" data-tdm-tab="info" aria-controls="tdm-panel-info" aria-pressed="true">
+        <i data-lucide="info" aria-hidden="true"></i>Info
       </button>
-      <button class="tdm-tap tdm-tab-btn" data-tdm-tab="participants" style="flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 15px;border-radius:999px;font-size:13.5px;font-weight:600;white-space:nowrap;border:none;cursor:pointer;background:#232427;color:#A7A198;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.07);">
-        <i data-lucide="users" style="width:15px;height:15px;"></i>{% if tournament.participation_type == 'team' %}Teams{% else %}Players{% endif %}
+      <button type="button" class="tdm-tap tdm-tab-btn" data-tdm-tab="participants" aria-controls="tdm-panel-participants" aria-pressed="false">
+        <i data-lucide="users" aria-hidden="true"></i>{% if tournament.participation_type == 'team' %}Teams{% else %}Players{% endif %}
       </button>
       {% if tournament.prize_pool %}
-      <button class="tdm-tap tdm-tab-btn" data-tdm-tab="rewards" style="flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 15px;border-radius:999px;font-size:13.5px;font-weight:600;white-space:nowrap;border:none;cursor:pointer;background:#232427;color:#A7A198;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.07);">
-        <i data-lucide="trophy" style="width:15px;height:15px;"></i>{% if is_live_phase or is_completed_phase %}Results{% else %}Rewards{% endif %}
+      <button type="button" class="tdm-tap tdm-tab-btn" data-tdm-tab="rewards" aria-controls="tdm-panel-rewards" aria-pressed="false">
+        <i data-lucide="trophy" aria-hidden="true"></i>{% if is_live_phase or is_completed_phase %}Results{% else %}Rewards{% endif %}
       </button>
       {% endif %}
       {% if is_live_phase or is_completed_phase %}
-      <button class="tdm-tap tdm-tab-btn" data-tdm-tab="matches" style="flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 15px;border-radius:999px;font-size:13.5px;font-weight:600;white-space:nowrap;border:none;cursor:pointer;background:#232427;color:#A7A198;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.07);">
-        <i data-lucide="swords" style="width:15px;height:15px;"></i>Matches
+      <button type="button" class="tdm-tap tdm-tab-btn" data-tdm-tab="matches" aria-controls="tdm-panel-matches" aria-pressed="false">
+        <i data-lucide="swords" aria-hidden="true"></i>Matches
       </button>
       {% if has_bracket_rounds %}
-      <button class="tdm-tap tdm-tab-btn" data-tdm-tab="bracket" style="flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 15px;border-radius:999px;font-size:13.5px;font-weight:600;white-space:nowrap;border:none;cursor:pointer;background:#232427;color:#A7A198;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.07);">
-        <i data-lucide="git-branch" style="width:15px;height:15px;"></i>Bracket
+      <button type="button" class="tdm-tap tdm-tab-btn" data-tdm-tab="bracket" aria-controls="tdm-panel-bracket" aria-pressed="false">
+        <i data-lucide="git-branch" aria-hidden="true"></i>Bracket
       </button>
       {% endif %}
       {% if standings_primary %}
-      <button class="tdm-tap tdm-tab-btn" data-tdm-tab="standings" style="flex:none;display:flex;align-items:center;gap:6px;height:36px;padding:0 15px;border-radius:999px;font-size:13.5px;font-weight:600;white-space:nowrap;border:none;cursor:pointer;background:#232427;color:#A7A198;box-shadow:inset 0 0 0 1px rgba(255,255,255,0.07);">
-        <i data-lucide="bar-chart-3" style="width:15px;height:15px;"></i>Standings
+      <button type="button" class="tdm-tap tdm-tab-btn" data-tdm-tab="standings" aria-controls="tdm-panel-standings" aria-pressed="false">
+        <i data-lucide="bar-chart-3" aria-hidden="true"></i>Standings
       </button>
       {% endif %}
       {% endif %}
@@ -600,24 +600,13 @@ document.addEventListener('DOMContentLoaded',function(){
   var tabs=document.querySelectorAll('.tdm-tab-btn');
   var panels=document.querySelectorAll('.tdm-tab-panel');
   if(!tabs.length)return;
-  var cs=getComputedStyle(document.documentElement);
-  var themeRgb=(cs.getPropertyValue('--theme-rgb')||'').trim()||'0,229,255';
-  var themePri=(cs.getPropertyValue('--theme-primary')||'').trim()||'#00E5FF';
   tabs.forEach(function(btn){
     btn.addEventListener('click',function(){
-      var target=btn.getAttribute('data-tdm-tab');
-      tabs.forEach(function(b){
-        if(b.getAttribute('data-tdm-tab')===target){
-          b.style.background='rgba('+themeRgb+',0.18)';
-          b.style.color='#fff';
-          b.style.boxShadow='inset 0 0 0 1px '+themePri;
-          b.classList.add('active');
-        }else{
-          b.style.background='#232427';
-          b.style.color='#A7A198';
-          b.style.boxShadow='inset 0 0 0 1px rgba(255,255,255,0.07)';
-          b.classList.remove('active');
-        }
+      var target=btn.dataset.tdmTab;
+      tabs.forEach(function(tab){
+        var selected=tab===btn;
+        tab.classList.toggle('active',selected);
+        tab.setAttribute('aria-pressed',String(selected));
       });
       panels.forEach(function(p){
         p.classList.toggle('active',p.id==='tdm-panel-'+target);
