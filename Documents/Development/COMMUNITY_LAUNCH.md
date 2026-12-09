@@ -45,6 +45,8 @@ OwnLobby stores these as organizer-entered metadata and setup instructions; it n
 
 **Quick Join and sign-in (CL-02).** English, visual first, mobile first; a three-step track (Sign in, Game ID, Joined). Continue with Google leads in normal browsers; Messenger and other in-app browsers lead with the email code and show an open-in-browser helper (Google blocks embedded webviews). The tournament survives the Google round trip (`next`). Signed-in players skip sign-in; Django's two-week session keeps trusted devices signed in. Existing accounts are never linked on an unverified email; an organizer-created passwordless account is claimed by whoever proves the email (code or Google). Fields: the game's own required identity fields (dropdowns for region, server, platform; the tournament's platform is filled in), its in-game name, an optional Messenger name. Team, paid or extra-question tournaments get the quick sign-in, then the full form. GET is read-only; a repeat submit returns the existing registration.
 
+**Mobile sign-in (CL-07).** The code box is built for phones: `autocomplete="one-time-code"` so Android and iOS offer the code from the email, a numeric keyboard, a "Go" key, and no length limit in the markup so a pasted `123 456`, `123-456` or `Code: 123456` is cleaned to digits by script and again by the server; six digits submit automatically. After sending: an Open Gmail/Outlook/Yahoo shortcut for those providers, a 30 s "New code in 28s" countdown, and the cursor returns to the box when the player comes back from the mail app. In Messenger, Facebook and Instagram browsers the Google button is replaced by platform-specific help: Android gets the ⋮ route plus a Chrome button, iOS gets the ••• route to Safari (no Android intent), both get Copy. A browser that drops the tab mid-flow resumes at the code step (the pending email lives in the session) and the game ID, in-game name and Messenger name are kept on that device until the player has joined. Code and Quick-Join-Google sign-ins are remembered (ADR-019). The WebOTP API is SMS-only and not used.
+
 **Admin Add player (CL-02).** `/admin/players/add/`: find or create the account (no password, unverified until the email owner signs in), add to a team roster, register in a tournament (solo player, or the picked team with its roster snapshot), optionally confirm. One transaction; any failure saves nothing.
 
 **Competition operations (CL-03).** `Tournament.config['competition']`: pool size (4 or 8; pools are native Custom Tournaments), how the final stage is played (OwnLobby Friend Match or Custom Tournament), whether players may submit results, whether the OwnLobby match lobby is used, evidence off/optional/required. The bracket is one single-elimination tree; pool rounds and final rounds are blocks of that tree (ADR-011, ADR-017). Tournaments without this block keep today's managed Friend Match behaviour.
@@ -94,6 +96,8 @@ Automated (local `deltacrown_test` / `ownlobby_test` only, never production):
 - [x] Rooms: password visibility (participant of that block, staff, outsider), expiry warnings
 - [x] Match room off: players sent to Play, result POSTs refused, staff keep access; managed-mode regression
 - [x] Organizer page: players refused, cross-tournament match ids refused; Play page for pool members only
+- [x] Sign-in: pasted code formats, autofill hints, resend countdown and server wait, mail shortcut by provider, remembered sessions (code and Quick-Join Google only; password logins unchanged), sliding expiry, per-platform handoff, join draft
+- [x] Player stats and history: finished solo matches counted once, corrections and re-saves idempotent, handler agrees with the projector
 - [ ] Duo partner invite, organizer pairing, roster integrity, both players' history
 - [x] Playwright screenshots, Quick Join and organizer registration pages at 320-1280 (Chromium emulation; no overflow)
 - [x] Playwright screenshots, competition page and Play page at 320, 390 and 1280 (Chromium emulation; no overflow)
@@ -101,7 +105,7 @@ Automated (local `deltacrown_test` / `ownlobby_test` only, never production):
 
 Owner, on real devices (not claimed by automation):
 
-- [ ] Android Chrome and the Messenger in-app browser: open link, Google or code, join
+- [ ] Android Chrome, iOS Safari and the Messenger and Instagram in-app browsers: open link, Google or code, paste or autofill the code, come back from the mail app, join
 - [ ] Native Custom Tournament created, pairing imported into OwnLobby and matched
 - [ ] Co-op Friend Match 2v2 availability (gates Duo)
 - [ ] Production email delivery and Google callback
@@ -112,7 +116,7 @@ Owner, on real devices (not claimed by automation):
 - [ ] OL-02 signing-key rotation decision ([runbook](../../docs/runbooks/signing-key-rotation.md))
 - [ ] OL-01 provider-side confirmation
 - [ ] Supabase backup confirmed and a restore drill into a scratch database
-- [ ] GitGuardian incidents for the synthetic test passwords in PR #86/#87 marked as false positives (fixtures now generate passwords)
+- [ ] GitGuardian incidents 42888290 and 42869816: independently checked on 2026-12-09, every credential-shaped value the stack adds is a throwaway test fixture (`Pw!12345`, `AttackerPw!1`, `SetBySomeoneElse1` in two historical commits, gone from the tip; four-to-eight digit room codes), no keys, tokens, credential URLs or high-entropy strings; the owner still marks them as false positives in the GitGuardian dashboard
 - [ ] Production migrations listed (all additive) and approved
 - [ ] Production Google callback checked; `QUICK_JOIN_GOOGLE=0` hides Google if it fails
 - [ ] Rollback target recorded; code rollback is safe because migrations only add

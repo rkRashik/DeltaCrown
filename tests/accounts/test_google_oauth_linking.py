@@ -304,3 +304,21 @@ def test_google_claims_passwordless_organizer_created_account(client, google_set
     added.refresh_from_db()
     assert added.is_verified
     assert User.objects.filter(email__iexact="walkin@example.com").count() == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("next_url,remembered", [("/j/some-token/", True), ("/tournaments/", False)])
+def test_google_sign_in_is_remembered_only_for_quick_join(client, google_settings, monkeypatch, next_url, remembered):
+    _start_state(client)
+    session = client.session
+    session["google_oauth_next"] = next_url
+    session.save()
+    _patch_exchange(monkeypatch, sub=f"sub-{remembered}", email=f"rem-{remembered}@example.com", name="Remember Me")
+
+    assert _hit_callback(client).status_code in (301, 302)
+
+    assert bool(client.session.get("remember_device")) is remembered
+    if remembered:
+        assert client.session.get_expiry_age() > 59 * 86400
+    else:
+        assert client.session.get_expiry_age() <= 14 * 86400 + 5

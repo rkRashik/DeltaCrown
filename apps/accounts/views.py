@@ -547,6 +547,9 @@ class GoogleCallback(View):
             messages.success(request, f"Welcome back, {user.username}!")
 
         login(request, user, backend="apps.accounts.backends.EmailOrUsernameBackend")
+        if str(request.session.get("google_oauth_next", "")).startswith("/j/"):  # Quick Join players have no password
+            from apps.accounts.remember import remember_device
+            remember_device(request)
         request.session.pop("google_oauth_state", None)
 
         next_url = request.session.pop("google_oauth_next", None) or reverse("siteui:homepage")

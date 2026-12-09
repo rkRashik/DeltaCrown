@@ -18,6 +18,7 @@ from django.views import View
 from django.views.decorators.cache import never_cache
 
 from apps.accounts import email_code
+from apps.accounts.remember import keep_fresh
 from apps.common.display_time import to_site_time
 from apps.tournaments.models import Registration
 from apps.tournaments.services import quick_join_service as qj
@@ -32,6 +33,7 @@ ERRORS = {
     'email_failed': "We couldn't send the code. Try again in a minute.",
     'account_blocked': "The account for this email can't sign in right now. Please contact support.",
     'throttled': 'Too many attempts. Try again in {minutes} min.',
+    'too_soon': 'A code was just sent. Give it a moment, then ask again.',
     'code_invalid': "That code isn't right. Check it and try again.",
     'code_expired': 'That code has expired. Get a new one.',
     'code_locked': 'Too many wrong tries. Get a new code.',
@@ -46,6 +48,21 @@ TRACK = {'email': 'signin', 'code': 'signin'}  # Google or email code: both are 
 
 def _in_app(request) -> bool:
     return bool(IN_APP_UA.search(request.META.get('HTTP_USER_AGENT', '')))
+
+
+def _platform(request) -> str:
+    ua = request.META.get('HTTP_USER_AGENT', '')
+    return 'ios' if re.search(r'iPhone|iPad|iPod', ua) else ('android' if 'Android' in ua else 'other')
+
+
+MAIL_APPS = {  # webmail links open the installed app on phones; shown only for the player's own provider
+    'gmail.com': ('Gmail', 'https://mail.google.com/mail/u/0/#inbox'),
+    'googlemail.com': ('Gmail', 'https://mail.google.com/mail/u/0/#inbox'),
+    'outlook.com': ('Outlook', 'https://outlook.live.com/mail/0/inbox'),
+    'hotmail.com': ('Outlook', 'https://outlook.live.com/mail/0/inbox'),
+    'live.com': ('Outlook', 'https://outlook.live.com/mail/0/inbox'),
+    'yahoo.com': ('Yahoo Mail', 'https://mail.yahoo.com/'),
+}
 
 
 def _hero_image(tournament) -> str:
@@ -94,7 +111,7 @@ class QuickJoinView(View):
 
     def _render(self, request, step, *, status=200, **extra):
         link = self.link
-        ctx = {'step': step, 'link': link, 'in_app': _in_app(request)}
+        ctx = {'step': step, 'link': link, 'in_app': _in_app(request), 'platform': _platform(request)}
         if link:
             tournament = link.tournament
             here = reverse('quick_join', kwargs={'token': link.token})
@@ -114,6 +131,9 @@ class QuickJoinView(View):
                 'password_url': reverse('account:login') + '?next=' + here,
             })
         ctx.update(extra)
+        if step == 'code':
+            domain = (ctx.get('email') or '').rsplit('@', 1)[-1].lower()
+            ctx.update(resend_in=email_code.resend_wait(request), mail_app=MAIL_APPS.get(domain))
         return render(request, TEMPLATE, ctx, status=status)
 
     def _join_step(self, request, **extra):
@@ -132,6 +152,7 @@ class QuickJoinView(View):
             return self._render(request, 'dead', status=404)
         tournament = self.link.tournament
         if request.user.is_authenticated:
+            keep_fresh(request)
             registration = qj.existing_registration(tournament, request.user)
             if registration:
                 tone, title, body = _done_context(registration)

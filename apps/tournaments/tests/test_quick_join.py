@@ -494,3 +494,103 @@ def test_organizer_page_saves_methods(world):
     outsider = User.objects.create_user(username='nosy', email='nosy@example.com', password='x')
     client.force_login(outsider)
     assert client.get(page).status_code == 404
+
+
+# ---------- mobile sign-in UX: paste, autofill, persistence, recovery ----------
+
+IPHONE = 'Mozilla/5.0 (iPhone; CPU iPhone OS 17_4 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148 [FBAN/FBIOS;FBAV/450.0]'
+ANDROID = 'Mozilla/5.0 (Linux; Android 14; Pixel 7) AppleWebKit/537.36 Mobile Safari/537.36 [FB_IAB/FB4A;FBAV/450.0]'
+
+
+@pytest.mark.parametrize('typed', [lambda c: c, lambda c: f'{c[:3]} {c[3:]}', lambda c: f'Code: {c[:3]}-{c[3:]}', lambda c: '  ' + c + chr(10)])
+def test_pasted_code_formats_all_sign_in(world, mailoutbox, typed):
+    _, _, _, link = world
+    client = Client()
+    client.post(_url(link), {'action': 'email', 'email': 'paste@example.com'})
+    code = mailoutbox[-1].subject.rsplit(' ', 1)[-1]
+    resp = client.post(_url(link), {'action': 'code', 'code': typed(code)})
+    assert resp.status_code == 302 and '_auth_user_id' in client.session
+
+
+def test_code_box_carries_autofill_hints_and_no_paste_truncation(world, mailoutbox):
+    _, _, _, link = world
+    client = Client()
+    client.post(_url(link), {'action': 'email', 'email': 'hints@example.com'})
+    html = client.get(_url(link)).content.decode()
+    box = html[html.index('id="qj-code"') - 40:html.index('id="qj-code"') + 420]
+    for hint in ('autocomplete="one-time-code"', 'inputmode="numeric"', 'enterkeyhint="go"', 'autocapitalize="off"'):
+        assert hint in box
+    assert 'maxlength' not in box and 'data-autosubmit' in html  # a pasted "123 456" must reach the script whole
+    assert '6-digit' in html and 'Verify' in html
+
+
+def test_resend_waits_a_moment_and_shows_the_countdown(world, mailoutbox):
+    _, _, _, link = world
+    client = Client()
+    client.post(_url(link), {'action': 'email', 'email': 'wait@example.com'})
+    sent = len(mailoutbox)
+    resp = client.post(_url(link), {'action': 'resend'})
+    assert 'just sent' in resp.content.decode() and len(mailoutbox) == sent  # no second email, a clear reason
+    assert 'data-wait="' in client.get(_url(link)).content.decode()
+    EmailOTP.objects.update(created_at=timezone.now() - timedelta(seconds=45))
+    assert 'New code sent.' in client.post(_url(link), {'action': 'resend'}).content.decode()
+    assert len(mailoutbox) == sent + 1
+
+
+def test_mail_shortcut_only_for_known_providers(world, mailoutbox):
+    _, _, _, link = world
+    gmail, other = Client(), Client()
+    gmail.post(_url(link), {'action': 'email', 'email': 'someone@gmail.com'})
+    other.post(_url(link), {'action': 'email', 'email': 'someone@club.example.org'})
+    assert 'Open Gmail' in gmail.get(_url(link)).content.decode()
+    assert 'qj-mail' not in other.get(_url(link)).content.decode()
+
+
+def test_code_sign_in_is_remembered_but_password_sign_in_is_not(world, mailoutbox, settings):
+    _, _, _, link = world
+    settings.REMEMBER_DEVICE_DAYS = 60
+    client = Client()
+    _sign_up_by_code(client, link, 'keep@example.com', mailoutbox)
+    assert client.session.get('remember_device') is True
+    assert 59 * 86400 < client.session.get_expiry_age() <= 60 * 86400
+    user = User.objects.create_user(username='pwuser', email='pw@example.com', password=PW)
+    plain = Client()
+    plain.login(username='pwuser', password=PW)
+    assert 'remember_device' not in plain.session and plain.session.get_expiry_age() <= 14 * 86400 + 5
+
+
+def test_remembered_session_slides_forward_when_half_used(world, mailoutbox, settings):
+    _, _, _, link = world
+    settings.REMEMBER_DEVICE_DAYS = 60
+    client = Client()
+    _sign_up_by_code(client, link, 'slide@example.com', mailoutbox)
+    session = client.session
+    session.set_expiry(20 * 86400)  # 40 days used
+    session.save()
+    client.get(_url(link))
+    assert client.session.get_expiry_age() > 59 * 86400
+    session = client.session
+    session.set_expiry(50 * 86400)  # still fresh: not rewritten
+    session.save()
+    client.get(_url(link))
+    assert 49 * 86400 < client.session.get_expiry_age() <= 50 * 86400
+
+
+@pytest.mark.parametrize('agent,present,absent', [
+    (IPHONE, 'Open in Safari', 'intent://'),
+    (ANDROID, 'Open in browser', None),
+])
+def test_in_app_handoff_matches_the_phone(world, agent, present, absent):
+    _, _, _, link = world
+    html = Client(HTTP_USER_AGENT=agent).get(_url(link)).content.decode()
+    assert present in html and 'Copy' in html
+    assert (absent is None and 'intent://' in html) or (absent and absent not in html)
+
+
+def test_join_form_keeps_a_local_draft_and_clears_it_when_done(world, mailoutbox):
+    _, _, tournament, link = world
+    client = Client()
+    _sign_up_by_code(client, link, 'draft@example.com', mailoutbox)
+    assert f'data-draft="qj-draft-{tournament.id}"' in client.get(_url(link)).content.decode()
+    _join(client, link)
+    assert f'data-draft-clear="qj-draft-{tournament.id}"' in client.get(_url(link)).content.decode()

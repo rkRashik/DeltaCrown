@@ -223,6 +223,7 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 | CL-01 | Foundation and security fixes | P0 | REVIEW | Owner review of the Sprint 1 PR |
 | CL-02 | Quick Join for every game, registration methods, response import, Admin Add player | P0 | REVIEW | Owner review of PR #87 (stacked on #86) |
 | CL-03 | Competition operations: pools, external rooms, pairing import, results, stats | P0 | REVIEW | Owner review of PR #88 (stacked on #87) |
+| CL-07 | Mobile sign-in UX (Android and iOS) | P0 | REVIEW | Owner review; real-device check on Android Chrome, iOS Safari and the Messenger in-app browser |
 | CL-04 | Duo pair registration | P1 | TODO | After CL-03; release gated on device check of Co-op Friend Match |
 | CL-05 | Organizer Quick Ops and pilot UI polish | P0 | TODO | Mobile Quick Ops page, Messenger copy, rendered review; email-code usernames from the in-game name |
 | CL-06 | Launch readiness and private demo | P0 | TODO | Demo seed command, Playwright walkthrough, release checklist |
@@ -235,12 +236,23 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 - Moved to CL-03: the match-completed leaderboard handler reads match participants as objects and silently does nothing; repair it with the stats verification.
 - Owner gates (not code): [release checklist](COMMUNITY_LAUNCH.md#release-checklist).
 
+### CL-07
+
+**Mobile sign-in UX — P0 / REVIEW**
+
+- Done: code box with `one-time-code`, numeric keyboard, `enterkeyhint`, no `maxlength` (a pasted `123 456` or `Code: 123-456` reaches the script whole and the server also strips to digits); auto-submit when 6 digits are in; resend countdown (30 s, enforced server side as well); "Open Gmail / Outlook / Yahoo Mail" shortcut; Android and iOS specific open-in-browser help (the Chrome intent is Android only); join answers kept on the device until the player has joined; the cursor returns to the code box when the player comes back from the mail app; remembered sessions (ADR-019).
+- Not applicable: the WebOTP API reads SMS only, and we send no SMS. iOS and Android keyboards still suggest the code from the email because the subject carries it.
+- Investigated separately by Codex, not built here: WhatsApp reverse verification, WhatsApp Cloud API feasibility, other mobile sign-in methods.
+- Owner gates: ADR-019 approval before deploy; real-device checks (Android Chrome, iOS Safari, Messenger and Instagram in-app browsers, an email app round trip).
+
 ### CL-03
 
 **Competition operations — P0 / REVIEW**
 
 - Done: `Tournament.config['competition']` (pool size 4/8, Friend Match or Custom Tournament final, player match room on/off, screenshot off/optional/required, third place); frozen auditable draw with logged reset; in-game Tournament ID, private password, 168-hour expiry warnings and organizer-entered settings per pool or external final; in-game pair import with an on-device screenshot beside the picker; bracket built only once every pool is paired; per-match result rows (score, penalties, walkover, DQ, evidence) through `TOCMatchesService`; third-place match in the final stage; player Play page (pool, room, opponent, results); with the match room off, players are sent from the lobby routes to Play and their result POSTs are refused.
 - Stats: player profile history, win counts and `UserProfileStats` recompute read solo matches by user id and team matches by team id (they used Registration ids, so solo history was empty). Organizer results do not publish `match.completed`, so the leaderboard event handler (D4) stays unused on this path; repair it only if leaderboard stats are scoped in.
+- Stats (2026-12-09 follow-up): the match-completed handler was dead (wrong event bus, participants read as relations, counters that double count on a correction). A post-save projector now writes one `UserMatchHistory` row per player per match and recomputes `UserStats` from history, so corrections, resets and re-saves leave the numbers right. The old handler delegates solo matches to it.
+- Migration `0067` reviewed: two `CREATE TABLE` plus their foreign keys and indexes, nothing existing is altered or rewritten, `makemigrations --check` is clean, it reverses and re-applies cleanly; the foreign keys take brief locks on `tournaments_tournament` and `accounts_user`, so apply it off-peak. Room passwords are plaintext on purpose (shown to that pool's players).
 - Owner gates: production migration `0067` (additive), real-device check of a native Custom Tournament imported end to end.
 
 ### CL-02

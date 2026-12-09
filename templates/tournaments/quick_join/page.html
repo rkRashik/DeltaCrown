@@ -80,9 +80,13 @@
         {% if google_enabled and in_app %}
           <div class="qj-handoff">
             <p>{% include "tournaments/quick_join/_google.html" %} Google works in your browser</p>
+            {% if platform == 'ios' %}
+            <p class="qj-help">{% include "tournaments/quick_join/_icon.html" with name="external" %}<span>Tap <strong class="qj-strong">•••</strong> or the compass icon, then “Open in Safari”</span></p>
+            {% else %}
             <p class="qj-help">{% include "tournaments/quick_join/_icon.html" with name="external" %}<span>Tap <strong class="qj-strong">⋮</strong> at the top, then “Open in browser”</span></p>
+            {% endif %}
             <div class="qj-row">
-              <a class="qj-btn qj-btn--quiet qj-btn--small" href="{{ chrome_intent }}">{% include "tournaments/quick_join/_icon.html" with name="external" %} Chrome</a>
+              {% if platform == 'android' %}<a class="qj-btn qj-btn--quiet qj-btn--small" href="{{ chrome_intent }}">{% include "tournaments/quick_join/_icon.html" with name="external" %} Chrome</a>{% endif %}
               <button class="qj-btn qj-btn--quiet qj-btn--small" type="button" data-copy="{{ self_url }}" data-copied="Copied" aria-label="Copy link">{% include "tournaments/quick_join/_icon.html" with name="copy" %} Copy</button>
             </div>
           </div>
@@ -91,21 +95,23 @@
       {% elif step == 'code' %}
         <h2 class="qj-title">Enter the code</h2>
         <p class="qj-lead">Sent to <strong class="qj-strong">{{ email }}</strong>. Not there? Check spam.</p>
-        <form method="post" class="qj-form" data-qj-form>
+        {% if mail_app %}<a class="qj-btn qj-btn--quiet qj-btn--small qj-mail" href="{{ mail_app.1 }}" target="_blank" rel="noopener">{% include "tournaments/quick_join/_icon.html" with name="mail" %} Open {{ mail_app.0 }}</a>{% endif %}
+        <form method="post" class="qj-form" data-qj-form data-autosubmit>
           {% csrf_token %}<input type="hidden" name="action" value="code">
           <label class="qj-sr" for="qj-code">6-digit code</label>
-          <input class="qj-input qj-input--code" id="qj-code" name="code" required inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="••••••" data-digits autofocus>
+          <input class="qj-input qj-input--code" id="qj-code" name="code" required minlength="6" inputmode="numeric" autocomplete="one-time-code" enterkeyhint="go" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="••••••" data-digits autofocus aria-describedby="qj-code-help">
+          <p class="qj-help" id="qj-code-help">{% include "tournaments/quick_join/_icon.html" with name="clock" %}<span>Paste the whole code, or type it. It works for 10 minutes.</span></p>
           <button class="qj-btn qj-btn--primary" type="submit" data-busy="Checking…">Verify {% include "tournaments/quick_join/_icon.html" with name="arrow" %}</button>
         </form>
         <div class="qj-row qj-row--links">
-          <form method="post" data-qj-form>{% csrf_token %}<input type="hidden" name="action" value="resend"><button class="qj-link" type="submit">{% include "tournaments/quick_join/_icon.html" with name="refresh" %} New code</button></form>
+          <form method="post" data-qj-form>{% csrf_token %}<input type="hidden" name="action" value="resend"><button class="qj-link" type="submit"{% if resend_in %} data-wait="{{ resend_in }}"{% endif %}>{% include "tournaments/quick_join/_icon.html" with name="refresh" %} <span data-wait-label data-idle="New code">New code{% if resend_in %} in {{ resend_in }}s{% endif %}</span></button></form>
           <form method="post" data-qj-form>{% csrf_token %}<input type="hidden" name="action" value="change_email"><button class="qj-link" type="submit">{% include "tournaments/quick_join/_icon.html" with name="mail" %} Change email</button></form>
         </div>
 
       {% elif step == 'join' %}
         <h2 class="qj-title">Your {{ facts.game|default:'game' }} ID</h2>
         <p class="qj-lead">So the organizer can find you in the game.</p>
-        <form method="post" class="qj-form" data-qj-form novalidate>
+        <form method="post" class="qj-form" data-qj-form data-draft="qj-draft-{{ tournament.id }}" novalidate>
           {% csrf_token %}<input type="hidden" name="action" value="join">
           {% for f in fields %}
             <div class="qj-field">
@@ -150,7 +156,7 @@
         </form>
 
       {% elif step == 'done' %}
-        <div class="qj-done qj-done--{{ tone }}">
+        <div class="qj-done qj-done--{{ tone }}" data-draft-clear="qj-draft-{{ tournament.id }}">
           <span class="qj-done__badge">{% if tone == 'waitlisted' %}{% include "tournaments/quick_join/_icon.html" with name="hourglass" %}{% elif tone == 'other' %}{% include "tournaments/quick_join/_icon.html" with name="clock" %}{% else %}{% include "tournaments/quick_join/_icon.html" with name="check" %}{% endif %}</span>
           <h2 class="qj-title">{{ done_title }}</h2>
           <p class="qj-lead">{{ done_body }}</p>
