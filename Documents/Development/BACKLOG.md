@@ -224,9 +224,9 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 | CL-02 | Quick Join for every game, registration methods, response import, Admin Add player | P0 | REVIEW | Owner review of PR #87 (stacked on #86) |
 | CL-03 | Competition operations: pools, external rooms, pairing import, results, stats | P0 | REVIEW | Owner review of PR #88 (stacked on #87) |
 | CL-07 | Mobile sign-in UX (Android and iOS) | P0 | REVIEW | Owner review; real-device check on Android Chrome, iOS Safari and the Messenger in-app browser |
-| CL-04 | Duo pair registration | P1 | TODO | After CL-03; release gated on device check of Co-op Friend Match |
-| CL-05 | Organizer Quick Ops and pilot UI polish | P0 | TODO | Mobile Quick Ops page, Messenger copy, rendered review; email-code usernames from the in-game name |
-| CL-06 | Launch readiness and private demo | P0 | TODO | Demo seed command, Playwright walkthrough, release checklist |
+| CL-04 | Duo pair registration | P1 | REVIEW | Owner UAT of the Duo rehearsal; release gated on a device check of Co-op Friend Match |
+| CL-05 | Organizer Quick Ops and pilot UI polish | P0 | REVIEW | Owner UAT of Quick Ops on a phone |
+| CL-06 | Launch readiness and owner acceptance environment | P0 | REVIEW | Owner runs the UAT rehearsal (ops/uat); then release checklist and owner approvals |
 
 ### CL-01
 
@@ -235,6 +235,18 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 - Done (each with a regression test): date-driven LIVE to COMPLETED now reaches finalize; TOC announcement edit/delete scoped to the URL's tournament; Google sign-in links by email only to verified accounts; player withdrawal no longer fails on save and promotes the waitlist head under lock; registration is one transaction and a concurrent duplicate submit is handled; team minimum roster follows the game config; stale OTP brand assertion replaced by a stricter one.
 - Moved to CL-03: the match-completed leaderboard handler reads match participants as objects and silently does nothing; repair it with the stats verification.
 - Owner gates (not code): [release checklist](COMMUNITY_LAUNCH.md#release-checklist).
+
+### CL-04 / CL-05 / CL-06
+
+**Duo, Quick Ops, UAT environment: REVIEW**
+
+- Duo (ADR-013): nullable `Registration.partner` (migration `0068`, additive, partial unique constraint `unique_partner_per_tournament`). A pair is one registration, so capacity, draw, bracket, results and the Play page treat it as one entry; the pair shows as "A & B". Routes in: captain gets a signed 3-day partner link (no seat until the partner accepts), "I need a partner" entries paired by the organizer, either way a player can be in one pair only (service guards in `register_participant` and `existing_registration`, plus the database constraint). History and stats get one row per player. Result surfaces (podium labels, announcements) show the pair name.
+- Quick Ops `/toc/<slug>/quick/`: one phone page: next lifecycle step (guarded: it cannot start before the bracket exists or finish before there is a champion; closing registration also sets the deadline, because the TOC's date-based auto-advance otherwise reopens it), approve or reject, approve all, join link, tool tiles, English Messenger posts (never room passwords), champion.
+- Email-code accounts are renamed from the email-derived name to the in-game name when the Game Passport is first created (public usernames no longer expose an email prefix).
+- UAT (`ops/uat`, `settings_uat`): local-only disposable database `ownlobby_uat_test`, emails written to a folder and read at `/__uat__/inbox/`, every request needs an access key, nine isolated browser profiles, reset in one click. Seeds the organizer, eight players, a Solo cup, a Duo cup and a Draft cup; registers nobody.
+- Test repairs (no assertion weakened): dispute tests follow the current model (`reason_code`, `opened_by_user`, a submitted result); the team handler test builds its event and fixture correctly.
+- Wide regression (apps/tournaments/tests + tests/integration, 2026-12-09): 1084 passed, 107 failed, 17 errors, and the identical 124 fail on the previous commit (checked in a separate worktree): websocket and realtime, security-hardening, read-model, post-finalization, audit-log, round-robin and similar legacy suites. None touch the approved Solo/Duo journeys; none were introduced here.
+- Known, not fixed (legacy, outside the approved journeys): `templates/unfold_crispy/layout/table_inline_formset.html` needs `crispy_forms` (unused admin template); team ELO is not published from organizer-entered results (team tournaments only).
 
 ### CL-07
 

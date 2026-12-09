@@ -19,10 +19,13 @@ from django.utils import timezone
 DONE = ('completed', 'forfeit')
 
 
-def _users(match):
+def _players(match):
+    """Entry id -> the user ids behind it: one player in Solo, captain and partner in Duo."""
     from django.contrib.auth import get_user_model
-    ids = [i for i in (match.participant1_id, match.participant2_id) if i]
-    return {u.id: u for u in get_user_model().objects.filter(id__in=ids)}
+    from apps.tournaments.services.duo_service import side_players
+    sides = {i: side_players(match.tournament, i) for i in (match.participant1_id, match.participant2_id) if i}
+    known = set(get_user_model().objects.filter(id__in={u for ids in sides.values() for u in ids}).values_list('id', flat=True))
+    return {entry: [u for u in ids if u in known] for entry, ids in sides.items()}
 
 
 def project_match(match) -> None:
@@ -43,7 +46,7 @@ def project_match(match) -> None:
             _recompute(affected)
         return
 
-    users = _users(match)
+    players = _players(match)
     sides = ((match.participant1_id, match.participant2_id, match.participant2_name,
               match.participant1_score, match.participant2_score),
              (match.participant2_id, match.participant1_id, match.participant1_name,
@@ -51,18 +54,17 @@ def project_match(match) -> None:
     when = match.completed_at or match.updated_at or timezone.now()
     keep = set()
     for me, other, other_name, mine, theirs in sides:
-        if me not in users:
-            continue
-        keep.add(me)
-        affected.add((me, game_slug))
-        UserMatchHistory.objects.update_or_create(
-            match=match, user_id=me,
-            defaults=dict(
-                tournament=tournament, game_slug=game_slug, is_winner=match.winner_id == me, is_draw=False,
-                opponent_user_id=other, opponent_name=(other_name or '')[:255],
-                score_summary=f'{mine}-{theirs}', is_forfeit=match.state == 'forfeit', completed_at=when,
-            ),
-        )
+        for player in players.get(me, []):
+            keep.add(player)
+            affected.add((player, game_slug))
+            UserMatchHistory.objects.update_or_create(
+                match=match, user_id=player,
+                defaults=dict(
+                    tournament=tournament, game_slug=game_slug, is_winner=match.winner_id == me, is_draw=False,
+                    opponent_user_id=other, opponent_name=(other_name or '')[:255],
+                    score_summary=f'{mine}-{theirs}', is_forfeit=match.state == 'forfeit', completed_at=when,
+                ),
+            )
     UserMatchHistory.objects.filter(match=match).exclude(user_id__in=keep).delete()
     _recompute(affected)
 

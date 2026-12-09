@@ -55,9 +55,11 @@ OwnLobby stores these as organizer-entered metadata and setup instructions; it n
 
 **Results (CL-03).** Player stats read the match rows directly (solo by user id, team by team id), so a correction updates history and win counts with no separate sync. Organizer quick entry per match and per round (score, penalties winner and shoot-out score when level, walkover, disqualification) through the existing TOC match service, so advancement, correction blocking and the completion pipeline are unchanged. Player submission is used only where the organizer allows it. Corrections stay safe until a dependent match is played. Completed matches feed profile history and stats.
 
-**Duo (CL-04).** Pair registration on `Registration` (captain plus confirmed partner), not temporary teams. Released only after the device check.
+**Duo (CL-04).** Pair registration on `Registration.partner` (the captain's registration plus the partner), not temporary teams. The captain gets a signed partner link (3 days, no seat taken until the partner accepts) or asks to be paired by the organizer. One pair is one entry everywhere (capacity, draw, bracket, results, Play page); history and stats are written for both players; podium and announcements show "A & B". Released only after the device check.
 
-**Organizer Quick Ops (CL-05).** One mobile page inside the TOC permissions: registrations and waitlist, join links, draw, pools and pairing import, rooms and expiry, results with evidence, corrections, champion, and copy-ready Messenger messages.
+**Organizer Quick Ops (CL-05).** `/toc/<slug>/quick/`, one mobile page inside the TOC permissions: the guarded next step, approve and reject, join link, links to the draw/pairs/results page, copy-ready English Messenger posts and the champion. Draw, rooms, pair import and result entry stay on the Competition page.
+
+**Owner acceptance environment (CL-06).** `ops/uat`: a private rehearsal on the laptop and phones (same Wi-Fi) with synthetic players, emails shown at `/__uat__/inbox/`, an access key, isolated browser profiles, one-click reset. It never runs against production and does not test real Google or real email.
 
 **Design (CL-02 onward).** OwnLobby tokens, no platform redesign. Premium, fast, mobile first; no text-heavy screens or generic cards. Rendered screenshots reviewed at 320, 360, 390, 430, 768 and 1280 px. 44 px touch targets, visible focus, AA contrast.
 
@@ -68,8 +70,9 @@ OwnLobby stores these as organizer-entered metadata and setup instructions; it n
 | 1 Foundation and security | CL-01 | In review (PR #86) |
 | 2 Quick Join, registration methods, Add player, response import | CL-02 | In review (PR #87) |
 | 3 Competition operations: pools, external rooms, pairings, results | CL-03 | In review |
-| 3b Duo | CL-04 | Planned, release after device check |
-| 4 Quick Ops and premium UI | CL-05 | Planned |
+| 3b Duo | CL-04 | Built, in review; release after device check |
+| 4 Quick Ops and premium UI | CL-05 | Built, in review |
+| 5 Launch readiness and UAT | CL-06 | UAT environment built; owner rehearsal is the gate |
 | 5 Launch readiness and demo | CL-06 | Planned |
 
 Each sprint ends with a PR for owner review. No merge, deploy, production migration or public link without owner approval.
@@ -98,7 +101,7 @@ Automated (local `deltacrown_test` / `ownlobby_test` only, never production):
 - [x] Organizer page: players refused, cross-tournament match ids refused; Play page for pool members only
 - [x] Sign-in: pasted code formats, autofill hints, resend countdown and server wait, mail shortcut by provider, remembered sessions (code and Quick-Join Google only; password logins unchanged), sliding expiry, per-platform handoff, join draft
 - [x] Player stats and history: finished solo matches counted once, corrections and re-saves idempotent, handler agrees with the projector
-- [ ] Duo partner invite, organizer pairing, roster integrity, both players' history
+- [x] Duo partner invite, organizer pairing, roster integrity, both players' history (automated; browser rehearsal in Chromium)
 - [x] Playwright screenshots, Quick Join and organizer registration pages at 320-1280 (Chromium emulation; no overflow)
 - [x] Playwright screenshots, competition page and Play page at 320, 390 and 1280 (Chromium emulation; no overflow)
 - [ ] Full CI-equivalent batch green on the sprint PR

@@ -83,6 +83,15 @@ class Registration(SoftDeleteModel, TimestampedModel):
         help_text="User who registered (for solo tournaments or team captain)"
     )
     
+    partner = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        related_name='partner_registrations',
+        null=True,
+        blank=True,
+        help_text="Duo tournaments: the second player of this pair. The registering user is the captain",
+    )
+
     team_id = models.IntegerField(
         null=True,
         blank=True,
@@ -265,6 +274,12 @@ class Registration(SoftDeleteModel, TimestampedModel):
                 condition=models.Q(team_id__isnull=False, is_deleted=False),
                 name='unique_team_per_tournament'
             ),
+            # Duo: one player can be someone's partner only once per tournament
+            models.UniqueConstraint(
+                fields=['tournament', 'partner'],
+                condition=models.Q(partner__isnull=False, is_deleted=False),
+                name='unique_partner_per_tournament'
+            ),
             # Status must be valid
             models.CheckConstraint(
                 condition=models.Q(
@@ -278,6 +293,12 @@ class Registration(SoftDeleteModel, TimestampedModel):
             ),
         ]
     
+    @property
+    def entry_label(self) -> str:
+        """Name shown for this entry: the player, the team, or a Duo pair ("A & B")."""
+        from apps.tournaments.services.placement_service import _registration_label
+        return _registration_label(self)
+
     def __str__(self) -> str:
         participant = self.user.username if self.user else f"Team {self.team_id}"
         return f"{participant} â†’ {self.tournament.name} ({self.get_status_display()})"

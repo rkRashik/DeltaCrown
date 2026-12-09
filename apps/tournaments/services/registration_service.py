@@ -484,6 +484,10 @@ class RegistrationService:
                 )
             raise ValidationError("You are already registered for this tournament")
         
+        if Registration.objects.filter(tournament=tournament, partner=user, is_deleted=False).exclude(
+                status__in=[Registration.CANCELLED, Registration.REJECTED]).exists():
+            raise ValidationError("You are already entered in this tournament as a Duo partner")
+
         # For team registrations, check if team is already registered
         if team_id is not None:
             team_registered = Registration.objects.filter(
