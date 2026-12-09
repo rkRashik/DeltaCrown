@@ -164,6 +164,7 @@ class EmailOTP(models.Model):
 
     class Purpose(models.TextChoices):
         SIGNUP = "signup", "Signup"
+        LOGIN = "login", "Login"
 
     code = models.CharField(max_length=6)
     purpose = models.CharField(max_length=16, choices=Purpose.choices, default=Purpose.SIGNUP)
@@ -314,7 +315,8 @@ class EmailOTP(models.Model):
                 pending = self.pending_signup
                 EmailOTP.objects.filter(pending_signup=pending).delete()
                 pending.delete()
-            elif self.user and not self.user.is_verified:
+            elif self.user and not self.user.is_verified and self.purpose == self.Purpose.SIGNUP:
+                # A sign-in code never deletes an account: only abandoned signups are purged.
                 self.purge_user(self.user)
             return self.VerificationResult(False, "Too many attempts. Account removed for safety.", locked=True)
         return self.VerificationResult(False, "Invalid code. Please try again.")

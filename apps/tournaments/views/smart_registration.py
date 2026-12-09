@@ -55,6 +55,16 @@ class SmartRegistrationView(LoginRequiredMixin, View):
     """
     template_name = 'tournaments/registration/smart_register.html'
 
+    def dispatch(self, request, *args, **kwargs):
+        # Organizer-chosen entry (Quick Join link or Google Form) wins before the login wall.
+        if request.method == 'GET':
+            from apps.tournaments.services.registration_method import entry_redirect
+            tournament = Tournament.objects.filter(slug=kwargs.get('slug') or kwargs.get('tournament_slug')).first()
+            target = entry_redirect(tournament, request.GET.get('via', '')) if tournament else None
+            if target:
+                return redirect(target)
+        return super().dispatch(request, *args, **kwargs)
+
     def get(self, request, slug=None, tournament_slug=None):
         actual_slug = slug or tournament_slug
         tournament = get_object_or_404(

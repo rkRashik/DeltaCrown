@@ -625,8 +625,10 @@ def _resolve_google_user(*, request, sub, email, email_verified, name):
                 )
                 messages.error(request, "This account is currently disabled. Contact support.")
                 return (None, None, False)
-            if not existing.is_verified:
+            if not existing.is_verified and existing.has_usable_password():
                 # Whoever set this unverified account's password may not own the email: never auto-link.
+                # A passwordless one (organizer-created, CL-02) holds no one's credential, so Google proving
+                # the email is enough to claim it; it is marked verified on login below.
                 logger.warning(
                     "Refused Google link by email: user_id=%s has an unverified email", existing.id
                 )

@@ -10,11 +10,15 @@ Tracker: S0-B4
 
 from django.urls import path
 
-from apps.tournaments.views.toc import TOCView, TOCFormConfigurationView
+from apps.tournaments.views.toc import (
+    TOCView, TOCFormConfigurationView, TOCRegistrationMethodView, TOCResponseImportView,
+)
 
 app_name = 'toc'
 
 urlpatterns = [
     path('<slug:slug>/', TOCView.as_view(), name='hub'),
     path('<slug:slug>/form-configuration/', TOCFormConfigurationView.as_view(), name='form_configuration'),
+    path('<slug:slug>/registration-method/', TOCRegistrationMethodView.as_view(), name='registration_method'),
+    path('<slug:slug>/registration-method/import/', TOCResponseImportView.as_view(), name='response_import'),
 ]

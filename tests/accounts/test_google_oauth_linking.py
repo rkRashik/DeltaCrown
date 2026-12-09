@@ -8,6 +8,8 @@ Covers:
 - multiple users with same email → fails safely
 - scheduled-deletion + inactive accounts → blocked safely
 """
+import secrets
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -262,7 +264,7 @@ def test_inactive_user_cannot_link(client, google_settings, monkeypatch):
 def test_verified_google_email_does_not_take_over_unverified_local_account(client, google_settings, monkeypatch):
     # Pre-account-hijack: someone registered the victim's email (never verified) with their own password.
     planted = User.objects.create_user(
-        username="planted", email="victim@example.com", password="AttackerPw!1"
+        username="planted", email="victim@example.com", password=secrets.token_urlsafe(16)
     )
     assert not planted.is_verified
 
@@ -283,3 +285,22 @@ def test_verified_google_email_does_not_take_over_unverified_local_account(clien
     assert client.session.get("_auth_user_id") != str(planted.id)
     planted.refresh_from_db()
     assert not planted.is_verified
+
+
+@pytest.mark.django_db
+def test_google_claims_passwordless_organizer_created_account(client, google_settings, monkeypatch):
+    # Organizer "Add player" makes an unverified account with no password; Google proving the email claims it.
+    added = User.objects.create_user(username="walkin", email="walkin@example.com", password=None)
+    assert not added.is_verified and not added.has_usable_password()
+
+    _start_state(client)
+    _patch_exchange(monkeypatch, sub="sub-walkin", email="walkin@example.com", email_verified=True, name="Walk In")
+
+    resp = _hit_callback(client)
+
+    assert resp.status_code in (301, 302)
+    assert client.session.get("_auth_user_id") == str(added.id)
+    assert GoogleIdentity.objects.get(google_sub="sub-walkin").user_id == added.id
+    added.refresh_from_db()
+    assert added.is_verified
+    assert User.objects.filter(email__iexact="walkin@example.com").count() == 1

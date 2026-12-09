@@ -22,6 +22,12 @@ _CARD_PREVIEWS = {
 }
 
 
+def static_poster(slug):
+    """The checked-in public poster for a game slug, for pages that need art even without a card image."""
+    item = _CARD_PREVIEWS.get((slug or "").lower())
+    return static(item[1]) if item else ""
+
+
 def fast_game_card(game):
     """Return a compact hashed static preview or the original protected URL."""
     field = getattr(game, "card_image", None)

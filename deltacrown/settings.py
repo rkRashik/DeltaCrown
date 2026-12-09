@@ -963,6 +963,9 @@ GOOGLE_OAUTH_CLIENT_SECRET = (
     os.getenv("GOOGLE_CLIENT_SECRET")
     or os.getenv("DeltaCrown_OAUTH_CLIENT_SECRET", "")
 )
+# Quick Join leads with "Continue with Google" when a Google client is configured (owner, 2026-12-09).
+# QUICK_JOIN_GOOGLE=0 hides it, e.g. if the production callback check fails.
+QUICK_JOIN_GOOGLE = os.getenv("QUICK_JOIN_GOOGLE", "1") == "1"
 
 # Riot OAuth Client (RSO)
 # Required env vars for Riot Sign-On flow:
@@ -1878,6 +1881,11 @@ if _HAS_UNFOLD:
                         "title": "Registrations",
                         "icon": "how_to_reg",
                         "link": reverse_lazy("admin:tournaments_registration_changelist"),
+                    },
+                    {
+                        "title": "Add Player",
+                        "icon": "person_add",
+                        "link": reverse_lazy("admin_add_player"),
                     },
                     {
                         "title": "Matches",

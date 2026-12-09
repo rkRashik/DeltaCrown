@@ -16,6 +16,26 @@ from django.utils.translation import gettext as _
 logger = logging.getLogger(__name__)
 
 
+def field_choices(schema, field_name: str) -> List[Dict[str, Any]]:
+    """Allowed ``[{'value', 'label'}]`` for a select identity field (validator and Quick Join share this)."""
+    if not schema:
+        return []
+    mapping = {
+        'region': schema.region_choices,
+        'server': schema.server_choices or schema.region_choices,  # Fallback for Dota 2
+        'rank': schema.rank_choices,
+        'rank_mp': schema.rank_choices,  # CODM MP uses same rank list
+        'rank_br': schema.rank_choices,  # CODM BR uses same rank list
+        'peak_rank': schema.rank_choices,  # VALORANT peak rank
+        'premier_rating': getattr(schema, 'premier_rating_choices', None),  # CS2
+        'role': schema.role_choices,
+        'platform': getattr(schema, 'platform_choices', None),
+        'mode': getattr(schema, 'mode_choices', None),
+        'division': getattr(schema, 'division_choices', None),
+    }
+    return [c for c in (mapping.get(field_name) or []) if isinstance(c, dict) and 'value' in c]
+
+
 class PassportValidationError(Exception):
     """Raised when passport validation fails with field-level errors."""
     def __init__(self, field_errors: Dict[str, str], message: str = ""):
@@ -128,22 +148,7 @@ class GamePassportValidator:
         """Validate select fields against their allowed choices."""
         if not self.passport_schema:
             return
-        
-        # Map field names to their choice lists
-        choice_mappings = {
-            'region': self.passport_schema.region_choices,
-            'server': self.passport_schema.server_choices or self.passport_schema.region_choices,  # Fallback for Dota 2
-            'rank': self.passport_schema.rank_choices,
-            'rank_mp': self.passport_schema.rank_choices,  # CODM MP uses same rank list
-            'rank_br': self.passport_schema.rank_choices,  # CODM BR uses same rank list
-            'peak_rank': self.passport_schema.rank_choices,  # VALORANT peak rank
-            'premier_rating': getattr(self.passport_schema, 'premier_rating_choices', None),  # CS2
-            'role': self.passport_schema.role_choices,
-            'platform': getattr(self.passport_schema, 'platform_choices', None),
-            'mode': getattr(self.passport_schema, 'mode_choices', None),
-            'division': getattr(self.passport_schema, 'division_choices', None),
-        }
-        
+
         for config in self.identity_configs:
             # Only validate select fields
             if config.field_type != 'select':
@@ -156,7 +161,7 @@ class GamePassportValidator:
                 continue
             
             # Get valid choices for this field
-            choices = choice_mappings.get(config.field_name, [])
+            choices = field_choices(self.passport_schema, config.field_name)
             if not choices:
                 logger.warning(f"No choices defined for select field {config.field_name} in game {self.game.slug}")
                 continue

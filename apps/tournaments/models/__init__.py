@@ -82,6 +82,7 @@ from .match_ops import (
 from .announcement import (
     TournamentAnnouncement,  # Tournament announcements for participants
 )
+from .join_link import TournamentJoinLink  # CL-02 Quick Join links
 from .group import (
     Group,  # Group stage groups
     GroupStanding,  # Group standings tracking
@@ -208,6 +209,7 @@ __all__ = [
     'TournamentStaffRole',
     'StaffPermissionChecker',
     'TournamentAnnouncement',
+    'TournamentJoinLink',
     'Group',
     'GroupStanding',
     'GroupStage',

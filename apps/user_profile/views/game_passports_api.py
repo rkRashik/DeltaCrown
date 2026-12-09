@@ -21,7 +21,7 @@ import traceback as tb
 
 from apps.common.api_responses import (
     error_response, success_response, validation_error_response,
-    locked_error_response, duplicate_error_response, not_found_error_response
+    locked_error_response, not_found_error_response
 )
 from apps.user_profile.serializers import GameProfileSerializer
 
@@ -347,9 +347,10 @@ def create_game_passport_api(request):
         is_duplicate, existing_id = check_duplicate_passport(request.user, game)
         if is_duplicate:
             logger.info(f"[GP CREATE] [{request_id}] Duplicate passport detected: {existing_id}")
-            return duplicate_error_response(
+            return error_response(
+                error_code='DUPLICATE',
                 message=f'You already have a {game.display_name} passport. Edit it instead.',
-                metadata={'existing_passport_id': existing_id}
+                metadata={'existing_passport_id': existing_id},
             )
         
         # Phase 9A-15: Catch Django ValidationError explicitly

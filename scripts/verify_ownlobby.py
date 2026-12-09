@@ -42,6 +42,13 @@ REVIEWED_URL_TAGS = {
         "{% url 'account:login' %}",
         "{% url 'account:password_reset' %}",
     ],
+    # CL-02: the Registration Command Center links the new "How players join" page.
+    "templates/tournaments/toc/base.html": [
+        "{% url 'tournaments:group_draw_director' slug=tournament.slug %}",
+        "{% url 'toc:registration_method' tournament.slug %}",
+        "{% url 'toc:form_configuration' tournament.slug %}",
+        "{% url 'tournaments:smart_registration' tournament.slug %}",
+    ],
 }
 
 
@@ -157,7 +164,11 @@ def run(*, collect_static=False):
     report["new_failures"] += [f"Settings contract changed: {key}" for key, ok in contracts.items() if not ok]
     migrations = [name for name in changed if "migrations" in Path(name).parts]
     report["modified_migrations"] = migrations
-    approved = {"apps/common/migrations/0002_publishedmedia.py"}  # OL-08: additive PublishedMedia table, reviewed
+    approved = {
+        "apps/common/migrations/0002_publishedmedia.py",  # OL-08: additive PublishedMedia table, reviewed
+        "apps/accounts/migrations/0003_emailotp_login_purpose.py",  # CL-02: adds a choice value, no schema change
+        "apps/tournaments/migrations/0066_tournament_join_link.py",  # CL-02: additive TournamentJoinLink table
+    }
     report["new_failures"] += [f"Unexpected migration: {name}" for name in migrations if name not in approved]
     if collect_static:
         from django.core.management import call_command
