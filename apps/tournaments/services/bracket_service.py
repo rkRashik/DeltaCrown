@@ -1094,7 +1094,7 @@ class BracketService:
         registrations = Registration.objects.filter(
             tournament=tournament,
             status=Registration.CONFIRMED
-        ).select_related('user').order_by('registered_at')
+        ).select_related('user', 'partner').order_by('registered_at')
 
         # Pre-fetch team names for team tournaments
         team_ids = [r.team_id for r in registrations if r.team_id]
@@ -1121,6 +1121,9 @@ class BracketService:
                 # Solo tournament
                 participant_id = reg.user_id  # Store as integer
                 participant_name = reg.user.username if reg.user else f"User {reg.user_id}"
+                if reg.partner_id:  # Duo pair: shown as "A & B", identified by the captain
+                    from apps.tournaments.services.duo_service import pair_name
+                    participant_name = pair_name(reg)
                 is_team = False
             
             participants.append({

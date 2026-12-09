@@ -12,6 +12,7 @@ from dataclasses import dataclass, field
 
 from django.core.exceptions import ValidationError
 from django.db import IntegrityError, transaction
+from django.db.models import Q
 
 from apps.tournaments.models import Registration, Tournament
 from apps.tournaments.models.join_link import TournamentJoinLink
@@ -88,8 +89,8 @@ def quick_mode(tournament: Tournament) -> str:
 
 def existing_registration(tournament: Tournament, user) -> Registration | None:
     return Registration.objects.filter(
-        tournament=tournament, user=user, is_deleted=False, status__in=ACTIVE_STATUSES,
-    ).first()
+        Q(user=user) | Q(partner=user), tournament=tournament, is_deleted=False, status__in=ACTIVE_STATUSES,
+    ).first()  # a Duo partner is entered through their captain's registration
 
 
 def existing_passport(user, game):
@@ -225,7 +226,7 @@ def _registration_game_id(passport, values: dict) -> str:
     return str(meta.get('user_id') or values.get('user_id') or passport.identity_key or passport.ign)
 
 
-def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '') -> tuple[Registration, bool]:
+def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '', extra: dict | None = None) -> tuple[Registration, bool]:
     """Register ``user`` through ``link``. Returns (registration, created). Idempotent per user."""
     from apps.tournaments.services.registration_service import RegistrationService
 
@@ -245,6 +246,7 @@ def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '')
     }
     if messenger_name:
         registration_data['messenger_name'] = messenger_name.strip()[:80]
+    registration_data.update(extra or {})
     try:
         with transaction.atomic():
             registration = RegistrationService.register_participant(

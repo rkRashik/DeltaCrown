@@ -15,11 +15,12 @@ from django.views import View
 
 from apps.tournaments.models import Match, Tournament
 from apps.tournaments.services import competition_service as cs
+from apps.tournaments.services import duo_service as duo
 from apps.tournaments.views.quick_join import _hero_image
 from apps.tournaments.views.toc import TOCRegistrationMethodView
 
 EVIDENCE_CHOICES = [('off', 'Off'), ('optional', 'Optional'), ('required', 'Required')]
-NOTES = {'setup': 'Setup saved.', 'draw': 'Pools drawn.', 'reset': 'Draw reset.', 'room': 'Room saved.',
+NOTES = {'duo': 'Duo setting saved.', 'pair': 'Pair made.', 'setup': 'Setup saved.', 'draw': 'Pools drawn.', 'reset': 'Draw reset.', 'room': 'Room saved.',
          'pairs': 'Pairs saved.', 'result': 'Result saved.'}
 
 
@@ -54,7 +55,8 @@ class TOCCompetitionView(TOCRegistrationMethodView):
             'tournament': tournament, 'board': data, 'config': data['config'], 'players': players,
             'plan': plan, 'plan_error': plan_error, 'solo': tournament.participation_type == tournament.SOLO,
             'note': NOTES.get(request.GET.get('ok', '')), 'lifetime': cs.room_lifetime_hours(),
-            'warn_hours': cs.WARN_BEFORE, 'evidence_choices': EVIDENCE_CHOICES, **extra,
+            'warn_hours': cs.WARN_BEFORE, 'evidence_choices': EVIDENCE_CHOICES,
+            'duo_on': duo.is_duo(tournament), 'waiting': duo.waiting_for_partner(tournament), **extra,
         })
 
     def post(self, request, *args, **kwargs):
@@ -65,14 +67,18 @@ class TOCCompetitionView(TOCRegistrationMethodView):
             if tournament.participation_type != tournament.SOLO:
                 raise cs.CompetitionError('Pools are for solo tournaments.')
             self._apply(request, tournament, step)
-        except cs.CompetitionError as exc:
+        except (cs.CompetitionError, duo.DuoError) as exc:
             return self._page(request, tournament, error=str(exc))
         url = reverse('toc:competition', kwargs={'slug': tournament.slug}) + f'?ok={step}'
         return redirect(url + (f'#{anchor}' if anchor else ''))
 
     def _apply(self, request, tournament, step):
         post, user = request.POST, request.user
-        if step == 'setup':
+        if step == 'duo':
+            duo.set_duo(tournament, post.get('duo') == 'on')
+        elif step == 'pair':
+            duo.pair_players(tournament, user, _int(post.get('first'), 0), _int(post.get('second'), 0))
+        elif step == 'setup':
             cs.set_config(tournament, pool_size=_int(post.get('pool_size'), 0), final_ops=post.get('final_ops', ''),
                           lobby=post.get('lobby') == 'on', evidence=post.get('evidence', ''),
                           third_place=post.get('third_place') == 'on')

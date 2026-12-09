@@ -60,6 +60,25 @@
     </form>
   </details>
 
+  {# ---- duo pairs ---- #}
+  <details class="qj-panel"{% if duo_on and waiting %} open{% endif %} id="duo">
+    <summary>{% include "tournaments/quick_join/_icon.html" with name="users" %} Duo pairs <span class="qj-panel__meta">{% if duo_on %}On{% if waiting %} · {{ waiting|length }} need a partner{% endif %}{% else %}Off (solo){% endif %}</span></summary>
+    <form method="post" class="qj-form" data-qj-form>
+      {% csrf_token %}<input type="hidden" name="step" value="duo"><input type="hidden" name="at" value="duo">
+      <label class="qj-toggle">{% include "tournaments/quick_join/_icon.html" with name="users" %}<span>Two players enter as one pair</span><span class="qj-switch"><input type="checkbox" name="duo"{% if duo_on %} checked{% endif %}></span></label>
+      <button class="qj-btn qj-btn--quiet" type="submit" data-busy="Saving…">Save</button>
+    </form>
+    {% if duo_on and waiting|length >= 2 %}
+    <form method="post" class="qj-form" data-qj-form>
+      {% csrf_token %}<input type="hidden" name="step" value="pair"><input type="hidden" name="at" value="duo">
+      <p class="qj-help">{{ waiting|length }} players asked for a partner. Pick two to make a pair.</p>
+      <select class="qj-input qj-select" name="first" required aria-label="First player"><option value="">First player</option>{% for r in waiting %}<option value="{{ r.id }}">{{ r.registration_data.ign|default:r.user.username }}</option>{% endfor %}</select>
+      <select class="qj-input qj-select" name="second" required aria-label="Second player"><option value="">Second player</option>{% for r in waiting %}<option value="{{ r.id }}">{{ r.registration_data.ign|default:r.user.username }}</option>{% endfor %}</select>
+      <button class="qj-btn qj-btn--primary" type="submit" data-busy="Pairing…">Make the pair</button>
+    </form>
+    {% elif duo_on and waiting %}<p class="qj-help">One player is waiting for a partner. Share the join link to bring in another.</p>{% endif %}
+  </details>
+
   {# ---- draw ---- #}
   {% if not board.draw %}
   <form method="post" class="qj-draw" data-qj-form>

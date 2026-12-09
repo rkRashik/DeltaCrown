@@ -83,6 +83,15 @@ class Registration(SoftDeleteModel, TimestampedModel):
         help_text="User who registered (for solo tournaments or team captain)"
     )
     
+    partner = models.ForeignKey(
+        'accounts.User',
+        on_delete=models.SET_NULL,
+        related_name='partner_registrations',
+        null=True,
+        blank=True,
+        help_text="Duo tournaments: the second player of this pair. The registering user is the captain",
+    )
+
     team_id = models.IntegerField(
         null=True,
         blank=True,
@@ -264,6 +273,12 @@ class Registration(SoftDeleteModel, TimestampedModel):
                 fields=['tournament', 'team_id'],
                 condition=models.Q(team_id__isnull=False, is_deleted=False),
                 name='unique_team_per_tournament'
+            ),
+            # Duo: one player can be someone's partner only once per tournament
+            models.UniqueConstraint(
+                fields=['tournament', 'partner'],
+                condition=models.Q(partner__isnull=False, is_deleted=False),
+                name='unique_partner_per_tournament'
             ),
             # Status must be valid
             models.CheckConstraint(

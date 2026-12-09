@@ -20,6 +20,7 @@ import string
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
+from django.db.models import Q
 from django.utils import timezone
 
 from apps.tournaments.models import Match, Registration, Tournament
@@ -361,8 +362,8 @@ def is_staff(tournament: Tournament, user) -> bool:
 
 
 def participant_id(tournament: Tournament, user):
-    reg = Registration.objects.filter(tournament=tournament, user=user, status=Registration.CONFIRMED,
-                                      is_deleted=False).only('user_id', 'team_id').first()
+    reg = Registration.objects.filter(Q(user=user) | Q(partner=user), tournament=tournament,
+                                      status=Registration.CONFIRMED, is_deleted=False).only('user_id', 'team_id').first()
     if not reg:
         return None
     return reg.team_id or reg.user_id

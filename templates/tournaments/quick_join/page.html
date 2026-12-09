@@ -112,7 +112,8 @@
 
       {% elif step == 'join' %}
         <h2 class="qj-title">Your {{ facts.game|default:'game' }} ID</h2>
-        <p class="qj-lead">So the organizer can find you in the game.</p>
+        {% if pair_captain %}<p class="qj-alert qj-alert--ok" role="status">{% include "tournaments/quick_join/_icon.html" with name="users" %}<span>You're joining <strong>{{ pair_captain }}</strong> as a duo. Add your game ID to lock in the pair.</span></p>
+        {% else %}<p class="qj-lead">So the organizer can find you in the game.</p>{% endif %}
         <form method="post" class="qj-form" data-qj-form data-draft="qj-draft-{{ tournament.id }}" novalidate>
           {% csrf_token %}<input type="hidden" name="action" value="join">
           {% for f in fields %}
@@ -148,8 +149,14 @@
             </div>
             <p class="qj-help" id="qj-messenger-help">Only organizers see this.</p>
           </div>
+          {% if duo and not pair_captain %}
+          <fieldset class="qj-duo"><legend class="qj-label">This is a 2-player tournament</legend>
+            <label class="qj-choice"><input type="radio" name="duo_mode" value="invite" checked> <span><strong>I have a partner</strong><small>You get a link to send. The pair is entered when they open it.</small></span></label>
+            <label class="qj-choice"><input type="radio" name="duo_mode" value="need"> <span><strong>I need a partner</strong><small>The organizer will pair you with another player.</small></span></label>
+          </fieldset>
+          {% endif %}
           <label class="qj-check"><input type="checkbox" name="consent" required> <span>I agree to the <a href="{% url 'tournaments:detail' slug=tournament.slug %}" target="_blank" rel="noopener">tournament rules</a></span></label>
-          <button class="qj-btn qj-btn--primary" type="submit" data-busy="Joining…">Join tournament {% include "tournaments/quick_join/_icon.html" with name="arrow" %}</button>
+          <button class="qj-btn qj-btn--primary" type="submit" data-busy="Joining…">{% if duo and not pair_captain %}Continue{% else %}Join tournament{% endif %} {% include "tournaments/quick_join/_icon.html" with name="arrow" %}</button>
         </form>
         <form method="post" class="qj-who" data-qj-form>
           {% csrf_token %}<input type="hidden" name="action" value="signout">
@@ -157,11 +164,23 @@
           <button class="qj-link" type="submit">Not you?</button>
         </form>
 
+      {% elif step == 'invite' %}
+        <div class="qj-done qj-done--pending">
+          <span class="qj-done__badge">{% include "tournaments/quick_join/_icon.html" with name="users" %}</span>
+          <h2 class="qj-title">Send this to your partner</h2>
+          <p class="qj-lead">When they open it and add their game ID, you're both in. The link works for {{ invite_days }} days.</p>
+          <div class="qj-linkbox"><input class="qj-input" readonly value="{{ invite_url }}" aria-label="Invite link" onfocus="this.select()">
+            <button class="qj-btn qj-btn--primary qj-btn--small" type="button" data-copy="{{ invite_url }}" data-copied="Copied" aria-label="Copy invite link">{% include "tournaments/quick_join/_icon.html" with name="copy" %} Copy</button></div>
+          <a class="qj-btn qj-btn--quiet" href="https://wa.me/?text={{ invite_text|urlencode }}" target="_blank" rel="noopener">Send on WhatsApp</a>
+          <p class="qj-help">For Messenger, copy the link and paste it in the chat. Come back to this page any time to get the link again.</p>
+        </div>
+
       {% elif step == 'done' %}
         <div class="qj-done qj-done--{{ tone }}" data-draft-clear="qj-draft-{{ tournament.id }}">
           <span class="qj-done__badge">{% if tone == 'waitlisted' %}{% include "tournaments/quick_join/_icon.html" with name="hourglass" %}{% elif tone == 'other' %}{% include "tournaments/quick_join/_icon.html" with name="clock" %}{% else %}{% include "tournaments/quick_join/_icon.html" with name="check" %}{% endif %}</span>
           <h2 class="qj-title">{{ done_title }}</h2>
           <p class="qj-lead">{{ done_body }}</p>
+          {% if duo_pair %}<p class="qj-lead"><strong>{{ duo_pair }}</strong></p>{% endif %}
           <div class="qj-pass" aria-label="Your entry">
             <div class="qj-pass__row"><span class="qj-pass__k">{% include "tournaments/quick_join/_icon.html" with name="user" %}Player</span><span class="qj-pass__v">{{ request.user.username }}</span></div>
             <div class="qj-pass__row"><span class="qj-pass__k">{% include "tournaments/quick_join/_icon.html" with name="calendar" %}Starts</span><span class="qj-pass__v">{% if facts.start %}{{ facts.start|date:"D j M · g:i A" }}{% else %}Soon{% endif %}</span></div>
