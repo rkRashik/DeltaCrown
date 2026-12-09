@@ -567,6 +567,7 @@ class TournamentLifecycleService:
         # pipeline + audit trail run consistently.
         if status == Tournament.LIVE:
             should_finalize = False
+            has_winner = False
             reason_suffix = ''
             if tournament.tournament_end and now >= tournament.tournament_end:
                 should_finalize = True

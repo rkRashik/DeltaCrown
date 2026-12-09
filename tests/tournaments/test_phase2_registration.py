@@ -804,6 +804,40 @@ class TestWaitlistPromotion:
         assert waitlisted[1].waitlist_position == 1
         assert waitlisted[2].waitlist_position == 2
 
+    def test_withdrawal_promotes_waitlist_head_and_renumbers(self):
+        """Player withdrawal frees a seat: position 1 is promoted, the rest move up."""
+        organizer = _make_user()
+        game = _make_game()
+        tournament = _make_tournament(
+            game, organizer, max_participants=2,
+            participation_type=Tournament.SOLO,
+        )
+        RegistrationService.register_participant(
+            tournament_id=tournament.id, user=_make_user(),
+            registration_data={'game_id': f'f#{_uid()}'},
+        )
+        holder = RegistrationService.register_participant(
+            tournament_id=tournament.id, user=_make_user(),
+            registration_data={'game_id': f'h#{_uid()}'},
+        )
+        first, second = [
+            RegistrationService.register_participant(
+                tournament_id=tournament.id, user=_make_user(),
+                registration_data={'game_id': f'w{i}#{_uid()}'},
+            )
+            for i in range(2)
+        ]
+        assert (first.waitlist_position, second.waitlist_position) == (1, 2)
+
+        RegistrationService.withdraw_registration(holder, reason='test')
+
+        first.refresh_from_db()
+        second.refresh_from_db()
+        assert first.status == Registration.PENDING
+        assert first.waitlist_position is None
+        assert second.status == Registration.WAITLISTED
+        assert second.waitlist_position == 1
+
 
 # ===========================================================================
 # P2-T01 + T02 Model fields

@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 from typing import Any
 
+from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from apps.tournaments.models import Tournament, TournamentAnnouncement
@@ -76,8 +77,8 @@ class TOCAnnouncementsService:
         }
 
     @staticmethod
-    def update_announcement(announcement_id: int, data: dict) -> dict:
-        ann = TournamentAnnouncement.objects.get(pk=announcement_id)
+    def update_announcement(announcement_id: int, data: dict, *, tournament: Tournament) -> dict:
+        ann = get_object_or_404(TournamentAnnouncement, pk=announcement_id, tournament=tournament)
         for field in ("title", "message", "is_pinned", "is_important"):
             if field in data:
                 setattr(ann, field, data[field])
@@ -90,20 +91,13 @@ class TOCAnnouncementsService:
         return {"id": ann.id, "updated": True}
 
     @staticmethod
-    def delete_announcement(announcement_id: int, tournament: Tournament | None = None) -> dict:
-        ann = TournamentAnnouncement.objects.filter(pk=announcement_id).only("id", "tournament_id").first()
-        tournament_ref = tournament
-        if ann and tournament_ref is None:
-            tournament_ref = ann.tournament
-
-        TournamentAnnouncement.objects.filter(pk=announcement_id).delete()
-
-        if tournament_ref:
-            TOCAnnouncementsService._emit_hub_refresh(
-                tournament=tournament_ref,
-                action="deleted",
-                announcement_id=announcement_id,
-            )
+    def delete_announcement(announcement_id: int, *, tournament: Tournament) -> dict:
+        get_object_or_404(TournamentAnnouncement, pk=announcement_id, tournament=tournament).delete()
+        TOCAnnouncementsService._emit_hub_refresh(
+            tournament=tournament,
+            action="deleted",
+            announcement_id=announcement_id,
+        )
         return {"deleted": True}
 
     # ------------------------------------------------------------------

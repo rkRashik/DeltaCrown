@@ -516,6 +516,39 @@ def test_http_registration_journey_free_entry(world):
     assert other.status_code in (302, 403, 404)
 
 
+def test_http_registration_failure_after_create_leaves_no_orphan(world, monkeypatch):
+    from apps.tournaments.views.smart_registration import SmartRegistrationView
+
+    _organizer, players, _outsider, tournament = world
+    _open_registration(world)
+    original = SmartRegistrationView._process_registration
+
+    def create_then_fail(self, *args, **kwargs):
+        original(self, *args, **kwargs)
+        raise ValidationError('Late lineup check failed')
+
+    monkeypatch.setattr(SmartRegistrationView, '_process_registration', create_then_fail)
+    response = _web(players[0]).post(_url('register', tournament.slug), REGISTER_FORM, secure=True)
+    assert response.status_code == 200
+    assert not Registration.objects.filter(tournament=tournament, user=players[0]).exists()
+
+
+def test_http_concurrent_duplicate_submit_is_not_a_server_error(world, monkeypatch):
+    from django.db import IntegrityError
+    from apps.tournaments.views.smart_registration import SmartRegistrationView
+
+    _organizer, players, _outsider, tournament = world
+    _open_registration(world)
+
+    def lost_race(self, *args, **kwargs):
+        raise IntegrityError('duplicate key value violates unique constraint')
+
+    monkeypatch.setattr(SmartRegistrationView, '_process_registration', lost_race)
+    response = _web(players[0]).post(_url('register', tournament.slug), REGISTER_FORM, secure=True)
+    assert response.status_code == 302
+    assert response['Location'] == _url('detail', tournament.slug)
+
+
 def test_http_registration_closed_is_refused(world):
     organizer, players, _outsider, tournament = world
     _open_registration(world)

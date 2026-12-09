@@ -130,7 +130,7 @@ class AnnouncementDetailView(TOCBaseView):
     """PUT to update / DELETE to remove."""
 
     def put(self, request, slug, pk):
-        result = TOCAnnouncementsService.update_announcement(pk, request.data)
+        result = TOCAnnouncementsService.update_announcement(pk, request.data, tournament=self.tournament)
         return Response(result)
 
     def delete(self, request, slug, pk):

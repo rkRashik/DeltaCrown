@@ -37,5 +37,7 @@ def test_email_signup_and_verify_flow(client):
     assert user.is_verified
     assert not PendingSignup.objects.filter(pk=pending.pk).exists()
 
-    # Landed on homepage after signup verification
-    assert "DeltaCrown - Bangladesh" in resp2.content.decode()
+    # Landed on the branded homepage after signup verification
+    from deltacrown.branding import BRAND
+    assert resp2.redirect_chain[-1][0] == reverse("siteui:homepage")
+    assert f"<title>{BRAND['name']}" in resp2.content.decode()

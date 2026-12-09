@@ -72,6 +72,7 @@ Documents/
 !/Documents/Development/STATUS.md
 !/Documents/Development/DECISIONS.md
 !/Documents/Development/HANDOFF.md
+!/Documents/Development/COMMUNITY_LAUNCH.md
 # Reviewed project documentation: only these files are tracked; other local docs/ content stays private.
 /docs/*
 !/docs/index.md

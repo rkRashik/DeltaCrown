@@ -213,3 +213,24 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 - Evidence: [PR #38](https://github.com/rkRashik/DeltaCrown/pull/38) merged at 2026-10-29 19:05:48 +06:00 with four documentation commits, final head `418ec5d2`, merge `e1ef7372`. Original `330a9f63` was not the final head. STATUS/CHANGELOG retain documentation checks and baseline failures; that PR made no application implementation or deployment.
 - Acceptance: all ten documents tracked, only reviewed paths committed, private collections preserved, local links/anchors validated, public-safe evidence, dedicated branch/PR delivered and owner review recorded.
 - Next action: maintain this workspace through future task PRs. OL-01 remains unresolved independently.
+
+## Community launch (CL)
+
+Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.md). Branch `feature/community-launch`; one PR per sprint.
+
+| ID | Task | Priority | Status | Next action |
+|---|---|---|---|---|
+| CL-01 | Foundation and security fixes | P0 | REVIEW | Owner review of the Sprint 1 PR |
+| CL-02 | Quick Join (Solo) with email-code sign-in | P0 | TODO | Join-link model, read-only preview, email-code auth, join form |
+| CL-03 | External operations, pools, results, evidence, stats | P0 | TODO | After CL-02; includes the leaderboard event-handler repair |
+| CL-04 | Duo pair registration | P1 | TODO | After CL-03; release gated on device check of Co-op Friend Match |
+| CL-05 | Organizer Quick Ops and pilot UI polish | P0 | TODO | Mobile Quick Ops page, Messenger copy, rendered review |
+| CL-06 | Launch readiness and private demo | P0 | TODO | Demo seed command, Playwright walkthrough, release checklist |
+
+### CL-01
+
+**Foundation and security — P0 / REVIEW**
+
+- Done (each with a regression test): date-driven LIVE to COMPLETED now reaches finalize; TOC announcement edit/delete scoped to the URL's tournament; Google sign-in links by email only to verified accounts; player withdrawal no longer fails on save and promotes the waitlist head under lock; registration is one transaction and a concurrent duplicate submit is handled; team minimum roster follows the game config; stale OTP brand assertion replaced by a stricter one.
+- Moved to CL-03: the match-completed leaderboard handler reads match participants as objects and silently does nothing; repair it with the stats verification.
+- Owner gates (not code): [release checklist](COMMUNITY_LAUNCH.md#release-checklist).

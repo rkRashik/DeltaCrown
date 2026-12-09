@@ -256,3 +256,30 @@ def test_inactive_user_cannot_link(client, google_settings, monkeypatch):
     assert resp.url.endswith(reverse("account:login"))
     assert not GoogleIdentity.objects.filter(google_sub="sub-ghost").exists()
     assert client.session.get("_auth_user_id") != str(existing.id)
+
+
+@pytest.mark.django_db
+def test_verified_google_email_does_not_take_over_unverified_local_account(client, google_settings, monkeypatch):
+    # Pre-account-hijack: someone registered the victim's email (never verified) with their own password.
+    planted = User.objects.create_user(
+        username="planted", email="victim@example.com", password="AttackerPw!1"
+    )
+    assert not planted.is_verified
+
+    _start_state(client)
+    _patch_exchange(
+        monkeypatch,
+        sub="sub-victim",
+        email="victim@example.com",
+        email_verified=True,
+        name="Victim",
+    )
+
+    resp = _hit_callback(client)
+
+    assert resp.status_code in (301, 302)
+    assert resp.url.endswith(reverse("account:login"))
+    assert not GoogleIdentity.objects.filter(google_sub="sub-victim").exists()
+    assert client.session.get("_auth_user_id") != str(planted.id)
+    planted.refresh_from_db()
+    assert not planted.is_verified
