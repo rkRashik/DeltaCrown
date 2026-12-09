@@ -169,7 +169,8 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 - Relevant code: [mobile tournament detail](../../templates/tournaments/detailPages/_detail_mobile.html), [settings template](../../templates/user_profile/profile/settings_control_deck.html), [static assets](../../static/).
 - References/evidence: latest master includes mobile rich-text correction; [readiness report](../../docs/operations/deployment.md) retains earlier findings/fixes. No current comprehensive viewport or assistive-technology PASS.
 - Acceptance: record tested widths/devices/browsers; no horizontal overflow; complete navigation, forms, validation/errors, modals, keyboard/focus/labels/contrast/reduced-motion checks; preserve save, CSRF, AJAX and passport contracts. Proposed accessibility target is in PRD, not a certification claim.
-- Next action: audit actual representative pages and rank reproducible defects before scoped fixes.
+- Discovery refinement (2026-12-09): tournament Game, Status, search and advanced filters are ready for isolated review. The mobile sheet also covers Arena, Teams Hub and Scouting Grounds (teams and players). Public tournament sections now fit without sideways navigation. See [STATUS](STATUS.md#mobile-discovery-2026-12-09) for the scope and remaining device checks.
+- Next action: review the discovery changes and verify them on physical iOS and Android devices. The broader OL-10 accessibility and registration journey matrix remains open.
 
 ## OL-11
 

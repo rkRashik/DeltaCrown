@@ -61,6 +61,7 @@
     return `${url.pathname}${url.search}`;
   }
   function pushStateUrl() {
+    if ($('#scouting-filters-sheet')?.open) return;
     const next = stateUrl();
     if (next !== `${window.location.pathname}${window.location.search}`) window.history.pushState({ ft: state }, "", next);
   }
@@ -101,6 +102,12 @@
       if (active) o.setAttribute("aria-current", "page"); else o.removeAttribute("aria-current");
     });
     updateGameCurrent();
+    const mobileGame = $('[data-mobile-game-label]');
+    const selectedGame = $('#scouting-game-sheet [aria-current] .ol-sheet__label');
+    if (mobileGame) {
+      mobileGame.textContent = selectedGame?.firstChild.textContent.trim() || 'All games';
+      mobileGame.closest('button').toggleAttribute('data-active', Boolean(state.game));
+    }
   }
 
   function activePanel() { return panels.find(p => p.dataset.resultPanel === state.mode) || panels[0]; }
@@ -207,7 +214,12 @@
   });
   gameOptions.forEach(o => o.addEventListener("click", e => {
     e.preventDefault();
-    setState({ game: o.dataset.game || "" });
+    const selectGame = () => setState({ game: o.dataset.game || "" });
+    if (o.closest('#scouting-game-sheet')) {
+      window.OwnLobbySheets?.commit(selectGame);
+      return;
+    }
+    selectGame();
     $$("[data-game-select]").forEach(g => g.classList.remove("open"));
     closeCmdk();
   }));
@@ -411,14 +423,7 @@
     });
   }
 
-  /* ---- mobile filter ---- */
-  const mFilter = $("[data-mobile-filter]");
-  const mOverlay = $("[data-mobile-filter-overlay]");
-  function openMfilter() { if (!mFilter) return; mFilter.classList.add("open"); mOverlay.classList.add("open"); document.body.style.overflow = "hidden"; }
-  function closeMfilter() { if (!mFilter) return; mFilter.classList.remove("open"); mOverlay.classList.remove("open"); document.body.style.overflow = ""; }
-  $$("[data-open-mobile-filter]").forEach(b => b.addEventListener("click", openMfilter));
-  $$("[data-close-mobile-filter]").forEach(b => b.addEventListener("click", closeMfilter));
-  if (mOverlay) mOverlay.addEventListener("click", e => { if (e.target === mOverlay) closeMfilter(); });
+  $('#scouting-filters-sheet')?.addEventListener('close', pushStateUrl);
 
   /* ---- toast ---- */
   function toast(kind, title, sub) {
@@ -523,9 +528,15 @@
 
   /* ---- keyboard + history ---- */
   document.addEventListener("keydown", e => {
-    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); openCmdk(); return; }
-    if (e.key !== "Escape") return;
-    closeCmdk(); closeDrawer(); closePost(); closeMfilter();
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
+      e.preventDefault();
+      const mobileTrigger = $('[data-sheet-open="scouting-game-sheet"]');
+      if (mobileTrigger?.getClientRects().length) mobileTrigger.click();
+      else openCmdk();
+      return;
+    }
+    if (e.key !== "Escape" || e.target.closest('dialog.ol-sheet[open]')) return;
+    closeCmdk(); closeDrawer(); closePost();
   });
   window.addEventListener("popstate", () => {
     const adv = { fr: state.fr, fk: state.fk, tg: state.tg, minScore: state.minScore };

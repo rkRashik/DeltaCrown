@@ -12,6 +12,7 @@
 {% endblock %}
 
 {% block extra_css %}
+{% include "partials/mobile_sheet_assets.html" %}
 <style>
 /* Mobile overflow guard: prevent full-page sideways scroll from decorative bleed.
    NOTE: Do NOT set overflow-x on <html> — when both html+body have overflow-x:hidden,
@@ -1116,8 +1117,8 @@ img[loading="lazy"] {
 
 /* horizontal scrollers */
 .dcm-hx { display:flex; gap:12px; overflow-x:auto; padding:0 16px 4px; scroll-snap-type:x mandatory; }
-.dcm-hx::-webkit-scrollbar, .dcm-chips::-webkit-scrollbar { display:none; }
-.dcm-hx, .dcm-chips { scrollbar-width:none; -webkit-overflow-scrolling:touch; }
+.dcm-hx::-webkit-scrollbar { display:none; }
+.dcm-hx { scrollbar-width:none; -webkit-overflow-scrolling:touch; }
 
 /* quick actions */
 .dcm-qa { display:flex; gap:10px; padding:4px 16px 0; }
@@ -1136,12 +1137,8 @@ img[loading="lazy"] {
 .dcm-stat-val { font-family:'JetBrains Mono',monospace; font-weight:700; font-size:18px; font-variant-numeric:tabular-nums; letter-spacing:-0.02em; }
 .dcm-stat-lbl { font-size:9px; font-weight:600; letter-spacing:.07em; color:var(--m-mut); margin-top:3px; }
 
-/* game chips */
-.dcm-chips { display:flex; gap:8px; overflow-x:auto; padding:18px 16px 2px; }
-.dcm-chip { flex:none; display:flex; align-items:center; gap:7px; height:38px; padding:0 14px; border-radius:999px; font-size:13px; font-weight:600; white-space:nowrap; background:var(--m-chip); color:var(--m-ink2); box-shadow:inset 0 0 0 1px rgba(255,255,255,0.07); }
-.dcm-chip.is-active { background:rgba(10,132,255,0.18); color:#fff; box-shadow:inset 0 0 0 1px rgba(10,132,255,0.9); }
-.dcm-chip img { width:22px; height:22px; border-radius:7px; object-fit:cover; }
-.dcm-chip.has-logo { padding-left:7px; }
+.dcm-game-filter { padding: 14px 16px 0; }
+.dcm-game-filter .ol-sheet-trigger { width: 100%; }
 
 /* rankings */
 .dcm-rank-wrap { margin:0 16px; border-radius:16px; background:var(--m-surf); box-shadow:0 0 0 1px var(--m-line); overflow:hidden; }
@@ -1288,15 +1285,32 @@ img[loading="lazy"] {
         <div class="dcm-stat"><div class="dcm-stat-val" style="color:var(--m-red);">{{ stats.live_matches|default:0|intcomma }}</div><div class="dcm-stat-lbl">Live matches</div></div>
             </div>
 
-    {# ----- Game filter chips ----- #}
-    <div class="dcm-chips">
-        <a href="?game=all" class="dcm-chip dcm-tap {% if selected_game_slug == 'all' %}is-active{% endif %}">All</a>
-        {% for game in available_games %}
-        <a href="?game={{ game.slug }}" class="dcm-chip dcm-tap {% if game.icon or game.logo %}has-logo{% endif %} {% if selected_game_slug == game.slug %}is-active{% endif %}">
-            {% if game.icon %}<img src="{% image_url game.icon 'icon' %}" alt="">{% elif game.logo %}<img src="{% image_url game.logo 'icon' %}" alt="">{% endif %}{{ game.short_code|default:game.display_name }}
-        </a>
-        {% endfor %}
+    <div class="dcm-game-filter">
+        <button type="button" class="ol-sheet-trigger" data-sheet-open="dcm-game-sheet" aria-controls="dcm-game-sheet"
+                aria-expanded="false" aria-haspopup="dialog" {% if selected_game %}data-active{% endif %}>
+            <span class="ol-sheet-trigger__label">{% if selected_game %}<span class="sr-only">Game: </span>{{ selected_game.display_name }}{% else %}All games{% endif %}</span>
+        </button>
     </div>
+    <dialog id="dcm-game-sheet" class="ol-sheet ol-sheet--picker" aria-labelledby="dcm-game-title">
+        <div class="ol-sheet__panel">
+            {% include "partials/mobile_sheet_header.html" with heading_id="dcm-game-title" title="Choose a game" only %}
+            {% include "partials/mobile_sheet_search.html" %}
+            <div class="ol-sheet__body">
+                <a href="{% querystring game='all' page=None %}" class="ol-sheet__option" data-sheet-navigate data-sheet-option="All games" {% if not selected_game %}aria-current="true"{% endif %}>
+                    {% include "partials/mobile_sheet_game.html" with label="All games" all_games=True only %}
+                </a>
+                {% for game in available_games %}
+                {% with artwork=game.icon|default:game.logo %}
+                {% if artwork %}{% image_url artwork 'icon' as icon %}{% endif %}
+                <a href="{% querystring game=game.slug page=None %}" class="ol-sheet__option" data-sheet-navigate data-sheet-option="{{ game.display_name }} {{ game.short_code }} {{ game.slug }}" {% if selected_game_slug == game.slug %}aria-current="true"{% endif %}>
+                    {% include "partials/mobile_sheet_game.html" with label=game.display_name image_url=icon only %}
+                </a>
+                {% endwith %}
+                {% endfor %}
+                <p class="ol-sheet__empty" data-sheet-empty role="status" hidden>No games match your search.</p>
+            </div>
+        </div>
+    </dialog>
 
     {# ----- Rankings ----- #}
     <div class="dcm-sec-head">
