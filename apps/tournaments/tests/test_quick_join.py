@@ -1,4 +1,5 @@
 """Quick Join (CL-02): link lifecycle, email-code auth, minimal registration, integrity."""
+import secrets
 import threading
 from datetime import timedelta
 from decimal import Decimal
@@ -18,6 +19,8 @@ from apps.tournaments.models import Registration, Tournament
 from apps.tournaments.models.join_link import TournamentJoinLink
 from apps.tournaments.services import quick_join_service as qj
 from apps.user_profile.models import GameProfile
+
+PW = secrets.token_urlsafe(16)  # generated per run: no credential-like literals in the repo
 
 User = get_user_model()
 MESSENGER_UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 [FB_IAB/MESSENGER;FBAV/450.0;]'
@@ -137,19 +140,19 @@ def test_new_player_signs_up_by_code_without_password(world, mailoutbox):
 
 def test_existing_verified_player_signs_in_by_code(world, mailoutbox):
     _, _, _, link = world
-    user = User.objects.create_user(username='veteran', email='vet@example.com', password='Pw!12345')
+    user = User.objects.create_user(username='veteran', email='vet@example.com', password=PW)
     user.mark_email_verified()
     client = Client()
     _sign_up_by_code(client, link, 'vet@example.com', mailoutbox)
     assert client.session.get('_auth_user_id') == str(user.id)
     assert User.objects.filter(email__iexact='vet@example.com').count() == 1
     user.refresh_from_db()
-    assert user.check_password('Pw!12345')  # verified accounts keep their password
+    assert user.check_password(PW)  # verified accounts keep their password
 
 
 def test_unverified_account_loses_unproven_password_on_code_sign_in(world, mailoutbox):
     _, _, _, link = world
-    planted = User.objects.create_user(username='planted', email='owner@example.com', password='SetBySomeoneElse1')
+    planted = User.objects.create_user(username='planted', email='owner@example.com', password=secrets.token_urlsafe(16))
     client = Client()
     _sign_up_by_code(client, link, 'owner@example.com', mailoutbox)
     planted.refresh_from_db()

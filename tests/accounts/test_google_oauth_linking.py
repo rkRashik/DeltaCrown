@@ -8,6 +8,8 @@ Covers:
 - multiple users with same email → fails safely
 - scheduled-deletion + inactive accounts → blocked safely
 """
+import secrets
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
@@ -262,7 +264,7 @@ def test_inactive_user_cannot_link(client, google_settings, monkeypatch):
 def test_verified_google_email_does_not_take_over_unverified_local_account(client, google_settings, monkeypatch):
     # Pre-account-hijack: someone registered the victim's email (never verified) with their own password.
     planted = User.objects.create_user(
-        username="planted", email="victim@example.com", password="AttackerPw!1"
+        username="planted", email="victim@example.com", password=secrets.token_urlsafe(16)
     )
     assert not planted.is_verified
 
