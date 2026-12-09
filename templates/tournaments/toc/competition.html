@@ -24,7 +24,7 @@
 
   {# ---- the plan, as a strip: players → pools → final ---- #}
   <ol class="qj-flow" aria-label="Competition plan">
-    <li class="qj-flow__step">{% include "tournaments/quick_join/_icon.html" with name="users" %}<strong>{{ players }}</strong><span>players</span></li>
+    <li class="qj-flow__step">{% include "tournaments/quick_join/_icon.html" with name="users" %}<strong>{{ players }}</strong><span>{% if duo_on %}pairs{% else %}players{% endif %}</span></li>
     <li class="qj-flow__step">{% include "tournaments/quick_join/_icon.html" with name="grid" %}<strong>{% if plan %}{{ plan.pools|length }}×{{ plan.pool_size }}{% else %}–{% endif %}</strong><span>pools</span></li>
     <li class="qj-flow__step{% if config.final_ops == 'custom_tournament' %} is-ext{% endif %}">{% include "tournaments/quick_join/_icon.html" with name="trophy" %}<strong>{% if plan and plan.pools|length == 1 %}Pool{% elif config.final_ops == 'custom_tournament' %}Custom{% else %}Friend{% endif %}</strong><span>final</span></li>
   </ol>
@@ -156,11 +156,11 @@
         <div class="qj-pair">
           <span class="qj-pair__n">{{ forloop.counter }}</span>
           <select class="qj-input qj-select qj-input--plain" name="a{{ slot.i }}" aria-label="Match {{ forloop.counter }}, player 1" required>
-            <option value="">Player</option>{% for p in block.players %}<option value="{{ p.id }}"{% if p.id == slot.a %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+            <option value="">{% if duo_on %}Pair{% else %}Player{% endif %}</option>{% for p in block.players %}<option value="{{ p.id }}"{% if p.id == slot.a %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
           </select>
           <i>vs</i>
           <select class="qj-input qj-select qj-input--plain" name="b{{ slot.i }}" aria-label="Match {{ forloop.counter }}, player 2" required>
-            <option value="">Player</option>{% for p in block.players %}<option value="{{ p.id }}"{% if p.id == slot.b %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+            <option value="">{% if duo_on %}Pair{% else %}Player{% endif %}</option>{% for p in block.players %}<option value="{{ p.id }}"{% if p.id == slot.b %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
           </select>
         </div>
         {% endfor %}

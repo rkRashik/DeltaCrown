@@ -91,6 +91,7 @@ def _facts(tournament):
         'start': to_site_time(tournament.tournament_start) if tournament.tournament_start else None,
         'game': tournament.game.display_name if tournament.game_id else '',
         'solo': tournament.participation_type == tournament.SOLO,
+        'duo': duo.is_duo(tournament),
     }
 
 

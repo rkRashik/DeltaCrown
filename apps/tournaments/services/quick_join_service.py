@@ -200,6 +200,7 @@ def ensure_passport(user, game, values: dict):
     display_name = _display_name(metadata) or ign
     try:
         with transaction.atomic():
+            _adopt_game_name(user, display_name)
             return GameProfile.objects.create(
                 user=user, game=game,
                 game_display_name=game.display_name or game.name,
@@ -215,6 +216,21 @@ def ensure_passport(user, game, values: dict):
         if existing_passport(user, game):
             return existing_passport(user, game)
         raise QuickJoinError('identity_in_use')
+
+
+def _squash(text: str) -> str:
+    return re.sub(r'[^a-z0-9]', '', (text or '').lower())
+
+
+def _adopt_game_name(user, ign: str) -> None:
+    """A passwordless account is first named after its email; the username is public (profile URL), so once we
+    know the in-game name, use that instead. Only touches accounts still carrying the email-derived name."""
+    from apps.accounts.views import unique_username_from
+    local = _squash((user.email or '').split('@')[0])
+    if user.has_usable_password() or not local or not _squash(ign) or not _squash(user.username).startswith(local):
+        return
+    user.username = unique_username_from(ign)
+    user.save(update_fields=['username'])
 
 
 def _display_name(metadata: dict) -> str:

@@ -1345,6 +1345,18 @@
                     </p>
                 </div>
 
+                {# CL-05: the phone-sized day-of page #}
+                <a href="{% url 'toc:quick' tournament.slug %}" class="group flex items-center gap-4 rounded-xl border border-theme/35 bg-dc-surface/60 p-4 hover:border-theme/60 hover:bg-theme/5 transition-all">
+                    <div class="w-10 h-10 rounded-lg border border-theme/30 bg-theme/10 flex items-center justify-center shrink-0">
+                        <i data-lucide="zap" class="w-5 h-5 text-theme"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h4 class="text-sm font-black text-white">Quick Ops</h4>
+                        <p class="mt-0.5 text-xs text-dc-text">Next step, approve players, Messenger posts and the champion, built for your phone.</p>
+                    </div>
+                    <i data-lucide="arrow-right" class="w-4 h-4 text-theme ml-auto shrink-0"></i>
+                </a>
+
                 {% if tournament.participation_type == 'solo' %}
                 {# CL-03: pools played as in-game Custom Tournaments, with an OwnLobby or in-game final #}
                 <a href="{% url 'toc:competition' tournament.slug %}" class="group flex items-center gap-4 rounded-xl border border-theme/35 bg-dc-surface/60 p-4 hover:border-theme/60 hover:bg-theme/5 transition-all">

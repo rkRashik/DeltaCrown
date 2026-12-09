@@ -205,3 +205,11 @@ def test_solo_tournaments_are_unchanged(db):
     assert response.status_code == 302
     reg = Registration.objects.get(tournament=tournament)
     assert reg.partner_id is None and 'duo' not in reg.registration_data
+
+
+def test_results_name_the_pair_not_just_the_captain(cup):
+    _, tournament, link = cup
+    reg = _pair(tournament, link, 9)
+    assert reg.entry_label == 'cap9-ign & par9-ign'
+    from apps.tournaments.services.placement_service import _registration_label
+    assert _registration_label(reg) == 'cap9-ign & par9-ign'

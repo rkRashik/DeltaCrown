@@ -45,6 +45,7 @@ REVIEWED_URL_TAGS = {
     # CL-02: the Registration Command Center links the new "How players join" page.
     # CL-03: the brackets view links the in-game pools (competition) page.
     "templates/tournaments/toc/base.html": [
+        "{% url 'toc:quick' tournament.slug %}",  # CL-05: Quick Ops card
         "{% url 'toc:competition' tournament.slug %}",
         "{% url 'tournaments:group_draw_director' slug=tournament.slug %}",
         "{% url 'toc:registration_method' tournament.slug %}",

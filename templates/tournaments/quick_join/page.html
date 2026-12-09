@@ -32,11 +32,11 @@
       <ul class="qj-facts" aria-label="Tournament facts">
         <li>{% include "tournaments/quick_join/_icon.html" with name="calendar" %}<span>{% if facts.start %}<time datetime="{{ facts.start|date:'c' }}">{{ facts.start|date:"D j M · g:i A" }}</time>{% else %}Date soon{% endif %}</span></li>
         <li>{% include "tournaments/quick_join/_icon.html" with name="ticket" %}<span>{% if tournament.has_entry_fee %}{{ tournament.entry_fee_amount|floatformat:0 }} {{ tournament.entry_fee_currency|default:'' }}{% else %}Free{% endif %}</span></li>
-        <li>{% include "tournaments/quick_join/_icon.html" with name=facts.solo|yesno:"user,users" %}<span>{% if facts.solo %}Solo{% else %}Teams{% endif %}</span></li>
+        <li>{% include "tournaments/quick_join/_icon.html" with name=facts.solo|yesno:"user,users" %}<span>{% if facts.duo %}Duo (2 players){% elif facts.solo %}Solo{% else %}Teams{% endif %}</span></li>
       </ul>
       <div class="qj-seats">
         <progress class="qj-meter" value="{{ facts.taken }}" max="{{ facts.max|default:1 }}" aria-label="{{ facts.taken }} of {{ facts.max }} spots taken">{{ facts.taken }}/{{ facts.max }}</progress>
-        <p class="qj-seats__text"><strong>{{ facts.taken }}</strong>/{{ facts.max }} spots</p>
+        <p class="qj-seats__text"><strong>{{ facts.taken }}</strong>/{{ facts.max }} {% if facts.duo %}pairs{% else %}spots{% endif %}</p>
       </div>
     </div>
   </header>

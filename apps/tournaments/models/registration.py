@@ -293,6 +293,12 @@ class Registration(SoftDeleteModel, TimestampedModel):
             ),
         ]
     
+    @property
+    def entry_label(self) -> str:
+        """Name shown for this entry: the player, the team, or a Duo pair ("A & B")."""
+        from apps.tournaments.services.placement_service import _registration_label
+        return _registration_label(self)
+
     def __str__(self) -> str:
         participant = self.user.username if self.user else f"Team {self.team_id}"
         return f"{participant} â†’ {self.tournament.name} ({self.get_status_display()})"

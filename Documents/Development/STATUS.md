@@ -16,6 +16,7 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 * CL-03 (2026-12-09) in review as PR #88 (stacked on #87), not merged or deployed: in-game pools with a frozen draw, room IDs and private passwords with expiry warnings, in-game pair import, organizer results with penalties, walkover, DQ and third place, a player Play page, and a match-room switch. One additive migration (`0067`). Player profile history and win counts now find solo matches (they looked up Registration ids).
 * CL-07 mobile sign-in UX in review on `feature/community-launch-auth-ux` (stacked on #88). Needs owner approval of ADR-019 (remembered sessions) before deploy. WhatsApp reverse verification, Cloud API feasibility and other mobile methods are being investigated separately by Codex and are not built here.
 * Player stats were not being recorded from match results (dead handler); fixed in PR #88 with an idempotent projector. Migration `0067` review is in [BACKLOG](BACKLOG.md#cl-03).
+* Duo, Quick Ops and the owner UAT environment are built (CL-04/05/06, branch `feature/community-launch-duo`, stacked on #89). The next gate is the owner's manual rehearsal: see `ops/uat/UAT_GUIDE.md`. Automated browser runs used Chromium emulation only; no physical device has been tested.
 * WhatsApp sign-in requested (2026-12-09): not built; it needs the paid WhatsApp Business Platform and owner approval (proposed ADR-018).
 * GitGuardian flags synthetic fixture passwords in PR #86/#87 (no real credentials). Fixtures now generate passwords; the owner marks the two incidents as false positives.
 * Local verification runs only on the disposable test database (`ops/docker-compose.test.yml`, port 5433).
@@ -25,7 +26,7 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 * PR #77, wallet PIN (6-digit policy, verified changes, shared lockout): reviewed, mergeable, no migrations, **not live**. Residual wallet risk until it ships: withdrawal requests are reachable and processed by staff in the Django admin, so verify each request. The lockout in `withdraw_request` and `pin_verify` is not atomic even after #77 (follow-up needed). See [security.md](../../docs/operations/security.md#wallet-and-coins).
 * Draft PR #47 (inactive QA I/O deadline contracts): not live, leave untouched.
 * Fixed on the CL branch 2026-12-09 (PR #87): a duplicate Game Passport returned 500; it now returns 409. The six stale passport API tests follow the current contract.
-* Quick Join's email-code signup derives the username from the email's local part, which can expose part of an address publicly; follow-up in CL-05 (name new accounts after the in-game name, as the CSV import already does).
+* Quick Join accounts made by email code are renamed to the in-game name when the Game Passport is created (done in CL-05), so a public profile URL no longer carries an email prefix.
 * Not verified at launch: a pre-deploy Supabase backup (confirm one exists), live Google OAuth callback and email delivery, Redis and memory behaviour under real traffic, real-device and non-Chromium QA.
 * OL-13 formal launch acceptance and the OL-01 provider-side verification need owner evidence (see BACKLOG).
 

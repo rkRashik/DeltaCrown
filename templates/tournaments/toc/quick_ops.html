@@ -1,0 +1,90 @@
+{% load static %}<!doctype html>
+<html lang="en" class="qj-root">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Quick Ops · {{ tournament.name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  {% include "partials/brand_head.html" %}
+  <link rel="stylesheet" href="{% static 'tournaments/quick_join/quick-join.css' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}">
+  <script src="{% static 'tournaments/quick_join/quick-join.js' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}" defer></script>
+</head>
+<body class="qj-body">
+<main class="qj-ops qj-ops--wide">
+  <a class="qj-link qj-ops__back" href="{% url 'toc:hub' tournament.slug %}"><svg class="qj-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Operations</a>
+  <h1 class="qj-ops__title">Quick Ops</h1>
+  <p class="qj-lead">{{ tournament.name }} · <span class="qj-status qj-status--{% if tournament.status == 'live' %}confirmed{% else %}pending{% endif %}">{{ tournament.get_status_display }}</span></p>
+
+  {% if note %}<p class="qj-alert qj-alert--ok" role="status">{% include "tournaments/quick_join/_icon.html" with name="check" %}<span>{{ note }}</span></p>{% endif %}
+  {% if error %}<p class="qj-alert qj-alert--error" role="alert">{% include "tournaments/quick_join/_icon.html" with name="alert" %}<span>{{ error }}</span></p>{% endif %}
+
+  {% if champion %}
+  <section class="qj-champ" aria-label="Champion">{% include "tournaments/quick_join/_icon.html" with name="trophy" %}<div><span>Champion</span><strong>{{ champion }}</strong></div></section>
+  {% endif %}
+
+  {# ---- the one thing to do next ---- #}
+  {% if step %}
+  <section class="qj-next" aria-label="Next step">
+    <div><span class="qj-next__k">Next step</span><strong>{{ step.1 }}</strong><p>{{ step.2 }}</p></div>
+    {% if step_blocked %}<p class="qj-help qj-help--warn">{% include "tournaments/quick_join/_icon.html" with name="alert" %}<span>{{ step_blocked }}</span></p>
+    {% else %}<form method="post" data-qj-form>{% csrf_token %}<input type="hidden" name="step" value="advance">
+      <button class="qj-btn qj-btn--primary" type="submit" data-busy="Working…">{{ step.1 }} {% include "tournaments/quick_join/_icon.html" with name="arrow" %}</button></form>{% endif %}
+  </section>
+  {% endif %}
+
+  <ol class="qj-flow" aria-label="Progress">
+    <li class="qj-flow__step">{% include "tournaments/quick_join/_icon.html" with name="users" %}<strong>{{ seated }}</strong><span>{% if duo_on %}pairs in{% else %}players in{% endif %}</span></li>
+    <li class="qj-flow__step">{% include "tournaments/quick_join/_icon.html" with name="hourglass" %}<strong>{{ pending }}</strong><span>to approve</span></li>
+    <li class="qj-flow__step">{% include "tournaments/quick_join/_icon.html" with name="swords" %}<strong>{{ progress.done }}/{{ progress.matches }}</strong><span>matches</span></li>
+  </ol>
+
+  {# ---- go to ---- #}
+  <nav class="qj-tiles" aria-label="Tools">
+    <a class="qj-tile" href="{% url 'toc:competition' tournament.slug %}">{% include "tournaments/quick_join/_icon.html" with name="grid" %}<strong>Draw, pairs, results</strong><span>{% if board.draw %}{{ progress.ready }} ready to play{% else %}Set up pools{% endif %}</span></a>
+    <a class="qj-tile" href="{% url 'toc:registration_method' tournament.slug %}">{% include "tournaments/quick_join/_icon.html" with name="zap" %}<strong>Join link</strong><span>Quick Join, form, Google Form</span></a>
+    <a class="qj-tile" href="{% url 'toc:response_import' tournament.slug %}">{% include "tournaments/quick_join/_icon.html" with name="sheet" %}<strong>Import responses</strong><span>Google Form CSV</span></a>
+    <a class="qj-tile" href="{{ page_url }}" target="_blank" rel="noopener">{% include "tournaments/quick_join/_icon.html" with name="external" %}<strong>Public page</strong><span>What players see</span></a>
+  </nav>
+  {% if join_url %}
+  <div class="qj-linkbox qj-linkbox--page"><input class="qj-input" readonly value="{{ join_url }}" aria-label="Join link" onfocus="this.select()">
+    <button class="qj-btn qj-btn--primary qj-btn--small" type="button" data-copy="{{ join_url }}" data-copied="Copied" aria-label="Copy join link">{% include "tournaments/quick_join/_icon.html" with name="copy" %} Copy</button></div>
+  {% endif %}
+
+  {# ---- who is in ---- #}
+  <details class="qj-panel" id="entries"{% if pending %} open{% endif %}>
+    <summary>{% include "tournaments/quick_join/_icon.html" with name="users" %} {% if duo_on %}Pairs{% else %}Players{% endif %} <span class="qj-panel__meta">{{ rows|length }}{% if waiting %} · {{ waiting }} need a partner{% endif %}</span></summary>
+    {% if pending > 1 %}
+    <form method="post" data-qj-form class="qj-entries__all">{% csrf_token %}<input type="hidden" name="step" value="all">
+      <button class="qj-btn qj-btn--quiet qj-btn--small" type="submit" data-busy="Approving…">Approve all {{ pending }} pending</button></form>
+    {% endif %}
+    <ul class="qj-entries">
+      {% for r in rows %}
+      <li class="qj-entries__row">
+        <div class="qj-entries__who"><strong>{{ r.name }}</strong>
+          <span>{% if r.game_id %}{{ r.game_id }}{% endif %}{% if r.messenger %} · Messenger: {{ r.messenger }}{% endif %}{% if r.duo_wait %} · needs a partner{% endif %}</span></div>
+        <span class="qj-status qj-status--{% if r.status == 'confirmed' %}confirmed{% elif r.status == 'waitlisted' %}waitlisted{% else %}pending{% endif %}">{{ r.label }}</span>
+        <form method="post" data-qj-form class="qj-entries__acts">{% csrf_token %}<input type="hidden" name="step" value="decide"><input type="hidden" name="reg" value="{{ r.id }}">
+          {% if r.can_approve %}<button class="qj-btn qj-btn--primary qj-btn--small" name="action" value="approve" type="submit">{% if r.status == 'waitlisted' %}Promote{% else %}Approve{% endif %}</button>{% endif %}
+          {% if r.can_reject %}<button class="qj-btn qj-btn--quiet qj-btn--small" name="action" value="reject" type="submit">Reject</button>{% endif %}
+        </form>
+      </li>
+      {% empty %}<li class="qj-help">Nobody has joined yet. Send the join link in your Messenger group.</li>{% endfor %}
+    </ul>
+  </details>
+
+  {# ---- messages ---- #}
+  <details class="qj-panel" id="posts">
+    <summary>{% include "tournaments/quick_join/_icon.html" with name="message" %} Messenger posts <span class="qj-panel__meta">{{ posts|length }} ready</span></summary>
+    <p class="qj-help">Copy, then paste in your group. Room passwords are never included.</p>
+    {% for p in posts %}
+    <article class="qj-post"><header><strong>{{ p.title }}</strong>
+      <button class="qj-btn qj-btn--quiet qj-btn--small" type="button" data-copy="{{ p.text }}" data-copied="Copied">{% include "tournaments/quick_join/_icon.html" with name="copy" %} Copy</button></header>
+      <pre>{{ p.text }}</pre></article>
+    {% endfor %}
+  </details>
+</main>
+</body>
+</html>

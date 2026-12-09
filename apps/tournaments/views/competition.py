@@ -170,3 +170,49 @@ def lobby_guard(view):
                                 status=403)
         return view(request, *args, slug=slug, **kwargs)
     return wrapped
+
+
+class TOCQuickOpsView(TOCRegistrationMethodView):
+    """One phone-sized page for the day: the next step, who is in, Messenger posts, the champion (CL-05)."""
+
+    template_name = 'tournaments/toc/quick_ops.html'
+    NOTES = {'advance': 'Done.', 'decide': 'Saved.', 'all': 'Pending players approved.'}
+
+    def _page(self, request, tournament, **extra):
+        from apps.tournaments.services import quick_ops as qo
+        from apps.tournaments.services import registration_method as rm
+        board = cs.board(tournament)
+        link = rm.active_link(tournament)
+        join_url = request.build_absolute_uri(rm.quick_url(tournament)) if link else ''
+        page_url = request.build_absolute_uri(reverse('tournaments:detail', kwargs={'slug': tournament.slug}))
+        progress = qo.progress(tournament)
+        champ = qo.champion(tournament)
+        rows = qo.entries(tournament)
+        step = qo.next_step(tournament)
+        return render(request, self.template_name, {
+            'tournament': tournament, 'step': step, 'step_blocked': qo.blocked(tournament), 'rows': rows, 'progress': progress, 'champion': champ,
+            'join_url': join_url, 'page_url': page_url, 'board': board, 'duo_on': duo.is_duo(tournament),
+            'seated': sum(r['status'] == 'confirmed' for r in rows),
+            'pending': sum(r['status'] in ('pending', 'payment_submitted', 'needs_review', 'submitted') for r in rows),
+            'waiting': sum(r['duo_wait'] for r in rows),
+            'posts': qo.posts(tournament, join_url=join_url or page_url, page_url=page_url, board=board, champ=champ,
+                              ready=progress['ready'] if board.get('bracket') else 0),
+            'note': self.NOTES.get(request.GET.get('ok', '')), **extra,
+        })
+
+    def post(self, request, *args, **kwargs):
+        from apps.tournaments.services import quick_ops as qo
+        tournament = self._load(request)
+        step = request.POST.get('step', '')
+        try:
+            if step == 'advance':
+                qo.advance(tournament, request.user)
+            elif step == 'decide':
+                qo.decide(tournament, request.user, _int(request.POST.get('reg'), 0), request.POST.get('action', ''))
+            elif step == 'all':
+                qo.approve_all(tournament, request.user)
+            else:
+                raise qo.QuickOpsError('Unknown action.')
+        except qo.QuickOpsError as exc:
+            return self._page(request, tournament, error=str(exc))
+        return redirect(reverse('toc:quick', kwargs={'slug': tournament.slug}) + f'?ok={step}')

@@ -49,6 +49,9 @@ def _registration_label(reg: Optional[Registration]) -> str:
     team = getattr(reg, 'team', None)
     if team and getattr(team, 'name', None):
         return str(team.name)
+    if getattr(reg, 'partner_id', None):  # Duo pair: "A & B"
+        from apps.tournaments.services.duo_service import pair_name
+        return pair_name(reg)
     user = getattr(reg, 'user', None)
     if user:
         return getattr(user, 'username', '') or getattr(user, 'email', '') or 'Player'
