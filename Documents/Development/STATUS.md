@@ -12,14 +12,17 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 
 * Program started on `feature/community-launch` from master `691f9ebd` (matches the 2026-12-08 audit; production reported on the same revision). Plan and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.md); tasks CL-01 to CL-06 in [BACKLOG](BACKLOG.md#community-launch-cl).
 * CL-01 (Sprint 1) code complete on the branch, not merged or deployed. The OTP brand-string baseline failure is fixed there.
-* CL-02 (2026-12-09) built on the branch, not merged or deployed: Quick Join for every game (English, visual first), TOC "How players join" (Quick link, OwnLobby form, Google Form), Admin → Add player. Two additive migrations (join links, email-code login purpose).
+* CL-02 (2026-12-09) in review as PR #87 (stacked on #86), not merged or deployed: Quick Join for every game (English, visual first, Google first with email-code fallback), combinable registration methods with a default Register action, Google Form CSV import with duplicate preview, Admin → Add player. Two additive migrations (join links, email-code login purpose).
+* CL-03 (competition operations: pools, external rooms, pairing import, results) in progress on `feature/community-launch-sprint3`.
+* GitGuardian flags synthetic fixture passwords in PR #86/#87 (no real credentials). Fixtures now generate passwords; the owner marks the two incidents as false positives.
 * Local verification runs only on the disposable test database (`ops/docker-compose.test.yml`, port 5433).
 
 ## Open
 
 * PR #77, wallet PIN (6-digit policy, verified changes, shared lockout): reviewed, mergeable, no migrations, **not live**. Residual wallet risk until it ships: withdrawal requests are reachable and processed by staff in the Django admin, so verify each request. The lockout in `withdraw_request` and `pin_verify` is not atomic even after #77 (follow-up needed). See [security.md](../../docs/operations/security.md#wallet-and-coins).
 * Draft PR #47 (inactive QA I/O deadline contracts): not live, leave untouched.
-* Found 2026-12-09, not fixed yet: creating a duplicate Game Passport returns 500 (`game_passports_api.py` passes `message=` to `duplicate_error_response`), and `apps/user_profile/tests/test_phase7b_game_passports_ui_api.py` (6 tests) still posts the retired payload shape.
+* Fixed on the CL branch 2026-12-09 (PR #87): a duplicate Game Passport returned 500; it now returns 409. The six stale passport API tests follow the current contract.
+* Quick Join's email-code signup derives the username from the email's local part, which can expose part of an address publicly; follow-up in CL-05 (name new accounts after the in-game name, as the CSV import already does).
 * Not verified at launch: a pre-deploy Supabase backup (confirm one exists), live Google OAuth callback and email delivery, Redis and memory behaviour under real traffic, real-device and non-Chromium QA.
 * OL-13 formal launch acceptance and the OL-01 provider-side verification need owner evidence (see BACKLOG).
 

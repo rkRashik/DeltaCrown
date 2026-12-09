@@ -221,10 +221,10 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 | ID | Task | Priority | Status | Next action |
 |---|---|---|---|---|
 | CL-01 | Foundation and security fixes | P0 | REVIEW | Owner review of the Sprint 1 PR |
-| CL-02 | Quick Join for every game, registration method, Admin Add player | P0 | IN PROGRESS | Join-link model, read-only preview, email-code auth, game-specific join form; TOC "How players join" (Quick link / form / Google Form); `/admin/players/add/` |
-| CL-03 | External operations, pools, results, evidence, stats | P0 | TODO | After CL-02; includes the leaderboard event-handler repair |
+| CL-02 | Quick Join for every game, registration methods, response import, Admin Add player | P0 | REVIEW | Owner review of PR #87 (stacked on #86) |
+| CL-03 | Competition operations: pools, external rooms, pairing import, results, stats | P0 | IN PROGRESS | `PoolDraw` and `ExternalRoom` models, competition config, draw, pairing import, quick and bulk results, participant room view; leaderboard handler repair |
 | CL-04 | Duo pair registration | P1 | TODO | After CL-03; release gated on device check of Co-op Friend Match |
-| CL-05 | Organizer Quick Ops and pilot UI polish | P0 | TODO | Mobile Quick Ops page, Messenger copy, rendered review |
+| CL-05 | Organizer Quick Ops and pilot UI polish | P0 | TODO | Mobile Quick Ops page, Messenger copy, rendered review; email-code usernames from the in-game name |
 | CL-06 | Launch readiness and private demo | P0 | TODO | Demo seed command, Playwright walkthrough, release checklist |
 
 ### CL-01
@@ -234,3 +234,11 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 - Done (each with a regression test): date-driven LIVE to COMPLETED now reaches finalize; TOC announcement edit/delete scoped to the URL's tournament; Google sign-in links by email only to verified accounts; player withdrawal no longer fails on save and promotes the waitlist head under lock; registration is one transaction and a concurrent duplicate submit is handled; team minimum roster follows the game config; stale OTP brand assertion replaced by a stricter one.
 - Moved to CL-03: the match-completed leaderboard handler reads match participants as objects and silently does nothing; repair it with the stats verification.
 - Owner gates (not code): [release checklist](COMMUNITY_LAUNCH.md#release-checklist).
+
+### CL-02
+
+**Quick Join, registration methods, response import, Add player — P0 / REVIEW**
+
+- Done: Quick Join for every game (Google first, email code fallback, Messenger handoff); Quick Join, form and Google Form as independent switches with their own links and a default Register action; Google Form CSV import with column mapping and a per-row duplicate preview; Admin Add player; Google claims passwordless organizer-created accounts; duplicate Game Passport 500 fixed and six stale passport tests updated.
+- Evaluated, not built: magic links (ADR-016); Google Forms API sync (ADR-015).
+- Owner gates: GitGuardian false-positive triage, production Google callback, real-device checks.
