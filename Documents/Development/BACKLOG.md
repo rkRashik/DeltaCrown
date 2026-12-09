@@ -222,7 +222,7 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 |---|---|---|---|---|
 | CL-01 | Foundation and security fixes | P0 | REVIEW | Owner review of the Sprint 1 PR |
 | CL-02 | Quick Join for every game, registration methods, response import, Admin Add player | P0 | REVIEW | Owner review of PR #87 (stacked on #86) |
-| CL-03 | Competition operations: pools, external rooms, pairing import, results, stats | P0 | REVIEW | Owner review of the Sprint 3 PR (stacked on #87) |
+| CL-03 | Competition operations: pools, external rooms, pairing import, results, stats | P0 | REVIEW | Owner review of PR #88 (stacked on #87) |
 | CL-04 | Duo pair registration | P1 | TODO | After CL-03; release gated on device check of Co-op Friend Match |
 | CL-05 | Organizer Quick Ops and pilot UI polish | P0 | TODO | Mobile Quick Ops page, Messenger copy, rendered review; email-code usernames from the in-game name |
 | CL-06 | Launch readiness and private demo | P0 | TODO | Demo seed command, Playwright walkthrough, release checklist |
