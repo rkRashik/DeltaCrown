@@ -1,0 +1,9 @@
+{
+  "join_url": "https://ownlobby.com/j/PASTE-JOIN-LINK-TOKEN/",
+  "allowed_hosts": ["ownlobby.com", "www.ownlobby.com"],
+  "email_pattern": "owner\\.name\\+olrehearsal[1-8]@gmail\\.com",
+  "players": [
+    {"name": "player2", "email": "owner.name+olrehearsal2@gmail.com",
+     "fields": {"username": "OLR Player 2", "user_id": "OLR-TEST-002"}}
+  ]
+}
