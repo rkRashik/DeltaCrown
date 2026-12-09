@@ -16,8 +16,10 @@ from django.contrib.auth.hashers import make_password
 from django.core.exceptions import ValidationError
 from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
+from django.utils import timezone
 
 from apps.accounts.emails import send_otp_email
+from apps.accounts.remember import remember_device
 from apps.accounts.models import EmailOTP, PendingSignup
 
 logger = logging.getLogger(__name__)
@@ -26,6 +28,7 @@ User = get_user_model()
 SESSION_KIND = 'ec_kind'
 SESSION_ID = 'ec_id'
 SESSION_EMAIL = 'ec_email'
+RESEND_AFTER = 30  # seconds the player waits before asking for another code (the server limit is separate)
 _BACKEND = 'apps.accounts.backends.EmailOrUsernameBackend'
 
 
@@ -124,8 +127,27 @@ def resend(request) -> None:
     subject = _session_subject(request)
     if subject is None:
         raise EmailCodeError('code_expired')
+    if resend_wait(request):
+        raise EmailCodeError('too_soon')
     _throttled(request, 'email_code_start', 6, 600)
     _send(subject, _issue(subject))
+
+
+def clean_code(raw: str) -> str:
+    """Digits only: players paste '123 456', '123-456' or 'Code: 123456' from the email."""
+    return ''.join(ch for ch in (raw or '') if ch.isdigit())[:6]
+
+
+def resend_wait(request) -> int:
+    """Seconds until a new code may be requested (0 when it may be requested now)."""
+    subject = _session_subject(request)
+    if subject is None:
+        return 0
+    field = {'pending_signup': subject} if isinstance(subject, PendingSignup) else {'user': subject}
+    last = EmailOTP.objects.filter(**field).order_by('-created_at').values_list('created_at', flat=True).first()
+    if not last:
+        return 0
+    return max(0, RESEND_AFTER - int((timezone.now() - last).total_seconds()))
 
 
 def clear(request) -> None:
@@ -133,7 +155,7 @@ def clear(request) -> None:
         request.session.pop(key, None)
 
 
-def verify(request, code: str):
+def verify(request, code: str, keep: bool = False):
     """Check ``code`` for the session's email and sign the user in. Returns the user."""
     from apps.accounts.views import _account_link_blocked
 
@@ -154,7 +176,7 @@ def verify(request, code: str):
     if otp is None:
         raise EmailCodeError('code_expired')
 
-    result = otp.verify_code((code or '').strip())
+    result = otp.verify_code(clean_code(code))
     if not result.success:
         if result.locked:
             raise EmailCodeError('code_locked')
@@ -168,4 +190,6 @@ def verify(request, code: str):
         user.save(update_fields=['password'])
     clear(request)
     login(request, user, backend=_BACKEND)
+    if keep:  # opt-in: the player ticked "keep me signed in"
+        remember_device(request)
     return user

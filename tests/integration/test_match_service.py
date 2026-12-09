@@ -447,7 +447,8 @@ class TestMatchServiceDisputes:
             participant1_score=13,
             participant2_score=11,
             winner_id=101,
-            loser_id=102
+            loser_id=102,
+            lobby_info={'result_submitted_by_id': 101},  # what submit_result() records
         )
         return match
 
@@ -456,15 +457,15 @@ class TestMatchServiceDisputes:
         dispute = MatchService.report_dispute(
             match=pending_result_match,
             initiated_by_id=102,
-            reason=Dispute.SCORE_MISMATCH,
+            reason=Dispute.REASON_SCORE_MISMATCH,
             description="Claimed score is incorrect",
             evidence_video_url="https://youtube.com/evidence"
         )
 
         assert dispute.id is not None
-        assert dispute.match == pending_result_match
-        assert dispute.initiated_by_id == 102
-        assert dispute.reason == Dispute.SCORE_MISMATCH
+        assert dispute.submission.match == pending_result_match
+        assert dispute.opened_by_user_id == 102
+        assert dispute.reason_code == Dispute.REASON_SCORE_MISMATCH
         assert dispute.status == Dispute.OPEN
         assert pending_result_match.state == Match.DISPUTED
 
@@ -473,15 +474,15 @@ class TestMatchServiceDisputes:
         MatchService.report_dispute(
             match=pending_result_match,
             initiated_by_id=102,
-            reason=Dispute.SCORE_MISMATCH,
+            reason=Dispute.REASON_SCORE_MISMATCH,
             description="First dispute"
         )
 
-        with pytest.raises(ValidationError, match="already exists"):
+        with pytest.raises(ValidationError, match="Cannot dispute match in state"):
             MatchService.report_dispute(
                 match=pending_result_match,
                 initiated_by_id=102,
-                reason=Dispute.CHEATING,
+                reason=Dispute.REASON_CHEATING_SUSPICION,
                 description="Second dispute"
             )
 
@@ -490,7 +491,7 @@ class TestMatchServiceDisputes:
         dispute = MatchService.report_dispute(
             match=pending_result_match,
             initiated_by_id=102,
-            reason=Dispute.SCORE_MISMATCH,
+            reason=Dispute.REASON_SCORE_MISMATCH,
             description="Disputed score"
         )
 
@@ -502,8 +503,8 @@ class TestMatchServiceDisputes:
             final_participant2_score=11
         )
 
-        assert resolved_dispute.status == Dispute.RESOLVED
-        assert resolved_dispute.resolved_by_id == 1
+        assert resolved_dispute.status == Dispute.RESOLVED_CUSTOM
+        assert resolved_dispute.resolved_by_user_id == 1
         assert final_match.state == Match.COMPLETED
         assert final_match.winner_id == 101
 
@@ -512,7 +513,7 @@ class TestMatchServiceDisputes:
         dispute = MatchService.report_dispute(
             match=pending_result_match,
             initiated_by_id=102,
-            reason=Dispute.SCORE_MISMATCH,
+            reason=Dispute.REASON_SCORE_MISMATCH,
             description="Score was reversed"
         )
 
@@ -532,7 +533,7 @@ class TestMatchServiceDisputes:
         dispute = MatchService.report_dispute(
             match=pending_result_match,
             initiated_by_id=102,
-            reason=Dispute.CHEATING,
+            reason=Dispute.REASON_CHEATING_SUSPICION,
             description="Serious cheating accusation"
         )
 

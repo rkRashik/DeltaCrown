@@ -966,6 +966,8 @@ GOOGLE_OAUTH_CLIENT_SECRET = (
 # Quick Join leads with "Continue with Google" when a Google client is configured (owner, 2026-12-09).
 # QUICK_JOIN_GOOGLE=0 hides it, e.g. if the production callback check fails.
 QUICK_JOIN_GOOGLE = os.getenv("QUICK_JOIN_GOOGLE", "1") == "1"
+# Passwordless sign-ins (email code, Google via Quick Join) stay signed in this long on that device; slides forward.
+REMEMBER_DEVICE_DAYS = int(os.getenv("REMEMBER_DEVICE_DAYS", "60"))
 
 # Riot OAuth Client (RSO)
 # Required env vars for Riot Sign-On flow:

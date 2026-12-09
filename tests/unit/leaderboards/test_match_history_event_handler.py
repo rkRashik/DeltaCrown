@@ -83,7 +83,6 @@ class TestMatchHistoryEventHandler:
         # Create opponent team
         opponent_team = Team.objects.create(
             name="Opponent Team",
-            captain=sample_team.captain,
             tag="OPP"
         )
         
@@ -91,12 +90,10 @@ class TestMatchHistoryEventHandler:
             tournament=sample_tournament,
             participant1_id=sample_team.id,
             participant2_id=opponent_team.id,
-            status="completed"
+            state="completed",
+            winner_id=sample_team.id,
+            loser_id=opponent_team.id,
         )
-        # Set participants to teams
-        match.participant1 = sample_team
-        match.participant2 = opponent_team
-        match.save()
         return match
     
     def test_event_handler_records_team_match_history_with_elo(
@@ -105,11 +102,13 @@ class TestMatchHistoryEventHandler:
         """Test event handler creates team match history with ELO tracking."""
         # Create event
         event = MatchCompletedEvent(
-            match_id=sample_team_match.id,
-            winner_id=sample_team_match.participant1_id,
+            data={'match_id': sample_team_match.id, 'winner_id': sample_team_match.participant1_id}
         )
         
-        with patch('apps.leaderboards.event_handlers.get_tournament_ops_service') as mock_service:
+        t = sample_team_match.tournament
+        t.participation_type = 'team'
+        t.save(update_fields=['participation_type'])
+        with patch('apps.tournament_ops.services.tournament_ops_service.get_tournament_ops_service') as mock_service:
             mock_ops_service = Mock()
             mock_service.return_value = mock_ops_service
             

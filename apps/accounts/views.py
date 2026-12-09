@@ -465,6 +465,7 @@ class GoogleLoginStart(View):
             next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
         ):
             request.session["google_oauth_next"] = next_url
+        request.session["google_oauth_keep"] = request.GET.get("keep") == "1"  # opt-in, Quick Join only
         url = oauth.build_auth_url(client_id, redirect_uri, state)
         return HttpResponseRedirect(url)
 
@@ -547,6 +548,9 @@ class GoogleCallback(View):
             messages.success(request, f"Welcome back, {user.username}!")
 
         login(request, user, backend="apps.accounts.backends.EmailOrUsernameBackend")
+        if request.session.pop("google_oauth_keep", False) and str(request.session.get("google_oauth_next", "")).startswith("/j/"):
+            from apps.accounts.remember import remember_device
+            remember_device(request)
         request.session.pop("google_oauth_state", None)
 
         next_url = request.session.pop("google_oauth_next", None) or reverse("siteui:homepage")
