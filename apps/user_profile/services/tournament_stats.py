@@ -44,6 +44,23 @@ User = get_user_model()
 logger = logging.getLogger(__name__)
 
 
+def player_match_filters(user_id: int):
+    """(played, won, team_ids) for Match querysets.
+
+    Solo matches store the user id and team matches the team id, never a Registration id.
+    """
+    from apps.organizations.models.membership import TeamMembership
+    team_ids = list(
+        TeamMembership.objects.filter(user_id=user_id, status='ACTIVE').values_list('team_id', flat=True)
+    )
+    solo = Q(tournament__participation_type='solo')
+    team = Q(tournament__participation_type='team')
+    played = (solo & (Q(participant1_id=user_id) | Q(participant2_id=user_id))) | (
+        team & (Q(participant1_id__in=team_ids) | Q(participant2_id__in=team_ids)))
+    won = (solo & Q(winner_id=user_id)) | (team & Q(winner_id__in=team_ids))
+    return played, won, team_ids
+
+
 class TournamentStatsService:
     """
     Service for computing tournament & team stats for UserProfile.
@@ -119,38 +136,13 @@ class TournamentStatsService:
         """
         from apps.tournaments.models.match import Match
         
-        # Find all completed matches where user participated
-        # Match.winner_id is user_id or registration.user_id
-        # For now, we'll use Registration to find user's matches
-        from apps.tournaments.models.registration import Registration
-        
-        # Get user's registrations
-        user_registrations = Registration.objects.filter(
-            user_id=user_id,
-            status=Registration.CONFIRMED
-        ).values_list('id', flat=True)
-        
-        if not user_registrations:
-            return {
-                'matches_played': 0,
-                'matches_won': 0,
-                'last_match_at': None
-            }
-        
-        # Count matches played (any match where user's registration participated)
-        # For solo tournaments: participant1_id or participant2_id = registration_id
+        played, won, _ = player_match_filters(user_id)
         completed_matches = Match.objects.filter(
-            Q(state=Match.COMPLETED) | Q(state=Match.FORFEIT),
-            Q(participant1_id__in=user_registrations) | Q(participant2_id__in=user_registrations)
+            Q(state=Match.COMPLETED) | Q(state=Match.FORFEIT), played, is_deleted=False,
         )
-        
         matches_played = completed_matches.count()
-        
-        # Count matches won (winner_id matches user's registration)
-        matches_won = completed_matches.filter(
-            winner_id__in=user_registrations
-        ).count()
-        
+        matches_won = completed_matches.filter(won).count()
+
         # Get last match timestamp
         last_match = completed_matches.order_by('-completed_at').first()
         last_match_at = last_match.completed_at if last_match else None

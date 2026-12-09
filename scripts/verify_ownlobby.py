@@ -43,7 +43,9 @@ REVIEWED_URL_TAGS = {
         "{% url 'account:password_reset' %}",
     ],
     # CL-02: the Registration Command Center links the new "How players join" page.
+    # CL-03: the brackets view links the in-game pools (competition) page.
     "templates/tournaments/toc/base.html": [
+        "{% url 'toc:competition' tournament.slug %}",
         "{% url 'tournaments:group_draw_director' slug=tournament.slug %}",
         "{% url 'toc:registration_method' tournament.slug %}",
         "{% url 'toc:form_configuration' tournament.slug %}",
@@ -168,6 +170,7 @@ def run(*, collect_static=False):
         "apps/common/migrations/0002_publishedmedia.py",  # OL-08: additive PublishedMedia table, reviewed
         "apps/accounts/migrations/0003_emailotp_login_purpose.py",  # CL-02: adds a choice value, no schema change
         "apps/tournaments/migrations/0066_tournament_join_link.py",  # CL-02: additive TournamentJoinLink table
+        "apps/tournaments/migrations/0067_pool_draw_external_room.py",  # CL-03: additive PoolDraw/ExternalRoom tables
     }
     report["new_failures"] += [f"Unexpected migration: {name}" for name in migrations if name not in approved]
     if collect_static:

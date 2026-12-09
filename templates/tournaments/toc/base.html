@@ -1345,6 +1345,20 @@
                     </p>
                 </div>
 
+                {% if tournament.participation_type == 'solo' %}
+                {# CL-03: pools played as in-game Custom Tournaments, with an OwnLobby or in-game final #}
+                <a href="{% url 'toc:competition' tournament.slug %}" class="group flex items-center gap-4 rounded-xl border border-theme/35 bg-dc-surface/60 p-4 hover:border-theme/60 hover:bg-theme/5 transition-all">
+                    <div class="w-10 h-10 rounded-lg border border-theme/30 bg-theme/10 flex items-center justify-center shrink-0">
+                        <i data-lucide="trophy" class="w-5 h-5 text-theme"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h4 class="text-sm font-black text-white">In-game pools</h4>
+                        <p class="mt-0.5 text-xs text-dc-text">Custom Tournament pools: draw, room IDs, in-game pairs and results.</p>
+                    </div>
+                    <i data-lucide="arrow-right" class="w-4 h-4 text-theme ml-auto shrink-0"></i>
+                </a>
+                {% endif %}
+
                 {# ── Sub-Navigation Pills (format-aware) ── #}
                 {% comment %}
                 Each format renders only the pills relevant to its lifecycle.
