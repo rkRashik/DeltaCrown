@@ -406,14 +406,7 @@ def build_public_profile_extended_context(
         try:
             from apps.user_profile.services.career_tab_service import CareerTabService
             from apps.user_profile.models_main import GameProfile
-            from apps.organizations.models.membership import TeamMembership
             from apps.tournaments.models import Match
-
-            # profile_user is auth.User; user_profile is the UserProfile
-            team_ids = list(
-                TeamMembership.objects.filter(user=profile_user, status='ACTIVE')
-                .values_list('team_id', flat=True)
-            )
 
             total_matches = 0
             total_tournaments = 0
@@ -421,7 +414,7 @@ def build_public_profile_extended_context(
             if user_profile:
                 # GameProfile.user FK points to auth.User (not UserProfile)
                 passports = GameProfile.objects.filter(
-                    user_id=user_profile.id, visibility__in=['PUBLIC', 'PROTECTED']
+                    user_id=profile_user.id, visibility__in=['PUBLIC', 'PROTECTED']
                 ).select_related('game')
                 for pp in passports:
                     try:
@@ -432,13 +425,9 @@ def build_public_profile_extended_context(
                     except Exception:
                         pass
 
-            # Wins: completed matches where user's team is listed as winner
-            total_wins = 0
-            if team_ids:
-                total_wins = Match.objects.filter(
-                    winner_id__in=team_ids,
-                    state=Match.COMPLETED,
-                ).distinct().count()
+            from apps.user_profile.services.tournament_stats import player_match_filters
+            _played, won, _teams = player_match_filters(profile_user.id)
+            total_wins = Match.objects.filter(won, state=Match.COMPLETED, is_deleted=False).count()
 
             win_rate = round(total_wins / total_matches * 100, 1) if total_matches > 0 else 0
             _fallback.update({
@@ -454,39 +443,33 @@ def build_public_profile_extended_context(
 
     # ---- Match history — privacy gated -------------------------------------
     if can_view_match_history:
-        reg_ids = list(
-            Registration.objects.filter(
-                user=profile_user, is_deleted=False,
-            ).values_list('id', flat=True)
-        )
-        if reg_ids:
-            match_qs = (
-                Match.objects.filter(
-                    Q(participant1_id__in=reg_ids) | Q(participant2_id__in=reg_ids),
-                    state__in=['completed', 'disputed'],
-                    is_deleted=False,
-                )
-                .select_related('tournament')
-                .order_by('-scheduled_time')[:10]
+        from apps.user_profile.services.tournament_stats import player_match_filters
+        played, _won, team_ids = player_match_filters(profile_user.id)
+        match_qs = (
+            Match.objects.filter(
+                played,
+                state__in=['completed', 'disputed'],
+                is_deleted=False,
             )
-            out['match_history'] = [
-                {
-                    'id': m.id,
-                    'tournament_name': m.tournament.name if m.tournament else 'Unknown',
-                    'game': m.tournament.game if m.tournament else None,
-                    'participant1_name': m.participant1_name or 'Participant 1',
-                    'participant2_name': m.participant2_name or 'Participant 2',
-                    'participant1_score': m.participant1_score,
-                    'participant2_score': m.participant2_score,
-                    'winner_id': m.winner_id,
-                    'scheduled_time': m.scheduled_time,
-                    'state': m.state,
-                    'is_user_winner': (m.winner_id in reg_ids) if m.winner_id else False,
-                }
-                for m in match_qs
-            ]
-        else:
-            out['match_history'] = []
+            .select_related('tournament')
+            .order_by('-scheduled_time')[:10]
+        )
+        out['match_history'] = [
+            {
+                'id': m.id,
+                'tournament_name': m.tournament.name if m.tournament else 'Unknown',
+                'game': m.tournament.game if m.tournament else None,
+                'participant1_name': m.participant1_name or 'Participant 1',
+                'participant2_name': m.participant2_name or 'Participant 2',
+                'participant1_score': m.participant1_score,
+                'participant2_score': m.participant2_score,
+                'winner_id': m.winner_id,
+                'scheduled_time': m.scheduled_time,
+                'state': m.state,
+                'is_user_winner': bool(m.winner_id) and (m.winner_id == profile_user.id if m.tournament.participation_type == 'solo' else m.winner_id in team_ids),
+            }
+            for m in match_qs
+        ]
     else:
         out['match_history'] = None
 
@@ -1638,38 +1621,30 @@ def build_profile_context(request_user: Optional[User], profile_user: User) -> D
         from apps.tournaments.models import Match, Registration
         from django.db.models import Q
         
-        user_registration_ids = list(
-            Registration.objects.filter(
-                user=profile_user,
-                is_deleted=False
-            ).values_list('id', flat=True)
-        )
+        from apps.user_profile.services.tournament_stats import player_match_filters
+        played, _won, team_ids = player_match_filters(profile_user.id)
+        matches = Match.objects.filter(
+            played,
+            state__in=['completed', 'disputed'],
+            is_deleted=False
+        ).select_related('tournament').order_by('-scheduled_time')[:10]
         
-        if user_registration_ids:
-            matches = Match.objects.filter(
-                Q(participant1_id__in=user_registration_ids) | Q(participant2_id__in=user_registration_ids),
-                state__in=['completed', 'disputed'],
-                is_deleted=False
-            ).select_related('tournament').order_by('-scheduled_time')[:10]
-            
-            context['match_history'] = [
-                {
-                    'id': match.id,
-                    'tournament_name': match.tournament.name if match.tournament else 'Unknown',
-                    'game': match.tournament.game if match.tournament else None,
-                    'participant1_name': match.participant1_name or 'Participant 1',
-                    'participant2_name': match.participant2_name or 'Participant 2',
-                    'participant1_score': match.participant1_score,
-                    'participant2_score': match.participant2_score,
-                    'winner_id': match.winner_id,
-                    'scheduled_time': match.scheduled_time,
-                    'state': match.state,
-                    'is_user_winner': match.winner_id in user_registration_ids if match.winner_id else False
-                }
-                for match in matches
-            ]
-        else:
-            context['match_history'] = []
+        context['match_history'] = [
+            {
+                'id': match.id,
+                'tournament_name': match.tournament.name if match.tournament else 'Unknown',
+                'game': match.tournament.game if match.tournament else None,
+                'participant1_name': match.participant1_name or 'Participant 1',
+                'participant2_name': match.participant2_name or 'Participant 2',
+                'participant1_score': match.participant1_score,
+                'participant2_score': match.participant2_score,
+                'winner_id': match.winner_id,
+                'scheduled_time': match.scheduled_time,
+                'state': match.state,
+                'is_user_winner': bool(match.winner_id) and (match.winner_id == profile_user.id if match.tournament.participation_type == 'solo' else match.winner_id in team_ids)
+            }
+            for match in matches
+        ]
     else:
         context['match_history'] = None
     
