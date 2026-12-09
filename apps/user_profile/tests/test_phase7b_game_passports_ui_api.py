@@ -63,13 +63,21 @@ class GamePassportsUIAPITestCase(TestCase):
         
         data = response.json()
         self.assertTrue(data['success'])
-        self.assertEqual(len(data['passports']), 1)
-        self.assertEqual(data['passports'][0]['ign'], 'TestPlayer#123')
+        passports = data['data']['passports']
+        self.assertEqual(len(passports), 1)
+        self.assertEqual(passports[0]['ign'], 'TestPlayer#123')
 
     def test_create_passport(self):
         """Test creating a new game passport"""
+        from apps.games.models import GamePlayerIdentityConfig
+        # Identity comes from the game's schema (Phase 9A-23), so the game needs its ID field.
+        GamePlayerIdentityConfig.objects.create(
+            game=self.game_valorant, field_name='riot_id', display_name='Riot ID',
+            is_required=True, is_immutable=True, order=1,
+        )
         payload = {
             'game_id': self.game_valorant.id,
+            'metadata': {'riot_id': 'NewPlayer#456'},
             'ign': 'NewPlayer#456',
             'region': 'EU',
             'rank': 'Diamond'
@@ -110,10 +118,12 @@ class GamePassportsUIAPITestCase(TestCase):
             content_type='application/json'
         )
         
-        self.assertEqual(response.status_code, 400)
+        self.assertEqual(response.status_code, 409)
         data = response.json()
         self.assertFalse(data['success'])
-        self.assertIn('already have a passport', data['error'])
+        self.assertEqual(data['error_code'], 'DUPLICATE')
+        self.assertIn('already have a VALORANT passport', data['message'])
+        self.assertEqual(GameProfile.objects.filter(user=self.user, game=self.game_valorant).count(), 1)
 
     def test_update_passport(self):
         """Test updating an existing game passport"""
@@ -154,8 +164,10 @@ class GamePassportsUIAPITestCase(TestCase):
             game=self.game_valorant,
             ign='DeleteMe#123'
         )
-        
-        payload = {'id': passport.id}
+        from apps.user_profile.models.delete_otp import GamePassportDeleteOTP
+        otp = GamePassportDeleteOTP.create_for_passport(self.user, passport)  # deletion needs an emailed code
+
+        payload = {'id': passport.id, 'otp_code': otp.code}
         
         response = self.client.post(
             '/profile/api/game-passports/delete/',
@@ -236,7 +248,8 @@ class GamePassportsUIAPITestCase(TestCase):
         self.assertEqual(response.status_code, 400)
         data = response.json()
         self.assertFalse(data['success'])
-        self.assertIn('only pin up to 6', data['error'])
+        self.assertIn('only pin up to 6', data['message'])
+        self.assertFalse(GameProfile.objects.filter(user=self.user, game=self.game_valorant).exists())
 
     def test_passport_permissions(self):
         """Test that users can only modify their own passports"""
@@ -255,8 +268,8 @@ class GamePassportsUIAPITestCase(TestCase):
             ign='OtherPlayer#123'
         )
         
-        # Try to delete other user's passport
-        payload = {'id': other_passport.id}
+        # Try to delete other user's passport (with a code, so the ownership check is what refuses it)
+        payload = {'id': other_passport.id, 'otp_code': '000000'}
         
         response = self.client.post(
             '/profile/api/game-passports/delete/',
