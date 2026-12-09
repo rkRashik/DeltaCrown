@@ -21,61 +21,86 @@
   {% if saved %}<p class="qj-alert qj-alert--ok" role="status">{% include "tournaments/quick_join/_icon.html" with name="check" %}<span>Saved.</span></p>{% endif %}
   {% if error %}<p class="qj-alert qj-alert--error" role="alert">{% include "tournaments/quick_join/_icon.html" with name="alert" %}<span>{{ error }}</span></p>{% endif %}
 
+  <div class="qj-linkbox qj-public">
+    <span class="qj-public__label">{% include "tournaments/quick_join/_icon.html" with name="globe" %} Tournament page</span>
+    <div class="qj-linkbox__row">
+      <input class="qj-input qj-linkbox__url" value="{{ public_url }}" readonly aria-label="Tournament page link">
+      <button class="qj-btn qj-btn--quiet qj-linkbox__copy" type="button" data-copy="{{ public_url }}" data-copied="Copied">{% include "tournaments/quick_join/_icon.html" with name="copy" %}<span class="qj-sr">Copy</span></button>
+    </div>
+  </div>
+
   <form method="post" class="qj-form" data-qj-form>
     {% csrf_token %}
-    {% with current=posted_mode|default:method.mode %}
     <fieldset class="qj-choices">
-      <legend class="qj-sr">Registration method</legend>
+      <legend class="qj-sr">Ways to join</legend>
 
-      <label class="qj-choice">
-        <input type="radio" name="mode" value="quick"{% if current == 'quick' %} checked{% endif %}>
-        <span class="qj-choice__icon">{% include "tournaments/quick_join/_icon.html" with name="zap" %}</span>
-        <span class="qj-choice__body">
-          <span class="qj-choice__title">Quick Join link <span class="qj-tag">Fastest</span></span>
-          <span class="qj-choice__text">One link for Messenger. Email code + game ID. No account? It's made for them.</span>
-        </span>
-      </label>
-      {% if current == 'quick' and link %}
-      <div class="qj-linkbox">
-        <div class="qj-linkbox__row">
-          <input class="qj-input qj-linkbox__url" value="{{ link_url }}" readonly aria-label="Quick Join link">
-          <button class="qj-btn qj-btn--quiet qj-linkbox__copy" type="button" data-copy="{{ link_url }}" data-copied="Copied">{% include "tournaments/quick_join/_icon.html" with name="copy" %} Copy</button>
+      {# ---- Quick Join ---- #}
+      <section class="qj-method" aria-labelledby="m-quick">
+        <label class="qj-method__head">
+          <span class="qj-choice__icon qj-choice__icon--hot">{% include "tournaments/quick_join/_icon.html" with name="zap" %}</span>
+          <span class="qj-choice__body">
+            <span class="qj-choice__title" id="m-quick">Quick Join <span class="qj-tag">Fastest</span></span>
+            <span class="qj-choice__text">Google or email code, then game ID. Accounts made automatically.</span>
+          </span>
+          <span class="qj-switch"><input type="checkbox" name="quick"{% if method.quick %} checked{% endif %} aria-label="Quick Join on"></span>
+        </label>
+        <div class="qj-method__body">
+          {% if link %}
+          <div class="qj-linkbox__row">
+            <input class="qj-input qj-linkbox__url" value="{{ quick_url }}" readonly aria-label="Quick Join link">
+            <button class="qj-btn qj-btn--quiet qj-linkbox__copy" type="button" data-copy="{{ quick_url }}" data-copied="Copied">{% include "tournaments/quick_join/_icon.html" with name="copy" %} Copy</button>
+          </div>
+          <div class="qj-linkbox__meta">
+            <span>{% include "tournaments/quick_join/_icon.html" with name="users" %} {{ link.join_count }} joined</span>
+            <button class="qj-link" type="submit" name="new_link" value="1">{% include "tournaments/quick_join/_icon.html" with name="refresh" %} New link</button>
+          </div>
+          {% else %}<p class="qj-help">{% include "tournaments/quick_join/_icon.html" with name="clock" %} Save to get the link.</p>{% endif %}
+          {% if needs_full_form %}<p class="qj-help qj-help--warn">{% include "tournaments/quick_join/_icon.html" with name="alert" %} Team, fee or extra questions: players sign in here, then finish on the OwnLobby form.</p>{% endif %}
+          <label class="qj-default"><input type="radio" name="default" value="quick"{% if method.default == 'quick' %} checked{% endif %}> {% include "tournaments/quick_join/_icon.html" with name="star" %} Register button opens this</label>
         </div>
-        <div class="qj-linkbox__meta">
-          <span>{% include "tournaments/quick_join/_icon.html" with name="users" %} {{ link.join_count }} joined with this link</span>
-          <button class="qj-link" type="submit" name="new_link" value="1">{% include "tournaments/quick_join/_icon.html" with name="refresh" %} New link</button>
-        </div>
-        {% if needs_full_form %}<p class="qj-help">This tournament needs the full form (team, fee or extra questions). The link signs players in, then opens the form.</p>{% endif %}
-      </div>
-      {% endif %}
+      </section>
 
-      <label class="qj-choice">
-        <input type="radio" name="mode" value="form"{% if current == 'form' %} checked{% endif %}>
-        <span class="qj-choice__icon">{% include "tournaments/quick_join/_icon.html" with name="form" %}</span>
-        <span class="qj-choice__body">
-          <span class="qj-choice__title">OwnLobby form</span>
-          <span class="qj-choice__text">The full registration form with every field you set up.</span>
-        </span>
-      </label>
-
-      <label class="qj-choice">
-        <input type="radio" name="mode" value="google_form"{% if current == 'google_form' %} checked{% endif %}>
-        <span class="qj-choice__icon">{% include "tournaments/quick_join/_icon.html" with name="external" %}</span>
-        <span class="qj-choice__body">
-          <span class="qj-choice__title">Google Form</span>
-          <span class="qj-choice__text">The Register button opens your Google Form. Add those players here later with Admin → Add player.</span>
-        </span>
-      </label>
-      <div class="qj-field qj-choices__extra">
-        <label class="qj-label" for="gf-url">Google Form link</label>
-        <div class="qj-input-wrap">{% include "tournaments/quick_join/_icon.html" with name="external" %}
-          <input class="qj-input" id="gf-url" name="google_form_url" type="url" inputmode="url" placeholder="https://forms.gle/…" value="{{ posted_url|default:method.google_form_url }}">
+      {# ---- OwnLobby form ---- #}
+      <section class="qj-method" aria-labelledby="m-form">
+        <label class="qj-method__head">
+          <span class="qj-choice__icon">{% include "tournaments/quick_join/_icon.html" with name="form" %}</span>
+          <span class="qj-choice__body">
+            <span class="qj-choice__title" id="m-form">OwnLobby form</span>
+            <span class="qj-choice__text">Full form with every field you set up.</span>
+          </span>
+          <span class="qj-switch"><input type="checkbox" name="form"{% if method.form %} checked{% endif %} aria-label="OwnLobby form on"></span>
+        </label>
+        <div class="qj-method__body">
+          <div class="qj-linkbox__row">
+            <input class="qj-input qj-linkbox__url" value="{{ form_url }}" readonly aria-label="Form link">
+            <button class="qj-btn qj-btn--quiet qj-linkbox__copy" type="button" data-copy="{{ form_url }}" data-copied="Copied">{% include "tournaments/quick_join/_icon.html" with name="copy" %} Copy</button>
+          </div>
+          <label class="qj-default"><input type="radio" name="default" value="form"{% if method.default == 'form' %} checked{% endif %}> {% include "tournaments/quick_join/_icon.html" with name="star" %} Register button opens this</label>
         </div>
-      </div>
+      </section>
+
+      {# ---- Google Form ---- #}
+      <section class="qj-method" aria-labelledby="m-gf">
+        <label class="qj-method__head">
+          <span class="qj-choice__icon">{% include "tournaments/quick_join/_icon.html" with name="external" %}</span>
+          <span class="qj-choice__body">
+            <span class="qj-choice__title" id="m-gf">Google Form</span>
+            <span class="qj-choice__text">Your own form. Answers count once you import them.</span>
+          </span>
+          <span class="qj-switch"><input type="checkbox" name="google_form"{% if method.google_form %} checked{% endif %} aria-label="Google Form on"></span>
+        </label>
+        <div class="qj-method__body">
+          <label class="qj-sr" for="gf-url">Google Form link</label>
+          <div class="qj-input-wrap">{% include "tournaments/quick_join/_icon.html" with name="external" %}
+            <input class="qj-input" id="gf-url" name="google_form_url" type="url" inputmode="url" placeholder="https://forms.gle/…" value="{{ method.google_form_url }}">
+          </div>
+          <a class="qj-btn qj-btn--quiet" href="{% url 'toc:response_import' tournament.slug %}">{% include "tournaments/quick_join/_icon.html" with name="upload" %} Import responses (CSV)</a>
+          <label class="qj-default"><input type="radio" name="default" value="google_form"{% if method.default == 'google_form' %} checked{% endif %}> {% include "tournaments/quick_join/_icon.html" with name="star" %} Register button opens this</label>
+        </div>
+      </section>
     </fieldset>
-    {% endwith %}
     <button class="qj-btn qj-btn--primary" type="submit" data-busy="Saving…">Save</button>
-    <p class="qj-help">Switching away from Quick Join turns old links off.</p>
+    <p class="qj-help">{% include "tournaments/quick_join/_icon.html" with name="lock" %} One player, one entry: every way checks the same list.</p>
   </form>
 </main>
 </body>

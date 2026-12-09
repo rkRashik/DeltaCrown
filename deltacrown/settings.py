@@ -963,8 +963,9 @@ GOOGLE_OAUTH_CLIENT_SECRET = (
     os.getenv("GOOGLE_CLIENT_SECRET")
     or os.getenv("DeltaCrown_OAUTH_CLIENT_SECRET", "")
 )
-# Quick Join shows "Continue with Google" only once the production callback is verified (CL-02).
-QUICK_JOIN_GOOGLE = os.getenv("QUICK_JOIN_GOOGLE", "0") == "1"
+# Quick Join leads with "Continue with Google" when a Google client is configured (owner, 2026-12-09).
+# QUICK_JOIN_GOOGLE=0 hides it, e.g. if the production callback check fails.
+QUICK_JOIN_GOOGLE = os.getenv("QUICK_JOIN_GOOGLE", "1") == "1"
 
 # Riot OAuth Client (RSO)
 # Required env vars for Riot Sign-On flow:

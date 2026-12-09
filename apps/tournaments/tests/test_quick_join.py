@@ -296,7 +296,7 @@ def test_quick_join_falls_back_instead_of_bypassing_rules(world, kind):
         assert 'Registration closed' in resp.content.decode()
     else:  # quick sign-in done; teams, fees and extra questions finish on the full form
         assert resp.status_code == 302
-        assert resp['Location'] == reverse('tournaments:register', kwargs={'tournament_slug': tournament.slug})
+        assert resp['Location'] == reverse('tournaments:register', kwargs={'tournament_slug': tournament.slug}) + '?via=quick'
 
 
 def test_messenger_name_is_not_on_public_pages(world):
@@ -309,15 +309,20 @@ def test_messenger_name_is_not_on_public_pages(world):
 
 # ---------- in-app browsers ----------
 
-def test_google_hidden_by_default_and_handoff_in_messenger(world, settings):
+def test_google_leads_in_browsers_and_hands_off_in_messenger(world, settings):
     _, _, _, link = world
-    assert 'Google' not in Client().get(_url(link)).content.decode()
+    settings.GOOGLE_OAUTH_CLIENT_ID = ''
+    assert 'Google' not in Client().get(_url(link)).content.decode()  # no client configured: email code only
     settings.QUICK_JOIN_GOOGLE = True
     settings.GOOGLE_OAUTH_CLIENT_ID = 'id'
     html = Client(HTTP_USER_AGENT=MESSENGER_UA).get(_url(link)).content.decode()
-    assert 'Open in Chrome' in html and 'intent://' in html
+    assert 'Open in browser' in html and 'intent://' in html  # Google blocks embedded webviews
     assert 'Continue with Google' not in html
-    assert 'Continue with Google' in Client().get(_url(link)).content.decode()
+    html = Client().get(_url(link)).content.decode()
+    assert html.index('Continue with Google') < html.index('name="email"')  # primary, email code is the fallback
+    assert 'next=' + _url(link) in html  # the tournament survives the Google round trip
+    settings.QUICK_JOIN_GOOGLE = False
+    assert 'Continue with Google' not in Client().get(_url(link)).content.decode()
 
 
 # ---------- concurrency ----------
@@ -395,42 +400,97 @@ def test_platform_comes_from_the_tournament(world):
     assert GameProfile.objects.get(user=user, game=game).metadata['platform'] == 'PC'
 
 
-# ---------- organizer registration method ----------
+# ---------- organizer registration methods ----------
 
-def test_quick_method_sends_register_button_to_the_join_link(world):
+def _register_url(tournament, via=''):
+    return reverse('tournaments:register', kwargs={'tournament_slug': tournament.slug}) + (f'?via={via}' if via else '')
+
+
+def test_quick_default_sends_register_button_to_the_join_link(world):
     from apps.tournaments.services import registration_method as rm
     organizer, _, tournament, old = world
-    rm.set_method(tournament, rm.QUICK, organizer)
+    rm.set_method(tournament, organizer, quick=True, form=True, default=rm.QUICK)
     old.refresh_from_db()
     link = rm.active_link(tournament)
     assert link and link.pk == old.pk  # keeps the link already shared
-    register = reverse('tournaments:register', kwargs={'tournament_slug': tournament.slug})
-    resp = Client().get(register)  # anonymous: no login wall
+    resp = Client().get(_register_url(tournament))  # anonymous: no login wall
     assert resp.status_code == 302 and resp['Location'] == _url(link)
-    rm.set_method(tournament, rm.QUICK, organizer, new_link=True)
+    # the form keeps its own link while Quick Join is the default
+    assert reverse('account:login') in Client().get(_register_url(tournament, 'form'))['Location']
+    rm.set_method(tournament, organizer, quick=True, form=True, default=rm.QUICK, new_link=True)
     old.refresh_from_db()
     assert old.revoked_at and rm.active_link(tournament).pk != old.pk
-    rm.set_method(tournament, rm.FORM, organizer)
-    assert rm.active_link(tournament) is None
-    assert Client().get(register)['Location'] != _url(link)
+    rm.set_method(tournament, organizer, form=True, default=rm.FORM)
+    assert rm.active_link(tournament) is None  # turning Quick Join off stops its links
+    assert reverse('account:login') in Client().get(_register_url(tournament))['Location']
 
 
-def test_google_form_method_only_accepts_google_forms(world):
+def test_methods_combine_and_default_must_be_on(world):
+    from apps.tournaments.services import registration_method as rm
+    organizer, _, tournament, _ = world
+    with pytest.raises(ValueError):
+        rm.set_method(tournament, organizer, default=rm.FORM)  # nothing on
+    with pytest.raises(ValueError):
+        rm.set_method(tournament, organizer, quick=True, default=rm.FORM)  # default is off
+    url = 'https://forms.gle/AbC123'
+    rm.set_method(tournament, organizer, quick=True, form=True, google_form=True, google_form_url=url, default=rm.GOOGLE_FORM)
+    method = rm.get_method(Tournament.objects.get(pk=tournament.pk))
+    assert method == {'quick': True, 'form': True, 'google_form': True, 'default': 'google_form', 'google_form_url': url}
+    assert Client().get(_register_url(tournament))['Location'] == url
+    assert reverse('account:login') in Client().get(_register_url(tournament, 'form'))['Location']
+    assert rm.active_link(tournament) is not None  # Quick Join link stays live next to the Google Form
+
+
+def test_form_link_falls_back_to_default_when_form_is_off(world):
+    from apps.tournaments.services import registration_method as rm
+    organizer, _, tournament, _ = world
+    rm.set_method(tournament, organizer, quick=True, default=rm.QUICK)
+    assert Client().get(_register_url(tournament, 'form'))['Location'] == _url(rm.active_link(tournament))
+
+
+def test_first_shape_config_still_reads(world):
+    from apps.tournaments.services import registration_method as rm
+    _, _, tournament, _ = world
+    tournament.config = {'registration_method': {'mode': 'google_form', 'google_form_url': 'https://forms.gle/x'}}
+    assert rm.get_method(tournament)['default'] == 'google_form' and rm.get_method(tournament)['google_form']
+    tournament.config = {}
+    assert rm.get_method(tournament) == {'quick': False, 'form': True, 'google_form': False, 'default': 'form', 'google_form_url': ''}
+
+
+def test_google_form_only_accepts_google_forms(world):
     from apps.tournaments.services import registration_method as rm
     organizer, _, tournament, _ = world
     for bad in ('http://forms.gle/abc', 'https://evil.example/forms/x', 'https://docs.google.com/spreadsheets/d/1', ''):
         with pytest.raises(ValueError):
-            rm.set_method(tournament, rm.GOOGLE_FORM, organizer, google_form_url=bad)
-    url = 'https://forms.gle/AbC123'
-    rm.set_method(tournament, rm.GOOGLE_FORM, organizer, google_form_url=url)
-    resp = Client().get(reverse('tournaments:register', kwargs={'tournament_slug': tournament.slug}))
-    assert resp.status_code == 302 and resp['Location'] == url
-    assert rm.active_link(tournament) is None  # Quick Join links stop when the organizer moves away
+            rm.set_method(tournament, organizer, google_form=True, google_form_url=bad, default=rm.GOOGLE_FORM)
+    # a bad link on a method that is off is dropped, never stored
+    rm.set_method(tournament, organizer, form=True, google_form_url='https://evil.example/x', default=rm.FORM)
+    assert rm.get_method(Tournament.objects.get(pk=tournament.pk))['google_form_url'] == ''
 
 
-def test_quick_method_on_team_tournament_keeps_the_full_form(world):
+def test_quick_on_team_tournament_keeps_the_full_form(world):
     from apps.tournaments.services import registration_method as rm
     organizer, game, _, _ = world
     tournament = _tournament(game, organizer, slug='team-cup', participation_type=Tournament.TEAM)
-    rm.set_method(tournament, rm.QUICK, organizer)
+    rm.set_method(tournament, organizer, quick=True, default=rm.QUICK)
     assert rm.entry_redirect(tournament) is None  # register page stays the full form, no redirect loop
+    assert rm.entry_redirect(tournament, 'quick') is None
+
+
+def test_organizer_page_saves_methods(world):
+    organizer, _, tournament, _ = world
+    client = Client()
+    client.force_login(organizer)
+    page = reverse('toc:registration_method', kwargs={'slug': tournament.slug})
+    assert client.get(page).status_code == 200
+    resp = client.post(page, {'quick': 'on', 'form': 'on', 'default': 'quick', 'google_form_url': ''})
+    assert resp.status_code == 302
+    tournament.refresh_from_db()
+    assert tournament.config['registration_method']['default'] == 'quick'
+    html = client.get(page).content.decode()
+    assert '/j/' in html and '?via=form' in html
+    resp = client.post(page, {'form': 'on', 'default': 'quick'})
+    assert resp.status_code == 200 and 'must open a method that is on' in resp.content.decode()
+    outsider = User.objects.create_user(username='nosy', email='nosy@example.com', password='x')
+    client.force_login(outsider)
+    assert client.get(page).status_code == 404

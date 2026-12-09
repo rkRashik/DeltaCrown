@@ -95,10 +95,11 @@ def _team_snapshot(team, game):
     return snapshot
 
 
-def register(actor, user, tournament: Tournament, *, team=None, game_id: str = '', ign: str = '', confirm: bool = True):
+def register(actor, user, tournament: Tournament, *, team=None, game_id: str = '', ign: str = '', confirm: bool = True,
+             source: str = 'admin', extra: dict | None = None):
     """Solo: register ``user``. Team tournament: register ``team`` (its creator is the registrant)."""
     from apps.tournaments.services.registration_service import RegistrationService
-    data = {'source': 'admin', 'added_by': actor.id}
+    data = {**(extra or {}), 'source': source, 'added_by': actor.id}
     try:
         if tournament.participation_type == Tournament.TEAM:
             if team is None:

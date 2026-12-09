@@ -266,7 +266,7 @@ class TOCFormConfigurationView(TOCView):
 
 
 class TOCRegistrationMethodView(TOCView):
-    """Organizer picks how players join: full form, Quick Join link, or a Google Form (CL-02)."""
+    """Organizer turns on any mix of Quick Join, the OwnLobby form and a Google Form (CL-02)."""
 
     template_name = 'tournaments/toc/registration_method.html'
 
@@ -280,13 +280,15 @@ class TOCRegistrationMethodView(TOCView):
         from django.shortcuts import render
         from apps.tournaments.services import registration_method as rm
         from apps.tournaments.services.quick_join_service import quick_mode
-        method = rm.get_method(tournament)
+        method = extra.pop('posted', None) or rm.get_method(tournament)
         link = rm.active_link(tournament)
         ctx = {
             'tournament': tournament,
             'method': method,
             'link': link,
-            'link_url': request.build_absolute_uri(reverse('quick_join', kwargs={'token': link.token})) if link else '',
+            'quick_url': request.build_absolute_uri(rm.quick_url(tournament)) if link else '',
+            'form_url': request.build_absolute_uri(rm.form_url(tournament)),
+            'public_url': request.build_absolute_uri(reverse('tournaments:detail', kwargs={'slug': tournament.slug})),
             'needs_full_form': quick_mode(tournament) == 'full_form',
             'saved': request.GET.get('saved') == '1',
         }
@@ -300,10 +302,70 @@ class TOCRegistrationMethodView(TOCView):
         from django.shortcuts import redirect
         from apps.tournaments.services import registration_method as rm
         tournament = self._load(request)
-        mode = request.POST.get('mode', '')
-        url = request.POST.get('google_form_url', '')
+        posted = {m: request.POST.get(m) == 'on' for m in rm.MODES}
+        posted.update(default=request.POST.get('default', ''), google_form_url=request.POST.get('google_form_url', ''))
         try:
-            rm.set_method(tournament, mode, request.user, google_form_url=url, new_link=request.POST.get('new_link') == '1')
+            rm.set_method(tournament, request.user, **posted, new_link=request.POST.get('new_link') == '1')
         except ValueError as exc:
-            return self._page(request, tournament, error=str(exc), posted_mode=mode, posted_url=url)
+            return self._page(request, tournament, error=str(exc), posted=posted)
         return redirect(reverse('toc:registration_method', kwargs={'slug': tournament.slug}) + '?saved=1')
+
+
+class TOCResponseImportView(TOCRegistrationMethodView):
+    """Upload a Google Form CSV export, preview what would happen per row, then import on confirm."""
+
+    template_name = 'tournaments/toc/response_import.html'
+
+    def _key(self, tournament):
+        return f'cl_import_{tournament.id}'
+
+    def _render(self, request, tournament, **ctx):
+        from django.shortcuts import render
+        return render(request, self.template_name, {'tournament': tournament, **ctx})
+
+    def get(self, request, *args, **kwargs):
+        tournament = self._load(request)
+        request.session.pop(self._key(tournament), None)
+        return self._render(request, tournament, solo=tournament.participation_type == tournament.SOLO)
+
+    def post(self, request, *args, **kwargs):
+        from apps.tournaments.services import response_import as ri
+        tournament = self._load(request)
+        if tournament.participation_type != tournament.SOLO:
+            return self._render(request, tournament, error='Response import is for solo tournaments.')
+        key = self._key(tournament)
+        step = request.POST.get('step', '')
+        columns = ri.columns_for(tournament)
+        if step == 'upload':
+            try:
+                headers, rows = ri.read_csv(request.FILES['file']) if 'file' in request.FILES else (None, None)
+            except ri.ResponseImportError as exc:
+                return self._render(request, tournament, solo=True, error=str(exc))
+            if headers is None:
+                return self._render(request, tournament, solo=True, error='Choose the CSV file first.')
+            request.session[key] = {'headers': headers, 'rows': rows}
+            mapping = ri.guess_mapping(headers, columns)
+        else:
+            stored = request.session.get(key)
+            if not stored:
+                return self._render(request, tournament, solo=True, error='Upload the file again.')
+            headers, rows = stored['headers'], stored['rows']
+            mapping = {}
+            for col in columns:
+                raw = request.POST.get(f'col_{col["key"]}', '')
+                if raw.isdigit() and int(raw) < len(headers):
+                    mapping[col['key']] = int(raw)
+        missing = [c['label'] for c in columns if c['required'] and c['key'] not in mapping]
+        entries = ri.preview(tournament, rows, mapping) if not missing else []
+        if step == 'import' and not missing:
+            selected = {int(r) for r in request.POST.getlist('row') if r.isdigit()}
+            result = ri.run_import(request.user, tournament, entries, selected, confirm=request.POST.get('confirm') == 'on')
+            request.session.pop(key, None)
+            return self._render(request, tournament, result=result)
+        counts = {}
+        for e in entries:
+            counts[e['status']] = counts.get(e['status'], 0) + 1
+        return self._render(request, tournament, solo=True, preview=True, headers=headers, columns=columns,
+                            mapping=mapping, missing=missing, entries=entries, counts=counts,
+                            importable=sum(counts.get(s, 0) for s in ri.IMPORTABLE),
+                            problems=len(entries) - sum(counts.get(s, 0) for s in (*ri.IMPORTABLE, ri.REGISTERED)))

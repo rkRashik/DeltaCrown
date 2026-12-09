@@ -60,7 +60,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
         if request.method == 'GET':
             from apps.tournaments.services.registration_method import entry_redirect
             tournament = Tournament.objects.filter(slug=kwargs.get('slug') or kwargs.get('tournament_slug')).first()
-            target = entry_redirect(tournament) if tournament else None
+            target = entry_redirect(tournament, request.GET.get('via', '')) if tournament else None
             if target:
                 return redirect(target)
         return super().dispatch(request, *args, **kwargs)

@@ -40,7 +40,8 @@ ERRORS = {
     'consent': 'Tick the box to agree to the rules.',
 }
 # Icon + label per step; the icons carry the meaning for players who skim.
-STEPS = [('email', 'mail', 'Email'), ('code', 'key', 'Code'), ('join', 'gamepad', 'Game ID'), ('done', 'trophy', 'Joined')]
+STEPS = [('signin', 'key', 'Sign in'), ('join', 'gamepad', 'Game ID'), ('done', 'trophy', 'Joined')]
+TRACK = {'email': 'signin', 'code': 'signin'}  # Google or email code: both are one "Sign in" step
 
 
 def _in_app(request) -> bool:
@@ -98,7 +99,7 @@ class QuickJoinView(View):
             tournament = link.tournament
             here = reverse('quick_join', kwargs={'token': link.token})
             self_url = request.build_absolute_uri(here)
-            current = next((i for i, s in enumerate(STEPS) if s[0] == step), None)
+            current = next((i for i, s in enumerate(STEPS) if s[0] == TRACK.get(step, step)), None)
             ctx.update({
                 'tournament': tournament,
                 'facts': _facts(tournament),
@@ -138,7 +139,7 @@ class QuickJoinView(View):
                                     hub_url=reverse('tournaments:tournament_hub', kwargs={'slug': tournament.slug}))
             mode = qj.quick_mode(tournament)
             if mode == 'full_form':  # quick sign-in done; the full form covers teams, fees and extra questions
-                return redirect('tournaments:register', tournament_slug=tournament.slug)
+                return redirect(reverse('tournaments:register', kwargs={'tournament_slug': tournament.slug}) + '?via=quick')
             if mode != 'quick':
                 return self._render(request, mode)
             return self._join_step(request)
