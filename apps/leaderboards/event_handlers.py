@@ -48,30 +48,17 @@ def handle_match_completed_for_stats(event: MatchCompletedEvent):
         from apps.tournaments.models import Match
         
         try:
-            match = Match.objects.select_related('tournament', 'participant1', 'participant2').get(id=match_id)
+            match = Match.objects.select_related('tournament').get(id=match_id)  # participants are ids, not relations
         except Match.DoesNotExist:
             logger.error(f"Match {match_id} not found, cannot update stats")
             return
         
-        # Get game slug from tournament
-        game_slug = match.tournament.game_slug if hasattr(match.tournament, 'game_slug') else 'unknown'
-        
-        # Determine if this is a team match or individual match
-        is_team_match = False
-        team1_id = None
-        team2_id = None
-        
-        # Check if participants are teams
-        if match.participant1 and hasattr(match.participant1, 'captain_id'):
-            # Participant1 is a team
-            is_team_match = True
-            team1_id = match.participant1.id
-        
-        if match.participant2 and hasattr(match.participant2, 'captain_id'):
-            # Participant2 is a team
-            is_team_match = True
-            team2_id = match.participant2.id
-        
+        # Participants are ids: user ids in solo tournaments, team ids in team tournaments
+        game_slug = getattr(getattr(match.tournament, 'game', None), 'slug', '') or 'unknown'
+        is_team_match = match.tournament.participation_type == 'team'
+        team1_id = match.participant1_id if is_team_match else None
+        team2_id = match.participant2_id if is_team_match else None
+
         service = get_tournament_ops_service()
         
         # Determine winner/loser
@@ -137,8 +124,8 @@ def handle_match_completed_for_stats(event: MatchCompletedEvent):
             # ===== RECORD TEAM MATCH HISTORY (Epic 8.4) =====
             try:
                 # Get opponent team names for history
-                team1_name = match.participant1.name if match.participant1 else "Unknown"
-                team2_name = match.participant2.name if match.participant2 else "Unknown"
+                team1_name = match.participant1_name or "Unknown"
+                team2_name = match.participant2_name or "Unknown"
                 
                 # Get score summary if available
                 score_summary = ""
@@ -197,155 +184,11 @@ def handle_match_completed_for_stats(event: MatchCompletedEvent):
             logger.info(f"Successfully processed team match stats (match {match_id})")
         
         else:
-            # ===== INDIVIDUAL MATCH: Update user stats (Epic 8.2) =====
-            participant1_user_id = None
-            participant2_user_id = None
-            
-            # Extract user IDs from participants
-            if match.participant1:
-                if hasattr(match.participant1, 'id'):
-                    participant1_user_id = match.participant1.id
-            
-            if match.participant2:
-                if hasattr(match.participant2, 'id'):
-                    participant2_user_id = match.participant2.id
-            
-            if not participant1_user_id or not participant2_user_id:
-                logger.warning(f"Could not extract user IDs from match {match_id}, skipping stats update")
-                return
-            
-            participant1_won = winner_id == match.participant1_id if not is_draw else False
-            participant2_won = winner_id == match.participant2_id if not is_draw else False
-            
-            # Extract K/D stats if available (game-specific)
-            participant1_kills = 0
-            participant1_deaths = 0
-            participant2_kills = 0
-            participant2_deaths = 0
-            participant1_assists = 0
-            participant2_assists = 0
-            
-            if hasattr(match, 'result_data') and match.result_data:
-                result_data = match.result_data
-                if isinstance(result_data, dict):
-                    participant1_kills = result_data.get('participant1_kills', 0)
-                    participant1_deaths = result_data.get('participant1_deaths', 0)
-                    participant2_kills = result_data.get('participant2_kills', 0)
-                    participant2_deaths = result_data.get('participant2_deaths', 0)
-                    participant1_assists = result_data.get('participant1_assists', 0)
-                    participant2_assists = result_data.get('participant2_assists', 0)
-            
-            # Get completed_at timestamp
-            match_completed_at = match.completed_at if hasattr(match, 'completed_at') else timezone.now()
-            
-            # Create stats update DTOs for both participants
-            # Update participant 1 stats
-            update1 = MatchStatsUpdateDTO(
-                user_id=participant1_user_id,
-                game_slug=game_slug,
-                tournament_id=match.tournament_id,
-                match_id=match_id,
-                is_winner=participant1_won,
-                is_draw=is_draw,
-                kills=participant1_kills,
-                deaths=participant1_deaths,
-                match_completed_at=match_completed_at,
-            )
-            
-            try:
-                service.update_user_stats_from_match(update1)
-                logger.info(f"Updated stats for user {participant1_user_id} (match {match_id})")
-            except Exception as e:
-                logger.error(f"Failed to update stats for user {participant1_user_id}: {str(e)}")
-            
-            # Update participant 2 stats
-            update2 = MatchStatsUpdateDTO(
-                user_id=participant2_user_id,
-                game_slug=game_slug,
-                tournament_id=match.tournament_id,
-                match_id=match_id,
-                is_winner=participant2_won,
-                is_draw=is_draw,
-                kills=participant2_kills,
-                deaths=participant2_deaths,
-                match_completed_at=match_completed_at,
-            )
-            
-            try:
-                service.update_user_stats_from_match(update2)
-                logger.info(f"Updated stats for user {participant2_user_id} (match {match_id})")
-            except Exception as e:
-                logger.error(f"Failed to update stats for user {participant2_user_id}: {str(e)}")
-            
-            # ===== RECORD USER MATCH HISTORY (Epic 8.4) =====
-            try:
-                # Get opponent names for history
-                participant1_name = "Unknown"
-                participant2_name = "Unknown"
-                
-                if match.participant1 and hasattr(match.participant1, 'username'):
-                    participant1_name = match.participant1.username
-                elif match.participant1 and hasattr(match.participant1, 'get_username'):
-                    participant1_name = match.participant1.get_username()
-                
-                if match.participant2 and hasattr(match.participant2, 'username'):
-                    participant2_name = match.participant2.username
-                elif match.participant2 and hasattr(match.participant2, 'get_username'):
-                    participant2_name = match.participant2.get_username()
-                
-                # Get score summary if available
-                score_summary = ""
-                if hasattr(match, 'final_score') and match.final_score:
-                    score_summary = match.final_score
-                
-                # Check if match had dispute
-                had_dispute = hasattr(match, 'had_dispute') and match.had_dispute
-                is_forfeit = hasattr(match, 'is_forfeit') and match.is_forfeit
-                
-                # Record history for participant 1
-                service.record_user_match_history(
-                    user_id=participant1_user_id,
-                    match_id=match_id,
-                    tournament_id=match.tournament_id,
-                    game_slug=game_slug,
-                    is_winner=participant1_won,
-                    is_draw=is_draw,
-                    opponent_user_id=participant2_user_id,
-                    opponent_name=participant2_name,
-                    score_summary=score_summary,
-                    kills=participant1_kills,
-                    deaths=participant1_deaths,
-                    assists=participant1_assists,
-                    had_dispute=had_dispute,
-                    is_forfeit=is_forfeit,
-                    completed_at=match_completed_at,
-                )
-                
-                # Record history for participant 2
-                service.record_user_match_history(
-                    user_id=participant2_user_id,
-                    match_id=match_id,
-                    tournament_id=match.tournament_id,
-                    game_slug=game_slug,
-                    is_winner=participant2_won,
-                    is_draw=is_draw,
-                    opponent_user_id=participant1_user_id,
-                    opponent_name=participant1_name,
-                    score_summary=score_summary,
-                    kills=participant2_kills,
-                    deaths=participant2_deaths,
-                    assists=participant2_assists,
-                    had_dispute=had_dispute,
-                    is_forfeit=is_forfeit,
-                    completed_at=match_completed_at,
-                )
-                
-                logger.info(f"Successfully recorded match history for user match {match_id}")
-            except Exception as e:
-                logger.error(f"Failed to record match history for user match {match_id}: {str(e)}")
-            
-            logger.info(f"Successfully processed user match stats (match {match_id})")
-        
+            # Solo matches: the idempotent projector owns history and stats (a corrected result must not count twice).
+            from apps.leaderboards.solo_projector import project_match
+            project_match(match)
+            logger.info(f"Projected solo match {match_id}")
+
     except Exception as e:
         logger.error(f"Error processing MatchCompletedEvent for stats: {str(e)}", exc_info=True)
         # Don't raise - event handler failures should not break the event system

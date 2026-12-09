@@ -99,38 +99,6 @@ class TestMatchHistoryEventHandler:
         match.save()
         return match
     
-    def test_event_handler_records_user_match_history(
-        self, sample_match, sample_user
-    ):
-        """Test event handler creates user match history entry."""
-        # Create event
-        event = MatchCompletedEvent(
-            match_id=sample_match.id,
-            winner_id=sample_match.participant1_id,
-        )
-        
-        # Call handler
-        with patch('apps.leaderboards.event_handlers.get_tournament_ops_service') as mock_service:
-            mock_ops_service = Mock()
-            mock_service.return_value = mock_ops_service
-            
-            # Mock user stats update (already tested in Epic 8.2)
-            mock_ops_service.update_user_stats_from_match = Mock()
-            
-            # Mock match history recording
-            mock_ops_service.record_user_match_history = Mock()
-            
-            handle_match_completed_for_stats(event)
-            
-            # Verify match history was recorded for both participants
-            assert mock_ops_service.record_user_match_history.call_count == 2
-            
-            # Verify first call (participant1 - winner)
-            call_kwargs = mock_ops_service.record_user_match_history.call_args_list[0][1]
-            assert call_kwargs["user_id"] == sample_match.participant1_id
-            assert call_kwargs["match_id"] == sample_match.id
-            assert call_kwargs["is_winner"] is True
-    
     def test_event_handler_records_team_match_history_with_elo(
         self, sample_team_match, sample_team
     ):
@@ -171,50 +139,3 @@ class TestMatchHistoryEventHandler:
             assert call_kwargs["is_winner"] is True
             assert "elo_before" in call_kwargs
             assert "elo_change" in call_kwargs
-    
-    def test_event_handler_sets_had_dispute_flag(
-        self, sample_match
-    ):
-        """Test event handler records had_dispute flag from match."""
-        # Set dispute flag on match
-        sample_match.had_dispute = True
-        sample_match.save()
-        
-        event = MatchCompletedEvent(
-            match_id=sample_match.id,
-            winner_id=sample_match.participant1_id,
-        )
-        
-        with patch('apps.leaderboards.event_handlers.get_tournament_ops_service') as mock_service:
-            mock_ops_service = Mock()
-            mock_service.return_value = mock_ops_service
-            mock_ops_service.update_user_stats_from_match = Mock()
-            mock_ops_service.record_user_match_history = Mock()
-            
-            handle_match_completed_for_stats(event)
-            
-            # Verify had_dispute flag passed
-            call_kwargs = mock_ops_service.record_user_match_history.call_args_list[0][1]
-            assert call_kwargs["had_dispute"] is True
-    
-    def test_event_handler_handles_draw_matches(
-        self, sample_match
-    ):
-        """Test event handler correctly handles draw (no winner)."""
-        event = MatchCompletedEvent(
-            match_id=sample_match.id,
-            winner_id=None,  # Draw
-        )
-        
-        with patch('apps.leaderboards.event_handlers.get_tournament_ops_service') as mock_service:
-            mock_ops_service = Mock()
-            mock_service.return_value = mock_ops_service
-            mock_ops_service.update_user_stats_from_match = Mock()
-            mock_ops_service.record_user_match_history = Mock()
-            
-            handle_match_completed_for_stats(event)
-            
-            # Verify both participants recorded as not winner (draw)
-            call_kwargs = mock_ops_service.record_user_match_history.call_args_list[0][1]
-            assert call_kwargs["is_winner"] is False
-            assert call_kwargs["is_draw"] is True

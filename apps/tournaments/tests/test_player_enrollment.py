@@ -1,4 +1,6 @@
 """Admin "Add player": account, team and tournament in one transaction (CL-02)."""
+import uuid
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.test import Client
@@ -85,8 +87,9 @@ def test_admin_page_requires_admin_and_adds_player(admin_user, solo):
     assert client.get(url).status_code == 302  # admin_view sends non-staff to the admin login
     client.force_login(admin_user)
     assert client.get(url).status_code == 200
-    resp = client.post(url, {'username': 'newbie', 'tournament': solo.pk, 'confirm': 'on'})
+    name = f'newbie{uuid.uuid4().hex[:8]}'  # unique, so rows left by an aborted earlier run cannot turn "new" into "existing"
+    resp = client.post(url, {'username': name, 'tournament': solo.pk, 'confirm': 'on'})
     assert resp.status_code == 302
     page = client.get(resp['Location']).content.decode()
-    assert 'newbie' in page and 'new account created' in page
-    assert Registration.objects.get(tournament=solo, user__username='newbie').status == Registration.CONFIRMED
+    assert name in page and 'new account created' in page
+    assert Registration.objects.get(tournament=solo, user__username=name).status == Registration.CONFIRMED

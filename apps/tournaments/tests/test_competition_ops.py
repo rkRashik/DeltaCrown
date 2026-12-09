@@ -357,3 +357,48 @@ def test_lobby_off_sends_players_to_play_and_keeps_staff_access(client):
     client.force_login(player)
     resp = client.get(room)
     assert not (resp.status_code == 302 and resp['Location'].endswith('/play/'))
+
+
+@pytest.mark.django_db
+def test_player_stats_and_history_follow_results_and_corrections(django_capture_on_commit_callbacks):
+    from apps.leaderboards.models import UserMatchHistory, UserStats
+    organizer, tournament, _ = _world(8, slug='stats8')
+    _import_all(tournament, organizer, cs.make_draw(tournament, organizer))
+    slug = tournament.game.slug
+    m1 = _match(tournament, 1, 1)
+    p1, p2 = m1.participant1_id, m1.participant2_id
+    stat = lambda uid: UserStats.objects.get(user_id=uid, game_slug=slug)
+
+    with django_capture_on_commit_callbacks(execute=True):
+        _win(tournament, organizer, m1, side=1)
+    assert (stat(p1).matches_played, stat(p1).matches_won, stat(p2).matches_won) == (1, 1, 0)
+    assert UserMatchHistory.objects.filter(match=m1).count() == 2
+    assert UserMatchHistory.objects.get(match=m1, user_id=p1).score_summary == '2-0'
+
+    with django_capture_on_commit_callbacks(execute=True):  # correction: the other player won
+        _win(tournament, organizer, m1, side=2)
+    assert (stat(p1).matches_played, stat(p1).matches_won, stat(p1).matches_lost) == (1, 0, 1)
+    assert (stat(p2).matches_played, stat(p2).matches_won) == (1, 1)
+    assert UserMatchHistory.objects.filter(match=m1).count() == 2  # replaced, not added
+    assert float(stat(p2).win_rate) == 100.0
+
+    with django_capture_on_commit_callbacks(execute=True):  # a plain re-save changes nothing
+        m1.refresh_from_db(); m1.save()
+    assert (stat(p2).matches_played, stat(p2).matches_won) == (1, 1)
+
+
+@pytest.mark.django_db
+def test_match_completed_handler_reads_solo_matches_and_projects_once(django_capture_on_commit_callbacks):
+    from apps.core.events.events import MatchCompletedEvent
+    from apps.leaderboards.event_handlers import handle_match_completed_for_stats
+    from apps.leaderboards.models import UserMatchHistory, UserStats
+    organizer, tournament, _ = _world(8, slug='hand8')
+    _import_all(tournament, organizer, cs.make_draw(tournament, organizer))
+    m1 = _match(tournament, 1, 1)
+    with django_capture_on_commit_callbacks(execute=True):
+        _win(tournament, organizer, m1)
+    m1.refresh_from_db()
+    for _ in range(2):  # the event path and the save path agree, however often either runs
+        handle_match_completed_for_stats(MatchCompletedEvent(data={'match_id': m1.id, 'winner_id': m1.winner_id}))
+    assert UserMatchHistory.objects.filter(match=m1).count() == 2
+    assert UserStats.objects.get(user_id=m1.winner_id, game_slug=tournament.game.slug).matches_won == 1
