@@ -1,0 +1,52 @@
+{% with result=match.lobby_info.result done=match.state %}
+<li class="qj-match{% if done == 'completed' or done == 'forfeit' %} is-done{% endif %}" id="m-{{ match.id }}">
+  {% if not match.participant1_id or not match.participant2_id %}
+  <div class="qj-match__line is-wait">
+    <span class="qj-match__name">{{ match.participant1_name|default:"Waiting" }}</span><span class="qj-match__vs">vs</span><span class="qj-match__name">{{ match.participant2_name|default:"Waiting" }}</span>
+  </div>
+  {% else %}
+  {% if done == 'completed' or done == 'forfeit' %}
+  <div class="qj-match__line">
+    <span class="qj-match__name{% if match.winner_id == match.participant1_id %} is-win{% endif %}">{% if match.winner_id == match.participant1_id %}{% include "tournaments/quick_join/_icon.html" with name="trophy" %}{% endif %}<span class="qj-match__tag">{{ match.participant1_name }}</span></span>
+    <span class="qj-match__score">{% if result.decided_by == 'walkover' %}W/O{% elif result.decided_by == 'disqualification' %}DQ{% else %}{{ match.participant1_score }}–{{ match.participant2_score }}{% endif %}</span>
+    <span class="qj-match__name qj-match__name--end{% if match.winner_id == match.participant2_id %} is-win{% endif %}"><span class="qj-match__tag">{{ match.participant2_name }}</span>{% if match.winner_id == match.participant2_id %}{% include "tournaments/quick_join/_icon.html" with name="trophy" %}{% endif %}</span>
+  </div>
+  {% if result.decided_by == 'penalties' and result.penalties %}<p class="qj-match__note">Penalties {{ result.penalties.0 }}–{{ result.penalties.1 }}</p>{% endif %}
+  <details class="qj-match__fix"><summary>Correct</summary>
+  {% endif %}
+  <form method="post" enctype="multipart/form-data" class="qj-result" data-qj-form>
+    {% csrf_token %}<input type="hidden" name="step" value="result"><input type="hidden" name="match" value="{{ match.id }}"><input type="hidden" name="at" value="m-{{ match.id }}">
+    <div class="qj-result__score">
+      <label class="qj-result__name" for="s1-{{ match.id }}">{{ match.participant1_name }}</label>
+      <input class="qj-input qj-input--score" id="s1-{{ match.id }}" name="s1" type="number" inputmode="numeric" min="0" max="99" value="{% if done == 'completed' %}{{ match.participant1_score }}{% endif %}" aria-label="{{ match.participant1_name }} goals">
+      <span class="qj-match__vs">–</span>
+      <input class="qj-input qj-input--score" id="s2-{{ match.id }}" name="s2" type="number" inputmode="numeric" min="0" max="99" value="{% if done == 'completed' %}{{ match.participant2_score }}{% endif %}" aria-label="{{ match.participant2_name }} goals">
+      <label class="qj-result__name qj-result__name--end" for="s2-{{ match.id }}">{{ match.participant2_name }}</label>
+    </div>
+    <div class="qj-result__pens">
+      <span>{% include "tournaments/quick_join/_icon.html" with name="target" %} Penalties if level</span>
+      <input class="qj-input qj-input--score" name="p1" type="number" inputmode="numeric" min="0" max="99" aria-label="{{ match.participant1_name }} penalties">
+      <span class="qj-match__vs">–</span>
+      <input class="qj-input qj-input--score" name="p2" type="number" inputmode="numeric" min="0" max="99" aria-label="{{ match.participant2_name }} penalties">
+    </div>
+    <details class="qj-more qj-result__other">
+      <summary>Walkover or disqualification</summary>
+      <div class="qj-seg qj-seg--small">
+        <label><input type="radio" name="kind" value="score" checked><span>Score</span></label>
+        <label><input type="radio" name="kind" value="walkover"><span>Walkover</span></label>
+        <label><input type="radio" name="kind" value="dq"><span>DQ</span></label>
+      </div>
+      <div class="qj-seg qj-seg--small" aria-label="Win goes to">
+        <label><input type="radio" name="winner" value="1"><span>{{ match.participant1_name }} wins</span></label>
+        <label><input type="radio" name="winner" value="2"><span>{{ match.participant2_name }} wins</span></label>
+      </div>
+    </details>
+    <div class="qj-result__go">
+      {% if config.evidence != 'off' %}<label class="qj-shot qj-shot--small">{% include "tournaments/quick_join/_icon.html" with name="image" %}<span>Screenshot{% if config.evidence == 'required' %} *{% endif %}</span><input type="file" name="evidence" accept="image/*"></label>{% endif %}
+      <button class="qj-btn qj-btn--primary qj-btn--small" type="submit" data-busy="Saving…">{% include "tournaments/quick_join/_icon.html" with name="check" %} Save</button>
+    </div>
+  </form>
+  {% if done == 'completed' or done == 'forfeit' %}</details>{% endif %}
+  {% endif %}
+</li>
+{% endwith %}

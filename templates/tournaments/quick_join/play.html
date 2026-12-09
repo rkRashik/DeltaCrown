@@ -1,0 +1,101 @@
+{% load static %}<!doctype html>
+<html lang="en" class="qj-root">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Play · {{ tournament.name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  {% include "partials/brand_head.html" %}
+  <link rel="stylesheet" href="{% static 'tournaments/quick_join/quick-join.css' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}">
+  <script src="{% static 'tournaments/quick_join/quick-join.js' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}" defer></script>
+</head>
+<body class="qj-body">
+<div class="qj-shell">
+  <header class="qj-hero qj-hero--short">
+    {% if hero_image %}<img class="qj-hero__img" src="{{ hero_image }}" alt="" decoding="async" fetchpriority="high">{% endif %}
+    <div class="qj-hero__shade" aria-hidden="true"></div>
+    <a href="/" class="qj-home" aria-label="OwnLobby home">{% include "partials/brand_logo.html" with surface="dark" %}</a>
+    <div class="qj-hero__body">
+      {% if stage_label %}<span class="qj-chip">{% include "tournaments/quick_join/_icon.html" with name="grid" %}{{ stage_label }}</span>{% endif %}
+      <h1 class="qj-hero__title">{{ tournament.name }}</h1>
+    </div>
+  </header>
+
+  <main class="qj-main" id="main">
+    <section class="qj-card qj-play">
+      {% if not draw %}
+      <div class="qj-done">
+        <span class="qj-done__badge">{% include "tournaments/quick_join/_icon.html" with name="hourglass" %}</span>
+        <h2 class="qj-title">Pools not drawn yet</h2>
+        <p class="qj-lead">Your pool, room and opponent show up here.</p>
+      </div>
+      {% else %}
+
+      {% if room %}
+      <div class="qj-roomcard qj-roomcard--{{ room_state }}">
+        <p class="qj-roomcard__k">{% include "tournaments/quick_join/_icon.html" with name="trophy" %} eFootball Custom Tournament</p>
+        <div class="qj-roomcard__row">
+          <span class="qj-roomcard__label">ID</span>
+          <strong class="qj-roomcard__v qj-mono">{{ room.game_tournament_id }}</strong>
+          <button class="qj-btn qj-btn--quiet qj-btn--small" type="button" data-copy="{{ room.game_tournament_id }}" data-copied="Copied">{% include "tournaments/quick_join/_icon.html" with name="copy" %}<span class="qj-sr">Copy ID</span></button>
+        </div>
+        {% if room.password %}
+        <div class="qj-roomcard__row">
+          <span class="qj-roomcard__label">{% include "tournaments/quick_join/_icon.html" with name="lock" %}</span>
+          <strong class="qj-roomcard__v qj-mono">{{ room.password }}</strong>
+          <button class="qj-btn qj-btn--quiet qj-btn--small" type="button" data-copy="{{ room.password }}" data-copied="Copied">{% include "tournaments/quick_join/_icon.html" with name="copy" %}<span class="qj-sr">Copy password</span></button>
+        </div>
+        {% endif %}
+        <p class="qj-help">{% include "tournaments/quick_join/_icon.html" with name="clock" %}<span>{% if room_state == 'expired' %}This in-game tournament has expired. Wait for a new ID.{% else %}Open until {{ room.expires_at|date:"D j M, g:i A" }}{% endif %}</span></p>
+        {% if room.game_settings.notes %}<p class="qj-roomcard__notes">{{ room.game_settings.notes }}</p>{% endif %}
+      </div>
+      {% elif external %}
+      <p class="qj-wait">{% include "tournaments/quick_join/_icon.html" with name="hourglass" %} The organizer will post the in-game tournament ID here.</p>
+      {% endif %}
+
+      {% if awaiting %}
+      <p class="qj-wait">{% include "tournaments/quick_join/_icon.html" with name="swords" %} Waiting for the in-game bracket. Your opponent shows up once the organizer enters it.</p>
+      {% elif current %}
+      <div class="qj-versus" aria-label="Your match">
+        <span class="qj-versus__round">{% if current.lobby_info.third_place_match %}Third place{% else %}Round {{ current.round_number }}{% endif %}</span>
+        <div class="qj-versus__row">
+          <span class="qj-versus__side is-you">{% include "tournaments/quick_join/_icon.html" with name="user" %}<strong>You</strong></span>
+          <span class="qj-versus__vs">VS</span>
+          <span class="qj-versus__side">{% include "tournaments/quick_join/_icon.html" with name="user" %}<strong>{{ opponent|default:"To be decided" }}</strong></span>
+        </div>
+        {% if lobby %}
+        <a class="qj-btn qj-btn--primary" href="{% url 'tournaments:match_room' tournament.slug current.id %}">Open match room {% include "tournaments/quick_join/_icon.html" with name="arrow" %}</a>
+        {% else %}
+        <p class="qj-help">{% include "tournaments/quick_join/_icon.html" with name="check" %}<span>Play it in the game. The organizer records the result.</span></p>
+        {% endif %}
+      </div>
+      {% elif mine is not None %}
+      <p class="qj-wait">{% include "tournaments/quick_join/_icon.html" with name="flag" %} No match waiting for you.</p>
+      {% endif %}
+
+      {% if history %}
+      <h2 class="qj-round">Your results</h2>
+      <ul class="qj-history">
+        {% for m in history %}
+        <li class="{% if m.winner_id == mine %}is-win{% elif m.winner_id %}is-loss{% endif %}">
+          <span class="qj-history__mark">{% if m.winner_id == mine %}W{% elif m.winner_id %}L{% else %}–{% endif %}</span>
+          <span class="qj-history__opp">{% if m.participant1_id == mine %}{{ m.participant2_name }}{% else %}{{ m.participant1_name }}{% endif %}</span>
+          <span class="qj-history__score">{% if m.participant1_id == mine %}{{ m.participant1_score }}–{{ m.participant2_score }}{% else %}{{ m.participant2_score }}–{{ m.participant1_score }}{% endif %}</span>
+        </li>
+        {% endfor %}
+      </ul>
+      {% endif %}
+      {% endif %}
+
+      <div class="qj-row qj-row--links">
+        <a class="qj-link" href="{% url 'tournaments:detail' slug=tournament.slug %}">{% include "tournaments/quick_join/_icon.html" with name="globe" %} Tournament page</a>
+        {% if staff %}<a class="qj-link" href="{% url 'toc:competition' tournament.slug %}">{% include "tournaments/quick_join/_icon.html" with name="sliders" %} Organizer</a>{% endif %}
+      </div>
+    </section>
+  </main>
+</div>
+</body>
+</html>

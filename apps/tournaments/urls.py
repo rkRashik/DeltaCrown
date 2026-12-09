@@ -101,6 +101,7 @@ from apps.tournaments.views.result_submission import (
     SubmitResultView,
     report_dispute,
 )
+from apps.tournaments.views.competition import PlayView, lobby_guard
 from apps.tournaments.views.group_stage import (
     GroupConfigurationView,
     GroupDrawView,
@@ -285,15 +286,17 @@ urlpatterns = [
     path('<slug:slug>/matches/<int:match_id>/state/', match_center_state, name='match_center_state'),
     path('<slug:slug>/matches/<int:match_id>/fan-pulse/vote/', match_center_fan_pulse_vote, name='match_center_fan_pulse_vote'),
     # Match Room / Battlefield (Participant-only interactive room)
-    path('<slug:slug>/matches/<int:match_id>/room/', MatchRoomView.as_view(), name='match_room'),
-    path('<slug:slug>/matches/<int:match_id>/room/check-in/', MatchCheckInView.as_view(), name='match_room_checkin'),
-    path('<slug:slug>/matches/<int:match_id>/room/workflow/', MatchRoomWorkflowView.as_view(), name='match_room_workflow'),
+    path('<slug:slug>/matches/<int:match_id>/room/', lobby_guard(MatchRoomView.as_view()), name='match_room'),
+    path('<slug:slug>/matches/<int:match_id>/room/check-in/', lobby_guard(MatchCheckInView.as_view()), name='match_room_checkin'),
+    path('<slug:slug>/matches/<int:match_id>/room/workflow/', lobby_guard(MatchRoomWorkflowView.as_view()), name='match_room_workflow'),
+    # CL-03: a player's pool, in-game room and match when the organizer runs results (no lobby)
+    path('<slug:slug>/play/', PlayView.as_view(), name='play'),
     # FE-T-018: Tournament Results Page
     path('<slug:slug>/results/', TournamentResultsView.as_view(), name='results'),
     
     # Sprint 8: Match Result Submission & Disputes (FE-T-014, FE-T-016)
-    path('<slug:slug>/matches/<int:match_id>/submit-result/', SubmitResultView.as_view(), name='submit_result'),
-    path('<slug:slug>/matches/<int:match_id>/report-dispute/', report_dispute, name='report_dispute'),
+    path('<slug:slug>/matches/<int:match_id>/submit-result/', lobby_guard(SubmitResultView.as_view()), name='submit_result'),
+    path('<slug:slug>/matches/<int:match_id>/report-dispute/', lobby_guard(report_dispute), name='report_dispute'),
     
     # Sprint 4: Leaderboard & Standings
     # FE-T-010: Tournament Leaderboard Page

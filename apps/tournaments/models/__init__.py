@@ -83,6 +83,7 @@ from .announcement import (
     TournamentAnnouncement,  # Tournament announcements for participants
 )
 from .join_link import TournamentJoinLink  # CL-02 Quick Join links
+from .competition import ExternalRoom, PoolDraw  # CL-03 pools and in-game rooms
 from .group import (
     Group,  # Group stage groups
     GroupStanding,  # Group standings tracking
@@ -210,6 +211,8 @@ __all__ = [
     'StaffPermissionChecker',
     'TournamentAnnouncement',
     'TournamentJoinLink',
+    'PoolDraw',
+    'ExternalRoom',
     'Group',
     'GroupStanding',
     'GroupStage',

@@ -31,6 +31,19 @@
     });
   });
 
+  // Competition: show a bracket screenshot next to the pair picker. Local only, never uploaded.
+  document.querySelectorAll('.qj-shot input[type="file"]').forEach(function (input) {
+    input.addEventListener('change', function () {
+      var file = input.files && input.files[0];
+      input.closest('.qj-shot').classList.toggle('has-file', !!file);
+      var img = input.dataset.preview && document.getElementById(input.dataset.preview);
+      if (!img) return;
+      if (img.src) URL.revokeObjectURL(img.src);
+      img.hidden = !file;
+      if (file) img.src = URL.createObjectURL(file);
+    });
+  });
+
   document.querySelectorAll('[data-copy]').forEach(function (button) {
     button.addEventListener('click', function () {
       var done = function () { button.textContent = button.dataset.copied; };

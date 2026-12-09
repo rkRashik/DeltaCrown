@@ -1,0 +1,172 @@
+{% load static %}<!doctype html>
+<html lang="en" class="qj-root">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Competition · {{ tournament.name }}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  {% include "partials/brand_head.html" %}
+  <link rel="stylesheet" href="{% static 'tournaments/quick_join/quick-join.css' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}">
+  <script src="{% static 'tournaments/quick_join/quick-join.js' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}" defer></script>
+</head>
+<body class="qj-body">
+<main class="qj-ops qj-ops--wide">
+  <a class="qj-link qj-ops__back" href="{% url 'toc:hub' tournament.slug %}"><svg class="qj-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Operations</a>
+  <h1 class="qj-ops__title">Competition</h1>
+  <p class="qj-lead">{{ tournament.name }}</p>
+
+  {% if note %}<p class="qj-alert qj-alert--ok" role="status">{% include "tournaments/quick_join/_icon.html" with name="check" %}<span>{{ note }}</span></p>{% endif %}
+  {% if error %}<p class="qj-alert qj-alert--error" role="alert">{% include "tournaments/quick_join/_icon.html" with name="alert" %}<span>{{ error }}</span></p>{% endif %}
+  {% if not solo %}<p class="qj-alert qj-alert--error" role="alert">{% include "tournaments/quick_join/_icon.html" with name="alert" %}<span>Pools are for solo tournaments.</span></p>{% endif %}
+
+  {# ---- the plan, as a strip: players → pools → final ---- #}
+  <ol class="qj-flow" aria-label="Competition plan">
+    <li class="qj-flow__step">{% include "tournaments/quick_join/_icon.html" with name="users" %}<strong>{{ players }}</strong><span>players</span></li>
+    <li class="qj-flow__step">{% include "tournaments/quick_join/_icon.html" with name="grid" %}<strong>{% if plan %}{{ plan.pools|length }}×{{ plan.pool_size }}{% else %}–{% endif %}</strong><span>pools</span></li>
+    <li class="qj-flow__step{% if config.final_ops == 'custom_tournament' %} is-ext{% endif %}">{% include "tournaments/quick_join/_icon.html" with name="trophy" %}<strong>{% if plan and plan.pools|length == 1 %}Pool{% elif config.final_ops == 'custom_tournament' %}Custom{% else %}Friend{% endif %}</strong><span>final</span></li>
+  </ol>
+  {% if plan_error and not board.draw %}<p class="qj-help qj-help--warn qj-flow__note">{% include "tournaments/quick_join/_icon.html" with name="alert" %}<span>{{ plan_error }}</span></p>{% endif %}
+
+  {# ---- setup ---- #}
+  <details class="qj-panel"{% if not config.enabled %} open{% endif %}>
+    <summary>{% include "tournaments/quick_join/_icon.html" with name="sliders" %} Setup <span class="qj-panel__meta">{% if config.enabled %}Pools of {{ config.pool_size }} · {% if config.final_ops == 'custom_tournament' %}Custom final{% else %}Friend Match final{% endif %}{% else %}Not set{% endif %}</span></summary>
+    <form method="post" class="qj-form" data-qj-form>
+      {% csrf_token %}<input type="hidden" name="step" value="setup">
+      <fieldset class="qj-seg-field"><legend class="qj-label">Players per in-game Custom Tournament</legend>
+        <div class="qj-seg">
+          <label><input type="radio" name="pool_size" value="4"{% if config.pool_size == 4 %} checked{% endif %}{% if board.draw %} disabled{% endif %}><span>4</span></label>
+          <label><input type="radio" name="pool_size" value="8"{% if config.pool_size == 8 %} checked{% endif %}{% if board.draw %} disabled{% endif %}><span>8</span></label>
+        </div>
+        {% if board.draw %}<input type="hidden" name="pool_size" value="{{ config.pool_size }}">{% endif %}
+      </fieldset>
+      <fieldset class="qj-seg-field"><legend class="qj-label">Final stage</legend>
+        <div class="qj-seg">
+          <label><input type="radio" name="final_ops" value="friend_match"{% if config.final_ops == 'friend_match' %} checked{% endif %}{% if board.draw %} disabled{% endif %}><span>{% include "tournaments/quick_join/_icon.html" with name="gamepad" %} Friend Match</span></label>
+          <label><input type="radio" name="final_ops" value="custom_tournament"{% if config.final_ops == 'custom_tournament' %} checked{% endif %}{% if board.draw %} disabled{% endif %}><span>{% include "tournaments/quick_join/_icon.html" with name="trophy" %} Custom Tournament</span></label>
+        </div>
+        {% if board.draw %}<input type="hidden" name="final_ops" value="{{ config.final_ops }}">{% endif %}
+      </fieldset>
+      <fieldset class="qj-seg-field"><legend class="qj-label">Result screenshot</legend>
+        <div class="qj-seg">
+          {% for value, label in evidence_choices %}<label><input type="radio" name="evidence" value="{{ value }}"{% if config.evidence == value %} checked{% endif %}><span>{{ label }}</span></label>{% endfor %}
+        </div>
+      </fieldset>
+      <label class="qj-toggle">{% include "tournaments/quick_join/_icon.html" with name="message" %}<span>Players report results in the OwnLobby match room</span><span class="qj-switch"><input type="checkbox" name="lobby"{% if config.lobby %} checked{% endif %}></span></label>
+      <label class="qj-toggle">{% include "tournaments/quick_join/_icon.html" with name="medal" %}<span>Third-place match</span><span class="qj-switch"><input type="checkbox" name="third_place"{% if config.third_place %} checked{% endif %}{% if board.bracket %} disabled{% endif %}></span></label>
+      <button class="qj-btn qj-btn--quiet" type="submit" data-busy="Saving…">Save setup</button>
+    </form>
+  </details>
+
+  {# ---- draw ---- #}
+  {% if not board.draw %}
+  <form method="post" class="qj-draw" data-qj-form>
+    {% csrf_token %}<input type="hidden" name="step" value="draw">
+    <button class="qj-btn qj-btn--primary" type="submit" data-busy="Drawing…"{% if plan_error or not config.enabled or not solo %} disabled{% endif %}>{% include "tournaments/quick_join/_icon.html" with name="shuffle" %} Draw pools</button>
+    <p class="qj-help">{% include "tournaments/quick_join/_icon.html" with name="lock" %} Random, recorded, and frozen once made.</p>
+  </form>
+  {% else %}
+  <details class="qj-panel qj-panel--quiet">
+    <summary>{% include "tournaments/quick_join/_icon.html" with name="lock" %} Draw record <span class="qj-panel__meta">{{ board.draw.drawn_at|date:"j M, H:i" }}</span></summary>
+    <dl class="qj-pass">
+      <div class="qj-pass__row"><dt class="qj-pass__k">Seed</dt><dd class="qj-pass__v qj-mono">{{ board.draw.seed }}</dd></div>
+      <div class="qj-pass__row"><dt class="qj-pass__k">Roster hash</dt><dd class="qj-pass__v qj-mono">{{ board.draw.roster_hash|slice:":16" }}…</dd></div>
+      <div class="qj-pass__row"><dt class="qj-pass__k">Method</dt><dd class="qj-pass__v">{{ board.draw.algorithm }}</dd></div>
+      <div class="qj-pass__row"><dt class="qj-pass__k">By</dt><dd class="qj-pass__v">{{ board.draw.drawn_by.username|default:"–" }}</dd></div>
+    </dl>
+    {% if not board.bracket %}
+    <form method="post" class="qj-form" data-qj-form>
+      {% csrf_token %}<input type="hidden" name="step" value="reset">
+      <label class="qj-label" for="reset-reason">Reset the draw (before any fixture exists)</label>
+      <input class="qj-input qj-input--plain" id="reset-reason" name="reason" maxlength="200" placeholder="Why? Kept in the record" required>
+      <button class="qj-btn qj-btn--danger" type="submit" data-busy="Resetting…">{% include "tournaments/quick_join/_icon.html" with name="refresh" %} Reset draw</button>
+    </form>
+    {% endif %}
+  </details>
+  {% endif %}
+
+  {# ---- pools and the final stage ---- #}
+  {% for block in board.blocks %}
+  <section class="qj-block{% if block.key == 'FINAL' %} qj-block--final{% endif %}" id="block-{{ block.key }}" aria-labelledby="h-{{ block.key }}">
+    <header class="qj-block__head">
+      <span class="qj-block__badge">{% if block.key == 'FINAL' %}{% include "tournaments/quick_join/_icon.html" with name="trophy" %}{% else %}{{ block.key }}{% endif %}</span>
+      <h2 class="qj-block__title" id="h-{{ block.key }}">{{ block.label }}</h2>
+      <span class="qj-pill">{% if block.external %}Custom Tournament{% else %}Friend Match{% endif %}</span>
+    </header>
+
+    {% if block.key != 'FINAL' %}
+    <ul class="qj-roster">{% for p in block.players %}<li>{{ p.name }}</li>{% endfor %}</ul>
+    {% endif %}
+
+    {% if block.external %}
+    {# in-game room: tournament ID, password, 168-hour schedule #}
+    <form method="post" class="qj-room qj-room--{{ block.room_state }}" data-qj-form>
+      {% csrf_token %}<input type="hidden" name="step" value="room"><input type="hidden" name="block" value="{{ block.key }}"><input type="hidden" name="at" value="block-{{ block.key }}">
+      <div class="qj-room__state">
+        {% include "tournaments/quick_join/_icon.html" with name="clock" %}
+        {% if block.room_state == 'unset' %}<span>No in-game tournament yet</span>
+        {% elif block.room_state == 'expired' %}<span>Expired {{ block.room.expires_at|timesince }} ago</span>
+        {% else %}<span>Expires in {{ block.room.expires_at|timeuntil }}</span>{% endif %}
+      </div>
+      <div class="qj-room__grid">
+        <label class="qj-field"><span class="qj-label">Tournament ID</span><input class="qj-input qj-input--plain" name="game_tournament_id" value="{{ block.room.game_tournament_id }}" maxlength="32" autocomplete="off" placeholder="From eFootball"></label>
+        <label class="qj-field"><span class="qj-label">Password</span><input class="qj-input qj-input--plain qj-mono" name="password" value="{{ block.room.password }}" inputmode="numeric" pattern="\d{0,8}" maxlength="8" autocomplete="off" placeholder="8 digits max"></label>
+      </div>
+      <details class="qj-more">
+        <summary>Created time and game settings</summary>
+        <label class="qj-field"><span class="qj-label">Created in game</span><input class="qj-input qj-input--plain" type="datetime-local" name="opened_at" value="{{ block.room.opened_at|date:'Y-m-d\TH:i' }}"></label>
+        <label class="qj-field"><span class="qj-label">Settings players should know</span><textarea class="qj-input qj-input--plain" name="settings" rows="2" maxlength="500" placeholder="Match time, extra time, penalties, restrictions">{{ block.room.game_settings.notes }}</textarea></label>
+      </details>
+      <button class="qj-btn qj-btn--quiet qj-btn--small" type="submit" data-busy="Saving…">{% include "tournaments/quick_join/_icon.html" with name="check" %} Save room</button>
+    </form>
+
+    {# actual in-game pairs #}
+    {% if block.slots %}
+    <details class="qj-pairs"{% if block.awaiting_pairs %} open{% endif %}>
+      <summary>{% include "tournaments/quick_join/_icon.html" with name="swords" %} {% if block.awaiting_pairs %}Enter the in-game pairs{% else %}In-game pairs <span class="qj-panel__meta">{% include "tournaments/quick_join/_icon.html" with name="check" %} {{ block.pairs|length }} saved</span>{% endif %}</summary>
+      {% if block.started %}
+      <ol class="qj-pairlist">{% for a, b in block.pairs %}<li><span>{{ a.name }}</span><i>vs</i><span>{{ b.name }}</span></li>{% endfor %}</ol>
+      {% else %}
+      <form method="post" class="qj-form" data-qj-form>
+        {% csrf_token %}<input type="hidden" name="step" value="pairs"><input type="hidden" name="block" value="{{ block.key }}"><input type="hidden" name="at" value="block-{{ block.key }}"><input type="hidden" name="count" value="{{ block.slots|length }}">
+        <label class="qj-shot">{% include "tournaments/quick_join/_icon.html" with name="image" %}<span>Open a screenshot of the in-game bracket to copy from</span><input type="file" accept="image/*" data-preview="shot-{{ block.key }}"></label>
+        <img class="qj-shot__img" id="shot-{{ block.key }}" alt="In-game bracket screenshot (only on this device)" hidden>
+        {% for slot in block.slots %}
+        <div class="qj-pair">
+          <span class="qj-pair__n">{{ forloop.counter }}</span>
+          <select class="qj-input qj-select qj-input--plain" name="a{{ slot.i }}" aria-label="Match {{ forloop.counter }}, player 1" required>
+            <option value="">Player</option>{% for p in block.players %}<option value="{{ p.id }}"{% if p.id == slot.a %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+          </select>
+          <i>vs</i>
+          <select class="qj-input qj-select qj-input--plain" name="b{{ slot.i }}" aria-label="Match {{ forloop.counter }}, player 2" required>
+            <option value="">Player</option>{% for p in block.players %}<option value="{{ p.id }}"{% if p.id == slot.b %} selected{% endif %}>{{ p.name }}</option>{% endfor %}
+          </select>
+        </div>
+        {% endfor %}
+        <button class="qj-btn qj-btn--primary" type="submit" data-busy="Saving…">Save pairs</button>
+        <p class="qj-help">{% include "tournaments/quick_join/_icon.html" with name="lock" %} The screenshot stays on this device.</p>
+      </form>
+      {% endif %}
+    </details>
+    {% elif block.key == 'FINAL' %}
+    <p class="qj-wait">{% include "tournaments/quick_join/_icon.html" with name="hourglass" %} Waiting for every pool winner.</p>
+    {% endif %}
+    {% endif %}
+
+    {# results, round by round #}
+    {% for round in block.rounds %}
+    <h3 class="qj-round">{{ round.label }}</h3>
+    <ul class="qj-matches">
+      {% for match in round.matches %}{% include "tournaments/toc/_competition_match.html" %}{% endfor %}
+    </ul>
+    {% empty %}
+    {% if block.key == 'FINAL' and not block.external %}<p class="qj-wait">{% include "tournaments/quick_join/_icon.html" with name="hourglass" %} Pool winners meet here in OwnLobby Friend Matches.</p>
+    {% elif block.key != 'FINAL' and not block.awaiting_pairs and not board.bracket %}<p class="qj-wait">{% include "tournaments/quick_join/_icon.html" with name="hourglass" %} Fixtures appear once every pool has its in-game pairs.</p>{% endif %}
+    {% endfor %}
+  </section>
+  {% endfor %}
+</main>
+</body>
+</html>
