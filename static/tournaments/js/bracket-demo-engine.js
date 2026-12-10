@@ -52,7 +52,7 @@
       return '<img src="' + esc(logo) + '" alt="" class="w-9 h-9 rounded-xl mr-3 shadow-sm border border-white/10 object-cover">';
     }
     var initial = String(name || '?').trim().slice(0, 1).toUpperCase() || '?';
-    return '<div class="w-9 h-9 rounded-xl mr-3 bg-gradient-to-br from-zinc-700/80 to-zinc-950 border border-white/10 flex items-center justify-center"><span class="text-[11px] text-zinc-200 font-black">' + esc(initial) + '</span></div>';
+    return '<div class="dc-bracket-avatar w-9 h-9 rounded-xl mr-3 bg-gradient-to-br from-zinc-700/80 to-zinc-950 border border-white/10 flex items-center justify-center"><span class="text-[11px] text-zinc-200 font-black">' + esc(initial) + '</span></div>';
   }
 
   function teamRow(participant, isWinner, isBottom, isDone) {
@@ -63,8 +63,8 @@
     return [
       '<div class="dc-team-row flex items-center px-3.5 py-3 ' + (isBottom ? '' : 'border-b border-white/10') + (isWinner ? ' is-winner' : (isDone ? ' is-loser' : '')) + '">',
       participantLogo(name, p.logo_url || p.logo || ''),
-      '<span class="text-sm font-bold truncate flex-1 ' + (hasParticipant ? (isWinner ? 'text-white' : 'text-zinc-300') : 'text-zinc-600 italic') + '">' + esc(name) + '</span>',
-      '<span class="text-sm font-black font-mono ml-3 ' + (isWinner ? 'text-amber-200' : 'text-zinc-500') + '">' + esc(score) + '</span>',
+      '<span class="dc-bracket-participant text-sm font-bold truncate flex-1 ' + (hasParticipant ? (isWinner ? 'text-white' : 'text-zinc-300') : 'text-zinc-600 italic') + '">' + esc(name) + '</span>',
+      '<span class="dc-bracket-score text-sm font-black font-mono ml-3 ' + (isWinner ? 'text-amber-200' : 'text-zinc-500') + '">' + esc(score) + '</span>',
       '</div>',
     ].join('');
   }
@@ -98,7 +98,7 @@
     return [
       '<div class="match-wrapper w-68 min-w-[17rem] my-3 relative" id="' + id + '" data-next="' + next + '" data-side="' + esc(side) + '">',
       '<div class="match-card bracket-match-card dc-match-card ' + (isFinal ? 'dc-final-card ' : '') + (isThird ? 'dc-third-card ' : '') + 'flex flex-col overflow-hidden"' + nodeAttr + '>',
-      '<div class="px-3.5 py-2.5 border-b border-white/8 flex justify-between items-center">',
+      '<div class="dc-bracket-match-header px-3.5 py-2.5 border-b border-white/8 flex justify-between items-center">',
       header,
       stateBadge(match, isFinal, isThird),
       '</div>',
@@ -226,7 +226,7 @@
   function columnHtml(round, label, side, prefix) {
     return [
       '<div class="flex flex-col justify-center gap-2 relative min-w-[14rem]">',
-      '<div class="absolute -top-8 ' + (side === 'right' ? 'right-0' : 'left-0') + ' text-[10px] font-bold text-slate-500 uppercase whitespace-nowrap">' + esc(label) + '</div>',
+      '<div class="dc-bracket-round absolute -top-8 ' + (side === 'right' ? 'right-0' : 'left-0') + ' text-[10px] font-bold text-slate-500 uppercase whitespace-nowrap">' + esc(label) + '</div>',
       (round.matches || []).map(function (match) { return matchCard(match, { prefix: prefix, side: side }); }).join(''),
       '</div>',
     ].join('');
@@ -469,6 +469,12 @@
     },
     renderToc: function (root, data, options) {
       renderBracket(root, data, Object.assign({ kind: 'toc' }, options || {}));
+      var scrollport = root.querySelector('.dc-bracket-shell');
+      if (scrollport) {
+        scrollport.tabIndex = 0;
+        scrollport.setAttribute('role', 'region');
+        scrollport.setAttribute('aria-label', 'Tournament bracket');
+      }
     },
     redraw: drawConnectors,
   };

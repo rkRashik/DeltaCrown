@@ -1015,15 +1015,15 @@
                 {# ══ PLAYOFF BRACKET Sub-View ══ #}
                 <div id="sub-bracket" class="brackets-subview hidden">
                     {# Action bar #}
-                    <div class="flex items-center justify-between mb-6">
-                        <div id="bracket-info-bar" class="flex items-center gap-5 text-xs text-dc-text hidden">
+                    <div class="toc-bracket-actions mb-4">
+                        <div id="bracket-info-bar" class="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-dc-text hidden">
                             <span>Format: <strong id="bracket-format" class="text-dc-textBright uppercase">—</strong></span>
                             <span>Rounds: <strong id="bracket-rounds" class="text-dc-textBright font-mono">—</strong></span>
                             <span>Matches: <strong id="bracket-matches" class="text-dc-textBright font-mono">—</strong></span>
                             <span>Seeding: <strong id="bracket-seeding" class="text-dc-textBright">—</strong></span>
                             <span>Status: <strong id="bracket-status" class="font-bold">—</strong></span>
                         </div>
-                        <div class="flex items-center gap-2">
+                        <div class="flex flex-wrap items-center gap-2">
                             <button data-click="TOC.brackets.generate" id="btn-bracket-generate" data-cap-require="manage_brackets"
                                 class="px-4 py-2 bg-theme text-dc-bg text-[10px] font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1.5">
                                 <i data-lucide="zap" class="w-3.5 h-3.5"></i> Generate

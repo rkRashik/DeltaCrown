@@ -451,6 +451,36 @@ button.toc-text-button { background: transparent; border: 0; padding: 4px 0; cur
 .toc-prize-amount { color: var(--ws-ink); font-size: .8125rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .toc-prize-placement .toc-prize-amount { margin-block-start: 7px; }
 .toc-prize-row { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 3px 10px; padding-block: 8px; border-block-end: 1px solid var(--ws-border); }
+.toc-bracket-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+.toc-workspace #bracket-status.text-emerald-400 { color: var(--ws-green); }
+.toc-workspace #bracket-status.text-amber-400 { color: var(--ws-warning); }
+.toc-workspace #bracket-content .dc-bracket-shell { background: var(--ws-raised); border: 1px solid var(--ws-border); border-radius: 9px; }
+.toc-workspace #bracket-content .dc-bracket-shell:focus-visible { outline: 2px solid var(--ws-focus); outline-offset: -2px; }
+.toc-workspace #bracket-content .dc-bracket-stage { padding-block-start: 42px; }
+.toc-workspace #bracket-content :is(.dc-match-card, .dc-bracket-match-header, .dc-team-row, .dc-bracket-avatar) {
+    border-color: var(--ws-border);
+}
+.toc-workspace #bracket-content .dc-match-card {
+    background: var(--ws-surface);
+    box-shadow: none;
+    border-radius: 8px;
+    backdrop-filter: none;
+    transform: none;
+}
+.toc-workspace #bracket-content .dc-final-card { border-color: var(--ws-gold); }
+.toc-workspace #bracket-content .dc-final-card .dc-bracket-match-header { background: var(--ws-amber-bg); }
+.toc-workspace #bracket-content .dc-bracket-avatar { background: var(--ws-raised); border-radius: 6px; }
+.toc-workspace #bracket-content :is(.dc-bracket-participant, .dc-bracket-score, .dc-bracket-avatar span) { color: var(--ws-ink); }
+.toc-workspace #bracket-content :is(.dc-bracket-round, .dc-bracket-match-header > span:first-child, .dc-bracket-participant.italic) { color: var(--ws-muted); }
+.toc-workspace #bracket-content .dc-final-card .dc-bracket-match-header > span:first-child { color: var(--ws-gold); background: transparent; }
+.toc-workspace #bracket-content .dc-team-row.is-winner { background: var(--ws-green-bg); }
+.toc-workspace #bracket-content .dc-team-row.is-loser { opacity: 1; filter: none; }
+.toc-workspace #bracket-content .dc-team-row.is-loser .dc-bracket-participant { color: var(--ws-muted); }
+.toc-workspace #bracket-content .dc-state-badge { background: var(--ws-blue-bg); color: var(--ws-blue); border-color: transparent; }
+.toc-workspace #bracket-content .dc-state-badge.done { background: var(--ws-green-bg); color: var(--ws-green); }
+.toc-workspace #bracket-content .dc-state-badge.live, .toc-workspace #bracket-content .dc-state-badge.pending { background: var(--ws-amber-bg); color: var(--ws-warning); }
+.toc-workspace #bracket-content .bracket-connectors path { stroke: var(--ws-muted); }
+.toc-workspace #match-list .match-card:hover { transform: none; box-shadow: none; background: var(--ws-raised); }
 .toc-tool-inset, .toc-workspace .toc-tool-banner {
     background: var(--ws-raised);
     color: var(--ws-ink);
