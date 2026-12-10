@@ -258,11 +258,11 @@ class TOCView(LoginRequiredMixin, TemplateView):
         verification_policy = config.get('verification_policy') if isinstance(config.get('verification_policy'), dict) else {}
         ctx['toc_initial_detail_widgets_json'] = json.dumps(detail_widgets, cls=DjangoJSONEncoder)
         ctx['toc_verification_policy_json'] = json.dumps(verification_policy, cls=DjangoJSONEncoder)
-        ctx['show_onboarding'] = getattr(self, 'show_onboarding', False)
+        ctx['show_onboarding'] = t.status == Tournament.DRAFT and getattr(self, 'show_onboarding', False)
         ctx['toc_onboarding_bootstrap_json'] = json.dumps({
             "slug": t.slug,
-            "enabled": getattr(self, 'show_onboarding', False),
-            "forceOpen": getattr(self, 'show_onboarding', False),
+            "enabled": ctx['show_onboarding'],
+            "forceOpen": ctx['show_onboarding'],
             "isDraft": (t.status == 'draft'),
         }, cls=DjangoJSONEncoder)
         ctx['toc_detail_page_url'] = reverse('tournaments:detail', kwargs={'slug': t.slug})

@@ -427,6 +427,12 @@ class CreateAPIFeeIntegrationTest(TestCase):
         self.assertContains(page, "150 Coins")
         self.assertNotContains(page, "internal-reference")
 
+        detail_url = reverse("tournaments_api:tournament-detail", kwargs={"pk": tournament.pk})
+        detail_response = self.client.get(detail_url)
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertEqual(detail_response.json()["description"], "A knockout cup.")
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
     def test_staff_creates_successfully_with_optional_media(self):
         resp = self._post_multipart(self.staff, name=_fresh_name())
         self.assertEqual(resp.status_code, 201, resp.content)

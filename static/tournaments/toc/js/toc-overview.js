@@ -802,23 +802,22 @@
 
   function openTransitionModal(transitions) {
     const modal = $('#modal-transition');
-    const container = $('#transition-options');
+    const container = $('#transition-choices');
     const btnConfirm = $('#btn-confirm-transition');
     if (!modal || !container) return;
 
     _selectedTransition = null;
+    $('#transition-reason').value = '';
     if (btnConfirm) btnConfirm.disabled = true;
 
     container.innerHTML = transitions.map(t => {
       const canTransition = t.can_transition;
       return `
-        <label class="flex items-center gap-3 p-3 rounded-lg border ${canTransition ? 'border-dc-borderLight hover:border-theme cursor-pointer' : 'border-dc-border opacity-40 cursor-not-allowed'} transition-colors ${canTransition ? 'group' : ''}">
-          <input type="radio" name="transition_target" value="${t.to_status}" ${canTransition ? '' : 'disabled'} class="hidden peer">
-          <div class="w-4 h-4 rounded-full border-2 border-dc-borderLight peer-checked:border-theme peer-checked:bg-theme shrink-0 transition-colors"></div>
-          <div class="flex-1 min-w-0">
-            <span class="text-xs font-bold text-white">${_esc(t.label)}</span>
-            ${t.reason ? `<p class="text-[9px] text-dc-danger mt-0.5">${_esc(t.reason)}</p>` : ''}
-          </div>
+        <label class="toc-stage-choice">
+          <input type="radio" name="transition_target" value="${_attr(t.to_status)}" ${canTransition ? '' : 'disabled'}>
+          <span><strong>${_esc(t.label)}</strong>
+            ${t.reason ? `<small>${_esc(t.reason)}</small>` : ''}
+          </span>
         </label>`;
     }).join('');
 
@@ -827,9 +826,6 @@
       radio.addEventListener('change', () => {
         _selectedTransition = radio.value;
         if (btnConfirm) btnConfirm.disabled = false;
-        // Visual active state
-        $$('label', container).forEach(l => l.classList.remove('border-theme', 'bg-theme-surface'));
-        radio.closest('label').classList.add('border-theme', 'bg-theme-surface');
       });
     });
 
@@ -837,7 +833,7 @@
       btnConfirm.onclick = () => executeTransition();
     }
 
-    modal.classList.remove('hidden');
+    modal.showModal();
   }
 
   async function executeTransition() {
@@ -848,18 +844,18 @@
     if (btnConfirm) { btnConfirm.disabled = true; btnConfirm.textContent = 'Processing…'; }
 
     try {
-      const result = await TOC.fetch(`${API}/lifecycle/transition/`, {
+      await TOC.fetch(`${API}/lifecycle/transition/`, {
         method: 'POST',
         body: { to_status: _selectedTransition, reason },
       });
 
-      $('#modal-transition').classList.add('hidden');
-      TOC.toast(result.message || 'Transition successful', 'success');
-      load(); // Refresh overview
+      $('#modal-transition').close();
+      // Refresh the stage and the actions rendered by the server for it.
+      window.location.reload();
     } catch (e) {
       TOC.toast(e.message || 'Transition failed', 'error');
     } finally {
-      if (btnConfirm) { btnConfirm.disabled = false; btnConfirm.textContent = 'Confirm Transition'; }
+      if (btnConfirm) { btnConfirm.disabled = false; btnConfirm.textContent = 'Change stage'; }
     }
   }
 

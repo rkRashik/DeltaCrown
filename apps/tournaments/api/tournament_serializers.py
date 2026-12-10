@@ -50,7 +50,6 @@ class TournamentListSerializer(serializers.ModelSerializer):
     game_name = serializers.CharField(source='game.name', read_only=True)
     organizer_id = serializers.IntegerField(source='organizer.id', read_only=True)
     organizer_username = serializers.CharField(source='organizer.username', read_only=True)
-    description = serializers.SerializerMethodField()
     participant_count = serializers.SerializerMethodField()
     effective_status = serializers.SerializerMethodField()
     
@@ -107,6 +106,7 @@ class TournamentDetailSerializer(serializers.ModelSerializer):
     game = GameSerializer(read_only=True)
     organizer_id = serializers.IntegerField(source='organizer.id', read_only=True)
     organizer_username = serializers.CharField(source='organizer.username', read_only=True)
+    description = serializers.SerializerMethodField()
     participant_count = serializers.SerializerMethodField()
     can_register = serializers.SerializerMethodField()
     

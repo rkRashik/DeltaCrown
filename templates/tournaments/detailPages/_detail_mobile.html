@@ -19,8 +19,12 @@
       <img {% image_attrs tournament.banner_image "card,large,hero" "100vw" %} alt="" style="width:100%;height:100%;object-fit:cover;display:block;">
       {% elif tournament.thumbnail_image %}
       <img {% image_attrs tournament.thumbnail_image "card,large,hero" "100vw" %} alt="" style="width:100%;height:100%;object-fit:cover;display:block;">
-      {% else %}
-      <img src="{{ tournament|tournament_fallback_art }}" alt="" class="ol-event-art-fallback" style="width:100%;height:100%;object-fit:cover;display:block;">
+      {% elif tournament.game.banner %}
+      <img {% image_attrs tournament.game.banner "card,large,hero" "100vw" %} alt="" class="ol-event-art-fallback" style="width:100%;height:100%;object-fit:cover;display:block;">
+      {% elif tournament.game.card_image %}
+      <img {% image_attrs tournament.game.card_image "card,large,hero" "100vw" %} alt="" class="ol-event-art-fallback" style="width:100%;height:100%;object-fit:cover;display:block;">
+      {% elif public_game_poster %}
+      <img src="{{ public_game_poster }}" alt="" class="ol-event-art-fallback" style="width:100%;height:100%;object-fit:cover;display:block;">
       {% endif %}
       <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,6,10,0.18) 0%,rgba(4,6,10,0.12) 45%,rgba(10,13,20,0.98) 100%);"></div>
 

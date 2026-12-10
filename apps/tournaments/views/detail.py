@@ -31,6 +31,7 @@ from apps.tournaments.models import Tournament, TournamentAnnouncement, Tourname
 from apps.tournaments.services.registration_service import RegistrationService
 from apps.tournaments.services.public_presentation import public_description
 from apps.games.services import game_service
+from apps.common.game_poster_preview import static_poster
 from apps.common.seo import absolute_url, breadcrumb_schema, build_seo, truncate_meta
 
 
@@ -156,6 +157,7 @@ class TournamentDetailView(DetailView):
         canonical_slug = game_service.normalize_slug(tournament.game.slug)
         game_spec = game_service.get_game(canonical_slug)
         context['game_spec'] = game_spec
+        context['public_game_poster'] = static_poster(canonical_slug)
 
         # Eligibility check — skip expensive service for completed/archived
         effective_status = getattr(tournament, 'get_effective_status', lambda: tournament.status)()

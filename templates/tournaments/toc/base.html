@@ -190,31 +190,13 @@
 
         {# ── Post-create onboarding banner (shown once via ?onboarding=true) ── #}
         {% if show_onboarding %}
-        <div id="toc-onboarding-banner" class="shrink-0 border-b border-emerald-500/20 bg-emerald-500/6 px-6 py-3">
-          <div class="max-w-[1600px] mx-auto flex flex-col sm:flex-row sm:items-center gap-3">
-            <div class="flex items-center gap-2.5 flex-1 min-w-0">
-              <span class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-emerald-500/15 text-emerald-400">
-                <i data-lucide="party-popper" class="w-4 h-4"></i>
-              </span>
-              <div class="min-w-0">
-                <p class="text-[11px] font-extrabold uppercase tracking-widest text-emerald-400">Tournament created</p>
-                <p class="text-xs text-white/60 truncate">Next: upload your logo &amp; banner in <strong class="text-white/85">Settings → Branding</strong>, then publish to open registration.</p>
-              </div>
-            </div>
-            <div class="flex items-center gap-2 shrink-0">
-              <button type="button"
-                data-toc-tab="settings"
-                class="toc-nav-btn inline-flex items-center gap-1.5 rounded-lg border border-emerald-500/30 bg-emerald-500/10 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-widest text-emerald-300 transition hover:bg-emerald-500/20">
-                <i data-lucide="image" class="w-3.5 h-3.5"></i>
-                Upload assets
-              </button>
-              <button type="button" id="toc-onboarding-dismiss"
-                class="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/5 text-white/40 transition hover:bg-white/10 hover:text-white/70"
-                title="Dismiss">
-                <i data-lucide="x" class="w-3.5 h-3.5"></i>
-              </button>
-            </div>
-          </div>
+        <div id="toc-onboarding-banner" class="toc-created-notice">
+            <i data-lucide="circle-check" aria-hidden="true"></i>
+            <div><strong>Draft created</strong><p>Review the event page and registration channels before publishing.</p></div>
+            <button type="button" data-toc-tab="settings" class="toc-workspace-button">Event settings</button>
+            <button type="button" id="toc-onboarding-dismiss" class="toc-workspace-button" aria-label="Dismiss draft notice">
+                <i data-lucide="x" aria-hidden="true"></i>
+            </button>
         </div>
         {% endif %}
         {# ── Tab content viewport ── #}
@@ -224,31 +206,19 @@
             <div id="view-overview" data-tab-content="overview">
                 {% include "tournaments/toc/_workspace_overview.html" %}
 
-                {# ── S1-F3: Transition modal (hidden by default) ── #}
-                <div id="modal-transition" class="fixed inset-0 z-[110] hidden flex items-center justify-center">
-                    <div class="absolute inset-0 bg-black/80 backdrop-blur-md"  data-click-hide="modal-transition"></div>
-                    <div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full max-w-md relative z-10 overflow-hidden">
-                        <div class="h-1 w-full bg-theme"></div>
-                        <div class="p-6">
-                            <h2 class="font-display font-black text-xl text-white mb-2">Advance Tournament</h2>
-                            <p class="text-sm text-dc-text mb-5">Select the next lifecycle stage.</p>
-
-                            <div id="transition-options" class="space-y-2 mb-5">
-                                {# Populated by JS #}
-                            </div>
-
-                            <div class="bg-dc-panel border border-dc-borderLight rounded-lg p-3 mb-5">
-                                <label for="transition-reason" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-2">Reason (optional)</label>
-                                <input id="transition-reason" type="text" class="w-full bg-dc-bg border border-dc-border rounded px-3 py-2 text-white text-xs focus:border-theme outline-none" placeholder="Why are you making this transition?">
-                            </div>
-
-                            <div class="flex gap-3">
-                                <button class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-white text-xs font-bold rounded-lg hover:bg-white/5 transition-colors"  data-click-hide="modal-transition">Cancel</button>
-                                <button id="btn-confirm-transition" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:brightness-110 transition-all shadow-[0_0_15px_var(--color-primary-muted)] disabled:opacity-30 disabled:cursor-not-allowed" disabled>Confirm Transition</button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+                <dialog id="modal-transition" class="toc-stage-dialog" aria-labelledby="toc-stage-title">
+                    <h2 id="toc-stage-title">Change tournament stage</h2>
+                    <fieldset id="transition-options">
+                        <legend>Available stages</legend>
+                        <div id="transition-choices"></div>
+                    </fieldset>
+                    <label for="transition-reason">Reason (optional)</label>
+                    <input id="transition-reason" type="text" class="toc-input">
+                    <form method="dialog" class="toc-stage-actions">
+                        <button type="submit" class="toc-workspace-button">Cancel</button>
+                        <button type="button" id="btn-confirm-transition" class="toc-workspace-button toc-workspace-primary" disabled>Change stage</button>
+                    </form>
+                </dialog>
 
                 {# ── Finalize tournament modal (hidden by default) ── #}
                 <div id="modal-finalize" class="fixed inset-0 z-[110] hidden flex items-center justify-center">

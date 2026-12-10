@@ -2,7 +2,7 @@
 
 Updated 2026-12-10. Read [STATUS](STATUS.md) and [OL-14](BACKLOG.md#ol-14) first.
 
-* OL-14 review branch is `feature/tournament-experience`, based on master `264b76d9` with Community Launch and mobile discovery PRs #86–#91 merged. Use the UAT organizer account to review Overview, Registration channels and Competition. Then create a draft and open Public preview.
+* [Draft PR #92](https://github.com/rkRashik/DeltaCrown/pull/92) reviews OL-14 on `feature/tournament-experience`, based on master `264b76d9` with Community Launch and mobile discovery PRs #86–#91 merged. Use the UAT organizer account to review Overview, Registration channels and Competition. Then create a draft, open Public preview, and publish the synthetic event with Change stage.
 * The last independently verified production revision and rollback target are dated in STATUS. Deploys, production migrations, merges and public links require owner approval.
 * Do not touch PR #77 or Draft #47 without instruction.
 * Tests: start `docker compose -f ops/docker-compose.test.yml up -d`, then `python -m pytest <paths>`; the CI batch runs with `--ds=deltacrown.settings_media_qa` and `DATABASE_URL_TEST` pointing at a local `ownlobby_test`. Never run `manage.py` with default settings locally: the local `.env` points at a hosted database.
