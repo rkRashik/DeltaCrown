@@ -9,10 +9,60 @@ except ImportError:
     HAS_BLEACH = False
 
 from django import template
+from django.contrib.humanize.templatetags.humanize import intcomma
+from django.templatetags.static import static
 from django.utils.html import escape
 from django.utils.safestring import mark_safe
+from deltacrown.branding import BRAND
+from apps.common.game_poster_preview import static_poster
+from apps.tournaments.services.duo_service import is_duo
+from apps.tournaments.services.public_presentation import public_description
 
 register = template.Library()
+register.filter('public_event_description', public_description)
+
+
+@register.filter
+def tournament_fallback_art(tournament):
+    return static_poster(getattr(tournament.game, 'slug', '')) or static(BRAND['social_image'])
+
+
+@register.filter
+def tournament_entry_type(tournament):
+    if is_duo(tournament):
+        return 'Duo'
+    return 'Solo' if tournament.participation_type == tournament.SOLO else 'Team'
+
+
+@register.filter
+def reward_amount(amount, currency):
+    """Present a configured monetary or coin amount using public brand vocabulary."""
+    value = intcomma(int(amount) if amount == int(amount) else amount)
+    currency = str(currency or '').upper()
+    if currency == 'DC':
+        return f"{value} {BRAND['features']['coins']}"
+    if currency == 'BDT':
+        return f'৳{value}'
+    return f'{currency} {value}'.strip()
+
+
+@register.filter
+def tournament_rewards(tournament):
+    rewards = []
+    if tournament.prize_pool:
+        rewards.append(reward_amount(tournament.prize_pool, tournament.prize_currency))
+    if tournament.prize_deltacoin:
+        rewards.append(reward_amount(tournament.prize_deltacoin, 'DC'))
+    return ' + '.join(rewards)
+
+
+@register.filter
+def tournament_entry_fee(tournament):
+    if not tournament.has_entry_fee:
+        return 'Free'
+    if tournament.entry_fee_currency == 'DC' and tournament.entry_fee_deltacoin:
+        return reward_amount(tournament.entry_fee_deltacoin, 'DC')
+    return reward_amount(tournament.entry_fee_amount, tournament.entry_fee_currency)
 
 # Allowed HTML tags for rulebook sanitization
 RULEBOOK_ALLOWED_TAGS = [

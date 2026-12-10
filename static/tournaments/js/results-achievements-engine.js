@@ -650,7 +650,7 @@
 
   function init() {
     document.querySelectorAll('[data-results-achievements-engine]').forEach(function (root) {
-      if (root.__raReady) return;
+      if (root.__raReady || root.closest('[data-tab-content].hidden-view')) return;
       root.__raReady = true;
       wire(root);
       load(root);

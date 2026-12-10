@@ -295,7 +295,7 @@
           <td class="px-3 py-2.5 text-right" data-click="event.stopPropagation">
             <div class="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
               <button data-click="TOC.participants.openDetail" data-click-args="[${row.id}]"
-                title="View" class="w-7 h-7 rounded-lg border border-dc-border/60 bg-dc-panel/60 hover:bg-dc-panel flex items-center justify-center transition-colors">
+                title="View participant" class="participant-view-button w-7 h-7 rounded-lg border flex items-center justify-center transition-colors">
                 <i data-lucide="eye" class="w-3 h-3 text-dc-text"></i>
               </button>
               ${isAwaitingVerification ? `

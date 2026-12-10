@@ -22,6 +22,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 | [OL-11](#ol-11) | OwnLobby rebranding completion | P1 | TODO | Approved assets, preserved identifiers and source/browser audit |
 | [OL-12](#ol-12) | Technical SEO and Google indexing | P1 | TODO | OL-11/public-page readiness and owner Search Console access |
 | [OL-13](#ol-13) | Production/public launch acceptance | P1 | BLOCKED | Required OL-01 through OL-12 gates; optional R2 is not mandatory |
+| [OL-14](#ol-14) | Tournament experience and organizer workspace | P1 | VERIFYING | Owner reviews the isolated tournament rehearsal and visual evidence |
 
 ## OL-INC-01
 
@@ -204,6 +205,14 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 - Evidence: historical selected CI/live-route checks and owner Google/reset confirmation exist. Fresh signup/OTP, external non-allowlisted Google sign-in, current deployment/resource behavior, full supported journeys and independent recovery acceptance are incomplete here.
 - Acceptance: exact release SHA/environment; required CI and isolated journeys pass; approved real signup/provider verification; private access and media boundaries remain intact; measured performance/cost budgets and recovery evidence; monitoring/rollback ownership; owner records scope and release decision separately from technical tests.
 - Next action: maintain a release gate matrix as upstream tasks close. Do not infer approval from a healthy homepage or a merged documentation PR.
+
+## OL-14
+
+**Tournament experience and organizer workspace — P1 / VERIFYING**
+
+- Scope covers discovery, creation, public event presentation, registration channels and the organizer workspace. The branch uses the existing enrollment and competition services.
+- Acceptance follows the local [tournament rehearsal](../../ops/uat/UAT_GUIDE.md). Review desktop organization, mobile entry, and the complete competition workflow with representative game formats. Track evidence in the pull request.
+- Production changes require separate owner approval.
 
 ## OL-DOC-01
 

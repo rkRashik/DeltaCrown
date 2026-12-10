@@ -14,8 +14,8 @@
 </head>
 <body class="qj-body">
 <main class="qj-ops qj-ops--wide">
-  <a class="qj-link qj-ops__back" href="{% url 'toc:hub' tournament.slug %}"><svg class="qj-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Operations</a>
-  <h1 class="qj-ops__title">Quick Ops</h1>
+  {% include "tournaments/toc/_task_navigation.html" with workspace_section="quick" %}
+  <h1 class="qj-ops__title">Quick Operations</h1>
   <p class="qj-lead">{{ tournament.name }} · <span class="qj-status qj-status--{% if tournament.status == 'live' %}confirmed{% else %}pending{% endif %}">{{ tournament.get_status_display }}</span></p>
 
   {% if note %}<p class="qj-alert qj-alert--ok" role="status">{% include "tournaments/quick_join/_icon.html" with name="check" %}<span>{{ note }}</span></p>{% endif %}

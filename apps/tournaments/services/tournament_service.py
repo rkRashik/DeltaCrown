@@ -157,6 +157,12 @@ class TournamentService:
             organizer=organizer,
             game=game,
             format=data['format'],
+            platform=data.get('platform', Tournament.PC),
+            mode=data.get('mode', Tournament.ONLINE),
+            venue_name=data.get('venue_name', ''),
+            venue_address=data.get('venue_address', ''),
+            venue_city=data.get('venue_city', ''),
+            venue_map_url=data.get('venue_map_url', ''),
             participation_type=data.get('participation_type', Tournament.TEAM),
             max_participants=max_participants,
             min_participants=min_participants,
@@ -164,6 +170,7 @@ class TournamentService:
             registration_end=reg_end,
             tournament_start=tour_start,
             tournament_end=data.get('tournament_end'),
+            timezone_name=data.get('timezone_name', 'Asia/Dhaka'),
             status=Tournament.DRAFT,
             
             # Prize pool
@@ -202,6 +209,9 @@ class TournamentService:
             
             # Rules
             rules_text=data.get('rules_text', ''),
+            social_discord=data.get('social_discord', ''),
+            social_website=data.get('social_website', ''),
+            support_info=data.get('support_info', ''),
             
             # SEO
             meta_description=data.get('meta_description', ''),
@@ -229,7 +239,8 @@ class TournamentService:
         _saved = False
         for _attempt in range(5):
             try:
-                tournament.save()
+                with transaction.atomic():
+                    tournament.save()
                 _saved = True
                 break
             except IntegrityError as _exc:

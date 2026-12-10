@@ -6,6 +6,7 @@
 
 {% block extra_css %}
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{% static 'tournaments/public/css/tournament-wizard.css' %}?v={{ STATIC_VERSION }}">
 <style>
   .font-space {
     font-family: 'Space Grotesk', sans-serif;
@@ -510,6 +511,7 @@
     </aside>
 
     <main id="mainScroll" class="main-with-sidebar relative flex-1 overflow-y-auto scroll-smooth pb-40">
+      <p id="wizardError" class="tournament-wizard-error" role="alert" hidden></p>
       <form id="tournamentForm" class="mx-auto w-full max-w-[1320px] px-4 py-8 sm:px-6 lg:px-10 xl:px-14 lg:py-12" novalidate>
 
         <section id="step-1" data-panel class="slide-panel">
@@ -534,14 +536,14 @@
                 <span class="h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_16px_rgba(var(--accent-rgb),1)]"></span>
                 <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 1 — Game</span>
               </div>
-              <h2 class="font-space text-4xl font-extrabold tracking-[-0.04em] sm:text-5xl lg:text-6xl">Choose the game first.</h2>
-              <p class="mt-4 max-w-2xl text-sm leading-relaxed text-white/55 sm:text-base">Pick a game to unlock recommended settings, format options, and starter rules.</p>
+              <h2 class="font-space text-4xl font-extrabold tracking-[-0.04em] sm:text-5xl lg:text-6xl">Choose a game</h2>
+              <p class="mt-4 max-w-2xl text-sm leading-relaxed text-white/55 sm:text-base">The game sets your available formats and recommended rules.</p>
             </div>
 
             <div class="glass-panel min-w-[280px] rounded-[1.5rem] p-3">
               <div class="flex items-center gap-3 rounded-2xl bg-black/35 px-4 py-3">
                 <span class="text-white/40">Search</span>
-                <input id="gameSearch" type="search" placeholder="Search games" class="w-full bg-transparent text-sm outline-none placeholder:text-white/30">
+                <input id="gameSearch" type="search" aria-label="Search games" placeholder="Search games" class="w-full bg-transparent text-sm outline-none placeholder:text-white/30">
               </div>
               <div class="mt-3 flex items-center justify-between px-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/40">
                 <span id="gameCount">0 games</span>
@@ -602,27 +604,9 @@
                     <textarea id="description" rows="5" class="hidden" aria-hidden="true"></textarea>
                   </div>
 
-                  <label class="block">
-                    <span class="mb-2 block text-xs font-bold text-white/75">Region</span>
-                    <select id="regionSelect" class="dc-input w-full rounded-2xl px-5 py-4">
-                      <option value="Bangladesh">Bangladesh</option>
-                      <option value="South Asia">South Asia</option>
-                      <option value="Asia">Asia</option>
-                      <option value="Global">Global</option>
-                    </select>
-                  </label>
 
                   <label class="block">
-                    <span class="mb-2 block text-xs font-bold text-white/75">Visibility</span>
-                    <select id="visibilitySelect" class="dc-input w-full rounded-2xl px-5 py-4">
-                      <option value="public">Public listing</option>
-                      <option value="unlisted">Unlisted link</option>
-                      <option value="invite">Invite only</option>
-                    </select>
-                  </label>
-
-                  <label class="block">
-                    <span class="mb-2 block text-xs font-bold text-white/75">Timezone</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Event display timezone</span>
                     <select id="timezoneSelect" class="dc-input w-full rounded-2xl px-5 py-4">
                       <option value="Asia/Dhaka">Asia/Dhaka</option>
                       <option value="Asia/Kolkata">Asia/Kolkata</option>
@@ -632,17 +616,13 @@
                   </label>
 
                   <div>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Community Links</span>
-                    <p class="mb-3 text-[11px] text-white/40">Add links where participants can reach your community.</p>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Community links</span>
+                    <p class="mb-3 text-[11px] text-white/40">Add your Discord invite or event website.</p>
                     <div id="communityLinksContainer" class="space-y-2">
                       <div class="community-link-row flex gap-2">
                         <select class="community-link-platform dc-input w-[130px] rounded-xl px-3 py-3 text-sm">
                           <option value="discord">Discord</option>
-                          <option value="whatsapp">WhatsApp</option>
-                          <option value="telegram">Telegram</option>
-                          <option value="facebook">Facebook</option>
-                          <option value="messenger">Messenger</option>
-                          <option value="other">Other</option>
+                          <option value="website">Website</option>
                         </select>
                         <input type="url" class="community-link-url dc-input flex-1 rounded-xl px-4 py-3" placeholder="https://...">
                       </div>
@@ -651,7 +631,7 @@
                   </div>
 
                   <label class="block">
-                    <span class="mb-2 block text-xs font-bold text-white/75">Support Contact</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Participant support instructions</span>
                     <input id="supportContact" type="text" class="dc-input w-full rounded-2xl px-5 py-4" placeholder="Support email or handle">
                   </label>
                 </div>
@@ -674,7 +654,7 @@
                         <span class="text-xs font-semibold text-white/40 group-hover:text-white/60 transition">Click to upload banner</span>
                         <span class="text-[11px] text-white/25">JPEG, PNG, WEBP · max 5 MB</span>
                       </div>
-                      <img id="bannerPreview" class="hidden absolute inset-0 h-full w-full object-cover rounded-[1.5rem]" alt="Banner preview">
+                      <div id="bannerPreview" class="hidden absolute inset-0 h-full w-full"></div>
                       <div id="bannerClear" class="hidden absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white/80 text-xs hover:text-red-400 transition" title="Remove">✕</div>
                     </label>
                     <p id="bannerError" class="mt-1 hidden text-[11px] text-red-400"></p>
@@ -688,7 +668,7 @@
                         <span class="text-xs font-semibold text-white/40 group-hover:text-white/60 transition">Click to upload logo</span>
                         <span class="text-[11px] text-white/25">JPEG, PNG, WEBP · max 5 MB</span>
                       </div>
-                      <img id="logoPreview" class="hidden absolute inset-0 h-full w-full object-cover rounded-[1.5rem]" alt="Logo preview">
+                      <div id="logoPreview" class="hidden absolute inset-0 h-full w-full"></div>
                       <div id="logoClear" class="hidden absolute top-2 right-2 flex h-7 w-7 items-center justify-center rounded-full bg-black/60 text-white/80 text-xs hover:text-red-400 transition" title="Remove">✕</div>
                     </label>
                     <p id="logoError" class="mt-1 hidden text-[11px] text-red-400"></p>
@@ -706,7 +686,7 @@
                 <p class="mt-2 text-xs font-bold text-[var(--accent)]">/t/<span id="previewSlug">untitled</span></p>
                 <div class="mt-6 flex flex-wrap gap-2">
                   <span id="previewGame" class="rounded-full border border-[var(--accent)]/25 bg-[rgba(var(--accent-rgb),0.12)] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em]">Game</span>
-                  <span id="previewRegion" class="rounded-full border border-white/10 bg-white/6 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/65">Bangladesh</span>
+                  <span id="previewRegion" class="rounded-full border border-white/10 bg-white/6 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/65">Event timezone</span>
                 </div>
               </div>
             </aside>
@@ -776,7 +756,6 @@
                     <select id="resultProof" class="dc-input w-full rounded-2xl px-5 py-4">
                       <option value="screenshot">Screenshot required</option>
                       <option value="video">Video proof required</option>
-                      <option value="api">API verified</option>
                     </select>
                   </label>
 
@@ -822,10 +801,6 @@
                         <span><strong class="block text-sm">Fan Voting</strong><span class="text-xs text-white/42">Community MVP voting</span></span>
                         <input id="enableFanVoting" type="checkbox" class="h-4 w-4 accent-[var(--accent)]">
                       </label>
-                      <label class="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-black/25 p-4">
-                        <span><strong class="block text-sm">Check-in</strong><span class="text-xs text-white/42">Minutes before start</span></span>
-                        <input id="checkInMinutes" type="number" min="5" max="120" value="15" class="dc-input w-16 rounded-xl px-2 py-2 text-center text-sm font-bold">
-                      </label>
                     </div>
                   </div>
                 </div>
@@ -866,17 +841,18 @@
               <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
                 <h3 class="mb-6 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Master Timeline</h3>
                 <div class="grid gap-4 md:grid-cols-2">
+                  <p id="schedule-input-timezone" class="md:col-span-2 text-sm text-white/70">Dates use your device timezone.</p>
                   <label>
                     <span class="mb-2 block text-xs font-bold text-white/75">Registration Opens *</span>
-                    <input id="regStart" type="datetime-local" class="dc-input w-full rounded-2xl px-4 py-4">
+                    <input id="regStart" aria-describedby="schedule-input-timezone" type="datetime-local" class="dc-input w-full rounded-2xl px-4 py-4">
                   </label>
                   <label>
                     <span class="mb-2 block text-xs font-bold text-white/75">Registration Closes *</span>
                     <input id="regEnd" type="datetime-local" class="dc-input w-full rounded-2xl px-4 py-4">
                   </label>
                   <label>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Check-in Opens</span>
-                    <input id="checkInOpen" type="datetime-local" class="dc-input w-full rounded-2xl px-4 py-4">
+                    <span class="mb-2 block text-xs font-bold text-white/75">Check-in (minutes before start)</span>
+                    <input id="checkInMinutes" type="number" min="5" max="120" value="15" class="dc-input w-full rounded-2xl px-4 py-4">
                   </label>
                   <label>
                     <span class="mb-2 block text-xs font-bold text-white/75">Tournament Starts *</span>
@@ -894,7 +870,7 @@
                   <h3 class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Venue and Official Controls</h3>
                   {% if is_staff %}
                   <label class="switch">
-                    <input id="officialToggle" type="checkbox">
+                    <input id="officialToggle" type="checkbox" aria-label="Mark as official event">
                     <span class="switch-track"></span>
                     <span class="switch-thumb"></span>
                   </label>
@@ -934,7 +910,11 @@
                       </label>
                       <label>
                         <span class="mb-2 block text-xs font-bold text-white/75">Venue City</span>
-                        <input id="venueCity" type="text" class="dc-input w-full rounded-2xl px-4 py-3" placeholder="City">
+                        <input id="venueCity" maxlength="100" type="text" class="dc-input w-full rounded-2xl px-4 py-3" placeholder="City">
+                      </label>
+                      <label class="md:col-span-2">
+                        <span class="mb-2 block text-xs font-bold text-white/75">Venue address</span>
+                        <textarea id="venueAddress" rows="2" class="dc-input w-full rounded-xl px-4 py-3"></textarea>
                       </label>
                       <label class="md:col-span-2">
                         <span class="mb-2 block text-xs font-bold text-white/75">Venue Map URL</span>
@@ -952,7 +932,7 @@
                     <p class="mt-2 text-xs text-white/45">Free by default. Enable paid flow when needed.</p>
                   </div>
                   <label class="switch">
-                    <input id="entryFeeToggle" type="checkbox">
+                    <input id="entryFeeToggle" type="checkbox" aria-label="Charge an entry fee">
                     <span class="switch-track"></span>
                     <span class="switch-thumb"></span>
                   </label>
@@ -964,7 +944,7 @@
                       <div class="grid gap-4 md:grid-cols-2">
                         <label>
                           <span class="mb-2 block text-xs font-bold text-white/75">Entry Fee Amount</span>
-                          <input id="entryFeeAmount" type="number" min="0" class="dc-input w-full rounded-2xl px-4 py-4" placeholder="0">
+                          <input id="entryFeeAmount" type="number" min="0" step="0.01" class="dc-input w-full rounded-2xl px-4 py-4" placeholder="0">
                         </label>
                         <label>
                           <span class="mb-2 block text-xs font-bold text-white/75">Entry Fee Currency</span>
@@ -979,17 +959,13 @@
                       <div class="rounded-[1.5rem] border border-white/10 bg-black/25 p-4">
                         <h4 class="mb-3 text-[10px] font-extrabold uppercase tracking-[0.22em] text-white/45">Payment Methods</h4>
                         <div class="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                          <label class="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold"><input class="payment-method-checkbox h-4 w-4 accent-[var(--accent)]" type="checkbox" value="bkash" checked> bKash</label>
-                          <label class="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold"><input class="payment-method-checkbox h-4 w-4 accent-[var(--accent)]" type="checkbox" value="nagad"> Nagad</label>
-                          <label class="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold"><input class="payment-method-checkbox h-4 w-4 accent-[var(--accent)]" type="checkbox" value="rocket"> Rocket</label>
-                          <label class="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold"><input class="payment-method-checkbox h-4 w-4 accent-[var(--accent)]" type="checkbox" value="bank_transfer"> Bank Transfer</label>
-                          <label class="flex items-center gap-2 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold"><input class="payment-method-checkbox h-4 w-4 accent-[var(--accent)]" type="checkbox" value="deltacoin"> {{ brand.features.coins }}</label>
+                          <label class="tournament-pay-option flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold"><input class="payment-method-checkbox h-4 w-4 accent-[var(--accent)]" type="checkbox" id="payment-method-bkash" value="bkash" checked> bKash</label>
+                          <label class="tournament-pay-option flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold"><input class="payment-method-checkbox h-4 w-4 accent-[var(--accent)]" type="checkbox" id="payment-method-nagad" value="nagad"> Nagad</label>
+                          <label class="tournament-pay-option flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold"><input class="payment-method-checkbox h-4 w-4 accent-[var(--accent)]" type="checkbox" id="payment-method-rocket" value="rocket"> Rocket</label>
+                          <label class="tournament-pay-option flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold"><input class="payment-method-checkbox h-4 w-4 accent-[var(--accent)]" type="checkbox" id="payment-method-bank_transfer" value="bank_transfer"> Bank Transfer</label>
+                          <label class="tournament-pay-option flex items-center gap-2 rounded-lg border px-3 py-2 text-sm font-semibold"><input class="payment-method-checkbox h-4 w-4 accent-[var(--accent)]" type="checkbox" id="payment-method-deltacoin" value="deltacoin"> {{ brand.features.coins }}</label>
                         </div>
-                        <div class="mt-4 grid gap-3 md:grid-cols-2">
-                          <input id="receiverNumber" type="text" class="dc-input w-full rounded-2xl px-4 py-3" placeholder="Receiver number / wallet ID">
-                          <input id="verificationNote" type="text" class="dc-input w-full rounded-2xl px-4 py-3" placeholder="Verification note">
-                          <textarea id="paymentInstruction" rows="3" class="dc-input md:col-span-2 w-full resize-none rounded-2xl px-4 py-3" placeholder="Payment instruction for participants"></textarea>
-                        </div>
+                        <p class="mt-3 text-sm text-white/65">Add payment instructions and receiving details in organizer settings after creating the draft.</p>
                       </div>
                     </div>
                   </div>
@@ -1001,7 +977,7 @@
                 <div class="grid gap-4 md:grid-cols-2">
                   <label>
                     <span class="mb-2 block text-xs font-bold text-white/75">Prize Pool Amount</span>
-                    <input id="prizePool" type="number" min="0" class="dc-input w-full rounded-2xl px-4 py-4 font-space text-lg font-bold" placeholder="0">
+                    <input id="prizePool" type="number" min="0" step="0.01" class="dc-input w-full rounded-2xl px-4 py-4 font-space text-lg font-bold" placeholder="0">
                   </label>
                   <label>
                     <span class="mb-2 block text-xs font-bold text-white/75">Prize Currency</span>
@@ -1028,10 +1004,6 @@
                   </label>
                 </div>
 
-                <label class="mt-4 block">
-                  <span class="mb-2 block text-xs font-bold text-white/75">MVP Bonus (Optional)</span>
-                  <input id="mvpBonus" type="text" class="dc-input w-full rounded-2xl px-4 py-3" placeholder="Optional MVP reward note">
-                </label>
 
                 <div class="mt-5 rounded-xl border border-[var(--accent)]/20 bg-[rgba(var(--accent-rgb),0.06)] p-4">
                   <p class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[var(--accent)] mb-2">Advanced Prize Setup</p>
@@ -1170,7 +1142,7 @@
                   <div class="rounded-2xl border border-white/10 bg-black/25 p-3"><span class="text-[10px] text-white/42">Slots</span><strong id="launchSlots" class="mt-1 block font-space text-lg">16</strong></div>
                   <div class="rounded-2xl border border-white/10 bg-black/25 p-3"><span class="text-[10px] text-white/42">Entry</span><strong id="launchEntry" class="mt-1 block font-space text-lg">Free</strong></div>
                 </div>
-                <button type="button" data-proceed-launch class="mt-6 w-full rounded-2xl border border-white/15 bg-white/8 px-6 py-3 font-space text-sm font-bold text-white/80 transition hover:bg-white/15">Proceed to Launch →</button>
+                <button type="button" data-proceed-launch class="mt-6 w-full rounded-2xl border border-white/15 bg-white/8 px-6 py-3 font-space text-sm font-bold text-white/80 transition hover:bg-white/15">Review draft creation</button>
               </div>
             </aside>
           </div>
@@ -1180,7 +1152,7 @@
           <div class="mb-8">
             <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 backdrop-blur-xl">
               <span class="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_16px_rgba(52,211,153,1)]"></span>
-              <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 7 — Launch</span>
+              <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 7 · Create draft</span>
             </div>
             <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Ready to deploy.</h2>
             <p class="mt-3 text-sm text-white/50">Review the hosting fee and launch your tournament to the {{ brand.name }} network.</p>
@@ -1266,7 +1238,7 @@
                   <div class="rounded-2xl border border-white/10 bg-black/25 p-3"><span class="text-[10px] text-white/42">Entry</span><strong id="launchEntryFinal" class="mt-1 block font-space text-lg">Free</strong></div>
                 </div>
                 <button id="btnSubmit" type="button" class="mt-7 w-full rounded-2xl bg-white px-6 py-4 font-space text-base font-extrabold text-black transition hover:-translate-y-0.5 hover:shadow-[0_18px_60px_rgba(255,255,255,0.26)] {% if not can_afford and not is_staff %}opacity-50 cursor-not-allowed{% endif %}" {% if not can_afford and not is_staff %}disabled{% endif %}>
-                  {% if is_staff %}Launch Tournament{% else %}Pay {{ hosting_fee }} {{ brand.features.coins }} & Launch{% endif %}
+                  {% if hosting_fee %}Pay {{ hosting_fee }} {{ brand.features.coins }} &amp; create draft{% else %}Create tournament draft{% endif %}
                 </button>
                 {% if not is_staff %}
                 <p class="mt-3 text-center text-[10px] text-white/35">{{ hosting_fee }} {{ brand.features.coins }} will be deducted from your balance</p>
@@ -1294,7 +1266,7 @@
     </div>
   </div>
 
-  <div id="toast" class="pointer-events-none fixed left-1/2 top-5 z-[70] hidden -translate-x-1/2 max-w-sm w-[90vw] rounded-2xl border border-white/10 bg-black/85 px-5 py-3 text-sm font-semibold text-white shadow-2xl backdrop-blur-2xl text-center"></div>
+  <div role="status" id="toast" class="pointer-events-none fixed left-1/2 top-5 z-[70] hidden -translate-x-1/2 max-w-sm w-[90vw] rounded-2xl border border-white/10 bg-black/85 px-5 py-3 text-sm font-semibold text-white shadow-2xl backdrop-blur-2xl text-center"></div>
 
   <div id="guideModal" class="fixed inset-0 z-[80] hidden items-center justify-center bg-black/75 p-4 backdrop-blur-xl">
     <div class="w-full max-w-2xl overflow-hidden rounded-[2rem] border border-white/10 bg-[#080a10]/98 shadow-2xl backdrop-blur-2xl">
@@ -1316,7 +1288,7 @@
 
         <div class="rounded-xl border border-[var(--accent)]/20 bg-[var(--accent)]/6 px-4 py-3">
           <p class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[var(--accent)] mb-1">Wizard Steps</p>
-          <p class="text-xs text-white/60">Game → Details → Format → Schedule &amp; Payment → Rules → Review → Launch</p>
+          <p class="text-xs text-white/60">Game → Details → Format → Schedule &amp; Payment → Rules → Review → Create draft</p>
         </div>
 
         <div class="space-y-4 text-sm">

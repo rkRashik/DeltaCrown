@@ -1,16 +1,18 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="en" class="dark scroll-smooth overflow-hidden antialiased">
+<html lang="en" class="overflow-hidden antialiased">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="color-scheme" content="dark">
+    <meta name="color-scheme" content="light dark">
+    <meta name="robots" content="noindex, nofollow">
     <title>{{ tournament.name }} — TOC | {{ brand.name }}</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
 
+    <script src="{% static 'tournaments/toc/js/toc-workspace-theme.js' %}?v={{ STATIC_VERSION }}"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="{% static 'siteui/js/tailwind-config.js' %}"></script>
@@ -110,58 +112,6 @@
         }
         .hidden-view { @apply hidden !important; }
 
-        #view-overview .overview-panel {
-            background: linear-gradient(155deg, rgba(18, 18, 24, 0.9) 0%, rgba(9, 9, 13, 0.88) 100%);
-            border-color: rgba(255, 255, 255, 0.08);
-            box-shadow: 0 18px 36px -18px rgba(0, 0, 0, 0.8), 0 0 0 1px rgba(255, 255, 255, 0.03) inset;
-            backdrop-filter: blur(20px);
-        }
-
-        #view-overview .overview-stat-card {
-            position: relative;
-            overflow: hidden;
-            background: linear-gradient(160deg, rgba(255, 255, 255, 0.045) 0%, rgba(255, 255, 255, 0.015) 65%, rgba(5, 5, 7, 0.5) 100%);
-            border-color: rgba(255, 255, 255, 0.1);
-            box-shadow: 0 16px 28px -18px rgba(0, 0, 0, 0.85), 0 0 28px rgba(59, 130, 246, 0.07);
-            transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-        }
-
-        #view-overview .overview-stat-card:hover {
-            transform: translateY(-2px);
-            box-shadow: 0 24px 42px -20px rgba(0, 0, 0, 0.9), 0 0 32px rgba(var(--color-primary-r), var(--color-primary-g), var(--color-primary-b), 0.18);
-        }
-
-        #view-overview .overview-live-focus {
-            border-color: rgba(34, 197, 94, 0.4);
-            box-shadow: 0 18px 38px -18px rgba(0, 0, 0, 0.9), 0 0 38px rgba(16, 185, 129, 0.22);
-        }
-
-        #view-overview #overview-next-match-card {
-            position: relative;
-            border-color: rgba(var(--color-primary-r), var(--color-primary-g), var(--color-primary-b), 0.38);
-            box-shadow: 0 20px 44px -22px rgba(0, 0, 0, 0.9), 0 0 42px rgba(var(--color-primary-r), var(--color-primary-g), var(--color-primary-b), 0.2);
-        }
-
-        #view-overview #overview-next-match-card::after {
-            content: '';
-            position: absolute;
-            inset: 0;
-            pointer-events: none;
-            background: radial-gradient(circle at 88% 10%, rgba(var(--color-primary-r), var(--color-primary-g), var(--color-primary-b), 0.22) 0%, transparent 48%);
-            opacity: 0.9;
-        }
-
-        #view-overview .next-match-command-row {
-            border: 1px solid rgba(255, 255, 255, 0.09);
-            background: linear-gradient(135deg, rgba(255, 255, 255, 0.04) 0%, rgba(9, 14, 22, 0.62) 100%);
-            box-shadow: 0 10px 24px -18px rgba(0, 0, 0, 0.75);
-        }
-
-        #view-overview .next-match-command-row.live {
-            border-color: rgba(34, 197, 94, 0.42);
-            box-shadow: 0 0 26px rgba(16, 185, 129, 0.22);
-        }
-
         /* Inline rich text editor (CSP-safe, no external scripts) */
         #view-settings .toc-richtext-editor {
             background: #0b0b0f;
@@ -187,201 +137,32 @@
         }
     </style>
     {% include "partials/brand_head.html" %}
+    <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-workspace.css' %}?v={{ STATIC_VERSION }}">
 </head>
-<body data-game="{{ game_slug }}">
+<body class="toc-workspace" data-game="{{ game_slug }}">
 
-    {# ── Background grid ── #}
-    <div class="toc-grid-bg"></div>
-
-    {# ── Game-themed ambient glow orbs ── #}
-    <div class="toc-ambient-glow"></div>
-    <div class="toc-ambient-glow-2"></div>
-
-    {# ══════════════════════════════════════════════════════════════ #}
-    {# SIDEBAR — 240px, collapsible, grouped nav                    #}
-    {# ══════════════════════════════════════════════════════════════ #}
-    <aside id="toc-sidebar" class="w-[240px] xl:w-[260px] h-full glass-box border-r border-dc-border flex flex-col shrink-0 z-30 transition-all duration-300">
-
-        {# Sidebar accent stripe #}
-        <div class="toc-sidebar-accent"></div>
-
-        {# Brand header #}
-        <div class="h-[64px] flex items-center px-5 border-b border-dc-border bg-dc-bg/50">
-            <a href="/" class="flex items-center gap-3 group">
-                <img src="{% static brand.symbol_dark %}" alt="" class="w-8 h-8">
-                <div class="sidebar-label">
-                    <img src="{% static 'ownlobby/logos/wordmark-dual-dark.svg' %}" alt="{{ brand.name }}" width="220" height="45" class="h-5 w-auto">
-                    <p class="text-[10px] text-theme font-mono uppercase tracking-[0.2em] mt-0.5">Ops Center</p>
-                </div>
-            </a>
-        </div>
-
-        {# Active tournament context #}
-        <div class="p-4 border-b border-dc-border sidebar-label">
-            <label class="text-[10px] font-bold text-dc-text uppercase tracking-widest mb-2.5 block">Active Context</label>
-            <details id="toc-context-card" class="toc-context-card bg-dc-bg border border-theme/30 rounded-xl px-3 py-2.5 group hover:border-theme/60 transition-all shadow-[0_0_10px_var(--color-primary-muted)]">
-                <summary class="list-none cursor-pointer flex items-start gap-2.5">
-                    {% if game and game.logo %}
-                    <img src="{{ game.logo.url }}" alt="{{ game.name }}" class="w-8 h-8 rounded-lg object-cover shrink-0 mt-0.5"
-                         onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='flex'">
-                    <div class="w-8 h-8 rounded-lg bg-theme-surface border border-theme-border flex items-center justify-center shrink-0 mt-0.5" style="display:none"><i data-lucide="trophy" class="w-4 h-4 text-theme"></i></div>
-                    {% elif game and game.icon %}
-                    <img src="{{ game.icon.url }}" alt="{{ game.name }}" class="w-8 h-8 rounded-lg object-cover shrink-0 mt-0.5"
-                         onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='flex'">
-                    <div class="w-8 h-8 rounded-lg bg-theme-surface border border-theme-border flex items-center justify-center shrink-0 mt-0.5" style="display:none"><i data-lucide="trophy" class="w-4 h-4 text-theme"></i></div>
-                    {% else %}
-                    <div class="w-8 h-8 rounded-lg bg-theme-surface border border-theme-border flex items-center justify-center shrink-0 mt-0.5">
-                        <i data-lucide="trophy" class="w-4 h-4 text-theme"></i>
-                    </div>
-                    {% endif %}
-                    <div class="min-w-0 flex-1">
-                        <p class="text-sm font-bold text-white line-clamp-2 leading-snug" title="{{ tournament.name }}">{{ tournament.name }}</p>
-                        <p class="text-[10px] text-dc-text font-mono truncate mt-0.5">{{ game.short_code|default:game.slug|upper }}</p>
-                        {% if is_official or status %}
-                        <div class="flex flex-wrap gap-1 mt-1.5">
-                            {% if is_official %}
-                            <span class="inline-flex items-center gap-0.5 text-[9px] font-bold bg-dc-gold/20 text-dc-gold px-1.5 py-px rounded-full border border-dc-gold/25">
-                                <i data-lucide="badge-check" class="w-2.5 h-2.5"></i> Official
-                            </span>
-                            {% endif %}
-                            {% if status %}
-                            <span id="sidebar-badge-status" class="inline-flex items-center gap-0.5 text-[9px] font-medium {% if status == 'live' %}bg-dc-success/10 text-dc-success border-dc-success/20{% elif status == 'registration_open' %}bg-theme/10 text-theme border-theme/20{% else %}bg-dc-surface text-dc-text border-dc-border{% endif %} px-1.5 py-px rounded-full border">
-                                {{ status|title }}
-                            </span>
-                            {% endif %}
-                        </div>
-                        {% endif %}
-                    </div>
-                    <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text toc-context-chevron transition-transform mt-1 shrink-0"></i>
-                </summary>
-
-                <div class="mt-2.5 pt-2.5 border-t border-dc-border/60 flex flex-wrap gap-1.5">
-                    {% if game %}
-                    <span class="inline-flex items-center gap-1 text-[10px] font-medium bg-theme/10 text-theme px-2 py-0.5 rounded-full border border-theme/20">
-                        <i data-lucide="gamepad-2" class="w-2.5 h-2.5"></i> {{ game.display_name|default:game.name }}
-                    </span>
-                    {% endif %}
-                    <span id="sidebar-badge-participation" class="inline-flex items-center gap-1 text-[10px] font-medium bg-dc-surface text-dc-textBright px-2 py-0.5 rounded-full border border-dc-border">
-                        <i data-lucide="{% if is_solo %}user{% else %}users{% endif %}" class="w-2.5 h-2.5"></i> {{ participation_type|title }}
-                    </span>
-                    <span id="sidebar-badge-format" class="inline-flex items-center gap-1 text-[10px] font-medium bg-dc-surface text-dc-textBright px-2 py-0.5 rounded-full border border-dc-border">
-                        {% if tournament_format == 'round_robin' %}
-                        <i data-lucide="list-ordered" class="w-2.5 h-2.5"></i>
-                        {% elif tournament_format == 'swiss' %}
-                        <i data-lucide="list-ordered" class="w-2.5 h-2.5"></i>
-                        {% else %}
-                        <i data-lucide="git-branch" class="w-2.5 h-2.5"></i>
-                        {% endif %}
-                        {{ format_primary_surface|default:tournament_format|default:"Custom"|title }}
-                    </span>
-                </div>
-            </details>
-        </div>
-
-        {# Navigation tabs #}
-        <nav id="toc-nav" class="flex-1 overflow-y-auto py-4 px-3 space-y-1 relative">
-            <i data-lucide="shield-half" class="ghost-icon w-48 h-48 -left-10 top-20"></i>
-
-            {% regroup toc_tabs by group as tab_groups %}
-            {% for group in tab_groups %}
-            <p class="px-3 text-[10px] font-bold text-dc-text uppercase tracking-widest mb-3 {% if not forloop.first %}mt-6{% else %}mt-1{% endif %}">{{ group.grouper }}</p>
-
-            {% for tab in group.list %}
-            <button
-                class="toc-nav-btn w-full flex items-center justify-between px-3 py-2.5 rounded-lg {% if tab.id == 'overview' %}bg-theme-surface text-theme font-bold{% else %}text-dc-text hover:bg-dc-panel hover:text-white font-medium{% endif %} transition-all group"
-                data-tab="{{ tab.id }}"
-                data-click="TOC.navigate" data-click-args='["{{ tab.id }}"]'
-            >
-                <div class="flex items-center gap-3">
-                    <i data-lucide="{{ tab.icon }}" class="w-[18px] h-[18px] {% if tab.id == 'overview' %}text-theme{% endif %}"></i>
-                    <span class="text-[13px] sidebar-label">{{ tab.label }}</span>
-                </div>
-                <span class="toc-badge hidden bg-dc-borderLight text-white text-[10px] px-2 py-0.5 rounded font-mono sidebar-label" data-badge="{{ tab.id }}"></span>
-            </button>
-            {% endfor %}
-            {% endfor %}
-        </nav>
-
-        {# Sidebar guide button #}
-        <div class="px-3 pb-2 sidebar-label">
-          <button type="button" data-open-onboarding
-            class="w-full flex items-center gap-2 rounded-lg border border-dc-border px-3 py-2 text-[11px] font-semibold text-dc-text hover:text-white hover:border-theme/40 hover:bg-theme/5 transition"
-            title="Open Tournament Launch Guide">
-            <i data-lucide="map" class="w-3.5 h-3.5 shrink-0"></i>
-            Launch Guide
-          </button>
-        </div>
-        {# Sidebar footer — user info + collapse button #}
-        <div class="p-4 border-t border-dc-border bg-dc-bg/80 flex items-center justify-between">
-            <div class="flex items-center gap-3">
-                <div class="relative">
-                    {% if request.user.profile and request.user.profile.avatar %}
-                    <img src="{{ request.user.profile.avatar.url }}" alt="{{ request.user.username }}" class="w-9 h-9 rounded-lg border border-dc-borderLight object-cover">
-                    {% else %}
-                    <div class="w-9 h-9 rounded-lg border border-dc-borderLight bg-theme-surface flex items-center justify-center text-sm font-bold text-theme">
-                        {{ request.user.username|make_list|first|upper }}
-                    </div>
-                    {% endif %}
-                    <div class="absolute -bottom-1 -right-1 w-3.5 h-3.5 bg-dc-bg rounded-full flex items-center justify-center"><div class="w-2 h-2 bg-dc-success rounded-full"></div></div>
-                </div>
-                <div class="overflow-hidden sidebar-label">
-                    <p class="text-sm font-bold text-white truncate">{% if is_official %}<span class="inline-flex items-center gap-1 text-dc-gold"><i data-lucide="badge-check" class="w-3.5 h-3.5"></i> {{ brand.name }} Official</span>{% else %}{{ request.user.username }}{% endif %}</p>
-                    <p class="text-[10px] text-dc-text font-mono truncate">{% if is_organizer %}Organizer{% else %}Staff{% endif %}{% if is_official %} &middot; Official Event{% endif %}</p>
-                </div>
-            </div>
-            <button id="sidebar-collapse-btn" class="text-dc-text hover:text-white p-1" title="Collapse sidebar">
-                <i data-lucide="panel-left-close" class="w-4 h-4"></i>
-            </button>
-        </div>
-    </aside>
-
-    {# ══════════════════════════════════════════════════════════════ #}
-    {# MAIN CONTENT AREA                                             #}
-    {# ══════════════════════════════════════════════════════════════ #}
-    <main class="flex-1 flex flex-col h-full relative z-10">
+    {% include "tournaments/toc/_workspace_sidebar.html" %}
+    <main id="toc-workspace-main" class="toc-workspace-main flex flex-col h-full relative">
 
         {# ── Top bar ── #}
-        <header class="h-[64px] glass-box border-b border-dc-border flex items-center justify-between px-6 shrink-0 z-20 relative">
-            {# Header accent line #}
-            <div class="toc-header-accent"></div>
-            {# Search / Cmd+K trigger #}
-            <div class="flex-1 max-w-lg relative group">
-                <i data-lucide="search" class="w-4 h-4 text-dc-text absolute left-3.5 top-1/2 -translate-y-1/2 group-focus-within:text-theme transition-colors"></i>
-                <input
-                    id="toc-search-input"
-                    type="text"
-                    class="w-full bg-dc-bg border border-dc-borderLight rounded-xl pl-10 pr-20 py-2.5 text-sm text-white focus:outline-none focus:border-theme focus:ring-1 focus:ring-theme/40 transition-all placeholder-dc-text/60"
-                    placeholder="Search Teams, Match #'s or Settings..."
-                    readonly
-                    data-click="TOC.cmdk.open"
-                >
-                <div class="absolute right-3 top-1/2 -translate-y-1/2 flex items-center gap-1">
-                    <span id="toc-search-mod-key" class="px-1.5 py-0.5 rounded bg-dc-panel text-dc-text text-[10px] font-mono border border-dc-borderLight">Ctrl</span>
-                    <span class="px-1.5 py-0.5 rounded bg-dc-panel text-dc-text text-[10px] font-mono border border-dc-borderLight">K</span>
-                </div>
+        <header class="toc-workspace-header">
+            <div class="toc-toolbar-location">
+                <button type="button" id="toc-mobile-navigation" class="toc-workspace-button" aria-controls="toc-sidebar" aria-expanded="false">
+                    <i data-lucide="menu" aria-hidden="true"></i><span>Sections</span>
+                </button>
+                <nav aria-label="Current location" class="toc-breadcrumb">
+                    <a href="{% url 'tournaments:list' %}">Tournaments</a><i data-lucide="chevron-right" aria-hidden="true"></i>
+                    <span id="toc-location-label">Overview</span>
+                </nav>
             </div>
-
-            {# Status + WS indicator + Freeze controls #}
-            <div class="flex items-center gap-5">
-                {# S11-F3: WebSocket live indicator — shows Connected when API reachable #}
-                <div id="ws-indicator" class="flex items-center gap-1.5" title="API connection status">
-                    <div id="ws-dot" class="w-2 h-2 rounded-full bg-dc-success transition-colors"></div>
-                    <span id="ws-label" class="text-[10px] font-mono text-dc-success/80 uppercase">Online</span>
-                </div>
-                <div class="h-6 w-px bg-dc-borderLight"></div>
-                <div class="flex items-center gap-3">
-                    <span class="text-[10px] font-bold text-dc-text uppercase tracking-widest">Status</span>
-                    <div class="relative group">
-                        <div id="toc-status-pill" class="appearance-none bg-theme-surface border border-theme text-theme text-sm font-bold rounded-xl pl-8 pr-4 py-2 shadow-[0_0_15px_var(--color-primary-muted)] flex items-center gap-2 cursor-default">
-                            <div class="w-2 h-2 rounded-full bg-theme absolute left-3 top-1/2 -translate-y-1/2 {% if status == 'live' %}animate-pulse{% endif %}"></div>
-                            <span id="toc-status-label">{{ effective_status_display|default:tournament.get_status_display }}</span>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="h-6 w-px bg-dc-borderLight"></div>
-
-                {# Dynamic action button — changes based on tournament state #}
+            <div class="toc-toolbar-actions">
+                <button type="button" id="toc-search-input" class="toc-workspace-button toc-search-trigger" data-click="TOC.cmdk.open" aria-label="Search workspace">
+                <i data-lucide="search" aria-hidden="true"></i><span>Search</span><kbd><span id="toc-search-mod-key">Ctrl</span> K</kbd>
+            </button>
+                {% include "tournaments/toc/_workspace_sharing.html" %}
+                <a href="{{ toc_detail_page_url }}?view_as=spectator" class="toc-workspace-button toc-workspace-primary toc-preview-link" aria-label="Preview event page">
+                    <i data-lucide="external-link" aria-hidden="true"></i><span>Preview event</span>
+                </a>
                 <button
                     id="toc-action-btn"
                     data-cap-require="edit_settings"
@@ -393,6 +174,7 @@
                 </button>
             </div>
         </header>
+        {% include "tournaments/toc/_workspace_subnav.html" %}
 
         {# ── Freeze banner (shown when tournament frozen) ── #}
         <div id="toc-freeze-banner" class="{% if not is_frozen %}hidden{% endif %} bg-dc-danger/10 border-b border-dc-danger/30 px-6 py-2.5 flex items-center justify-between shrink-0">
@@ -435,349 +217,12 @@
           </div>
         </div>
         {% endif %}
-        {# ── Global sync health summary ── #}
-        <div id="toc-health-summary" class="px-6 py-2.5 border-b border-dc-border/40 bg-dc-panel/35 shrink-0" role="status" aria-live="polite" aria-atomic="true">
-            <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-center gap-2.5">
-                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-dc-text">
-                    <i data-lucide="activity" class="w-3.5 h-3.5 text-theme"></i>
-                    <span>TOC Health</span>
-                    <span id="toc-health-last" class="text-[10px] font-mono text-dc-text normal-case tracking-normal">Waiting for first sync...</span>
-                </div>
-                <div class="flex items-center flex-wrap gap-2 text-[10px] font-mono">
-                    <span class="px-2 py-1 rounded border border-dc-border text-dc-text">Total <strong id="toc-health-total" class="text-white">0</strong></span>
-                    <span class="px-2 py-1 rounded border border-dc-success/40 text-dc-success">Healthy <strong id="toc-health-ok" class="text-white">0</strong></span>
-                    <span class="px-2 py-1 rounded border border-dc-warning/40 text-dc-warning">Syncing <strong id="toc-health-warn" class="text-white">0</strong></span>
-                    <span class="px-2 py-1 rounded border border-dc-danger/40 text-dc-danger">Issues <strong id="toc-health-error" class="text-white">0</strong></span>
-                </div>
-                <div id="toc-health-issues" class="text-[11px] text-dc-text truncate" aria-live="polite"></div>
-                <div class="flex items-center flex-wrap gap-2 lg:ml-auto">
-                    <button id="toc-health-refresh-visible" type="button" class="toc-health-btn" title="Refresh current tab">
-                        <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-                        <span>Refresh Visible</span>
-                    </button>
-                    <button id="toc-health-refresh-all" type="button" class="toc-health-btn" title="Refresh all TOC modules">
-                        <i data-lucide="rotate-cw" class="w-3 h-3"></i>
-                        <span>Refresh All</span>
-                    </button>
-                    <button id="toc-health-jump-issue" type="button" class="toc-health-btn" title="Jump to first issue module">
-                        <i data-lucide="triangle-alert" class="w-3 h-3"></i>
-                        <span>Go To Issue</span>
-                    </button>
-                </div>
-            </div>
-        </div>
-
         {# ── Tab content viewport ── #}
         <div class="flex-1 overflow-y-auto relative" id="toc-viewport">
 
             {# Overview tab (default visible) — S1-F1 through S1-F8 #}
-            <div id="view-overview" data-tab-content="overview" class="p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
-
-                {# ── Draft launch checklist (shown only for draft tournaments) ── #}
-                {% if status == 'draft' %}
-                <div id="toc-draft-checklist" class="rounded-xl border border-theme/20 bg-theme/5 p-5">
-                  <div class="flex items-center justify-between gap-4 mb-4">
-                    <div class="flex items-center gap-2.5">
-                      <i data-lucide="list-checks" class="w-5 h-5 text-theme shrink-0"></i>
-                      <div>
-                        <p class="text-sm font-bold text-white">Tournament Launch Checklist</p>
-                        <p class="text-[11px] text-dc-text">Complete these steps before going live.</p>
-                      </div>
-                    </div>
-                    <button type="button" data-open-onboarding
-                      class="inline-flex items-center gap-1.5 rounded-lg border border-theme/30 bg-theme/8 px-3 py-1.5 text-[11px] font-bold text-theme hover:bg-theme/15 transition">
-                      <i data-lucide="map" class="w-3.5 h-3.5"></i>
-                      Open guide
-                    </button>
-                  </div>
-                  <div class="grid sm:grid-cols-2 lg:grid-cols-3 gap-2">
-                    {% with checklist_items=checklist_items %}
-                    <button type="button" class="toc-nav-btn checklist-item" data-tab="settings"
-                      style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);text-align:left;transition:all 0.2s;width:100%;">
-                      <i data-lucide="image" class="w-4 h-4 shrink-0" style="color:rgba(255,255,255,0.4);"></i>
-                      <div style="min-width:0;"><p style="font-size:12px;font-weight:600;color:#e2e8f0;margin:0;">Upload logo &amp; banner</p><p style="font-size:11px;color:rgba(255,255,255,0.4);margin:0;">Settings → Branding</p></div>
-                    </button>
-                    <button type="button" class="toc-nav-btn checklist-item" data-tab="rules"
-                      style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);text-align:left;transition:all 0.2s;width:100%;">
-                      <i data-lucide="book-open" class="w-4 h-4 shrink-0" style="color:rgba(255,255,255,0.4);"></i>
-                      <div style="min-width:0;"><p style="font-size:12px;font-weight:600;color:#e2e8f0;margin:0;">Review rules &amp; format</p><p style="font-size:11px;color:rgba(255,255,255,0.4);margin:0;">Rules &amp; Info tab</p></div>
-                    </button>
-                    <button type="button" class="toc-nav-btn checklist-item" data-tab="settings"
-                      style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);text-align:left;transition:all 0.2s;width:100%;">
-                      <i data-lucide="send" class="w-4 h-4 shrink-0" style="color:rgba(255,255,255,0.4);"></i>
-                      <div style="min-width:0;"><p style="font-size:12px;font-weight:600;color:#e2e8f0;margin:0;">Publish / open registration</p><p style="font-size:11px;color:rgba(255,255,255,0.4);margin:0;">Settings → Launch</p></div>
-                    </button>
-                    <button type="button" class="toc-nav-btn checklist-item" data-tab="participants"
-                      style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);text-align:left;transition:all 0.2s;width:100%;">
-                      <i data-lucide="users" class="w-4 h-4 shrink-0" style="color:rgba(255,255,255,0.4);"></i>
-                      <div style="min-width:0;"><p style="font-size:12px;font-weight:600;color:#e2e8f0;margin:0;">Monitor registrations</p><p style="font-size:11px;color:rgba(255,255,255,0.4);margin:0;">Participants tab</p></div>
-                    </button>
-                    <button type="button" class="toc-nav-btn checklist-item" data-tab="brackets"
-                      style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);text-align:left;transition:all 0.2s;width:100%;">
-                      <i data-lucide="git-branch" class="w-4 h-4 shrink-0" style="color:rgba(255,255,255,0.4);"></i>
-                      <div style="min-width:0;"><p style="font-size:12px;font-weight:600;color:#e2e8f0;margin:0;">Generate bracket</p><p style="font-size:11px;color:rgba(255,255,255,0.4);margin:0;">After registration closes</p></div>
-                    </button>
-                    <button type="button" class="toc-nav-btn checklist-item" data-tab="matches"
-                      style="display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);text-align:left;transition:all 0.2s;width:100%;">
-                      <i data-lucide="swords" class="w-4 h-4 shrink-0" style="color:rgba(255,255,255,0.4);"></i>
-                      <div style="min-width:0;"><p style="font-size:12px;font-weight:600;color:#e2e8f0;margin:0;">Monitor matches &amp; results</p><p style="font-size:11px;color:rgba(255,255,255,0.4);margin:0;">Matches tab</p></div>
-                    </button>
-                    {% endwith %}
-                  </div>
-                </div>
-                {% endif %}
-
-                {# ── Page title + ghost icon ── #}
-                <div class="flex items-end justify-between mb-4 relative">
-                    <i data-lucide="shield-half" class="ghost-icon w-72 h-72 -left-24 -top-16 opacity-[0.015]"></i>
-                    <div class="relative">
-                        <div class="absolute -left-4 top-1 w-1 h-8 bg-theme rounded-full"></div>
-                        <h2 class="font-display font-black text-3xl text-white tracking-tight">Command Center</h2>
-                        <p class="text-sm text-dc-text mt-1 font-mono">{{ tournament.name }} | {{ game.display_name|default:game.name }}{% if stage_display %} · <span class="text-theme">{{ stage_display }}</span>{% endif %}</p>
-                        <p id="overview-sync-status" class="text-[10px] font-mono text-dc-text mt-1">Syncing overview...</p>
-                    </div>
-                </div>
-
-                {# ── S1-F2: Lifecycle State Machine Visualizer ── #}
-                <div id="overview-lifecycle" class="glass-box overview-panel rounded-xl p-5">
-                    <div class="flex items-center gap-2 mb-4">
-                        <i data-lucide="git-branch" class="w-4 h-4 text-theme"></i>
-                        <h3 class="text-sm font-bold text-white uppercase tracking-widest">Lifecycle Pipeline</h3>
-                        <div class="ml-auto flex items-center gap-2">
-                            <button id="btn-finalize" data-cap-require="edit_settings" class="px-3 py-1.5 bg-dc-panel border border-dc-warning/40 text-dc-warning text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-dc-warning hover:text-dc-bg transition-all hidden" title="Manually finalize a LIVE tournament whose final match has completed.">
-                                <i data-lucide="trophy" class="w-3.5 h-3.5 inline-block mr-1"></i> Finalize
-                            </button>
-                            <button id="btn-transition" data-cap-require="edit_settings" class="px-3 py-1.5 bg-theme-surface border border-theme text-theme text-[10px] font-black uppercase tracking-widest rounded-lg hover:bg-theme hover:text-dc-bg transition-all shadow-[0_0_15px_var(--color-primary-muted)] hidden">
-                                <i data-lucide="arrow-right" class="w-3.5 h-3.5 inline-block mr-1"></i> Advance
-                            </button>
-                        </div>
-                    </div>
-                    <div id="lifecycle-stages" class="flex items-center gap-0">
-                        {# Populated by JS from API data #}
-                        <div class="flex-1 h-12 bg-dc-bg border border-dc-border rounded-lg animate-pulse"></div>
-                    </div>
-                    <div id="lifecycle-next-action" class="hidden"></div>
-                </div>
-
-                {# ── Vital Stats — 4 hero cards ── #}
-                <div id="overview-stats" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-5">
-                    <div class="glass-box overview-stat-card rounded-xl p-5 group hover:border-theme/20 transition-colors">
-                        <div class="flex items-center gap-2 mb-3">
-                            <div class="w-8 h-8 rounded-lg bg-theme/10 flex items-center justify-center">
-                                <i data-lucide="users" class="w-4 h-4 text-theme"></i>
-                            </div>
-                            <p class="text-[10px] uppercase tracking-[0.2em] text-dc-text font-bold">Participants</p>
-                        </div>
-                        <p id="stat-participants" class="text-3xl font-display font-black text-white">—</p>
-                        <p id="stat-participants-meta" class="text-[10px] text-dc-text mt-1 font-mono">Registered</p>
-                    </div>
-                    <div class="glass-box overview-stat-card rounded-xl p-5 group hover:border-dc-success/20 transition-colors">
-                        <div class="flex items-center gap-2 mb-3">
-                            <div class="w-8 h-8 rounded-lg bg-dc-success/10 flex items-center justify-center">
-                                <i data-lucide="banknote" class="w-4 h-4 text-dc-success"></i>
-                            </div>
-                            <p class="text-[10px] uppercase tracking-[0.2em] text-dc-text font-bold">Revenue</p>
-                        </div>
-                        <p id="stat-revenue" class="text-3xl font-display font-black text-white">—</p>
-                        <p id="stat-revenue-meta" class="text-[10px] text-dc-text mt-1 font-mono">Collected</p>
-                    </div>
-                    <div class="glass-box overview-stat-card overview-live-focus rounded-xl p-5 group hover:border-dc-info/20 transition-colors">
-                        <div class="flex items-center gap-2 mb-3">
-                            <div class="w-8 h-8 rounded-lg bg-dc-info/10 flex items-center justify-center">
-                                <i data-lucide="swords" class="w-4 h-4 text-dc-info"></i>
-                            </div>
-                            <p class="text-[10px] uppercase tracking-[0.2em] text-dc-text font-bold">Active Matches</p>
-                        </div>
-                        <p id="stat-active-matches" class="text-3xl font-display font-black text-white">—</p>
-                        <p id="stat-active-meta" class="text-[10px] text-dc-text mt-1 font-mono">In progress</p>
-                    </div>
-                    <div class="glass-box overview-stat-card rounded-xl p-5 group hover:border-dc-danger/20 transition-colors">
-                        <div class="flex items-center gap-2 mb-3">
-                            <div class="w-8 h-8 rounded-lg bg-dc-danger/10 flex items-center justify-center">
-                                <i data-lucide="alert-triangle" class="w-4 h-4 text-dc-danger"></i>
-                            </div>
-                            <p class="text-[10px] uppercase tracking-[0.2em] text-dc-text font-bold">Disputes</p>
-                        </div>
-                        <p id="stat-open-disputes" class="text-3xl font-display font-black text-white">—</p>
-                        <p id="stat-disputes-meta" class="text-[10px] text-dc-text mt-1 font-mono">Open</p>
-                    </div>
-                </div>
-
-                {# ── Quick Stats Row — 6-column detail strip ── #}
-                <div id="advanced-stats" class="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-3">
-                    <div class="glass-box overview-panel rounded-xl p-3 text-center">
-                        <p class="text-[10px] uppercase tracking-widest text-dc-text mb-1">Completion</p>
-                        <p id="stat-completion" class="text-xl font-display font-black text-dc-success">—</p>
-                    </div>
-                    <div class="glass-box overview-panel rounded-xl p-3 text-center">
-                        <p class="text-[10px] uppercase tracking-widest text-dc-text mb-1">Avg Duration</p>
-                        <p id="stat-avg-duration" class="text-xl font-display font-black text-dc-info">—</p>
-                    </div>
-                    <div class="glass-box overview-panel rounded-xl p-3 text-center">
-                        <p class="text-[10px] uppercase tracking-widest text-dc-text mb-1">DQ Rate</p>
-                        <p id="stat-dq-rate" class="text-xl font-display font-black text-dc-danger">—</p>
-                    </div>
-                    <div class="glass-box overview-panel rounded-xl p-3 text-center">
-                        <p class="text-[10px] uppercase tracking-widest text-dc-text mb-1">Checked In</p>
-                        <p id="stat-checked-in" class="text-xl font-display font-black text-dc-warning">—</p>
-                    </div>
-                    <div class="glass-box overview-panel rounded-xl p-3 text-center">
-                        <p class="text-[10px] uppercase tracking-widest text-dc-text mb-1">In Progress</p>
-                        <p id="stat-in-progress" class="text-xl font-display font-black text-theme">—</p>
-                    </div>
-                    <div class="glass-box overview-panel rounded-xl p-3 text-center">
-                        <p class="text-[10px] uppercase tracking-widest text-dc-text mb-1">Forfeits</p>
-                        <p id="stat-forfeits" class="text-xl font-display font-black text-dc-warning">—</p>
-                    </div>
-                </div>
-
-                {# ── Countdown Timers ── #}
-                <div id="overview-countdowns" class="flex flex-wrap gap-3 hidden"></div>
-
-                {# ── S27: Health Score (1/3) + Upcoming Matches (1/3) + Group Progress (1/3) ── #}
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-5">
-
-                    {# Health Score — composite tournament health indicator #}
-                    <div class="glass-box overview-panel rounded-xl p-5 flex flex-col items-center justify-center text-center relative overflow-hidden">
-                        <div class="absolute inset-0 opacity-5">
-                            <div id="health-bg-glow" class="w-full h-full rounded-xl"></div>
-                        </div>
-                        <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest mb-2 relative z-10">Tournament Health</p>
-                        <div id="health-score-ring" class="relative w-24 h-24 mb-3">
-                            <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                                <circle cx="50" cy="50" r="42" stroke="currentColor" stroke-width="6" fill="none" class="text-dc-border"/>
-                                <circle id="health-ring-progress" cx="50" cy="50" r="42" stroke="currentColor" stroke-width="6" fill="none"
-                                        stroke-dasharray="264" stroke-dashoffset="264" stroke-linecap="round"
-                                        class="text-theme transition-all duration-1000"/>
-                            </svg>
-                            <div class="absolute inset-0 flex flex-col items-center justify-center">
-                                <span id="health-score-value" class="text-2xl font-display font-black text-white">—</span>
-                                <span id="health-grade" class="text-[9px] font-bold text-theme uppercase tracking-widest">—</span>
-                            </div>
-                        </div>
-                        <p id="health-label" class="text-xs font-bold text-dc-textBright relative z-10">Loading…</p>
-                        <div id="health-breakdown" class="mt-3 grid grid-cols-5 gap-2 w-full max-w-[200px] relative z-10">
-                            <div class="text-center"><p class="text-[7px] text-dc-text uppercase">Reg</p><p id="hb-reg" class="text-[10px] font-mono font-bold text-white">—</p></div>
-                            <div class="text-center"><p class="text-[7px] text-dc-text uppercase">Pay</p><p id="hb-pay" class="text-[10px] font-mono font-bold text-white">—</p></div>
-                            <div class="text-center"><p class="text-[7px] text-dc-text uppercase">Match</p><p id="hb-match" class="text-[10px] font-mono font-bold text-white">—</p></div>
-                            <div class="text-center"><p class="text-[7px] text-dc-text uppercase">Disp</p><p id="hb-disp" class="text-[10px] font-mono font-bold text-white">—</p></div>
-                            <div class="text-center"><p class="text-[7px] text-dc-text uppercase">Alert</p><p id="hb-alert" class="text-[10px] font-mono font-bold text-white">—</p></div>
-                        </div>
-                    </div>
-
-                    {# Upcoming Matches — next 5 scheduled matches #}
-                    <div id="overview-next-match-card" class="glass-box overview-panel rounded-xl flex flex-col max-h-[320px]">
-                        <div class="p-4 border-b border-dc-borderLight flex items-center gap-2 bg-dc-panel/50 shrink-0">
-                            <i data-lucide="calendar-clock" class="w-4 h-4 text-dc-info"></i>
-                            <h3 class="text-sm font-bold text-white uppercase tracking-widest">Next Match Command Pulse</h3>
-                        </div>
-                        <div id="upcoming-matches" class="p-3 space-y-2 flex-1 overflow-y-auto">
-                            <div class="flex items-center justify-center h-24">
-                                <p class="text-xs text-dc-text/50 font-mono">No upcoming matches</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {# Group Stage Progress — summary of group completion #}
-                    <div class="glass-box overview-panel rounded-xl flex flex-col max-h-[320px]">
-                        <div class="p-4 border-b border-dc-borderLight flex items-center gap-2 bg-dc-panel/50 shrink-0">
-                            <i data-lucide="layout-grid" class="w-4 h-4 text-purple-400"></i>
-                            <h3 class="text-sm font-bold text-white uppercase tracking-widest">Groups</h3>
-                            <span id="group-progress-badge" class="ml-2 text-[10px] font-mono text-dc-bg bg-theme px-2 py-0.5 rounded-full font-bold hidden">0%</span>
-                        </div>
-                        <div id="group-progress" class="p-4 space-y-3 flex-1 overflow-y-auto">
-                            <div class="flex items-center justify-center h-24">
-                                <p class="text-xs text-dc-text/50 font-mono">No group stage configured</p>
-                            </div>
-                        </div>
-                    </div>
-
-                </div>
-
-                {# ── Action Queue (2/3) + Tournament Progress (1/3) ── #}
-                <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
-
-                    {# Action Queue — items requiring organizer attention #}
-                    <div class="lg:col-span-2 glass-box overview-panel rounded-xl flex flex-col max-h-[460px]">
-                        <div class="p-4 border-b border-dc-borderLight flex items-center gap-2 bg-dc-panel/50 shrink-0">
-                            <i data-lucide="bell-ring" class="w-4 h-4 text-dc-warning"></i>
-                            <h3 class="text-sm font-bold text-white uppercase tracking-widest">Action Queue</h3>
-                            <span id="action-queue-count" class="ml-2 text-[10px] font-mono text-dc-bg bg-dc-warning px-2 py-0.5 rounded-full font-bold hidden">0</span>
-                            <div class="ml-auto">
-                                <button data-click="TOC.overview.refreshActionQueue" class="text-[10px] text-dc-text hover:text-white transition-colors font-mono uppercase tracking-widest">
-                                    <i data-lucide="refresh-cw" class="w-3 h-3 inline-block mr-1"></i>Refresh
-                                </button>
-                            </div>
-                        </div>
-                        <div id="action-queue" class="p-4 space-y-2 flex-1 overflow-y-auto">
-                            <div class="flex items-center justify-center h-32">
-                                <div class="text-center">
-                                    <i data-lucide="check-circle-2" class="w-8 h-8 text-dc-success/30 mx-auto mb-2"></i>
-                                    <p class="text-xs text-dc-text">No pending actions</p>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    {# Tournament Progress — lifecycle timeline with current stage #}
-                    <div class="lg:col-span-1 glass-box overview-panel rounded-xl flex flex-col max-h-[460px]">
-                        <div class="p-4 border-b border-dc-borderLight flex items-center gap-2 bg-dc-panel/50 shrink-0">
-                            <i data-lucide="milestone" class="w-4 h-4 text-theme"></i>
-                            <h3 class="text-sm font-bold text-white uppercase tracking-widest">Progress</h3>
-                        </div>
-                        <div id="tournament-progress" class="p-5 space-y-3 flex-1 overflow-y-auto">
-                            <div class="flex items-center justify-center h-32"><div class="w-5 h-5 border-2 border-theme border-t-transparent rounded-full animate-spin"></div></div>
-                        </div>
-                    </div>
-
-                </div>
-
-                <div class="grid grid-cols-1 xl:grid-cols-2 gap-6">
-                    {# ── Tournament Feed — live organizer announcements stream ── #}
-                    <div class="glass-box overview-panel rounded-xl flex flex-col max-h-[420px]">
-                        <div class="p-4 border-b border-dc-borderLight bg-dc-panel/50 shrink-0 space-y-3">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="radio" class="w-4 h-4 text-theme"></i>
-                                <h3 class="text-sm font-bold text-white uppercase tracking-widest">Tournament Feed</h3>
-                                <span id="overview-feed-count" class="ml-2 text-[10px] font-mono text-theme bg-theme-surface px-2 py-0.5 rounded border border-theme-border hidden">0</span>
-                                <button data-click="TOC.overview.refreshTournamentFeed" class="ml-auto text-[10px] text-dc-text hover:text-white transition-colors font-mono uppercase tracking-widest">
-                                    <i data-lucide="refresh-cw" class="w-3 h-3 inline-block mr-1"></i>Refresh
-                                </button>
-                            </div>
-                            <div class="flex flex-wrap gap-2 items-center">
-                                <div class="relative flex-1 min-w-[180px]">
-                                    <i data-lucide="search" class="w-3 h-3 text-dc-text absolute left-2.5 top-1/2 -translate-y-1/2"></i>
-                                    <input id="overview-feed-search" type="text" aria-label="Search feed" placeholder="Search feed..." class="w-full pl-8 pr-3 py-1.5 rounded-lg bg-dc-bg border border-dc-border text-xs text-white placeholder:text-dc-text/40 focus:outline-none focus:border-theme/50">
-                                </div>
-                                <div class="flex items-center gap-1" id="overview-feed-filters">
-                                    <button type="button" data-feed-filter="all" class="px-2.5 py-1 rounded-full text-[10px] font-bold border border-theme/30 bg-theme/15 text-theme">All</button>
-                                    <button type="button" data-feed-filter="pinned" class="px-2.5 py-1 rounded-full text-[10px] font-bold border border-dc-border text-dc-text hover:border-theme/40">Pinned</button>
-                                    <button type="button" data-feed-filter="important" class="px-2.5 py-1 rounded-full text-[10px] font-bold border border-dc-border text-dc-text hover:border-theme/40">Important</button>
-                                </div>
-                                <button data-click="TOC.navigate" data-click-args='["announcements"]' class="text-[10px] text-theme hover:text-white transition-colors font-mono uppercase tracking-widest">Open full feed →</button>
-                            </div>
-                        </div>
-                        <div id="overview-tournament-feed" class="divide-y divide-dc-border/30 flex-1 overflow-y-auto">
-                            <div class="flex items-center justify-center h-24">
-                                <p class="text-xs text-dc-text/50 font-mono">No feed updates yet</p>
-                            </div>
-                        </div>
-                    </div>
-
-                    {# ── Activity Log — recent staff actions audit trail ── #}
-                    <div class="glass-box overview-panel rounded-xl flex flex-col max-h-[420px]">
-                        <div class="p-4 border-b border-dc-borderLight flex items-center gap-2 bg-dc-panel/50 shrink-0">
-                            <i data-lucide="scroll-text" class="w-4 h-4 text-dc-text"></i>
-                            <h3 class="text-sm font-bold text-white uppercase tracking-widest">Activity Log</h3>
-                            <span id="activity-log-count" class="ml-2 text-[10px] font-mono text-dc-text bg-dc-bg px-2 py-0.5 rounded border border-dc-border hidden">0</span>
-                        </div>
-                        <div id="activity-log" class="divide-y divide-dc-border/30 flex-1 overflow-y-auto">
-                            <div class="flex items-center justify-center h-24">
-                                <p class="text-xs text-dc-text/50 font-mono">No activity recorded yet</p>
-                            </div>
-                        </div>
-                    </div>
-                </div>
+            <div id="view-overview" data-tab-content="overview">
+                {% include "tournaments/toc/_workspace_overview.html" %}
 
                 {# ── S1-F3: Transition modal (hidden by default) ── #}
                 <div id="modal-transition" class="fixed inset-0 z-[110] hidden flex items-center justify-center">
@@ -835,6 +280,66 @@
                         </div>
                     </div>
                 </div>
+        {# ── Global sync health summary ── #}
+        <details id="toc-health-summary" class="toc-overview-disclosure toc-diagnostics">
+            <summary>Technical diagnostics</summary>
+            <div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-center gap-2.5">
+                <div class="flex items-center gap-2 text-[10px] font-bold uppercase tracking-widest text-dc-text">
+                    <i data-lucide="activity" class="w-3.5 h-3.5 text-theme"></i>
+                    <span>TOC Health</span>
+                    <span id="toc-health-last" class="text-[10px] font-mono text-dc-text normal-case tracking-normal">Waiting for first sync...</span>
+                </div>
+                <div class="flex items-center flex-wrap gap-2 text-[10px] font-mono">
+                    <span class="px-2 py-1 rounded border border-dc-border text-dc-text">Total <strong id="toc-health-total" class="text-white">0</strong></span>
+                    <span class="px-2 py-1 rounded border border-dc-success/40 text-dc-success">Healthy <strong id="toc-health-ok" class="text-white">0</strong></span>
+                    <span class="px-2 py-1 rounded border border-dc-warning/40 text-dc-warning">Syncing <strong id="toc-health-warn" class="text-white">0</strong></span>
+                    <span class="px-2 py-1 rounded border border-dc-danger/40 text-dc-danger">Issues <strong id="toc-health-error" class="text-white">0</strong></span>
+                </div>
+                <div id="toc-health-issues" class="text-[11px] text-dc-text truncate" aria-live="polite"></div>
+                <div class="flex items-center flex-wrap gap-2 lg:ml-auto">
+                    <button id="toc-health-refresh-visible" type="button" class="toc-health-btn" title="Refresh current tab">
+                        <i data-lucide="refresh-cw" class="w-3 h-3"></i>
+                        <span>Refresh Visible</span>
+                    </button>
+                    <button id="toc-health-refresh-all" type="button" class="toc-health-btn" title="Refresh all TOC modules">
+                        <i data-lucide="rotate-cw" class="w-3 h-3"></i>
+                        <span>Refresh All</span>
+                    </button>
+                    <button id="toc-health-jump-issue" type="button" class="toc-health-btn" title="Jump to first issue module">
+                        <i data-lucide="triangle-alert" class="w-3 h-3"></i>
+                        <span>Go To Issue</span>
+                    </button>
+                </div>
+            </div>
+                    {# Tournament health is available with technical diagnostics. #}
+                    <div class="glass-box overview-panel rounded-xl p-5 flex flex-col items-center justify-center text-center relative overflow-hidden">
+                        <div class="absolute inset-0 opacity-5">
+                            <div id="health-bg-glow" class="w-full h-full rounded-xl"></div>
+                        </div>
+                        <p class="text-[9px] font-bold text-dc-text uppercase tracking-widest mb-2 relative z-10">Tournament Health</p>
+                        <div id="health-score-ring" class="relative w-24 h-24 mb-3">
+                            <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
+                                <circle cx="50" cy="50" r="42" stroke="currentColor" stroke-width="6" fill="none" class="text-dc-border"/>
+                                <circle id="health-ring-progress" cx="50" cy="50" r="42" stroke="currentColor" stroke-width="6" fill="none"
+                                        stroke-dasharray="264" stroke-dashoffset="264" stroke-linecap="round"
+                                        class="text-theme transition-all duration-1000"/>
+                            </svg>
+                            <div class="absolute inset-0 flex flex-col items-center justify-center">
+                                <span id="health-score-value" class="text-2xl font-display font-black text-white">—</span>
+                                <span id="health-grade" class="text-[9px] font-bold text-theme uppercase tracking-widest">—</span>
+                            </div>
+                        </div>
+                        <p id="health-label" class="text-xs font-bold text-dc-textBright relative z-10">Loading…</p>
+                        <div id="health-breakdown" class="mt-3 grid grid-cols-5 gap-2 w-full max-w-[200px] relative z-10">
+                            <div class="text-center"><p class="text-[7px] text-dc-text uppercase">Reg</p><p id="hb-reg" class="text-[10px] font-mono font-bold text-white">—</p></div>
+                            <div class="text-center"><p class="text-[7px] text-dc-text uppercase">Pay</p><p id="hb-pay" class="text-[10px] font-mono font-bold text-white">—</p></div>
+                            <div class="text-center"><p class="text-[7px] text-dc-text uppercase">Match</p><p id="hb-match" class="text-[10px] font-mono font-bold text-white">—</p></div>
+                            <div class="text-center"><p class="text-[7px] text-dc-text uppercase">Disp</p><p id="hb-disp" class="text-[10px] font-mono font-bold text-white">—</p></div>
+                            <div class="text-center"><p class="text-[7px] text-dc-text uppercase">Alert</p><p id="hb-alert" class="text-[10px] font-mono font-bold text-white">—</p></div>
+                        </div>
+                    </div>
+
+        </details>
             </div>
 
             {# Participants tab — Sprint 2 #}
@@ -5483,6 +4988,7 @@
     </script>
     <script defer src="{% static 'js/csp-delegator.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-core.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-workspace.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-polish.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-overview.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-participants.js' %}?v={{ STATIC_VERSION }}"></script>

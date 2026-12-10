@@ -381,6 +381,52 @@ class CreateAPIFeeIntegrationTest(TestCase):
         data = resp.json()
         self.assertEqual(data["hosting_fee_charged"], 0)
 
+    def test_creation_saves_the_selected_platform(self):
+        response = self._post(self.staff, platform=Tournament.MOBILE)
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        self.assertEqual(tournament.platform, Tournament.MOBILE)
+
+    def test_creation_rejects_unsupported_platform(self):
+        response = self._post(self.staff, platform="other")
+        self.assertEqual(response.status_code, 400, response.content)
+
+    def test_creation_saves_prize_shares_in_the_supported_distribution_format(self):
+        from apps.tournaments.services.prize_config_service import PrizeConfigService
+
+        response = self._post(
+            self.staff, prize_currency="DC", prize_deltacoin=150,
+            prize_distribution={"first_percent": 60, "second_percent": 30, "third_percent": 10},
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        self.assertEqual(tournament.prize_distribution["percent"], {"1": 60, "2": 30, "3": 10})
+        self.assertEqual([row["coins"] for row in PrizeConfigService.get_config(tournament)["placements"]], [90, 45, 15])
+
+    def test_creation_rejects_prize_shares_that_do_not_add_up(self):
+        response = self._post(
+            self.staff, prize_deltacoin=150,
+            prize_distribution={"percent": {"1": 60, "2": 30, "3": 20}},
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+
+    def test_public_page_uses_configured_prize_and_omits_legacy_metadata(self):
+        response = self._post(
+            self.staff,
+            description="A knockout cup.\n\n[Organizer Metadata]\nSupport Contact: internal-reference",
+            prize_currency="DC",
+            prize_deltacoin=150,
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        Tournament.objects.filter(pk=tournament.pk).update(status=Tournament.PUBLISHED)
+
+        page = self.client.get(reverse("tournaments:detail", kwargs={"slug": tournament.slug}))
+
+        self.assertContains(page, "A knockout cup.")
+        self.assertContains(page, "150 Coins")
+        self.assertNotContains(page, "internal-reference")
+
     def test_staff_creates_successfully_with_optional_media(self):
         resp = self._post_multipart(self.staff, name=_fresh_name())
         self.assertEqual(resp.status_code, 201, resp.content)

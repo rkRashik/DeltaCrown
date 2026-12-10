@@ -1,0 +1,35 @@
+<div class="toc-sharing" data-workspace-sharing>
+    {% if workspace_quick_url %}
+    <a class="toc-workspace-button toc-copy-quick" href="{{ workspace_quick_url }}" data-workspace-copy><i data-lucide="link" aria-hidden="true"></i> <span>Copy Quick Join link</span></a>
+    {% endif %}
+    <details class="toc-sharing-menu" data-workspace-links>
+        <summary class="toc-workspace-button" aria-label="Share and invite"><i data-lucide="share-2" aria-hidden="true"></i> <span>Share<span class="toc-share-long"> &amp; invite</span></span></summary>
+        <div class="toc-sharing-popover">
+            <h2>Share tournament</h2>
+            {% if workspace_public_url %}
+            <div class="toc-share-row">
+                <label for="workspace-event-link">Public event</label>
+                <input id="workspace-event-link" type="url" readonly value="{{ workspace_public_url }}">
+                <a class="toc-workspace-button" href="{{ workspace_public_url }}" data-workspace-copy>Copy event link</a>
+            </div>
+            {% for method in workspace_registration_links %}
+            <div class="toc-share-row">
+                <label for="workspace-link-{{ forloop.counter }}">{{ method.label }}</label>
+                <input id="workspace-link-{{ forloop.counter }}" type="url" readonly value="{{ method.url }}">
+                <a class="toc-workspace-button" href="{{ method.url }}" data-workspace-copy aria-label="Copy {{ method.label }} link">Copy</a>
+            </div>
+            {% endfor %}
+            {% if workspace_invitation %}
+            <label for="workspace-invitation">Invitation text</label>
+            <textarea id="workspace-invitation" rows="3" readonly data-workspace-invitation>{{ workspace_invitation }}</textarea>
+            <button type="button" class="toc-workspace-button" data-workspace-copy-invitation>Copy invitation</button>
+            {% endif %}
+            <button type="button" class="toc-workspace-button" data-workspace-share hidden>Share event</button>
+            {% else %}
+            <p>Share links are available after publication.</p>
+            {% endif %}
+            {% if workspace_registration_url %}<a class="toc-text-button" href="{{ workspace_registration_url }}">Manage registration channels <i data-lucide="arrow-right" aria-hidden="true"></i></a>{% endif %}
+        </div>
+    </details>
+    <span class="toc-copy-status" role="status" data-workspace-feedback></span>
+</div>

@@ -683,7 +683,7 @@
         <div class="qa">
           <a href="{% url 'organizations:team_create' %}"><i class="ph-bold ph-plus-circle"></i> Create Team</a>
           <a href="{% url 'tournaments:list' %}"><i class="ph-bold ph-trophy"></i> Find Tournament</a>
-          <a href="{% url 'user_profile:settings' %}"><i class="ph-bold ph-identification-card"></i> Game Passport</a>
+          <a href="{% url 'user_profile:profile_settings_section' section='game-passports' %}"><i class="ph-bold ph-identification-card"></i> Game Passport</a>
           <a href="{% url 'organizations:team_directory' %}"><i class="ph-bold ph-users-four"></i> Find Players</a>
           <a href="{% url 'ecommerce:store_home' %}"><i class="ph-bold ph-storefront"></i> {{ brand.features.store }}</a>
           <a href="{% url 'siteui:arena' %}"><i class="ph-bold ph-television"></i> Arena</a>
@@ -748,7 +748,7 @@
     <div class="grid" style="margin-bottom:var(--gap);">
       <div class="card col-4"><div class="empty"><div class="ei"><i class="ph-bold ph-shield-plus"></i></div><b>No teams yet</b><p>Create a squad or join one to start competing together.</p><a href="{% url 'organizations:team_create' %}" class="btn btn-primary btn-sm" style="margin-top:6px;"><i class="ph-bold ph-plus"></i> Create Team</a></div></div>
       <div class="card col-4"><div class="empty"><div class="ei"><i class="ph-bold ph-game-controller"></i></div><b>No matches played</b><p>Your match history will appear here once you compete.</p><a href="/tournaments/" class="btn btn-ghost btn-sm" style="margin-top:6px;"><i class="ph-bold ph-trophy"></i> Find a match</a></div></div>
-      <div class="card col-4"><div class="empty"><div class="ei"><i class="ph-bold ph-identification-card"></i></div><b>Passport empty</b><p>Link your in-game names so teams can scout you.</p><a href="/me/game-passports/" class="btn btn-ghost btn-sm" style="margin-top:6px;"><i class="ph-bold ph-plus"></i> Add a game</a></div></div>
+      <div class="card col-4"><div class="empty"><div class="ei"><i class="ph-bold ph-identification-card"></i></div><b>Passport empty</b><p>Link your in-game names so teams can scout you.</p><a href="{{ passport_settings_url }}" class="btn btn-ghost btn-sm" style="margin-top:6px;"><i class="ph-bold ph-plus"></i> Add a game</a></div></div>
     </div>
 
     {% if active_tournaments %}
@@ -1246,6 +1246,10 @@
         <a href="{% url 'dashboard:competitive_hub' %}" class="dc-m-qa-item">
           <div class="dc-m-qa-ic" style="background:rgba(255,59,92,0.12);color:#FF3B5C;"><i class="ph-bold ph-shooting-star" style="font-size:17px;"></i></div>
           <span class="dc-m-qa-lbl">Dropzone</span>
+        </a>
+        <a href="{{ passport_settings_url }}" class="dc-m-qa-item">
+          <div class="dc-m-qa-ic" style="background:rgba(207,167,90,0.14);color:#CFA75A;"><i class="ph-bold ph-identification-card" style="font-size:17px;"></i></div>
+          <span class="dc-m-qa-lbl">Game Passport</span>
         </a>
       </div>
     </div>

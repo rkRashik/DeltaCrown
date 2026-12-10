@@ -1,0 +1,43 @@
+{% load tz %}
+<section class="toc-event" aria-labelledby="toc-event-name">
+    <div class="toc-event-copy">
+        <div class="toc-event-game">
+            {% if game and game.icon %}<img src="{{ game.icon.url }}" width="20" height="20" alt="">{% endif %}
+            {{ game.display_name|default:game.name }}
+            <span id="toc-status-pill" class="toc-event-status" data-status="{{ status }}"><span id="toc-status-label">{{ effective_status_display }}</span></span>
+        </div>
+        <h1 id="toc-event-name">{{ tournament.name }}</h1>
+        <ul class="toc-event-meta" aria-label="Tournament details">
+            <li>{{ tournament.get_format_display }}</li>
+            <li>{{ tournament.get_platform_display }}</li>
+            <li>{{ workspace_entry_type }}</li>
+            {% if tournament.tournament_start %}
+            <li><time datetime="{{ tournament.tournament_start|date:'c' }}">{{ tournament.tournament_start|timezone:tournament.timezone_name|date:"j M, H:i T" }}</time></li>
+            {% endif %}
+        </ul>
+    </div>
+    {% if workspace_art %}<img class="toc-event-art" src="{{ workspace_art }}" alt="" decoding="async">{% endif %}
+</section>
+
+<section class="toc-overview-metrics" aria-label="Tournament progress">
+    <div class="toc-metric">
+        <span class="toc-metric-label">Confirmed entries</span>
+        <div class="toc-metric-number"><strong id="stat-participants">—</strong><span id="stat-participants-meta">/ {{ tournament.max_participants }}</span></div>
+        <progress id="toc-registration-meter" aria-label="Confirmed entries" max="{{ tournament.max_participants }}" value="0"></progress>
+    </div>
+    <div class="toc-metric">
+        <span class="toc-metric-label">Awaiting review</span>
+        <div class="toc-metric-number"><strong id="toc-pending-entries">—</strong></div>
+        <button type="button" class="toc-text-button" data-click="TOC.navigate" data-click-args='["participants"]'>Review entries <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+    </div>
+    <div class="toc-metric">
+        <span class="toc-metric-label">Matches played</span>
+        <div class="toc-metric-number"><strong id="stat-active-matches">—</strong><span id="stat-active-meta"></span></div>
+        <progress id="toc-matches-meter" aria-label="Matches played" max="1" value="0"></progress>
+    </div>
+    <div class="toc-metric">
+        <span class="toc-metric-label">Open disputes</span>
+        <div class="toc-metric-number"><strong id="stat-open-disputes">—</strong></div>
+        <button type="button" class="toc-text-button" data-click="TOC.navigate" data-click-args='["disputes"]'>View disputes <i data-lucide="arrow-right" aria-hidden="true"></i></button>
+    </div>
+</section>

@@ -121,11 +121,10 @@ class TournamentCreatePageView(LoginRequiredMixin, TemplateView):
         ]
 
         # Platform choices
+        platform_icons = {Tournament.PC: 'monitor', Tournament.MOBILE: 'smartphone'}
         platform_choices = [
-            {'value': 'pc', 'label': 'PC', 'icon': 'monitor'},
-            {'value': 'mobile', 'label': 'Mobile', 'icon': 'smartphone'},
-            {'value': 'console', 'label': 'Console', 'icon': 'gamepad-2'},
-            {'value': 'cross_platform', 'label': 'Cross-Platform', 'icon': 'globe'},
+            {'value': value, 'label': label, 'icon': platform_icons.get(value, 'gamepad-2')}
+            for value, label in Tournament.PLATFORM_CHOICES
         ]
 
         ctx.update({

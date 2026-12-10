@@ -42,9 +42,24 @@ REVIEWED_URL_TAGS = {
         "{% url 'account:login' %}",
         "{% url 'account:password_reset' %}",
     ],
+    # OL-14: discovery links to the organizer workspace and creation wizard.
+    "templates/tournaments/list.html": [
+        "{% url 'toc:hub' t.slug %}",
+        "{% url 'tournaments:tournament_hub' t.slug %}",
+        "{% url 'tournaments:detail' t.slug %}",
+        "{% url 'tournaments:create' %}",
+        "{% url 'tournaments:detail' t.slug %}",
+        "{% url 'tournaments:list' %}",
+        "{% url 'tournaments:tournament_hub' mt.slug %}",
+        "{% url 'tournaments:detail' mt.slug %}",
+        "{% url 'dashboard:index' %}",
+        "{% url 'tournaments:create' %}",
+        "{% url 'tournaments:detail' w.tournament_slug %}",
+    ],
     # CL-02: the Registration Command Center links the new "How players join" page.
     # CL-03: the brackets view links the in-game pools (competition) page.
     "templates/tournaments/toc/base.html": [
+        "{% url 'tournaments:list' %}",
         "{% url 'toc:quick' tournament.slug %}",  # CL-05: Quick Ops card
         "{% url 'toc:competition' tournament.slug %}",
         "{% url 'tournaments:group_draw_director' slug=tournament.slug %}",
@@ -67,7 +82,14 @@ def url_contract_changed(name, before, source):
     current = url_routes(source)
     if name in REVIEWED_URL_TAGS:
         return current != REVIEWED_URL_TAGS[name]
-    return url_routes(before) != current
+    expected = url_routes(before)
+    if name == "templates/dashboard/index.html":
+        expected = [
+            "{% url 'user_profile:profile_settings_section' section='game-passports' %}"
+            if route == "{% url 'user_profile:settings' %}" else route
+            for route in expected
+        ]
+    return expected != current
 
 
 def original(path):

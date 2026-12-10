@@ -470,7 +470,6 @@
     if (!canViewLogs()) return;
     wireFilterInputs();
     updateLiveToggleUi();
-    refreshAnomalyBadge();
     if (isLogsTabActive()) {
       refresh();
     }

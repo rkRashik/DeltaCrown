@@ -1,107 +1,128 @@
 {% load static %}<!doctype html>
-<html lang="en" class="qj-root">
+<html lang="en">
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="robots" content="noindex, nofollow">
-  <title>How players join · {{ tournament.name }}</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  {% include "partials/brand_head.html" %}
-  <link rel="stylesheet" href="{% static 'tournaments/quick_join/quick-join.css' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}">
-  <script src="{% static 'tournaments/quick_join/quick-join.js' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}" defer></script>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="robots" content="noindex, nofollow">
+    <title>Registration channels · {{ tournament.name }}</title>
+    {% include "partials/brand_head.html" %}
+    <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-workspace.css' %}?v={{ STATIC_VERSION }}">
+    <script src="{% static 'tournaments/toc/js/toc-workspace-theme.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script src="https://unpkg.com/lucide@latest" defer></script>
+    <script src="{% static 'tournaments/toc/js/toc-registration.js' %}?v={{ STATIC_VERSION }}" defer></script>
+    <script src="{% static 'tournaments/quick_join/quick-join.js' %}?v={{ STATIC_VERSION }}" defer></script>
 </head>
-<body class="qj-body">
-<main class="qj-ops">
-  <a class="qj-link qj-ops__back" href="{% url 'toc:hub' tournament.slug %}"><svg class="qj-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Operations</a>
-  <h1 class="qj-ops__title">How players join</h1>
-  <p class="qj-lead">{{ tournament.name }}</p>
-
-  {% if saved %}<p class="qj-alert qj-alert--ok" role="status">{% include "tournaments/quick_join/_icon.html" with name="check" %}<span>Saved.</span></p>{% endif %}
-  {% if error %}<p class="qj-alert qj-alert--error" role="alert">{% include "tournaments/quick_join/_icon.html" with name="alert" %}<span>{{ error }}</span></p>{% endif %}
-
-  <div class="qj-linkbox qj-public">
-    <span class="qj-public__label">{% include "tournaments/quick_join/_icon.html" with name="globe" %} Tournament page</span>
-    <div class="qj-linkbox__row">
-      <input class="qj-input qj-linkbox__url" value="{{ public_url }}" readonly aria-label="Tournament page link">
-      <button class="qj-btn qj-btn--quiet qj-linkbox__copy" type="button" data-copy="{{ public_url }}" data-copied="Copied">{% include "tournaments/quick_join/_icon.html" with name="copy" %}<span class="qj-sr">Copy</span></button>
+<body class="toc-registration-app">
+    <div class="toc-registration-shell">
+        <aside class="toc-sidebar toc-registration-sidebar">
+            <a href="/" class="toc-wordmark">
+                <img src="{% static brand.symbol_light %}" width="26" height="26" alt=""><span>{{ brand.name }}</span>
+            </a>
+            <a class="toc-registration-context" href="{% url 'toc:hub' tournament.slug %}">
+                <i data-lucide="trophy" aria-hidden="true"></i><strong>{{ tournament.name }}</strong>
+            </a>
+            <nav aria-label="Tournament workspace" class="toc-primary-nav">
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}"><i data-lucide="layout-dashboard" aria-hidden="true"></i> Workspace</a>
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#participants" aria-current="true"><i data-lucide="users" aria-hidden="true"></i> Registration</a>
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#brackets"><i data-lucide="git-fork" aria-hidden="true"></i> Competition</a>
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#announcements"><i data-lucide="message-square" aria-hidden="true"></i> Communication</a>
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#prizes"><i data-lucide="trophy" aria-hidden="true"></i> Rewards</a>
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#public-hub-config"><i data-lucide="panels-top-left" aria-hidden="true"></i> Event page</a>
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#settings"><i data-lucide="settings-2" aria-hidden="true"></i> Settings and reporting</a>
+            </nav>
+        </aside>
+        <main class="toc-registration-main">
+            <header class="toc-workspace-header">
+                <nav class="toc-breadcrumb" aria-label="Current location">
+                    <a href="{% url 'toc:hub' tournament.slug %}">Workspace</a>
+                    <i data-lucide="chevron-right" aria-hidden="true"></i><span id="toc-location-label">Registration</span>
+                </nav>
+                <a class="toc-workspace-button" href="{{ public_url }}?view_as=spectator"><i data-lucide="external-link" aria-hidden="true"></i> Preview event</a>
+            </header>
+            <nav class="toc-registration-secondary" aria-label="Registration">
+                <a href="{% url 'toc:hub' tournament.slug %}#participants">Participants</a>
+                <a href="{% url 'toc:hub' tournament.slug %}#payments">Payments</a>
+                <a href="{% url 'toc:hub' tournament.slug %}#checkin">Check-in</a>
+                <span aria-current="page">Registration channels</span>
+            </nav>
+            <div class="toc-registration-content">
+                <h1>Registration channels</h1>
+                <p class="toc-registration-description">Choose how players can enter. Every channel uses the same participant list.</p>
+                {% if saved %}<p class="toc-registration-success" role="status">Registration channels saved.</p>{% endif %}
+                {% if error %}<p class="toc-registration-error" role="alert">{{ error }}</p>{% endif %}
+                <form method="post" class="toc-registration-grid" data-registration-form>
+                    {% csrf_token %}
+                    <section aria-labelledby="toc-channel-heading">
+                        <h2 id="toc-channel-heading">Ways to join</h2>
+                        <article class="toc-channel" data-registration-channel="quick">
+                            <header>
+                                <span class="toc-row-icon"><i data-lucide="zap" aria-hidden="true"></i></span>
+                                <div><h3>Quick Join</h3><p>{% if needs_full_form %}Sign in fast, then complete the OwnLobby form.{% else %}Sign in, confirm a game ID, and enter.{% endif %}</p></div>
+                                <label class="toc-channel-toggle"><input type="checkbox" name="quick"{% if method.quick %} checked{% endif %} aria-label="Quick Join"><span data-channel-state>{% if method.quick %}On{% else %}Off{% endif %}</span></label>
+                            </header>
+                            {% if method.quick and quick_url and link %}
+                            <div class="toc-channel-links">
+                                <input value="{{ quick_url }}" readonly aria-label="Quick Join link">
+                                <button type="button" class="toc-workspace-button" data-copy="{{ quick_url }}" data-copied="Copied">Copy link</button>
+                                <button type="submit" name="new_link" value="1" class="toc-text-button" data-confirm-rotate>Replace link</button>
+                            </div>
+                            {% elif method.quick %}
+                            <p class="toc-channel-note">Save to create a Quick Join link.</p>
+                            {% endif %}
+                        </article>
+                        <article class="toc-channel" data-registration-channel="form">
+                            <header>
+                                <span class="toc-row-icon"><i data-lucide="list-checks" aria-hidden="true"></i></span>
+                                <div><h3>OwnLobby form</h3><p>Collect the details you set in the registration form.</p></div>
+                                <label class="toc-channel-toggle"><input type="checkbox" name="form"{% if method.form %} checked{% endif %} aria-label="OwnLobby form"><span data-channel-state>{% if method.form %}On{% else %}Off{% endif %}</span></label>
+                            </header>
+                            {% if method.form %}
+                            <div class="toc-channel-links">
+                                <input value="{{ form_url }}" readonly aria-label="OwnLobby form link">
+                                <button type="button" class="toc-workspace-button" data-copy="{{ form_url }}" data-copied="Copied">Copy link</button>
+                                <a class="toc-text-button" href="{% url 'toc:form_configuration' tournament.slug %}">Edit form</a>
+                            </div>
+                            {% endif %}
+                        </article>
+                        <article class="toc-channel" data-registration-channel="google_form">
+                            <header>
+                                <span class="toc-row-icon"><i data-lucide="file-spreadsheet" aria-hidden="true"></i></span>
+                                <div><h3>Google Form</h3><p>Collect responses externally and import a CSV.</p></div>
+                                <label class="toc-channel-toggle"><input type="checkbox" name="google_form"{% if method.google_form %} checked{% endif %} aria-label="Google Form"><span data-channel-state>{% if method.google_form %}On{% else %}Off{% endif %}</span></label>
+                            </header>
+                            <div class="toc-channel-links">
+                                <input id="gf-url" name="google_form_url" type="url" inputmode="url" placeholder="Google Form URL" aria-label="Google Form URL" value="{{ method.google_form_url }}">
+                                {% if method.google_form and method.google_form_url %}<button type="button" class="toc-workspace-button" data-copy="{{ method.google_form_url }}" data-copied="Copied">Copy link</button>{% endif %}
+                                <a class="toc-text-button" href="{% url 'toc:response_import' tournament.slug %}">Import responses</a>
+                            </div>
+                        </article>
+                        {% if request.user.is_staff %}
+                        <article class="toc-channel">
+                            <header>
+                                <span class="toc-row-icon"><i data-lucide="user-round-plus" aria-hidden="true"></i></span>
+                                <div><h3>Admin Add Player</h3><p>Enter a player from the organizer’s admin tools.</p></div>
+                                <a class="toc-workspace-button" href="{% url 'admin_add_player' %}">Open Admin</a>
+                            </header>
+                        </article>
+                        {% endif %}
+                    </section>
+                    <aside class="toc-registration-inspector" aria-label="Registration settings">
+                        <fieldset>
+                            <legend>Where Register leads</legend>
+                            <label><input type="radio" name="default" value="quick"{% if method.default == 'quick' %} checked{% endif %}> Quick Join</label>
+                            <label><input type="radio" name="default" value="form"{% if method.default == 'form' %} checked{% endif %}> OwnLobby form</label>
+                            <label><input type="radio" name="default" value="google_form"{% if method.default == 'google_form' %} checked{% endif %}> Google Form</label>
+                        </fieldset>
+                        <div class="toc-reg-share">
+                            <label for="toc-reg-public-url">Public event link</label>
+                            <input id="toc-reg-public-url" value="{{ public_url }}" readonly>
+                            <button type="button" class="toc-workspace-button" data-copy="{{ public_url }}" data-copied="Copied">Copy event link</button>
+                        </div>
+                        <button class="toc-workspace-button toc-workspace-primary" type="submit" data-save-channels>Save changes</button>
+                    </aside>
+                </form>
+            </div>
+        </main>
     </div>
-  </div>
-
-  <form method="post" class="qj-form" data-qj-form>
-    {% csrf_token %}
-    <fieldset class="qj-choices">
-      <legend class="qj-sr">Ways to join</legend>
-
-      {# ---- Quick Join ---- #}
-      <section class="qj-method" aria-labelledby="m-quick">
-        <label class="qj-method__head">
-          <span class="qj-choice__icon qj-choice__icon--hot">{% include "tournaments/quick_join/_icon.html" with name="zap" %}</span>
-          <span class="qj-choice__body">
-            <span class="qj-choice__title" id="m-quick">Quick Join <span class="qj-tag">Fastest</span></span>
-            <span class="qj-choice__text">Google or email code, then game ID. Accounts made automatically.</span>
-          </span>
-          <span class="qj-switch"><input type="checkbox" name="quick"{% if method.quick %} checked{% endif %} aria-label="Quick Join on"></span>
-        </label>
-        <div class="qj-method__body">
-          {% if link %}
-          <div class="qj-linkbox__row">
-            <input class="qj-input qj-linkbox__url" value="{{ quick_url }}" readonly aria-label="Quick Join link">
-            <button class="qj-btn qj-btn--quiet qj-linkbox__copy" type="button" data-copy="{{ quick_url }}" data-copied="Copied">{% include "tournaments/quick_join/_icon.html" with name="copy" %} Copy</button>
-          </div>
-          <div class="qj-linkbox__meta">
-            <span>{% include "tournaments/quick_join/_icon.html" with name="users" %} {{ link.join_count }} joined</span>
-            <button class="qj-link" type="submit" name="new_link" value="1">{% include "tournaments/quick_join/_icon.html" with name="refresh" %} New link</button>
-          </div>
-          {% else %}<p class="qj-help">{% include "tournaments/quick_join/_icon.html" with name="clock" %} Save to get the link.</p>{% endif %}
-          {% if needs_full_form %}<p class="qj-help qj-help--warn">{% include "tournaments/quick_join/_icon.html" with name="alert" %} Team, fee or extra questions: players sign in here, then finish on the OwnLobby form.</p>{% endif %}
-          <label class="qj-default"><input type="radio" name="default" value="quick"{% if method.default == 'quick' %} checked{% endif %}> {% include "tournaments/quick_join/_icon.html" with name="star" %} Register button opens this</label>
-        </div>
-      </section>
-
-      {# ---- OwnLobby form ---- #}
-      <section class="qj-method" aria-labelledby="m-form">
-        <label class="qj-method__head">
-          <span class="qj-choice__icon">{% include "tournaments/quick_join/_icon.html" with name="form" %}</span>
-          <span class="qj-choice__body">
-            <span class="qj-choice__title" id="m-form">OwnLobby form</span>
-            <span class="qj-choice__text">Full form with every field you set up.</span>
-          </span>
-          <span class="qj-switch"><input type="checkbox" name="form"{% if method.form %} checked{% endif %} aria-label="OwnLobby form on"></span>
-        </label>
-        <div class="qj-method__body">
-          <div class="qj-linkbox__row">
-            <input class="qj-input qj-linkbox__url" value="{{ form_url }}" readonly aria-label="Form link">
-            <button class="qj-btn qj-btn--quiet qj-linkbox__copy" type="button" data-copy="{{ form_url }}" data-copied="Copied">{% include "tournaments/quick_join/_icon.html" with name="copy" %} Copy</button>
-          </div>
-          <label class="qj-default"><input type="radio" name="default" value="form"{% if method.default == 'form' %} checked{% endif %}> {% include "tournaments/quick_join/_icon.html" with name="star" %} Register button opens this</label>
-        </div>
-      </section>
-
-      {# ---- Google Form ---- #}
-      <section class="qj-method" aria-labelledby="m-gf">
-        <label class="qj-method__head">
-          <span class="qj-choice__icon">{% include "tournaments/quick_join/_icon.html" with name="external" %}</span>
-          <span class="qj-choice__body">
-            <span class="qj-choice__title" id="m-gf">Google Form</span>
-            <span class="qj-choice__text">Your own form. Answers count once you import them.</span>
-          </span>
-          <span class="qj-switch"><input type="checkbox" name="google_form"{% if method.google_form %} checked{% endif %} aria-label="Google Form on"></span>
-        </label>
-        <div class="qj-method__body">
-          <label class="qj-sr" for="gf-url">Google Form link</label>
-          <div class="qj-input-wrap">{% include "tournaments/quick_join/_icon.html" with name="external" %}
-            <input class="qj-input" id="gf-url" name="google_form_url" type="url" inputmode="url" placeholder="https://forms.gle/…" value="{{ method.google_form_url }}">
-          </div>
-          <a class="qj-btn qj-btn--quiet" href="{% url 'toc:response_import' tournament.slug %}">{% include "tournaments/quick_join/_icon.html" with name="upload" %} Import responses (CSV)</a>
-          <label class="qj-default"><input type="radio" name="default" value="google_form"{% if method.default == 'google_form' %} checked{% endif %}> {% include "tournaments/quick_join/_icon.html" with name="star" %} Register button opens this</label>
-        </div>
-      </section>
-    </fieldset>
-    <button class="qj-btn qj-btn--primary" type="submit" data-busy="Saving…">Save</button>
-    <p class="qj-help">{% include "tournaments/quick_join/_icon.html" with name="lock" %} One player, one entry: every way checks the same list.</p>
-  </form>
-</main>
 </body>
 </html>

@@ -58,6 +58,9 @@
 
     function navigate(tabId) {
         if (!tabId) tabId = 'overview';
+        if (!$$('[data-tab-content]').some(panel => panel.dataset.tabContent === tabId)) {
+            tabId = 'overview';
+        }
 
         // No-op if we are already on this tab.
         if (_activeTabId === tabId) {
@@ -84,6 +87,13 @@
         // Update sidebar active state
         $$('.toc-nav-btn[data-tab]').forEach(btn => {
             const isActive = btn.dataset.tab === tabId;
+            if (btn.closest('#toc-secondary-navigation')) {
+                if (isActive) {
+                    btn.setAttribute('aria-current', 'page');
+                } else {
+                    btn.removeAttribute('aria-current');
+                }
+            }
             ACTIVE_NAV_CLASSES.forEach(c => btn.classList.toggle(c, isActive));
             INACTIVE_NAV_CLASSES.forEach(c => btn.classList.toggle(c, !isActive));
 

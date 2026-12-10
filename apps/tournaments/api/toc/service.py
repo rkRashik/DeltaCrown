@@ -195,6 +195,13 @@ class TOCService:
             'lifecycle': lifecycle,
             'lifecycle_stepper': lifecycle_stepper,
             'stats': stats,
+            'operational_counts': {
+                'confirmed': reg_stats['confirmed'],
+                'capacity': tournament.max_participants,
+                'pending': reg_stats['pending'],
+                'matches_played': match_stats['completed'],
+                'match_total': match_stats['total'],
+            },
             'alerts': alerts,
             'events': events,
             'transitions': transitions,

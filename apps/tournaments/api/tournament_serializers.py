@@ -24,6 +24,7 @@ from apps.tournaments.models.tournament import Tournament
 from apps.games.models.game import Game
 from apps.tournaments.services.tournament_service import TournamentService
 from apps.tournaments.services.format_advisor import validate_format_participants
+from apps.tournaments.services.public_presentation import public_description
 
 
 class GameSerializer(serializers.ModelSerializer):
@@ -49,6 +50,7 @@ class TournamentListSerializer(serializers.ModelSerializer):
     game_name = serializers.CharField(source='game.name', read_only=True)
     organizer_id = serializers.IntegerField(source='organizer.id', read_only=True)
     organizer_username = serializers.CharField(source='organizer.username', read_only=True)
+    description = serializers.SerializerMethodField()
     participant_count = serializers.SerializerMethodField()
     effective_status = serializers.SerializerMethodField()
     
@@ -66,6 +68,7 @@ class TournamentListSerializer(serializers.ModelSerializer):
             'effective_status',
             'format',
             'participation_type',
+            'platform',
             'max_participants',
             'participant_count',
             'registration_start',
@@ -137,6 +140,7 @@ class TournamentDetailSerializer(serializers.ModelSerializer):
             'registration_end',
             'tournament_start',
             'tournament_end',
+            'timezone_name',
             'published_at',
             'created_at',
             'updated_at',
@@ -186,6 +190,9 @@ class TournamentDetailSerializer(serializers.ModelSerializer):
             'can_register',
         ]
         read_only_fields = ['id', 'slug', 'status', 'created_at', 'updated_at', 'published_at']
+
+    def get_description(self, obj):
+        return public_description(obj.description)
     
     def get_participant_count(self, obj):
         """Count registered participants (cached via annotation if available)."""
@@ -231,6 +238,16 @@ class TournamentCreateSerializer(serializers.Serializer):
     
     # Optional fields
     description = serializers.CharField(required=False, allow_blank=True, default='')
+    platform = serializers.ChoiceField(choices=Tournament.PLATFORM_CHOICES, required=False)
+    timezone_name = serializers.CharField(max_length=64, required=False)
+    mode = serializers.ChoiceField(choices=Tournament.MODE_CHOICES, required=False)
+    venue_name = serializers.CharField(max_length=200, required=False, allow_blank=True)
+    venue_address = serializers.CharField(required=False, allow_blank=True)
+    venue_city = serializers.CharField(max_length=100, required=False, allow_blank=True)
+    venue_map_url = serializers.URLField(required=False, allow_blank=True)
+    social_discord = serializers.URLField(required=False, allow_blank=True)
+    social_website = serializers.URLField(required=False, allow_blank=True)
+    support_info = serializers.CharField(max_length=1000, required=False, allow_blank=True)
     participation_type = serializers.ChoiceField(
         choices=Tournament.PARTICIPATION_TYPE_CHOICES,
         default=Tournament.TEAM
@@ -358,6 +375,50 @@ class TournamentCreateSerializer(serializers.Serializer):
             raise serializers.ValidationError({
                 'tournament_start': 'Tournament start must be after registration end'
             })
+        if attrs.get('tournament_end') and attrs['tournament_end'] <= tour_start:
+            raise serializers.ValidationError({'tournament_end': 'Tournament end must be after the start.'})
+        user = getattr(self.context.get('request'), 'user', None)
+        if attrs.get('is_official') and (not user or not (user.is_staff or user.is_superuser)):
+            raise serializers.ValidationError({'is_official': 'Only staff can create official events.'})
+        if attrs.get('mode', Tournament.ONLINE) != Tournament.ONLINE:
+            if not user or not (user.is_staff or user.is_superuser):
+                raise serializers.ValidationError({'mode': 'Only staff can create a LAN or hybrid event.'})
+            missing_venue_fields = {
+                field: 'Required for LAN and hybrid events.'
+                for field in ('venue_name', 'venue_address') if not attrs.get(field)
+            }
+            if missing_venue_fields:
+                raise serializers.ValidationError(missing_venue_fields)
+        if 'timezone_name' in attrs:
+            from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+            try:
+                ZoneInfo(attrs['timezone_name'])
+            except (ZoneInfoNotFoundError, ValueError):
+                raise serializers.ValidationError({'timezone_name': 'Select a valid timezone.'})
+
+        distribution = attrs.get('prize_distribution')
+        percent_fields = ('first_percent', 'second_percent', 'third_percent')
+        if isinstance(distribution, dict) and (
+            'percent' in distribution or any(field in distribution for field in percent_fields)
+        ):
+            shares = distribution.get('percent')
+            if 'percent' in distribution and (
+                not isinstance(shares, dict) or not set(shares) <= {'1', '2', '3'}
+            ):
+                raise serializers.ValidationError({'prize_distribution': 'Use first, second and third place shares.'})
+            percentages = [
+                shares.get(str(rank), 0) if shares is not None else distribution.get(field, 0)
+                for rank, field in enumerate(percent_fields, 1)
+            ]
+            if any(type(percent) is not int or not 0 <= percent <= 100 for percent in percentages):
+                raise serializers.ValidationError({'prize_distribution': 'Each share must be a whole percentage from 0 to 100.'})
+            if (attrs.get('prize_pool') or attrs.get('prize_deltacoin')) and sum(percentages) != 100:
+                raise serializers.ValidationError({'prize_distribution': 'Prize shares must add up to 100%.'})
+            if shares is None:
+                attrs['prize_distribution'] = {
+                    'percent': {str(rank): share for rank, share in enumerate(percentages, 1)},
+                }
         
         # Validate participants
         min_parts = attrs.get('min_participants', 2)

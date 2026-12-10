@@ -14,7 +14,7 @@
 </head>
 <body class="qj-body">
 <main class="qj-ops qj-ops--wide">
-  <a class="qj-link qj-ops__back" href="{% url 'toc:hub' tournament.slug %}"><svg class="qj-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> Operations</a>
+  {% include "tournaments/toc/_task_navigation.html" with workspace_section="competition" %}
   <h1 class="qj-ops__title">Competition</h1>
   <p class="qj-lead">{{ tournament.name }}</p>
 
@@ -151,7 +151,7 @@
       <form method="post" class="qj-form" data-qj-form>
         {% csrf_token %}<input type="hidden" name="step" value="pairs"><input type="hidden" name="block" value="{{ block.key }}"><input type="hidden" name="at" value="block-{{ block.key }}"><input type="hidden" name="count" value="{{ block.slots|length }}">
         <label class="qj-shot">{% include "tournaments/quick_join/_icon.html" with name="image" %}<span>Open a screenshot of the in-game bracket to copy from</span><input type="file" accept="image/*" data-preview="shot-{{ block.key }}"></label>
-        <img class="qj-shot__img" id="shot-{{ block.key }}" alt="In-game bracket screenshot (only on this device)" hidden>
+        <div id="shot-{{ block.key }}"></div>
         {% for slot in block.slots %}
         <div class="qj-pair">
           <span class="qj-pair__n">{{ forloop.counter }}</span>

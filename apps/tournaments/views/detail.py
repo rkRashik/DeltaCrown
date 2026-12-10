@@ -29,6 +29,7 @@ from typing import Dict, Any, List
 
 from apps.tournaments.models import Tournament, TournamentAnnouncement, TournamentFanPredictionVote
 from apps.tournaments.services.registration_service import RegistrationService
+from apps.tournaments.services.public_presentation import public_description
 from apps.games.services import game_service
 from apps.common.seo import absolute_url, breadcrumb_schema, build_seo, truncate_meta
 
@@ -148,7 +149,7 @@ class TournamentDetailView(DetailView):
         detail_time_format = _normalize_time_format_preference(user_prefs.get('time_format', '12h'))
         context.update(_build_detail_time_context(detail_time_format))
         context['detail_time_zone'] = str(
-            user_prefs.get('timezone') or timezone.get_current_timezone_name()
+            user_prefs.get('timezone') or tournament.timezone_name or timezone.get_current_timezone_name()
         )
 
         # GameService integration
@@ -168,7 +169,9 @@ class TournamentDetailView(DetailView):
         elif tournament.thumbnail_image:
             tournament_image = tournament.thumbnail_image.url
         game_name = getattr(tournament.game, 'display_name', None) or getattr(tournament.game, 'name', '')
-        tournament_description = tournament.meta_description or tournament.description or (
+        context['event_description'] = public_description(tournament.description)
+        context['event_summary'] = public_description(tournament.meta_description)
+        tournament_description = context['event_summary'] or context['event_description'] or (
             f"{tournament.name} is a {game_name} tournament on {brand_copy('[[brand]]')} with public brackets, results, and competitive operations."
         )
         event_schema = {

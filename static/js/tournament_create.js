@@ -60,46 +60,9 @@
     return parsed;
   }
 
-  function hexToRgbString(hexColor) {
-    var value = String(hexColor || "").trim();
-    var shortHexMatch = /^#([a-f\d])([a-f\d])([a-f\d])$/i.exec(value);
-    var normalized = shortHexMatch
-      ? "#" +
-        shortHexMatch[1] + shortHexMatch[1] +
-        shortHexMatch[2] + shortHexMatch[2] +
-        shortHexMatch[3] + shortHexMatch[3]
-      : value;
-    var fullHexMatch = /^#([a-f\d]{6})$/i.exec(normalized);
-    if (!fullHexMatch) {
-      return "6,182,212";
-    }
-    var intValue = parseInt(fullHexMatch[1], 16);
-    var r = (intValue >> 16) & 255;
-    var g = (intValue >> 8) & 255;
-    var b = intValue & 255;
-    return r + "," + g + "," + b;
-  }
-
   function relativeLuminance(r, g, b) {
     function ch(v) { v = v / 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
     return 0.2126 * ch(r) + 0.7152 * ch(g) + 0.0722 * ch(b);
-  }
-
-  function safeAccentColor(hexColor) {
-    var value = String(hexColor || "").trim();
-    var shortMatch = /^#([a-f\d])([a-f\d])([a-f\d])$/i.exec(value);
-    var norm = shortMatch ? "#" + shortMatch[1]+shortMatch[1]+shortMatch[2]+shortMatch[2]+shortMatch[3]+shortMatch[3] : value;
-    var fullMatch = /^#([a-f\d]{6})$/i.exec(norm);
-    if (!fullMatch) return "#06b6d4";
-    var iv = parseInt(fullMatch[1], 16);
-    var r = (iv >> 16) & 255, g = (iv >> 8) & 255, b = iv & 255;
-    var lum = relativeLuminance(r, g, b);
-    if (lum >= 0.12) return norm;
-    var factor = 1.8;
-    r = Math.min(255, Math.round(r * factor + 60));
-    g = Math.min(255, Math.round(g * factor + 60));
-    b = Math.min(255, Math.round(b * factor + 60));
-    return "#" + ((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1);
   }
 
   function getCookie(name) {
@@ -252,13 +215,6 @@
     return "team";
   }
 
-  function setAccent(accentHex) {
-    var accent = safeAccentColor(accentHex || "#06b6d4");
-    var rgb = hexToRgbString(accent);
-    createApp.style.setProperty("--accent", accent);
-    createApp.style.setProperty("--accent-rgb", rgb);
-  }
-
   var games = parseJsonById("gamesData", []);
   var formatChoices = parseJsonById("formatChoicesData", []);
   var platformChoices = parseJsonById("platformChoicesData", []);
@@ -276,7 +232,7 @@
     { id: 4, title: "Schedule & Payment", sub: "Dates & fees" },
     { id: 5, title: "Rules", sub: "Eligibility & rulebook" },
     { id: 6, title: "Review", sub: "Summary" },
-    { id: 7, title: "Launch", sub: "Hosting fee & deploy" }
+    { id: 7, title: "Create draft", sub: "Review hosting costs" }
   ];
 
   var currentStep = 1;
@@ -288,8 +244,6 @@
     slug: "",
     tournamentBrief: "",
     description: "",
-    region: "Bangladesh",
-    visibility: "public",
     timezone: "Asia/Dhaka",
     communityLinks: [],
     supportContact: "",
@@ -307,7 +261,6 @@
 
     registrationStart: "",
     registrationEnd: "",
-    checkInOpen: "",
     tournamentStart: "",
     tournamentEnd: "",
 
@@ -318,16 +271,12 @@
     entryFeeAmount: 0,
     entryFeeCurrency: "BDT",
     paymentMethods: ["bkash"],
-    receiverNumber: "",
-    paymentInstruction: "",
-    verificationNote: "",
 
     prizePool: 0,
     prizeCurrency: "BDT",
     prizeFirst: 50,
     prizeSecond: 30,
     prizeThird: 20,
-    mvpBonus: "",
 
     minAge: "none",
     countryRestriction: "",
@@ -457,8 +406,6 @@
     state.slug = slugify(state.name) || "untitled";
     state.tournamentBrief = String(elValue("tournamentBrief", "")).trim();
     state.description = String(elValue("description", "")).trim();
-    state.region = String(elValue("regionSelect", "Bangladesh"));
-    state.visibility = String(elValue("visibilitySelect", "public"));
     state.timezone = String(elValue("timezoneSelect", "Asia/Dhaka"));
     state.communityLinks = collectCommunityLinks();
     state.supportContact = String(elValue("supportContact", "")).trim();
@@ -501,7 +448,6 @@
   function syncEconomyState() {
     state.registrationStart = String(elValue("regStart", ""));
     state.registrationEnd = String(elValue("regEnd", ""));
-    state.checkInOpen = String(elValue("checkInOpen", ""));
     state.tournamentStart = String(elValue("tourStart", ""));
     state.tournamentEnd = String(elValue("tourEnd", ""));
 
@@ -518,16 +464,12 @@
     state.entryFeeAmount = Math.max(0, Number(elValue("entryFeeAmount", 0)) || 0);
     state.entryFeeCurrency = String(elValue("entryFeeCurrency", "BDT"));
 
-    state.receiverNumber = String(elValue("receiverNumber", "")).trim();
-    state.paymentInstruction = String(elValue("paymentInstruction", "")).trim();
-    state.verificationNote = String(elValue("verificationNote", "")).trim();
 
     state.prizePool = Math.max(0, Number(elValue("prizePool", 0)) || 0);
     state.prizeCurrency = String(elValue("prizeCurrency", "BDT"));
     state.prizeFirst = Math.max(0, Math.min(100, toInt(elValue("prizeFirst", 50), 50)));
     state.prizeSecond = Math.max(0, Math.min(100, toInt(elValue("prizeSecond", 30), 30)));
     state.prizeThird = Math.max(0, Math.min(100, toInt(elValue("prizeThird", 20), 20)));
-    state.mvpBonus = String(elValue("mvpBonus", "")).trim();
 
     state.paymentMethods = collectPaymentMethods();
   }
@@ -561,14 +503,7 @@
       return ["deltacoin"];
     }
 
-    if (!selected.length) {
-      if (state.entryFeeCurrency === "USD") {
-        return ["bank_transfer"];
-      }
-      return ["bkash"];
-    }
-
-    return selected;
+    return selected.filter(function (method) { return method !== "deltacoin"; });
   }
 
   function normalizeParticipationType() {
@@ -690,16 +625,33 @@
     var nextBtn = byId("nextBtn");
     if (nextBtn) {
       nextBtn.classList.toggle("hidden", currentStep === steps.length);
-      nextBtn.textContent = currentStep === steps.length - 1 ? "Proceed to Launch →" : "Continue";
+      nextBtn.textContent = currentStep === steps.length - 1 ? "Review draft creation" : "Continue";
     }
   }
 
-  function showError(message) {
-    showToast(message);
-    var mainScroll = byId("mainScroll");
-    if (mainScroll) {
-      mainScroll.scrollTo({ top: 0, behavior: "smooth" });
+  function clearError() {
+    var error = byId("wizardError");
+    error.hidden = true;
+    toArray(document.querySelectorAll('[aria-errormessage="wizardError"]')).forEach(function (field) {
+      field.removeAttribute("aria-invalid");
+      field.removeAttribute("aria-errormessage");
+    });
+  }
+
+  function showError(message, fieldId) {
+    clearError();
+    var error = byId("wizardError");
+    error.textContent = message;
+    error.hidden = false;
+    var field = fieldId && byId(fieldId);
+    if (field) {
+      field.setAttribute("aria-invalid", "true");
+      field.setAttribute("aria-errormessage", "wizardError");
+      requestAnimationFrame(function () { field.focus(); });
+    } else {
+      byId("mainScroll").scrollTo({ top: 0 });
     }
+    return false;
   }
 
   function validateStep(stepNumber) {
@@ -745,23 +697,40 @@
     }
 
     if (stepNumber === 4) {
-      if (!state.registrationStart || !state.registrationEnd || !state.tournamentStart) {
-        showError("Please fill registration and tournament start timeline fields.");
-        return false;
-      }
+      if (!state.registrationStart) return showError("Choose when registration opens.", "regStart");
+      if (!state.registrationEnd) return showError("Choose when registration closes.", "regEnd");
+      if (!state.tournamentStart) return showError("Choose a tournament start date.", "tourStart");
 
       var regStart = new Date(state.registrationStart);
       var regEnd = new Date(state.registrationEnd);
       var tourStart = new Date(state.tournamentStart);
 
-      if (!(regStart < regEnd && regEnd < tourStart)) {
-        showError("Schedule: registration start < registration end < tournament start.");
-        return false;
+      if (!(regStart < regEnd)) return showError("Registration must close after it opens.", "regEnd");
+      if (!(regEnd < tourStart)) return showError("Start the tournament after registration closes.", "tourStart");
+      if (state.tournamentEnd && !(new Date(state.tournamentEnd) > tourStart)) {
+        return showError("Tournament end must be after it starts.", "tourEnd");
       }
-
-      if (state.hasEntryFee && state.entryFeeAmount <= 0) {
-        showError("Entry fee must be greater than 0 for paid tournaments.");
-        return false;
+      if (!byId("checkInMinutes").value || !byId("checkInMinutes").validity.valid) {
+        return showError("Set check-in between 5 and 120 minutes before the start.", "checkInMinutes");
+      }
+      if (state.venueMode !== "online" && !elValue("venueName", "").trim()) return showError("Enter the venue name.", "venueName");
+      if (state.venueMode !== "online" && !elValue("venueAddress", "").trim()) return showError("Enter the venue address.", "venueAddress");
+      if (state.hasEntryFee && state.entryFeeAmount <= 0) return showError("Enter an amount above zero for a paid tournament.", "entryFeeAmount");
+      if (state.hasEntryFee && state.entryFeeCurrency === "DC" && !Number.isInteger(state.entryFeeAmount)) {
+        return showError("An entry fee in coins must be a whole number.", "entryFeeAmount");
+      }
+      if (state.hasEntryFee && !state.paymentMethods.length) return showError("Select at least one payment method.", "payment-method-bkash");
+      if (state.prizePool && state.prizeCurrency === "DC" && !Number.isInteger(state.prizePool)) {
+        return showError("A prize in coins must be a whole number.", "prizePool");
+      }
+      if (state.prizePool) {
+        var prizeFields = ["prizeFirst", "prizeSecond", "prizeThird"];
+        var shares = prizeFields.map(function (id) { return byId(id).valueAsNumber; });
+        var invalid = shares.findIndex(function (share) { return !Number.isInteger(share) || share < 0 || share > 100; });
+        if (invalid !== -1) return showError("Enter a whole percentage from 0 to 100.", prizeFields[invalid]);
+        if (shares.reduce(function (sum, share) { return sum + share; }, 0) !== 100) {
+          return showError("Prize shares must add up to 100%.", "prizeFirst");
+        }
       }
 
       return true;
@@ -771,6 +740,7 @@
   }
 
   function goToStep(targetStep) {
+    clearError();
     var target = Math.max(1, Math.min(steps.length, toInt(targetStep, 1)));
 
     if (target > currentStep) {
@@ -792,6 +762,7 @@
   }
 
   function nextStep() {
+    clearError();
     if (currentStep >= steps.length) {
       return;
     }
@@ -804,6 +775,7 @@
   }
 
   function prevStep() {
+    clearError();
     if (currentStep <= 1) {
       return;
     }
@@ -851,34 +823,26 @@
       .map(function (game) {
         var gameId = String(game.id);
         var selected = selectedGame && String(selectedGame.id) === gameId;
-        var rawColor = game.primary_color || "#06b6d4";
-        var safeColor = safeAccentColor(rawColor);
-        var rgb = hexToRgbString(safeColor);
         var name = gameDisplayName(game);
         var category = gameCategory(game);
-        var hasCardImg = !!game.card_image_url;
         var hasIcon = !!game.icon_url;
-
-        var bgStyle = hasCardImg
-          ? "background-image:url(" + escapeHtml(game.card_image_url) + ");background-size:cover;background-position:center;"
-          : "background:linear-gradient(145deg,rgba(" + rgb + ",0.18),rgba(0,0,0,0.55));";
-
-        var selectedStyle = selected
-          ? "border-color:" + safeColor + ";box-shadow:0 0 0 2px " + safeColor + ",0 12px 36px rgba(" + rgb + ",0.4);"
-          : "";
+        var artwork = game.card_image_url
+          ? '<img class="tournament-game-art" src="' + escapeHtml(game.card_image_url) + '" alt="" loading="lazy" decoding="async">'
+          : '';
 
         var iconEl = hasIcon
           ? '<img src="' + escapeHtml(game.icon_url) + '" alt="" class="h-8 w-8 rounded-lg object-cover shadow-lg">'
           : '<span class="font-space text-[11px] font-extrabold text-white/90">' + escapeHtml(gameFallbackLetters(game)) + '</span>';
 
         return (
-          '<button type="button" class="game-card-portrait focus:outline-none" style="' + bgStyle + selectedStyle + '" data-game-id="' + escapeHtml(gameId) + '" data-game-name="' + escapeHtml(name.toLowerCase()) + '" data-game-category="' + escapeHtml(category) + '">' +
+          '<button type="button" class="game-card-portrait" aria-label="' + escapeHtml(name) + '" aria-pressed="' + Boolean(selected) + '" data-game-id="' + escapeHtml(gameId) + '" data-game-name="' + escapeHtml(name.toLowerCase()) + '" data-game-category="' + escapeHtml(category) + '">' +
+            artwork +
             '<span class="card-overlay pointer-events-none"></span>' +
             '<span class="card-info z-10">' +
               '<span class="flex h-10 w-10 items-center justify-center rounded-xl border border-white/20 bg-black/60 backdrop-blur-sm">' + iconEl + '</span>' +
               '<strong class="font-space text-xs font-extrabold leading-tight text-white drop-shadow-lg">' + escapeHtml(name) + '</strong>' +
             '</span>' +
-            (selected ? '<span class="card-selected-badge text-[var(--accent)]">✓</span>' : '') +
+            (selected ? '<span class="card-selected-badge" aria-hidden="true">✓</span>' : '') +
           '</button>'
         );
       })
@@ -892,13 +856,14 @@
         var found = games.find(function (game) {
           return String(game.id) === String(gameId);
         });
-        if (!found) {
+        if (!found || found === selectedGame) {
           return;
         }
         selectedGame = found;
         applyGameDefaults(found);
         renderGameCards();
         filterGameCards();
+        document.querySelector('[data-game-id="' + CSS.escape(gameId) + '"]')?.focus();
       });
     });
 
@@ -990,14 +955,25 @@
     });
   }
 
+  function gamePlatforms(game) {
+    var configured = new Set((game?.platforms || []).map(function (platform) {
+      return String(platform).toLowerCase().trim();
+    }));
+    var matches = platformChoices.filter(function (choice) {
+      return configured.has(choice.value) || configured.has(choice.label.toLowerCase()) ||
+        (configured.has("console") && ["ps5", "xbox", "switch"].includes(choice.value));
+    });
+    return matches.length ? matches : platformChoices;
+  }
+
   function renderPlatformCards() {
     setHtml(
       "platformGrid",
-      platformChoices
+      gamePlatforms(selectedGame)
         .map(function (choice) {
           var selected = state.platform === choice.value;
           return (
-            '<button type="button" class="choice-card rounded-xl px-3 py-3 text-xs font-bold ' + (selected ? "selected" : "") + '" data-platform-value="' + escapeHtml(choice.value) + '">' +
+            '<button type="button" class="choice-card rounded-xl px-3 py-3 text-xs font-bold ' + (selected ? "selected" : "") + '" aria-pressed="' + selected + '" data-platform-value="' + escapeHtml(choice.value) + '">' +
               escapeHtml(choice.label) +
             "</button>"
           );
@@ -1011,6 +987,7 @@
         state.platform = value || "pc";
         renderPlatformCards();
         updateArchitectureSummary();
+        document.querySelector('[data-platform-value="' + CSS.escape(state.platform) + '"]')?.focus();
       });
     });
   }
@@ -1085,7 +1062,7 @@
     setText("previewSlug", state.slug || "untitled");
     setText("launchName", state.name || "Untitled Tournament");
     setText("launchNameFinal", state.name || "Untitled Tournament");
-    setText("previewRegion", state.region || "Bangladesh");
+    setText("previewRegion", state.timezone);
   }
 
   function updateArchitectureSummary() {
@@ -1147,6 +1124,12 @@
     setText("launchEntryFinal", entrySummary);
 
     updateExpandPanel("feePanel", state.hasEntryFee);
+    toArray(document.querySelectorAll(".payment-method-checkbox")).forEach(function (box) {
+      var isCoinMethod = box.value === "deltacoin";
+      var coinFee = state.entryFeeCurrency === "DC";
+      box.disabled = !state.hasEntryFee || isCoinMethod !== coinFee || isCoinMethod;
+      if (isCoinMethod) box.checked = state.hasEntryFee && coinFee;
+    });
 
     var showLan = isStaff && (state.venueMode === "lan" || state.venueMode === "hybrid");
     updateExpandPanel("lanFields", showLan);
@@ -1214,10 +1197,10 @@
       return;
     }
 
-    setAccent(game.primary_color || "#06b6d4");
-
     state.format = ensureSupportedFormat(game.recommended_format || state.format || "single_elimination");
-    state.platform = game.recommended_platform || state.platform || "pc";
+    var platforms = gamePlatforms(game);
+    state.platform = platforms.find(function (platform) { return platform.value === game.recommended_platform; })?.value ||
+      platforms[0]?.value || "pc";
     setParticipationUi(getDefaultParticipation(game));
 
     var sizes = getRecommendedSizes(game);
@@ -1309,38 +1292,6 @@
     }
   }
 
-  function buildDescription() {
-    var body = state.description;
-    var intro = state.tournamentBrief;
-
-    if (intro && body) {
-      body = intro + "\n\n" + body;
-    } else if (intro && !body) {
-      body = intro;
-    }
-
-    var notes = [];
-    notes.push("Region: " + (state.region || "-"));
-    notes.push("Visibility: " + formatLabel(state.visibility || "-"));
-    notes.push("Timezone: " + (state.timezone || "-"));
-
-    if (state.communityLinks && state.communityLinks.length) {
-      state.communityLinks.forEach(function (link) {
-        notes.push("Community (" + link.platform + "): " + link.url);
-      });
-    }
-    if (state.supportContact) {
-      notes.push("Support Contact: " + state.supportContact);
-    }
-
-    body = String(body || "").trim();
-    if (notes.length) {
-      body += "\n\n[Organizer Metadata]\n" + notes.join("\n");
-    }
-
-    return body;
-  }
-
   function buildRulesText() {
     var lines = [];
 
@@ -1362,14 +1313,6 @@
       lines.push("Venue map: " + (elValue("venueMap", "") || "n/a"));
     }
 
-    if (state.hasEntryFee) {
-      lines.push("\n[Payment]");
-      lines.push("Methods: " + (state.paymentMethods.length ? state.paymentMethods.join(", ") : "none"));
-      lines.push("Receiver: " + (state.receiverNumber || "n/a"));
-      lines.push("Instruction: " + (state.paymentInstruction || "n/a"));
-      lines.push("Verification note: " + (state.verificationNote || "n/a"));
-    }
-
     return lines.join("\n").trim();
   }
 
@@ -1384,23 +1327,9 @@
     return date.toISOString();
   }
 
-  function computeCheckInMinutesBefore() {
-    if (!state.checkInOpen || !state.tournamentStart) {
-      return 15;
-    }
-
-    var checkInDate = new Date(state.checkInOpen);
-    var startDate = new Date(state.tournamentStart);
-    if (Number.isNaN(checkInDate.getTime()) || Number.isNaN(startDate.getTime())) {
-      return 15;
-    }
-
-    var diffMinutes = Math.round((startDate.getTime() - checkInDate.getTime()) / 60000);
-    if (diffMinutes < 5 || diffMinutes > 120) {
-      return 15;
-    }
-
-    return diffMinutes;
+  function communityUrl(platform) {
+    var link = state.communityLinks.find(function (entry) { return entry.platform === platform; });
+    return link ? link.url : "";
   }
 
   function buildPayload() {
@@ -1440,25 +1369,32 @@
       registration_end: toIso(state.registrationEnd),
       tournament_start: toIso(state.tournamentStart),
       tournament_end: toIso(state.tournamentEnd),
-      description: buildDescription(),
+      description: state.description,
+      platform: state.platform,
+      timezone_name: state.timezone,
+      mode: state.venueMode,
+      venue_name: elValue("venueName", ""),
+      venue_city: elValue("venueCity", ""),
+      venue_address: elValue("venueAddress", ""),
+      venue_map_url: elValue("venueMap", ""),
+      social_discord: communityUrl("discord"),
+      social_website: communityUrl("website"),
+      support_info: state.supportContact,
       participation_type: normalizeParticipationType(),
       has_entry_fee: state.hasEntryFee,
       entry_fee_amount: entryFeeAmount,
-      entry_fee_currency: state.entryFeeCurrency,
+      entry_fee_currency: state.hasEntryFee ? state.entryFeeCurrency : "BDT",
       entry_fee_deltacoin: entryFeeDeltaCoin,
       payment_methods: paymentMethods,
       prize_pool: prizePool,
       prize_currency: state.prizeCurrency,
       prize_deltacoin: prizeDeltaCoin,
-      prize_distribution: {
-        first_percent: state.prizeFirst,
-        second_percent: state.prizeSecond,
-        third_percent: state.prizeThird,
-        mvp_bonus: state.mvpBonus || ""
-      },
+      prize_distribution: state.prizePool ? {
+        percent: { "1": state.prizeFirst, "2": state.prizeSecond, "3": state.prizeThird }
+      } : {},
       rules_text: buildRulesText(),
       enable_check_in: true,
-      check_in_minutes_before: state.checkInMinutes || computeCheckInMinutesBefore(),
+      check_in_minutes_before: state.checkInMinutes,
       enable_dynamic_seeding: !!state.enableDynamicSeeding,
       enable_live_updates: !!state.enableLiveUpdates,
       enable_certificates: !!state.enableCertificates,
@@ -1529,9 +1465,11 @@
       return;
     }
 
-    for (var step = 1; step <= 4; step += 1) {
+    clearError();
+    for (var step = 1; step < steps.length; step += 1) {
       if (!validateStep(step)) {
-        goToStep(step);
+        currentStep = step;
+        updateStepperUi();
         return;
       }
     }
@@ -1543,7 +1481,8 @@
       return;
     }
 
-    setDeployOverlay(true, "Compiling architecture...", "Sending create request");
+    submitButton.disabled = true;
+    setDeployOverlay(true, "Creating your draft", "Saving tournament details");
     setLoading(true);
 
     var bannerFile = byId("bannerInput") && byId("bannerInput").files && byId("bannerInput").files[0];
@@ -1596,13 +1535,14 @@
       })
       .then(function (result) {
         if (!result.ok) {
+          submitButton.disabled = false;
           setLoading(false);
           setDeployOverlay(false);
           showError(collectResponseError(result.data));
           return;
         }
 
-        setDeployOverlay(true, "Tournament deployed", "Redirecting to TOC onboarding");
+        setDeployOverlay(true, "Draft created", "Opening the organizer workspace");
 
         var redirectUrl = result.data.redirect_url;
         if (!redirectUrl && result.data.tournament && result.data.tournament.slug) {
@@ -1615,6 +1555,7 @@
         window.location.href = redirectUrl;
       })
       .catch(function () {
+        submitButton.disabled = false;
         setLoading(false);
         setDeployOverlay(false);
         showError("Network error while creating tournament. Please try again.");
@@ -1684,7 +1625,7 @@
       });
     }
 
-    ["tournamentBrief", "description", "regionSelect", "visibilitySelect", "timezoneSelect", "communityLink", "supportContact"].forEach(function (id) {
+    ["tournamentBrief", "description", "timezoneSelect", "communityLink", "supportContact"].forEach(function (id) {
       var node = byId(id);
       if (!node) {
         return;
@@ -1713,6 +1654,7 @@
 
       function clearFile() {
         input.value = "";
+        preview.replaceChildren();
         preview.classList.add("hidden");
         if (clearBtn) clearBtn.classList.add("hidden");
         empty.classList.remove("hidden");
@@ -1724,16 +1666,23 @@
         var file = input.files && input.files[0];
         if (!file) { clearFile(); return; }
         if (ALLOWED_TYPES.indexOf(file.type) === -1) {
+          clearFile();
           if (errorEl) { errorEl.textContent = "Only JPEG, PNG, WEBP or GIF allowed."; errorEl.classList.remove("hidden"); }
-          clearFile(); return;
+          return;
         }
         if (file.size > MAX_FILE_BYTES) {
+          clearFile();
           if (errorEl) { errorEl.textContent = "File exceeds 5 MB limit."; errorEl.classList.remove("hidden"); }
-          clearFile(); return;
+          return;
         }
         var reader = new FileReader();
         reader.onload = function (e) {
-          preview.src = e.target.result;
+          if (input.files?.[0] !== file) return;
+          var image = document.createElement("img");
+          image.className = "h-full w-full object-cover rounded-xl";
+          image.alt = previewId === "bannerPreview" ? "Banner preview" : "Logo preview";
+          image.src = e.target.result;
+          preview.replaceChildren(image);
           preview.classList.remove("hidden");
           if (clearBtn) clearBtn.classList.remove("hidden");
           empty.classList.add("hidden");
@@ -1834,12 +1783,12 @@
         if (!container) return;
         var row = document.createElement("div");
         row.className = "community-link-row flex gap-2";
-        row.innerHTML = '<select class="community-link-platform dc-input w-[130px] rounded-xl px-3 py-3 text-sm"><option value="discord">Discord</option><option value="whatsapp">WhatsApp</option><option value="telegram">Telegram</option><option value="facebook">Facebook</option><option value="messenger">Messenger</option><option value="other">Other</option></select><input type="url" class="community-link-url dc-input flex-1 rounded-xl px-4 py-3" placeholder="https://..."><button type="button" class="rounded-xl border border-white/10 bg-white/5 px-2 py-1 text-xs text-white/50 hover:text-red-400 hover:bg-red-500/10 transition" onclick="this.parentElement.remove()">✕</button>';
+        row.innerHTML = '<select class="community-link-platform dc-input w-[130px] rounded-xl px-3 py-3 text-sm"><option value="discord">Discord</option><option value="website">Website</option></select><input type="url" class="community-link-url dc-input flex-1 rounded-xl px-4 py-3" placeholder="https://..."><button type="button" class="rounded-xl border border-white/10 bg-white/5 px-2 py-1 text-xs text-white/50 hover:text-red-400 hover:bg-red-500/10 transition" onclick="this.parentElement.remove()">✕</button>';
         container.appendChild(row);
       });
     }
 
-    ["regStart", "regEnd", "checkInOpen", "tourStart", "tourEnd", "entryFeeAmount", "entryFeeCurrency", "receiverNumber", "paymentInstruction", "verificationNote", "prizePool", "prizeCurrency", "prizeFirst", "prizeSecond", "prizeThird", "mvpBonus", "venueName", "venueCity", "venueMap"].forEach(function (id) {
+    ["regStart", "regEnd", "checkInOpen", "tourStart", "tourEnd", "entryFeeAmount", "entryFeeCurrency", "prizePool", "prizeCurrency", "prizeFirst", "prizeSecond", "prizeThird", "venueName", "venueCity", "venueAddress", "venueMap"].forEach(function (id) {
       var node = byId(id);
       if (!node) {
         return;
@@ -1965,16 +1914,6 @@
       });
     }
 
-    document.addEventListener(
-      "pointermove",
-      function (event) {
-        var x = (event.clientX / window.innerWidth) * 100;
-        var y = (event.clientY / window.innerHeight) * 100;
-        createApp.style.setProperty("--mx", x + "%");
-        createApp.style.setProperty("--my", y + "%");
-      },
-      { passive: true }
-    );
   }
 
   function seedScheduleDefaults() {
@@ -1983,7 +1922,6 @@
     var registrationEnd = new Date(now.getTime() + 4 * 24 * 60 * 60 * 1000);
     var tournamentStart = new Date(now.getTime() + 7 * 24 * 60 * 60 * 1000);
     var tournamentEnd = new Date(tournamentStart.getTime() + 24 * 60 * 60 * 1000);
-    var checkInOpen = new Date(tournamentStart.getTime() - 30 * 60 * 1000);
 
     function toLocalValue(date) {
       var local = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
@@ -1992,13 +1930,11 @@
 
     if (byId("regStart")) byId("regStart").value = toLocalValue(registrationStart);
     if (byId("regEnd")) byId("regEnd").value = toLocalValue(registrationEnd);
-    if (byId("checkInOpen")) byId("checkInOpen").value = toLocalValue(checkInOpen);
     if (byId("tourStart")) byId("tourStart").value = toLocalValue(tournamentStart);
     if (byId("tourEnd")) byId("tourEnd").value = toLocalValue(tournamentEnd);
 
     state.registrationStart = byId("regStart") ? byId("regStart").value : "";
     state.registrationEnd = byId("regEnd") ? byId("regEnd").value : "";
-    state.checkInOpen = byId("checkInOpen") ? byId("checkInOpen").value : "";
     state.tournamentStart = byId("tourStart") ? byId("tourStart").value : "";
     state.tournamentEnd = byId("tourEnd") ? byId("tourEnd").value : "";
   }
@@ -2027,6 +1963,8 @@
     }
 
     updateExpandPanel("feePanel", false);
+    var inputTimeZone = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    setText("schedule-input-timezone", "Dates use your device timezone (" + inputTimeZone + ").");
     updateExpandPanel("advancedPanel", false);
     updateExpandPanel("lanFields", false);
 

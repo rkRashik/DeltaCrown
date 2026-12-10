@@ -2,13 +2,18 @@
 
 Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification matrix, OL-04-B, OL-12, OL-13 sprints) were removed from this file in the documentation cleanup; they remain in Git history of `Documents/Development/STATUS.md` at master `7afd6f68` and earlier.
 
-## Production
+## Tournament workspace (2026-12-10)
+
+* OL-14 is on `feature/tournament-experience`, based on verified master `264b76d9` after PRs #86–#91 merged. The isolated review covers the organizer workspace, registration channels, creation, discovery and public event pages. See [handoff](HANDOFF.md) for the rehearsal.
+* Browser checks used synthetic fixtures and loopback PostgreSQL. The populated overview made one initial TOC API request compared with three on master. No schema migration is part of OL-14.
+
+## Production (historical snapshot, 2026-11-10)
 
 * LIVE on master `7afd6f68d37793a0ee376b3aaf4115c84230df88` (Render deploy `dep-dbpk6jbbc2fs73ae5m9g`, manual deploy, live 16:19 UTC 2026-11-10; verified read-only through the Render API). Auto-deploy is OFF.
 * Rollback target: `044b9cfb836281868dd37d95c4e944babfcf1e4b` (PR #74, deploy `dep-dbop5b9srm7s73cma4c0`). No migrations, dependency or settings differences between the two. Procedure: [deployment.md](../../docs/operations/deployment.md#rollback).
 * Live content: PRs #72-#76 and #78-#82 (#77 is the only one in that range not merged; branding/SEO, eFootball pilot readiness, release QA, Batch 0A route fixes, public UI/UX Sprint 1 Batches A-E including the login open-redirect and password-change 500 fixes).
 
-## Community launch (2026-12-08)
+## Community launch (historical development notes, 2026-12-08 to 2026-12-09)
 
 * Program started on `feature/community-launch` from master `691f9ebd` (matches the 2026-12-08 audit; production reported on the same revision). Plan and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.md); tasks CL-01 to CL-06 in [BACKLOG](BACKLOG.md#community-launch-cl).
 * CL-01 (Sprint 1) code complete on the branch, not merged or deployed. The OTP brand-string baseline failure is fixed there.

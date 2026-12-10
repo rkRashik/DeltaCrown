@@ -9,6 +9,11 @@ OwnLobby is a Bangladesh-first competitive gaming platform (tournaments, teams, 
 3. [Feature development workflow](getting-started/workflow.md) and [testing](guides/testing.md).
 4. Pick the deep dive for your area below.
 
+## Tournament changes in review
+
+- **2026-12-10** — The organizer workspace adds grouped navigation, an overview of entries and matches, and persistent sharing and preview controls. Registration channels show their links and the primary Register destination in one place.
+- The creation wizard uses the game catalog for artwork, platforms and formats. Discovery distinguishes Solo and Duo, and public pages display the configured prizes while omitting legacy organizer metadata. The dashboard links directly to Game Passports.
+
 ## Map
 
 | Section | Page | Use it to |

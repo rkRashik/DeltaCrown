@@ -11,6 +11,8 @@ Used by: apps.tournaments.views.create.TournamentCreatePageView
 import logging
 from typing import Dict, Any, Optional
 
+from apps.common.game_poster_preview import fast_game_card, static_poster
+
 logger = logging.getLogger(__name__)
 
 
@@ -297,7 +299,7 @@ def build_game_intelligence_payload(games_queryset) -> list:
             'primary_color_rgb': game.primary_color_rgb,
             'icon_url': game.icon.url if game.icon else '',
             'logo_url': game.logo.url if game.logo else '',
-            'card_image_url': game.card_image.url if game.card_image else '',
+            'card_image_url': fast_game_card(game) or static_poster(game.slug),
 
             # Roster intelligence
             'team_size_display': roster.get_team_size_display() if roster else '5v5',

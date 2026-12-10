@@ -27,6 +27,7 @@ from rest_framework import viewsets, status
 from rest_framework.decorators import action
 from rest_framework.response import Response
 from rest_framework.permissions import IsAuthenticatedOrReadOnly
+from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.db.models import Q, Count
 from django_filters.rest_framework import DjangoFilterBackend
@@ -347,6 +348,11 @@ class TournamentViewSet(viewsets.ModelViewSet):
                     'balance': current_balance,
                 },
                 status=status.HTTP_402_PAYMENT_REQUIRED,
+            )
+        except ValidationError as error:
+            return Response(
+                {'details': error.message_dict if hasattr(error, 'message_dict') else {'__all__': error.messages}},
+                status=status.HTTP_400_BAD_REQUEST,
             )
 
         detail_data = TournamentDetailSerializer(

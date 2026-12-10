@@ -1,0 +1,105 @@
+.app-shell #createApp,
+body #createApp {
+    font-family: Inter, system-ui, sans-serif;
+    background: #101116;
+    --accent: #e9bf74;
+    --accent-rgb: 233, 191, 116;
+}
+
+body #createApp::before,
+body #createApp::after { display: none; }
+
+#createApp .font-space { font-family: inherit; }
+#createApp .wizard-card,
+#createApp .glass-panel {
+    background: #17191f;
+    border-color: #353844;
+    border-radius: 12px;
+    box-shadow: none;
+    backdrop-filter: none;
+}
+
+#createApp [data-panel] h2:first-of-type {
+    font-size: clamp(1.75rem, 3vw, 2.6rem);
+    line-height: 1.12;
+    text-wrap: balance;
+}
+
+#createApp .game-card-portrait {
+    background: #22252e;
+    border: 1px solid #454958;
+    border-radius: 12px;
+    box-shadow: none;
+    isolation: isolate;
+    text-align: left;
+    aspect-ratio: 4 / 3;
+}
+
+#createApp .game-card-portrait:hover { transform: none; border-color: #adb3c2; }
+#createApp .game-card-portrait[aria-pressed="true"] { border-color: #e9bf74; outline: 2px solid #e9bf74; outline-offset: 2px; }
+#createApp .game-card-portrait .card-info {
+    opacity: 1;
+    inset: auto 0 0;
+    min-height: 48px;
+    background: #191b22;
+    transform: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 8px 10px;
+    text-align: left;
+}
+#createApp .game-card-portrait .card-info > :first-child { width: 26px; height: 26px; flex: 0 0 26px; border-radius: 5px; }
+#createApp .game-card-portrait .card-overlay { display: none; }
+#createApp .game-card-portrait .tournament-game-art { position: absolute; inset: 0; width: 100%; height: calc(100% - 47px); object-fit: cover; object-position: center 29%; }
+#createApp .desktop-shell { background: #17191f; box-shadow: none; backdrop-filter: none; }
+#createApp .desktop-shell > div { padding-inline: 20px; }
+#createApp #desktopStepper > * + * { margin-block-start: 5px; }
+#createApp #step-1 > div:first-of-type { margin-bottom: 20px; }
+#createApp #gameSearch { min-height: 30px; background: transparent; border: 0; }
+#createApp #gameSearch::placeholder { color: #aab0ba; }
+
+@media (min-width: 1024px) {
+    #createApp .desktop-shell { width: 232px; }
+    #createApp .main-with-sidebar { margin-inline-start: 232px; }
+    #createApp .game-card-grid { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); }
+}
+
+#createApp .tournament-pay-option {
+    min-height: 44px;
+    border-color: #454958;
+    background: #20222a;
+    color: #f5f6fa;
+    cursor: pointer;
+}
+
+#createApp .tournament-pay-option:hover { border-color: #adb3c2; }
+#createApp .tournament-pay-option:has(input:checked) { border-color: #e9bf74; background: #35291a; }
+#createApp .tournament-pay-option:has(input:disabled:not(:checked)) { color: #adb3c2; background: #181a20; cursor: default; }
+#createApp .payment-method-checkbox { appearance: auto; accent-color: #e9bf74; flex: 0 0 1rem; }
+#createApp .dc-input::placeholder { color: #aab0ba; opacity: 1; }
+#createApp .switch :is(.switch-track, .switch-thumb) { pointer-events: none; }
+#createApp .switch input:focus-visible + .switch-track { outline: 2px solid #e9bf74; outline-offset: 3px; }
+#createApp :is(input, button, select, textarea, [contenteditable]) { scroll-margin-top: 5rem; }
+#createApp [aria-invalid="true"] { border-color: #fca5a5; }
+
+#createApp .tournament-wizard-error {
+    position: sticky;
+    z-index: 2;
+    top: .6rem;
+    width: min(100% - 1.5rem, 52rem);
+    margin: .6rem auto 0;
+    padding: .7rem 1rem;
+    background: #3d232b;
+    color: #fff1f2;
+    border: 1px solid #ca7c8d;
+    border-radius: 8px;
+}
+
+#createApp :is(a, button, input, select, textarea, [contenteditable]):focus-visible {
+    outline: 2px solid #e9bf74;
+    outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    #createApp * { scroll-behavior: auto; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}
