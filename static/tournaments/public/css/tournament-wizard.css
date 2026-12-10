@@ -1,6 +1,6 @@
 .app-shell #createApp,
 body #createApp {
-    font-family: Inter, system-ui, sans-serif;
+    font-family: var(--ol-font, system-ui);
     background: #101116;
     --accent: #e9bf74;
     --accent-rgb: 233, 191, 116;
@@ -77,6 +77,7 @@ body #createApp::after { display: none; }
 #createApp .tournament-pay-option:has(input:disabled:not(:checked)) { color: #adb3c2; background: #181a20; cursor: default; }
 #createApp .payment-method-checkbox { appearance: auto; accent-color: #e9bf74; flex: 0 0 1rem; }
 #createApp .dc-input::placeholder { color: #aab0ba; opacity: 1; }
+#createApp [data-rt-editor][data-empty='true']::before { color: #aab0ba; }
 #createApp .switch :is(.switch-track, .switch-thumb) { pointer-events: none; }
 #createApp .switch input:focus-visible + .switch-track { outline: 2px solid #e9bf74; outline-offset: 3px; }
 #createApp :is(input, button, select, textarea, [contenteditable]) { scroll-margin-top: 5rem; }

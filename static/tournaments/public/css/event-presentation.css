@@ -20,7 +20,7 @@
 }
 
 .ol-tourney .ol-event-title {
-    font-family: Inter, system-ui, sans-serif;
+    font-family: var(--ol-font-display, system-ui);
     font-size: clamp(2rem, 4vw, 3.65rem);
     line-height: 1.08;
     letter-spacing: -.04em;
@@ -45,7 +45,7 @@
 .ol-discovery-intro h1 {
     max-width: 22ch;
     color: #f6f1e7;
-    font: 700 clamp(2.15rem, 4.5vw, 3.6rem)/1.08 Inter, system-ui, sans-serif;
+    font: 700 clamp(2.15rem, 4.5vw, 3.6rem)/1.08 var(--ol-font-display, system-ui);
     letter-spacing: -.035em;
     text-wrap: balance;
 }

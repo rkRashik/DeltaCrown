@@ -1,0 +1,19 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "flat-type-hierarchy",
+        "value": "*",
+        "files": [
+          "templates/tournaments/toc/competition.html",
+          "templates/tournaments/toc/registration_method.html",
+          "templates/tournaments/toc/response_import.html"
+        ],
+        "createdAt": "2026-12-10T13:05:18.129Z",
+        "reason": "Chrome at 390px and 1440px measured registration title 32px versus 14px body, and competition and import titles 28px versus 16px body. Static template scans cannot resolve the linked Django stylesheets."
+      }
+    ]
+  }
+}
