@@ -211,7 +211,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 **Tournament experience and organizer workspace — P1 / VERIFYING**
 
 - Scope covers discovery, creation, public event presentation, registration channels and the organizer workspace. The branch uses the existing enrollment and competition services.
-- Acceptance follows the local [tournament rehearsal](../../ops/uat/UAT_GUIDE.md). Review the updated TOC screenshots, both entry flows, checkout, representative game formats, and the final-commit CI checks. Track evidence in the pull request.
+- Acceptance follows the local [tournament rehearsal](../../ops/uat/UAT_GUIDE.md). Review both organizer themes and the rich-text round trip before rehearsing eFootball Solo 1v1. Draft PR #92 tracks final-commit checks. The existing group-stage progression, round-robin finalization and awards failures remain open for their affected formats and configurations.
 - Production changes require separate owner approval.
 
 ## OL-DOC-01

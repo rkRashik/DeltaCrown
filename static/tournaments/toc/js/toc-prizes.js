@@ -208,6 +208,13 @@
     if (window.lucide) window.lucide.createIcons();
   }
 
+  function prizeAmount(tier, currency) {
+    const amounts = [];
+    if (Number(tier.fiat) > 0) amounts.push(`${escapeHtml(currency || 'BDT')} ${formatNum(tier.fiat)}`);
+    if (Number(tier.coins) > 0) amounts.push(`${formatNum(tier.coins)} Coins`);
+    return amounts.length ? amounts.join(' + ') : 'No prize set';
+  }
+
   function renderPreview(payload) {
     lastPreview = payload || lastPreview;
     if (!payload) return;
@@ -235,15 +242,15 @@
         if (!tier) return;
         const cell = document.createElement('div');
         const isChamp = tier.rank === 1;
-        cell.className = `rounded-xl p-3 text-center border ${isChamp ? 'border-yellow-500/50 bg-yellow-500/10' : 'border-dc-border bg-dc-surface/40'}`;
+        cell.className = 'toc-prize-placement';
+        if (isChamp) cell.dataset.firstPlace = '';
         const name = resultLabel(tier, completed);
         const nameTone = tier.winner && tier.winner.team_name ? 'text-theme' : 'text-dc-text';
         cell.innerHTML = `
           <div class="text-[10px] uppercase tracking-widest text-dc-text">${ordinal(tier.rank)}</div>
           <div class="text-sm text-white font-bold mt-1 truncate">${escapeHtml(tier.title || '')}</div>
           <div class="text-[10px] ${nameTone} mt-1 truncate">${escapeHtml(name)}</div>
-          <div class="text-xs font-mono text-dc-textBright mt-2">${payload.currency || 'BDT'} ${formatNum(tier.fiat)}</div>
-          <div class="text-[10px] font-mono text-theme">${formatNum(tier.coins)} DC</div>
+          <div class="toc-prize-amount">${prizeAmount(tier, payload.currency)}</div>
         `;
         podium.appendChild(cell);
       });
@@ -253,11 +260,11 @@
       list.innerHTML = '';
       (payload.placements || []).slice(3).forEach((tier) => {
         const row = document.createElement('div');
-        row.className = 'flex items-center justify-between text-xs px-2 py-1 rounded border border-dc-border bg-dc-surface/30';
+        row.className = 'toc-prize-row';
         const name = resultLabel(tier, completed);
         row.innerHTML = `
           <span class="text-dc-textBright min-w-0 truncate">${ordinal(tier.rank)} - ${escapeHtml(tier.title || '')} - ${escapeHtml(name)}</span>
-          <span class="font-mono text-dc-textBright shrink-0">${payload.currency || 'BDT'} ${formatNum(tier.fiat)} - ${formatNum(tier.coins)} DC</span>
+          <span class="toc-prize-amount">${prizeAmount(tier, payload.currency)}</span>
         `;
         list.appendChild(row);
       });

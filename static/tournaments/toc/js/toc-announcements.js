@@ -47,101 +47,54 @@
         el('ann-stat-important', stats.important);
     }
 
+    function escapeText(value) {
+        const node = document.createElement('span');
+        node.textContent = value ?? '';
+        return node.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+    }
+
     function renderFeed() {
         const container = document.getElementById('announcement-feed');
         if (!container) return;
-        if (!announcements.length && !lifecycleEvents.length) {
-            container.innerHTML = '<div class="py-12 text-center text-dc-text text-xs">No announcements yet. Compose one!</div>';
-            return;
-        }
-
-        // Manual announcements
+        const item = (title, message, meta, icon, tone, tags, actions = '') => `
+            <article class="toc-announcement">
+                <span class="toc-announcement-icon" data-tone="${tone}">
+                    <i data-lucide="${escapeText(icon)}" aria-hidden="true"></i>
+                </span>
+                <div class="toc-announcement-body">
+                    <div class="flex items-center flex-wrap gap-2">
+                        <h4>${escapeText(title)}</h4>
+                        ${tags.filter(Boolean).map(tag => `<span class="toc-announcement-tag">${tag}</span>`).join('')}
+                    </div>
+                    <p class="toc-announcement-message">${escapeText(message)}</p>
+                    <p class="toc-announcement-meta">${escapeText(meta)}</p>
+                </div>
+                ${actions}
+            </article>`;
+        const action = (method, args, label, icon) => `
+            <button type="button" data-click="TOC.announcements.${method}" data-click-args="${args}"
+                aria-label="${label}" title="${label}" data-cap-require="make_announcements">
+                <i data-lucide="${icon}" aria-hidden="true"></i>
+            </button>`;
         const manualHtml = announcements.map(a => {
-            const visuals = inferAnnouncementVisual(a);
-            const pinIcon = a.is_pinned ? '<i data-lucide="pin" class="w-3 h-3 text-dc-warning"></i>' : '';
-            const importantBadge = a.is_important ? '<span class="px-1.5 py-0.5 text-[10px] rounded-full bg-red-500/10 text-red-400 font-bold uppercase tracking-wider">Important</span>' : '';
-            const typeBadge = '<span class="px-1.5 py-0.5 text-[10px] rounded-full font-bold uppercase tracking-wider ' + visuals.tone + '">' + visuals.label + '</span>';
-            const timeAgo = relativeTime(a.created_at);
-            return `
-                <div class="glass-box rounded-xl overflow-hidden ${a.is_important ? 'ring-1 ring-red-500/20' : ''}">
-                    <div class="flex items-start gap-3.5 p-4">
-                        <div class="w-9 h-9 rounded-lg ${visuals.tone.split(' ')[0]} flex items-center justify-center flex-shrink-0 mt-0.5">
-                            <i data-lucide="${visuals.icon}" class="w-4 h-4 ${visuals.tone.split(' ')[1]}"></i>
-                        </div>
-                        <div class="flex-1 min-w-0">
-                            <div class="flex items-center gap-2 flex-wrap">
-                                ${pinIcon}
-                                <h4 class="font-bold text-white text-sm leading-tight">${a.title}</h4>
-                                ${typeBadge}
-                                ${importantBadge}
-                            </div>
-                            <p class="text-[13px] text-dc-text/70 leading-relaxed mt-1.5">${a.message}</p>
-                            <div class="flex items-center gap-2 text-[10px] text-dc-text/40 mt-2.5">
-                                <span class="font-medium">${a.author}</span>
-                                <span class="text-dc-text/20">·</span>
-                                <span>${timeAgo}</span>
-                            </div>
-                        </div>
-                        <div class="flex items-center gap-1 shrink-0 opacity-0 group-hover:opacity-100 transition-opacity">
-                            <button data-click="TOC.announcements.togglePin" data-click-args="[${a.id}, ${!a.is_pinned}]" title="${a.is_pinned ? 'Unpin' : 'Pin'}" data-cap-require="make_announcements" class="p-1 rounded text-dc-text/40 hover:text-dc-warning hover:bg-dc-warning/10 transition">
-                                <i data-lucide="${a.is_pinned ? 'pin-off' : 'pin'}" class="w-3.5 h-3.5"></i>
-                            </button>
-                            <button data-click="TOC.announcements.editAnnouncement" data-click-args="[${a.id}]" data-cap-require="make_announcements" class="p-1 rounded text-dc-text/40 hover:text-dc-textBright hover:bg-white/5 transition">
-                                <i data-lucide="edit-3" class="w-3.5 h-3.5"></i>
-                            </button>
-                            <button data-click="TOC.announcements.deleteAnnouncement" data-click-args="[${a.id}]" data-cap-require="make_announcements" class="p-1 rounded text-dc-text/40 hover:text-dc-danger hover:bg-dc-danger/10 transition">
-                                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                            </button>
-                        </div>
-                    </div>
-                </div>
-            `;
+            const visual = inferAnnouncementVisual(a);
+            return item(a.title, a.message, [a.author, relativeTime(a.created_at)].filter(Boolean).join(' · '),
+                visual.icon, visual.status, [a.is_pinned && 'Pinned', a.is_important && 'Important', visual.label],
+                `<div class="toc-announcement-actions">
+                    ${action('togglePin', `[${Number(a.id)}, ${!a.is_pinned}]`, a.is_pinned ? 'Unpin announcement' : 'Pin announcement', a.is_pinned ? 'pin-off' : 'pin')}
+                    ${action('editAnnouncement', `[${Number(a.id)}]`, 'Edit announcement', 'pencil')}
+                    ${action('deleteAnnouncement', `[${Number(a.id)}]`, 'Delete announcement', 'trash-2')}
+                </div>`);
         }).join('');
-
-        // Lifecycle events (system-derived, read-only) — smart cards with scope badges
+        const tones = { emerald: 'success', amber: 'warning', red: 'danger', cyan: 'info' };
         const lifecycleHtml = lifecycleEvents.length ? `
-            <div class="mt-6 space-y-2">
-                <div class="flex items-center gap-2 mb-3">
-                    <div class="w-5 h-5 rounded bg-cyan-500/10 flex items-center justify-center">
-                        <i data-lucide="sparkles" class="w-3 h-3 text-cyan-400/60"></i>
-                    </div>
-                    <span class="text-[10px] font-bold text-dc-text/50 uppercase tracking-[0.15em]">Tournament Intelligence</span>
-                    <span class="text-[9px] text-dc-text/25 ml-auto">${lifecycleEvents.length} events</span>
-                </div>
-                ${lifecycleEvents.map(evt => {
-                    const palette = {
-                        emerald: { text: 'text-emerald-400', bg: 'bg-emerald-500/8', ring: 'ring-emerald-500/15', dot: 'bg-emerald-400' },
-                        amber:   { text: 'text-amber-400',   bg: 'bg-amber-500/8',   ring: 'ring-amber-500/15',   dot: 'bg-amber-400' },
-                        red:     { text: 'text-red-400',     bg: 'bg-red-500/8',     ring: 'ring-red-500/15',     dot: 'bg-red-400' },
-                        cyan:    { text: 'text-cyan-400',    bg: 'bg-cyan-500/8',    ring: 'ring-cyan-500/15',    dot: 'bg-cyan-400' },
-                    };
-                    const c = palette[evt.color] || palette.cyan;
-                    const timeAgo = evt.created_at ? relativeTime(evt.created_at) : '';
-                    const urgentPulse = evt.is_important ? '<span class="w-1.5 h-1.5 rounded-full bg-red-400 animate-pulse flex-shrink-0"></span>' : '';
-                    const scopeBadge = evt.scope === 'personal'
-                        ? '<span class="text-[8px] font-bold text-amber-400/60 bg-amber-500/8 px-1 py-0.5 rounded uppercase tracking-wider">Personal</span>'
-                        : '<span class="text-[8px] font-bold text-cyan-400/40 bg-cyan-500/5 px-1 py-0.5 rounded uppercase tracking-wider">Global</span>';
-                    return `
-                        <div class="group flex items-start gap-3 px-3.5 py-3 rounded-lg ${c.bg} ring-1 ${c.ring} hover:ring-white/10 transition-all duration-200">
-                            <div class="w-7 h-7 rounded-lg ${c.bg} ring-1 ${c.ring} flex items-center justify-center flex-shrink-0 mt-0.5">
-                                <i data-lucide="${evt.icon || 'info'}" class="w-3.5 h-3.5 ${c.text}"></i>
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                <div class="flex items-center gap-2">
-                                    ${urgentPulse}
-                                    <span class="text-xs font-bold text-white/90">${evt.title}</span>
-                                    ${scopeBadge}
-                                </div>
-                                <p class="text-[11px] text-dc-text/45 mt-0.5 line-clamp-1">${evt.message}</p>
-                            </div>
-                            ${timeAgo ? `<span class="text-[9px] text-dc-text/30 tabular-nums flex-shrink-0 mt-1">${timeAgo}</span>` : ''}
-                        </div>
-                    `;
-                }).join('')}
-            </div>
+            <div class="toc-announcement-subheading"><h3>Tournament activity</h3><span>${lifecycleEvents.length} events</span></div>
+            ${lifecycleEvents.map(evt => item(evt.title, evt.message, relativeTime(evt.created_at),
+                evt.icon || 'info', tones[evt.color] || 'info',
+                [evt.is_important && 'Important', evt.scope === 'personal' ? 'Participant only' : 'Everyone'])).join('')}
         ` : '';
-
-        container.innerHTML = manualHtml + lifecycleHtml;
+        container.innerHTML = manualHtml + lifecycleHtml ||
+            '<p class="text-sm text-dc-text">No announcements match this view.</p>';
         if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
@@ -154,11 +107,11 @@
             <div class="space-y-4">
                 <h3 class="font-display font-bold text-white text-lg">Compose Announcement</h3>
                 <div>
-                    <label class="block text-xs text-dc-text mb-1">Title *</label>
-                    <input id="compose-title" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
+                    <label for="compose-title" class="block text-xs text-dc-text mb-1">Title</label>
+                    <input id="compose-title" type="text" required autofocus class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                 </div>
                 <div>
-                    <label class="block text-xs text-dc-text mb-1">Message</label>
+                    <label for="compose-message" class="block text-xs text-dc-text mb-1">Message</label>
                     <textarea id="compose-message" rows="5" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></textarea>
                 </div>
                 <div class="flex items-center gap-4">
@@ -176,8 +129,13 @@
     }
 
     async function confirmCompose() {
-        const title = document.getElementById('compose-title')?.value?.trim();
-        if (!title) return;
+        const titleInput = document.getElementById('compose-title');
+        const title = titleInput.value.trim();
+        titleInput.setCustomValidity(title ? '' : 'Enter a title for the announcement.');
+        if (!titleInput.reportValidity()) {
+            titleInput.setCustomValidity('');
+            return;
+        }
         try {
             await API.post('announcements/', {
                 title,
@@ -202,12 +160,12 @@
             <div class="space-y-4">
                 <h3 class="font-display font-bold text-white text-lg">Edit Announcement</h3>
                 <div>
-                    <label class="block text-xs text-dc-text mb-1">Title</label>
-                    <input id="edit-ann-title" type="text" value="${a.title}" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
+                    <label for="edit-ann-title" class="block text-xs text-dc-text mb-1">Title</label>
+                    <input id="edit-ann-title" type="text" autofocus value="${escapeText(a.title)}" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                 </div>
                 <div>
-                    <label class="block text-xs text-dc-text mb-1">Message</label>
-                    <textarea id="edit-ann-message" rows="5" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">${a.message}</textarea>
+                    <label for="edit-ann-message" class="block text-xs text-dc-text mb-1">Message</label>
+                    <textarea id="edit-ann-message" rows="5" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">${escapeText(a.message)}</textarea>
                 </div>
                 <button data-click="TOC.announcements.confirmEdit" data-click-args="[${id}]" class="w-full py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Save</button>
             </div>
@@ -442,37 +400,45 @@
     function inferAnnouncementVisual(item) {
         const text = String((item?.title || '') + ' ' + (item?.message || '')).toLowerCase();
         if (item?.is_important || text.includes('urgent') || text.includes('critical')) {
-            return { symbol: '🚨', icon: 'siren', label: 'Urgent', tone: 'bg-dc-danger/10 text-dc-danger' };
+            return { symbol: '🚨', icon: 'siren', label: 'Urgent', status: 'danger', tone: 'bg-dc-danger/10 text-dc-danger' };
         }
         if (text.includes('draw') || text.includes('schedule') || text.includes('time')) {
-            return { symbol: '🗓️', icon: 'calendar-clock', label: 'Schedule', tone: 'bg-dc-warning/10 text-dc-warning' };
+            return { symbol: '🗓️', icon: 'calendar-clock', label: 'Schedule', status: 'warning', tone: 'bg-dc-warning/10 text-dc-warning' };
         }
         if (text.includes('stream') || text.includes('live')) {
-            return { symbol: '📡', icon: 'radio', label: 'Live', tone: 'bg-dc-info/10 text-dc-info' };
+            return { symbol: '📡', icon: 'radio', label: 'Live', status: 'info', tone: 'bg-dc-info/10 text-dc-info' };
         }
         if (text.includes('result') || text.includes('winner') || text.includes('qualified')) {
-            return { symbol: '🏆', icon: 'trophy', label: 'Result', tone: 'bg-dc-success/10 text-dc-success' };
+            return { symbol: '🏆', icon: 'trophy', label: 'Result', status: 'success', tone: 'bg-dc-success/10 text-dc-success' };
         }
-        return { symbol: '📣', icon: 'megaphone', label: 'Update', tone: 'bg-theme/10 text-theme' };
+        return { symbol: '📣', icon: 'megaphone', label: 'Update', status: 'info', tone: 'bg-theme/10 text-theme' };
     }
 
     function showOverlay(html) {
         let overlay = document.getElementById('announcements-overlay');
         if (!overlay) {
-            overlay = document.createElement('div');
+            overlay = document.createElement('dialog');
             overlay.id = 'announcements-overlay';
-            overlay.className = 'fixed inset-0 z-[100] flex items-center justify-center bg-black/70 backdrop-blur-sm';
+            overlay.className = 'toc-stage-dialog toc-announcement-dialog';
+            overlay.setAttribute('aria-labelledby', 'announcements-dialog-title');
             overlay.addEventListener('click', e => { if (e.target === overlay) closeOverlay(); });
             document.body.appendChild(overlay);
         }
-        overlay.innerHTML = `<div class="glass-box rounded-2xl p-6 w-full max-w-md mx-4 max-h-[80vh] overflow-y-auto">${html}</div>`;
-        overlay.classList.remove('hidden');
+        overlay.innerHTML = `<div class="toc-announcement-dialog-content">
+            <form method="dialog" class="toc-announcement-dialog-close">
+                <button class="toc-workspace-button" aria-label="Close announcement dialog">Close</button>
+            </form>
+            ${html}
+        </div>`;
+        const heading = overlay.querySelector('h2, h3, h4');
+        if (heading) heading.id = 'announcements-dialog-title';
+        if (!overlay.open) overlay.showModal();
         if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
     function closeOverlay() {
         const overlay = document.getElementById('announcements-overlay');
-        if (overlay) overlay.classList.add('hidden');
+        if (overlay?.open) overlay.close();
     }
 
     /* ================================================================== */
@@ -653,7 +619,7 @@
 
     function _renderAutomationPanel() {
         document.getElementById('auto-panel-root')?.remove();
-        document.getElementById('announcements-overlay')?.classList.add('hidden');
+        closeOverlay();
 
         const root = document.createElement('div');
         root.id = 'auto-panel-root';
@@ -664,18 +630,18 @@
 
             <!-- Panel shell with slide-up -->
             <div id="auto-panel-shell" class="relative z-10 flex flex-col w-full max-w-[1100px] mx-auto my-2 sm:my-4 md:my-6 rounded-2xl overflow-hidden border border-dc-borderLight/50 auto-panel-enter"
-                 style="background: #0c0c14; box-shadow: 0 25px 80px rgba(0,0,0,0.7), 0 0 0 1px rgba(255,255,255,0.04) inset;">
+                 style="background: var(--ws-surface); box-shadow: var(--ws-shadow);">
 
                 <!-- HEADER -->
                 ${_autoRenderHeader()}
 
                 <!-- MOBILE GROUP SELECTOR (visible below lg) -->
-                <div id="auto-mobile-nav" class="lg:hidden border-b border-dc-border/40 overflow-x-auto" style="background: #09090f; scrollbar-width: none;">
+                <div id="auto-mobile-nav" class="lg:hidden border-b border-dc-border/40 overflow-x-auto" style="background: var(--ws-raised); scrollbar-width: none;">
                     ${_autoRenderMobileNav()}
                 </div>
 
                 <!-- MOBILE STATS BAR (visible below xl) -->
-                <div class="xl:hidden flex items-center gap-3 px-4 py-2.5 border-b border-dc-border/30 overflow-x-auto" style="background: #09090f; scrollbar-width: none;">
+                <div class="xl:hidden flex items-center gap-3 px-4 py-2.5 border-b border-dc-border/30 overflow-x-auto" style="background: var(--ws-raised); scrollbar-width: none;">
                     ${(() => {
                         const s = _autoStats();
                         return `
@@ -693,7 +659,7 @@
                 <!-- BODY: Nav + Content + Summary -->
                 <div class="flex flex-1 min-h-0 overflow-hidden">
                     <!-- LEFT NAV (desktop only) -->
-                    <nav id="auto-nav" class="hidden lg:block w-56 flex-shrink-0 border-r border-dc-border/50 overflow-y-auto" style="background: #09090f;">
+                    <nav id="auto-nav" class="hidden lg:block w-56 flex-shrink-0 border-r border-dc-border/50 overflow-y-auto" style="background: var(--ws-raised);">
                         ${_autoRenderNav()}
                     </nav>
 
@@ -703,7 +669,7 @@
                     </main>
 
                     <!-- RIGHT SUMMARY (desktop only) -->
-                    <aside id="auto-summary" class="w-60 flex-shrink-0 border-l border-dc-border/50 overflow-y-auto p-5 hidden xl:block" style="background: #09090f;">
+                    <aside id="auto-summary" class="w-60 flex-shrink-0 border-l border-dc-border/50 overflow-y-auto p-5 hidden xl:block" style="background: var(--ws-raised);">
                         ${_autoRenderSummary()}
                     </aside>
                 </div>
@@ -736,8 +702,8 @@
     function _autoRenderHeader() {
         const s = _autoStats();
         return `
-            <header class="flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3 sm:py-4 border-b border-dc-border/60" style="background: linear-gradient(180deg, #101018 0%, #0c0c14 100%);">
-                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center flex-shrink-0" style="background: linear-gradient(135deg, var(--color-primary, #3b82f6) 0%, var(--color-primary-dark, #1d4ed8) 100%); box-shadow: 0 4px 20px rgba(59,130,246,0.25);">
+            <header class="flex items-center gap-3 sm:gap-4 px-4 sm:px-6 py-3 sm:py-4 border-b border-dc-border/60" style="background: var(--ws-raised);">
+                <div class="w-10 h-10 sm:w-11 sm:h-11 rounded-xl flex items-center justify-center flex-shrink-0" style="background: var(--ws-amber-bg);">
                     <i data-lucide="radar" class="w-5 h-5 text-white"></i>
                 </div>
                 <div class="flex-1 min-w-0">
@@ -922,7 +888,7 @@
                         ${!isComingSoon ? `
                         <!-- Current message preview (always visible for wired categories) -->
                         <div class="mt-2 px-2.5 py-1.5 rounded-md text-[11px] leading-relaxed border border-dashed ${hasCustom ? 'border-amber-800/40 text-amber-300/70 bg-amber-500/[0.03]' : 'border-zinc-800/60 text-zinc-500 bg-white/[0.01]'}">
-                            ${hasCustom ? '<span class="text-amber-500/60 font-bold uppercase text-[8px] tracking-wider mr-1">Custom:</span>' : ''}${cat.custom_message || cat.default_message}
+                            ${hasCustom ? '<span class="text-amber-500/60 font-bold uppercase text-[8px] tracking-wider mr-1">Custom:</span>' : ''}${escapeText(cat.custom_message || cat.default_message)}
                         </div>
                         ` : ''}
                     </div>
@@ -961,7 +927,7 @@
                                 focus:outline-none focus:border-blue-500/50 focus:ring-1 focus:ring-blue-500/20"
                                 data-key="${cat.key}"
                                 rows="2"
-                                placeholder="Write a custom message that participants will see…">${cat.custom_message || ''}</textarea>
+                                placeholder="Write a custom message that participants will see…">${escapeText(cat.custom_message)}</textarea>
                         </div>
 
                         <!-- Live preview — shows what participants actually receive -->
@@ -969,7 +935,7 @@
                             <label class="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-zinc-500 mb-2">
                                 <i data-lucide="eye" class="w-3 h-3"></i> What participants will see
                             </label>
-                            <div class="rounded-lg border border-zinc-800/80 overflow-hidden" style="background: #0b0b12;">
+                            <div class="rounded-lg border border-zinc-800/80 overflow-hidden" style="background: var(--ws-surface);">
                                 <div class="flex items-center gap-2.5 px-3.5 py-2.5 border-b border-zinc-800/40">
                                     <div class="w-6 h-6 rounded-md bg-blue-500/15 flex items-center justify-center">
                                         <i data-lucide="bell" class="w-3 h-3 text-blue-400"></i>
@@ -981,7 +947,7 @@
                                     <span class="text-[9px] text-zinc-600 tabular-nums">just now</span>
                                 </div>
                                 <div class="px-3.5 py-3 text-[12px] text-zinc-300 leading-relaxed auto-preview-text" data-preview-key="${cat.key}">
-                                    ${cat.custom_message || cat.default_message}
+                                    ${escapeText(cat.custom_message || cat.default_message)}
                                 </div>
                                 <div class="px-3.5 pb-2.5 flex items-center gap-2">
                                     <span class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded text-[8px] font-bold ring-1 ${audience.color}">
@@ -1068,7 +1034,7 @@
 
     function _autoRenderFooter() {
         return `
-            <footer class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-3.5 border-t border-dc-border/60" style="background: #0a0a10;">
+            <footer class="flex items-center justify-between gap-3 px-4 sm:px-6 py-3 sm:py-3.5 border-t border-dc-border/60" style="background: var(--ws-raised);">
                 <button id="auto-btn-reset" class="px-3 sm:px-4 py-2 rounded-lg text-[12px] sm:text-[13px] font-semibold text-zinc-400 hover:text-white border border-zinc-700/60 hover:border-zinc-600 bg-transparent hover:bg-white/5 transition-all duration-150">
                     <span class="hidden sm:inline">Reset to Defaults</span><span class="sm:hidden">Reset</span>
                 </button>
@@ -1077,7 +1043,7 @@
                         Cancel
                     </button>
                     <button id="auto-btn-save" class="px-4 sm:px-6 py-2 rounded-lg text-[12px] sm:text-[13px] font-bold text-white transition-all duration-150"
-                        style="background: linear-gradient(135deg, var(--color-primary, #3b82f6) 0%, var(--color-primary-dark, #1d4ed8) 100%); box-shadow: 0 2px 12px rgba(59,130,246,0.3);">
+                        style="background: var(--ws-accent); color: var(--ws-on-accent);">
                         <span class="hidden sm:inline">Save Configuration</span><span class="sm:hidden">Save</span>
                     </button>
                 </div>

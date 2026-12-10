@@ -6,7 +6,7 @@
 
 {% block extra_css %}
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="{% static 'tournaments/public/css/tournament-wizard.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
 <style>
   .font-space {
     font-family: 'Space Grotesk', sans-serif;
@@ -266,14 +266,6 @@
     /* kept for backwards-compat; no longer needs overflow:hidden */
   }
 
-  /* Rich-text contenteditable placeholder */
-  [data-rt-editor][data-empty='true']::before {
-    content: attr(data-ph);
-    color: rgba(255,255,255,0.25);
-    pointer-events: none;
-    position: absolute;
-  }
-  [data-rt-editor] { position: relative; }
   [data-rt-editor]:focus-within { border-color: rgba(var(--accent-rgb),0.5) !important; }
 
   /* Minimal rich-text toolbar */
@@ -439,6 +431,7 @@
     background: rgba(0,0,0,0.28);
   }
 </style>
+<link rel="stylesheet" href="{% static 'tournaments/public/css/tournament-wizard.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block content %}
@@ -450,8 +443,7 @@
      data-can-afford="{{ can_afford|yesno:'true,false' }}"
      data-hosting-fee="{{ hosting_fee }}"
      data-user-balance="{{ user_balance }}"
-     data-after-balance="{{ after_balance }}"
-     style="--accent:#06b6d4;--accent-rgb:6,182,212;--mx:50%;--my:20%;">
+     data-after-balance="{{ after_balance }}">
 
   <div class="app-layer flex min-h-screen w-full flex-col lg:flex-row">
     <header class="mobile-shell sticky top-0 z-40 border-b border-white/10 bg-black/45 px-4 py-3 backdrop-blur-2xl">
@@ -487,7 +479,7 @@
         </div>
       </div>
 
-      <div class="border-t border-white/10 bg-black/25 p-7">
+      <div class="wizard-account border-t border-white/10 p-7">
         <div class="flex items-center justify-between gap-4">
           <div class="flex min-w-0 items-center gap-3">
             {% if user_profile and user_profile.avatar %}
@@ -532,22 +524,16 @@
           {% endif %}
           <div class="mb-8 flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
             <div class="max-w-3xl">
-              <div class="mb-5 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-3 py-1.5 backdrop-blur-xl">
-                <span class="h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_16px_rgba(var(--accent-rgb),1)]"></span>
-                <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 1 — Game</span>
-              </div>
               <h2 class="font-space text-4xl font-extrabold tracking-[-0.04em] sm:text-5xl lg:text-6xl">Choose a game</h2>
               <p class="mt-4 max-w-2xl text-sm leading-relaxed text-white/55 sm:text-base">The game sets your available formats and recommended rules.</p>
             </div>
 
             <div class="glass-panel min-w-[280px] rounded-[1.5rem] p-3">
-              <div class="flex items-center gap-3 rounded-2xl bg-black/35 px-4 py-3">
-                <span class="text-white/40">Search</span>
+              <div class="wizard-game-search flex items-center gap-3 rounded-lg px-3 py-1.5">
                 <input id="gameSearch" type="search" aria-label="Search games" placeholder="Search games" class="w-full bg-transparent text-sm outline-none placeholder:text-white/30">
               </div>
               <div class="mt-3 flex items-center justify-between px-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/40">
                 <span id="gameCount">0 games</span>
-                <span>Active catalog</span>
               </div>
             </div>
           </div>
@@ -591,13 +577,8 @@
 
                   <div class="md:col-span-2">
                     <span class="mb-2 block text-xs font-bold text-white/75">Full Description *</span>
-                    <div class="dc-rt-toolbar" data-target="description">
-                      <button type="button" title="Bold" data-rt-cmd="bold"><b>B</b></button>
-                      <button type="button" title="Italic" data-rt-cmd="italic"><i>I</i></button>
-                      <button type="button" title="Bullet list" data-rt-cmd="insertUnorderedList">•</button>
-                      <button type="button" title="Numbered list" data-rt-cmd="insertOrderedList">1.</button>
-                    </div>
-                    <div id="description-editor" contenteditable="true" data-rt-editor="description"
+                    <div class="dc-rt-toolbar"></div>
+                    <div id="description-editor" contenteditable="true" aria-required="true" data-rt-editor="description" data-label="Tournament description"
                       class="dc-input dc-rt-area w-full min-h-[120px] px-5 py-4 outline-none"
                       style="border-radius:0 0 14px 14px;"
                       data-placeholder="Describe your tournament format, goals, and organizer expectations."></div>
@@ -620,11 +601,11 @@
                     <p class="mb-3 text-[11px] text-white/40">Add your Discord invite or event website.</p>
                     <div id="communityLinksContainer" class="space-y-2">
                       <div class="community-link-row flex gap-2">
-                        <select class="community-link-platform dc-input w-[130px] rounded-xl px-3 py-3 text-sm">
+                        <select aria-label="Community link type" class="community-link-platform dc-input w-[130px] rounded-xl px-3 py-3 text-sm">
                           <option value="discord">Discord</option>
                           <option value="website">Website</option>
                         </select>
-                        <input type="url" class="community-link-url dc-input flex-1 rounded-xl px-4 py-3" placeholder="https://...">
+                        <input type="url" aria-label="Community link URL" class="community-link-url dc-input min-w-0 flex-1 rounded-xl px-4 py-3">
                       </div>
                     </div>
                     <button type="button" id="addCommunityLink" class="mt-2 inline-flex items-center gap-1 rounded-xl border border-dashed border-white/20 bg-white/5 px-3 py-1.5 text-[11px] font-bold text-white/55 transition hover:bg-white/10 hover:text-white">+ Add link</button>
@@ -839,7 +820,7 @@
           <div class="grid gap-5 xl:grid-cols-[1fr_360px]">
             <div class="space-y-5">
               <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
-                <h3 class="mb-6 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Master Timeline</h3>
+                <h3 class="mb-4 text-base font-bold text-white">Tournament dates</h3>
                 <div class="grid gap-4 md:grid-cols-2">
                   <p id="schedule-input-timezone" class="md:col-span-2 text-sm text-white/70">Dates use your device timezone.</p>
                   <label>
@@ -851,10 +832,6 @@
                     <input id="regEnd" type="datetime-local" class="dc-input w-full rounded-2xl px-4 py-4">
                   </label>
                   <label>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Check-in (minutes before start)</span>
-                    <input id="checkInMinutes" type="number" min="5" max="120" value="15" class="dc-input w-full rounded-2xl px-4 py-4">
-                  </label>
-                  <label>
                     <span class="mb-2 block text-xs font-bold text-white/75">Tournament Starts *</span>
                     <input id="tourStart" type="datetime-local" class="dc-input w-full rounded-2xl px-4 py-4">
                   </label>
@@ -862,6 +839,17 @@
                     <span class="mb-2 block text-xs font-bold text-white/75">Tournament Ends</span>
                     <input id="tourEnd" type="datetime-local" class="dc-input w-full rounded-2xl px-4 py-4">
                   </label>
+                  <div class="md:col-span-2 wizard-check-in">
+                    <label class="flex items-center gap-2 font-semibold">
+                      <input id="enableCheckIn" type="checkbox" checked aria-controls="checkInMinutes">
+                      Require participant check-in
+                    </label>
+                    <label for="checkInMinutes" class="flex flex-wrap items-center gap-2 text-sm">
+                      Opens
+                      <input id="checkInMinutes" type="number" min="5" max="120" value="15" class="dc-input rounded-lg px-3 py-2" aria-label="Check-in opens, minutes before the start">
+                      minutes before the start
+                    </label>
+                  </div>
                 </div>
               </div>
 
@@ -1066,16 +1054,9 @@
                     <button id="generateRules" type="button" class="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/75 transition hover:bg-white/10">Generate guide</button>
                   </div>
                 </div>
-                <div class="dc-rt-toolbar" data-target="rulesText" style="border-radius: 1.5rem 1.5rem 0 0; margin-top: 8px;">
-                  <button type="button" title="Bold" data-rt-cmd="bold"><b>B</b></button>
-                  <button type="button" title="Italic" data-rt-cmd="italic"><i>I</i></button>
-                  <button type="button" title="Bullet list" data-rt-cmd="insertUnorderedList">•</button>
-                  <button type="button" title="Numbered list" data-rt-cmd="insertOrderedList">1.</button>
-                  <button type="button" title="Heading" data-rt-cmd="formatBlock" data-rt-val="h4" style="font-size:11px;">H</button>
-                  <button type="button" title="Horizontal rule" data-rt-cmd="insertHorizontalRule">—</button>
-                </div>
-                <div id="rulesText-editor" contenteditable="true" data-rt-editor="rulesText"
-                  class="dc-input dc-rt-area w-full min-h-[240px] px-5 py-5 font-mono text-sm leading-relaxed outline-none"
+                <div class="dc-rt-toolbar"></div>
+                <div id="rulesText-editor" contenteditable="true" data-rt-editor="rulesText" data-label="Rulebook"
+                  class="dc-input dc-rt-area w-full min-h-[200px] px-5 py-5 text-sm leading-relaxed outline-none"
                   style="border-radius: 0 0 1.5rem 1.5rem;"
                   data-placeholder="Write clear participant rules..."></div>
                 <textarea id="rulesText" rows="12" class="hidden" aria-hidden="true"></textarea>
@@ -1254,7 +1235,7 @@
   </div>
 
   <div class="sticky-bottom-nav">
-    <div class="mx-auto flex max-w-[1320px] items-center gap-3 rounded-2xl border border-white/10 bg-black/60 px-3 py-1.5 backdrop-blur-2xl shadow-[0_8px_40px_rgba(0,0,0,0.5)]">
+    <div class="wizard-actions mx-auto flex max-w-[1320px] items-center gap-3 rounded-xl border px-3 py-1.5">
       <button id="prevBtn" type="button" class="hidden items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-white/70 transition hover:bg-white/10 sm:px-4">Back</button>
       <div class="min-w-0 flex-1 px-2">
         <div class="h-1 overflow-hidden rounded-full bg-white/8">
@@ -1373,5 +1354,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'js/tournament_create.js' %}"></script>
+<script src="{% static 'tournaments/js/rich-text-editor.js' %}?v={{ STATIC_VERSION }}"></script>
+<script src="{% static 'js/tournament_create.js' %}?v={{ STATIC_VERSION }}"></script>
 {% endblock %}

@@ -288,6 +288,7 @@
     enableCertificates: true,
     enableChallenges: false,
     enableFanVoting: false,
+    enableCheckIn: true,
     checkInMinutes: 15
   };
 
@@ -440,7 +441,9 @@
       state.enableFanVoting = !!fanVoting.checked;
     }
     var checkInMin = byId("checkInMinutes");
+    state.enableCheckIn = byId("enableCheckIn")?.checked ?? true;
     if (checkInMin) {
+      checkInMin.disabled = !state.enableCheckIn;
       state.checkInMinutes = Math.max(5, Math.min(120, toInt(checkInMin.value, 15)));
     }
   }
@@ -670,11 +673,11 @@
 
     if (stepNumber === 2) {
       if (!state.name) {
-        showError("Please enter a tournament name.");
+        showError("Please enter a tournament name.", "tournamentName");
         return false;
       }
       if (!state.description) {
-        showError("Please provide a full description.");
+        showError("Please provide a tournament description.", "description-editor");
         return false;
       }
       return true;
@@ -710,7 +713,7 @@
       if (state.tournamentEnd && !(new Date(state.tournamentEnd) > tourStart)) {
         return showError("Tournament end must be after it starts.", "tourEnd");
       }
-      if (!byId("checkInMinutes").value || !byId("checkInMinutes").validity.valid) {
+      if (state.enableCheckIn && (!byId("checkInMinutes").value || !byId("checkInMinutes").validity.valid)) {
         return showError("Set check-in between 5 and 120 minutes before the start.", "checkInMinutes");
       }
       if (state.venueMode !== "online" && !elValue("venueName", "").trim()) return showError("Enter the venue name.", "venueName");
@@ -1168,7 +1171,7 @@
       ["Game", gameDisplayName(selectedGame)],
       ["Tournament", state.name || "-"],
       ["Brief", state.tournamentBrief || "-"],
-      ["Description", state.description ? state.description.slice(0, 120) + (state.description.length > 120 ? "..." : "") : "-"],
+      ["Description", byId("description-editor")?.textContent.trim().slice(0, 120) || "-"],
       ["Format", formatLabel(state.format)],
       ["Capacity", String(state.maxParticipants)],
       ["Participation", state.participationUi === "solo" ? "Solo" : (state.participationUi === "squad" ? "Squad" : "Team")],
@@ -1220,8 +1223,7 @@
     setText("capacityLabel", String(state.maxParticipants));
 
     if (byId("rulesText") && !String(byId("rulesText").value || "").trim() && game.rule_template) {
-      byId("rulesText").value = String(game.rule_template);
-      state.rulesText = String(game.rule_template);
+      setRulebookSource(String(game.rule_template));
     }
 
     setText("contextIcon", gameFallbackLetters(game));
@@ -1261,8 +1263,7 @@
       return;
     }
     if (selectedGame.rule_template) {
-      byId("rulesText").value = String(selectedGame.rule_template);
-      state.rulesText = String(selectedGame.rule_template);
+      setRulebookSource(String(selectedGame.rule_template));
       showToast("Game-specific template loaded");
     } else {
       showToast("No game-specific template found");
@@ -1278,7 +1279,7 @@
       "2) Tournament format: " + formatName + ".",
       "3) Result proof requirement: " + formatLabel(state.resultProof) + ".",
       "4) Disputes must include clear evidence within 15 minutes.",
-      "5) Check-in and schedule times are binding."
+      state.enableCheckIn ? "5) Check-in and schedule times are binding." : "5) Schedule times are binding."
     ];
 
     if (state.rankRestriction) {
@@ -1286,18 +1287,13 @@
     }
 
     if (byId("rulesText")) {
-      byId("rulesText").value = lines.join("\n");
-      state.rulesText = byId("rulesText").value;
+      setRulebookSource(lines.join("\n"));
       showToast("Smart rules generated");
     }
   }
 
   function buildRulesText() {
     var lines = [];
-
-    if (state.rulesText) {
-      lines.push(state.rulesText);
-    }
 
     lines.push("\n[Eligibility]");
     lines.push("Min age: " + (state.minAge || "none"));
@@ -1313,7 +1309,14 @@
       lines.push("Venue map: " + (elValue("venueMap", "") || "n/a"));
     }
 
-    return lines.join("\n").trim();
+    if (/^<[a-z]/i.test(state.rulesText)) {
+      return state.rulesText + lines.map(function (line) {
+        return line.startsWith("\n[")
+          ? "<h3>" + escapeHtml(line.trim().slice(1, -1)) + "</h3>"
+          : "<p>" + escapeHtml(line) + "</p>";
+      }).join("");
+    }
+    return [state.rulesText, lines.join("\n")].join("\n").trim();
   }
 
   function toIso(value) {
@@ -1393,7 +1396,7 @@
         percent: { "1": state.prizeFirst, "2": state.prizeSecond, "3": state.prizeThird }
       } : {},
       rules_text: buildRulesText(),
-      enable_check_in: true,
+      enable_check_in: state.enableCheckIn,
       check_in_minutes_before: state.checkInMinutes,
       enable_dynamic_seeding: !!state.enableDynamicSeeding,
       enable_live_updates: !!state.enableLiveUpdates,
@@ -1562,53 +1565,25 @@
       });
   }
 
-  /* ---- Minimal rich-text editor ---- */
+  var richTextEditors = {};
+
   function initRichTextEditors() {
-    // Toolbar button clicks
-    document.querySelectorAll('.dc-rt-toolbar button[data-rt-cmd]').forEach(function (btn) {
-      btn.addEventListener('mousedown', function (e) {
-        e.preventDefault(); // prevent blur on contenteditable
-        var cmd = btn.dataset.rtCmd;
-        var val = btn.dataset.rtVal || null;
-        document.execCommand(cmd, false, val);
-      });
-    });
-
-    // Sync contenteditable → hidden textarea on every input
     document.querySelectorAll('[data-rt-editor]').forEach(function (editor) {
-      var targetId = editor.dataset.rtEditor;
-      var hidden = document.getElementById(targetId);
-      if (!hidden) return;
-
-      // Placeholder handling
-      var ph = editor.dataset.placeholder || '';
-      if (ph) {
-        editor.setAttribute('data-empty', 'true');
-        editor.style.setProperty('--rt-ph', JSON.stringify(ph));
-        editor.setAttribute('data-ph', ph);
-        if (!editor.textContent.trim()) editor.setAttribute('data-empty', 'true');
-        editor.addEventListener('focus', function () {
-          if (editor.getAttribute('data-empty') === 'true') {
-            editor.textContent = '';
-          }
-        });
-        editor.addEventListener('blur', function () {
-          if (!editor.textContent.trim()) editor.setAttribute('data-empty', 'true');
-          else editor.removeAttribute('data-empty');
-        });
-      }
-
-      // Sync to hidden textarea
-      editor.addEventListener('input', function () {
-        hidden.value = editor.innerHTML;
-        editor.dispatchEvent(new Event('rt-sync'));
-        if (!editor.textContent.trim()) editor.setAttribute('data-empty', 'true');
-        else editor.removeAttribute('data-empty');
-      });
-
-      // Allow the existing syncIdentityState / buildPayload to pick up HTML
-      hidden.value = editor.innerHTML;
+      var field = editor.dataset.rtEditor;
+      var input = byId(field);
+      var toolbar = editor.previousElementSibling;
+      richTextEditors[field] = window.TournamentRichText.mount(input, editor, toolbar, editor.dataset.label);
     });
+  }
+
+  function setRulebookSource(value) {
+    var input = byId("rulesText");
+    if (!input) return;
+    var editor = richTextEditors.rulesText;
+    if (editor) editor.setData(value);
+    else input.value = value;
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    state.rulesText = value;
   }
 
   function bindInputs() {
@@ -1770,6 +1745,7 @@
     });
 
     var checkInMinutesInput = byId("checkInMinutes");
+    byId("enableCheckIn")?.addEventListener("change", syncArchitectureState);
     if (checkInMinutesInput) {
       checkInMinutesInput.addEventListener("input", function () {
         state.checkInMinutes = Math.max(5, Math.min(120, toInt(checkInMinutesInput.value, 15)));

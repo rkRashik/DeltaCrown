@@ -1,4 +1,4 @@
-{% load humanize %}
+{% load humanize tournament_filters %}
 {# Final Step: Review & Submit #}
 <div data-wizard-step="review" class="wizard-step step-hidden animate-slide-up">
 
@@ -266,7 +266,7 @@
             <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
             <div>
                 <strong>Refund Policy:</strong> {{ refund_policy_display }}
-                {% if refund_policy_text %}<br><span class="text-yellow-500/60">{{ refund_policy_text }}</span>{% endif %}
+                {% if refund_policy_text %}<div class="tournament-prose">{{ refund_policy_text|render_rulebook }}</div>{% endif %}
             </div>
         </div>
         {% endif %}
@@ -305,7 +305,7 @@
                 <div class="px-4 pb-4 pt-1">
                     <div class="desc-content text-xs text-gray-400 leading-relaxed max-h-[250px] overflow-y-auto pr-2 space-y-2 rules-content scrollbar-thin" style="scrollbar-width: thin; scrollbar-color: rgba(var(--accent-rgb),0.3) transparent;">
                         {# TODO: Replace trusted |safe rendering with sanitized HTML (bleach allowlist). #}
-                        {{ tournament.rules_text|safe }}
+                        <div class="tournament-prose">{{ tournament.rules_text|render_rulebook }}</div>
                     </div>
                 </div>
             </div>

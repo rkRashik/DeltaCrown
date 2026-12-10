@@ -8,6 +8,7 @@
 {% block og_description %}{% if event_summary %}{{ event_summary }}{% else %}{{ tournament.name }} - {{ game_spec.display_name }} {{ tournament_format_label }} tournament on {{ brand.name }}.{% endif %}{% endblock %}
 
 {% block tournament_css %}
+<link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/public/css/event-presentation.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/bracket-demo.css' %}?v=20260427a">
 <link rel="stylesheet" href="{% static 'css/td-mobile.css' %}?v=20260622" media="(max-width:1023px)">
@@ -1000,7 +1001,7 @@
                                     <h2 class="font-display font-bold text-2xl text-white mb-4">About this tournament</h2>
                                     <div class="prose prose-invert prose-sm md:prose-base max-w-none text-gray-200 leading-relaxed">
                                         {% if event_description %}
-                                        <div>{{ event_description|render_rulebook }}</div>
+                                        <div class="tournament-prose">{{ event_description|render_rulebook }}</div>
                                         {% else %}
                                         <p>Organizer has not published a detailed description yet.</p>
                                         {% endif %}
@@ -1473,18 +1474,22 @@
                         <div class="flex items-center gap-3 mb-4">
                             <span class="px-3 py-1 bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold uppercase tracking-widest rounded-md">{{ tournament.get_refund_policy_display }}</span>
                         </div>
-                        <p class="text-sm text-gray-400 leading-relaxed">{% if tournament.refund_policy_text %}{{ tournament.refund_policy_text }}{% else %}Entry fees are governed by the selected policy above. For organizer cancellations, approved reversals are processed to participant wallets or original payment channels according to platform policy.{% endif %}</p>
+                        {% if tournament.refund_policy_text %}
+                        <div class="tournament-prose text-sm text-gray-300">{{ tournament.refund_policy_text|render_rulebook }}</div>
+                        {% else %}
+                        <p class="text-sm text-gray-300">Entry fees are governed by the selected policy above. For organizer cancellations, approved reversals are processed to participant wallets or original payment channels according to platform policy.</p>
+                        {% endif %}
                     </div>
 
                     <div class="glass-extreme p-8 rounded-[2rem] border-white/5">
                         <h3 class="font-display font-bold text-2xl text-white mb-6">General Guidelines</h3>
                         <div class="prose prose-invert prose-sm max-w-none text-gray-300">
                             {% if tournament.rules_text %}
-                            {{ tournament.rules_text|safe }}
+                            <div class="tournament-prose">{{ tournament.rules_text|render_rulebook }}</div>
                             {% else %}
-                            <p>1. <strong>Check-in is mandatory.</strong> Failure to check in within the allowed window can trigger automatic no-show handling.</p>
-                            <p>2. <strong>Roster locks apply.</strong> Changes after registration closure may be rejected based on tournament policy.</p>
-                            <p>3. <strong>Disputes must be timely.</strong> Report issues through the official support channel with evidence.</p>
+                            {% if tournament.enable_check_in %}<p><strong>Check-in is required.</strong> Missing the check-in window can trigger automatic no-show handling.</p>{% endif %}
+                            <p><strong>Roster locks apply.</strong> Changes after registration closes may be rejected based on tournament policy.</p>
+                            <p><strong>Report disputes promptly.</strong> Use the official support channel and include evidence.</p>
                             {% endif %}
                         </div>
                     </div>

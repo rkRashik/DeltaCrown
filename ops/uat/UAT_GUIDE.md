@@ -63,6 +63,13 @@ Open [the local UAT console](http://localhost:8765/__uat__/). Use any username a
 - **Create and publish**: `/tournaments/create/`, then Quick Ops > Publish. Or use **UAT Draft Cup** (Draft).
 - **Duplicate prevention**: register the same player through two different methods. Expected: only one entry.
 
+## D. Tournament release candidate
+
+1. Open the local UAT console as Organizer and select **OwnLobby Evening Cup**. Review Overview, Participants, Brackets, Matches, Schedule, Announcements, Prize setup and Settings. Use light and dark Windows appearance with OwnLobby set to follow the system, or open the existing review preview in Edge with the matching appearance preference.
+2. Create an eFootball Solo draft. In **Details** and **Rules**, add a heading, a list and a link. Paste a paragraph with some formatting. In **Schedule & payment**, turn off **Require participant check-in** if rehearsing the no-check-in path.
+3. Open **Settings** in the draft workspace. Edit the description and **Rules & Terms**, then save and reload. Use **Preview event** and verify that the formatting reads correctly at desktop and phone widths.
+4. Use **Change stage** to publish only the synthetic draft in UAT. Open its public page as a signed-out visitor and confirm the platform, prizes, rulebook and registration action. Follow the solo rehearsal above to verify match setup, scoring and champion display.
+
 ## What this does NOT test
 Real Google sign-in, real email delivery, real eFootball Custom Tournament and Friend Match behavior, and Messenger or
 Instagram in-app browsers need a real phone and real accounts. Test those separately and tell the developer.

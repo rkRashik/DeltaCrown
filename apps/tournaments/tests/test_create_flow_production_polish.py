@@ -387,6 +387,33 @@ class CreateAPIFeeIntegrationTest(TestCase):
         tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
         self.assertEqual(tournament.platform, Tournament.MOBILE)
 
+    def test_rich_text_survives_creation_settings_and_public_rendering(self):
+        description = "<h3>ম্যাচের বিবরণ 🎮</h3><p><strong>Welcome</strong> &lt;players&gt;</p>"
+        rules = '<ol><li>Check the <a href="https://example.com/rules">schedule</a>.</li></ol>'
+        response = self._post(self.staff, description=description, rules_text=rules)
+        self.assertEqual(response.status_code, 201)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        self.assertEqual(tournament.description, description)
+        self.assertEqual(tournament.rules_text, rules)
+
+        self.client.force_login(self.staff)
+        settings_url = f"/api/toc/{tournament.slug}/settings/"
+        revised_rules = rules + '<blockquote class="old-style">Play fair.</blockquote>'
+        for _ in range(2):
+            saved = self.client.put(settings_url, {"rules_text": revised_rules}, content_type="application/json")
+            self.assertEqual(saved.status_code, 200, saved.content)
+            settings = self.client.get(settings_url).json()
+            revised_rules = settings["rich_text_html"]["rules_text"]
+            self.assertEqual(revised_rules, rules + "<blockquote>Play fair.</blockquote>")
+            self.assertEqual(settings["rich_text_html"]["description"], description)
+
+        public_url = reverse("tournaments:detail", kwargs={"slug": tournament.slug})
+        self.assertContains(self.client.get(public_url, {"view_as": "spectator"}), description, html=True)
+        Tournament.objects.filter(pk=tournament.pk).update(status=Tournament.PUBLISHED)
+        public = Client().get(public_url)
+        self.assertContains(public, revised_rules, html=True)
+        self.assertNotContains(public, "old-style")
+
     def test_creation_rejects_unsupported_platform(self):
         response = self._post(self.staff, platform="other")
         self.assertEqual(response.status_code, 400, response.content)

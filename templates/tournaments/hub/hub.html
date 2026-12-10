@@ -9,6 +9,7 @@
 {% block title %}The Hub — {{ tournament.name }} | {{ brand.name }}{% endblock %}
 
 {% block tournament_css %}
+<link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/hub.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/bracket-demo.css' %}?v={{ STATIC_VERSION }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">

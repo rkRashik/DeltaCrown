@@ -276,11 +276,18 @@
         {% endif %}
       </div>
 
+      {% if tournament.rules_text %}
+      <section class="tdm-content-section" aria-labelledby="mobile-event-rulebook">
+        <h2 id="mobile-event-rulebook" class="tdm-sora">Rulebook</h2>
+        <div class="tournament-prose">{{ tournament.rules_text|render_rulebook }}</div>
+      </section>
+      {% endif %}
+
       {% if event_description %}
-      <div style="margin:16px 16px 0;padding:16px;border-radius:18px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.06);">
-        <div class="tdm-sora" style="font-weight:700;font-size:16px;color:#F6F1E7;letter-spacing:-0.01em;margin-bottom:10px;">About</div>
-        <div class="tdm-about-content" style="font-size:13.5px;line-height:1.6;color:#A7A198;overflow-wrap:anywhere;">{{ event_description|render_rulebook }}</div>
-      </div>
+      <section class="tdm-content-section" aria-labelledby="mobile-event-about">
+        <h2 id="mobile-event-about" class="tdm-sora">About</h2>
+        <div class="tdm-about-content tournament-prose">{{ event_description|render_rulebook }}</div>
+      </section>
       {% endif %}
     </div>
 

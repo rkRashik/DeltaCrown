@@ -44,6 +44,8 @@ from apps.tournaments.models.game_config import (
     ServerRegion,
 )
 from apps.tournaments.models.payment_config import TournamentPaymentMethod
+from apps.tournaments.services.public_presentation import public_description
+from apps.tournaments.services.rich_text import RICH_TEXT_FIELDS, clean_rich_text_source, render_rich_text
 from apps.tournaments.services.lobby_policy_profile import (
     apply_lobby_policy_capabilities,
     clamp_lobby_round_overrides,
@@ -581,6 +583,12 @@ class TOCSettingsService:
             "_meta": {
                 "settings_version": t.updated_at.isoformat() if getattr(t, "updated_at", None) else None,
             },
+            "rich_text_html": {
+                field: render_rich_text(
+                    public_description(t.description) if field == "description" else getattr(t, field, "")
+                )
+                for field in RICH_TEXT_FIELDS
+            },
             "basic": {
                 "name": t.name,
                 "slug": t.slug,
@@ -979,6 +987,8 @@ class TOCSettingsService:
         changed: list[str] = []
         for key, value in data.items():
             if key in updatable and hasattr(tournament, key):
+                if key in RICH_TEXT_FIELDS:
+                    value = clean_rich_text_source(value)
                 setattr(tournament, key, value)
                 changed.append(key)
 

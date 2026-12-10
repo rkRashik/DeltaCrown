@@ -48,6 +48,7 @@ from apps.tournaments.models.group import Group, GroupStanding
 from apps.tournaments.models.match import Match
 from apps.tournaments.models.prize import PrizeTransaction
 from apps.tournaments.services.lobby_service import LobbyService
+from apps.tournaments.services.rich_text import render_rich_text
 from apps.tournaments.services.match_lobby_service import ensure_match_lobby_info, hydrate_match_lobby_info
 from apps.common.display_time import format_local
 
@@ -3672,6 +3673,7 @@ class HubResourcesAPIView(LoginRequiredMixin, View):
         # ── Rules ──────────────────────────────────────
         rules = {
             'text': tournament.rules_text or '',
+            'html': render_rich_text(tournament.rules_text),
             'pdf_url': tournament.rules_pdf.url if tournament.rules_pdf else '',
             'terms': tournament.terms_and_conditions or '',
         }
@@ -3724,6 +3726,7 @@ class HubResourcesAPIView(LoginRequiredMixin, View):
             'contact_email': contact_email,
             'contact_phone': contact_phone,
             'support_info': support_info,
+            'support_html': render_rich_text(support_info),
             'sponsors': sponsors,
             'support_url': f'/support/?tournament={tournament.slug}',
             'tournament_page_url': f'/tournaments/{tournament.slug}/',

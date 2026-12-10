@@ -17,7 +17,7 @@
     const closeOverlay = () => NS.rbac?.closeOverlay?.();
     const toast = (m, t) => NS.toast?.(m, t);
     const _richTextEditors = new Map();
-    const setVal = (container, field, value) => {
+    const setVal = (container, field, value, html) => {
         // Defensive: accept (container, field, value) OR a misused
         // (elementId, value) — older callers (applyScoringPreset, etc.)
         // pass an element id as the first arg and only two arguments.
@@ -42,7 +42,7 @@
         if (el.type === 'checkbox') el.checked = !!value;
         else if (el.tagName === 'TEXTAREA') {
             const editor = _richTextEditors.get(el);
-            if (editor) editor.setData(value || '');
+            if (editor) editor.setData(value || '', html);
             else el.value = value || '';
         }
         else el.value = value ?? '';
@@ -440,119 +440,23 @@
         }
     }
 
-    async function _initRichTextEditors () {
-        const inputs = document.querySelectorAll('#view-settings textarea[data-richtext="true"]');
-        if (!inputs.length) return;
-
-        function isUrl(value) {
-            return /^https?:\/\//i.test(String(value || '').trim());
-        }
-
-        function normalizeHtml(value) {
-            const html = String(value || '').trim();
-            if (!html) return '';
-            if (html === '<br>' || html === '<p><br></p>') return '';
-            return html;
-        }
-
-        function markDirtyForInput(input) {
-            if (_suspendDirtyTracking) return;
-            const section = input.closest('[id^="settings-"]');
-            if (!section || !section.id) return;
-            _setSectionState(section.id, 'dirty');
-            _refreshGlobalDirtyFromSections();
-        }
-
-        function exec(command, value) {
-            try {
-                document.execCommand(command, false, value);
-            } catch (err) {
-                console.warn('[TOC.settings] rich text command failed', command, err);
-            }
-        }
-
-        for (const input of inputs) {
+    function _initRichTextEditors () {
+        if (!window.TournamentRichText) return;
+        for (const input of document.querySelectorAll('#view-settings textarea[data-richtext]')) {
             if (_richTextEditors.has(input)) continue;
-            try {
-                const shell = document.createElement('div');
-                shell.className = 'toc-richtext-shell rounded-lg border border-dc-border bg-dc-surface overflow-hidden';
-
-                const toolbar = document.createElement('div');
-                toolbar.className = 'toc-richtext-toolbar flex flex-wrap items-center gap-1 p-2 border-b border-dc-border bg-dc-panel';
-
-                const editorEl = document.createElement('div');
-                editorEl.className = 'toc-richtext-editor min-h-[140px] p-3 text-sm text-dc-textBright focus:outline-none';
-                editorEl.contentEditable = 'true';
-                editorEl.innerHTML = input.value || '';
-
-                const buttons = [
-                    { label: 'B', title: 'Bold', cmd: 'bold' },
-                    { label: 'I', title: 'Italic', cmd: 'italic' },
-                    { label: 'U', title: 'Underline', cmd: 'underline' },
-                    { label: '• List', title: 'Bulleted List', cmd: 'insertUnorderedList' },
-                    { label: '1. List', title: 'Numbered List', cmd: 'insertOrderedList' },
-                    { label: 'Quote', title: 'Block Quote', cmd: 'formatBlock', val: 'blockquote' },
-                    { label: 'Clear', title: 'Clear Formatting', cmd: 'removeFormat' },
-                ];
-
-                buttons.forEach(function (btnCfg) {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'px-2 py-1 rounded border border-dc-border text-[11px] font-bold text-dc-textBright hover:bg-dc-surface transition-colors';
-                    btn.textContent = btnCfg.label;
-                    btn.title = btnCfg.title;
-                    btn.addEventListener('click', function () {
-                        editorEl.focus();
-                        exec(btnCfg.cmd, btnCfg.val);
-                        input.value = normalizeHtml(editorEl.innerHTML);
-                        markDirtyForInput(input);
-                    });
-                    toolbar.appendChild(btn);
-                });
-
-                const linkBtn = document.createElement('button');
-                linkBtn.type = 'button';
-                linkBtn.className = 'px-2 py-1 rounded border border-dc-border text-[11px] font-bold text-dc-textBright hover:bg-dc-surface transition-colors';
-                linkBtn.textContent = 'Link';
-                linkBtn.title = 'Insert Link';
-                linkBtn.addEventListener('click', function () {
-                    editorEl.focus();
-                    const url = window.prompt('Enter URL (https://...)');
-                    if (!url || !isUrl(url)) return;
-                    exec('createLink', url);
-                    input.value = normalizeHtml(editorEl.innerHTML);
-                    markDirtyForInput(input);
-                });
-                toolbar.appendChild(linkBtn);
-
-                shell.appendChild(toolbar);
-                shell.appendChild(editorEl);
-
-                input.style.display = 'none';
-                input.insertAdjacentElement('afterend', shell);
-
-                editorEl.addEventListener('input', function () {
-                    input.value = normalizeHtml(editorEl.innerHTML);
-                    markDirtyForInput(input);
-                });
-                editorEl.addEventListener('blur', function () {
-                    input.value = normalizeHtml(editorEl.innerHTML);
-                });
-
-                const editor = {
-                    setData: function (value) {
-                        editorEl.innerHTML = value || '';
-                        input.value = normalizeHtml(editorEl.innerHTML);
-                    },
-                    getData: function () {
-                        return normalizeHtml(editorEl.innerHTML);
-                    },
-                };
-
-                _richTextEditors.set(input, editor);
-            } catch (err) {
-                console.warn('[TOC.settings] rich text init failed for', input.getAttribute('data-field'), err);
-            }
+            const shell = document.createElement('div');
+            shell.className = 'tournament-editor';
+            const toolbar = document.createElement('div');
+            const editor = document.createElement('div');
+            editor.className = 'tournament-editor-body';
+            editor.contentEditable = 'true';
+            editor.dataset.placeholder = input.placeholder;
+            shell.append(toolbar, editor);
+            const control = window.TournamentRichText.mount(input, editor, toolbar, input.dataset.richtext);
+            control.setData(input.value);
+            input.hidden = true;
+            input.after(shell);
+            _richTextEditors.set(input, control);
         }
     }
 
@@ -733,7 +637,7 @@
             if (basic && s.basic) {
                 setVal(basic, 'name', s.basic.name);
                 setVal(basic, 'status', s.basic.status);
-                setVal(basic, 'description', s.basic.description);
+                setVal(basic, 'description', s.basic.description, s.rich_text_html?.description);
                 setVal(basic, 'is_official', s.basic.is_official);
                 setVal(basic, 'is_featured', s.basic.is_featured);
             }
@@ -796,7 +700,7 @@
                 setVal(fees, 'entry_fee_deltacoin', s.fees.entry_fee_deltacoin);
                 setVal(fees, 'payment_deadline_hours', s.fees.payment_deadline_hours);
                 setVal(fees, 'refund_policy', s.fees.refund_policy);
-                setVal(fees, 'refund_policy_text', s.fees.refund_policy_text);
+                setVal(fees, 'refund_policy_text', s.fees.refund_policy_text, s.rich_text_html?.refund_policy_text);
                 setVal(fees, 'enable_fee_waiver', s.fees.enable_fee_waiver);
                 setVal(fees, 'fee_waiver_top_n_teams', s.fees.fee_waiver_top_n_teams);
             }
@@ -810,7 +714,7 @@
             // Rules
             const rules = document.getElementById('settings-rules');
             if (rules && s.rules) {
-                setVal(rules, 'rules_text', s.rules.rules_text);
+                setVal(rules, 'rules_text', s.rules.rules_text, s.rich_text_html?.rules_text);
                 setVal(rules, 'terms_and_conditions', s.rules.terms_and_conditions);
                 setVal(rules, 'require_terms_acceptance', s.rules.require_terms_acceptance);
                 if (s.rules.rules_pdf) {
@@ -858,7 +762,7 @@
                 setVal(social, 'social_website', s.social.social_website);
                 setVal(social, 'social_facebook', s.social.social_facebook);
                 setVal(social, 'social_tiktok', s.social.social_tiktok);
-                setVal(social, 'support_info', s.social.support_info);
+                setVal(social, 'support_info', s.social.support_info, s.rich_text_html?.support_info);
             }
             // Waitlist
             const wait = document.getElementById('settings-waitlist');
@@ -2141,7 +2045,7 @@
         const silent = opts.silent === true;
 
         if (!force && hasFreshSettingsCache()) {
-            await _initRichTextEditors();
+            _initRichTextEditors();
             setSettingsSyncStatus('ok');
             return;
         }
@@ -2156,15 +2060,9 @@
 
         _settingsInflight = (async function () {
             try {
-                const settingsLoaded = await loadSettings();
-                if (!settingsLoaded) {
+                _initRichTextEditors();
+                if (!await loadSettings()) {
                     throw new Error('Unable to load tournament settings data.');
-                }
-
-                await _initRichTextEditors();
-                const refreshed = await loadSettings();
-                if (!refreshed) {
-                    throw new Error('Unable to hydrate rich text settings content.');
                 }
 
                 // Render per-section controls as soon as core settings are present.

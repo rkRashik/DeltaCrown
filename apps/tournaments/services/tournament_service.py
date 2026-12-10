@@ -50,6 +50,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction, IntegrityError
 from django.utils import timezone
 from apps.tournaments.models.tournament import Tournament, TournamentVersion
+from apps.tournaments.services.rich_text import RICH_TEXT_FIELDS, clean_rich_text_source
 from apps.games.models.game import Game
 import logging
 
@@ -153,7 +154,7 @@ class TournamentService:
         # Create tournament
         tournament = Tournament(
             name=data['name'],
-            description=data.get('description', ''),
+            description=clean_rich_text_source(data.get('description', '')),
             organizer=organizer,
             game=game,
             format=data['format'],
@@ -208,10 +209,10 @@ class TournamentService:
             enable_fan_voting=data.get('enable_fan_voting', False),
             
             # Rules
-            rules_text=data.get('rules_text', ''),
+            rules_text=clean_rich_text_source(data.get('rules_text', '')),
             social_discord=data.get('social_discord', ''),
             social_website=data.get('social_website', ''),
-            support_info=data.get('support_info', ''),
+            support_info=clean_rich_text_source(data.get('support_info', '')),
             
             # SEO
             meta_description=data.get('meta_description', ''),
@@ -385,6 +386,8 @@ class TournamentService:
             if field in data:
                 old_value = getattr(tournament, field)
                 new_value = data[field]
+                if field in RICH_TEXT_FIELDS:
+                    new_value = clean_rich_text_source(new_value)
                 if old_value != new_value:
                     setattr(tournament, field, new_value)
                     changes.append(f"{field}: {old_value} → {new_value}")

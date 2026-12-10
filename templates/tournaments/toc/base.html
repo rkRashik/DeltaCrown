@@ -30,28 +30,28 @@
                     },
                     colors: {
                         theme: {
-                            DEFAULT: 'var(--color-primary)',
-                            muted: 'var(--color-primary-muted)',
-                            surface: 'var(--color-primary-surface)',
-                            border: 'var(--color-primary-border)',
-                            dark: 'var(--color-primary-dark)'
+                            DEFAULT: 'rgb(from var(--ws-gold) r g b / <alpha-value>)',
+                            muted: 'rgb(from var(--ws-amber-bg) r g b / <alpha-value>)',
+                            surface: 'rgb(from var(--ws-raised) r g b / <alpha-value>)',
+                            border: 'rgb(from var(--ws-border) r g b / <alpha-value>)',
+                            dark: 'rgb(from var(--ws-gold) r g b / <alpha-value>)'
                         },
                         dc: {
-                            bg: '#050507',
-                            surface: '#0B0B0F',
-                            panel: '#121218',
-                            border: '#22222E',
-                            borderLight: '#333344',
-                            text: '#8F8F9D',
-                            textBright: '#E2E2E8',
-                            danger: '#FF2A55',
-                            dangerBg: 'rgba(255, 42, 85, 0.1)',
-                            warning: '#FFB800',
-                            warningBg: 'rgba(255, 184, 0, 0.1)',
-                            success: '#00FF66',
-                            successBg: 'rgba(0, 255, 102, 0.1)',
-                            info: '#3B82F6',
-                            infoBg: 'rgba(59, 130, 246, 0.1)'
+                            bg: 'rgb(from var(--ws-canvas) r g b / <alpha-value>)',
+                            surface: 'rgb(from var(--ws-surface) r g b / <alpha-value>)',
+                            panel: 'rgb(from var(--ws-raised) r g b / <alpha-value>)',
+                            border: 'rgb(from var(--ws-border) r g b / <alpha-value>)',
+                            borderLight: 'rgb(from var(--ws-border) r g b / <alpha-value>)',
+                            text: 'rgb(from var(--ws-muted) r g b / <alpha-value>)',
+                            textBright: 'rgb(from var(--ws-ink) r g b / <alpha-value>)',
+                            danger: 'rgb(from var(--ws-red) r g b / <alpha-value>)',
+                            dangerBg: 'rgb(from var(--ws-red-bg) r g b / <alpha-value>)',
+                            warning: 'rgb(from var(--ws-warning) r g b / <alpha-value>)',
+                            warningBg: 'rgb(from var(--ws-amber-bg) r g b / <alpha-value>)',
+                            success: 'rgb(from var(--ws-green) r g b / <alpha-value>)',
+                            successBg: 'rgb(from var(--ws-green-bg) r g b / <alpha-value>)',
+                            info: 'rgb(from var(--ws-blue) r g b / <alpha-value>)',
+                            infoBg: 'rgb(from var(--ws-blue-bg) r g b / <alpha-value>)',
                         }
                     },
                     animation: {
@@ -113,31 +113,9 @@
         .hidden-view { @apply hidden !important; }
 
         /* Inline rich text editor (CSP-safe, no external scripts) */
-        #view-settings .toc-richtext-editor {
-            background: var(--ws-surface);
-            color: var(--ws-ink);
-            line-height: 1.6;
-        }
-        #view-settings .toc-richtext-editor:focus {
-            box-shadow: inset 0 0 0 1px rgba(var(--color-primary-r), var(--color-primary-g), var(--color-primary-b), 0.5);
-        }
-        #view-settings .toc-richtext-editor p,
-        #view-settings .toc-richtext-editor ul,
-        #view-settings .toc-richtext-editor ol,
-        #view-settings .toc-richtext-editor blockquote {
-            margin: 0 0 0.6rem;
-        }
-        #view-settings .toc-richtext-editor ul,
-        #view-settings .toc-richtext-editor ol {
-            padding-left: 1.2rem;
-        }
-        #view-settings .toc-richtext-editor blockquote {
-            border-left: 2px solid rgba(var(--color-primary-r), var(--color-primary-g), var(--color-primary-b), 0.5);
-            padding-left: 0.6rem;
-            color: #b6b6c4;
-        }
     </style>
     {% include "partials/brand_head.html" %}
+    <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
     <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-workspace.css' %}?v={{ STATIC_VERSION }}">
 </head>
 <body class="toc-workspace" data-game="{{ game_slug }}">
@@ -833,7 +811,7 @@
                         {% elif tournament_format == 'battle_royale' %}Lobby Sessions · Score Entry · Leaderboard
                         {% elif current_stage == 'knockout_stage' %}Knockout Stage Active · Bracket matches in play
                         {% elif current_stage == 'group_stage' %}Group Stage · Round-robin matches active
-                        {% else %}Group Stage · Brackets · Qualifier Pipelines{% endif %}
+                        {% else %}Draws, fixtures and advancement{% endif %}
                     </p>
                 </div>
 
@@ -844,7 +822,7 @@
                     </div>
                     <div class="min-w-0">
                         <h4 class="text-sm font-black text-white">Quick Ops</h4>
-                        <p class="mt-0.5 text-xs text-dc-text">Next step, approve players, Messenger posts and the champion, built for your phone.</p>
+                        <p class="mt-0.5 text-xs text-dc-text">Review entries, share updates and record results.</p>
                     </div>
                     <i data-lucide="arrow-right" class="w-4 h-4 text-theme ml-auto shrink-0"></i>
                 </a>
@@ -857,7 +835,7 @@
                     </div>
                     <div class="min-w-0">
                         <h4 class="text-sm font-black text-white">In-game pools</h4>
-                        <p class="mt-0.5 text-xs text-dc-text">Custom Tournament pools: draw, room IDs, in-game pairs and results.</p>
+                        <p class="mt-0.5 text-xs text-dc-text">Manage the draw, room details and results for games played outside OwnLobby.</p>
                     </div>
                     <i data-lucide="arrow-right" class="w-4 h-4 text-theme ml-auto shrink-0"></i>
                 </a>
@@ -1730,14 +1708,12 @@
                 <i data-lucide="calendar" class="ghost-icon w-[500px] h-[500px] fixed right-[-100px] top-[200px] opacity-[0.012] pointer-events-none"></i>
 
                 {# Page title + Action buttons #}
-                <div class="flex items-end justify-between mb-2 relative">
-                    <div class="relative">
-                        <div class="absolute -left-4 top-1 w-1 h-8 bg-theme rounded-full"></div>
+                <div class="toc-section-header toc-schedule-header">
+                    <div>
                         <h2 class="font-display font-black text-2xl text-white tracking-tight">Schedule Manager</h2>
-                        <p class="text-xs text-dc-text mt-1 font-mono">Timeline · List · Calendar · Auto-Schedule · Conflicts</p>
-                        <p id="schedule-sync-status" class="text-[10px] font-mono text-dc-text mt-1">Not synced yet</p>
+                        <p id="schedule-sync-status" class="text-dc-text" role="status">Not synced yet</p>
                     </div>
-                    <div class="flex items-center gap-2">
+                    <div class="toc-schedule-actions">
                         <button data-click="TOC.schedule.openUserGuide" class="px-3 py-2 bg-dc-panel border border-dc-border text-dc-textBright text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors flex items-center gap-1.5" title="Schedule Guide">
                             <i data-lucide="book-open" class="w-3.5 h-3.5"></i> Guide
                         </button>
@@ -1952,17 +1928,17 @@
                 <i data-lucide="megaphone" class="ghost-icon w-72 h-72 fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.015] pointer-events-none"></i>
 
                 {# Header row — title + compose + quick comms #}
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+                <div class="toc-section-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
                         <h2 class="font-display font-black text-2xl text-white tracking-tight">Announcements</h2>
-                        <p class="text-sm text-dc-text mt-1">Broadcast messages to participants</p>
+                        <p class="text-sm text-dc-text mt-1">Publish updates and send targeted messages.</p>
                     </div>
-                    <div class="flex items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-2">
                         <button data-click="TOC.announcements.openAutomation" data-cap-require="make_announcements" class="px-4 py-2 rounded-lg border border-dc-border text-dc-textBright text-sm hover:bg-dc-surface transition-colors flex items-center gap-2">
                             <i data-lucide="settings-2" class="w-4 h-4 text-theme"></i> Automation
                         </button>
                         <button data-click="TOC.announcements.openQuickComms" data-cap-require="make_announcements" class="px-4 py-2 rounded-lg border border-dc-border text-dc-textBright text-sm hover:bg-dc-surface transition-colors flex items-center gap-2">
-                            <i data-lucide="zap" class="w-4 h-4 text-dc-warning"></i> Quick Comms
+                            <i data-lucide="zap" class="w-4 h-4 text-dc-warning"></i> Templates
                         </button>
                         <button data-click="TOC.announcements.openCompose" data-cap-require="make_announcements" class="toc-workspace-button toc-workspace-primary">
                             <i data-lucide="plus" class="w-4 h-4"></i> Compose
@@ -1970,25 +1946,15 @@
                     </div>
                 </div>
 
-                {# Stats row #}
-                <div class="grid grid-cols-3 gap-4">
-                    <div class="glass-box rounded-xl p-4 text-center">
-                        <div id="ann-stat-total" class="text-2xl font-black text-white">0</div>
-                        <div class="text-xs text-dc-text mt-1">Total</div>
-                    </div>
-                    <div class="glass-box rounded-xl p-4 text-center">
-                        <div id="ann-stat-pinned" class="text-2xl font-black text-dc-warning">0</div>
-                        <div class="text-xs text-dc-text mt-1">Pinned</div>
-                    </div>
-                    <div class="glass-box rounded-xl p-4 text-center">
-                        <div id="ann-stat-important" class="text-2xl font-black text-dc-danger">0</div>
-                        <div class="text-xs text-dc-text mt-1">Important</div>
-                    </div>
-                </div>
+                <dl class="toc-communication-metrics" aria-label="Announcement counts">
+                    <div><dt>Published</dt><dd id="ann-stat-total">0</dd></div>
+                    <div><dt>Pinned</dt><dd id="ann-stat-pinned">0</dd></div>
+                    <div><dt>Important</dt><dd id="ann-stat-important">0</dd></div>
+                </dl>
 
                 {# Search #}
-                <div class="flex gap-3">
-                    <input id="ann-search" type="text" aria-label="Search announcements" placeholder="Search announcements..." data-input="TOC.announcements.debouncedRefresh" class="flex-1 bg-dc-surface border border-dc-border rounded-lg px-4 py-2 text-sm text-dc-textBright placeholder-dc-text focus:outline-none focus:border-theme/50">
+                <div class="flex flex-wrap gap-3">
+                    <input id="ann-search" type="text" aria-label="Search announcements" placeholder="Search announcements..." data-input="TOC.announcements.debouncedRefresh" class="min-w-0 flex-1 bg-dc-surface border border-dc-border rounded-lg px-4 py-2 text-sm text-dc-textBright placeholder-dc-text focus:outline-none focus:border-theme/50">
                     <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer">
                         <input id="ann-pinned-filter" type="checkbox" data-change="TOC.announcements.refresh" class="rounded border-dc-border bg-dc-surface text-theme"> Pinned only
                     </label>
@@ -2002,7 +1968,7 @@
                 {# Broadcast history #}
                 <div class="glass-box rounded-xl p-6">
                     <h3 class="font-display font-bold text-white text-sm mb-4 flex items-center gap-2">
-                        <i data-lucide="radio" class="w-4 h-4 text-theme"></i> Broadcast Panel
+                        <i data-lucide="radio" class="w-4 h-4 text-theme"></i> Broadcast to participants
                     </h3>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <button data-click="TOC.announcements.broadcast" data-click-args='["all"]' data-cap-require="make_announcements" class="p-3 rounded-lg border border-dc-border hover:border-theme/40 transition-colors text-left">
@@ -2025,19 +1991,19 @@
 
                     <div class="mt-5 pt-4 border-t border-dc-borderLight">
                         <h4 class="text-xs font-bold text-white uppercase tracking-widest mb-3 flex items-center gap-2">
-                            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-dc-warning"></i> Smart Cards
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-dc-warning"></i> Message templates
                         </h4>
                         <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
                             <button data-click="TOC.announcements.openSmartCard" data-click-args='["live_group_draw"]' data-cap-require="make_announcements" class="p-3 rounded-lg border border-dc-border hover:border-theme/40 transition-colors text-left">
-                                <div class="text-sm font-bold text-white">📡 Live Group Draw</div>
+                                <div class="text-sm font-bold text-white">Live group draw</div>
                                 <div class="text-xs text-dc-text mt-1">Time + link auto template</div>
                             </button>
                             <button data-click="TOC.announcements.openSmartCard" data-click-args='["stream_live"]' data-cap-require="make_announcements" class="p-3 rounded-lg border border-dc-border hover:border-theme/40 transition-colors text-left">
-                                <div class="text-sm font-bold text-white">🎥 Stream Live</div>
+                                <div class="text-sm font-bold text-white">Stream is live</div>
                                 <div class="text-xs text-dc-text mt-1">Instant watch link broadcast</div>
                             </button>
                             <button data-click="TOC.announcements.openSmartCard" data-click-args='["round_ready"]' data-cap-require="make_announcements" class="p-3 rounded-lg border border-dc-border hover:border-theme/40 transition-colors text-left">
-                                <div class="text-sm font-bold text-white">🔥 Round Ready</div>
+                                <div class="text-sm font-bold text-white">Round is ready</div>
                                 <div class="text-xs text-dc-text mt-1">Round-ready callout card</div>
                             </button>
                         </div>
@@ -2114,7 +2080,7 @@
                         </div>
                         <div class="md:col-span-2">
                             <label class="block text-xs text-dc-text mb-1">Description <span class="text-[10px] text-dc-text/50 font-normal">— plain text or HTML</span></label>
-                            <textarea data-field="description" data-richtext="true" rows="6" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50" placeholder="Describe your tournament."></textarea>
+                            <textarea data-field="description" data-richtext="Tournament description" rows="6" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50" placeholder="Describe your tournament."></textarea>
                         </div>
                         <div>
                             <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input data-field="is_official" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Official Tournament</label>
@@ -2369,7 +2335,7 @@
                             </div>
                             <div class="sm:col-span-2 md:col-span-3">
                                 <label class="block text-xs text-dc-text mb-1">Custom Refund Policy Text</label>
-                                <textarea data-field="refund_policy_text" data-richtext="true" rows="2" placeholder="Describe your custom refund policy..." class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></textarea>
+                                <textarea data-field="refund_policy_text" data-richtext="Custom refund policy" rows="2" placeholder="Describe your custom refund policy..." class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></textarea>
                             </div>
                             <div class="flex items-end pb-1">
                                 <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input data-field="enable_fee_waiver" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Enable Fee Waiver</label>
@@ -2438,7 +2404,7 @@
                         {# Rules Text — editable directly here #}
                         <div>
                             <label class="block text-xs text-dc-text mb-1.5 font-semibold">Rules &amp; Regulations</label>
-                            <textarea data-field="rules_text" rows="8"
+                            <textarea data-field="rules_text" data-richtext="Rules and regulations" rows="8"
                                 placeholder="Enter tournament rules here. Describe match procedures, win conditions, code of conduct, and any game-specific rules…"
                                 class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2.5 text-sm text-dc-textBright focus:outline-none focus:border-theme/50 resize-y font-mono leading-relaxed"></textarea>
                             <p class="text-[10px] text-dc-text/60 mt-1">Displayed on the tournament page and sent to registered participants.</p>
@@ -2584,7 +2550,7 @@
                         </div>
                         <div class="md:col-span-2">
                             <label class="block text-xs text-dc-text mb-1">Support & Dispute Info</label>
-                            <textarea data-field="support_info" data-richtext="true" rows="3" placeholder="Custom support instructions for participants (e.g. how to report issues, dispute process, contact hours)..."
+                            <textarea data-field="support_info" data-richtext="Participant support instructions" rows="3" placeholder="Custom support instructions for participants (e.g. how to report issues, dispute process, contact hours)..."
                                 class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50 resize-y"></textarea>
                         </div>
                     </div>
@@ -3844,21 +3810,12 @@
             {# ██  PRIZES & AWARDS TAB                                        ██ #}
             {# ════════════════════════════════════════════════════════════════ #}
             <div id="view-prizes" data-tab-content="prizes" class="hidden-view p-6 lg:p-8 max-w-[1700px] mx-auto space-y-6">
-                <div class="flex items-center gap-3 text-dc-text">
-                    <i data-lucide="trophy" class="w-5 h-5 opacity-20"></i>
-                    <span class="text-xs uppercase tracking-widest opacity-40 font-display">Engagement</span>
-                </div>
-
-                <div class="toc-tool-banner">
-                    <div class="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
+                <div class="toc-section-header">
+                    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
                         <div>
-                            <div class="inline-flex items-center gap-2 rounded-full px-3 py-1 border border-theme/25 bg-theme/10 text-[10px] font-bold tracking-[0.2em] uppercase text-theme">
-                                <i data-lucide="trophy" class="w-3.5 h-3.5"></i>
-                                Prizes & Awards
-                            </div>
-                            <h2 class="mt-3 text-2xl lg:text-3xl font-display font-black text-white tracking-tight">Prize Engine</h2>
-                            <p class="text-xs text-dc-text mt-1">Configure prize pools, placement tiers, certificate settings, and special award definitions. Run result operations from Results &amp; Achievements.</p>
-                            <p id="prizes-sync-status" class="text-[10px] font-mono text-dc-text mt-2">Not synced yet</p>
+                            <h2 class="text-white">Prizes and awards</h2>
+                            <p class="text-dc-text">Set the prize pool, placement shares and special awards.</p>
+                            <span id="prizes-sync-status" class="text-xs text-dc-text" role="status">Not synced yet</span>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <button id="prizes-refresh-btn" class="px-3 py-2 rounded-lg border border-dc-borderLight bg-dc-surface/50 text-dc-textBright text-xs font-bold hover:border-theme/40 hover:text-white transition-all flex items-center gap-1.5">
@@ -3875,11 +3832,6 @@
                 </div>
 
                 <div id="prizes-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
-                <div class="flex items-center gap-3 text-[10px] font-bold uppercase tracking-widest text-dc-text">
-                    <span class="h-px w-10 bg-theme/40"></span>
-                    Setup
-                </div>
-
                 <div class="grid grid-cols-1 xl:grid-cols-12 gap-6">
                     <div class="xl:col-span-7 space-y-6 min-w-0">
 
@@ -3890,7 +3842,7 @@
                                     <i data-lucide="cpu" class="w-4 h-4 text-theme"></i>
                                 </div>
                                 <div class="flex-1">
-                                    <h3 class="text-sm font-bold text-white">Smart Engine</h3>
+                                    <h3 class="text-sm font-bold text-white">Award templates</h3>
                                     <p class="text-[10px] text-dc-text">Load game-specific special awards as a starting point.</p>
                                 </div>
                             </div>
@@ -3904,7 +3856,7 @@
                                     <option value="generic">Generic — MVP / Fan Favorite</option>
                                 </select>
                                 <button id="prizes-apply-template-btn" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-black uppercase tracking-wider hover:opacity-90 transition-opacity flex items-center gap-1.5">
-                                    <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Apply
+                                    <i data-lucide="wand-2" class="w-3.5 h-3.5"></i> Apply template
                                 </button>
                             </div>
                         </div>
@@ -3912,7 +3864,7 @@
                         <div class="glass-box rounded-xl p-5 space-y-4">
                             <h3 class="text-[10px] font-bold text-theme uppercase tracking-widest flex items-center gap-2">
                                 <i data-lucide="banknote" class="w-4 h-4"></i>
-                                Global Pool
+                                Prize pool
                             </h3>
                             <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                                 <label class="space-y-1">
@@ -4910,6 +4862,7 @@
     <script defer src="{% static 'tournaments/toc/js/toc-schedule.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-matches.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-disputes.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/js/rich-text-editor.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-settings.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-announcements.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-stats.js' %}"></script>

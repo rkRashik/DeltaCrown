@@ -51,3 +51,12 @@
 }
 .ol-discovery-intro p { color: #c3c0bc; margin: .8rem 0 1.2rem; }
 .ol-discovery-intro .ol-btn { min-height: 44px; }
+.tdm-content-section {
+    margin: 16px 16px 0;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--ol-surface, #17181a);
+    color: var(--ol-text, #f6f1e7);
+}
+.tdm-content-section h2 { margin-bottom: .5rem; font-size: 1rem; font-weight: 700; }
+.tdm-content-section .tournament-prose { font-size: .875rem; }
