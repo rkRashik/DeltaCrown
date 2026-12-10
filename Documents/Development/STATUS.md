@@ -4,7 +4,7 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 
 ## Tournament workspace (2026-12-10)
 
-* The 2026-12-11 release candidate refined the organizer theme, announcement feed, schedule controls, rewards preview and wizard. The wizard and TOC settings share a rich-text editor. Event detail, spectator preview, registration and hub resources share server-rendered formatting. Check-in can be configured when creating a draft.
+* The 2026-12-11 release candidate refined the organizer theme, announcement feed, schedule controls, rewards preview and wizard. The wizard, TOC settings and Rules & Info sections share a rich-text editor. Event detail, spectator preview, registration and hub resources share server-rendered formatting. Check-in can be configured when creating a draft.
 * Isolated candidate evidence includes 170 passing focused tests and an Edge rehearsal from wizard formatting through two TOC saves, spectator preview and public desktop and phone rendering. A generated Solo 1v1 bracket was also checked in both themes with a keyboard-focusable scroll area. The pilot can enter owner UAT. Actual in-game play and launch approval remain at the owner gate.
 * OL-14 is on `feature/tournament-experience`, based on verified master `264b76d9` after PRs #86–#91 merged. The isolated review covers the organizer workspace, registration channels, creation, discovery and public event pages. See [handoff](HANDOFF.md) for the rehearsal.
 * On 2026-12-11, the readiness pass covers the organizer's operational tabs, payment setup and authorized review, and both registration flows. Draft PR #92 records the current CI and baseline comparison.

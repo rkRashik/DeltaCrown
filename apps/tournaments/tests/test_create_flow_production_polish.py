@@ -414,6 +414,23 @@ class CreateAPIFeeIntegrationTest(TestCase):
         self.assertContains(public, revised_rules, html=True)
         self.assertNotContains(public, "old-style")
 
+        rules_dashboard = f"/api/toc/{tournament.slug}/rules/"
+        section_url = f"{rules_dashboard}sections/general/"
+        markdown = "**Match conduct**\n\n1. Join\n2. Play"
+        added = self.client.post(section_url, {"content": markdown}, content_type="application/json")
+        self.assertEqual(added.status_code, 200, added.content)
+        general = self.client.get(rules_dashboard).json()["sections"][0]
+        self.assertEqual(general["content"], markdown)
+        self.assertIn("<strong>Match conduct</strong>", general["content_html"])
+        self.assertIn("<ol>", general["content_html"])
+        updated = self.client.post(section_url, {
+            "content": '<p class="old-style"><em>Play fair</em></p>',
+        }, content_type="application/json")
+        self.assertEqual(updated.status_code, 200, updated.content)
+        general = self.client.get(rules_dashboard).json()["sections"][0]
+        self.assertEqual(general["content"], "<p><em>Play fair</em></p>")
+        self.assertEqual(general["content_html"], general["content"])
+
     def test_creation_rejects_unsupported_platform(self):
         response = self._post(self.staff, platform="other")
         self.assertEqual(response.status_code, 400, response.content)
