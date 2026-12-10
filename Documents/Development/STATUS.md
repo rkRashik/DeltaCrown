@@ -5,6 +5,7 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 ## Tournament workspace (2026-12-10)
 
 * OL-14 is on `feature/tournament-experience`, based on verified master `264b76d9` after PRs #86–#91 merged. The isolated review covers the organizer workspace, registration channels, creation, discovery and public event pages. See [handoff](HANDOFF.md) for the rehearsal.
+* On 2026-12-11, the readiness pass covers the organizer's operational tabs, payment setup and authorized review, and both registration flows. Draft PR #92 records the current CI and baseline comparison.
 * Browser checks used synthetic fixtures and loopback PostgreSQL. The populated overview made one initial TOC API request compared with three on master. No schema migration is part of OL-14.
 
 ## Production (historical snapshot, 2026-11-10)

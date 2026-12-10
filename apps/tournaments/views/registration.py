@@ -820,15 +820,15 @@ class PaymentRetryView(LoginRequiredMixin, View):
     template_name = 'tournaments/public/registration/payment_complete.html'
 
     @staticmethod
-    def _resolve_fallback_method(tournament):
-        fallback_method = 'bkash'
-        accepted_methods = getattr(tournament, 'payment_methods', None) or []
-        if isinstance(accepted_methods, list) and accepted_methods:
-            first = str(accepted_methods[0]).strip().lower()
-            if first in {'bkash', 'nagad', 'rocket', 'bank', 'deltacoin'}:
-                fallback_method = first
-        return fallback_method
-    
+    def _checkout_methods(tournament):
+        from apps.tournaments.models.payment_config import TournamentPaymentMethod
+
+        return TournamentPaymentMethod.for_checkout(tournament)
+
+    @staticmethod
+    def _payment_code(method):
+        return Payment.BANK if method.method == Tournament.BANK_TRANSFER else method.method
+
     def get(self, request, registration_id):
         """Render payment retry options."""
         registration = get_object_or_404(
@@ -841,14 +841,8 @@ class PaymentRetryView(LoginRequiredMixin, View):
         tournament = registration.tournament
 
         payment = getattr(registration, 'payment', None)
-        if not payment and tournament.has_entry_fee:
-            payment = Payment.objects.create(
-                registration=registration,
-                payment_method=self._resolve_fallback_method(tournament),
-                amount=tournament.entry_fee_amount,
-                status=Payment.PENDING,
-            )
-        
+        checkout_methods = self._checkout_methods(tournament)
+
         # Get DeltaCoin balance
         from decimal import Decimal
         from apps.economy.models import DeltaCrownWallet
@@ -905,91 +899,20 @@ class PaymentRetryView(LoginRequiredMixin, View):
             payment_page_subtitle = 'You were called up from the waitlist. Submit payment within the deadline to lock your spot.'
 
         manual_option_details = []
-        manual_methods = []
-        try:
-            from apps.tournaments.models import TournamentPaymentMethod
-
-            configured_methods = TournamentPaymentMethod.objects.filter(tournament=tournament)
-            # Field names vary across historical migrations; prefer modern names.
-            if hasattr(TournamentPaymentMethod, 'is_enabled'):
-                configured_methods = configured_methods.filter(is_enabled=True)
-            elif hasattr(TournamentPaymentMethod, 'is_active'):
-                configured_methods = configured_methods.filter(is_active=True)
-            configured_methods = configured_methods.order_by('display_order')
-
-            for method in configured_methods:
-                method_type = (
-                    getattr(method, 'method', None)
-                    or getattr(method, 'method_type', None)
-                    or ''
-                ).strip().lower()
-                normalized_type = 'bank' if method_type == 'bank_transfer' else method_type
-                if normalized_type not in {'bkash', 'nagad', 'rocket', 'bank'}:
-                    continue
-
-                account = ''
-                instructions = ''
-                if normalized_type == 'bkash':
-                    account = (getattr(method, 'bkash_account_number', '') or '').strip()
-                    instructions = (getattr(method, 'bkash_instructions', '') or '').strip() or 'Send Money to this number, then upload receipt proof.'
-                elif normalized_type == 'nagad':
-                    account = (getattr(method, 'nagad_account_number', '') or '').strip()
-                    instructions = (getattr(method, 'nagad_instructions', '') or '').strip() or 'Send Money to this number, then upload receipt proof.'
-                elif normalized_type == 'rocket':
-                    account = (getattr(method, 'rocket_account_number', '') or '').strip()
-                    instructions = (getattr(method, 'rocket_instructions', '') or '').strip() or 'Send Money to this number, then upload receipt proof.'
-                elif normalized_type == 'bank':
-                    bank_name = (getattr(method, 'bank_name', '') or '').strip()
-                    bank_account = (getattr(method, 'bank_account_number', '') or '').strip()
-                    bank_branch = (getattr(method, 'bank_branch', '') or '').strip()
-                    account = ' - '.join([part for part in (bank_name, bank_account, bank_branch) if part])
-                    instructions = (getattr(method, 'bank_instructions', '') or '').strip() or 'Complete bank transfer, then upload transaction receipt.'
-
-                manual_option_details.append({
-                    'value': normalized_type,
-                    'label': (
-                        method.get_method_display()
-                        if hasattr(method, 'get_method_display')
-                        else method.get_method_type_display()
-                        if hasattr(method, 'get_method_type_display')
-                        else normalized_type.title()
-                    ),
-                    'account': account,
-                    'instructions': instructions,
-                })
-        except Exception:
-            manual_option_details = []
-
-        if not manual_option_details:
-            # Fallback so users still see where to pay if method config is incomplete.
-            manual_option_details = [
-                {
-                    'value': 'bkash',
-                    'label': 'bKash',
-                    'account': 'Contact organizer',
-                    'instructions': 'Request organizer payment number and upload your payment proof here.',
-                },
-                {
-                    'value': 'nagad',
-                    'label': 'Nagad',
-                    'account': 'Contact organizer',
-                    'instructions': 'Request organizer payment number and upload your payment proof here.',
-                },
-                {
-                    'value': 'rocket',
-                    'label': 'Rocket',
-                    'account': 'Contact organizer',
-                    'instructions': 'Request organizer payment number and upload your payment proof here.',
-                },
-            ]
-
-        seen_manual = set()
-        for option in manual_option_details:
-            value = (option.get('value') or '').strip().lower()
-            if not value or value in seen_manual:
+        for method in checkout_methods:
+            value = self._payment_code(method)
+            if value == Payment.DELTACOIN:
                 continue
-            seen_manual.add(value)
-            manual_methods.append(value)
+            account = method.get_account_number()
+            if value == Payment.BANK:
+                account = ' - '.join(part for part in (method.bank_name, account, method.bank_branch) if part)
+            manual_option_details.append({
+                'value': value,
+                'label': method.get_method_display(),
+                'account': account,
+                'instructions': method.get_instructions() or 'Ask the organizer for receiving details before paying.',
+            })
+        manual_methods = [option['value'] for option in manual_option_details]
 
         selected_manual_method = ''
         if payment and payment.payment_method:
@@ -997,7 +920,7 @@ class PaymentRetryView(LoginRequiredMixin, View):
             if selected_manual_method == 'bank_transfer':
                 selected_manual_method = 'bank'
         if selected_manual_method not in manual_methods:
-            selected_manual_method = manual_methods[0] if manual_methods else 'bkash'
+            selected_manual_method = manual_methods[0] if manual_methods else ''
 
         context = {
             'tournament': tournament,
@@ -1005,6 +928,7 @@ class PaymentRetryView(LoginRequiredMixin, View):
             'payment': payment,
             'entry_fee': tournament.entry_fee_amount,
             'deltacoin_balance': deltacoin_balance,
+            'can_pay_with_coins': any(method.method == Payment.DELTACOIN for method in checkout_methods),
             'deltacoin_can_afford': deltacoin_can_afford,
             'deltacoin_shortfall': max(Decimal('0.00'), tournament.entry_fee_amount - deltacoin_balance),
             'alert_context': alert_context,
@@ -1051,8 +975,13 @@ class PaymentRetryView(LoginRequiredMixin, View):
                 return redirect('tournaments:payment_complete', registration_id=registration_id)
 
             selected_manual_method = (request.POST.get('manual_method') or '').strip().lower()
-            if selected_manual_method not in {'bkash', 'nagad', 'rocket', 'bank'}:
-                selected_manual_method = self._resolve_fallback_method(tournament)
+            available = {
+                self._payment_code(method) for method in self._checkout_methods(tournament)
+                if method.method != Payment.DELTACOIN
+            }
+            if selected_manual_method not in available:
+                messages.error(request, 'Choose a payment method enabled for this tournament.')
+                return redirect('tournaments:payment_complete', registration_id=registration_id)
 
             reference_number = (request.POST.get('reference_number') or '').strip()
             sender_account_number = (request.POST.get('sender_account_number') or '').strip()
@@ -1110,7 +1039,9 @@ class PaymentRetryView(LoginRequiredMixin, View):
                 )
                 payment.refresh_from_db()
                 payment.payer_account_number = sender_account_number
-                payment.amount_bdt = int(round(float(tournament.entry_fee_amount)))
+                payment.amount_bdt = (
+                    int(round(tournament.entry_fee_amount)) if tournament.entry_fee_currency == 'BDT' else None
+                )
                 if notes:
                     payment.note = notes[:255]
                 payment.save(update_fields=['payer_account_number', 'amount_bdt', 'note', 'updated_at'])

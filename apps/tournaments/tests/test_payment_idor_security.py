@@ -7,7 +7,7 @@ gates the ``verify``, ``reject``, and ``refund`` actions.
 Pure mock-based — no database or API server required.
 """
 
-from unittest.mock import patch, MagicMock, PropertyMock
+from unittest.mock import patch, MagicMock
 
 import pytest
 
@@ -63,7 +63,9 @@ class TestIsStaffOrTournamentOrganizer:
 
         assert perm.has_object_permission(request, None, pv) is True
 
-    def test_unrelated_staff_denied(self):
+    @patch(f"{_PAYMENTS_MODULE}.TournamentStaffAssignment")
+    def test_unrelated_staff_denied(self, assignments):
+        assignments.objects.filter.return_value.filter.return_value.exists.return_value = False
         from apps.tournaments.api.payments import IsStaffOrTournamentOrganizer
 
         perm = IsStaffOrTournamentOrganizer()
@@ -75,6 +77,19 @@ class TestIsStaffOrTournamentOrganizer:
 
         assert perm.has_object_permission(request, None, pv) is False
 
+    @patch(f"{_PAYMENTS_MODULE}.TournamentStaffAssignment")
+    def test_authorized_tournament_staff_can_moderate(self, assignments):
+        from apps.tournaments.api.payments import IsStaffOrTournamentOrganizer
+
+        assignments.objects.filter.return_value.filter.return_value.exists.return_value = True
+        payment = MagicMock()
+        payment.registration.tournament.organizer_id = 99
+        payment.registration.tournament.co_organizers.filter.return_value.exists.return_value = False
+        request = _staff_request(user_id=42)
+        request.user.is_staff = False
+
+        assert IsStaffOrTournamentOrganizer().has_object_permission(request, None, payment) is True
+
     def test_anonymous_user_denied_at_class_level(self):
         from apps.tournaments.api.payments import IsStaffOrTournamentOrganizer
 
@@ -82,6 +97,7 @@ class TestIsStaffOrTournamentOrganizer:
         request = MagicMock()
         request.user.is_staff = False
         request.user.is_superuser = False
+        request.user.is_authenticated = False
 
         # has_permission should deny non-staff
         assert perm.has_permission(request, None) is False

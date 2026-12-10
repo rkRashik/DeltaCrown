@@ -217,6 +217,7 @@ urlpatterns = [
     path('<slug:slug>/settings/br-scoring/', settings.BRScoringView.as_view(), name='settings-br-scoring'),
 
     # ── Payment Methods (S10G) ──
+    path('<slug:slug>/settings/payment-verification-note/', settings.PaymentVerificationNoteView.as_view(), name='settings-payment-verification-note'),
     path('<slug:slug>/settings/payment-methods/', settings.PaymentMethodListView.as_view(), name='settings-payment-methods'),
     path('<slug:slug>/settings/payment-methods/<int:pk>/', settings.PaymentMethodDetailView.as_view(), name='settings-payment-method-detail'),
 

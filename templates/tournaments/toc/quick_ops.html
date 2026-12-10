@@ -1,5 +1,5 @@
 {% load static %}<!doctype html>
-<html lang="en" class="qj-root">
+<html lang="en" class="qj-root toc-task-root">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,10 +9,12 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   {% include "partials/brand_head.html" %}
+  <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-workspace.css' %}?v={{ STATIC_VERSION }}">
+  <script src="{% static 'tournaments/toc/js/toc-workspace-theme.js' %}?v={{ STATIC_VERSION }}"></script>
   <link rel="stylesheet" href="{% static 'tournaments/quick_join/quick-join.css' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}">
   <script src="{% static 'tournaments/quick_join/quick-join.js' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}" defer></script>
 </head>
-<body class="qj-body">
+<body class="qj-body toc-task-app">
 <main class="qj-ops qj-ops--wide">
   {% include "tournaments/toc/_task_navigation.html" with workspace_section="quick" %}
   <h1 class="qj-ops__title">Quick Operations</h1>

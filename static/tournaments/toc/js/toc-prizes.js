@@ -146,7 +146,7 @@
     if (empty) empty.classList.toggle('hidden', (state.special_awards || []).length > 0);
     (state.special_awards || []).forEach((a, idx) => {
       const card = document.createElement('div');
-      card.className = 'rounded-xl border border-dc-border bg-[linear-gradient(145deg,rgba(18,18,26,0.86),rgba(6,6,10,0.95))] p-4 space-y-3';
+      card.className = 'toc-tool-inset p-4 space-y-3';
       card.innerHTML = `
         <div class="flex items-start gap-2">
           <input data-prize-award-title="${idx}" type="text" maxlength="120" value="${escapeAttr(a.title || '')}"
@@ -516,6 +516,8 @@
 
   async function load() {
     const status = $('#prizes-sync-status');
+    const addAward = $('#prizes-add-award-btn');
+    if (addAward) addAward.disabled = true;
     if (status) status.textContent = 'Loading…';
     try {
       const data = await TOC.fetch(`${API}/prizes/`);
@@ -525,6 +527,7 @@
       renderEditor();
       renderPreview(data.public_preview);
       renderOperations(data.operations);
+      if (addAward) addAward.disabled = false;
       if (status) status.textContent = `Loaded · ${state.placements.length} tiers`;
     } catch (e) {
       const banner = $('#prizes-error-banner');

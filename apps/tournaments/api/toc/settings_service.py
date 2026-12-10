@@ -1905,6 +1905,7 @@ class TOCSettingsService:
         return result
 
     @staticmethod
+    @transaction.atomic
     def add_payment_method(tournament: Tournament, data: dict) -> dict:
         """Create a new payment method for the tournament."""
         method = data.get("method", "deltacoin")
@@ -1937,7 +1938,9 @@ class TOCSettingsService:
             if "deltacoin_instructions" in data:
                 kwargs["deltacoin_instructions"] = data["deltacoin_instructions"]
 
-        pm = TournamentPaymentMethod.objects.create(**kwargs)
+        pm = TournamentPaymentMethod(**kwargs)
+        pm.full_clean(validate_unique=False)
+        pm.save()
         return {"id": pm.id, "method": pm.method}
 
     @staticmethod
@@ -1980,15 +1983,17 @@ class TOCSettingsService:
                 changed.append(key)
 
         if changed:
+            pm.full_clean(validate_unique=False)
             pm.save(update_fields=changed + ["updated_at"])
 
         return {"id": pm.id, "method": pm.method, "updated_fields": changed}
 
     @staticmethod
-    def delete_payment_method(payment_method_id: int) -> dict:
-        """Delete a payment method."""
-        TournamentPaymentMethod.objects.filter(pk=payment_method_id).delete()
-        return {"deleted": True}
+    def delete_payment_method(tournament: Tournament, payment_method_id: int) -> dict:
+        deleted, _ = TournamentPaymentMethod.objects.filter(
+            tournament=tournament, pk=payment_method_id
+        ).delete()
+        return {"deleted": bool(deleted)}
 
     # ------------------------------------------------------------------
     # File Upload (banner_image, thumbnail_image, rules_pdf, terms_pdf)

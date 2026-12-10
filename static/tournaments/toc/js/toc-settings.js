@@ -12,7 +12,7 @@
     const NS = (window.TOC = window.TOC || {});
     const API = (ep, opts) => NS.api(ep, opts);
     const CFG = () => window.TOC_CONFIG || {};
-    const esc = (s) => { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; };
+    const esc = (s) => { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;'); };
     const showOverlay = (...a) => NS.rbac?.showOverlay?.(...a) || console.warn('showOverlay unavailable');
     const closeOverlay = () => NS.rbac?.closeOverlay?.();
     const toast = (m, t) => NS.toast?.(m, t);
@@ -1618,7 +1618,7 @@
         if (!container) return;
         var s = seed || {};
         var hint = {
-            bkash: 'Use the same number participants send payment from to reduce review friction.',
+            bkash: 'Enter the organizer’s receiving account.',
             nagad: 'Keep account name identical to your KYC/legal display name.',
             rocket: 'Agent wallets are recommended for high-volume tournaments.',
             bank_transfer: 'Include SWIFT and routing details for international/local transfers.',

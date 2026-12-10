@@ -433,6 +433,58 @@ class CreateAPIFeeIntegrationTest(TestCase):
         self.assertEqual(detail_response.json()["description"], "A knockout cup.")
         self.assertEqual(self.client.get(self.url).status_code, 200)
 
+    def test_organizer_can_configure_checkout_and_keep_review_notes_private(self):
+        payload = self._post(self.staff, name=_fresh_name()).json()["tournament"]
+        slug = payload["slug"]
+        self.client.force_login(self.staff)
+        methods_url = reverse("toc_api:settings-payment-methods", kwargs={"slug": slug})
+        note_url = reverse("toc_api:settings-payment-verification-note", kwargs={"slug": slug})
+        response = self.client.post(methods_url, {"method": "nagad"}, content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+        response = self.client.post(methods_url, {
+            "method": "nagad", "nagad_account_number": "00000000000",
+            "nagad_instructions": "Use the registration number with payment.",
+        }, content_type="application/json")
+        self.assertEqual(response.status_code, 201, response.content)
+        methods = self.client.get(methods_url).json()
+        self.assertEqual(methods[0]["account_number"], "00000000000")
+        self.assertEqual(methods[0]["instructions"], "Use the registration number with payment.")
+
+        note = "Review the registration reference before approval."
+        self.assertEqual(self.client.put(note_url, {"note": note}, content_type="application/json").json(), {"note": note})
+        self.assertEqual(self.client.get(note_url).json(), {"note": note})
+        tournament = Tournament.objects.get(slug=slug)
+        Tournament.objects.filter(pk=tournament.pk).update(status=Tournament.PUBLISHED)
+        self.client.force_login(self.regular)
+        self.assertEqual(self.client.get(note_url).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("tournaments:detail", kwargs={"slug": slug})), note)
+
+    def test_paid_checkout_uses_enabled_methods_with_legacy_fallback(self):
+        from apps.tournaments.models import Registration, TournamentPaymentMethod
+        from apps.tournaments.views.smart_registration import SmartRegistrationView
+
+        response = self._post(self.staff, name=_fresh_name(), has_entry_fee=True, entry_fee_amount="120",
+                              entry_fee_currency="BDT", payment_methods=["bkash"])
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        registration = Registration.objects.create(tournament=tournament, user=self.regular, status=Registration.PENDING)
+        self.client.force_login(self.regular)
+        checkout = reverse("tournaments:payment_complete", kwargs={"registration_id": registration.pk})
+        legacy_page = self.client.get(checkout)
+        self.assertContains(legacy_page, 'data-value="bkash"')
+        self.assertNotContains(legacy_page, 'value="deltacoin"')
+
+        TournamentPaymentMethod.objects.create(
+            tournament=tournament, method="nagad", nagad_account_number="00000000000",
+            nagad_instructions="Include the entry reference.",
+        )
+        configured_page = self.client.get(checkout)
+        self.assertContains(configured_page, "Include the entry reference.")
+        self.assertNotContains(configured_page, 'data-value="bkash"')
+        self.assertEqual(
+            [row["method"] for row in SmartRegistrationView._get_payment_methods_context(tournament)], ["nagad"]
+        )
+
     def test_staff_creates_successfully_with_optional_media(self):
         resp = self._post_multipart(self.staff, name=_fresh_name())
         self.assertEqual(resp.status_code, 201, resp.content)

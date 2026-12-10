@@ -211,7 +211,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 **Tournament experience and organizer workspace — P1 / VERIFYING**
 
 - Scope covers discovery, creation, public event presentation, registration channels and the organizer workspace. The branch uses the existing enrollment and competition services.
-- Acceptance follows the local [tournament rehearsal](../../ops/uat/UAT_GUIDE.md). Review desktop organization, mobile entry, and the complete competition workflow with representative game formats. Track evidence in the pull request.
+- Acceptance follows the local [tournament rehearsal](../../ops/uat/UAT_GUIDE.md). Review the updated TOC screenshots, both entry flows, checkout, representative game formats, and the final-commit CI checks. Track evidence in the pull request.
 - Production changes require separate owner approval.
 
 ## OL-DOC-01

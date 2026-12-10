@@ -736,9 +736,7 @@
       var scoreA = showSeries ? sp1 : (m.participant1_score != null ? m.participant1_score : '-');
       var scoreB = showSeries ? sp2 : (m.participant2_score != null ? m.participant2_score : '-');
       var boLabel = bestOf > 1 ? '<span class="text-[8px] font-mono text-dc-text/40">BO' + bestOf + '</span> ' : '';
-      var roomCtaClass = isLive
-        ? 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-emerald-300/45 bg-gradient-to-r from-emerald-500/30 via-emerald-400/20 to-teal-300/25 text-emerald-100 text-[10px] font-black uppercase tracking-widest shadow-[0_0_18px_rgba(16,185,129,0.26)] animate-pulse hover:brightness-110 transition-all'
-        : 'inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-theme/35 bg-gradient-to-r from-theme/25 via-theme/12 to-cyan-300/20 text-cyan-100 text-[10px] font-black uppercase tracking-widest shadow-[0_0_14px_rgba(34,211,238,0.18)] hover:brightness-110 transition-all';
+      var roomCtaClass = 'toc-match-room toc-workspace-button';
       var liveCta = canOpenRoom
         ? '<a href="/tournaments/' + slug + '/matches/' + m.id + '/room/?admin=1" data-click="event.stopPropagation" class="' + roomCtaClass + '">' + (isLive ? 'LIVE - Enter Lobby' : 'Enter Lobby') + '</a>'
         : '';

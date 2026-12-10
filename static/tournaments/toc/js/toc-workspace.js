@@ -115,3 +115,26 @@
         manual.querySelector('summary').focus();
     });
 })();
+
+document.querySelector('[data-toc-payment-note]')?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const field = form.elements.note;
+    const button = form.querySelector('button[type="submit"]');
+    const status = form.querySelector('[role="status"]');
+    const apiBase = window.TOC_CONFIG.apiBase;
+    button.disabled = true;
+    status.textContent = 'Saving…';
+    try {
+        const saved = await window.TOC.fetch(`${apiBase}/settings/payment-verification-note/`, {
+            method: 'PUT',
+            body: { note: field.value },
+        });
+        status.textContent = 'Note saved.';
+        if (field.value.trim() === saved.note) field.value = saved.note;
+    } catch (error) {
+        status.textContent = error.message || 'Could not save the note.';
+    } finally {
+        button.disabled = false;
+    }
+});

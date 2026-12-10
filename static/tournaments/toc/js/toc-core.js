@@ -799,11 +799,11 @@
         navigate(hash || 'overview');
     }
 
-    // Run on DOM ready
-    if (document.readyState === 'loading') {
-        document.addEventListener('DOMContentLoaded', init);
-    } else {
+    // Defer routing until all the deferred tab scripts have registered their listeners.
+    if (document.readyState === 'complete') {
         init();
+    } else {
+        document.addEventListener('DOMContentLoaded', init, { once: true });
     }
 
 

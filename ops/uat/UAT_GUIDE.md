@@ -12,6 +12,18 @@ been registered for you. Automated browser runs were done by the developer; **yo
 4. Logins and the access key: `CREDENTIALS.md` in this folder. Players 1-4 already have accounts, 5-8 are new.
 5. Repeat the whole rehearsal any time with `UAT-Reset.bat` (empties everything, starts clean).
 
+### Review the organizer workspace on Windows
+
+From the checkout for this PR, start Docker Desktop and run the commands below in PowerShell. Create the virtual environment and install the project requirements if the checkout does not already have them.
+
+```powershell
+py -3.12 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+powershell -NoProfile -ExecutionPolicy Bypass -File .\ops\uat\uat.ps1 start -NoBrowser
+```
+
+Open [the local UAT console](http://localhost:8765/__uat__/). Use any username and the access key in `Documents\CommunityLaunch\uat\access_key.txt` as the password. Choose **Sign in as** next to Organizer, then open `http://localhost:8765/toc/uat-solo-cup/`. Use the sidebar to review Participants, Competition, Rewards, Communication and Settings. Open **Quick Operations** from Overview. The settings editor is under **Settings and reporting → Settings → Payment Methods**. The private note is under **Registration → Payments**. MVP and other awards are under **Rewards → Prize setup → Special awards**.
+
 ## A. Solo cup (8 players) - "UAT Solo Cup"
 1. In the **player 5** window you are signed out. Enter `uat-player5@example.test`, Send code, type the code from the
    inbox. Expected: you land on "Your eFootball ID". Enter ID `UATP-000-000-005`, name `UAT Player 5`, tick the rules,

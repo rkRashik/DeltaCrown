@@ -1033,20 +1033,18 @@ class RegistrationService:
                 f"Payment amount {amount} does not match entry fee {expected_amount}"
             )
         
-        # Validate payment method is accepted (case-insensitive).
-        # Prefer TournamentPaymentMethod records; fall back to legacy JSONB list.
-        from apps.tournaments.models.payment_config import TournamentPaymentMethod as _TPM
-        _tpm_qs = _TPM.objects.filter(tournament=registration.tournament, is_enabled=True)
-        if _tpm_qs.exists():
-            accepted_methods = list(_tpm_qs.values_list('method', flat=True))
-        else:
-            accepted_methods = registration.tournament.payment_methods or []
-        if not accepted_methods or payment_method.lower() not in [m.lower() for m in accepted_methods]:
-            raise ValidationError(
-                f"Payment method '{payment_method}' is not accepted for this tournament. "
-                f"Accepted methods: {', '.join(accepted_methods)}"
-            )
-        
+        # The same configured options are used by checkout and payment validation.
+        from apps.tournaments.models.payment_config import TournamentPaymentMethod
+        accepted_methods = {
+            Payment.BANK if option.method == TournamentPaymentMethod.BANK_TRANSFER else option.method
+            for option in TournamentPaymentMethod.for_checkout(registration.tournament)
+        }
+        payment_method = payment_method.lower()
+        if payment_method == TournamentPaymentMethod.BANK_TRANSFER:
+            payment_method = Payment.BANK
+        if payment_method not in accepted_methods:
+            raise ValidationError("This payment method is not accepted for the tournament.")
+
         if existing_payment:
             payment = existing_payment
             payment.payment_method = payment_method
@@ -1180,7 +1178,11 @@ class RegistrationService:
             raise ValidationError("This tournament does not require an entry fee")
         
         # Validate DeltaCoin is accepted payment method
-        if 'deltacoin' not in registration.tournament.payment_methods:
+        from apps.tournaments.models.payment_config import TournamentPaymentMethod
+        if not any(
+            option.method == TournamentPaymentMethod.DELTACOIN
+            for option in TournamentPaymentMethod.for_checkout(registration.tournament)
+        ):
             raise ValidationError(
                 brand_copy('[[coins]] payments are not accepted for this tournament')
             )

@@ -26,6 +26,8 @@ Decision state is independent of implementation status. Accepted constraints are
 
 **ADR-021 / 2026-12-10 / Selected technical design for OL-14.** The organizer workspace defaults to a warm light theme and honors saved dark and system preferences. Public event pages retain the esports presentation. The workspace links to the existing tournament operations and derives its summary from tournament, registration and match records. Tournament lifecycle rules continue to run in the existing services.
 
+**ADR-022 / 2026-12-11 / OL-14 payment setup.** Checkout and submission validation share the enabled configured methods. Older tournaments with no detailed method records use their saved method array. Staff verification notes stay separate from participant payment instructions and are available to authorized reviewers.
+
 **OL-10 mobile discovery / 2026-12-09.** Use native modal dialogs for the shared mobile picker and preserve each page’s existing catalog and query contract. Tournament discovery and Teams Hub retain server navigation. Arena and Scouting Grounds retain their existing live filtering. An open sheet gets a temporary history entry so Back dismisses it before leaving discovery.
 
 ## Adding a decision

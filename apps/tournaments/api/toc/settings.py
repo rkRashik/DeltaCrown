@@ -19,13 +19,19 @@ S10G  DELETE   settings/payment-methods/<id>/ — Delete payment method
 S10G  POST     settings/upload/        — File upload (banner, thumbnail, pdfs)
 """
 
+from django.core.exceptions import ValidationError as DjangoValidationError
+from django.db import IntegrityError, transaction
 from django.views.decorators.csrf import csrf_exempt
+from rest_framework import serializers
+from rest_framework.exceptions import PermissionDenied
 from rest_framework import status
 from rest_framework.parsers import MultiPartParser, FormParser
 from rest_framework.response import Response
 
 from apps.tournaments.api.toc.base import TOCBaseView
 from apps.tournaments.api.toc.settings_service import TOCSettingsService
+from apps.tournaments.models import Tournament
+from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 
 
 # ------------------------------------------------------------------
@@ -273,7 +279,36 @@ class BRScoringView(TOCBaseView):
 # S10G: Payment Methods (TournamentPaymentMethod CRUD)
 # ------------------------------------------------------------------
 
-class PaymentMethodListView(TOCBaseView):
+class PaymentSettingsView(TOCBaseView):
+    def initial(self, request, *args, **kwargs):
+        super().initial(request, *args, **kwargs)
+        checker = StaffPermissionChecker(self.tournament, request.user)
+        can_review = request.method == 'GET' and checker.has_permission('approve_payments')
+        if not (checker.can_edit_settings() or checker.has_permission('full_access') or can_review):
+            raise PermissionDenied('Payment settings are available to authorized tournament staff.')
+
+
+class PaymentVerificationNoteView(PaymentSettingsView):
+    def get(self, request, slug):
+        config = self.tournament.config
+        return Response({'note': config.get('payment_verification_note', '') if isinstance(config, dict) else ''})
+
+    @transaction.atomic
+    def put(self, request, slug):
+        field = serializers.CharField(max_length=1000, allow_blank=True)
+        note = field.run_validation(request.data.get('note', serializers.empty))
+        tournament = Tournament.objects.select_for_update().get(pk=self.tournament.pk)
+        config = dict(tournament.config) if isinstance(tournament.config, dict) else {}
+        if note:
+            config['payment_verification_note'] = note
+        else:
+            config.pop('payment_verification_note', None)
+        tournament.config = config
+        tournament.save(update_fields=['config', 'updated_at'])
+        return Response({'note': note})
+
+
+class PaymentMethodListView(PaymentSettingsView):
     """GET all payment methods / POST to add a new one."""
 
     def get(self, request, slug):
@@ -281,22 +316,30 @@ class PaymentMethodListView(TOCBaseView):
         return Response(data)
 
     def post(self, request, slug):
-        result = TOCSettingsService.add_payment_method(self.tournament, request.data)
+        try:
+            result = TOCSettingsService.add_payment_method(self.tournament, request.data)
+        except DjangoValidationError as exc:
+            return Response({'error': ' '.join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
+        except IntegrityError:
+            return Response({'error': 'This provider is already configured.'}, status=status.HTTP_409_CONFLICT)
         return Response(result, status=status.HTTP_201_CREATED)
 
 
-class PaymentMethodDetailView(TOCBaseView):
+class PaymentMethodDetailView(PaymentSettingsView):
     """PUT to update / DELETE to remove a payment method."""
 
     def put(self, request, slug, pk):
-        result = TOCSettingsService.update_payment_method(self.tournament, int(pk), request.data)
+        try:
+            result = TOCSettingsService.update_payment_method(self.tournament, int(pk), request.data)
+        except DjangoValidationError as exc:
+            return Response({'error': ' '.join(exc.messages)}, status=status.HTTP_400_BAD_REQUEST)
         if "error" in result:
             return Response(result, status=status.HTTP_404_NOT_FOUND)
         return Response(result)
 
     def delete(self, request, slug, pk):
-        result = TOCSettingsService.delete_payment_method(int(pk))
-        return Response(result)
+        result = TOCSettingsService.delete_payment_method(self.tournament, int(pk))
+        return Response(result, status=status.HTTP_200_OK if result['deleted'] else status.HTTP_404_NOT_FOUND)
 
 
 # ------------------------------------------------------------------

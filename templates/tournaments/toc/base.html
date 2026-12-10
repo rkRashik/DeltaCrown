@@ -114,7 +114,8 @@
 
         /* Inline rich text editor (CSP-safe, no external scripts) */
         #view-settings .toc-richtext-editor {
-            background: #0b0b0f;
+            background: var(--ws-surface);
+            color: var(--ws-ink);
             line-height: 1.6;
         }
         #view-settings .toc-richtext-editor:focus {
@@ -319,7 +320,7 @@
                 <i data-lucide="users" class="ghost-icon w-[500px] h-[500px] fixed right-[-100px] top-[200px] opacity-[0.012] pointer-events-none"></i>
 
                 {# ── S2-F2: Filter bar ── #}
-                <div class="glass-box rounded-xl p-4 flex flex-wrap items-center gap-3">
+                <div class="toc-panel-actions glass-box rounded-xl p-4 flex flex-wrap items-center gap-3">
                     {# Status dropdown #}
                     <div class="relative">
                         <select id="filter-status" aria-label="Filter by status" class="toc-input text-xs bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-dc-textBright appearance-none pr-8 min-w-[140px]">
@@ -616,6 +617,22 @@
                 </div>
 
                 {# ── S4-F1: Payments grid ── #}
+                {% if 'full_access' in user_capabilities or 'edit_settings' in user_capabilities or 'approve_payments' in user_capabilities %}
+                <section class="toc-tool-inset toc-payment-note" aria-labelledby="toc-payment-note-label">
+                    {% if 'full_access' in user_capabilities or 'edit_settings' in user_capabilities %}
+                    <form data-toc-payment-note>
+                        <label id="toc-payment-note-label" for="toc-payment-note">Staff verification note</label>
+                        <p>For payment reviewers. Participants see the instructions under Settings → Payment Methods.</p>
+                        <textarea class="toc-input" id="toc-payment-note" name="note" maxlength="1000" rows="2">{{ tournament.config.payment_verification_note|default:'' }}</textarea>
+                        <button type="submit" class="toc-workspace-button">Save note</button>
+                        <span role="status"></span>
+                    </form>
+                    {% else %}
+                    <h3 id="toc-payment-note-label">Staff verification note</h3>
+                    <p>{{ tournament.config.payment_verification_note|default:"No note recorded."|linebreaksbr }}</p>
+                    {% endif %}
+                </section>
+                {% endif %}
                 <div class="glass-box rounded-xl overflow-hidden">
 
                     {# ── Smart Quick Verify Panel ── #}
@@ -821,7 +838,7 @@
                 </div>
 
                 {# CL-05: the phone-sized day-of page #}
-                <a href="{% url 'toc:quick' tournament.slug %}" class="group flex items-center gap-4 rounded-xl border border-theme/35 bg-dc-surface/60 p-4 hover:border-theme/60 hover:bg-theme/5 transition-all">
+                <a href="{% url 'toc:quick' tournament.slug %}" class="group flex items-center gap-4 toc-tool-inset p-4 hover:underline">
                     <div class="w-10 h-10 rounded-lg border border-theme/30 bg-theme/10 flex items-center justify-center shrink-0">
                         <i data-lucide="zap" class="w-5 h-5 text-theme"></i>
                     </div>
@@ -834,7 +851,7 @@
 
                 {% if tournament.participation_type == 'solo' %}
                 {# CL-03: pools played as in-game Custom Tournaments, with an OwnLobby or in-game final #}
-                <a href="{% url 'toc:competition' tournament.slug %}" class="group flex items-center gap-4 rounded-xl border border-theme/35 bg-dc-surface/60 p-4 hover:border-theme/60 hover:bg-theme/5 transition-all">
+                <a href="{% url 'toc:competition' tournament.slug %}" class="group flex items-center gap-4 toc-tool-inset p-4 hover:underline">
                     <div class="w-10 h-10 rounded-lg border border-theme/30 bg-theme/10 flex items-center justify-center shrink-0">
                         <i data-lucide="trophy" class="w-5 h-5 text-theme"></i>
                     </div>
@@ -1103,7 +1120,6 @@
                     <div class="relative">
                         <div class="absolute -left-4 top-1 w-1 h-8 bg-theme rounded-full"></div>
                         <h2 class="font-display font-black text-2xl text-white tracking-tight">Match Operations</h2>
-                        <p class="text-xs text-dc-text mt-1 font-mono">Master-Detail Control Room</p>
                         <p id="matches-sync-status" class="text-[10px] font-mono text-dc-text mt-1">Not synced yet</p>
                     </div>
                     <div class="flex items-center gap-5 text-xs font-mono text-dc-text">
@@ -1948,7 +1964,7 @@
                         <button data-click="TOC.announcements.openQuickComms" data-cap-require="make_announcements" class="px-4 py-2 rounded-lg border border-dc-border text-dc-textBright text-sm hover:bg-dc-surface transition-colors flex items-center gap-2">
                             <i data-lucide="zap" class="w-4 h-4 text-dc-warning"></i> Quick Comms
                         </button>
-                        <button data-click="TOC.announcements.openCompose" data-cap-require="make_announcements" class="px-4 py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90 transition-opacity flex items-center gap-2">
+                        <button data-click="TOC.announcements.openCompose" data-cap-require="make_announcements" class="toc-workspace-button toc-workspace-primary">
                             <i data-lucide="plus" class="w-4 h-4"></i> Compose
                         </button>
                     </div>
@@ -2030,7 +2046,7 @@
             </div>
 
             {# Settings tab #}
-            <div id="view-settings" data-tab-content="settings" class="hidden-view p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
+            <div id="view-settings" data-tab-content="settings" class="toc-settings-rows hidden-view p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
                 {# Ghost icon #}
                 <i data-lucide="settings" class="ghost-icon w-72 h-72 fixed left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 opacity-[0.015] pointer-events-none"></i>
 
@@ -2038,11 +2054,11 @@
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
                         <h2 class="font-display font-black text-2xl text-white tracking-tight">Tournament Configuration</h2>
-                        <p class="text-sm text-dc-text mt-1">Full 1:1 database settings &bull; Game-aware panels auto-hide based on game type</p>
+                        <p class="text-sm text-dc-text mt-1">Manage event details, entry rules and competition policies.</p>
                         <p id="settings-sync-status" class="text-[10px] font-mono text-dc-text mt-1">Not synced yet</p>
                         <p id="settings-dirty-indicator" class="hidden text-[10px] font-mono text-dc-warning mt-1">Unsaved changes</p>
                     </div>
-                    <button id="btn-settings-save-all" data-click="TOC.settings.saveAll" data-cap-require="edit_settings" class="px-5 py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90 transition-opacity flex items-center gap-2">
+                    <button id="btn-settings-save-all" data-click="TOC.settings.saveAll" data-cap-require="edit_settings" class="toc-workspace-button toc-workspace-primary">
                         <i data-lucide="save" class="w-4 h-4"></i> Save All Changes
                     </button>
                 </div>
@@ -2056,94 +2072,19 @@
                     <div class="h-px bg-dc-border/40 flex-1"></div>
                 </div>
 
-                {# ═══ Registration Command Center ═══ #}
-                <details open class="glass-box rounded-xl group overflow-hidden" id="settings-registration-control-section">
-                    <summary class="p-5 cursor-pointer select-none">
-                        <div class="flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <div class="flex items-center gap-2 mb-1">
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-theme/30 bg-theme/10 text-[10px] font-black uppercase tracking-[0.14em] text-theme">
-                                        <i data-lucide="sparkles" class="w-3 h-3"></i> Registration
-                                    </span>
-                                    <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-dc-border bg-dc-surface text-[10px] font-bold uppercase tracking-[0.12em] text-dc-text">Control Center</span>
-                                </div>
-                                <span class="font-display font-black text-white text-base sm:text-lg tracking-tight flex items-center gap-2">
-                                    <i data-lucide="clipboard-check" class="w-4 h-4 text-theme"></i> Registration Command Center
-                                </span>
-                                <p class="text-xs text-dc-text mt-1">Design the form journey, control required channels, and publish changes with confidence.</p>
-                            </div>
-                            <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform shrink-0"></i>
-                        </div>
+                <details class="glass-box rounded-xl group" id="settings-registration-control-section">
+                    <summary class="p-5 cursor-pointer flex items-center justify-between">
+                        <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="clipboard-check" class="w-4 h-4 text-theme" aria-hidden="true"></i> Registration setup</span>
+                        <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180" aria-hidden="true"></i>
                     </summary>
-
-                    <div class="px-5 pb-5 space-y-4">
-                        <div class="rounded-xl border border-theme/20 bg-[linear-gradient(135deg,rgba(var(--color-primary-r),var(--color-primary-g),var(--color-primary-b),0.12),rgba(8,12,20,0.5))] p-4">
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-3 text-[11px]">
-                                <div class="rounded-lg border border-dc-border/70 bg-black/30 px-3 py-2.5">
-                                    <p class="text-[10px] uppercase tracking-[0.12em] text-dc-text mb-1">What You Control</p>
-                                    <p class="text-dc-textBright font-semibold">Fields, channels, validation rules</p>
-                                </div>
-                                <div class="rounded-lg border border-dc-border/70 bg-black/30 px-3 py-2.5">
-                                    <p class="text-[10px] uppercase tracking-[0.12em] text-dc-text mb-1">When It Applies</p>
-                                    <p class="text-dc-textBright font-semibold">Until registration closes</p>
-                                </div>
-                                <div class="rounded-lg border border-dc-border/70 bg-black/30 px-3 py-2.5">
-                                    <p class="text-[10px] uppercase tracking-[0.12em] text-dc-text mb-1">Quick Workflow</p>
-                                    <p class="text-dc-textBright font-semibold">Configure → Questions → Preview</p>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-                            <a href="{% url 'toc:registration_method' tournament.slug %}" class="group rounded-xl border border-theme/35 bg-dc-surface/60 p-4 hover:border-theme/60 hover:bg-theme/5 transition-all">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div class="w-9 h-9 rounded-lg border border-theme/30 bg-theme/10 flex items-center justify-center shrink-0">
-                                        <i data-lucide="zap" class="w-4 h-4 text-theme"></i>
-                                    </div>
-                                    <span class="text-[10px] font-black uppercase tracking-[0.14em] text-dc-text group-hover:text-theme transition-colors">Start</span>
-                                </div>
-                                <h4 class="mt-3 text-sm font-black text-white">How Players Join</h4>
-                                <p class="mt-1 text-xs text-dc-text">Quick Join link, full form, or your Google Form.</p>
-                                <div class="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-theme">Choose <i data-lucide="arrow-right" class="w-3 h-3"></i></div>
-                            </a>
-
-                            <a href="{% url 'toc:form_configuration' tournament.slug %}" target="_blank" rel="noopener noreferrer" class="group rounded-xl border border-dc-border bg-dc-surface/60 p-4 hover:border-theme/40 hover:bg-theme/5 transition-all">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div class="w-9 h-9 rounded-lg border border-theme/30 bg-theme/10 flex items-center justify-center shrink-0">
-                                        <i data-lucide="sliders-horizontal" class="w-4 h-4 text-theme"></i>
-                                    </div>
-                                    <span class="text-[10px] font-black uppercase tracking-[0.14em] text-dc-text group-hover:text-theme transition-colors">Step 1</span>
-                                </div>
-                                <h4 class="mt-3 text-sm font-black text-white">Form Configuration</h4>
-                                <p class="mt-1 text-xs text-dc-text">Enable or disable profile fields, contact channels, and required inputs.</p>
-                                <div class="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-theme">Open <i data-lucide="arrow-up-right" class="w-3 h-3"></i></div>
-                            </a>
-
-                            <a href="/admin/tournaments/registrationquestion/?tournament__id__exact={{ tournament.id }}" target="_blank" rel="noopener noreferrer" class="group rounded-xl border border-dc-border bg-dc-surface/60 p-4 hover:border-theme/40 hover:bg-theme/5 transition-all">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div class="w-9 h-9 rounded-lg border border-theme/30 bg-theme/10 flex items-center justify-center shrink-0">
-                                        <i data-lucide="list-checks" class="w-4 h-4 text-theme"></i>
-                                    </div>
-                                    <span class="text-[10px] font-black uppercase tracking-[0.14em] text-dc-text group-hover:text-theme transition-colors">Step 2</span>
-                                </div>
-                                <h4 class="mt-3 text-sm font-black text-white">Custom Questions</h4>
-                                <p class="mt-1 text-xs text-dc-text">Add tournament-specific prompts, required answers, and ordering.</p>
-                                <div class="mt-3 inline-flex items-center gap-1 text-[11px] font-bold text-theme">Manage <i data-lucide="arrow-up-right" class="w-3 h-3"></i></div>
-                            </a>
-
-                            <a href="{% url 'tournaments:smart_registration' tournament.slug %}" target="_blank" rel="noopener noreferrer" class="group rounded-xl border border-theme/35 bg-[linear-gradient(140deg,rgba(var(--color-primary-r),var(--color-primary-g),var(--color-primary-b),0.14),rgba(8,12,20,0.7))] p-4 hover:border-theme/60 transition-all">
-                                <div class="flex items-start justify-between gap-3">
-                                    <div class="w-9 h-9 rounded-lg border border-theme/40 bg-black/30 flex items-center justify-center shrink-0">
-                                        <i data-lucide="external-link" class="w-4 h-4 text-theme"></i>
-                                    </div>
-                                    <span class="text-[10px] font-black uppercase tracking-[0.14em] text-theme">Step 3</span>
-                                </div>
-                                <h4 class="mt-3 text-sm font-black text-white">Preview Registration</h4>
-                                <p class="mt-1 text-xs text-dc-text">Open the live registration page and verify UX exactly as players see it.</p>
-                                <div class="mt-3 inline-flex items-center gap-1 text-[11px] font-black text-theme">Preview Now <i data-lucide="arrow-up-right" class="w-3 h-3"></i></div>
-                            </a>
-                        </div>
-                    </div>
+                    <ul class="toc-settings-links">
+                        <li><a href="{% url 'toc:registration_method' tournament.slug %}">Registration channels</a><span>Quick Join, OwnLobby form and Google Form</span></li>
+                        <li><a href="{% url 'toc:form_configuration' tournament.slug %}">Form configuration</a><span>Fields, required inputs and contact options</span></li>
+                        {% if request.user.is_staff %}
+                        <li><a href="/admin/tournaments/registrationquestion/?tournament__id__exact={{ tournament.id }}">Custom questions</a><span>Staff-only Django admin</span></li>
+                        {% endif %}
+                        <li><a href="{% url 'tournaments:smart_registration' tournament.slug %}">Preview registration</a><span>Open the player registration page</span></li>
+                    </ul>
                 </details>
 
                 {# ═══ 1. Basic Information ═══ #}
@@ -2449,8 +2390,8 @@
                     </summary>
                     <div class="px-5 pb-5 space-y-3">
                         <div class="flex items-center justify-between">
-                            <p class="text-xs text-dc-text">Configure accepted payment methods for this tournament</p>
-                            <button data-click="TOC.settings.openAddPaymentMethod" class="px-3 py-1.5 border border-theme/30 text-theme text-xs rounded-lg hover:bg-theme/10 transition-colors flex items-center gap-1">
+                            <p class="text-xs text-dc-text">Set receiving accounts and instructions shown to participants at checkout.</p>
+                            <button data-click="TOC.settings.openAddPaymentMethod" data-cap-require="edit_settings" class="px-3 py-1.5 border border-theme/30 text-theme text-xs rounded-lg hover:bg-theme/10 transition-colors flex items-center gap-1">
                                 <i data-lucide="plus" class="w-3 h-3"></i> Add Method
                             </button>
                         </div>
@@ -3908,7 +3849,7 @@
                     <span class="text-xs uppercase tracking-widest opacity-40 font-display">Engagement</span>
                 </div>
 
-                <div class="rounded-2xl border border-theme/25 bg-[radial-gradient(circle_at_8%_18%,rgba(var(--color-primary-r),var(--color-primary-g),var(--color-primary-b),0.16),transparent_38%),linear-gradient(155deg,rgba(15,15,25,0.96)_0%,rgba(9,9,16,0.98)_65%,rgba(7,7,11,0.99)_100%)] p-5 lg:p-6 shadow-[0_22px_55px_rgba(0,0,0,0.5)]">
+                <div class="toc-tool-banner">
                     <div class="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
                         <div>
                             <div class="inline-flex items-center gap-2 rounded-full px-3 py-1 border border-theme/25 bg-theme/10 text-[10px] font-bold tracking-[0.2em] uppercase text-theme">
@@ -3926,7 +3867,7 @@
                             <button id="prizes-publish-btn" data-cap-require="edit_settings" class="px-3 py-2 rounded-lg border border-dc-warning/40 bg-dc-warning/10 text-dc-warning text-xs font-bold hover:bg-dc-warning hover:text-dc-bg transition-all flex items-center gap-1.5" title="Recompute placements (Top 4) and publish prize standings.">
                                 <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Publish Placements
                             </button>
-                            <button id="prizes-save-btn" data-cap-require="edit_settings" class="px-3 py-2 rounded-lg bg-theme text-black text-xs font-black uppercase tracking-wider hover:opacity-90 transition-opacity flex items-center gap-1.5">
+                            <button id="prizes-save-btn" data-cap-require="edit_settings" class="toc-workspace-button toc-workspace-primary">
                                 <i data-lucide="save" class="w-3.5 h-3.5"></i> Save Prizes
                             </button>
                         </div>
@@ -4024,7 +3965,7 @@
                                     <i data-lucide="award" class="w-4 h-4"></i>
                                     Special Awards
                                 </h3>
-                                <button id="prizes-add-award-btn" class="px-2 py-1 rounded border border-dashed border-dc-border text-[10px] font-bold text-dc-text hover:text-white hover:border-white/40 transition-colors flex items-center gap-1">
+                                <button id="prizes-add-award-btn" type="button" data-cap-require="edit_settings" disabled class="px-2 py-1 rounded border border-dashed border-dc-border text-[10px] font-bold text-dc-text hover:text-white hover:border-white/40 transition-colors flex items-center gap-1">
                                     <i data-lucide="plus" class="w-3 h-3"></i> Add Award
                                 </button>
                             </div>
@@ -4074,7 +4015,7 @@
             </div>
 
             <div id="view-lobby" data-tab-content="lobby" class="hidden-view p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
-                <div class="rounded-2xl border border-theme/25 bg-[radial-gradient(circle_at_8%_18%,rgba(var(--color-primary-r),var(--color-primary-g),var(--color-primary-b),0.18),transparent_38%),linear-gradient(155deg,rgba(15,15,25,0.96)_0%,rgba(9,9,16,0.98)_65%,rgba(7,7,11,0.99)_100%)] p-5 lg:p-6 shadow-[0_22px_55px_rgba(0,0,0,0.5)]">
+                <div class="toc-tool-banner">
                     <div class="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
                         <div>
                             <div class="inline-flex items-center gap-2 rounded-full px-3 py-1 border border-theme/25 bg-theme/10 text-[10px] font-bold tracking-[0.2em] uppercase text-theme">

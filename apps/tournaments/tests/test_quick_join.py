@@ -138,6 +138,21 @@ def test_new_player_signs_up_by_code_without_password(world, mailoutbox):
     assert 'action" value="join"' in client.get(_url(link)).content.decode()
 
 
+def test_new_player_creates_one_passport_when_joining(world, mailoutbox):
+    _, game, tournament, link = world
+    client = Client()
+    email = 'new-entrant@example.test'
+    assert _sign_up_by_code(client, link, email, mailoutbox).status_code == 302
+    player = User.objects.get(email=email)
+    assert not GameProfile.objects.filter(user=player, game=game).exists()
+
+    assert _join(client, link).status_code == 302
+    _join(client, link)
+
+    assert GameProfile.objects.filter(user=player, game=game).count() == 1
+    assert Registration.objects.filter(tournament=tournament, user=player).count() == 1
+
+
 def test_existing_verified_player_signs_in_by_code(world, mailoutbox):
     _, _, _, link = world
     user = User.objects.create_user(username='veteran', email='vet@example.com', password=PW)
@@ -196,6 +211,30 @@ def _signed_in(email='p1@example.com', username='p1'):
     client = Client()
     client.force_login(user)
     return user, client
+
+
+def test_standard_registration_reuses_passport_when_joining_across_channels(world):
+    _, game, tournament, link = world
+    player, client = _signed_in()
+    assert not GameProfile.objects.filter(user=player, game=game).exists()
+    submit_passport = client.post(reverse('user_profile:passport_create'), {
+        'game_id': game.pk,
+        'metadata': {'user_id': 'WXYZ-111-222-333', 'username': 'standard', 'platform': 'MOBILE'},
+        'visibility': 'PUBLIC',
+    }, content_type='application/json')
+    assert submit_passport.status_code in {200, 201}, submit_passport.content
+    passport = GameProfile.objects.get(user=player, game=game)
+
+    registration_url = reverse('tournaments:register', kwargs={'slug': tournament.slug})
+    response = client.post(registration_url + '?via=form', {
+        'game_id': 'WXYZ-111-222-333', 'terms_agreed': 'on', 'phone': '01700000000',
+    })
+    assert response.status_code == 302
+    _join(client, link)
+    assert Registration.objects.filter(tournament=tournament, user=player).count() == 1
+    assert GameProfile.objects.get(user=player, game=game).pk == passport.pk
+    passport.refresh_from_db()
+    assert passport.metadata['user_id'] == 'WXYZ-111-222-333'
 
 
 def test_join_creates_passport_and_pending_registration(world):
