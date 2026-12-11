@@ -16,16 +16,16 @@ def _hrefs(html):
 class PublicBrandingContactTests(TestCase):
     def test_support_email_and_youtube_defaults(self):
         self.assertEqual(BRAND["support_email"], "support@ownlobby.com")
-        self.assertEqual(BRAND["social"]["youtube"], "")
+        self.assertEqual(BRAND["social"]["youtube"], "https://www.youtube.com/@ownlobbygg")
 
     def test_contact_page_shows_official_email_only(self):
         html = self.client.get("/contact/").content.decode()
         self.assertIn("support@ownlobby.com", html)
         self.assertNotIn("deltacrownhq@gmail.com", html)
 
-    def test_footer_hides_unverified_and_unready_entries(self):
+    def test_footer_renders_official_youtube_and_hides_unready_entries(self):
         html = render_to_string("partials/footer_modern.html", {"brand": BRAND})
-        self.assertNotIn("youtube", html.lower())
+        self.assertIn(BRAND["social"]["youtube"], html)
         self.assertNotIn("/crownstore/", html)
         self.assertNotIn("<form", html)
         self.assertNotIn("ewsletter", html)

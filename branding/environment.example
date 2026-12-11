@@ -23,7 +23,7 @@ SITE_URL=https://deltacrown.xyz
 # BRAND_SUPPORT_EMAIL=support@ownlobby.com
 # Update social URLs only to accounts you control; existing destinations remain defaults.
 # BRAND_FACEBOOK_URL=
-# BRAND_YOUTUBE_URL=
+# BRAND_YOUTUBE_URL=https://www.youtube.com/@ownlobbygg
 # BRAND_DISCORD_URL=
 
 # Preserve existing secret names and values, including legacy OAuth/mail aliases.
