@@ -32,6 +32,7 @@ class TOCBaseView(APIView):
     """
 
     permission_classes = [IsAuthenticated]
+    required_capabilities = ()
     slow_request_ms = 250
     perf_counter_ttl_seconds = 60 * 90
 
@@ -46,7 +47,10 @@ class TOCBaseView(APIView):
     def check_toc_permission(self, tournament, user):
         """Verify user has organizer-level access to this tournament."""
         from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
-        return StaffPermissionChecker(tournament, user).can_access_organizer_hub()
+        checker = StaffPermissionChecker(tournament, user)
+        return checker.can_access_organizer_hub() and (
+            not self.required_capabilities or checker.has_any(self.required_capabilities)
+        )
 
     def initial(self, request, *args, **kwargs):
         self._toc_request_started_at = time.perf_counter()

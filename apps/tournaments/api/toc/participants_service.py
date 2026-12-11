@@ -763,7 +763,7 @@ class TOCParticipantService:
             }
 
     @classmethod
-    def export_csv(cls, tournament: Tournament) -> str:
+    def export_csv(cls, tournament: Tournament, *, include_payment_details: bool = True) -> str:
         """
         Export all participants as CSV string.
 
@@ -839,10 +839,10 @@ class TOCParticipantService:
                 reg.team_id or '',
                 reg.get_status_display(),
                 payment_status,
-                pay_method,
-                txn_id,
-                sender_phone,
-                pay_amount,
+                pay_method if include_payment_details else '',
+                txn_id if include_payment_details else '',
+                sender_phone if include_payment_details else '',
+                pay_amount if include_payment_details else '',
                 'Yes' if reg.checked_in else 'No',
                 reg.seed or '',
                 reg.slot_number or '',

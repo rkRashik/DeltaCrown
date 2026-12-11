@@ -57,7 +57,6 @@ class TOCView(LoginRequiredMixin, TemplateView):
 
     def check_permission(self, tournament, user):
         """Verify user has organizer-level or staff-level access."""
-        from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
         return StaffPermissionChecker(tournament, user).can_access_organizer_hub()
 
     def _load(self, request):
@@ -233,12 +232,13 @@ class TOCView(LoginRequiredMixin, TemplateView):
         ctx['format_hub_ui'] = format_hub_ui
         ctx['current_stage'] = t.get_current_stage() if hasattr(t, 'get_current_stage') else ''
 
-        # Provide initial settings payload so Settings tab can hydrate even if
-        # runtime API calls fail due transient client/network issues.
-        try:
-            initial_settings = TOCSettingsService.get_settings(t)
-        except Exception:
-            initial_settings = {}
+        # Match the settings API boundary when embedding a fallback payload.
+        initial_settings = {}
+        if StaffPermissionChecker(t, user).can_edit_settings():
+            try:
+                initial_settings = TOCSettingsService.get_settings(t)
+            except Exception:
+                pass
         ctx['toc_initial_settings_json'] = json.dumps(initial_settings, cls=DjangoJSONEncoder)
 
         config = t.config if isinstance(t.config, dict) else {}

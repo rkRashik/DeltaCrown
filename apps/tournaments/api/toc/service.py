@@ -829,6 +829,38 @@ class TOCService:
             step['tab'] = action_map.get(step['key'], {}).get('tab')
 
         next_action = action_map.get(current_key, action_map['setup'])
+        config = getattr(tournament, 'config', None)
+        checkin = config.get('checkin') if isinstance(config, dict) else None
+        checkin = checkin if isinstance(checkin, dict) else {}
+        enabled = bool(getattr(tournament, 'enable_check_in', False))
+        window_open = enabled and bool(checkin.get('is_open'))
+        checkin_status = 'pending'
+        checkin_detail = None
+        if not enabled:
+            checkin_status = 'skipped'
+            checkin_detail = 'Check-in is disabled for this event.'
+        elif window_open and status == 'registration_closed':
+            checkin_status = 'active'
+            checkin_detail = 'The check-in window is open.'
+            for step in rendered_steps:
+                if step['status'] == 'active':
+                    step['status'] = 'pending'
+            current_key = 'checkin'
+            next_action = {'label': 'Review checked-in players before the event starts.', 'tab': 'checkin'}
+        elif not window_open and checkin.get('opened_at'):
+            checkin_status = 'done'
+            checkin_detail = 'The check-in window has closed.'
+        elif status in ('live', 'completed', 'archived', 'cancelled') and not checkin.get('opened_at'):
+            checkin_status = 'skipped'
+            checkin_detail = 'No check-in window was opened.'
+        elif status in ('draft', 'pending_approval', 'published', 'registration_open'):
+            checkin_status = 'blocked'
+            checkin_detail = 'Finish registration when ready to confirm attendance.'
+        rendered_steps.insert(2, {
+            'key': 'checkin', 'label': 'Check-in', 'status': checkin_status,
+            'tab': 'checkin' if enabled else None, 'detail': checkin_detail,
+        })
+
 
         # Derive a canonical format tag for the frontend stepper rail
         if is_group_flow:

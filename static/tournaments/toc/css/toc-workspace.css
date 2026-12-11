@@ -374,6 +374,7 @@ button.toc-text-button { background: transparent; border: 0; padding: 4px 0; cur
 .toc-milestones button { min-height: 36px; text-align: start; color: inherit; }
 .toc-milestones button:hover { text-decoration: underline; text-underline-offset: 3px; }
 .toc-milestones small { font-size: .75rem; }
+.toc-milestone-detail { grid-column: 2 / -1; margin: -8px 0 8px; font-size: .75rem; color: var(--ws-muted); }
 .toc-next-action strong { display: block; color: var(--ws-gold); font-size: .75rem; margin-bottom: 4px; }
 .toc-lifecycle-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .toc-overview-disclosure { border-top: 1px solid var(--ws-border); padding-block: 10px; }

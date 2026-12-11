@@ -219,6 +219,8 @@
       done: ['Completed', 'check'],
       active: ['Current', 'circle-dot'],
       pending: ['Upcoming', 'circle'],
+      skipped: ['Skipped', 'minus'],
+      blocked: ['Waiting', 'lock'],
     };
     const availableTabs = new Set(Array.from(document.querySelectorAll('[data-tab-content]'), node => node.dataset.tabContent));
     const timeline = document.createElement('ol');
@@ -242,6 +244,12 @@
       const status = document.createElement('small');
       status.textContent = label;
       item.append(marker, title, status);
+      if (step.detail) {
+        const detail = document.createElement('p');
+        detail.className = 'toc-milestone-detail';
+        detail.textContent = step.detail;
+        item.append(detail);
+      }
       timeline.append(item);
     }
     container.replaceChildren(timeline);

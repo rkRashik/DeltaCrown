@@ -609,6 +609,12 @@
         return normalized;
     }
 
+    function _changedSettingsFields(sectionId, fields) {
+        const snapshot = _sectionSnapshots[sectionId] || {};
+        return Object.fromEntries(Object.entries(fields).filter(([key, value]) =>
+            JSON.stringify(value) !== JSON.stringify(snapshot[key])));
+    }
+
     function _finishSectionSave(sectionId, submitted) {
         if (submitted && JSON.stringify(gatherFields(sectionId)) !== JSON.stringify(submitted)) {
             _setSectionState(sectionId, 'dirty');
@@ -637,8 +643,12 @@
         if (!document.getElementById(sectionId) || _sectionState[sectionId] === 'saving') return;
         _clearFieldErrors();
         const fields = gatherFields(sectionId);
-        if (!Object.keys(fields).length) return;
-        const payload = _normalizeSettingsPayload(fields);
+        const payload = _normalizeSettingsPayload(_changedSettingsFields(sectionId, fields));
+        if (!Object.keys(payload).length) {
+            _setSectionState(sectionId, 'clean');
+            _refreshGlobalDirtyFromSections();
+            return;
+        }
         if (_settingsVersion) payload.settings_version = _settingsVersion;
         _setSectionState(sectionId, 'saving');
         try {
@@ -857,11 +867,13 @@
         try {
             if (core.length) {
                 const fields = Object.fromEntries(core.map(id => [id, gatherFields(id)]));
-                const payload = _normalizeSettingsPayload(Object.assign({}, ...Object.values(fields)));
-                if (_settingsVersion) payload.settings_version = _settingsVersion;
-                core.forEach(id => _setSectionState(id, 'saving'));
-                const result = await API('settings/', { method: 'PUT', body: JSON.stringify(payload) });
-                _updateSettingsVersionFromResponse(result);
+                const payload = _normalizeSettingsPayload(Object.assign({}, ...core.map(id => _changedSettingsFields(id, fields[id]))));
+                if (Object.keys(payload).length) {
+                    if (_settingsVersion) payload.settings_version = _settingsVersion;
+                    core.forEach(id => _setSectionState(id, 'saving'));
+                    const result = await API('settings/', { method: 'PUT', body: JSON.stringify(payload) });
+                    _updateSettingsVersionFromResponse(result);
+                }
                 core.forEach(id => _finishSectionSave(id, fields[id]));
                 _syncSidebarBadges(payload);
                 if (core.includes('settings-features')) {

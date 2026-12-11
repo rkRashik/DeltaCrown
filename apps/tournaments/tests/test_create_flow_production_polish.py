@@ -429,6 +429,35 @@ class CreateAPIFeeIntegrationTest(TestCase):
         tournament.refresh_from_db()
         self.assertNotEqual(tournament.name, "Forbidden")
 
+    def test_participant_and_payment_tools_require_scoped_capabilities(self):
+        from apps.tournaments.models.staffing import StaffRole, TournamentStaffAssignment
+        from apps.tournaments.models import Registration
+
+        response = self._post(self.staff)
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        role = StaffRole.objects.create(name="Scoped staff test", code="scoped-staff-test", capabilities={"view_all": True})
+        TournamentStaffAssignment.objects.create(tournament=tournament, user=self.regular, role=role)
+        registration = Registration.objects.create(tournament=tournament, user=self.regular, status=Registration.PENDING)
+        self.client.force_login(self.regular)
+        base = f"/api/toc/{tournament.slug}/"
+        self.assertEqual(self.client.get(base + "participants/").status_code, 403)
+        shell = self.client.get(reverse("toc:hub", kwargs={"slug": tournament.slug}))
+        self.assertEqual(shell.status_code, 200)
+        self.assertEqual(json.loads(shell.context["toc_initial_settings_json"]), {})
+        self.assertEqual(self.client.get(base + "payments/").status_code, 403)
+        role.capabilities = {"manage_registrations": True}
+        role.save(update_fields=["capabilities"])
+        self.assertEqual(self.client.get(base + "participants/").status_code, 200)
+        self.assertEqual(self.client.get(base + "payments/").status_code, 403)
+        self.assertEqual(self.client.post(base + f"participants/{registration.pk}/verify-payment/").status_code, 403)
+        role.capabilities = {"approve_payments": True}
+        role.save(update_fields=["capabilities"])
+        self.assertEqual(self.client.get(base + "payments/").status_code, 200)
+        self.assertEqual(self.client.post(base + f"participants/{registration.pk}/approve/").status_code, 403)
+        registration.refresh_from_db()
+        self.assertEqual(registration.status, Registration.PENDING)
+
     def test_switcher_catalog_includes_only_authorized_tournaments(self):
         from apps.tournaments.models.staffing import StaffRole, TournamentStaffAssignment
         from apps.tournaments.services.staff_permission_checker import accessible_tournaments

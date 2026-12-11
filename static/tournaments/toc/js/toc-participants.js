@@ -15,6 +15,7 @@
 
   const $ = (s, c) => (c || document).querySelector(s);
   const $$ = (s, c) => [...(c || document).querySelectorAll(s)];
+  const canReviewPayments = () => (window.TOC_USER_CAPABILITIES || []).some(cap => cap === 'full_access' || cap === 'approve_payments');
 
   /* ── State ─────────────────────────────────────────────────────── */
   let currentPage = 1;
@@ -586,7 +587,7 @@
           TOC.toast('A reason is required for disqualification.', 'warning');
           return;
         }
-        const autoRefund = window.confirm('Refund this participant payment now?');
+        const autoRefund = canReviewPayments() && window.confirm('Refund this participant payment now?');
         endpoint = `${TOC.config.apiBase}/participants/${id}/disqualify/`;
         body = { reason, auto_refund: autoRefund };
         break;
@@ -615,7 +616,7 @@
           TOC.toast('A block reason is required.', 'warning');
           return;
         }
-        const autoRefund = window.confirm('Refund this participant payment now?');
+        const autoRefund = canReviewPayments() && window.confirm('Refund this participant payment now?');
         endpoint = `${TOC.config.apiBase}/participants/${id}/hard-block/`;
         body = { reason: reason.trim(), auto_refund: autoRefund };
         break;
@@ -1038,7 +1039,7 @@
             <i data-lucide="ban" class="w-3.5 h-3.5"></i> Block participant
           </button>`);
       }
-      if (d.payment && d.payment.status_display === 'Pending') {
+      if (canReviewPayments() && d.payment && d.payment.status_display === 'Pending') {
         footerActions.push(`
           <button data-click="TOC.participants.rowAction" data-click-args="[&quot;verify&quot;, ${d.id}]"
                   class="toc-workspace-button toc-participant-action toc-participant-action--secondary">

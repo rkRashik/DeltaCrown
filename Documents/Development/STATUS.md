@@ -4,7 +4,7 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 
 ## Tournament workspace (2026-12-11)
 
-* The owner reviewed Windows UAT and requested further refinement. The current work covers categorized settings, scoped saves, event-local scheduling, a searchable tournament switcher, lifecycle navigation and editor controls. The pilot remains at the owner acceptance gate. Earlier candidate results below are historical.
+* The owner reviewed Windows UAT and requested further refinement. The current work covers categorized settings, scoped saves, event-local scheduling, a searchable tournament switcher, lifecycle navigation, editor controls, a shared shell for event tools and separate participant and payment permissions. The pilot remains at the owner acceptance gate. Earlier candidate results below are historical.
 
 * The 2026-12-11 release candidate refined the organizer theme, announcement feed, schedule controls, rewards preview and wizard. The wizard, TOC settings and Rules & Info sections share a rich-text editor. Event detail, spectator preview, registration and hub resources share server-rendered formatting. Check-in can be configured when creating a draft.
 * Isolated candidate evidence includes 170 passing focused tests and an Edge rehearsal from wizard formatting through two TOC saves, spectator preview and public desktop and phone rendering. A generated Solo 1v1 bracket was also checked in both themes with a keyboard-focusable scroll area. The pilot can enter owner UAT. Actual in-game play and launch approval remain at the owner gate.
