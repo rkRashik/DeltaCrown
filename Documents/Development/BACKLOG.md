@@ -213,6 +213,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 - Priorities are organizer authorization coverage, unified workspace navigation, participant review, game-specific settings, and the final pilot journey. Wider platform issues go into the backlog. Platform administration redesign is a separate phase.
 - Scope covers discovery, creation, public event presentation, registration channels and the organizer workspace. The branch uses the existing enrollment and competition services.
 - Acceptance follows the local [tournament rehearsal](../../ops/uat/UAT_GUIDE.md). Review both organizer themes and the rich-text round trip before rehearsing eFootball Solo 1v1. Draft PR #92 tracks final-commit checks. The existing group-stage progression, round-robin finalization and awards failures remain open for their affected formats and configurations.
+- Independent critique follow-ups beyond the acceptance fixes include keyboard search recovery, consistent phone navigation across task routes, action feedback and heading hierarchy. Additional game profiles and legacy formats require separate validation. Owner acceptance and actual in-game play gate the eFootball Solo 1v1 pilot.
 - Production changes require separate owner approval.
 
 ## OL-DOC-01

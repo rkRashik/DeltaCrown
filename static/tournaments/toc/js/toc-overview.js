@@ -942,25 +942,48 @@
   //  S1-F5: Freeze / Unfreeze
   // ═══════════════════════════════════════════════════════════════
 
+  function openFreeze() {
+    const dialog = $('#modal-freeze');
+    if (!dialog || dialog.open) return;
+    $('#freeze-error').hidden = true;
+    $('#freeze-reason').removeAttribute('aria-invalid');
+    dialog.showModal();
+  }
+
   async function executeFreeze() {
-    const reason = ($('#freeze-reason') || {}).value || '';
-    if (!reason || reason.length < 3) {
-      TOC.toast('Please provide a reason (at least 3 characters)', 'warning');
+    const dialog = $('#modal-freeze');
+    const input = $('#freeze-reason');
+    const error = $('#freeze-error');
+    const button = $('#modal-freeze-confirm');
+    if (!dialog.open || button.disabled) return;
+    const reason = input.value.trim();
+    error.hidden = true;
+    input.removeAttribute('aria-invalid');
+    if (reason.length < 3) {
+      error.textContent = 'Enter a reason of at least 3 characters.';
+      error.hidden = false;
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
       return;
     }
 
+    button.disabled = true;
     try {
       const result = await TOC.fetch(`${API}/lifecycle/freeze/`, {
         method: 'POST',
         body: { reason },
       });
 
-      $('#modal-freeze').classList.add('hidden');
+      dialog.close();
+      input.value = '';
       $('#toc-freeze-banner').classList.remove('hidden');
       TOC.toast(result.message || 'Tournament frozen', 'warning');
       load(); // Refresh
     } catch (e) {
-      TOC.toast(e.message || 'Freeze failed', 'error');
+      error.textContent = e.message || 'Freeze failed. Try again.';
+      error.hidden = false;
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -1012,13 +1035,14 @@
       if (data.is_frozen) {
         actionBtn.innerHTML = '<i data-lucide="play" class="w-4 h-4" aria-hidden="true"></i><span>Resume</span>';
         actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-dc-success/20 text-dc-success border border-dc-success/30 text-sm font-bold hover:bg-dc-success/30 transition-colors';
-        actionBtn.removeAttribute('data-click-show');
+        actionBtn.removeAttribute('aria-haspopup');
         actionBtn.setAttribute('data-click', 'TOC.overview.executeUnfreeze');
       } else {
         actionBtn.innerHTML = '<i data-lucide="shield-alert" class="w-4 h-4" aria-hidden="true"></i><span>Freeze</span>';
         actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-dc-danger/20 text-dc-danger border border-dc-danger/30 text-sm font-bold hover:bg-dc-danger/30 transition-colors';
-        actionBtn.removeAttribute('data-click');
-        actionBtn.setAttribute('data-click-show', 'modal-freeze');
+        actionBtn.removeAttribute('data-click-args');
+        actionBtn.setAttribute('data-click', 'TOC.overview.openFreeze');
+        actionBtn.setAttribute('aria-haspopup', 'dialog');
       }
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
@@ -1043,7 +1067,7 @@
     if (actionBtn) {
       actionBtn.innerHTML = '<i data-lucide="trophy" class="w-4 h-4" aria-hidden="true"></i><span>Results</span>';
       actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-theme/15 text-theme border border-theme/30 text-sm font-bold hover:bg-theme/25 transition-colors';
-      actionBtn.removeAttribute('data-click-show');
+      actionBtn.removeAttribute('aria-haspopup');
       actionBtn.setAttribute('data-click', 'TOC.navigate');
       actionBtn.setAttribute('data-click-args', '["results-achievements"]');
     }
@@ -1259,6 +1283,7 @@
     load,
     startAutoRefresh,
     stopAutoRefresh,
+    openFreeze,
     executeFreeze,
     executeUnfreeze,
     executeFinalize,

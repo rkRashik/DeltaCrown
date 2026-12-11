@@ -780,13 +780,6 @@
                     return;
                 }
 
-                // Freeze modal
-                const freezeModal = $('#modal-freeze');
-                if (freezeModal && !freezeModal.classList.contains('hidden')) {
-                    freezeModal.classList.add('hidden');
-                    return;
-                }
-
                 // Drawer
                 const drawerEl = drawer.el();
                 if (drawerEl && !drawerEl.classList.contains('hidden')) {

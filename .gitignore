@@ -112,6 +112,7 @@ Documents/
 !/docs/runbooks/signing-key-rotation.md
 evidence/
 Artifacts/
+/.impeccable/critique/
 reports/
 
 # Misc

@@ -18,7 +18,7 @@ T = Tournament
 NEXT = {
     T.DRAFT: (T.PUBLISHED, 'Publish tournament', 'Shows the tournament page to players.'),
     T.PUBLISHED: (T.REGISTRATION_OPEN, 'Open registration', 'Players can join with your link.'),
-    T.REGISTRATION_OPEN: (T.REGISTRATION_CLOSED, 'Close registration', 'No new entries. Do this before the draw.'),
+    T.REGISTRATION_OPEN: (T.REGISTRATION_CLOSED, 'Close registration', 'End new entries before the draw. Pending entries remain available for review.'),
     T.REGISTRATION_CLOSED: (T.LIVE, 'Start tournament', 'Matches begin. Needs enough confirmed players.'),
     T.LIVE: (T.COMPLETED, 'Finish and publish champion', 'Locks results and shows the champion everywhere.'),
 }
@@ -43,19 +43,27 @@ def blocked(tournament: Tournament) -> str:
     return ''
 
 
-def advance(tournament: Tournament, actor) -> Tournament:
+def advance(tournament: Tournament, actor, *, expected_status: str, confirm_close: bool = False) -> Tournament:
     from apps.tournaments.services.lifecycle_service import TournamentLifecycleService as L
-    step = next_step(tournament)
-    if not step:
-        raise QuickOpsError('There is no next step.')
-    if blocked(tournament):
-        raise QuickOpsError(blocked(tournament))
     try:
         with transaction.atomic():  # a refused step leaves nothing changed, including the deadline
+            tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
+            if tournament.status != expected_status:
+                raise QuickOpsError('The tournament stage changed. Review the current next step before continuing.')
+            step = next_step(tournament)
+            if not step:
+                raise QuickOpsError('There is no next step.')
+            reason = blocked(tournament)
+            if reason:
+                raise QuickOpsError(reason)
+            if step[0] == T.REGISTRATION_CLOSED and not confirm_close:
+                raise QuickOpsError('Confirm that you want to close registration.')
             if step[0] == T.REGISTRATION_CLOSED and tournament.registration_end and tournament.registration_end > timezone.now():
                 # the TOC's date-based auto-advance would otherwise reopen it while the deadline is still ahead
                 Tournament.objects.filter(pk=tournament.pk).update(registration_end=timezone.now())
             return L.transition(tournament.pk, step[0], actor=actor, reason='Quick Ops')
+    except QuickOpsError:
+        raise
     except ValidationError as exc:
         raise QuickOpsError(' '.join(exc.messages))
     except Exception as exc:  # the lifecycle service words its own refusals

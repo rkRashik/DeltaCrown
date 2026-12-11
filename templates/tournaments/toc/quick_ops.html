@@ -38,8 +38,27 @@
   <section class="qj-next" aria-label="Next step">
     <div><span class="qj-next__k">Next step</span><strong>{{ step.1 }}</strong><p>{{ step.2 }}</p></div>
     {% if step_blocked %}<p class="qj-help qj-help--warn">{% include "tournaments/quick_join/_icon.html" with name="alert" %}<span>{{ step_blocked }}</span></p>
-    {% else %}<form method="post" data-qj-form>{% csrf_token %}<input type="hidden" name="step" value="advance">
-      <button class="qj-btn qj-btn--primary" type="submit" data-busy="Working…">{{ step.1 }} {% include "tournaments/quick_join/_icon.html" with name="arrow" %}</button></form>{% endif %}
+    {% elif tournament.status == 'registration_open' %}
+      <details class="qj-stage-review">
+        <summary class="qj-btn qj-btn--quiet">Review closure</summary>
+        <p>Registration ends immediately, even if the scheduled deadline is later.</p>
+        {% if tournament.registration_end %}<p>Scheduled deadline: {{ tournament.registration_end|date:"j M Y, g:i A T" }}.</p>{% endif %}
+        {% if pending %}<p>{{ pending }} pending {{ pending|pluralize:"entry,entries" }}.{% if can_review_entries %} <a href="#entries">Review entries</a>{% endif %}</p>{% endif %}
+        <form method="post" data-qj-form>
+          {% csrf_token %}
+          <input type="hidden" name="step" value="advance">
+          <input type="hidden" name="expected_status" value="{{ tournament.status }}">
+          <button class="qj-btn qj-btn--primary" type="submit" name="confirm_close" value="yes" data-busy="Closing…">Confirm close registration</button>
+        </form>
+      </details>
+    {% else %}
+      <form method="post" data-qj-form>
+        {% csrf_token %}
+        <input type="hidden" name="step" value="advance">
+        <input type="hidden" name="expected_status" value="{{ tournament.status }}">
+        <button class="qj-btn qj-btn--primary" type="submit" data-busy="Working…">{{ step.1 }} {% include "tournaments/quick_join/_icon.html" with name="arrow" %}</button>
+      </form>
+    {% endif %}
   </section>
   {% endif %}
 

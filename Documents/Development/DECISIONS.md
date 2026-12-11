@@ -32,6 +32,8 @@ Decision state is independent of implementation status. Accepted constraints are
 
 **OL-14 rich text / 2026-12-11.** The tournament editor stores sanitized HTML in the existing fields. Readers use the same server-side allowlist and can still render legacy plain text, Markdown and escaped HTML. The authenticated settings API supplies formatted editor content alongside existing source values. Public descriptions omit the old organizer appendix. Publishing a rulebook version copies its sanitized content into the event rules. Editing a version keeps public rules intact until it is published.
 
+**OL-14 consequential actions / 2026-12-11.** Quick Operations shows the deadline and pending entries before closing registration. The action checks the expected stage and requires explicit confirmation. Freeze uses a keyboard-accessible confirmation and describes the recorded freeze state. Organizers coordinate any in-game pause and participant communication separately.
+
 **OL-10 mobile discovery / 2026-12-09.** Use native modal dialogs for the shared mobile picker and preserve each page’s existing catalog and query contract. Tournament discovery and Teams Hub retain server navigation. Arena and Scouting Grounds retain their existing live filtering. An open sheet gets a temporary history entry so Back dismisses it before leaving discovery.
 
 ## Adding a decision

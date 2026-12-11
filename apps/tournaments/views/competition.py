@@ -192,7 +192,8 @@ class TOCQuickOpsView(TOCRegistrationMethodView):
             ['manage_registrations', 'edit_settings'],
         )
 
-    NOTES = {'advance': 'Done.', 'decide': 'Saved.', 'all': 'Pending players approved.'}
+    NOTES = {'closed': 'Registration closed. You can still review pending entries.',
+             'decide': 'Saved.', 'all': 'Pending players approved.'}
 
     def _page(self, request, tournament, **extra):
         from apps.tournaments.services import quick_ops as qo
@@ -206,6 +207,8 @@ class TOCQuickOpsView(TOCRegistrationMethodView):
         rows = qo.entries(tournament)
         checker = StaffPermissionChecker(tournament, request.user)
         step = qo.next_step(tournament) if checker.can_edit_settings() else None
+        outcome = request.GET.get('ok', '')
+        note = f'Stage updated to {tournament.get_status_display()}.' if outcome == 'advance' else self.NOTES.get(outcome)
         return render(request, self.template_name, {
             'tournament': tournament, 'step': step, 'can_review_entries': checker.can_manage_registrations(), 'step_blocked': qo.blocked(tournament), 'rows': rows, 'progress': progress, 'champion': champ,
             'join_url': join_url, 'page_url': page_url, 'board': board, 'duo_on': duo.is_duo(tournament),
@@ -214,7 +217,7 @@ class TOCQuickOpsView(TOCRegistrationMethodView):
             'waiting': sum(r['duo_wait'] for r in rows),
             'posts': qo.posts(tournament, join_url=join_url or page_url, page_url=page_url, board=board, champ=champ,
                               ready=progress['ready'] if board.get('bracket') else 0),
-            'note': self.NOTES.get(request.GET.get('ok', '')), **extra,
+            'note': note, **extra,
         })
 
     def post(self, request, *args, **kwargs):
@@ -226,7 +229,13 @@ class TOCQuickOpsView(TOCRegistrationMethodView):
             raise Http404('Not authorized')
         try:
             if step == 'advance':
-                qo.advance(tournament, request.user)
+                updated = qo.advance(
+                    tournament, request.user,
+                    expected_status=request.POST.get('expected_status', ''),
+                    confirm_close=request.POST.get('confirm_close') == 'yes',
+                )
+                if updated.status == Tournament.REGISTRATION_CLOSED:
+                    step = 'closed'
             elif step == 'decide':
                 qo.decide(tournament, request.user, _int(request.POST.get('reg'), 0), request.POST.get('action', ''))
             elif step == 'all':
@@ -234,5 +243,6 @@ class TOCQuickOpsView(TOCRegistrationMethodView):
             else:
                 raise qo.QuickOpsError('Unknown action.')
         except qo.QuickOpsError as exc:
+            tournament.refresh_from_db()
             return self._page(request, tournament, error=str(exc))
         return redirect(reverse('toc:quick', kwargs={'slug': tournament.slug}) + f'?ok={step}')

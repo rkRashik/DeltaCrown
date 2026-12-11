@@ -493,6 +493,15 @@
         nav.dataset.bound = '1';
         const panels = Array.from(document.querySelectorAll('#view-settings [data-settings-category]'));
         const buttons = Array.from(nav.querySelectorAll('[data-settings-category-target]'));
+        function revealSelected() {
+            const selected = nav.querySelector('[aria-current="page"]');
+            if (!selected || nav.scrollWidth <= nav.clientWidth) return;
+            const strip = nav.getBoundingClientRect();
+            const item = selected.getBoundingClientRect();
+            if (item.left < strip.left || item.right > strip.right) {
+                nav.scrollLeft += (item.left + item.right - strip.left - strip.right) / 2;
+            }
+        }
         function select(category, updateHistory) {
             if (!buttons.some(button => button.dataset.settingsCategoryTarget === category)) category = 'general';
             panels.forEach(function (panel) {
@@ -502,6 +511,7 @@
                 if (button.dataset.settingsCategoryTarget === category) button.setAttribute('aria-current', 'page');
                 else button.removeAttribute('aria-current');
             });
+            requestAnimationFrame(revealSelected);
             if (updateHistory) {
                 const url = new URL(window.location.href);
                 url.searchParams.set('settings', category);
@@ -514,6 +524,10 @@
         });
         window.addEventListener('popstate', function () {
             select(new URL(window.location.href).searchParams.get('settings') || 'general', false);
+        });
+        document.fonts.ready.then(revealSelected);
+        document.addEventListener('toc:tab-changed', function (event) {
+            if (event.detail?.tab === 'settings') requestAnimationFrame(revealSelected);
         });
         select(new URL(window.location.href).searchParams.get('settings') || 'general', false);
     }

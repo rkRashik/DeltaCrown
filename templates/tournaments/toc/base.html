@@ -146,7 +146,7 @@
                     id="toc-action-btn"
                     data-cap-require="edit_settings"
                     class="flex items-center gap-2 px-4 py-2 rounded-xl text-[11px] font-black uppercase tracking-widest transition-all shadow-lg {% if is_frozen %}bg-dc-successBg text-dc-success border border-dc-success/30 hover:bg-dc-success hover:text-white{% else %}bg-dc-dangerBg text-dc-danger border border-dc-danger/30 hover:bg-dc-danger hover:text-white{% endif %}"
-                    {% if is_frozen %}data-click="TOC.overview.executeUnfreeze"{% else %}data-click-show="modal-freeze"{% endif %}
+                    {% if is_frozen %}data-click="TOC.overview.executeUnfreeze"{% else %}data-click="TOC.overview.openFreeze" aria-haspopup="dialog"{% endif %}
                 >
                     <i data-lucide="{% if is_frozen %}play{% else %}pause{% endif %}" class="w-3.5 h-3.5"></i>
                     <span>{% if is_frozen %}Resume{% else %}Freeze{% endif %}</span>
@@ -158,9 +158,8 @@
         {# ── Freeze banner (shown when tournament frozen) ── #}
         <div id="toc-freeze-banner" class="{% if not is_frozen %}hidden{% endif %} bg-dc-danger/10 border-b border-dc-danger/30 px-6 py-2.5 flex items-center justify-between shrink-0">
             <div class="flex items-center gap-3">
-                <i data-lucide="snowflake" class="w-4 h-4 text-dc-danger animate-pulse"></i>
+                <i data-lucide="snowflake" class="w-4 h-4 text-dc-danger" aria-hidden="true"></i>
                 <span class="text-xs font-bold text-dc-danger uppercase tracking-widest">Tournament Frozen</span>
-                <span class="text-[10px] text-dc-text">All automation halted. Active matches paused.</span>
             </div>
             <button class="text-[10px] font-bold text-white bg-dc-danger/20 border border-dc-danger/30 px-3 py-1 rounded hover:bg-dc-danger transition-colors" data-cap-require="edit_settings" data-click="TOC.overview.executeUnfreeze">
                 Unfreeze
@@ -4642,27 +4641,17 @@
     </div>
 
     {# ── Freeze Modal ── #}
-    <div id="modal-freeze" class="fixed inset-0 z-[110] hidden flex items-center justify-center">
-        <div class="absolute inset-0 bg-black/80 backdrop-blur-md"  data-click-hide="modal-freeze"></div>
-        <div class="bg-dc-surface border border-dc-danger shadow-[0_0_50px_rgba(255,42,85,0.3)] rounded-xl w-full max-w-md relative z-10 overflow-hidden">
-            <div class="h-2 w-full bg-dc-danger animate-pulse"></div>
-            <div class="p-6 text-center">
-                <div class="w-16 h-16 mx-auto bg-dc-dangerBg border-2 border-dc-danger rounded-full flex items-center justify-center mb-4 shadow-[0_0_20px_rgba(255,42,85,0.5)]">
-                    <i data-lucide="snowflake" class="w-8 h-8 text-dc-danger"></i>
-                </div>
-                <h2 class="font-display font-black text-2xl text-white mb-2">Execute Global Freeze?</h2>
-                <p class="text-sm text-dc-text mb-6">This will instantly halt all tournament automation, lock brackets, pause active match timers, and notify all participants of a technical pause.</p>
-                <div class="bg-dc-panel border border-dc-borderLight rounded-lg p-3 text-left mb-6">
-                    <label class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-2">Reason for Freeze (Required)</label>
-                    <input id="freeze-reason" type="text" class="w-full bg-dc-bg border border-dc-border rounded px-3 py-2 text-white text-xs focus:border-dc-danger outline-none" placeholder="e.g. Server Outage, Broadcast Issue...">
-                </div>
-                <div class="flex gap-3">
-                    <button class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-white text-xs font-bold rounded-lg hover:bg-white/5 transition-colors"  data-click-hide="modal-freeze">Cancel</button>
-                    <button class="flex-1 py-2.5 bg-dc-danger text-white text-xs font-black uppercase tracking-widest rounded-lg hover:bg-red-600 transition-colors shadow-[0_0_15px_rgba(255,42,85,0.5)]" data-cap-require="edit_settings" data-click="TOC.overview.executeFreeze">Freeze System</button>
-                </div>
-            </div>
-        </div>
-    </div>
+    <dialog id="modal-freeze" class="toc-stage-dialog" aria-labelledby="freeze-title" aria-describedby="freeze-description">
+        <h2 id="freeze-title">Freeze tournament?</h2>
+        <p id="freeze-description">This marks the tournament as frozen and records your reason in the activity log. Coordinate any pause with players and staff separately.</p>
+        <label for="freeze-reason">Reason (required)</label>
+        <input id="freeze-reason" type="text" class="toc-input" required minlength="3" autofocus>
+        <p id="freeze-error" class="toc-stage-error" role="alert" hidden></p>
+        <form method="dialog" class="toc-stage-actions">
+            <button type="submit" class="toc-workspace-button">Cancel</button>
+            <button type="button" id="modal-freeze-confirm" class="toc-workspace-button" data-cap-require="edit_settings" data-click="TOC.overview.executeFreeze">Freeze tournament</button>
+        </form>
+    </dialog>
 
     {# ── Toast stack ── #}
     <div id="toc-toast-stack" class="fixed bottom-6 right-6 z-[120] flex flex-col gap-3 pointer-events-none"></div>

@@ -4,6 +4,8 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 
 ## Tournament workspace (2026-12-11)
 
+* Independent visual and workflow reviewers inspected the protected UAT workspace. The branch incorporates master through `d5992319` and preserves [the official OwnLobby YouTube link](https://www.youtube.com/@ownlobbygg). The follow-up gives early registration closure a review step, preserves header actions at scaled desktop widths, exposes the selected Settings category on narrow screens, and uses an accessible Freeze confirmation with accurate copy. [Draft PR #92](https://github.com/rkRashik/DeltaCrown/pull/92) tracks validation. The eFootball Solo 1v1 pilot remains NO-GO until owner acceptance and an actual in-game rehearsal.
+
 * The owner reviewed Windows UAT and requested further refinement. The current work covers categorized settings, scoped saves, event-local scheduling, a searchable tournament switcher, lifecycle navigation, editor controls, a shared shell for event tools and separate participant and payment permissions. Public page configuration now uses the organizer theme. Versioned rulebooks use the shared editor and publishing updates the public rules. The pilot remains at the owner acceptance gate. Earlier candidate results below are historical.
 
 * The 2026-12-11 release candidate refined the organizer theme, announcement feed, schedule controls, rewards preview and wizard. The wizard, TOC settings and Rules & Info sections share a rich-text editor. Event detail, spectator preview, registration and hub resources share server-rendered formatting. Check-in can be configured when creating a draft.
