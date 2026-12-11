@@ -60,7 +60,7 @@
             <div class="hub-overview-share-preview">
               <div class="hub-overview-share-preview-logo-wrap" aria-hidden="true">
                 <img id="hub-overview-share-preview-logo" src="" alt="Game logo" class="hub-overview-game-logo-img hidden">
-                <i data-lucide="sparkles" class="w-4 h-4 text-cyan-200"></i>
+                <i data-lucide="sparkles" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i>
               </div>
               <div class="min-w-0">
                 <p id="hub-overview-share-preview-title" class="hub-overview-share-preview-title">Result Spotlight</p>
@@ -91,7 +91,7 @@
     </section>
   </div>
 
-  <section id="hub-overview-action-card" class="hub-overview-hero-card premium-glass-card {% if not hub_command_center.show %}hidden{% endif %}" data-lobby-state="{{ hub_command_center.lobby_state }}" data-outcome-state="{{ hub_command_center.outcome_state|default:'' }}">
+  <section id="hub-overview-action-card" class=" hub-overview-hero-card premium-glass-card {% if not hub_command_center.show %} hidden {% endif %}" data-lobby-state="{{ hub_command_center.lobby_state }}" data-outcome-state="{{ hub_command_center.outcome_state|default:'' }}">
     <canvas id="hub-overview-hero-fx-canvas" class="hub-overview-hero-fx-canvas" aria-hidden="true"></canvas>
     <div class="hub-overview-hero-grid">
       <div class="hub-overview-hero-left">
@@ -174,7 +174,7 @@
             <p class="hub-overview-hero-tile-label">Status</p>
             <div class="hub-overview-game-logo-wrap" aria-hidden="true">
               <img id="hub-overview-game-logo" src="" alt="Game logo" class="hub-overview-game-logo-img hidden">
-              <i data-lucide="gamepad-2" class="w-4 h-4 text-cyan-200"></i>
+              <i data-lucide="gamepad-2" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i>
             </div>
           </div>
           <p id="hub-overview-hero-outcome" class="hub-overview-hero-tile-value">Standby</p>
@@ -198,7 +198,7 @@
     </div>
   </section>
 
-  <section id="hub-overview-standby-card" class="hub-overview-standby-card hub-overview-system-card premium-glass-card {% if hub_command_center.show %}hidden{% endif %}">
+  <section id="hub-overview-standby-card" class=" hub-overview-standby-card hub-overview-system-card premium-glass-card {% if hub_command_center.show %} hidden {% endif %}">
     <div class="hub-overview-card-head">
       <div class="hub-overview-section-title">
 
@@ -243,7 +243,7 @@
 
           <div class="hub-overview-pipeline-rail">
             {% for step in hub_lifecycle_pipeline.steps %}
-            <div id="hub-pipeline-step-{{ step.key }}" data-pipeline-step="{{ step.key }}" class="hub-overview-pipeline-step {% if step.active %}is-active{% elif step.completed %}is-completed{% else %}is-upcoming{% endif %}">
+            <div id="hub-pipeline-step-{{ step.key }}" data-pipeline-step="{{ step.key }}" class=" hub-overview-pipeline-step {% if step.active %} is-active {% elif step.completed %} is-completed {% else %} is-upcoming {% endif %}">
               {% if step.active %}
               <div data-pipeline-circle class="hub-overview-pipeline-node is-active is-pulsing">
                 <span class="hub-overview-pipeline-core"></span>
@@ -295,19 +295,19 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
           {% if hub_command_center.champion_name %}
           <div class="rounded-xl border border-amber-300/25 bg-amber-300/5 px-4 py-3">
-            <p class="text-[10px] font-bold text-amber-300 uppercase tracking-widest">Champion</p>
+            <p class="text-xs font-bold text-amber-300">Champion</p>
             <p class="mt-1 text-sm font-bold text-white truncate">{{ hub_command_center.champion_name }}</p>
           </div>
           {% endif %}
           {% if hub_command_center.runner_up_name %}
           <div class="rounded-xl border border-zinc-300/15 bg-zinc-500/5 px-4 py-3">
-            <p class="text-[10px] font-bold text-zinc-300 uppercase tracking-widest">Runner-Up</p>
+            <p class="text-xs font-bold text-zinc-300">Runner-Up</p>
             <p class="mt-1 text-sm font-bold text-white truncate">{{ hub_command_center.runner_up_name }}</p>
           </div>
           {% endif %}
           {% if hub_command_center.third_place_name %}
           <div class="rounded-xl border border-orange-300/15 bg-orange-300/5 px-4 py-3">
-            <p class="text-[10px] font-bold text-orange-300 uppercase tracking-widest">Third Place</p>
+            <p class="text-xs font-bold text-orange-300">Third Place</p>
             <p class="mt-1 text-sm font-bold text-white truncate">{{ hub_command_center.third_place_name }}</p>
           </div>
           {% endif %}
@@ -420,23 +420,23 @@
 
       <div class="mt-5 md:mt-6 space-y-1">
         <div class="hub-overview-pass-row">
-          <span class="text-[9px] md:text-[10px] text-zinc-500 uppercase tracking-widest">Entry</span>
-          <span class="text-[10px] md:text-xs font-bold {% if hub_official_pass.entry_verified %}text-[#66FFAE]{% else %}text-amber-300{% endif %} flex items-center gap-1.5">
+          <span class="text-xs md:text-xs text-zinc-500">Entry</span>
+          <span class=" text-xs md:text-xs font-bold {% if hub_official_pass.entry_verified %} text-[#66FFAE] {% else %} text-amber-300 {% endif %} flex items-center gap-1.5 ">
             <i data-lucide="{% if hub_official_pass.entry_verified %}check-circle{% else %}hourglass{% endif %}" class="w-3.5 h-3.5"></i>
             {{ hub_official_pass.entry_status_label }}
           </span>
         </div>
         <div class="hub-overview-pass-row">
-          <span class="text-[9px] md:text-[10px] text-zinc-500 uppercase tracking-widest">Fee</span>
-          <span class="text-[10px] md:text-xs font-bold text-white font-mono">{{ hub_official_pass.fee_text }}</span>
+          <span class="text-xs md:text-xs text-zinc-500">Fee</span>
+          <span class="text-xs md:text-xs font-bold text-white">{{ hub_official_pass.fee_text }}</span>
         </div>
         <div class="hub-overview-pass-row">
-          <span class="text-[9px] md:text-[10px] text-zinc-500 uppercase tracking-widest">Status</span>
-          <span id="hub-overview-status-label" class="text-[10px] md:text-xs font-bold text-zinc-200 uppercase tracking-wide">{{ user_status }}</span>
+          <span class="text-xs md:text-xs text-zinc-500">Status</span>
+          <span id="hub-overview-status-label" class="text-xs md:text-xs font-bold text-zinc-200">{{ user_status }}</span>
         </div>
         <div class="hub-overview-pass-row">
-          <span class="text-[9px] md:text-[10px] text-zinc-500 uppercase tracking-widest">Participants</span>
-          <span id="hub-reg-count" class="text-[10px] md:text-xs font-bold text-white font-mono">{{ reg_count }}</span>
+          <span class="text-xs md:text-xs text-zinc-500">Participants</span>
+          <span id="hub-reg-count" class="text-xs md:text-xs font-bold text-white">{{ reg_count }}</span>
         </div>
         <button id="openTicketModal" type="button" data-click="HubEngine.openTicketModal" class="hub-overview-btn tertiary w-full mt-2 justify-center">
           <i data-lucide="ticket" class="w-4 h-4"></i>
@@ -460,16 +460,16 @@
 
       <div id="hub-overview-announcements-feed" class="space-y-0">
         {% for ann in announcements|slice:":5" %}
-        <article class="hub-overview-ann-item {% if forloop.first %}latest{% endif %}">
-          <div class="hub-overview-ann-icon {% if ann.type == 'urgent' %}urgent{% elif ann.type == 'warning' %}warning{% elif ann.type == 'success' %}success{% else %}info{% endif %}">
+        <article class=" hub-overview-ann-item {% if forloop.first %} latest {% endif %}">
+          <div class=" hub-overview-ann-icon {% if ann.type == 'urgent' %} urgent {% elif ann.type == 'warning' %} warning {% elif ann.type == 'success' %} success {% else %} info {% endif %}">
             <i data-lucide="{{ ann.icon|default:'megaphone' }}" class="w-3.5 h-3.5"></i>
           </div>
           <div class="flex-1 min-w-0">
             <div class="flex justify-between gap-3 mb-1">
               <p class="hub-overview-ann-title text-xs md:text-sm font-bold text-white truncate">{{ ann.title|default:'Announcement' }}</p>
-              <span class="hub-overview-ann-time text-[9px] md:text-[10px] font-mono text-gray-500 whitespace-nowrap" data-ann-created-at="{{ ann.created_at|default:'' }}">{{ ann.time_ago }}</span>
+              <span class="hub-overview-ann-time text-xs md:text-xs text-gray-500 whitespace-nowrap" data-ann-created-at="{{ ann.created_at|default:'' }}">{{ ann.time_ago }}</span>
             </div>
-            <p class="hub-overview-ann-body text-[11px] text-zinc-400 leading-relaxed">{{ ann.message }}</p>
+            <p class="hub-overview-ann-body text-xs text-zinc-400 leading-relaxed">{{ ann.message }}</p>
           </div>
         </article>
         {% empty %}
@@ -501,15 +501,15 @@
           <div class="hub-overview-guide-index">1</div>
           <div>
             <p class="font-bold text-white text-sm mb-0.5">Check In</p>
-            <p class="text-[10px] md:text-[11px] text-gray-400 leading-snug">Confirm your attendance before the window closes.</p>
+            <p class="text-xs md:text-xs text-gray-400 leading-snug">Confirm your attendance before the window closes.</p>
           </div>
         </div>
 
-        <div class="hub-overview-guide-item {% if hub_command_center.lobby_state == 'lobby_closed' or hub_command_center.lobby_state == 'forfeit_review' %}opacity-55{% endif %}">
+        <div class=" hub-overview-guide-item {% if hub_command_center.lobby_state == 'lobby_closed' or hub_command_center.lobby_state == 'forfeit_review' %} opacity-55 {% endif %}">
           <div class="hub-overview-guide-index">2</div>
           <div>
             <p class="font-bold text-white text-sm mb-0.5">{% if hub_command_center.lobby_state == 'lobby_closed' or hub_command_center.lobby_state == 'forfeit_review' %}Lobby Expired{% else %}Enter Lobby{% endif %}</p>
-            <p class="text-[10px] md:text-[11px] text-gray-400 leading-snug">{% if hub_command_center.lobby_state == 'lobby_closed' or hub_command_center.lobby_state == 'forfeit_review' %}The lobby window has closed. Request a reschedule if needed.{% else %}Coordinate with your opponent and complete pre-match setup.{% endif %}</p>
+            <p class="text-xs md:text-xs text-gray-400 leading-snug">{% if hub_command_center.lobby_state == 'lobby_closed' or hub_command_center.lobby_state == 'forfeit_review' %}The lobby window has closed. Request a reschedule if needed.{% else %}Coordinate with your opponent and complete pre-match setup.{% endif %}</p>
           </div>
         </div>
 
@@ -517,7 +517,7 @@
           <div class="hub-overview-guide-index">3</div>
           <div>
             <p class="font-bold text-white text-sm mb-0.5">Play Match</p>
-            <p class="text-[10px] md:text-[11px] text-gray-400 leading-snug">Complete the match under the configured tournament rules.</p>
+            <p class="text-xs md:text-xs text-gray-400 leading-snug">Complete the match under the configured tournament rules.</p>
           </div>
         </div>
 
@@ -525,7 +525,7 @@
           <div class="hub-overview-guide-index">4</div>
           <div>
             <p class="font-bold text-white text-sm mb-0.5">Report Score</p>
-            <p class="text-[10px] md:text-[11px] text-gray-400 leading-snug">Submit score evidence and finalize your result flow.</p>
+            <p class="text-xs md:text-xs text-gray-400 leading-snug">Submit score evidence and finalize your result flow.</p>
           </div>
         </div>
       </div>
@@ -551,7 +551,7 @@
           </div>
           <div class="hub-overview-resource-copy">
             <p class="text-xs font-bold text-white">Rulebook</p>
-            <p class="text-[9px] md:text-[10px] text-gray-500">Review anti-cheat and submission rules.</p>
+            <p class="text-xs md:text-xs text-gray-500">Review anti-cheat and submission rules.</p>
           </div>
           <span class="hub-overview-resource-arrow" aria-hidden="true">
             <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
@@ -564,7 +564,7 @@
           </div>
           <div class="hub-overview-resource-copy">
             <p class="text-xs font-bold text-white">Timeline and Schedule</p>
-            <p class="text-[9px] md:text-[10px] text-gray-500">Track all windows and round timings.</p>
+            <p class="text-xs md:text-xs text-gray-500">Track all windows and round timings.</p>
           </div>
           <span class="hub-overview-resource-arrow" aria-hidden="true">
             <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
@@ -577,7 +577,7 @@
           </div>
           <div class="hub-overview-resource-copy">
             <p class="text-xs font-bold text-white">Support and Disputes</p>
-            <p class="text-[9px] md:text-[10px] text-gray-500">Open support ticket for urgent match issues.</p>
+            <p class="text-xs md:text-xs text-gray-500">Open support ticket for urgent match issues.</p>
           </div>
           <span class="hub-overview-resource-arrow" aria-hidden="true">
             <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>

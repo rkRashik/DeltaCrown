@@ -4981,6 +4981,13 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
         include_all_matches = requested_scope == 'all'
         show_full_matchup = is_staff_view or include_all_matches
         participant_id = (registration.team_id if registration else None) if is_team else request.user.id
+        if not is_team and registration and registration.id != participant_id:
+            # Solo matches reference the registration id; older rows used the user id.
+            reg_in_matches = Match.objects.filter(
+                tournament=tournament, is_deleted=False,
+            ).filter(models.Q(participant1_id=registration.id) | models.Q(participant2_id=registration.id)).exists()
+            if reg_in_matches:
+                participant_id = registration.id
 
         # Canonical read model — one source of truth for stage/round_label.
         from apps.tournaments.services.match_read_model import MatchReadModel

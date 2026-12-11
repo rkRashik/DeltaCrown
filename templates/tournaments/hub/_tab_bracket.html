@@ -10,8 +10,8 @@
   {% comment %}── Header — exactly matches demo ────────────────────────{% endcomment %}
   <div class="flex justify-between items-end mb-12">
     <div>
-      <h2 class="font-display font-black text-4xl text-white tracking-wide">Championship Bracket</h2>
-      <p class="font-mono text-xs text-gray-400 mt-2">
+      <h2 class="font-semibold text-3xl text-white">Championship Bracket</h2>
+      <p class="text-xs text-gray-400 mt-2">
         <span id="bracket-format-label">{{ tournament.get_format_display|default:tournament.format|default:"Single Elimination" }}</span>
       </p>
     </div>
@@ -48,7 +48,7 @@
       <div class="text-center">
         <div class="premium-card bg-transparent border-2 border-dashed border-white/10 rounded-xl overflow-hidden flex flex-col items-center justify-center p-10 h-[150px] mx-auto max-w-xs">
           <i data-lucide="trophy" class="w-8 h-8 text-gray-600 mb-3"></i>
-          <span id="bracket-empty-title" class="font-mono text-xs text-gray-500 uppercase tracking-widest">Awaiting Bracket Generation</span>
+          <span id="bracket-empty-title" class="text-xs text-gray-500">Awaiting Bracket Generation</span>
         </div>
         <p id="bracket-empty-message" class="text-sm text-gray-500 max-w-md mt-6">
           The tournament bracket will appear here once the organizer generates matchups.

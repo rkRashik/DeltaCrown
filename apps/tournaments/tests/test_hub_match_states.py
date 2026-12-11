@@ -156,3 +156,24 @@ def test_progress_does_not_say_playing_before_the_event_is_live(arena):
     pipeline = _build_hub_lifecycle_pipeline(tournament, command_center=command)
 
     assert pipeline['active_key'] == 'scheduled'
+
+
+def test_solo_matches_api_finds_matches_stored_by_registration_id(arena, client):
+    """Solo matches reference the registration id, which is not the user id."""
+    from django.urls import reverse
+
+    build, match, me, now = arena
+    tournament, registration, bracket = build()
+    Registration.objects.filter(pk=registration.pk).update(id=registration.id + 1000)
+    registration = Registration.objects.get(tournament=tournament, user=me)
+    assert registration.id != me.id
+    Match.objects.create(
+        tournament=tournament, bracket=bracket, round_number=1, match_number=1,
+        participant1_id=registration.id, participant1_name='Me',
+        participant2_id=None, participant2_name='',
+        scheduled_time=now + timedelta(hours=20), state=Match.SCHEDULED)
+
+    client.force_login(me)
+    data = client.get(reverse('tournaments:hub_matches_api', kwargs={'slug': tournament.slug})).json()
+
+    assert [m['is_my_match'] for m in data['active_matches']] == [True]

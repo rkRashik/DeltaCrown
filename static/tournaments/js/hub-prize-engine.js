@@ -68,8 +68,8 @@
     var currencyEl = document.getElementById('prize-engine-currency');
     var coinsEl = document.getElementById('prize-engine-coins');
     var statusEl = document.getElementById('prize-tournament-status');
-    if (fiatEl) fiatEl.textContent = data.fiat_pool ? fmt(data.fiat_pool) : 'TBA';
-    if (currencyEl) currencyEl.textContent = data.currency || 'BDT';
+    if (fiatEl) fiatEl.textContent = data.fiat_pool ? fmt(data.fiat_pool) : 'To be announced';
+    if (currencyEl) { currencyEl.textContent = data.currency || 'BDT'; currencyEl.classList.toggle('hidden', !data.fiat_pool); }
     if (coinsEl) coinsEl.textContent = fmt(data.coin_pool || 0);
     if (data.result_status && data.result_status.placements_published) {
       show('prize-engine-finalized');
