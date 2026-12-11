@@ -43,12 +43,13 @@
       </div>
 
       <div style="position:absolute;top:64px;left:16px;z-index:10;">
-        <span style="display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.05em;backdrop-filter:blur(12px);
+        <span style="display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;backdrop-filter:blur(12px);
           {% if is_live_phase %}background:rgba(255,59,92,0.2);color:#FF6076;box-shadow:0 0 0 1px rgba(255,59,92,0.4);
           {% elif is_completed_phase %}background:rgba(148,163,184,0.2);color:#A7A198;box-shadow:0 0 0 1px rgba(148,163,184,0.2);
-          {% else %}background:rgba(46,204,113,0.2);color:#2ECC71;box-shadow:0 0 0 1px rgba(46,204,113,0.3);{% endif %}">
+          {% elif tournament_phase == 'registration_open' %}background:rgba(127,211,160,0.16);color:#7FD3A0;box-shadow:0 0 0 1px rgba(127,211,160,0.35);
+          {% else %}background:rgba(11,12,12,0.72);color:#F6F1E7;box-shadow:0 0 0 1px rgba(246,241,231,0.12);{% endif %}">
           {% if is_live_phase %}<span class="tdm-live-dot"></span>{% endif %}
-          {{ effective_status_display|upper }}
+          {{ effective_status_display }}
         </span>
       </div>
 
@@ -74,7 +75,7 @@
     <div style="margin:0 16px;margin-top:-8px;position:relative;z-index:5;">
       <div style="padding:16px;border-radius:20px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.07),0 16px 40px -16px rgba(0,0,0,0.6);">
 
-        {% if is_registration_phase and tournament.registration_end %}
+        {% if tournament_phase == 'registration_open' and tournament.registration_end %}
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding:10px 14px;border-radius:13px;background:rgba(255,255,255,0.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.07);">
           <span style="font-size:12px;font-weight:600;color:#A7A198;">Registration closes</span>
           <span class="tdm-mono" style="font-weight:700;font-size:14px;color:#F6F1E7;letter-spacing:.04em;" data-countdown="{{ tournament.registration_end|date:'c' }}" data-countdown-done="Closed">--:--:--</span>

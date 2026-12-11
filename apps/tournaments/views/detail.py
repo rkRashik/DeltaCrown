@@ -541,18 +541,18 @@ class TournamentDetailView(DetailView):
         # Registration phase extras
         if phase_ctx['is_registration_phase']:
             # Countdown targets
+            target, label = None, None
             if tournament.status == 'registration_open' and tournament.registration_end:
-                phase_ctx['countdown_target'] = tournament.registration_end.isoformat()
-                phase_ctx['countdown_label'] = 'Registration closes in'
+                target, label = tournament.registration_end, 'Registration closes in'
             elif tournament.status in ['registration_closed', 'published'] and tournament.tournament_start:
-                phase_ctx['countdown_target'] = tournament.tournament_start.isoformat()
-                phase_ctx['countdown_label'] = 'Tournament starts in'
+                target, label = tournament.tournament_start, 'Tournament starts in'
             elif tournament.status == 'registration_open' and not tournament.registration_end and tournament.tournament_start:
-                phase_ctx['countdown_target'] = tournament.tournament_start.isoformat()
-                phase_ctx['countdown_label'] = 'Tournament starts in'
-            else:
-                phase_ctx['countdown_target'] = None
-                phase_ctx['countdown_label'] = None
+                target, label = tournament.tournament_start, 'Tournament starts in'
+            # A passed target would render a frozen 00:00:00; show the status instead.
+            if target and target <= now:
+                target, label = None, None
+            phase_ctx['countdown_target'] = target.isoformat() if target else None
+            phase_ctx['countdown_label'] = label
 
             # Check-in info
             phase_ctx['is_checkin_phase'] = tournament.status == 'registration_closed'
@@ -2821,7 +2821,7 @@ def _build_detail_action_context(tournament, user, *, context):
             )
         elif viewer_is_participant:
             secondary = _action(
-                label='Open HUB',
+                label='Open match hub',
                 url=reverse('tournaments:tournament_hub', kwargs={'slug': tournament.slug}),
                 icon='layout-dashboard',
                 tone='hub',
@@ -2839,7 +2839,7 @@ def _build_detail_action_context(tournament, user, *, context):
             kind='manage',
         )
         secondary = _action(
-            label='Open HUB',
+            label='Open match hub',
             url=reverse('tournaments:tournament_hub', kwargs={'slug': tournament.slug}),
             icon='layout-dashboard',
             tone='hub',
@@ -2851,9 +2851,9 @@ def _build_detail_action_context(tournament, user, *, context):
         if user_next_match is not None and context.get('user_next_match_lobby_opens_at'):
             note = 'Your next match is scheduled. Lobby access will unlock at the correct runtime window.'
         else:
-            note = 'You are registered for this tournament. Open HUB for match and check-in updates.'
+            note = 'You are registered for this tournament. Open your match hub for check-in and match updates.'
         primary = _action(
-            label='Open HUB',
+            label='Open match hub',
             url=reverse('tournaments:tournament_hub', kwargs={'slug': tournament.slug}),
             icon='layout-dashboard',
             tone='hub',

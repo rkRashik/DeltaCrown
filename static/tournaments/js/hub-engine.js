@@ -4564,18 +4564,18 @@ const HubEngine = (() => {
       if (token === 'W') return 'Win';
       if (token === 'L') return 'Loss';
       if (token === 'D') return 'Draw';
-      return 'Data Pending';
+      return '—';
     };
 
     const resolveScoreline = (match) => {
-      if (!match || typeof match !== 'object') return 'Data Pending';
+      if (!match || typeof match !== 'object') return '—';
       const yourScore = readNumber(match?.your_score);
       const oppScore = readNumber(match?.opponent_score);
       if (yourScore !== null && oppScore !== null) return `${yourScore}-${oppScore}`;
       const p1Score = readNumber(match?.p1_score);
       const p2Score = readNumber(match?.p2_score);
       if (p1Score !== null && p2Score !== null) return `${p1Score}-${p2Score}`;
-      return 'Data Pending';
+      return '—';
     };
 
     const extractOpponentFormTokens = (match) => {
@@ -4655,9 +4655,9 @@ const HubEngine = (() => {
 
     const makePendingStats = (base) => ({
       ...base,
-      winrateValue: 'Data Pending',
-      recordValue: 'Data Pending',
-      liveValue: 'Data Pending',
+      winrateValue: '—',
+      recordValue: '—',
+      liveValue: '—',
     });
 
     const resolvePlayerStats = () => {
@@ -4666,9 +4666,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Goals / Match',
           liveLabel: 'Clean Sheets',
-          winrateValue: hasReliableHistory ? myWinRate : 'Data Pending',
-          recordValue: hasReliableHistory ? (avgGoals || 'N/A') : 'Data Pending',
-          liveValue: hasReliableHistory ? String(cleanSheets) : 'Data Pending',
+          winrateValue: hasReliableHistory ? myWinRate : '—',
+          recordValue: hasReliableHistory ? (avgGoals || 'N/A') : '—',
+          liveValue: hasReliableHistory ? String(cleanSheets) : '—',
         };
       }
 
@@ -4695,9 +4695,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Rounds Won / Match',
           liveLabel: 'K/D',
-          winrateValue: hasReliableHistory ? myWinRate : 'Data Pending',
-          recordValue: avgRounds || (hasReliableHistory ? (avgGoals || 'N/A') : 'Data Pending'),
-          liveValue: kdFromRows || kdFromTotals || 'Data Pending',
+          winrateValue: hasReliableHistory ? myWinRate : '—',
+          recordValue: avgRounds || (hasReliableHistory ? (avgGoals || 'N/A') : '—'),
+          liveValue: kdFromRows || kdFromTotals || '—',
         };
       }
 
@@ -4719,9 +4719,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Placement',
           liveLabel: 'Avg Kills / Match',
-          winrateValue: hasReliableHistory ? myWinRate : 'Data Pending',
-          recordValue: avgPlacement || 'Data Pending',
-          liveValue: avgKills || 'Data Pending',
+          winrateValue: hasReliableHistory ? myWinRate : '—',
+          recordValue: avgPlacement || '—',
+          liveValue: avgKills || '—',
         };
       }
 
@@ -4747,9 +4747,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Kills / Match',
           liveLabel: 'KDA',
-          winrateValue: hasReliableHistory ? myWinRate : 'Data Pending',
-          recordValue: avgKills || 'Data Pending',
-          liveValue: kdaFromRows || kdaFromTotals || 'Data Pending',
+          winrateValue: hasReliableHistory ? myWinRate : '—',
+          recordValue: avgKills || '—',
+          liveValue: kdaFromRows || kdaFromTotals || '—',
         };
       }
 
@@ -4757,9 +4757,9 @@ const HubEngine = (() => {
         winrateLabel: 'Win Rate',
         recordLabel: 'Avg Score / Match',
         liveLabel: 'Matches Played',
-        winrateValue: hasReliableHistory ? myWinRate : 'Data Pending',
-        recordValue: hasReliableHistory ? (avgGoals || 'N/A') : 'Data Pending',
-        liveValue: hasReliableHistory ? String(resolvedMatches) : 'Data Pending',
+        winrateValue: hasReliableHistory ? myWinRate : '—',
+        recordValue: hasReliableHistory ? (avgGoals || 'N/A') : '—',
+        liveValue: hasReliableHistory ? String(resolvedMatches) : '—',
       };
     };
 
@@ -4769,9 +4769,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Goals / Match',
           liveLabel: 'Clean Sheets',
-          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || 'Data Pending',
-          recordValue: resolveTargetMetric(['opponent_avg_goals', 'opponent_stats.avg_goals', 'opponent_avg_score', 'opponent_stats.avg_score']) || 'Data Pending',
-          liveValue: resolveTargetMetric(['opponent_clean_sheets', 'opponent_stats.clean_sheets']) || 'Data Pending',
+          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
+          recordValue: resolveTargetMetric(['opponent_avg_goals', 'opponent_stats.avg_goals', 'opponent_avg_score', 'opponent_stats.avg_score']) || '—',
+          liveValue: resolveTargetMetric(['opponent_clean_sheets', 'opponent_stats.clean_sheets']) || '—',
         };
       }
 
@@ -4782,9 +4782,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Rounds Won / Match',
           liveLabel: kdValue ? 'K/D' : 'Clean Wins / Maps',
-          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || 'Data Pending',
-          recordValue: resolveTargetMetric(['opponent_avg_rounds_won', 'opponent_rounds_won_avg', 'opponent_stats.avg_rounds_won', 'opponent_stats.avg_round_wins']) || 'Data Pending',
-          liveValue: kdValue || cleanMaps || 'Data Pending',
+          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
+          recordValue: resolveTargetMetric(['opponent_avg_rounds_won', 'opponent_rounds_won_avg', 'opponent_stats.avg_rounds_won', 'opponent_stats.avg_round_wins']) || '—',
+          liveValue: kdValue || cleanMaps || '—',
         };
       }
 
@@ -4793,9 +4793,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Placement',
           liveLabel: 'Avg Kills / Match',
-          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || 'Data Pending',
-          recordValue: resolveTargetMetric(['opponent_avg_placement', 'opponent_placement_avg', 'opponent_stats.avg_placement']) || 'Data Pending',
-          liveValue: resolveTargetMetric(['opponent_avg_kills', 'opponent_kills_avg', 'opponent_stats.avg_kills']) || 'Data Pending',
+          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
+          recordValue: resolveTargetMetric(['opponent_avg_placement', 'opponent_placement_avg', 'opponent_stats.avg_placement']) || '—',
+          liveValue: resolveTargetMetric(['opponent_avg_kills', 'opponent_kills_avg', 'opponent_stats.avg_kills']) || '—',
         };
       }
 
@@ -4806,9 +4806,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Kills / Match',
           liveLabel: kdaValue ? 'KDA' : 'Avg Deaths / Match',
-          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || 'Data Pending',
-          recordValue: resolveTargetMetric(['opponent_avg_kills', 'opponent_stats.avg_kills']) || 'Data Pending',
-          liveValue: kdaValue || deathsValue || 'Data Pending',
+          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
+          recordValue: resolveTargetMetric(['opponent_avg_kills', 'opponent_stats.avg_kills']) || '—',
+          liveValue: kdaValue || deathsValue || '—',
         };
       }
 
@@ -4816,15 +4816,15 @@ const HubEngine = (() => {
         winrateLabel: 'Win Rate',
         recordLabel: 'Avg Score / Match',
         liveLabel: 'Match Record',
-        winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || 'Data Pending',
-        recordValue: resolveTargetMetric(['opponent_avg_score', 'opponent_stats.avg_score', 'opponent_avg_goals', 'opponent_stats.avg_goals']) || 'Data Pending',
+        winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
+        recordValue: resolveTargetMetric(['opponent_avg_score', 'opponent_stats.avg_score', 'opponent_avg_goals', 'opponent_stats.avg_goals']) || '—',
         liveValue: String(firstNonEmptyValue(
           getPathValue(target, 'opponent_record'),
           getPathValue(target, 'opponent_stats.record'),
           getPathValue(target, 'opponent_stats.wins') && getPathValue(target, 'opponent_stats.losses')
             ? `${getPathValue(target, 'opponent_stats.wins')}W-${getPathValue(target, 'opponent_stats.losses')}L`
             : '',
-        ) || 'Data Pending'),
+        ) || '—'),
       };
     };
 
@@ -4871,7 +4871,7 @@ const HubEngine = (() => {
     const opponentFormTokens = hasVerifiedOpponent ? extractOpponentFormTokens(target) : ['-', '-', '-', '-'];
 
     const opponentStats = resolveOpponentStats();
-    const hasOpponentMetricData = [opponentStats.winrateValue, opponentStats.recordValue, opponentStats.liveValue].some((value) => value !== 'Data Pending');
+    const hasOpponentMetricData = [opponentStats.winrateValue, opponentStats.recordValue, opponentStats.liveValue].some((value) => value !== '—');
     const hasOpponentFormData = opponentFormTokens.some((token) => token !== '-');
     const matchContext = formatMatchContext(target);
 
@@ -4914,7 +4914,7 @@ const HubEngine = (() => {
           latestHistory?.round_name,
           latestHistory?.stage_label,
           latestHistory?.match_stage_label,
-          'Data Pending',
+          '—',
         ),
         liveValue: resolveScoreline(latestHistory),
       },
@@ -5042,8 +5042,8 @@ const HubEngine = (() => {
       const hasVerifiedTarget = Boolean(target && !['completed', 'forfeit', 'cancelled'].includes(targetState));
 
       let heroScenario = 'pending';
-      let resolvedTitle = backendCommand.title || 'Standing By';
-      let resolvedSubtitle = backendCommand.subtitle || 'No immediate match action is required. Monitor announcements and schedule updates.';
+      let resolvedTitle = backendCommand.title || 'Waiting for your match';
+      let resolvedSubtitle = backendCommand.subtitle || 'Nothing to do right now. Your next match appears here as soon as it is set.';
 
       if (outcomeState === 'eliminated') {
         heroScenario = 'eliminated';
@@ -5051,30 +5051,30 @@ const HubEngine = (() => {
         resolvedSubtitle = 'Your tournament run has ended. Review final standings, bracket outcomes, and support options if needed.';
       } else if (seasonComplete) {
         heroScenario = 'season_complete';
-        resolvedTitle = 'Season Complete';
-        resolvedSubtitle = 'Tournament operations are complete. Review final results, announcements, and records.';
+        resolvedTitle = 'Tournament complete';
+        resolvedSubtitle = 'The tournament has finished. See the final results and standings.';
       } else if (countdownMode === 'live' || lobbyState === 'live' || targetState === 'live') {
         heroScenario = 'live';
-        resolvedTitle = 'Live Ops';
-        resolvedSubtitle = 'Your tournament session is active. Review assignment details and complete required actions.';
+        resolvedTitle = 'Match day';
+        resolvedSubtitle = 'Your tournament is live. Check your match below and follow the steps.';
       } else if (outcomeState === 'advanced') {
         if (hasVerifiedTarget) {
           heroScenario = 'advanced';
           resolvedTitle = 'Advanced in Bracket';
-          resolvedSubtitle = 'Victory secured. Keep momentum and watch for your next assignment update.';
+          resolvedSubtitle = 'You won. Watch here for your next match.';
         } else {
           heroScenario = 'pending';
-          resolvedTitle = 'Assignment Pending';
-          resolvedSubtitle = 'You advanced successfully. Your next verified matchup will appear once the bracket updates.';
+          resolvedTitle = 'Next match pending';
+          resolvedSubtitle = 'You advanced. Your next opponent appears here once the bracket updates.';
         }
       } else if (status === 'live' && hasVerifiedTarget) {
         heroScenario = 'live';
-        resolvedTitle = 'Live Ops';
-        resolvedSubtitle = 'Your tournament session is active. Review assignment details and complete required actions.';
+        resolvedTitle = 'Match day';
+        resolvedSubtitle = 'Your tournament is live. Check your match below and follow the steps.';
       } else {
         heroScenario = 'standby';
-        resolvedTitle = 'Standing By';
-        resolvedSubtitle = 'No immediate match action is required. Monitor announcements and schedule updates.';
+        resolvedTitle = 'Waiting for your match';
+        resolvedSubtitle = 'Nothing to do right now. Your next match appears here as soon as it is set.';
       }
 
       const scenarioState = heroScenario === 'advanced'
@@ -5102,9 +5102,9 @@ const HubEngine = (() => {
       if (heroOutcome) {
         if (heroScenario === 'advanced') heroOutcome.textContent = 'Advanced';
         else if (heroScenario === 'eliminated') heroOutcome.textContent = 'Run Ended';
-        else if (heroScenario === 'season_complete') heroOutcome.textContent = 'Season Complete';
-        else if (heroScenario === 'live') heroOutcome.textContent = 'Live Ops';
-        else heroOutcome.textContent = 'Standing By';
+        else if (heroScenario === 'season_complete') heroOutcome.textContent = 'Tournament complete';
+        else if (heroScenario === 'live') heroOutcome.textContent = 'Match day';
+        else heroOutcome.textContent = 'Waiting for your match';
       }
 
       if (timeLabel) {
@@ -5183,24 +5183,24 @@ const HubEngine = (() => {
       if (runEnded) {
         setHeroTitle('Run Complete', 'eliminated');
       } else if (seasonComplete) {
-        setHeroTitle('Season Complete', 'season_complete');
+        setHeroTitle('Tournament complete', 'season_complete');
       } else {
-        setHeroTitle('Standing By', 'pending');
+        setHeroTitle('Waiting for your match', 'pending');
       }
       if (subtitle) {
         if (runEnded) {
           subtitle.textContent = 'Your tournament run has ended. Review final standings, bracket outcomes, and support options if needed.';
         } else if (seasonComplete) {
-          subtitle.textContent = 'Tournament operations are complete. Review final results, announcements, and records.';
+          subtitle.textContent = 'The tournament has finished. See the final results and standings.';
         } else {
-          subtitle.textContent = 'No immediate match action is required. Monitor announcements and schedule updates.';
+          subtitle.textContent = 'Nothing to do right now. Your next match appears here as soon as it is set.';
         }
       }
       if (meta) meta.classList.add('hidden');
       if (heroOutcome) {
         if (runEnded) heroOutcome.textContent = 'Run Ended';
-        else if (seasonComplete) heroOutcome.textContent = 'Season Complete';
-        else heroOutcome.textContent = 'Standing By';
+        else if (seasonComplete) heroOutcome.textContent = 'Tournament complete';
+        else heroOutcome.textContent = 'Waiting for your match';
       }
       if (timeLabel) {
         const phaseLabel = stateData?.phase_event?.label;
@@ -5285,27 +5285,27 @@ const HubEngine = (() => {
     if (isLive) {
       card.dataset.tone = 'danger';
       _setOverviewBadgeTone(badge, 'danger', 'Live');
-      setHeroTitle('Live Ops', 'live');
-      if (heroOutcome) heroOutcome.textContent = 'Live Ops';
+      setHeroTitle('Match day', 'live');
+      if (heroOutcome) heroOutcome.textContent = 'Match day';
     } else if (isLobbyClosed) {
       card.dataset.tone = 'danger';
       _setOverviewBadgeTone(badge, 'danger', 'Lobby Closed');
-      setHeroTitle('Assignment Pending', 'pending');
+      setHeroTitle('Next match pending', 'pending');
       if (heroOutcome) heroOutcome.textContent = 'Window Closed';
     } else if (isLobbyWindowOpen) {
       card.dataset.tone = 'success';
       _setOverviewBadgeTone(badge, 'success', 'Lobby Open');
-      setHeroTitle('Live Ops', 'live');
+      setHeroTitle('Match day', 'live');
       if (heroOutcome) heroOutcome.textContent = 'Action Ready';
     } else if (isReady) {
       card.dataset.tone = 'success';
       _setOverviewBadgeTone(badge, 'success', 'Ready');
-      setHeroTitle('Live Ops', 'live');
+      setHeroTitle('Match day', 'live');
       if (heroOutcome) heroOutcome.textContent = 'Action Ready';
     } else {
       card.dataset.tone = 'info';
       _setOverviewBadgeTone(badge, 'info', opensAt ? 'Upcoming' : 'Up Next');
-      setHeroTitle('Assignment Pending', 'pending');
+      setHeroTitle('Next match pending', 'pending');
       if (heroOutcome) heroOutcome.textContent = 'Pending';
     }
 
@@ -5325,7 +5325,7 @@ const HubEngine = (() => {
         : 'Schedule time pending.';
 
       if (isLive) {
-        subtitle.textContent = 'Your tournament session is active. Review assignment details and complete required actions.';
+        subtitle.textContent = 'Your tournament is live. Check your match below and follow the steps.';
       } else if (isLobbyClosed) {
         subtitle.textContent = 'Your lobby window has closed for this assignment. Request a reschedule or contact support if needed.';
       } else if (isLobbyWindowOpen) {

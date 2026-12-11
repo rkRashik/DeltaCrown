@@ -1402,7 +1402,7 @@ def _resolve_hub_command_center(
     badge_tone = 'info'
     title = f"VS {opponent_name}"
     subtitle = 'Your next match assignment is staged.'
-    hint = 'Follow mission progress while the bracket advances.'
+    hint = 'Your opponent and match room appear here when the bracket is set.'
     countdown_label = 'Match Starts In'
     countdown_target = scheduled_at.isoformat() if scheduled_at else ''
     countdown_mode = 'countdown' if countdown_target else 'static'
@@ -1502,7 +1502,8 @@ def _resolve_hub_command_center(
         except Bracket.DoesNotExist:
             match_round_name = f'Round {target.round_number}'
     else:
-        match_stage_label = 'Group Stage'
+        # Bracket-less matches are only a group stage when the format has groups.
+        match_stage_label = 'Group Stage' if tournament.format == Tournament.GROUP_PLAYOFF else ''
         match_round_name = f'Round {target.round_number}' if target.round_number else ''
 
     payload_match_id = target.id if target else None
@@ -1600,7 +1601,7 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
         {'key': 'registered', 'label': 'Registered', 'icon': 'check'},
         {'key': 'drawn', 'label': 'Drawn', 'icon': 'shuffle'},
         {'key': 'scheduled', 'label': 'Scheduled', 'icon': 'calendar-check'},
-        {'key': 'live_ops', 'label': 'Live Ops', 'icon': 'crosshair'},
+        {'key': 'live_ops', 'label': 'Playing', 'icon': 'swords'},
         {'key': 'rewards', 'label': 'Rewards', 'icon': 'trophy'},
     ]
     step_index = {step['key']: idx for idx, step in enumerate(steps)}
