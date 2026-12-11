@@ -2019,30 +2019,39 @@
                 {# Header #}
                 <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                     <div>
-                        <h2 class="font-display font-black text-2xl text-white tracking-tight">Tournament Configuration</h2>
-                        <p class="text-sm text-dc-text mt-1">Manage event details, entry rules and competition policies.</p>
+                        <h2 class="font-display font-black text-2xl text-white tracking-tight">Tournament settings</h2>
+                        <p class="text-sm text-dc-text mt-1">Configure your event, competition and organizer tools.</p>
                         <p id="settings-sync-status" class="text-[10px] font-mono text-dc-text mt-1">Not synced yet</p>
                         <p id="settings-dirty-indicator" class="hidden text-[10px] font-mono text-dc-warning mt-1">Unsaved changes</p>
                     </div>
                     <button id="btn-settings-save-all" data-click="TOC.settings.saveAll" data-cap-require="edit_settings" class="toc-workspace-button toc-workspace-primary">
-                        <i data-lucide="save" class="w-4 h-4"></i> Save All Changes
+                        <i data-lucide="save" class="w-4 h-4"></i> Save pending changes
                     </button>
                 </div>
 
                 <div id="settings-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
 
                 {# ── Group: Core Setup ── #}
-                <div class="flex items-center gap-3">
-                    <div class="h-px bg-dc-border/40 flex-1"></div>
-                    <span class="text-[10px] uppercase tracking-[0.15em] font-bold text-dc-text opacity-50 px-2">Core Setup</span>
-                    <div class="h-px bg-dc-border/40 flex-1"></div>
-                </div>
 
-                <details class="glass-box rounded-xl group" id="settings-registration-control-section">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between">
+
+                <div class="toc-settings-layout"><nav class="toc-settings-nav" aria-label="Settings categories">
+<button type="button" data-settings-category-target="general"><i data-lucide="info" aria-hidden="true"></i><span>General and identity</span></button>
+<button type="button" data-settings-category-target="media"><i data-lucide="image" aria-hidden="true"></i><span>Branding and media</span></button>
+<button type="button" data-settings-category-target="registration"><i data-lucide="clipboard-check" aria-hidden="true"></i><span>Registration and eligibility</span></button>
+<button type="button" data-settings-category-target="competition"><i data-lucide="swords" aria-hidden="true"></i><span>Competition and scoring</span></button>
+<button type="button" data-settings-category-target="schedule"><i data-lucide="calendar-clock" aria-hidden="true"></i><span>Schedule and timezone</span></button>
+<button type="button" data-settings-category-target="matchops"><i data-lucide="gamepad-2" aria-hidden="true"></i><span>Match operations</span></button>
+<button type="button" data-settings-category-target="payments"><i data-lucide="wallet" aria-hidden="true"></i><span>Payments and rewards</span></button>
+<button type="button" data-settings-category-target="rules"><i data-lucide="book-open" aria-hidden="true"></i><span>Rules and policies</span></button>
+<button type="button" data-settings-category-target="communication"><i data-lucide="messages-square" aria-hidden="true"></i><span>Communication</span></button>
+<button type="button" data-settings-category-target="access"><i data-lucide="shield-check" aria-hidden="true"></i><span>Access and permissions</span></button>
+<button type="button" data-settings-category-target="advanced"><i data-lucide="sliders-horizontal" aria-hidden="true"></i><span>Advanced settings</span></button>
+</nav><div class="toc-settings-panels">
+<section class="toc-settings-section glass-box rounded-xl group" id="settings-registration-control-section" data-settings-category="registration">
+                    <header class="p-5 cursor-pointer flex items-center justify-between">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="clipboard-check" class="w-4 h-4 text-theme" aria-hidden="true"></i> Registration setup</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180" aria-hidden="true"></i>
-                    </summary>
+                    </header>
                     <ul class="toc-settings-links">
                         <li><a href="{% url 'toc:registration_method' tournament.slug %}">Registration channels</a><span>Quick Join, OwnLobby form and Google Form</span></li>
                         <li><a href="{% url 'toc:form_configuration' tournament.slug %}">Form configuration</a><span>Fields, required inputs and contact options</span></li>
@@ -2051,14 +2060,14 @@
                         {% endif %}
                         <li><a href="{% url 'tournaments:smart_registration' tournament.slug %}">Preview registration</a><span>Open the player registration page</span></li>
                     </ul>
-                </details>
+                </section>
 
                 {# ═══ 1. Basic Information ═══ #}
-                <details open class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="general">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="info" class="w-4 h-4 text-theme"></i> Basic Information</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 grid grid-cols-1 md:grid-cols-2 gap-4" id="settings-basic">
                         <div>
                             <label class="block text-xs text-dc-text mb-1">Tournament Name</label>
@@ -2079,7 +2088,7 @@
                             </select>
                         </div>
                         <div class="md:col-span-2">
-                            <label class="block text-xs text-dc-text mb-1">Description <span class="text-[10px] text-dc-text/50 font-normal">— plain text or HTML</span></label>
+                            <label class="block text-xs text-dc-text mb-1">Description</label>
                             <textarea data-field="description" data-richtext="Tournament description" rows="6" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50" placeholder="Describe your tournament."></textarea>
                         </div>
                         <div>
@@ -2089,14 +2098,14 @@
                             <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input data-field="is_featured" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Featured</label>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 2. Description & Media ═══ #}
-                <details class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="media">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="image" class="w-4 h-4 text-theme"></i> Description & Media</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-4" id="settings-media">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
@@ -2141,14 +2150,14 @@
                             </div>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 3. Format & Capacity ═══ #}
-                <details class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="competition">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="layout-grid" class="w-4 h-4 text-theme"></i> Format & Capacity</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-4" id="settings-format">
                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                             <div>
@@ -2197,7 +2206,7 @@
                             </div>
                         </div>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-dc-border">
-                            <div>
+                            <div data-team-only>
                                 <label class="block text-xs text-dc-text mb-1">Max Guest Teams</label>
                                 <input data-field="max_guest_teams" type="number" min="0" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50" placeholder="0 = disabled">
                             </div>
@@ -2206,21 +2215,17 @@
                             </div>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ── Group: Schedule & Venue ── #}
-                <div class="flex items-center gap-3 pt-2">
-                    <div class="h-px bg-dc-border/40 flex-1"></div>
-                    <span class="text-[10px] uppercase tracking-[0.15em] font-bold text-dc-text opacity-50 px-2">Schedule &amp; Venue</span>
-                    <div class="h-px bg-dc-border/40 flex-1"></div>
-                </div>
+
 
                 {# ═══ 4. Schedule ═══ #}
-                <details class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="schedule">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="calendar" class="w-4 h-4 text-theme"></i> Schedule</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5" id="settings-dates">
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div>
@@ -2259,14 +2264,14 @@
                             </div>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 5. Venue (LAN / Hybrid) — conditionally visible ═══ #}
-                <details id="settings-venue-section" class="glass-box rounded-xl group hidden">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section id="settings-venue-section" class="toc-settings-section glass-box rounded-xl group hidden" data-settings-category="schedule">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="map-pin" class="w-4 h-4 text-theme"></i> Venue Information <span class="text-[10px] bg-dc-warning/20 text-dc-warning px-2 py-0.5 rounded-full ml-2">LAN / Hybrid</span></span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 grid grid-cols-1 md:grid-cols-2 gap-4" id="settings-venue">
                         <div>
                             <label class="block text-xs text-dc-text mb-1">Venue Name</label>
@@ -2285,21 +2290,17 @@
                             <input data-field="venue_map_url" type="url" placeholder="https://maps.google.com/..." class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ── Group: Financial ── #}
-                <div class="flex items-center gap-3 pt-2">
-                    <div class="h-px bg-dc-border/40 flex-1"></div>
-                    <span class="text-[10px] uppercase tracking-[0.15em] font-bold text-dc-text opacity-50 px-2">Financial</span>
-                    <div class="h-px bg-dc-border/40 flex-1"></div>
-                </div>
+
 
                 {# ═══ 6. Entry Fees & Payments ═══ #}
-                <details class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="payments">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="wallet" class="w-4 h-4 text-theme"></i> Entry Fees & Payments</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-4" id="settings-fees">
                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                             <div class="flex items-end pb-1">
@@ -2346,14 +2347,14 @@
                             </div>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 7. Payment Methods ═══ #}
-                <details class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="payments">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="credit-card" class="w-4 h-4 text-theme"></i> Payment Methods</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-3">
                         <div class="flex items-center justify-between">
                             <p class="text-xs text-dc-text">Set receiving accounts and instructions shown to participants at checkout.</p>
@@ -2365,14 +2366,14 @@
                             <div class="flex items-center justify-center h-16"><div class="w-5 h-5 border-2 border-theme border-t-transparent rounded-full animate-spin"></div></div>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 8. Prizes ═══ #}
-                <details class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="payments">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="trophy" class="w-4 h-4 text-theme"></i> Prizes</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5">
                         <div class="rounded-xl border border-theme/20 bg-theme/5 p-4 flex items-center justify-between gap-4">
                             <div>
@@ -2385,21 +2386,17 @@
                             </button>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ── Group: Rules & Features ── #}
-                <div class="flex items-center gap-3 pt-2">
-                    <div class="h-px bg-dc-border/40 flex-1"></div>
-                    <span class="text-[10px] uppercase tracking-[0.15em] font-bold text-dc-text opacity-50 px-2">Rules &amp; Features</span>
-                    <div class="h-px bg-dc-border/40 flex-1"></div>
-                </div>
+
 
                 {# ═══ 9. Rules & Terms ═══ #}
-                <details class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="rules">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="book-open" class="w-4 h-4 text-theme"></i> Rules & Terms</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-5" id="settings-rules">
                         {# Rules Text — editable directly here #}
                         <div>
@@ -2433,14 +2430,14 @@
                             </button>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 10. Feature Toggles ═══ #}
-                <details class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="matchops">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="toggle-right" class="w-4 h-4 text-theme"></i> Feature Toggles</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5" id="settings-features">
                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-y-3 gap-x-4">
                             <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input id="toggle-check-in" data-field="require_check_in" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme" data-change="TOC.settings.syncCheckInVisibility"> Require Check-In</label>
@@ -2487,14 +2484,14 @@
                             </p>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 11. Social & Media Links ═══ #}
-                <details id="settings-social-section" class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section id="settings-social-section" class="toc-settings-section glass-box rounded-xl group" data-settings-category="communication">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="share-2" class="w-4 h-4 text-theme"></i> Social & Media Links</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 grid grid-cols-1 md:grid-cols-2 gap-4" id="settings-social">
                         <div>
                             <label class="block text-xs text-dc-text mb-1">Contact Email</label>
@@ -2554,21 +2551,17 @@
                                 class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50 resize-y"></textarea>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ── Group: Game Configuration ── #}
-                <div class="flex items-center gap-3 pt-2">
-                    <div class="h-px bg-dc-border/40 flex-1"></div>
-                    <span class="text-[10px] uppercase tracking-[0.15em] font-bold text-dc-text opacity-50 px-2">Game Configuration</span>
-                    <div class="h-px bg-dc-border/40 flex-1"></div>
-                </div>
+
 
                 {# ═══ 12. Game & Match Config ═══ #}
-                <details id="settings-game-section" class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section id="settings-game-section" class="toc-settings-section glass-box rounded-xl group" data-settings-category="competition">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="gamepad-2" class="w-4 h-4 text-theme"></i> Game & Match Config</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-4" id="settings-game-config">
                         <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4">
                             <div>
@@ -2608,14 +2601,14 @@
                             <button data-click="TOC.settings.saveGameConfig" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity">Save Game Config</button>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 13. Map Pool (game-aware) ═══ #}
-                <details id="settings-mappool-section" class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section id="settings-mappool-section" class="toc-settings-section glass-box rounded-xl group" data-settings-category="competition">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="map" class="w-4 h-4 text-theme"></i> Map Pool</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-3">
                         <div class="flex items-center justify-between">
                             <p class="text-xs text-dc-text">Manage available maps for this tournament</p>
@@ -2623,14 +2616,14 @@
                         </div>
                         <div id="map-pool-list" class="space-y-1.5"></div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 14. Server Regions ═══ #}
-                <details class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="matchops">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="globe" class="w-4 h-4 text-theme"></i> Server Regions</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-3">
                         <div class="flex items-center justify-between">
                             <p class="text-xs text-dc-text">Configure server regions for match hosting</p>
@@ -2638,14 +2631,14 @@
                         </div>
                         <div id="region-list" class="space-y-1.5"></div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 15. Rulebook Versions ═══ #}
-                <details class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="rules">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="book" class="w-4 h-4 text-theme"></i> Rulebook Versions</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-3">
                         <div class="flex items-center justify-between">
                             <p class="text-xs text-dc-text">Versioned tournament rulebook with change tracking</p>
@@ -2653,14 +2646,14 @@
                         </div>
                         <div id="rulebook-list" class="space-y-1.5"></div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 16. Battle Royale Scoring (game-aware) ═══ #}
-                <details id="settings-br-section" class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section id="settings-br-section" class="toc-settings-section glass-box rounded-xl group" data-settings-category="competition">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="crosshair" class="w-4 h-4 text-theme"></i> Battle Royale Scoring <span class="text-[10px] bg-dc-info/20 text-dc-info px-2 py-0.5 rounded-full ml-2">BR Games Only</span></span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-4" id="settings-br-scoring">
                         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                             <div>
@@ -2676,17 +2669,17 @@
                             <button data-click="TOC.settings.saveBRScoring" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity">Save BR Scoring</button>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 17. Scoring System (S27 — game-category aware) ═══ #}
-                <details id="settings-scoring-section" class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section id="settings-scoring-section" class="toc-settings-section glass-box rounded-xl group" data-settings-category="competition">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2">
                             <i data-lucide="target" class="w-4 h-4 text-theme"></i> Scoring System
                             <span class="text-[10px] bg-theme/10 text-theme px-2 py-0.5 rounded-full ml-2">S27</span>
                         </span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-5" id="settings-scoring">
                         {# Scoring type selector #}
                         <div>
@@ -2793,19 +2786,19 @@
                                 <i data-lucide="zap" class="w-3.5 h-3.5 text-dc-info"></i> Quick Presets
                             </h4>
                             <div class="grid grid-cols-2 md:grid-cols-4 gap-2" id="scoring-presets">
-                                <button data-click="TOC.settings.applyScoringPreset" data-click-args='["valorant"]' class="bg-dc-surface border border-dc-border rounded-lg px-3 py-2.5 hover:border-theme/50 transition-colors text-left">
+                                <button data-click="TOC.settings.applyScoringPreset" data-click-args='["valorant"]' data-scoring-preset="valorant" class="bg-dc-surface border border-dc-border rounded-lg px-3 py-2.5 hover:border-theme/50 transition-colors text-left">
                                     <p class="text-[10px] font-bold text-white">Valorant / CS2</p>
                                     <p class="text-[8px] text-dc-text mt-0.5">13 rounds, OT, win/loss</p>
                                 </button>
-                                <button data-click="TOC.settings.applyScoringPreset" data-click-args='["moba"]' class="bg-dc-surface border border-dc-border rounded-lg px-3 py-2.5 hover:border-theme/50 transition-colors text-left">
+                                <button data-click="TOC.settings.applyScoringPreset" data-click-args='["moba"]' data-scoring-preset="moba" class="bg-dc-surface border border-dc-border rounded-lg px-3 py-2.5 hover:border-theme/50 transition-colors text-left">
                                     <p class="text-[10px] font-bold text-white">DOTA 2 / MLBB</p>
                                     <p class="text-[8px] text-dc-text mt-0.5">BO3 wins, no draws</p>
                                 </button>
-                                <button data-click="TOC.settings.applyScoringPreset" data-click-args='["br"]' class="bg-dc-surface border border-dc-border rounded-lg px-3 py-2.5 hover:border-theme/50 transition-colors text-left">
+                                <button data-click="TOC.settings.applyScoringPreset" data-click-args='["br"]' data-scoring-preset="br" class="bg-dc-surface border border-dc-border rounded-lg px-3 py-2.5 hover:border-theme/50 transition-colors text-left">
                                     <p class="text-[10px] font-bold text-white">PUBG / Free Fire</p>
                                     <p class="text-[8px] text-dc-text mt-0.5">Placement + kills</p>
                                 </button>
-                                <button data-click="TOC.settings.applyScoringPreset" data-click-args='["sports"]' class="bg-dc-surface border border-dc-border rounded-lg px-3 py-2.5 hover:border-theme/50 transition-colors text-left">
+                                <button data-click="TOC.settings.applyScoringPreset" data-click-args='["sports"]' data-scoring-preset="sports" class="bg-dc-surface border border-dc-border rounded-lg px-3 py-2.5 hover:border-theme/50 transition-colors text-left">
                                     <p class="text-[10px] font-bold text-white">EA FC / eFootball</p>
                                     <p class="text-[8px] text-dc-text mt-0.5">Goals, 3-1-0 pts</p>
                                 </button>
@@ -2818,14 +2811,14 @@
                             </button>
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 18. Certificate Templates ═══ #}
-                <details id="settings-cert-section" class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section id="settings-cert-section" class="toc-settings-section glass-box rounded-xl group" data-settings-category="payments">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="award" class="w-4 h-4 text-theme"></i> Certificate Templates</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-3">
                         <div class="flex items-center justify-between">
                             <p class="text-xs text-dc-text">Design and manage certificates for participants</p>
@@ -2836,21 +2829,17 @@
                         </div>
                         <div id="cert-template-list" class="space-y-1.5"></div>
                     </div>
-                </details>
+                </section>
 
                 {# ── Group: Staff & System ── #}
-                <div class="flex items-center gap-3 pt-2">
-                    <div class="h-px bg-dc-border/40 flex-1"></div>
-                    <span class="text-[10px] uppercase tracking-[0.15em] font-bold text-dc-text opacity-50 px-2">Staff &amp; System</span>
-                    <div class="h-px bg-dc-border/40 flex-1"></div>
-                </div>
+
 
                 {# ═══ 18. Staff & Roles ═══ #}
-                <details id="settings-staff-section" class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section id="settings-staff-section" class="toc-settings-section glass-box rounded-xl group" data-settings-category="access">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="shield" class="w-4 h-4 text-theme"></i> Staff & Roles</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-3">
                         <div class="flex items-center justify-between">
                             <p class="text-xs text-dc-text">Manage tournament staff and role assignments</p>
@@ -2858,14 +2847,14 @@
                         </div>
                         <div id="staff-grid" class="space-y-1.5"></div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 19. Waitlist & Check-In Overrides ═══ #}
-                <details class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="registration">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="list-checks" class="w-4 h-4 text-theme"></i> Waitlist & Overrides</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4" id="settings-waitlist">
                         <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input data-field="auto_forfeit_no_shows" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Auto-forfeit no-shows</label>
                         <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input data-field="waitlist_auto_promote" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Auto-promote from waitlist</label>
@@ -2882,14 +2871,14 @@
                             <input data-field="max_waitlist_size" type="number" min="0" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {# ═══ 20. SEO & Meta ═══ #}
-                <details class="glass-box rounded-xl group">
-                    <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
+                <section class="toc-settings-section glass-box rounded-xl group" data-settings-category="advanced">
+                    <header class="p-5 cursor-pointer flex items-center justify-between select-none">
                         <span class="font-display font-bold text-white text-sm flex items-center gap-2"><i data-lucide="search" class="w-4 h-4 text-theme"></i> SEO & Metadata</span>
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-                    </summary>
+                    </header>
                     <div class="px-5 pb-5 space-y-3" id="settings-seo">
                         <div>
                             <label class="block text-xs text-dc-text mb-1">Meta Description</label>
@@ -2900,26 +2889,22 @@
                             <input data-field="meta_keywords" type="text" placeholder="esports, tournament, competitive" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                         </div>
                     </div>
-                </details>
+                </section>
 
                 {% if can_view_logs %}
-                <div class="glass-box rounded-xl border border-theme/20 p-4 flex items-center justify-between gap-3">
+                <div data-settings-category="access" class="glass-box rounded-xl border border-theme/20 p-4 flex items-center justify-between gap-3">
                     <div>
-                        <p class="text-[10px] uppercase tracking-widest text-theme font-bold">Ops Audit</p>
-                        <p class="text-xs text-dc-text mt-1">Need full action history? Open the dedicated Logs menu.</p>
+                        <p class="text-[10px] uppercase tracking-widest text-theme font-bold">Activity history</p>
+                        <p class="text-xs text-dc-text mt-1">Review changes and organizer actions for this event.</p>
                     </div>
                     <button data-click="TOC.navigate" data-click-args='["logs"]' class="px-3 py-2 rounded-lg border border-theme/30 text-theme text-xs font-bold hover:bg-theme/10 transition-colors">Open Logs</button>
                 </div>
                 {% endif %}
 
                 {# ═══ Danger Zone ═══ #}
-                <div class="flex items-center gap-3 pt-2">
-                    <div class="h-px bg-dc-danger/20 flex-1"></div>
-                    <span class="text-[10px] uppercase tracking-[0.15em] font-bold text-dc-danger opacity-60 px-2">Danger Zone</span>
-                    <div class="h-px bg-dc-danger/20 flex-1"></div>
-                </div>
 
-                <div class="glass-box rounded-xl border border-dc-danger/20 overflow-hidden">
+
+                <div data-settings-category="advanced" class="glass-box rounded-xl overflow-hidden">
                     <div class="p-5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
                         <div>
                             <h3 class="font-display font-bold text-sm text-white flex items-center gap-2">
@@ -2935,6 +2920,8 @@
                             class="shrink-0 px-5 py-2.5 rounded-lg bg-dc-warning/10 border border-dc-warning/30 text-dc-warning text-xs font-bold uppercase tracking-widest hover:bg-dc-warning/20 transition-colors flex items-center gap-2 min-h-[38px]">
                             <i data-lucide="copy" class="w-4 h-4"></i> Clone Tournament
                         </button>
+                    </div>
+                </div>
                     </div>
                 </div>
             </div>
@@ -4663,10 +4650,10 @@
     {# ── Right slide-out drawer ── #}
     <div id="toc-drawer" class="fixed inset-0 z-[100] hidden">
         <div class="absolute inset-0 bg-black/60 backdrop-blur-sm" data-click="TOC.drawer.close"></div>
-        <div class="absolute right-0 top-0 bottom-0 w-[500px] max-w-full bg-dc-surface border-l border-dc-border shadow-2xl flex flex-col transform translate-x-0 transition-transform duration-300">
+        <div role="dialog" aria-modal="true" aria-labelledby="toc-drawer-title" tabindex="-1" class="toc-drawer-panel absolute right-0 top-0 bottom-0 w-[500px] max-w-full bg-dc-surface border-l border-dc-border shadow-2xl flex flex-col transform translate-x-0 transition-transform duration-300">
             <div class="h-[64px] p-4 border-b border-dc-borderLight bg-dc-panel flex items-center justify-between shrink-0">
-                <h2 id="toc-drawer-title" class="font-display font-bold text-sm text-white"></h2>
-                <button class="p-2 text-dc-text hover:text-white rounded-lg hover:bg-white/5 transition-colors" data-click="TOC.drawer.close">
+                <h2 id="toc-drawer-title" class="toc-drawer-heading font-display font-bold"></h2>
+                <button class="p-2 text-dc-text hover:text-white rounded-lg hover:bg-white/5 transition-colors" aria-label="Close details" data-click="TOC.drawer.close">
                     <i data-lucide="x" class="w-5 h-5"></i>
                 </button>
             </div>

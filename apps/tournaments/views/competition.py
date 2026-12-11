@@ -16,6 +16,7 @@ from django.views import View
 from apps.tournaments.models import Match, Tournament
 from apps.tournaments.services import competition_service as cs
 from apps.tournaments.services import duo_service as duo
+from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 from apps.tournaments.views.quick_join import _hero_image
 from apps.tournaments.views.toc import TOCRegistrationMethodView
 
@@ -44,6 +45,12 @@ class TOCCompetitionView(TOCRegistrationMethodView):
 
     template_name = 'tournaments/toc/competition.html'
 
+    def check_permission(self, tournament, user):
+        return super().check_permission(tournament, user) and StaffPermissionChecker(tournament, user).has_any(
+            ['manage_brackets', 'edit_settings'],
+        )
+
+
     def _page(self, request, tournament, **extra):
         data = cs.board(tournament)
         players = len(cs.confirmed_roster(tournament))
@@ -62,6 +69,9 @@ class TOCCompetitionView(TOCRegistrationMethodView):
     def post(self, request, *args, **kwargs):
         tournament = self._load(request)
         step = request.POST.get('step', '')
+        required_capability = 'edit_settings' if step in ('duo', 'setup') else 'manage_brackets'
+        if not StaffPermissionChecker(tournament, request.user).has_permission(required_capability):
+            raise Http404('Not authorized')
         anchor = re.sub(r'[^\w-]', '', request.POST.get('at', ''))[:24]
         try:
             if tournament.participation_type != tournament.SOLO:
@@ -176,6 +186,12 @@ class TOCQuickOpsView(TOCRegistrationMethodView):
     """One phone-sized page for the day: the next step, who is in, Messenger posts, the champion (CL-05)."""
 
     template_name = 'tournaments/toc/quick_ops.html'
+
+    def check_permission(self, tournament, user):
+        return super().check_permission(tournament, user) and StaffPermissionChecker(tournament, user).has_any(
+            ['manage_registrations', 'edit_settings'],
+        )
+
     NOTES = {'advance': 'Done.', 'decide': 'Saved.', 'all': 'Pending players approved.'}
 
     def _page(self, request, tournament, **extra):
@@ -188,9 +204,10 @@ class TOCQuickOpsView(TOCRegistrationMethodView):
         progress = qo.progress(tournament)
         champ = qo.champion(tournament)
         rows = qo.entries(tournament)
-        step = qo.next_step(tournament)
+        checker = StaffPermissionChecker(tournament, request.user)
+        step = qo.next_step(tournament) if checker.can_edit_settings() else None
         return render(request, self.template_name, {
-            'tournament': tournament, 'step': step, 'step_blocked': qo.blocked(tournament), 'rows': rows, 'progress': progress, 'champion': champ,
+            'tournament': tournament, 'step': step, 'can_review_entries': checker.can_manage_registrations(), 'step_blocked': qo.blocked(tournament), 'rows': rows, 'progress': progress, 'champion': champ,
             'join_url': join_url, 'page_url': page_url, 'board': board, 'duo_on': duo.is_duo(tournament),
             'seated': sum(r['status'] == 'confirmed' for r in rows),
             'pending': sum(r['status'] in ('pending', 'payment_submitted', 'needs_review', 'submitted') for r in rows),
@@ -204,6 +221,9 @@ class TOCQuickOpsView(TOCRegistrationMethodView):
         from apps.tournaments.services import quick_ops as qo
         tournament = self._load(request)
         step = request.POST.get('step', '')
+        capability = 'edit_settings' if step == 'advance' else 'manage_registrations'
+        if not StaffPermissionChecker(tournament, request.user).has_permission(capability):
+            raise Http404('Not authorized')
         try:
             if step == 'advance':
                 qo.advance(tournament, request.user)

@@ -25,6 +25,7 @@ OwnLobby is a Bangladesh-first competitive gaming platform (tournaments, teams, 
 | | [auth and permissions](architecture/auth-and-permissions.md) | Login, OTP, sessions, JWT, who may do what |
 | | [tournaments](architecture/tournaments.md) | Lifecycle, registration, matches, results |
 | | [realtime and notifications](architecture/realtime-and-notifications.md) | WebSockets, SSE, notification UI |
+| Product design | [UI and UX standards](UI_UX_STANDARDS.md) | OwnLobby interface and interaction standards |
 | Guides | [features](guides/features.md) | What each product area does |
 | | [testing](guides/testing.md) | Test commands, harnesses, known baseline failures |
 | Reference | [API](reference/api.md) | Authentication and route groups |

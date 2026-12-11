@@ -825,6 +825,9 @@ class TOCService:
                 'tab': 'results-achievements',
             },
         }
+        for step in rendered_steps:
+            step['tab'] = action_map.get(step['key'], {}).get('tab')
+
         next_action = action_map.get(current_key, action_map['setup'])
 
         # Derive a canonical format tag for the frontend stepper rail

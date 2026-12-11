@@ -56,10 +56,11 @@
     const ACTIVE_NAV_CLASSES = ['bg-theme-surface', 'text-theme', 'font-bold'];
     const INACTIVE_NAV_CLASSES = ['text-dc-text', 'hover:bg-dc-panel', 'hover:text-white', 'font-medium'];
 
-    function navigate(tabId) {
+    function navigate(tabId, { replace = false } = {}) {
         if (!tabId) tabId = 'overview';
         if (!$$('[data-tab-content]').some(panel => panel.dataset.tabContent === tabId)) {
             tabId = 'overview';
+            replace = true;
         }
 
         // No-op if we are already on this tab.
@@ -70,7 +71,8 @@
         // Update hash without triggering extra hashchange
         const cleanHash = '#' + tabId;
         if (window.location.hash !== cleanHash) {
-            history.replaceState(null, '', cleanHash);
+            if (replace) history.replaceState(null, '', cleanHash);
+            else history.pushState(null, '', cleanHash);
         }
 
         // Show / hide content panels
@@ -117,7 +119,7 @@
 
     function onHashChange() {
         const hash = window.location.hash.replace('#', '').trim();
-        navigate(hash || 'overview');
+        navigate(hash || 'overview', { replace: true });
     }
 
     window.addEventListener('hashchange', onHashChange);
@@ -384,6 +386,8 @@
        ─────────────────────────────────────────────── */
 
     const drawer = {
+        opener: null,
+        revision: 0,
         el: () => $('#toc-drawer'),
         _titleEl: () => $('#toc-drawer-title'),
         _bodyEl: () => $('#toc-drawer-body'),
@@ -392,7 +396,10 @@
         open(title, bodyHtml, footerHtml) {
             const el = this.el();
             if (!el) return;
+            this.revision += 1;
 
+            const opening = el.classList.contains('hidden');
+            if (opening) this.opener = document.activeElement;
             this._titleEl().textContent = title || '';
             this._bodyEl().innerHTML = bodyHtml || '';
 
@@ -406,18 +413,39 @@
             }
 
             el.classList.remove('hidden');
+            if (opening || !el.contains(document.activeElement)) el.querySelector('[role="dialog"]').focus();
 
             // Re-init Lucide icons inside drawer
             if (typeof lucide !== 'undefined') {
                 lucide.createIcons({ nameAttr: 'data-lucide' });
             }
+            return this.revision;
         },
 
         close() {
             const el = this.el();
-            if (el) el.classList.add('hidden');
+            if (!el || el.classList.contains('hidden')) return;
+            this.revision += 1;
+            el.classList.add('hidden');
+            const opener = this.opener;
+            this.opener = null;
+            if (opener?.isConnected && !document.querySelector('dialog[open]')) opener.focus();
         },
     };
+    drawer.el()?.addEventListener('keydown', event => {
+        if (event.key !== 'Tab') return;
+        const panel = event.currentTarget.querySelector('[role="dialog"]');
+        const controls = Array.from(panel.querySelectorAll('a[href], button, input, select, textarea, [tabindex], [contenteditable="true"]'))
+            .filter(control => control.tabIndex >= 0 && !control.disabled && control.getClientRects().length);
+        const first = controls[0];
+        const last = controls.at(-1);
+        const focused = document.activeElement;
+        if (event.shiftKey ? (focused === first || focused === panel) : (focused === last || focused === panel)) {
+            event.preventDefault();
+            (event.shiftKey ? last : first)?.focus();
+        }
+    });
+
 
 
     /* ───────────────────────────────────────────────
@@ -735,6 +763,7 @@
 
     function initKeyboard() {
         document.addEventListener('keydown', (e) => {
+            if (document.querySelector('dialog[open]')) return;
             // Cmd+K or Ctrl+K → toggle command palette
             if ((e.metaKey || e.ctrlKey) && e.key === 'k') {
                 e.preventDefault();
@@ -796,7 +825,7 @@
 
         // Navigate to hash or default to overview
         const hash = window.location.hash.replace('#', '').trim();
-        navigate(hash || 'overview');
+        navigate(hash || 'overview', { replace: true });
     }
 
     // Defer routing until all the deferred tab scripts have registered their listeners.

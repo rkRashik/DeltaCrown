@@ -138,3 +138,30 @@ document.querySelector('[data-toc-payment-note]')?.addEventListener('submit', as
         button.disabled = false;
     }
 });
+
+// The catalog is server-scoped; local filtering makes switching immediate.
+(() => {
+    const switcher = document.querySelector('.toc-switcher');
+    const search = switcher?.querySelector('[data-tournament-search]');
+    if (!search) return;
+    const options = Array.from(switcher.querySelectorAll('[data-tournament-option]'));
+    search.addEventListener('input', () => {
+        const query = search.value.trim().toLocaleLowerCase();
+        let count = 0;
+        for (const option of options) {
+            option.hidden = !option.textContent.toLocaleLowerCase().includes(query);
+            if (!option.hidden) count++;
+        }
+        switcher.querySelector('[data-tournament-no-results]').hidden = count > 0 || !options.length;
+    });
+    switcher.addEventListener('toggle', () => { if (switcher.open) search.focus(); });
+    document.addEventListener('click', event => {
+        if (switcher.open && !switcher.contains(event.target)) switcher.open = false;
+    });
+    switcher.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            switcher.open = false;
+            switcher.querySelector('summary').focus();
+        }
+    });
+})();

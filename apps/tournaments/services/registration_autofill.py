@@ -8,6 +8,7 @@ Provides visual badges and "Update Profile" prompts for missing data.
 from typing import Dict, List, Optional, Any
 from dataclasses import dataclass
 from django.contrib.auth import get_user_model
+from django.urls import reverse
 
 User = get_user_model()
 
@@ -286,7 +287,7 @@ class RegistrationAutoFillService:
                 source='game_passport',
                 confidence='low',
                 missing=True,
-                update_url='/settings/#game-passports'
+                update_url=reverse('user_profile:profile_settings_section', kwargs={'section': 'game-passports'})
             )
             
         except Exception as e:

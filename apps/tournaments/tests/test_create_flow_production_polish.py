@@ -387,6 +387,123 @@ class CreateAPIFeeIntegrationTest(TestCase):
         tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
         self.assertEqual(tournament.platform, Tournament.MOBILE)
 
+    def test_workspace_access_is_tournament_scoped(self):
+        from apps.tournaments.models.staffing import StaffRole, TournamentStaffAssignment
+        from unittest.mock import patch
+        response = self._post(self.staff)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        Tournament.objects.filter(pk=tournament.pk).update(organizer=self.regular)
+        delegate = User.objects.create_user(username="scoped-editor", email="scoped-editor@test.com")
+        spectator = User.objects.create_user(username="scoped-spectator", email="scoped-spectator@test.com")
+        platform_staff = User.objects.create_user(username="platform-staff", email="platform-staff@test.com", is_staff=True)
+        role = StaffRole.objects.create(name="Event editor test", code="event-editor-test", capabilities={"edit_settings": True})
+        assignment = TournamentStaffAssignment.objects.create(tournament=tournament, user=delegate, role=role)
+        observer_role = StaffRole.objects.create(name="Event observer test", code="event-observer-test", capabilities={"view_all": True})
+        observer_assignment = TournamentStaffAssignment.objects.create(tournament=tournament, user=delegate, role=observer_role)
+        url = f"/api/toc/{tournament.slug}/settings/"
+        for user in (self.regular, delegate, self.staff):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(url).status_code, 200)
+            self.assertEqual(self.client.put(url, {"name": tournament.name}, content_type="application/json").status_code, 200)
+            self.assertEqual(self.client.get(f"/toc/{tournament.slug}/").status_code, 200)
+        for user in (spectator, platform_staff):
+            self.client.force_login(user)
+            with patch("apps.tournaments.api.toc.base.TournamentLifecycleService.auto_advance") as advance:
+                self.assertEqual(self.client.get(url).status_code, 403)
+                advance.assert_not_called()
+            self.assertEqual(self.client.put(url, {"name": "Forbidden"}, content_type="application/json").status_code, 403)
+            self.assertEqual(self.client.get(f"/toc/{tournament.slug}/").status_code, 404)
+        role.capabilities = {"view_all": True}
+        role.save(update_fields=["capabilities"])
+        self.client.force_login(delegate)
+        self.assertEqual(self.client.put(url, {"name": "Forbidden"}, content_type="application/json").status_code, 403)
+        for tool in ("quick", "competition"):
+            tool_url = reverse(f"toc:{tool}", kwargs={"slug": tournament.slug})
+            self.assertEqual(self.client.get(tool_url).status_code, 404)
+        assignment.is_active = False
+        assignment.save(update_fields=["is_active"])
+        observer_assignment.is_active = False
+        observer_assignment.save(update_fields=["is_active"])
+        self.client.force_login(delegate)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        tournament.refresh_from_db()
+        self.assertNotEqual(tournament.name, "Forbidden")
+
+    def test_switcher_catalog_includes_only_authorized_tournaments(self):
+        from apps.tournaments.models.staffing import StaffRole, TournamentStaffAssignment
+        from apps.tournaments.services.staff_permission_checker import accessible_tournaments
+        first = Tournament.objects.get(slug=self._post(self.staff).json()["tournament"]["slug"])
+        second = Tournament.objects.get(slug=self._post(self.staff).json()["tournament"]["slug"])
+        Tournament.objects.filter(pk=first.pk).update(organizer=self.regular)
+        delegate = User.objects.create_user(username="switcher-delegate", email="switcher@test.com")
+        unrelated = User.objects.create_user(username="switcher-staff", email="switcher-staff@test.com", is_staff=True)
+        role = StaffRole.objects.create(name="Switcher role test", code="switcher-test", capabilities={"view_all": True})
+        TournamentStaffAssignment.objects.create(tournament=first, user=delegate, role=role)
+        TournamentStaffAssignment.objects.create(tournament=second, user=delegate, role=role, is_active=False)
+        for user, expected in ((self.regular, {first.pk}), (delegate, {first.pk}), (unrelated, set()), (self.staff, {first.pk, second.pk})):
+            self.assertEqual(set(accessible_tournaments(user).values_list("pk", flat=True)), expected)
+
+    def test_settings_resources_remain_scoped_to_the_selected_event(self):
+        from apps.tournaments.models.game_config import GameMatchConfig, MapPoolEntry, ServerRegion, RulebookVersion
+        from apps.tournaments.models import Match
+        first = Tournament.objects.get(slug=self._post(self.staff).json()["tournament"]["slug"])
+        second = Tournament.objects.get(slug=self._post(self.staff).json()["tournament"]["slug"])
+        Tournament.objects.filter(pk=first.pk).update(organizer=self.regular)
+        config, _ = GameMatchConfig.objects.get_or_create(tournament=second)
+        entry = MapPoolEntry.objects.create(config=config, map_name="Other event map")
+        region = ServerRegion.objects.create(tournament=second, name="Other event region", code="test")
+        rulebook = RulebookVersion.objects.create(tournament=second, version="1", content="Existing rules")
+        match = Match.objects.create(tournament=second, round_number=1, match_number=1)
+        self.client.force_login(self.regular)
+        base = f"/api/toc/{first.slug}/settings/"
+        requests = [
+            ("put", f"map-pool/{entry.pk}/", {"map_name": "Changed"}),
+            ("delete", f"map-pool/{entry.pk}/", {}),
+            ("post", "map-pool/toggle/", {"map_id": str(entry.pk), "is_active": False}),
+            ("delete", f"regions/{region.pk}/", {}),
+            ("put", f"rulebook/{rulebook.pk}/", {"content": "Changed"}),
+            ("post", f"rulebook/{rulebook.pk}/publish/", {}),
+            ("get", f"veto/{match.pk}/", {}),
+            ("post", f"veto/{match.pk}/", {}),
+        ]
+        for method, path, payload in requests:
+            with self.subTest(path=path, method=method):
+                response = getattr(self.client, method)(base + path, payload, content_type="application/json")
+                self.assertEqual(response.status_code, 404)
+        entry.refresh_from_db()
+        rulebook.refresh_from_db()
+        self.assertEqual(entry.map_name, "Other event map")
+        self.assertTrue(entry.is_active)
+        self.assertEqual(rulebook.content, "Existing rules")
+        self.assertFalse(rulebook.is_active)
+        self.assertTrue(ServerRegion.objects.filter(pk=region.pk).exists())
+
+    def test_settings_dates_round_trip_in_the_event_timezone(self):
+        from datetime import datetime, timezone as dt_timezone
+        response = self._post(self.staff)
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        instant = datetime(2035, 5, 20, 12, 0, tzinfo=dt_timezone.utc)
+        Tournament.objects.filter(pk=tournament.pk).update(
+            tournament_start=instant, timezone_name="Asia/Dhaka",
+        )
+        self.client.force_login(self.staff)
+        url = f"/api/toc/{tournament.slug}/settings/"
+        dates = self.client.get(url).json()["dates"]
+        self.assertEqual(dates["tournament_start"], "2035-05-20T18:00:00+06:00")
+        # datetime-local sends a wall time without an offset, in the event zone.
+        for zone, wall, expected_hour in (
+            ("Asia/Dhaka", "2035-05-20 18:00", 12),
+            ("Asia/Tokyo", "2035-05-20 18:00", 9),
+            ("Asia/Tokyo", "2035-05-20T12:00:00+00:00", 12),
+        ):
+            saved = self.client.put(url, {
+                "timezone_name": zone, "tournament_start": wall,
+            }, content_type="application/json")
+            self.assertEqual(saved.status_code, 200, saved.content)
+            tournament.refresh_from_db()
+            self.assertEqual(tournament.tournament_start.hour, expected_hour)
+
     def test_rich_text_survives_creation_settings_and_public_rendering(self):
         description = "<h3>ম্যাচের বিবরণ 🎮</h3><p><strong>Welcome</strong> &lt;players&gt;</p>"
         rules = '<ol><li>Check the <a href="https://example.com/rules">schedule</a>.</li></ol>'

@@ -13,9 +13,15 @@
   <script src="{% static 'tournaments/toc/js/toc-workspace-theme.js' %}?v={{ STATIC_VERSION }}"></script>
   <link rel="stylesheet" href="{% static 'tournaments/quick_join/quick-join.css' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}">
   <script src="{% static 'tournaments/quick_join/quick-join.js' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}" defer></script>
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+  <script src="{% static 'tournaments/toc/js/toc-task-shell.js' %}" defer></script>
 </head>
 <body class="qj-body toc-task-app">
-<main class="qj-ops qj-ops--wide">
+<div class="toc-registration-shell toc-task-shell">
+  {% include "tournaments/toc/_task_sidebar.html" with workspace_group="competition" %}
+  <main class="toc-registration-main">
+    {% include "tournaments/toc/_task_header.html" with workspace_title="In-game competition" %}
+<div class="qj-ops qj-ops--wide">
   {% include "tournaments/toc/_task_navigation.html" with workspace_section="competition" %}
   <h1 class="qj-ops__title">Competition</h1>
   <p class="qj-lead">{{ tournament.name }}</p>
@@ -188,6 +194,8 @@
     {% endfor %}
   </section>
   {% endfor %}
-</main>
+    </div>
+  </main>
+</div>
 </body>
 </html>

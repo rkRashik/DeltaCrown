@@ -57,20 +57,8 @@ class TOCView(LoginRequiredMixin, TemplateView):
 
     def check_permission(self, tournament, user):
         """Verify user has organizer-level or staff-level access."""
-        if user.is_superuser or user.is_staff:
-            return True
-        if tournament.organizer_id == user.id:
-            # Time-bound organizer access (Faceit/Toornament model)
-            from django.utils import timezone
-            expires = getattr(tournament, 'organizer_access_expires_at', None)
-            if expires and timezone.now() > expires:
-                return False  # Access window has closed
-            return True
-        # Check StaffRole assignments (Sprint 10G RBAC)
-        from apps.tournaments.models.staffing import TournamentStaffAssignment
-        return TournamentStaffAssignment.objects.filter(
-            tournament=tournament, user=user, is_active=True,
-        ).exists()
+        from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
+        return StaffPermissionChecker(tournament, user).can_access_organizer_hub()
 
     def _load(self, request):
         tournament = self.get_tournament()
@@ -115,13 +103,12 @@ class TOCView(LoginRequiredMixin, TemplateView):
         ctx['is_official'] = getattr(t, 'is_official', False)
         ctx['can_view_logs'] = bool(
             self.request.user.is_superuser
-            or self.request.user.is_staff
             or t.organizer_id == self.request.user.id
         )
 
         # Inject user capabilities for frontend RBAC enforcement
         user = self.request.user
-        if user.is_superuser or user.is_staff or t.organizer_id == user.id:
+        if user.is_superuser or t.organizer_id == user.id:
             ctx['user_capabilities'] = ['full_access']
         else:
             from apps.tournaments.models.staffing import TournamentStaffAssignment
@@ -231,9 +218,10 @@ class TOCView(LoginRequiredMixin, TemplateView):
             {'id': key, 'label': label, 'icon': icon, 'tabs': [tab for tab in base_tabs if tab['group'] == label]}
             for key, label, icon in groups
         ]
+        from apps.tournaments.services.staff_permission_checker import accessible_tournaments
         ctx['workspace_other_events'] = (
-            Tournament.objects.filter(organizer=self.request.user, is_deleted=False)
-            .exclude(pk=t.pk).only('name', 'slug').order_by('-tournament_start')[:8]
+            accessible_tournaments(self.request.user).exclude(pk=t.pk)
+            .select_related('game').order_by('-tournament_start', 'name')
         )
         ctx['participation_type'] = participation
         ctx['is_solo'] = is_solo

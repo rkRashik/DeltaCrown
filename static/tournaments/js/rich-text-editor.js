@@ -10,6 +10,13 @@
     ['insertHorizontalRule', 'Divider'], ['removeFormat', 'Clear inline formatting'],
     ['undo', 'Undo'], ['redo', 'Redo'],
   ];
+  const commandIcons = {
+    bold: 'Bold', italic: 'Italic', underline: 'Underline',
+    p: 'Pilcrow', h3: 'Heading', blockquote: 'Quote',
+    insertUnorderedList: 'List', insertOrderedList: 'ListOrdered',
+    createLink: 'Link', insertHorizontalRule: 'Minus', removeFormat: 'RemoveFormatting',
+    undo: 'Undo2', redo: 'Redo2',
+  };
   const pasteTags = new Set([
     'P', 'DIV', 'BR', 'B', 'STRONG', 'I', 'EM', 'U', 'S', 'H1', 'H2', 'H3',
     'H4', 'H5', 'H6', 'UL', 'OL', 'LI', 'A', 'BLOCKQUOTE', 'HR', 'PRE', 'CODE',
@@ -107,8 +114,16 @@
     for (const [command, name, argument] of commands) {
       const button = document.createElement('button');
       button.type = 'button';
-      button.textContent = name;
+      button.setAttribute('aria-label', name);
+      button.title = name;
+      const icon = window.lucide?.icons?.[commandIcons[argument || command]];
+      if (icon) button.append(window.lucide.createElement(icon, {width: 16, height: 16, 'aria-hidden': 'true'}));
+      else button.textContent = name;
       button.dataset.command = command;
+      if (argument) button.dataset.argument = argument;
+      if (['bold', 'italic', 'underline', 'insertUnorderedList', 'insertOrderedList', 'formatBlock'].includes(command)) {
+        button.setAttribute('aria-pressed', 'false');
+      }
       button.addEventListener('mousedown', event => event.preventDefault());
       button.addEventListener('click', () => {
         rememberSelection();
@@ -133,10 +148,24 @@
           document.execCommand(command, false, value);
         }
         rememberSelection();
+        updateFormattingState();
         sync();
       });
       toolbar.append(button);
     }
+    function updateFormattingState() {
+      const selection = window.getSelection();
+      const inside = selection.rangeCount && editor.contains(selection.getRangeAt(0).commonAncestorContainer);
+      for (const button of toolbar.querySelectorAll('[aria-pressed]')) {
+        const command = button.dataset.command;
+        const active = inside && (command === 'formatBlock'
+          ? document.queryCommandValue(command).toLowerCase().replace(/[<>]/g, '') === button.dataset.argument
+          : document.queryCommandState(command));
+        button.setAttribute('aria-pressed', String(!!active));
+      }
+      if (inside) rememberSelection();
+    }
+    document.addEventListener('selectionchange', updateFormattingState);
     editor.addEventListener('focusout', rememberSelection);
     editor.addEventListener('input', sync);
     editor.addEventListener('paste', event => {
@@ -153,6 +182,7 @@
 
     return {
       getData: () => input.value,
+      getHTML: () => editor.innerHTML,
       setData(source, html) {
         input.value = source || '';
         if (typeof html === 'string') editor.innerHTML = html;

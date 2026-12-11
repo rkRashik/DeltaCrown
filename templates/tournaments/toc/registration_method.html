@@ -14,23 +14,7 @@
 </head>
 <body class="toc-registration-app">
     <div class="toc-registration-shell">
-        <aside class="toc-sidebar toc-registration-sidebar">
-            <a href="/" class="toc-wordmark">
-                <img src="{% static brand.symbol_light %}" width="26" height="26" alt=""><span>{{ brand.name }}</span>
-            </a>
-            <a class="toc-registration-context" href="{% url 'toc:hub' tournament.slug %}">
-                <i data-lucide="trophy" aria-hidden="true"></i><strong>{{ tournament.name }}</strong>
-            </a>
-            <nav aria-label="Tournament workspace" class="toc-primary-nav">
-                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}"><i data-lucide="layout-dashboard" aria-hidden="true"></i> Workspace</a>
-                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#participants" aria-current="true"><i data-lucide="users" aria-hidden="true"></i> Registration</a>
-                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#brackets"><i data-lucide="git-fork" aria-hidden="true"></i> Competition</a>
-                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#announcements"><i data-lucide="message-square" aria-hidden="true"></i> Communication</a>
-                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#prizes"><i data-lucide="trophy" aria-hidden="true"></i> Rewards</a>
-                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#public-hub-config"><i data-lucide="panels-top-left" aria-hidden="true"></i> Event page</a>
-                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#settings"><i data-lucide="settings-2" aria-hidden="true"></i> Settings and reporting</a>
-            </nav>
-        </aside>
+        {% include "tournaments/toc/_task_sidebar.html" with workspace_group="registration" %}
         <main class="toc-registration-main">
             <header class="toc-workspace-header">
                 <nav class="toc-breadcrumb" aria-label="Current location">

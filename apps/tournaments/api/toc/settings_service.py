@@ -55,6 +55,23 @@ from apps.tournaments.services.lobby_policy_profile import (
 logger = logging.getLogger("toc.settings")
 
 
+def _parse_settings_datetime(value):
+    if not value:
+        return None
+    try:
+        return parse_datetime(str(value))
+    except ValueError:
+        return None
+
+
+def _event_timezone(name):
+    try:
+        return ZoneInfo(str(name) if name else 'Asia/Dhaka')
+    except (ZoneInfoNotFoundError, ValueError):
+        # Legacy rows may predate validation of the stored timezone.
+        return ZoneInfo('Asia/Dhaka')
+
+
 class TOCSettingsService:
     """All read/write operations for the Settings & Config tab."""
 
@@ -562,6 +579,7 @@ class TOCSettingsService:
     def get_settings(tournament: Tournament) -> dict:
         """Return editable tournament fields grouped by section (1:1 model parity)."""
         t = tournament
+        event_zone = _event_timezone(t.timezone_name)
         lobby_policy = TOCSettingsService._get_lobby_policy_config(t)
         social_settings = TOCSettingsService._apply_official_social_defaults(
             t,
@@ -616,16 +634,16 @@ class TOCSettingsService:
             },
             "dates": {
                 "registration_start": (
-                    t.registration_start.isoformat() if t.registration_start else None
+                    t.registration_start.astimezone(event_zone).isoformat() if t.registration_start else None
                 ),
                 "registration_end": (
-                    t.registration_end.isoformat() if t.registration_end else None
+                    t.registration_end.astimezone(event_zone).isoformat() if t.registration_end else None
                 ),
                 "tournament_start": (
-                    t.tournament_start.isoformat() if t.tournament_start else None
+                    t.tournament_start.astimezone(event_zone).isoformat() if t.tournament_start else None
                 ),
                 "tournament_end": (
-                    t.tournament_end.isoformat() if t.tournament_end else None
+                    t.tournament_end.astimezone(event_zone).isoformat() if t.tournament_end else None
                 ),
                 "timezone_name": getattr(t, "timezone_name", "Asia/Dhaka") or "Asia/Dhaka",
             },
@@ -787,6 +805,14 @@ class TOCSettingsService:
             if data.get(clear_key):
                 _image_clears.append(field_name)
                 data.pop(clear_key, None)
+
+        # Browser datetime-local values are wall times in the event's named zone.
+        # Explicit offsets from API clients already identify an instant; retain them.
+        event_zone = _event_timezone(data.get("timezone_name") or tournament.timezone_name)
+        for field in ("registration_start", "registration_end", "tournament_start", "tournament_end"):
+            parsed = _parse_settings_datetime(data.get(field))
+            if parsed is not None:
+                data[field] = timezone.make_aware(parsed, event_zone) if timezone.is_naive(parsed) else parsed
 
         lobby_capabilities = TOCSettingsService._lobby_capabilities_for_tournament(tournament)
 
@@ -1129,13 +1155,13 @@ class TOCSettingsService:
         if timezone_name:
             try:
                 ZoneInfo(str(timezone_name))
-            except ZoneInfoNotFoundError:
+            except (ZoneInfoNotFoundError, ValueError):
                 add_field_error("timezone_name", "Select a valid timezone.")
 
-        registration_start = parse_datetime(str(data.get("registration_start"))) if data.get("registration_start") else None
-        registration_end = parse_datetime(str(data.get("registration_end"))) if data.get("registration_end") else None
-        tournament_start = parse_datetime(str(data.get("tournament_start"))) if data.get("tournament_start") else None
-        tournament_end = parse_datetime(str(data.get("tournament_end"))) if data.get("tournament_end") else None
+        registration_start = _parse_settings_datetime(data.get("registration_start"))
+        registration_end = _parse_settings_datetime(data.get("registration_end"))
+        tournament_start = _parse_settings_datetime(data.get("tournament_start"))
+        tournament_end = _parse_settings_datetime(data.get("tournament_end"))
 
         if data.get("registration_start") and registration_start is None:
             add_field_error("registration_start", "Registration start must be a valid datetime.")

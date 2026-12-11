@@ -64,6 +64,7 @@
         if (!c) return {};
         const data = {};
         c.querySelectorAll('[data-field]').forEach(el => {
+            if (el.disabled && el.closest('[data-team-only]')) return;
             const k = el.getAttribute('data-field');
             if (el.type === 'checkbox') data[k] = el.checked;
             else if (el.type === 'number') data[k] = el.value === '' ? null : Number(el.value);
@@ -90,6 +91,7 @@
     const _sectionState = {};
     let _settingsVersion = null;
     const _sectionSnapshots = {};
+    const _sectionRichSnapshots = {};
 
     const SETTINGS_CACHE_TTL_MS = 90000;
     const SETTINGS_SECTION_IDS = [
@@ -219,9 +221,9 @@
 
     function _ensureSectionStateBadges () {
         document.querySelectorAll('#view-settings [id^="settings-"]').forEach(function (section) {
-            const details = section.closest('details');
+            const details = section.closest('.toc-settings-section');
             if (!details) return;
-            const summaryTitle = details.querySelector('summary span');
+            const summaryTitle = details.querySelector('header span');
             if (!summaryTitle || summaryTitle.querySelector('[data-settings-section-state]')) return;
             const pill = document.createElement('span');
             pill.setAttribute('data-settings-section-state', section.id);
@@ -285,11 +287,18 @@
         syncCheckInVisibility();
         syncFeeVisibility();
         syncNoShowVisibility();
+        syncParticipationVisibility();
     }
 
     function _captureSectionSnapshot (sectionId) {
         if (!sectionId) return;
         _sectionSnapshots[sectionId] = gatherFields(sectionId);
+        const section = document.getElementById(sectionId);
+        _sectionRichSnapshots[sectionId] = {};
+        section?.querySelectorAll('textarea[data-field]').forEach(function (input) {
+            const editor = _richTextEditors.get(input);
+            if (editor) _sectionRichSnapshots[sectionId][input.dataset.field] = editor.getHTML();
+        });
     }
 
     function _captureAllSectionSnapshots () {
@@ -306,7 +315,7 @@
                 const snapshot = _sectionSnapshots[sectionId];
                 if (!section || !snapshot) return;
                 Object.keys(snapshot).forEach(function (field) {
-                    setVal(section, field, snapshot[field]);
+                    setVal(section, field, snapshot[field], _sectionRichSnapshots[sectionId]?.[field]);
                 });
                 _setSectionState(sectionId, 'clean');
             });
@@ -331,7 +340,7 @@
 
     function _dirtySections () {
         return Object.keys(_sectionState).filter(function (sectionId) {
-            return _sectionState[sectionId] === 'dirty';
+            return ['dirty', 'saving', 'error'].includes(_sectionState[sectionId]);
         });
     }
 
@@ -354,7 +363,7 @@
         Object.entries(fieldErrors || {}).forEach(function (entry) {
             const field = entry[0];
             const messages = Array.isArray(entry[1]) ? entry[1] : [String(entry[1] || 'Invalid value')];
-            const input = document.querySelector('[data-field="' + field + '"]');
+            const input = Array.from(document.querySelectorAll('#view-settings [data-field]')).find(el => el.dataset.field === field);
             if (!input) return;
 
             input.classList.add('border-dc-danger', 'ring-1', 'ring-dc-danger/40');
@@ -374,6 +383,10 @@
             if (sectionId) sectionsWithErrors.add(sectionId);
 
             if (!focused) {
+                const panel = input.closest('[data-settings-category]');
+                if (panel && panel.hidden) {
+                    document.querySelector('[data-settings-category-target="' + panel.dataset.settingsCategory + '"]')?.click();
+                }
                 input.focus();
                 focused = true;
             }
@@ -460,12 +473,53 @@
         }
     }
 
+    function _associateSettingsLabels() {
+        document.querySelectorAll('#view-settings label:not([for])').forEach((label, index) => {
+            if (label.control) return;
+            const control = label.nextElementSibling;
+            if (!control?.matches('input, select, textarea')) return;
+            if (!control.id) control.id = 'toc-setting-field-' + index;
+            label.htmlFor = control.id;
+        });
+    }
+
+    function _initCategoryNavigation () {
+        const nav = document.querySelector('.toc-settings-nav');
+        if (!nav || nav.dataset.bound) return;
+        nav.dataset.bound = '1';
+        const panels = Array.from(document.querySelectorAll('#view-settings [data-settings-category]'));
+        const buttons = Array.from(nav.querySelectorAll('[data-settings-category-target]'));
+        function select(category, updateHistory) {
+            if (!buttons.some(button => button.dataset.settingsCategoryTarget === category)) category = 'general';
+            panels.forEach(function (panel) {
+                panel.hidden = panel.dataset.settingsCategory !== category;
+            });
+            buttons.forEach(function (button) {
+                if (button.dataset.settingsCategoryTarget === category) button.setAttribute('aria-current', 'page');
+                else button.removeAttribute('aria-current');
+            });
+            if (updateHistory) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('settings', category);
+                history.pushState(null, '', url);
+            }
+        }
+        nav.addEventListener('click', function (event) {
+            const button = event.target.closest('[data-settings-category-target]');
+            if (button) select(button.dataset.settingsCategoryTarget, true);
+        });
+        window.addEventListener('popstate', function () {
+            select(new URL(window.location.href).searchParams.get('settings') || 'general', false);
+        });
+        select(new URL(window.location.href).searchParams.get('settings') || 'general', false);
+    }
+
     function _ensureSectionActionButtons () {
-        const detailsBlocks = document.querySelectorAll('#view-settings details');
+        const detailsBlocks = document.querySelectorAll('#view-settings .toc-settings-section');
         detailsBlocks.forEach(function (details) {
             if (!details || details.dataset.sectionSaveBound === '1') return;
 
-            const summary = details.querySelector(':scope > summary');
+            const summary = details.querySelector(':scope > header');
             if (!summary) return;
 
             let sectionId = null;
@@ -479,7 +533,7 @@
 
             const detailsId = details.id || '';
             const hasCustomSaver = typeof SETTINGS_CUSTOM_SECTION_SAVERS[detailsId] === 'function';
-            const canSaveSection = true;
+            if (!sectionId && !hasCustomSaver) return;
 
             const legacyActionWrap = details.querySelector(':scope > .toc-settings-section-actions');
             if (legacyActionWrap) legacyActionWrap.remove();
@@ -489,11 +543,21 @@
             btn.setAttribute('data-settings-save-detail', detailsId || sectionId || 'generic');
             btn.className = 'ml-3 px-3 py-1 rounded-md border text-[10px] font-bold uppercase tracking-wider transition-colors '
                 + 'border-theme/35 text-theme hover:text-white hover:border-theme/60 hover:bg-theme/15';
-            if (!canSaveSection) {
-                btn.disabled = true;
-                btn.title = 'No direct save action for this section';
-            }
             btn.textContent = 'Save';
+
+            if (SETTINGS_SECTION_IDS.includes(sectionId)) {
+                const cancel = document.createElement('button');
+                cancel.type = 'button';
+                cancel.textContent = 'Cancel';
+                cancel.dataset.settingsCancel = sectionId;
+                cancel.className = 'toc-workspace-button';
+                cancel.addEventListener('click', function () {
+                    _restoreSectionSnapshots([sectionId]);
+                    _clearFieldErrors();
+                    _refreshGlobalDirtyFromSections();
+                });
+                summary.append(cancel);
+            }
 
             const chevron = summary.querySelector('i[data-lucide="chevron-down"]');
             if (chevron && chevron.parentNode === summary) {
@@ -517,8 +581,7 @@
                         return;
                     }
 
-                    // Non-field utility sections fallback to Save All.
-                    saveAll();
+
                 });
             }
 
@@ -546,60 +609,47 @@
         return normalized;
     }
 
-    async function saveSection (sectionId) {
-        const sectionEl = document.getElementById(sectionId);
-        if (!sectionEl) return;
+    function _finishSectionSave(sectionId, submitted) {
+        if (submitted && JSON.stringify(gatherFields(sectionId)) !== JSON.stringify(submitted)) {
+            _setSectionState(sectionId, 'dirty');
+            return;
+        }
+        _captureSectionSnapshot(sectionId);
+        _setSectionState(sectionId, 'saved');
+        setTimeout(function () {
+            if (_sectionState[sectionId] === 'saved') _setSectionState(sectionId, 'clean');
+        }, 1600);
+    }
 
+    function _reportSettingsSaveError(payload, error) {
+        const problem = payload?.error;
+        if (problem?.type === 'validation') {
+            _applyFieldErrors(problem.fields || {}, problem.sections || {});
+            toast(problem.message || 'Validation failed', 'error');
+        } else if (problem?.type === 'conflict') {
+            toast('Settings changed elsewhere. Your edits are retained. Copy them before reloading to review the latest version.', 'warning');
+        } else {
+            toast('Save failed: ' + (error.message || error), 'error');
+        }
+    }
+
+    async function saveSection(sectionId) {
+        if (!document.getElementById(sectionId) || _sectionState[sectionId] === 'saving') return;
+        _clearFieldErrors();
+        const fields = gatherFields(sectionId);
+        if (!Object.keys(fields).length) return;
+        const payload = _normalizeSettingsPayload(fields);
+        if (_settingsVersion) payload.settings_version = _settingsVersion;
+        _setSectionState(sectionId, 'saving');
         try {
-            _clearFieldErrors();
-            _setSectionState(sectionId, 'saving');
-
-            const payload = _normalizeSettingsPayload(gatherFields(sectionId));
-            if (!Object.keys(payload).length) {
-                _setSectionState(sectionId, 'clean');
-                _refreshGlobalDirtyFromSections();
-                return;
-            }
-            if (_settingsVersion) payload.settings_version = _settingsVersion;
-
             const result = await API('settings/', { method: 'PUT', body: JSON.stringify(payload) });
             _updateSettingsVersionFromResponse(result);
-            const updatedFields = Array.isArray(result?.updated_fields) ? result.updated_fields : [];
-
-            if (!updatedFields.length) {
-                _setSectionState(sectionId, 'saved');
-                setTimeout(function () { _setSectionState(sectionId, 'clean'); }, 1200);
-                _captureSectionSnapshot(sectionId);
-                _refreshGlobalDirtyFromSections();
-                return;
-            }
-
-            const fieldMap = _buildFieldSectionMap();
-            updatedFields.forEach(function (field) {
-                const sid = fieldMap[field] || sectionId;
-                _setSectionState(sid, 'saved');
-                setTimeout(function () { _setSectionState(sid, 'clean'); }, 1200);
-                _captureSectionSnapshot(sid);
-            });
-
-            _refreshGlobalDirtyFromSections();
+            _finishSectionSave(sectionId, fields);
             toast('Section saved', 'success');
         } catch (e) {
-            const payload = await _extractErrorPayload(e);
-            const err = payload && payload.error;
-            if (err && err.type === 'validation') {
-                _applyFieldErrors(err.fields || {}, err.sections || {});
-                toast(err.message || 'Validation failed', 'error');
-            } else if (err && err.type === 'conflict') {
-                _updateSettingsVersionFromResponse({ settings_version: err.server_settings_version });
-                _restoreSectionSnapshots([sectionId]);
-                _setSectionState(sectionId, 'error', 'Stale');
-                toast(err.message || 'Settings are out of date. Section rolled back.', 'warning');
-                init({ force: true, silent: true });
-            } else {
-                _setSectionState(sectionId, 'error');
-                toast('Section save failed: ' + (e.message || e), 'error');
-            }
+            _setSectionState(sectionId, 'error');
+            _reportSettingsSaveError(await _extractErrorPayload(e), e);
+        } finally {
             _refreshGlobalDirtyFromSections();
         }
     }
@@ -783,6 +833,7 @@
             }
             // Sync conditional sections
             _syncConditionalVisibility();
+            _captureAllSectionSnapshots();
             return true;
         } catch (e) {
             console.warn('[TOC.settings] loadSettings failed', e);
@@ -796,89 +847,46 @@
      * SAVE ALL — gathers all Tournament-model fields and PUTs them
      * ================================================================== */
     async function saveAll () {
+        const pending = _dirtySections().filter(id => _sectionState[id] !== 'saving');
+        const core = pending.filter(id => SETTINGS_SECTION_IDS.includes(id));
         const saveBtn = document.getElementById('btn-settings-save-all');
-        const oldText = saveBtn ? saveBtn.innerHTML : '';
+        if (!pending.length || saveBtn.disabled) return;
+        _clearFieldErrors();
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
         try {
-            _clearFieldErrors();
-
-            if (saveBtn) {
-                saveBtn.disabled = true;
-                saveBtn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Saving...';
-            }
-
-            const dirtySections = _dirtySections();
-            dirtySections.forEach(function (id) { _setSectionState(id, 'saving'); });
-
-            const payload = _normalizeSettingsPayload(Object.assign({},
-                gatherFields('settings-basic'),
-                gatherFields('settings-media'),
-                gatherFields('settings-format'),
-                gatherFields('settings-dates'),
-                gatherFields('settings-venue'),
-                gatherFields('settings-fees'),
-                gatherFields('settings-prizes'),
-                gatherFields('settings-rules'),
-                gatherFields('settings-features'),
-                gatherFields('settings-social'),
-                gatherFields('settings-waitlist'),
-                gatherFields('settings-seo'),
-            ));
-            if (_settingsVersion) payload.settings_version = _settingsVersion;
-
-            const result = await API('settings/', { method: 'PUT', body: JSON.stringify(payload) });
-            _updateSettingsVersionFromResponse(result);
-            toast('Settings saved', 'success');
-            _markSettingsDirty(false);
-
-            const fieldMap = _buildFieldSectionMap();
-            const updatedFields = Array.isArray(result?.updated_fields) ? result.updated_fields : [];
-            const savedSections = new Set();
-            updatedFields.forEach(function (field) {
-                if (fieldMap[field]) savedSections.add(fieldMap[field]);
-            });
-            if (!savedSections.size) {
-                dirtySections.forEach(function (id) { savedSections.add(id); });
-            }
-            savedSections.forEach(function (id) { _setSectionState(id, 'saved'); });
-            setTimeout(function () {
-                savedSections.forEach(function (id) { _setSectionState(id, 'clean'); });
-            }, 1600);
-            _captureAllSectionSnapshots();
-
-            // Update sidebar context badges to reflect saved values
-            _syncSidebarBadges(payload);
-            document.dispatchEvent(new CustomEvent('toc:checkin-config-updated', {
-                detail: {
-                    checkin_required: payload.require_check_in !== undefined ? payload.require_check_in : payload.enable_check_in,
-                    check_in_minutes_before: payload.check_in_minutes_before,
-                    check_in_closes_minutes_before: payload.check_in_closes_minutes_before,
-                },
-            }));
-        } catch (e) {
-            const payload = await _extractErrorPayload(e);
-            const err = payload && payload.error;
-            if (err && err.type === 'validation') {
-                _applyFieldErrors(err.fields || {}, err.sections || {});
-                toast(err.message || 'Validation failed', 'error');
-            } else if (err && err.type === 'conflict') {
-                const dirtySections = _dirtySections();
-                _updateSettingsVersionFromResponse({ settings_version: err.server_settings_version });
-                _restoreSectionSnapshots(dirtySections);
-                dirtySections.forEach(function (id) { _setSectionState(id, 'error', 'Stale'); });
-                toast(err.message || 'Settings changed elsewhere. Unsaved edits were rolled back.', 'warning');
-                init({ force: true, silent: true });
-            } else {
-                _dirtySections().forEach(function (id) { _setSectionState(id, 'error'); });
-                toast('Save failed: ' + (e.message || e), 'error');
-            }
-        } finally {
-            if (saveBtn) {
-                saveBtn.innerHTML = '<i data-lucide="save" class="w-4 h-4"></i> Save All Changes';
-                if (typeof lucide !== 'undefined') {
-                    try { lucide.createIcons(); } catch (err) { /* no-op */ }
+            if (core.length) {
+                const fields = Object.fromEntries(core.map(id => [id, gatherFields(id)]));
+                const payload = _normalizeSettingsPayload(Object.assign({}, ...Object.values(fields)));
+                if (_settingsVersion) payload.settings_version = _settingsVersion;
+                core.forEach(id => _setSectionState(id, 'saving'));
+                const result = await API('settings/', { method: 'PUT', body: JSON.stringify(payload) });
+                _updateSettingsVersionFromResponse(result);
+                core.forEach(id => _finishSectionSave(id, fields[id]));
+                _syncSidebarBadges(payload);
+                if (core.includes('settings-features')) {
+                    document.dispatchEvent(new CustomEvent('toc:checkin-config-updated', { detail: {
+                        checkin_required: payload.require_check_in ?? payload.enable_check_in,
+                        check_in_minutes_before: payload.check_in_minutes_before,
+                        check_in_closes_minutes_before: payload.check_in_closes_minutes_before,
+                    } }));
                 }
-                saveBtn.disabled = !_settingsDirty;
             }
+            const custom = {
+                'settings-game-config': saveGameConfig,
+                'settings-br-scoring': saveBRScoring,
+                'settings-scoring': saveScoringConfig,
+            };
+            for (const id of pending) {
+                if (custom[id] && !await custom[id]()) return;
+            }
+            toast('Pending settings saved', 'success');
+        } catch (e) {
+            core.filter(id => _sectionState[id] === 'saving').forEach(id => _setSectionState(id, 'error'));
+            _reportSettingsSaveError(await _extractErrorPayload(e), e);
+        } finally {
+            saveBtn.textContent = 'Save pending changes';
+            _refreshGlobalDirtyFromSections();
         }
     }
 
@@ -1057,6 +1065,50 @@
     /* ==================================================================
      * GAME-AWARE VISIBILITY
      * ================================================================== */
+    function syncParticipationVisibility() {
+        const field = document.querySelector('#settings-format [data-field="participation_type"]');
+        if (!field) return;
+        const solo = (field.value || CFG().participationType) === 'solo';
+        document.querySelectorAll('[data-team-only]').forEach(group => {
+            group.hidden = solo;
+            group.querySelectorAll('[data-field]').forEach(control => { control.disabled = solo; });
+        });
+        if (!field.dataset.visibilityBound) {
+            field.dataset.visibilityBound = '1';
+            field.addEventListener('change', syncParticipationVisibility);
+        }
+    }
+
+    function scoringPresetForGame() {
+        const {gameCategory, gameType} = CFG();
+        if (gameCategory === 'BR' || ['BATTLE_ROYALE', 'FREE_FOR_ALL'].includes(gameType)) return 'br';
+        return {FPS: 'valorant', MOBA: 'moba', SPORTS: 'sports'}[gameCategory];
+    }
+
+    function syncScoringChoices(type) {
+        const key = scoringPresetForGame();
+        const types = {
+            sports: ['goals', 'win_loss', 'points'],
+            valorant: ['rounds', 'win_loss', 'points', 'kills'],
+            moba: ['win_loss', 'points'],
+            br: ['placement', 'kills', 'points'],
+        }[key];
+        document.querySelectorAll('[data-scoring-preset]').forEach(button => {
+            button.hidden = button.dataset.scoringPreset !== key;
+        });
+        const presets = document.getElementById('scoring-presets');
+        if (presets) presets.parentElement.hidden = !key;
+        for (const option of document.querySelectorAll('#scoring-type option')) {
+            // Retain the stored choice so existing configurations stay editable.
+            option.hidden = !!types && option.value !== type && !types.includes(option.value) && option.value !== 'custom';
+        }
+    }
+
+    function markScoringDirty() {
+        _setSectionState('settings-scoring', 'dirty');
+        _refreshGlobalDirtyFromSections();
+    }
+
     function applyGameAwareVisibility () {
         const cat = CFG().gameCategory || 'OTHER';
         const gt  = CFG().gameType || 'TEAM_VS_TEAM';
@@ -1114,7 +1166,9 @@
             };
             await API('settings/game-config/', { method: 'PUT', body: JSON.stringify(payload) });
             toast('Game config saved', 'success');
-            _markSettingsDirty(false);
+            _finishSectionSave('settings-game-config');
+            _refreshGlobalDirtyFromSections();
+            return true;
         } catch (e) { toast('Game config save failed', 'error'); }
     }
 
@@ -1440,7 +1494,9 @@
                 placement_points: pp,
             }) });
             toast('BR Scoring saved', 'success');
-            _markSettingsDirty(false);
+            _finishSectionSave('settings-br-scoring');
+            _refreshGlobalDirtyFromSections();
+            return true;
         } catch (e) { toast('BR Scoring save failed', 'error'); }
     }
 
@@ -1832,9 +1888,10 @@
     async function loadScoringConfig() {
         try {
             var data = await API('settings/game-config/');
-            var rules = data.scoring_rules || {};
-
-            _setScoringVal('scoring-type', rules.scoring_type || 'win_loss');
+            const rules = data.scoring_rules || {};
+            const preset = SCORING_PRESETS[scoringPresetForGame()];
+            const type = rules.scoring_type || preset?.scoring_type || 'win_loss';
+            _setScoringVal('scoring-type', type);
             _setScoringVal('scoring-win-pts', rules.win_points ?? 3);
             _setScoringVal('scoring-draw-pts', rules.draw_points ?? 1);
             _setScoringVal('scoring-loss-pts', rules.loss_points ?? 0);
@@ -1848,9 +1905,8 @@
             var aggEl = document.getElementById('scoring-aggregate');
             if (aggEl) aggEl.checked = !!rules.aggregate;
 
-            _currentTiebreakers = rules.tiebreakers || ['head_to_head', 'round_difference', 'rounds_won'];
-            renderTiebreakers();
-            onScoringTypeChange(rules.scoring_type || 'win_loss');
+            _currentTiebreakers = rules.tiebreakers || [...(preset?.tiebreakers || ['head_to_head'])];
+            onScoringTypeChange(type);
         } catch (e) {
             console.warn('[toc:settings] scoring config load failed', e);
         }
@@ -1877,13 +1933,17 @@
                 body: JSON.stringify({ scoring_rules: rules }),
             });
             toast('Scoring configuration saved', 'success');
-            _markSettingsDirty(false);
+            _finishSectionSave('settings-scoring');
+            _refreshGlobalDirtyFromSections();
+            return true;
         } catch (e) {
             toast('Save failed: ' + e.message, 'error');
         }
     }
 
     function onScoringTypeChange(type) {
+        syncScoringChoices(type);
+        renderTiebreakers();
         var pointTable = document.getElementById('scoring-point-table');
         var roundsConfig = document.getElementById('scoring-rounds-config');
         var goalsConfig = document.getElementById('scoring-goals-config');
@@ -1895,7 +1955,7 @@
 
     function applyScoringPreset(presetName) {
         var preset = SCORING_PRESETS[presetName];
-        if (!preset) return;
+        if (!preset || presetName !== scoringPresetForGame()) return;
 
         setVal('scoring-type', preset.scoring_type);
         if (preset.win_points != null) setVal('scoring-win-pts', preset.win_points);
@@ -1917,6 +1977,7 @@
         }
 
         onScoringTypeChange(preset.scoring_type);
+        markScoringDirty();
         toast('Preset "' + presetName + '" applied — save to persist', 'info');
     }
 
@@ -1937,7 +1998,10 @@
         }).join('');
 
         // Add button for unused tiebreakers
-        var unused = ALL_TIEBREAKERS.filter(function (t) { return _currentTiebreakers.indexOf(t.key) === -1; });
+        const preset = SCORING_PRESETS[scoringPresetForGame()];
+        const general = ['head_to_head', 'total_points', 'buchholz', 'sonneborn_berger', 'coin_flip'];
+        const unused = ALL_TIEBREAKERS.filter(t => !_currentTiebreakers.includes(t.key) &&
+            (!preset || preset.tiebreakers.includes(t.key) || general.includes(t.key)));
         if (unused.length > 0) {
             container.innerHTML += '<div class="mt-2"><select data-change="TOC.settings.addTiebreaker" data-change-pass="value" class="bg-dc-surface border border-dc-border rounded-lg px-3 py-1.5 text-[10px] text-dc-textBright focus:border-theme/50 outline-none">' +
                 '<option value="">+ Add tiebreaker…</option>' +
@@ -1952,11 +2016,13 @@
         if (!key || _currentTiebreakers.indexOf(key) !== -1) return;
         _currentTiebreakers.push(key);
         renderTiebreakers();
+        markScoringDirty();
     }
 
     function removeTiebreaker(idx) {
         _currentTiebreakers.splice(idx, 1);
         renderTiebreakers();
+        markScoringDirty();
     }
 
     function moveTiebreaker(idx, dir) {
@@ -1966,6 +2032,7 @@
         _currentTiebreakers[idx] = _currentTiebreakers[newIdx];
         _currentTiebreakers[newIdx] = temp;
         renderTiebreakers();
+        markScoringDirty();
     }
 
     /* ==================================================================
@@ -2040,9 +2107,14 @@
      * INIT
      * ================================================================== */
     async function init (options) {
+        _initCategoryNavigation();
+        _associateSettingsLabels();
         const opts = options || {};
         const force = opts.force === true;
         const silent = opts.silent === true;
+
+        // Background refresh and tab re-entry must never replace an unsaved draft.
+        if (_settingsDirty) return;
 
         if (!force && hasFreshSettingsCache()) {
             _initRichTextEditors();

@@ -214,25 +214,48 @@
     const container = $('#lifecycle-stages');
     const recommended = $('#lifecycle-next-action');
     const steps = lifecycleStepper?.steps || lifecycle.stages || [];
-    const names = { 'Generate Bracket': 'Competition setup', 'Scheduling': 'Schedule', 'Live': 'Play', 'Completed': 'Results' };
-    container.innerHTML = '<ol class="toc-milestones" aria-label="Event milestones">' + steps.map((step) => {
-      const current = step.status === 'active';
-      const done = step.status === 'done';
-      const title = step.label || step.name || step.key;
-      const icon = done ? 'check-circle-2' : current ? 'circle-dot' : 'circle';
-      return '<li data-stage="' + (done ? 'done' : 'pending') + '"' + (current ? ' aria-current="step"' : '') + '>' +
-        '<i data-lucide="' + icon + '" aria-hidden="true"></i><span>' + _esc(names[title] || title) + '</span>' +
-        '<small>' + (done ? 'Done' : current ? 'Current' : '') + '</small></li>';
-    }).join('') + '</ol>';
+    const names = { 'Generate Bracket': 'Competition setup', 'Scheduling': 'Schedule', 'Live': 'Live competition', 'Completed': 'Results and completion' };
+    const states = {
+      done: ['Completed', 'check'],
+      active: ['Current', 'circle-dot'],
+      pending: ['Upcoming', 'circle'],
+    };
+    const availableTabs = new Set(Array.from(document.querySelectorAll('[data-tab-content]'), node => node.dataset.tabContent));
+    const timeline = document.createElement('ol');
+    timeline.className = 'toc-milestones';
+    timeline.setAttribute('aria-label', 'Tournament lifecycle');
+    for (const step of steps) {
+      const [label, icon] = states[step.status] || states.pending;
+      const item = document.createElement('li');
+      item.dataset.stage = step.status;
+      if (step.status === 'active') item.setAttribute('aria-current', 'step');
+      const marker = document.createElement('span');
+      marker.className = 'toc-milestone-marker';
+      marker.innerHTML = '<i data-lucide="' + icon + '" aria-hidden="true"></i>';
+      const name = step.label || step.name || step.key;
+      const title = document.createElement(availableTabs.has(step.tab) ? 'button' : 'span');
+      title.textContent = names[name] || name;
+      if (title.tagName === 'BUTTON') {
+        title.type = 'button';
+        title.addEventListener('click', () => TOC.navigate(step.tab));
+      }
+      const status = document.createElement('small');
+      status.textContent = label;
+      item.append(marker, title, status);
+      timeline.append(item);
+    }
+    container.replaceChildren(timeline);
 
     const next = lifecycleStepper?.next_action;
     recommended.classList.toggle('hidden', !next?.label);
     recommended.replaceChildren();
     if (next?.label) {
+      const heading = document.createElement('strong');
+      heading.textContent = 'Recommended next step';
       const message = document.createElement('p');
       message.textContent = next.label;
-      recommended.append(message);
-      if (next.tab) {
+      recommended.append(heading, message);
+      if (availableTabs.has(next.tab)) {
         const action = document.createElement('button');
         action.type = 'button';
         action.className = 'toc-text-button';

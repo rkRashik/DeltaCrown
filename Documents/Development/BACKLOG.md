@@ -22,7 +22,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 | [OL-11](#ol-11) | OwnLobby rebranding completion | P1 | TODO | Approved assets, preserved identifiers and source/browser audit |
 | [OL-12](#ol-12) | Technical SEO and Google indexing | P1 | TODO | OL-11/public-page readiness and owner Search Console access |
 | [OL-13](#ol-13) | Production/public launch acceptance | P1 | BLOCKED | Required OL-01 through OL-12 gates; optional R2 is not mandatory |
-| [OL-14](#ol-14) | Tournament experience and organizer workspace | P1 | VERIFYING | Owner reviews the isolated tournament rehearsal and visual evidence |
+| [OL-14](#ol-14) | Tournament experience and organizer workspace | P1 | IN PROGRESS | Complete refinement and rehearse the pilot before owner acceptance |
 
 ## OL-INC-01
 
@@ -208,8 +208,9 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 
 ## OL-14
 
-**Tournament experience and organizer workspace — P1 / VERIFYING**
+**Tournament experience and organizer workspace — P1 / IN PROGRESS**
 
+- Priorities are organizer authorization coverage, unified workspace navigation, participant review, game-specific settings, and the final pilot journey. Wider platform issues go into the backlog. Platform administration redesign is a separate phase.
 - Scope covers discovery, creation, public event presentation, registration channels and the organizer workspace. The branch uses the existing enrollment and competition services.
 - Acceptance follows the local [tournament rehearsal](../../ops/uat/UAT_GUIDE.md). Review both organizer themes and the rich-text round trip before rehearsing eFootball Solo 1v1. Draft PR #92 tracks final-commit checks. The existing group-stage progression, round-robin finalization and awards failures remain open for their affected formats and configurations.
 - Production changes require separate owner approval.

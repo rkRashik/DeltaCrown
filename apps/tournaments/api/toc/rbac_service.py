@@ -110,7 +110,7 @@ class TOCRBACService:
     def get_user_permissions(self, user):
         """Return tabs, capabilities, and actions this user can access."""
         # Superuser / staff / organizer = full access
-        if user.is_superuser or user.is_staff:
+        if user.is_superuser:
             return {
                 "tabs": "*",
                 "capabilities": ["full_access"],
@@ -126,7 +126,7 @@ class TOCRBACService:
         from apps.tournaments.models import TournamentStaffAssignment
 
         assignments = TournamentStaffAssignment.objects.filter(
-            tournament=self.tournament, user=user
+            tournament=self.tournament, user=user, is_active=True
         ).select_related("role")
 
         if not assignments.exists():
