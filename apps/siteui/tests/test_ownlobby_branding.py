@@ -52,6 +52,8 @@ class BrandIdentityTests(SimpleTestCase):
         if not {"BRAND_FACEBOOK_URL", "BRAND_INSTAGRAM_URL"} & set(os.environ):
             self.assertEqual(BRAND["social"]["facebook"], "https://www.facebook.com/ownlobbygg")
             self.assertEqual(BRAND["social"]["instagram"], "https://www.instagram.com/ownlobbygg/")
+        if "BRAND_YOUTUBE_URL" not in os.environ:
+            self.assertEqual(BRAND["social"]["youtube"], "https://www.youtube.com/@ownlobbygg")
         self.assertEqual(organization_schema()["sameAs"], [BRAND["social"]["facebook"], BRAND["social"]["instagram"]])
         parsed = json.loads(schema_json(organization_schema())[0])
         self.assertEqual(parsed["sameAs"], organization_schema()["sameAs"])
@@ -62,6 +64,8 @@ class BrandIdentityTests(SimpleTestCase):
         html = render_to_string("partials/footer_modern.html", {"brand": BRAND})
         for url in (BRAND["social"]["facebook"], BRAND["social"]["instagram"]):
             self.assertGreaterEqual(html.count('href="%s"' % url), 2)
+        if BRAND["social"]["youtube"]:
+            self.assertIn('href="%s"' % BRAND["social"]["youtube"], html)
         self.assertNotIn("instagram.com/deltacrowngg", html)
         for tag in re.findall(r"<a [^>]*>", html):
             if 'target="_blank"' in tag:
