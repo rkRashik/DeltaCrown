@@ -1,0 +1,62 @@
+.ol-tourney .ol-event-hero {
+    min-height: 20rem;
+    padding-top: 3.25rem;
+    isolation: isolate;
+}
+
+.ol-tourney .ol-event-art {
+    object-position: center 42%;
+    mix-blend-mode: normal;
+    opacity: .75;
+}
+.ol-tourney .ol-event-art-fallback { object-position: center 27%; }
+@media (min-width: 1024px) {
+    .ol-tourney .ol-event-art-fallback { width: 57%; margin-inline-start: auto; object-position: center 24%; }
+}
+
+.ol-tourney .ol-event-shade {
+    background: linear-gradient(90deg, rgb(10 11 12 / 97%), rgb(10 11 12 / 72%) 52%, rgb(10 11 12 / 34%)),
+                linear-gradient(0deg, rgb(10 11 12 / 98%), transparent 75%);
+}
+
+.ol-tourney .ol-event-title {
+    font-family: var(--ol-font-display, system-ui);
+    font-size: clamp(2rem, 4vw, 3.65rem);
+    line-height: 1.08;
+    letter-spacing: -.04em;
+    overflow-wrap: anywhere;
+    text-wrap: balance;
+}
+
+.ol-tourney .ol-event-facts {
+    overflow-wrap: anywhere;
+}
+
+.ol-tourney :is(a, button, summary):focus-visible {
+    outline: 2px solid var(--ol-saffron, #e2b761);
+    outline-offset: 3px;
+}
+
+.ol-discovery-intro {
+    display: flex;
+    align-items: center;
+    background: #17191f;
+}
+.ol-discovery-intro h1 {
+    max-width: 22ch;
+    color: #f6f1e7;
+    font: 700 clamp(2.15rem, 4.5vw, 3.6rem)/1.08 var(--ol-font-display, system-ui);
+    letter-spacing: -.035em;
+    text-wrap: balance;
+}
+.ol-discovery-intro p { color: #c3c0bc; margin: .8rem 0 1.2rem; }
+.ol-discovery-intro .ol-btn { min-height: 44px; }
+.tdm-content-section {
+    margin: 16px 16px 0;
+    padding: 16px;
+    border-radius: 14px;
+    background: var(--ol-surface, #17181a);
+    color: var(--ol-text, #f6f1e7);
+}
+.tdm-content-section h2 { margin-bottom: .5rem; font-size: 1rem; font-weight: 700; }
+.tdm-content-section .tournament-prose { font-size: .875rem; }

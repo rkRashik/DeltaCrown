@@ -46,3 +46,32 @@ def test_about_rich_text_preserves_formatting_and_removes_unsafe_attributes():
     assert '<p>Welcome <strong>players</strong></p>' in result
     assert 'javascript:' not in result
     assert 'onclick' not in result
+
+
+@pytest.mark.parametrize(
+    'status,enabled,window,expected',
+    [
+        ('registration_open', False, {}, 'skipped'),
+        ('registration_open', True, {}, 'blocked'),
+        ('registration_closed', True, {}, 'pending'),
+        ('registration_closed', True, {'is_open': True}, 'active'),
+        ('live', True, {'opened_at': 'recorded', 'closed_at': 'recorded'}, 'done'),
+    ],
+)
+def test_checkin_milestone_reflects_the_saved_event_window(status, enabled, window, expected):
+    tournament = SimpleNamespace(
+        status=status, format='single_elimination',
+        enable_check_in=enabled, config={'checkin': window},
+    )
+    with (
+        patch('apps.tournaments.api.toc.service.Match.objects') as matches,
+        patch('apps.tournaments.services.completion_truth.is_tournament_effectively_completed', return_value=False),
+    ):
+        matches.filter.return_value.count.return_value = 0
+        result = TOCService._build_lifecycle_stepper(
+            tournament=tournament, reg_stats={}, match_stats={}, group_progress=None,
+        )
+    assert next(step for step in result['steps'] if step['key'] == 'checkin')['status'] == expected
+    if expected == 'active':
+        assert [step['key'] for step in result['steps'] if step['status'] == 'active'] == ['checkin']
+        assert result['next_action']['tab'] == 'checkin'

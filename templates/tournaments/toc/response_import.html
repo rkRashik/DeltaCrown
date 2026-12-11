@@ -1,5 +1,5 @@
 {% load static %}<!doctype html>
-<html lang="en" class="qj-root">
+<html lang="en" class="qj-root toc-task-root">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -9,12 +9,20 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   {% include "partials/brand_head.html" %}
+  <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-workspace.css' %}?v={{ STATIC_VERSION }}">
+  <script src="{% static 'tournaments/toc/js/toc-workspace-theme.js' %}?v={{ STATIC_VERSION }}"></script>
   <link rel="stylesheet" href="{% static 'tournaments/quick_join/quick-join.css' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}">
   <script src="{% static 'tournaments/quick_join/quick-join.js' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}" defer></script>
+  <script src="https://unpkg.com/lucide@latest" defer></script>
+  <script src="{% static 'tournaments/toc/js/toc-task-shell.js' %}" defer></script>
 </head>
-<body class="qj-body">
-<main class="qj-ops">
-  <a class="qj-link qj-ops__back" href="{% url 'toc:registration_method' tournament.slug %}"><svg class="qj-i" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></svg> How players join</a>
+<body class="qj-body toc-task-app">
+<div class="toc-registration-shell toc-task-shell">
+  {% include "tournaments/toc/_task_sidebar.html" with workspace_group="registration" %}
+  <main class="toc-registration-main">
+    {% include "tournaments/toc/_task_header.html" with workspace_title="Import responses" %}
+<div class="qj-ops qj-ops--wide">
+  {% include "tournaments/toc/_task_navigation.html" with workspace_section="registration" %}
   <h1 class="qj-ops__title">Import responses</h1>
   <p class="qj-lead">{{ tournament.name }}</p>
 
@@ -94,6 +102,8 @@
       <button class="qj-btn qj-btn--primary" type="submit" data-busy="Reading…">Preview {% include "tournaments/quick_join/_icon.html" with name="arrow" %}</button>
     </form>
   {% endif %}
-</main>
+    </div>
+  </main>
+</div>
 </body>
 </html>

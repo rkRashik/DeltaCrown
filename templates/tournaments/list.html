@@ -1,5 +1,5 @@
 {% extends "tournaments/base.html" %}
-{% load static humanize media_derivatives %}
+{% load static humanize media_derivatives tournament_filters %}
 
 {% comment %}
    FE-T-001: Tournament List / Discovery Page
@@ -11,6 +11,7 @@
 {% block og_title %}Tournaments | {{ brand.name }}{% endblock %}
 
 {% block tournament_css %}
+<link rel="stylesheet" href="{% static 'tournaments/public/css/event-presentation.css' %}?v={{ STATIC_VERSION }}">
 {% include "partials/mobile_sheet_assets.html" %}
 <style>
     /* ===== MOBILE NATIVE APP FEED ===== */
@@ -356,7 +357,7 @@
       {% for t in featured_tournaments %}
       <div class="hero-slide{% if forloop.first %} active{% endif %}">
         
-        <div class="bg-zoom" style="background-image: url('{% if t.banner_image %}{% image_url t.banner_image 'hero' %}{% else %}https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2670&auto=format&fit=crop{% endif %}');"></div>
+        <div class="bg-zoom" style="background-image: url('{% if t.banner_image %}{% image_url t.banner_image 'hero' %}{% else %}{{ t|tournament_fallback_art }}{% endif %}');"></div>
         <div class="hero-overlay"></div>
         
         <div class="absolute inset-0 flex items-center pt-6">
@@ -382,24 +383,24 @@
               </h1>
               
               <p class="text-gray-300 text-sm md:text-base max-w-xl line-clamp-2 leading-snug text-shadow-sm">
-                {{ t.description|striptags|truncatewords:20 }}
+                {{ t.description|public_event_description|striptags|truncatewords:20 }}
               </p>
 
               <div class="flex flex-wrap items-center gap-4 pt-3 pointer-events-auto">
-                <a href="{% if t.id in user_registered_tournaments and t.effective_status == 'live' %}{% url 'tournaments:tournament_hub' t.slug %}{% elif t.effective_status == 'registration_open' %}{{ t.discovery_eligibility.action_url|default:'#' }}{% else %}{% url 'tournaments:detail' t.slug %}{% endif %}"
+                <a href="{% if t.id in organizer_tournaments %}{% url 'toc:hub' t.slug %}{% elif t.id in user_registered_tournaments and t.effective_status == 'live' %}{% url 'tournaments:tournament_hub' t.slug %}{% elif t.effective_status == 'registration_open' %}{{ t.discovery_eligibility.action_url|default:'#' }}{% else %}{% url 'tournaments:detail' t.slug %}{% endif %}"
                    class="ol-btn ol-btn--primary ol-btn--lg">
                   <i data-lucide="{% if t.effective_status == 'live' %}play{% elif t.effective_status == 'registration_open' %}swords{% else %}arrow-right{% endif %}" class="w-4 h-4 fill-current"></i>
                   {% if t.id in organizer_tournaments %}Manage Event{% elif t.id in user_registered_tournaments and t.effective_status == 'live' %}Enter Hub{% elif t.effective_status == 'live' %}Watch Live{% elif t.effective_status == 'registration_open' %}{% if t.discovery_eligibility.action_label == 'View Details' %}View Tournament{% else %}{{ t.discovery_eligibility.action_label|default:'Join Tournament' }}{% endif %}{% else %}View Tournament{% endif %}
                 </a>
                 
-                {% if t.prize_pool %}
+                {% if t.prize_pool or t.prize_deltacoin %}
                 <div class="flex items-center gap-2.5 bg-black/60 backdrop-blur-xl px-4 py-2.5 rounded-xl border border-white/10">
                   <div class="w-7 h-7 rounded-full bg-dc-gold/20 flex items-center justify-center">
                     <i data-lucide="trophy" class="w-3.5 h-3.5 text-dc-gold"></i>
                   </div>
                   <div>
                     <div class="text-[9px] font-bold text-gray-400 uppercase tracking-widest leading-none mb-1">Prize Pool</div>
-                    <div class="text-base font-black text-dc-gold leading-none">৳{{ t.prize_pool|floatformat:0|intcomma }}</div>
+                    <div class="text-base font-black text-dc-gold leading-none">{{ t|tournament_rewards }}</div>
                   </div>
                 </div>
                 {% endif %}
@@ -412,128 +413,34 @@
       
       {% empty %}
 
-      {# ── SLIDE 1: COMPETE & CONQUER ── #}
-      <div class="hero-slide active hs-scanlines">
-        <div class="absolute inset-0 overflow-hidden bg-[#030508]">
-          <div class="hs-orb-a absolute w-[700px] h-[700px] rounded-full -top-48 -left-32" style="background:radial-gradient(circle,rgba(6,182,212,.35) 0%,transparent 65%);"></div>
-          <div class="hs-orb-b absolute w-[500px] h-[500px] rounded-full top-20 right-0"   style="background:radial-gradient(circle,rgba(59,130,246,.22) 0%,transparent 65%);"></div>
-          <div class="hs-orb-c absolute w-[400px] h-[400px] rounded-full bottom-0 left-1/3" style="background:radial-gradient(circle,rgba(6,182,212,.12) 0%,transparent 65%);"></div>
-          <div class="absolute inset-0" style="background-image:radial-gradient(rgba(6,182,212,.07) 1px,transparent 1px);background-size:32px 32px;"></div>
-          <div class="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#030508]"></div>
-        </div>
-        <div class="absolute inset-0 flex items-center relative z-10">
-          <div class="max-w-[1600px] mx-auto px-6 w-full relative z-20 pointer-events-none">
-            <div class="max-w-3xl space-y-3 slide-content">
-              <div class="inline-flex items-center gap-2 rounded-full border border-dc-cyan/35 bg-dc-cyan/10 px-3 py-1 text-[10px] font-black uppercase tracking-[.2em] text-dc-cyan shadow-[0_0_20px_rgba(6,182,212,.2)]">
-                <i data-lucide="zap" class="w-3 h-3"></i> Welcome to {{ brand.name }}
-              </div>
-              <h1 class="font-display font-black leading-none tracking-tight text-white" style="font-size:clamp(2.2rem,5.5vw,4.5rem);">
-                Find your next tournament
-              </h1>
-              <p class="text-gray-300 text-sm md:text-base max-w-xl leading-snug">
-                Browse open registrations, follow live matches and check results across every game on {{ brand.name }}.
-                {% if games %}<span class="font-bold" style="color:var(--ol-saffron)"> · {{ games|length }}+ games</span>{% endif %}
-              </p>
-              <div class="flex flex-wrap gap-3 pointer-events-auto">
-                <a href="?status=registration_open" class="ol-btn ol-btn--primary ol-btn--lg">
-                  <i data-lucide="swords" class="w-4 h-4"></i> Browse open tournaments
-                </a>
-                <a href="{% url 'tournaments:create' %}" class="ol-btn ol-btn--secondary ol-btn--lg">
-                  <i data-lucide="plus-circle" class="w-4 h-4"></i> Create Tournament
-                </a>
-              </div>
-            </div>
+      <div class="hero-slide active ol-discovery-intro">
+        <div class="max-w-[1600px] mx-auto px-6 w-full">
+          <h1>Find your next tournament</h1>
+          <p>Join a competition, follow live matches, or catch up on results.</p>
+          <div class="flex flex-wrap gap-3">
+            <a href="?status=registration_open" class="ol-btn ol-btn--primary">
+              <i data-lucide="swords" class="w-4 h-4" aria-hidden="true"></i> Browse open tournaments
+            </a>
+            <a href="{% url 'tournaments:create' %}" class="ol-btn ol-btn--secondary">
+              <i data-lucide="plus-circle" class="w-4 h-4" aria-hidden="true"></i> Create tournament
+            </a>
           </div>
         </div>
       </div>
-
-      {# ── SLIDE 2: FORGE YOUR TEAM ── #}
-      <div class="hero-slide hs-scanlines">
-        <div class="absolute inset-0 overflow-hidden bg-[#040308]">
-          <div class="hs-orb-b absolute w-[700px] h-[700px] rounded-full -top-40 -right-40" style="background:radial-gradient(circle,rgba(139,92,246,.38) 0%,transparent 65%);"></div>
-          <div class="hs-orb-a absolute w-[500px] h-[500px] rounded-full bottom-10 left-0"  style="background:radial-gradient(circle,rgba(99,102,241,.2) 0%,transparent 65%);"></div>
-          <div class="hs-orb-c absolute w-[350px] h-[350px] rounded-full top-1/3 left-1/2"  style="background:radial-gradient(circle,rgba(139,92,246,.1) 0%,transparent 65%);"></div>
-          <div class="absolute inset-0" style="background-image:radial-gradient(rgba(139,92,246,.06) 1px,transparent 1px);background-size:36px 36px;"></div>
-          <div class="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#040308]"></div>
-        </div>
-        <div class="absolute inset-0 flex items-center relative z-10 pt-6">
-          <div class="max-w-[1600px] mx-auto px-6 w-full relative z-20 pointer-events-none">
-            <div class="max-w-3xl space-y-4 slide-content">
-              <div class="inline-flex items-center gap-2 rounded-full border border-purple-400/35 bg-purple-500/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.2em] text-purple-300 shadow-[0_0_24px_rgba(139,92,246,.25)]">
-                <i data-lucide="users" class="w-3 h-3"></i> Team Battles
-              </div>
-              <h1 class="font-display font-black leading-none tracking-tight text-white" style="font-size:clamp(2.4rem,6vw,5rem);">
-                FORGE YOUR <span style="color:#a78bfa">DYNASTY</span>
-              </h1>
-              <p class="text-gray-300 text-sm md:text-base max-w-xl leading-relaxed">Assemble elite squads, challenge rival rosters, and rise through competitive brackets to claim championship glory.</p>
-              <div class="flex flex-wrap gap-3 pt-2 pointer-events-auto">
-                <a href="/teams/" class="inline-flex items-center gap-2 px-6 py-3 font-black uppercase tracking-wide text-sm rounded-xl hover:-translate-y-0.5 transform transition-all text-black shadow-[0_0_24px_rgba(139,92,246,.45)]" style="background:linear-gradient(135deg,#8b5cf6,#6366f1)">
-                  <i data-lucide="shield" class="w-4 h-4"></i> Join a Team
-                </a>
-                <a href="?status=registration_open" class="inline-flex items-center gap-2 px-6 py-3 bg-white/5 border border-purple-400/20 text-white font-black uppercase tracking-wide text-sm rounded-xl hover:bg-purple-500/10 hover:border-purple-400/40 transition-all">
-                  <i data-lucide="trophy" class="w-4 h-4"></i> View Tournaments
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      {# ── SLIDE 3: HOST YOUR EVENT ── #}
-      <div class="hero-slide hs-scanlines">
-        <div class="absolute inset-0 overflow-hidden bg-[#06040100]" style="background-color:#040402;">
-          <div class="hs-orb-c absolute w-[700px] h-[700px] rounded-full -bottom-48 -left-24" style="background:radial-gradient(circle,rgba(251,191,36,.28) 0%,transparent 65%);"></div>
-          <div class="hs-orb-a absolute w-[450px] h-[450px] rounded-full top-0 right-10"     style="background:radial-gradient(circle,rgba(245,158,11,.18) 0%,transparent 65%);"></div>
-          <div class="hs-orb-b absolute w-[300px] h-[300px] rounded-full top-1/2 left-1/2"   style="background:radial-gradient(circle,rgba(251,191,36,.1) 0%,transparent 65%);"></div>
-          <div class="absolute inset-0" style="background-image:radial-gradient(rgba(251,191,36,.05) 1px,transparent 1px);background-size:40px 40px;"></div>
-          <div class="absolute inset-0 bg-gradient-to-b from-transparent via-transparent to-[#040402]"></div>
-        </div>
-        <div class="absolute inset-0 flex items-center relative z-10 pt-6">
-          <div class="max-w-[1600px] mx-auto px-6 w-full relative z-20 pointer-events-none">
-            <div class="max-w-3xl space-y-4 slide-content">
-              <div class="inline-flex items-center gap-2 rounded-full border border-yellow-400/35 bg-yellow-500/10 px-3 py-1.5 text-[10px] font-black uppercase tracking-[.2em] text-yellow-300 shadow-[0_0_24px_rgba(251,191,36,.25)]">
-                <i data-lucide="crown" class="w-3 h-3"></i> Tournament Organizer
-              </div>
-              <h1 class="font-display font-black leading-none tracking-tight text-white" style="font-size:clamp(2.4rem,6vw,5rem);">
-                Host your own tournament
-              </h1>
-              <p class="text-gray-300 text-sm md:text-base max-w-xl leading-relaxed">Set up brackets and prize pools, manage registrations and publish verified results.</p>
-              <div class="flex flex-wrap gap-3 pt-2 pointer-events-auto">
-                <a href="{% url 'tournaments:create' %}" class="ol-btn ol-btn--primary ol-btn--lg">
-                  <i data-lucide="plus-circle" class="w-4 h-4"></i> Create Tournament
-                </a>
-                <a href="?status=registration_open" class="ol-btn ol-btn--secondary ol-btn--lg">
-                  <i data-lucide="layout-grid" class="w-4 h-4"></i> Browse tournaments
-                </a>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {% endfor %}
 
-      {# Progress bar + dots — always visible (featured or empty state) #}
+      {% if featured_tournaments|length > 1 %}
       <div class="absolute bottom-0 left-0 right-0 z-30">
         <div id="hero-progress-bar" class="hero-progress"></div>
         <div class="max-w-[1600px] mx-auto px-6 py-4 flex items-center gap-2">
-          {% if featured_tournaments %}
             {% for t in featured_tournaments %}
             <button type="button" data-hero-dot="{{ forloop.counter0 }}" aria-label="Slide {{ forloop.counter }}"
               class="hero-dot relative h-1 transition-all duration-300 rounded-full overflow-hidden {% if forloop.first %}w-12 bg-white shadow-[0_0_10px_rgba(255,255,255,0.8)]{% else %}w-3 bg-white/20 hover:bg-white/40{% endif %}">
             </button>
             {% endfor %}
-          {% else %}
-            {# 3 dots for the 3 empty-state rotating slides #}
-            <button type="button" data-hero-dot="0" aria-label="Slide 1"
-              class="hero-dot relative h-1 transition-all duration-300 rounded-full overflow-hidden w-12 bg-white shadow-[0_0_10px_rgba(255,255,255,0.8)]"></button>
-            <button type="button" data-hero-dot="1" aria-label="Slide 2"
-              class="hero-dot relative h-1 transition-all duration-300 rounded-full overflow-hidden w-3 bg-white/20 hover:bg-white/40"></button>
-            <button type="button" data-hero-dot="2" aria-label="Slide 3"
-              class="hero-dot relative h-1 transition-all duration-300 rounded-full overflow-hidden w-3 bg-white/20 hover:bg-white/40"></button>
-          {% endif %}
         </div>
       </div>
+      {% endif %}
     </div>
 
     {# ── Main Layout ── #}
@@ -633,12 +540,12 @@
             <a href="{% url 'tournaments:detail' t.slug %}" class="cyber-card group cursor-pointer flex flex-col {% if t.effective_status == 'live' %}card-live{% elif t.effective_status == 'completed' %}card-ended{% endif %}">
               
               <div class="cyber-card-img">
-                <img {% if t.banner_image %}{% image_attrs t.banner_image "thumb,card,large,hero" "(min-width: 768px) 50vw, 100vw" %}{% elif t.game.banner %}{% image_attrs t.game.banner "thumb,card,large,hero" "(min-width: 768px) 50vw, 100vw" %}{% elif t.game.card_image %}{% image_attrs t.game.card_image "thumb,card,large,hero" "(min-width: 768px) 50vw, 100vw" %}{% else %}src="https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=1000&auto=format&fit=crop"{% endif %} alt="{{ t.name }}" loading="{% if forloop.counter <= 2 %}eager{% else %}lazy{% endif %}" decoding="async">
+                <img {% if t.banner_image %}{% image_attrs t.banner_image "thumb,card,large,hero" "(min-width: 768px) 50vw, 100vw" %}{% elif t.game.banner %}{% image_attrs t.game.banner "thumb,card,large,hero" "(min-width: 768px) 50vw, 100vw" %}{% elif t.game.card_image %}{% image_attrs t.game.card_image "thumb,card,large,hero" "(min-width: 768px) 50vw, 100vw" %}{% else %}src="{{ t|tournament_fallback_art }}"{% endif %} alt="{{ t.name }}" loading="{% if forloop.counter <= 2 %}eager{% else %}lazy{% endif %}" decoding="async">
                 
                 <div class="absolute top-3 left-3 flex flex-col gap-2 z-10">
                   <span class="bg-black/70 backdrop-blur-md border border-white/10 text-white text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded shadow-lg flex items-center gap-1.5 w-max">
                     <i data-lucide="{% if t.participation_type == 'team' %}users{% else %}user{% endif %}" class="w-3 h-3 text-dc-cyan"></i> 
-                    {{ t.participation_type|title }}
+                    {{ t|tournament_entry_type }}
                   </span>
                 </div>
                 
@@ -679,11 +586,11 @@
                 <div class="grid grid-cols-3 gap-2 p-3 bg-black/40 border border-white/5 rounded-xl mb-5 backdrop-blur-sm mt-auto">
                   <div class="text-center">
                     <div class="text-[9px] text-gray-500 uppercase font-black tracking-widest mb-1">Prize</div>
-                    <div class="text-dc-gold font-black text-sm">{% if t.prize_pool %}৳{{ t.prize_pool|floatformat:0|intcomma }}{% else %}None{% endif %}</div>
+                    <div class="text-dc-gold font-black text-sm">{% if t.prize_pool or t.prize_deltacoin %}{{ t|tournament_rewards }}{% else %}None{% endif %}</div>
                   </div>
                   <div class="text-center border-l border-r border-white/5">
                     <div class="text-[9px] text-gray-500 uppercase font-black tracking-widest mb-1">Entry</div>
-                    <div class="text-white font-black text-sm">{% if t.has_entry_fee and t.entry_fee_amount %}৳{{ t.entry_fee_amount|floatformat:0|intcomma }}{% else %}Free{% endif %}</div>
+                    <div class="text-white font-black text-sm">{{ t|tournament_entry_fee }}</div>
                   </div>
                   <div class="text-center">
                     <div class="text-[9px] text-gray-500 uppercase font-black tracking-widest mb-1">Slots</div>
@@ -842,9 +749,9 @@
                   <div class="text-[9px] text-gray-500 font-bold uppercase tracking-wider truncate">{{ w.tournament_name }}</div>
                 </div>
                 
-                {% if w.prize_pool %}
+                {% if w.prize_pool or w.prize_deltacoin %}
                 <div class="text-right flex-shrink-0 bg-black/40 px-2 py-1 rounded border border-white/5">
-                  <div class="text-[10px] font-black text-dc-gold">৳{{ w.prize_pool|floatformat:0|intcomma }}</div>
+                  <div class="text-[10px] font-black text-dc-gold">{{ w|tournament_rewards }}</div>
                 </div>
                 {% endif %}
               </a>

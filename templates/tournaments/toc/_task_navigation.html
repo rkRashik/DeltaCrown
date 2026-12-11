@@ -1,0 +1,9 @@
+<nav class="qj-workspace-nav" aria-label="Tournament workspace">
+  <a href="{% url 'toc:hub' tournament.slug %}">Overview</a>
+  <a href="{% url 'toc:hub' tournament.slug %}#participants">Participants</a>
+  <a href="{% url 'toc:registration_method' tournament.slug %}"{% if workspace_section == 'registration' %} aria-current="page"{% endif %}>Registration</a>
+  {% if tournament.participation_type == 'solo' %}
+  <a href="{% url 'toc:competition' tournament.slug %}"{% if workspace_section == 'competition' %} aria-current="page"{% endif %}>In-game competition</a>
+  <a href="{% url 'toc:quick' tournament.slug %}"{% if workspace_section == 'quick' %} aria-current="page"{% endif %}>Quick Operations</a>
+  {% endif %}
+</nav>

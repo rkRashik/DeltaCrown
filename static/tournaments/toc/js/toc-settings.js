@@ -12,12 +12,12 @@
     const NS = (window.TOC = window.TOC || {});
     const API = (ep, opts) => NS.api(ep, opts);
     const CFG = () => window.TOC_CONFIG || {};
-    const esc = (s) => { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; };
+    const esc = (s) => { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;'); };
     const showOverlay = (...a) => NS.rbac?.showOverlay?.(...a) || console.warn('showOverlay unavailable');
     const closeOverlay = () => NS.rbac?.closeOverlay?.();
     const toast = (m, t) => NS.toast?.(m, t);
     const _richTextEditors = new Map();
-    const setVal = (container, field, value) => {
+    const setVal = (container, field, value, html) => {
         // Defensive: accept (container, field, value) OR a misused
         // (elementId, value) — older callers (applyScoringPreset, etc.)
         // pass an element id as the first arg and only two arguments.
@@ -42,7 +42,7 @@
         if (el.type === 'checkbox') el.checked = !!value;
         else if (el.tagName === 'TEXTAREA') {
             const editor = _richTextEditors.get(el);
-            if (editor) editor.setData(value || '');
+            if (editor) editor.setData(value || '', html);
             else el.value = value || '';
         }
         else el.value = value ?? '';
@@ -64,6 +64,7 @@
         if (!c) return {};
         const data = {};
         c.querySelectorAll('[data-field]').forEach(el => {
+            if (el.disabled && el.closest('[data-team-only]')) return;
             const k = el.getAttribute('data-field');
             if (el.type === 'checkbox') data[k] = el.checked;
             else if (el.type === 'number') data[k] = el.value === '' ? null : Number(el.value);
@@ -90,6 +91,7 @@
     const _sectionState = {};
     let _settingsVersion = null;
     const _sectionSnapshots = {};
+    const _sectionRichSnapshots = {};
 
     const SETTINGS_CACHE_TTL_MS = 90000;
     const SETTINGS_SECTION_IDS = [
@@ -219,9 +221,9 @@
 
     function _ensureSectionStateBadges () {
         document.querySelectorAll('#view-settings [id^="settings-"]').forEach(function (section) {
-            const details = section.closest('details');
+            const details = section.closest('.toc-settings-section');
             if (!details) return;
-            const summaryTitle = details.querySelector('summary span');
+            const summaryTitle = details.querySelector('header span');
             if (!summaryTitle || summaryTitle.querySelector('[data-settings-section-state]')) return;
             const pill = document.createElement('span');
             pill.setAttribute('data-settings-section-state', section.id);
@@ -285,11 +287,18 @@
         syncCheckInVisibility();
         syncFeeVisibility();
         syncNoShowVisibility();
+        syncParticipationVisibility();
     }
 
     function _captureSectionSnapshot (sectionId) {
         if (!sectionId) return;
         _sectionSnapshots[sectionId] = gatherFields(sectionId);
+        const section = document.getElementById(sectionId);
+        _sectionRichSnapshots[sectionId] = {};
+        section?.querySelectorAll('textarea[data-field]').forEach(function (input) {
+            const editor = _richTextEditors.get(input);
+            if (editor) _sectionRichSnapshots[sectionId][input.dataset.field] = editor.getHTML();
+        });
     }
 
     function _captureAllSectionSnapshots () {
@@ -306,7 +315,7 @@
                 const snapshot = _sectionSnapshots[sectionId];
                 if (!section || !snapshot) return;
                 Object.keys(snapshot).forEach(function (field) {
-                    setVal(section, field, snapshot[field]);
+                    setVal(section, field, snapshot[field], _sectionRichSnapshots[sectionId]?.[field]);
                 });
                 _setSectionState(sectionId, 'clean');
             });
@@ -331,7 +340,7 @@
 
     function _dirtySections () {
         return Object.keys(_sectionState).filter(function (sectionId) {
-            return _sectionState[sectionId] === 'dirty';
+            return ['dirty', 'saving', 'error'].includes(_sectionState[sectionId]);
         });
     }
 
@@ -354,7 +363,7 @@
         Object.entries(fieldErrors || {}).forEach(function (entry) {
             const field = entry[0];
             const messages = Array.isArray(entry[1]) ? entry[1] : [String(entry[1] || 'Invalid value')];
-            const input = document.querySelector('[data-field="' + field + '"]');
+            const input = Array.from(document.querySelectorAll('#view-settings [data-field]')).find(el => el.dataset.field === field);
             if (!input) return;
 
             input.classList.add('border-dc-danger', 'ring-1', 'ring-dc-danger/40');
@@ -374,6 +383,10 @@
             if (sectionId) sectionsWithErrors.add(sectionId);
 
             if (!focused) {
+                const panel = input.closest('[data-settings-category]');
+                if (panel && panel.hidden) {
+                    document.querySelector('[data-settings-category-target="' + panel.dataset.settingsCategory + '"]')?.click();
+                }
                 input.focus();
                 focused = true;
             }
@@ -440,128 +453,91 @@
         }
     }
 
-    async function _initRichTextEditors () {
-        const inputs = document.querySelectorAll('#view-settings textarea[data-richtext="true"]');
-        if (!inputs.length) return;
+    function _mountRichTextEditor(input) {
+        if (!input || !window.TournamentRichText) return null;
+        const shell = document.createElement('div');
+        shell.className = 'tournament-editor';
+        const toolbar = document.createElement('div');
+        const editor = document.createElement('div');
+        editor.className = 'tournament-editor-body';
+        editor.contentEditable = 'true';
+        editor.dataset.placeholder = input.placeholder;
+        shell.append(toolbar, editor);
+        const control = window.TournamentRichText.mount(input, editor, toolbar, input.dataset.richtext);
+        control.setData(input.value);
+        input.hidden = true;
+        input.after(shell);
+        return control;
+    }
 
-        function isUrl(value) {
-            return /^https?:\/\//i.test(String(value || '').trim());
-        }
-
-        function normalizeHtml(value) {
-            const html = String(value || '').trim();
-            if (!html) return '';
-            if (html === '<br>' || html === '<p><br></p>') return '';
-            return html;
-        }
-
-        function markDirtyForInput(input) {
-            if (_suspendDirtyTracking) return;
-            const section = input.closest('[id^="settings-"]');
-            if (!section || !section.id) return;
-            _setSectionState(section.id, 'dirty');
-            _refreshGlobalDirtyFromSections();
-        }
-
-        function exec(command, value) {
-            try {
-                document.execCommand(command, false, value);
-            } catch (err) {
-                console.warn('[TOC.settings] rich text command failed', command, err);
-            }
-        }
-
-        for (const input of inputs) {
-            if (_richTextEditors.has(input)) continue;
-            try {
-                const shell = document.createElement('div');
-                shell.className = 'toc-richtext-shell rounded-lg border border-dc-border bg-dc-surface overflow-hidden';
-
-                const toolbar = document.createElement('div');
-                toolbar.className = 'toc-richtext-toolbar flex flex-wrap items-center gap-1 p-2 border-b border-dc-border bg-dc-panel';
-
-                const editorEl = document.createElement('div');
-                editorEl.className = 'toc-richtext-editor min-h-[140px] p-3 text-sm text-dc-textBright focus:outline-none';
-                editorEl.contentEditable = 'true';
-                editorEl.innerHTML = input.value || '';
-
-                const buttons = [
-                    { label: 'B', title: 'Bold', cmd: 'bold' },
-                    { label: 'I', title: 'Italic', cmd: 'italic' },
-                    { label: 'U', title: 'Underline', cmd: 'underline' },
-                    { label: '• List', title: 'Bulleted List', cmd: 'insertUnorderedList' },
-                    { label: '1. List', title: 'Numbered List', cmd: 'insertOrderedList' },
-                    { label: 'Quote', title: 'Block Quote', cmd: 'formatBlock', val: 'blockquote' },
-                    { label: 'Clear', title: 'Clear Formatting', cmd: 'removeFormat' },
-                ];
-
-                buttons.forEach(function (btnCfg) {
-                    const btn = document.createElement('button');
-                    btn.type = 'button';
-                    btn.className = 'px-2 py-1 rounded border border-dc-border text-[11px] font-bold text-dc-textBright hover:bg-dc-surface transition-colors';
-                    btn.textContent = btnCfg.label;
-                    btn.title = btnCfg.title;
-                    btn.addEventListener('click', function () {
-                        editorEl.focus();
-                        exec(btnCfg.cmd, btnCfg.val);
-                        input.value = normalizeHtml(editorEl.innerHTML);
-                        markDirtyForInput(input);
-                    });
-                    toolbar.appendChild(btn);
-                });
-
-                const linkBtn = document.createElement('button');
-                linkBtn.type = 'button';
-                linkBtn.className = 'px-2 py-1 rounded border border-dc-border text-[11px] font-bold text-dc-textBright hover:bg-dc-surface transition-colors';
-                linkBtn.textContent = 'Link';
-                linkBtn.title = 'Insert Link';
-                linkBtn.addEventListener('click', function () {
-                    editorEl.focus();
-                    const url = window.prompt('Enter URL (https://...)');
-                    if (!url || !isUrl(url)) return;
-                    exec('createLink', url);
-                    input.value = normalizeHtml(editorEl.innerHTML);
-                    markDirtyForInput(input);
-                });
-                toolbar.appendChild(linkBtn);
-
-                shell.appendChild(toolbar);
-                shell.appendChild(editorEl);
-
-                input.style.display = 'none';
-                input.insertAdjacentElement('afterend', shell);
-
-                editorEl.addEventListener('input', function () {
-                    input.value = normalizeHtml(editorEl.innerHTML);
-                    markDirtyForInput(input);
-                });
-                editorEl.addEventListener('blur', function () {
-                    input.value = normalizeHtml(editorEl.innerHTML);
-                });
-
-                const editor = {
-                    setData: function (value) {
-                        editorEl.innerHTML = value || '';
-                        input.value = normalizeHtml(editorEl.innerHTML);
-                    },
-                    getData: function () {
-                        return normalizeHtml(editorEl.innerHTML);
-                    },
-                };
-
-                _richTextEditors.set(input, editor);
-            } catch (err) {
-                console.warn('[TOC.settings] rich text init failed for', input.getAttribute('data-field'), err);
-            }
+    function _initRichTextEditors() {
+        if (!window.TournamentRichText) return;
+        for (const input of document.querySelectorAll('#view-settings textarea[data-richtext]')) {
+            if (!_richTextEditors.has(input)) _richTextEditors.set(input, _mountRichTextEditor(input));
         }
     }
 
+    function _associateSettingsLabels() {
+        document.querySelectorAll('#view-settings label:not([for])').forEach((label, index) => {
+            if (label.control) return;
+            const control = label.nextElementSibling;
+            if (!control?.matches('input, select, textarea')) return;
+            if (!control.id) control.id = 'toc-setting-field-' + index;
+            label.htmlFor = control.id;
+        });
+    }
+
+    function _initCategoryNavigation () {
+        const nav = document.querySelector('.toc-settings-nav');
+        if (!nav || nav.dataset.bound) return;
+        nav.dataset.bound = '1';
+        const panels = Array.from(document.querySelectorAll('#view-settings [data-settings-category]'));
+        const buttons = Array.from(nav.querySelectorAll('[data-settings-category-target]'));
+        function revealSelected() {
+            const selected = nav.querySelector('[aria-current="page"]');
+            if (!selected || nav.scrollWidth <= nav.clientWidth) return;
+            const strip = nav.getBoundingClientRect();
+            const item = selected.getBoundingClientRect();
+            if (item.left < strip.left || item.right > strip.right) {
+                nav.scrollLeft += (item.left + item.right - strip.left - strip.right) / 2;
+            }
+        }
+        function select(category, updateHistory) {
+            if (!buttons.some(button => button.dataset.settingsCategoryTarget === category)) category = 'general';
+            panels.forEach(function (panel) {
+                panel.hidden = panel.dataset.settingsCategory !== category;
+            });
+            buttons.forEach(function (button) {
+                if (button.dataset.settingsCategoryTarget === category) button.setAttribute('aria-current', 'page');
+                else button.removeAttribute('aria-current');
+            });
+            requestAnimationFrame(revealSelected);
+            if (updateHistory) {
+                const url = new URL(window.location.href);
+                url.searchParams.set('settings', category);
+                history.pushState(null, '', url);
+            }
+        }
+        nav.addEventListener('click', function (event) {
+            const button = event.target.closest('[data-settings-category-target]');
+            if (button) select(button.dataset.settingsCategoryTarget, true);
+        });
+        window.addEventListener('popstate', function () {
+            select(new URL(window.location.href).searchParams.get('settings') || 'general', false);
+        });
+        document.fonts.ready.then(revealSelected);
+        document.addEventListener('toc:tab-changed', function (event) {
+            if (event.detail?.tab === 'settings') requestAnimationFrame(revealSelected);
+        });
+        select(new URL(window.location.href).searchParams.get('settings') || 'general', false);
+    }
+
     function _ensureSectionActionButtons () {
-        const detailsBlocks = document.querySelectorAll('#view-settings details');
+        const detailsBlocks = document.querySelectorAll('#view-settings .toc-settings-section');
         detailsBlocks.forEach(function (details) {
             if (!details || details.dataset.sectionSaveBound === '1') return;
 
-            const summary = details.querySelector(':scope > summary');
+            const summary = details.querySelector(':scope > header');
             if (!summary) return;
 
             let sectionId = null;
@@ -575,7 +551,7 @@
 
             const detailsId = details.id || '';
             const hasCustomSaver = typeof SETTINGS_CUSTOM_SECTION_SAVERS[detailsId] === 'function';
-            const canSaveSection = true;
+            if (!sectionId && !hasCustomSaver) return;
 
             const legacyActionWrap = details.querySelector(':scope > .toc-settings-section-actions');
             if (legacyActionWrap) legacyActionWrap.remove();
@@ -585,11 +561,21 @@
             btn.setAttribute('data-settings-save-detail', detailsId || sectionId || 'generic');
             btn.className = 'ml-3 px-3 py-1 rounded-md border text-[10px] font-bold uppercase tracking-wider transition-colors '
                 + 'border-theme/35 text-theme hover:text-white hover:border-theme/60 hover:bg-theme/15';
-            if (!canSaveSection) {
-                btn.disabled = true;
-                btn.title = 'No direct save action for this section';
-            }
             btn.textContent = 'Save';
+
+            if (SETTINGS_SECTION_IDS.includes(sectionId)) {
+                const cancel = document.createElement('button');
+                cancel.type = 'button';
+                cancel.textContent = 'Cancel';
+                cancel.dataset.settingsCancel = sectionId;
+                cancel.className = 'toc-workspace-button';
+                cancel.addEventListener('click', function () {
+                    _restoreSectionSnapshots([sectionId]);
+                    _clearFieldErrors();
+                    _refreshGlobalDirtyFromSections();
+                });
+                summary.append(cancel);
+            }
 
             const chevron = summary.querySelector('i[data-lucide="chevron-down"]');
             if (chevron && chevron.parentNode === summary) {
@@ -613,8 +599,7 @@
                         return;
                     }
 
-                    // Non-field utility sections fallback to Save All.
-                    saveAll();
+
                 });
             }
 
@@ -642,60 +627,57 @@
         return normalized;
     }
 
-    async function saveSection (sectionId) {
-        const sectionEl = document.getElementById(sectionId);
-        if (!sectionEl) return;
+    function _changedSettingsFields(sectionId, fields) {
+        const snapshot = _sectionSnapshots[sectionId] || {};
+        return Object.fromEntries(Object.entries(fields).filter(([key, value]) =>
+            JSON.stringify(value) !== JSON.stringify(snapshot[key])));
+    }
 
+    function _finishSectionSave(sectionId, submitted) {
+        if (submitted && JSON.stringify(gatherFields(sectionId)) !== JSON.stringify(submitted)) {
+            _setSectionState(sectionId, 'dirty');
+            return;
+        }
+        _captureSectionSnapshot(sectionId);
+        _setSectionState(sectionId, 'saved');
+        setTimeout(function () {
+            if (_sectionState[sectionId] === 'saved') _setSectionState(sectionId, 'clean');
+        }, 1600);
+    }
+
+    function _reportSettingsSaveError(payload, error) {
+        const problem = payload?.error;
+        if (problem?.type === 'validation') {
+            _applyFieldErrors(problem.fields || {}, problem.sections || {});
+            toast(problem.message || 'Validation failed', 'error');
+        } else if (problem?.type === 'conflict') {
+            toast('Settings changed elsewhere. Your edits are retained. Copy them before reloading to review the latest version.', 'warning');
+        } else {
+            toast('Save failed: ' + (error.message || error), 'error');
+        }
+    }
+
+    async function saveSection(sectionId) {
+        if (!document.getElementById(sectionId) || _sectionState[sectionId] === 'saving') return;
+        _clearFieldErrors();
+        const fields = gatherFields(sectionId);
+        const payload = _normalizeSettingsPayload(_changedSettingsFields(sectionId, fields));
+        if (!Object.keys(payload).length) {
+            _setSectionState(sectionId, 'clean');
+            _refreshGlobalDirtyFromSections();
+            return;
+        }
+        if (_settingsVersion) payload.settings_version = _settingsVersion;
+        _setSectionState(sectionId, 'saving');
         try {
-            _clearFieldErrors();
-            _setSectionState(sectionId, 'saving');
-
-            const payload = _normalizeSettingsPayload(gatherFields(sectionId));
-            if (!Object.keys(payload).length) {
-                _setSectionState(sectionId, 'clean');
-                _refreshGlobalDirtyFromSections();
-                return;
-            }
-            if (_settingsVersion) payload.settings_version = _settingsVersion;
-
             const result = await API('settings/', { method: 'PUT', body: JSON.stringify(payload) });
             _updateSettingsVersionFromResponse(result);
-            const updatedFields = Array.isArray(result?.updated_fields) ? result.updated_fields : [];
-
-            if (!updatedFields.length) {
-                _setSectionState(sectionId, 'saved');
-                setTimeout(function () { _setSectionState(sectionId, 'clean'); }, 1200);
-                _captureSectionSnapshot(sectionId);
-                _refreshGlobalDirtyFromSections();
-                return;
-            }
-
-            const fieldMap = _buildFieldSectionMap();
-            updatedFields.forEach(function (field) {
-                const sid = fieldMap[field] || sectionId;
-                _setSectionState(sid, 'saved');
-                setTimeout(function () { _setSectionState(sid, 'clean'); }, 1200);
-                _captureSectionSnapshot(sid);
-            });
-
-            _refreshGlobalDirtyFromSections();
+            _finishSectionSave(sectionId, fields);
             toast('Section saved', 'success');
         } catch (e) {
-            const payload = await _extractErrorPayload(e);
-            const err = payload && payload.error;
-            if (err && err.type === 'validation') {
-                _applyFieldErrors(err.fields || {}, err.sections || {});
-                toast(err.message || 'Validation failed', 'error');
-            } else if (err && err.type === 'conflict') {
-                _updateSettingsVersionFromResponse({ settings_version: err.server_settings_version });
-                _restoreSectionSnapshots([sectionId]);
-                _setSectionState(sectionId, 'error', 'Stale');
-                toast(err.message || 'Settings are out of date. Section rolled back.', 'warning');
-                init({ force: true, silent: true });
-            } else {
-                _setSectionState(sectionId, 'error');
-                toast('Section save failed: ' + (e.message || e), 'error');
-            }
+            _setSectionState(sectionId, 'error');
+            _reportSettingsSaveError(await _extractErrorPayload(e), e);
+        } finally {
             _refreshGlobalDirtyFromSections();
         }
     }
@@ -733,7 +715,7 @@
             if (basic && s.basic) {
                 setVal(basic, 'name', s.basic.name);
                 setVal(basic, 'status', s.basic.status);
-                setVal(basic, 'description', s.basic.description);
+                setVal(basic, 'description', s.basic.description, s.rich_text_html?.description);
                 setVal(basic, 'is_official', s.basic.is_official);
                 setVal(basic, 'is_featured', s.basic.is_featured);
             }
@@ -796,7 +778,7 @@
                 setVal(fees, 'entry_fee_deltacoin', s.fees.entry_fee_deltacoin);
                 setVal(fees, 'payment_deadline_hours', s.fees.payment_deadline_hours);
                 setVal(fees, 'refund_policy', s.fees.refund_policy);
-                setVal(fees, 'refund_policy_text', s.fees.refund_policy_text);
+                setVal(fees, 'refund_policy_text', s.fees.refund_policy_text, s.rich_text_html?.refund_policy_text);
                 setVal(fees, 'enable_fee_waiver', s.fees.enable_fee_waiver);
                 setVal(fees, 'fee_waiver_top_n_teams', s.fees.fee_waiver_top_n_teams);
             }
@@ -810,7 +792,7 @@
             // Rules
             const rules = document.getElementById('settings-rules');
             if (rules && s.rules) {
-                setVal(rules, 'rules_text', s.rules.rules_text);
+                setVal(rules, 'rules_text', s.rules.rules_text, s.rich_text_html?.rules_text);
                 setVal(rules, 'terms_and_conditions', s.rules.terms_and_conditions);
                 setVal(rules, 'require_terms_acceptance', s.rules.require_terms_acceptance);
                 if (s.rules.rules_pdf) {
@@ -858,7 +840,7 @@
                 setVal(social, 'social_website', s.social.social_website);
                 setVal(social, 'social_facebook', s.social.social_facebook);
                 setVal(social, 'social_tiktok', s.social.social_tiktok);
-                setVal(social, 'support_info', s.social.support_info);
+                setVal(social, 'support_info', s.social.support_info, s.rich_text_html?.support_info);
             }
             // Waitlist
             const wait = document.getElementById('settings-waitlist');
@@ -879,6 +861,7 @@
             }
             // Sync conditional sections
             _syncConditionalVisibility();
+            _captureAllSectionSnapshots();
             return true;
         } catch (e) {
             console.warn('[TOC.settings] loadSettings failed', e);
@@ -892,89 +875,48 @@
      * SAVE ALL — gathers all Tournament-model fields and PUTs them
      * ================================================================== */
     async function saveAll () {
+        const pending = _dirtySections().filter(id => _sectionState[id] !== 'saving');
+        const core = pending.filter(id => SETTINGS_SECTION_IDS.includes(id));
         const saveBtn = document.getElementById('btn-settings-save-all');
-        const oldText = saveBtn ? saveBtn.innerHTML : '';
+        if (!pending.length || saveBtn.disabled) return;
+        _clearFieldErrors();
+        saveBtn.disabled = true;
+        saveBtn.textContent = 'Saving...';
         try {
-            _clearFieldErrors();
-
-            if (saveBtn) {
-                saveBtn.disabled = true;
-                saveBtn.innerHTML = '<i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i> Saving...';
-            }
-
-            const dirtySections = _dirtySections();
-            dirtySections.forEach(function (id) { _setSectionState(id, 'saving'); });
-
-            const payload = _normalizeSettingsPayload(Object.assign({},
-                gatherFields('settings-basic'),
-                gatherFields('settings-media'),
-                gatherFields('settings-format'),
-                gatherFields('settings-dates'),
-                gatherFields('settings-venue'),
-                gatherFields('settings-fees'),
-                gatherFields('settings-prizes'),
-                gatherFields('settings-rules'),
-                gatherFields('settings-features'),
-                gatherFields('settings-social'),
-                gatherFields('settings-waitlist'),
-                gatherFields('settings-seo'),
-            ));
-            if (_settingsVersion) payload.settings_version = _settingsVersion;
-
-            const result = await API('settings/', { method: 'PUT', body: JSON.stringify(payload) });
-            _updateSettingsVersionFromResponse(result);
-            toast('Settings saved', 'success');
-            _markSettingsDirty(false);
-
-            const fieldMap = _buildFieldSectionMap();
-            const updatedFields = Array.isArray(result?.updated_fields) ? result.updated_fields : [];
-            const savedSections = new Set();
-            updatedFields.forEach(function (field) {
-                if (fieldMap[field]) savedSections.add(fieldMap[field]);
-            });
-            if (!savedSections.size) {
-                dirtySections.forEach(function (id) { savedSections.add(id); });
-            }
-            savedSections.forEach(function (id) { _setSectionState(id, 'saved'); });
-            setTimeout(function () {
-                savedSections.forEach(function (id) { _setSectionState(id, 'clean'); });
-            }, 1600);
-            _captureAllSectionSnapshots();
-
-            // Update sidebar context badges to reflect saved values
-            _syncSidebarBadges(payload);
-            document.dispatchEvent(new CustomEvent('toc:checkin-config-updated', {
-                detail: {
-                    checkin_required: payload.require_check_in !== undefined ? payload.require_check_in : payload.enable_check_in,
-                    check_in_minutes_before: payload.check_in_minutes_before,
-                    check_in_closes_minutes_before: payload.check_in_closes_minutes_before,
-                },
-            }));
-        } catch (e) {
-            const payload = await _extractErrorPayload(e);
-            const err = payload && payload.error;
-            if (err && err.type === 'validation') {
-                _applyFieldErrors(err.fields || {}, err.sections || {});
-                toast(err.message || 'Validation failed', 'error');
-            } else if (err && err.type === 'conflict') {
-                const dirtySections = _dirtySections();
-                _updateSettingsVersionFromResponse({ settings_version: err.server_settings_version });
-                _restoreSectionSnapshots(dirtySections);
-                dirtySections.forEach(function (id) { _setSectionState(id, 'error', 'Stale'); });
-                toast(err.message || 'Settings changed elsewhere. Unsaved edits were rolled back.', 'warning');
-                init({ force: true, silent: true });
-            } else {
-                _dirtySections().forEach(function (id) { _setSectionState(id, 'error'); });
-                toast('Save failed: ' + (e.message || e), 'error');
-            }
-        } finally {
-            if (saveBtn) {
-                saveBtn.innerHTML = '<i data-lucide="save" class="w-4 h-4"></i> Save All Changes';
-                if (typeof lucide !== 'undefined') {
-                    try { lucide.createIcons(); } catch (err) { /* no-op */ }
+            if (core.length) {
+                const fields = Object.fromEntries(core.map(id => [id, gatherFields(id)]));
+                const payload = _normalizeSettingsPayload(Object.assign({}, ...core.map(id => _changedSettingsFields(id, fields[id]))));
+                if (Object.keys(payload).length) {
+                    if (_settingsVersion) payload.settings_version = _settingsVersion;
+                    core.forEach(id => _setSectionState(id, 'saving'));
+                    const result = await API('settings/', { method: 'PUT', body: JSON.stringify(payload) });
+                    _updateSettingsVersionFromResponse(result);
                 }
-                saveBtn.disabled = !_settingsDirty;
+                core.forEach(id => _finishSectionSave(id, fields[id]));
+                _syncSidebarBadges(payload);
+                if (core.includes('settings-features')) {
+                    document.dispatchEvent(new CustomEvent('toc:checkin-config-updated', { detail: {
+                        checkin_required: payload.require_check_in ?? payload.enable_check_in,
+                        check_in_minutes_before: payload.check_in_minutes_before,
+                        check_in_closes_minutes_before: payload.check_in_closes_minutes_before,
+                    } }));
+                }
             }
+            const custom = {
+                'settings-game-config': saveGameConfig,
+                'settings-br-scoring': saveBRScoring,
+                'settings-scoring': saveScoringConfig,
+            };
+            for (const id of pending) {
+                if (custom[id] && !await custom[id]()) return;
+            }
+            toast('Pending settings saved', 'success');
+        } catch (e) {
+            core.filter(id => _sectionState[id] === 'saving').forEach(id => _setSectionState(id, 'error'));
+            _reportSettingsSaveError(await _extractErrorPayload(e), e);
+        } finally {
+            saveBtn.textContent = 'Save pending changes';
+            _refreshGlobalDirtyFromSections();
         }
     }
 
@@ -1153,6 +1095,50 @@
     /* ==================================================================
      * GAME-AWARE VISIBILITY
      * ================================================================== */
+    function syncParticipationVisibility() {
+        const field = document.querySelector('#settings-format [data-field="participation_type"]');
+        if (!field) return;
+        const solo = (field.value || CFG().participationType) === 'solo';
+        document.querySelectorAll('[data-team-only]').forEach(group => {
+            group.hidden = solo;
+            group.querySelectorAll('[data-field]').forEach(control => { control.disabled = solo; });
+        });
+        if (!field.dataset.visibilityBound) {
+            field.dataset.visibilityBound = '1';
+            field.addEventListener('change', syncParticipationVisibility);
+        }
+    }
+
+    function scoringPresetForGame() {
+        const {gameCategory, gameType} = CFG();
+        if (gameCategory === 'BR' || ['BATTLE_ROYALE', 'FREE_FOR_ALL'].includes(gameType)) return 'br';
+        return {FPS: 'valorant', MOBA: 'moba', SPORTS: 'sports'}[gameCategory];
+    }
+
+    function syncScoringChoices(type) {
+        const key = scoringPresetForGame();
+        const types = {
+            sports: ['goals', 'win_loss', 'points'],
+            valorant: ['rounds', 'win_loss', 'points', 'kills'],
+            moba: ['win_loss', 'points'],
+            br: ['placement', 'kills', 'points'],
+        }[key];
+        document.querySelectorAll('[data-scoring-preset]').forEach(button => {
+            button.hidden = button.dataset.scoringPreset !== key;
+        });
+        const presets = document.getElementById('scoring-presets');
+        if (presets) presets.parentElement.hidden = !key;
+        for (const option of document.querySelectorAll('#scoring-type option')) {
+            // Retain the stored choice so existing configurations stay editable.
+            option.hidden = !!types && option.value !== type && !types.includes(option.value) && option.value !== 'custom';
+        }
+    }
+
+    function markScoringDirty() {
+        _setSectionState('settings-scoring', 'dirty');
+        _refreshGlobalDirtyFromSections();
+    }
+
     function applyGameAwareVisibility () {
         const cat = CFG().gameCategory || 'OTHER';
         const gt  = CFG().gameType || 'TEAM_VS_TEAM';
@@ -1175,9 +1161,9 @@
     /* ==================================================================
      * GAME CONFIG (GameMatchConfig model)
      * ================================================================== */
-    async function loadGameConfig () {
+    async function loadGameConfig (request) {
         try {
-            const gc = await API('settings/game-config/');
+            const gc = await (request || API('settings/game-config/'));
             if (!gc) return;
             const c = document.getElementById('settings-game-config');
             if (c) {
@@ -1210,7 +1196,9 @@
             };
             await API('settings/game-config/', { method: 'PUT', body: JSON.stringify(payload) });
             toast('Game config saved', 'success');
-            _markSettingsDirty(false);
+            _finishSectionSave('settings-game-config');
+            _refreshGlobalDirtyFromSections();
+            return true;
         } catch (e) { toast('Game config save failed', 'error'); }
     }
 
@@ -1427,80 +1415,101 @@
                 '<div class="flex items-center justify-between py-2 px-3 bg-dc-surface/50 rounded-lg border border-dc-border">'
                 + '<div class="flex items-center gap-2">'
                 + '<span class="text-sm text-white font-bold">v' + esc(v.version) + '</span>'
-                + (v.is_active ? '<span class="text-[10px] bg-dc-success/20 text-dc-success px-2 py-0.5 rounded-full">Active</span>' : '')
+                + (v.is_active ? '<span class="text-xs text-dc-success">' + (v.matches_public ? 'Published' : 'Changes pending') + '</span>' : '')
                 + (v.changelog ? '<span class="text-xs text-dc-text truncate max-w-[200px]">' + esc(v.changelog) + '</span>' : '')
                 + '</div>'
                 + '<div class="flex items-center gap-1">'
                 + '<button data-click="TOC.settings.editRulebook" data-click-args="[&quot;' + v.id + '&quot;]" class="px-2 py-1 text-[10px] border border-dc-border rounded hover:bg-dc-surface transition-colors text-dc-text">Edit</button>'
-                + (!v.is_active ? '<button data-click="TOC.settings.publishRulebook" data-click-args="[&quot;' + v.id + '&quot;]" class="px-2 py-1 text-[10px] border border-dc-success/30 text-dc-success rounded hover:bg-dc-success/10 transition-colors">Publish</button>' : '')
+                + (!v.matches_public || !v.is_active ? '<button data-click="TOC.settings.publishRulebook" data-click-args="[&quot;' + v.id + '&quot;]" class="px-2 py-1 text-[10px] border border-dc-success/30 text-dc-success rounded hover:bg-dc-success/10 transition-colors">Publish</button>' : '')
                 + '</div></div>'
             ).join('');
         } catch (e) { console.warn('[TOC.settings] loadRulebook failed', e); }
     }
 
-    function openCreateRulebook () {
-        showOverlay('New Rulebook Version', '<div class="space-y-4">'
-            + '<div><label class="block text-xs text-dc-text mb-1">Version (e.g. 1.0, 2.0)</label>'
-            + '<input id="new-rb-version" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-            + '<div><label class="block text-xs text-dc-text mb-1">Content (Markdown/HTML)</label>'
-            + '<textarea id="new-rb-content" rows="8" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright font-mono focus:outline-none focus:border-theme/50"></textarea></div>'
-            + '<div class="grid grid-cols-2 gap-3">'
-            + '<div><label class="block text-xs text-dc-text mb-1">Change Type</label>'
-            + '<select id="new-rb-change-type" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">'
-            + '<option value="minor">Minor (formatting, typo)</option><option value="material">Material (rule change)</option></select></div>'
-            + '<div class="flex items-end pb-1"><label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input id="new-rb-reconsent" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Require Re-Consent</label></div></div>'
-            + '<div><label class="block text-xs text-dc-text mb-1">Changelog</label>'
-            + '<input id="new-rb-changelog" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-            + '<button data-click="TOC.settings.confirmCreateRulebook" class="w-full py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Create Version</button>'
-            + '</div>');
+    let versionEditor = null;
+
+    function openRulebookDrawer(version) {
+        versionEditor?.destroy();
+        const isNew = !version;
+        const action = isNew ? 'confirmCreateRulebook' : 'confirmEditRulebook';
+        const args = isNew ? '' : ' data-click-args="[&quot;' + esc(version.id) + '&quot;]"';
+        TOC.drawer.open(isNew ? 'New rulebook version' : 'Edit rulebook version ' + version.version,
+            '<div class="space-y-4">'
+            + (isNew ? '<label class="block">Version name<input id="rulebook-version-name" class="toc-input w-full" maxlength="30" placeholder="For example, 2.0"></label>' : '')
+            + '<label for="rulebook-version-content" class="block">Rulebook</label>'
+            + '<textarea id="rulebook-version-content" data-richtext="Versioned rulebook" class="toc-input w-full" placeholder="Write the rules for this version."></textarea>'
+            + '<label class="block">Change summary<input id="rulebook-version-summary" class="toc-input w-full" value="' + esc(version?.changelog || '') + '"></label>'
+            + '<p class="text-sm text-dc-text">Publish this version when you want it to replace the public rulebook.</p>'
+            + '<p id="rulebook-version-feedback" role="status" class="text-sm text-dc-danger"></p>'
+            + '</div>',
+            '<button type="button" data-save-rulebook-version data-click="TOC.settings.' + action + '"' + args
+            + ' class="toc-workspace-button toc-workspace-primary">' + (isNew ? 'Create version' : 'Save changes') + '</button>');
+        const input = document.getElementById('rulebook-version-content');
+        input.value = version?.content || '';
+        versionEditor = _mountRichTextEditor(input);
+        if (version && typeof version.content_html === 'string') {
+            versionEditor?.setData(version.content, version.content_html);
+        }
     }
 
-    async function confirmCreateRulebook () {
-        var v = document.getElementById('new-rb-version')?.value?.trim();
-        if (!v) return;
-        await API('settings/rulebook/', { method: 'POST', body: JSON.stringify({
-            version: v,
-            content: document.getElementById('new-rb-content')?.value || '',
-            changelog: document.getElementById('new-rb-changelog')?.value?.trim() || '',
-            change_type: document.getElementById('new-rb-change-type')?.value || 'minor',
-            require_reconsent: document.getElementById('new-rb-reconsent')?.checked || false,
-        }) });
-        closeOverlay(); loadRulebook(); toast('Rulebook created', 'success');
+    function openCreateRulebook() {
+        openRulebookDrawer(null);
     }
 
-    function editRulebook (versionId) {
-        var v = rulebookVersions.find(function (r) { return String(r.id) === String(versionId); });
-        if (!v) return;
-        showOverlay('Edit Rulebook v' + esc(v.version), '<div class="space-y-4">'
-            + '<div><label class="block text-xs text-dc-text mb-1">Content (Markdown/HTML)</label>'
-            + '<textarea id="edit-rb-content" rows="10" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright font-mono focus:outline-none focus:border-theme/50">' + esc(v.content || '') + '</textarea></div>'
-            + '<div class="grid grid-cols-2 gap-3">'
-            + '<div><label class="block text-xs text-dc-text mb-1">Change Type</label>'
-            + '<select id="edit-rb-change-type" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">'
-            + '<option value="minor">Minor</option><option value="material">Material</option></select></div>'
-            + '<div class="flex items-end pb-1"><label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input id="edit-rb-reconsent" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Require Re-Consent</label></div></div>'
-            + '<div><label class="block text-xs text-dc-text mb-1">Changelog</label>'
-            + '<input id="edit-rb-changelog" type="text" value="' + esc(v.changelog || '') + '" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-            + '<button data-click="TOC.settings.confirmEditRulebook" data-click-args="[&quot;' + versionId + '&quot;]" class="w-full py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Save Changes</button>'
-            + '</div>');
+    function editRulebook(versionId) {
+        const version = rulebookVersions.find(row => String(row.id) === String(versionId));
+        if (version) openRulebookDrawer(version);
     }
 
-    async function confirmEditRulebook (versionId) {
+    async function saveRulebookVersion(versionId) {
+        const name = document.getElementById('rulebook-version-name');
+        const feedback = document.getElementById('rulebook-version-feedback');
+        if (!versionId && !name?.value.trim()) {
+            feedback.textContent = 'Enter a version name.';
+            name?.focus();
+            return;
+        }
+        const save = document.querySelector('[data-save-rulebook-version]');
+        if (save.disabled) return;
+        const revision = TOC.drawer.revision;
+        save.disabled = true;
+        feedback.textContent = 'Saving...';
+        const payload = {
+            content: document.getElementById('rulebook-version-content')?.value || '',
+            changelog: document.getElementById('rulebook-version-summary')?.value.trim() || '',
+        };
+        if (!versionId) payload.version = name.value.trim();
         try {
-            await API('settings/rulebook/' + versionId + '/', { method: 'PUT', body: JSON.stringify({
-                content: document.getElementById('edit-rb-content')?.value || '',
-                changelog: document.getElementById('edit-rb-changelog')?.value?.trim() || '',
-                change_type: document.getElementById('edit-rb-change-type')?.value || 'minor',
-                require_reconsent: document.getElementById('edit-rb-reconsent')?.checked || false,
-            }) });
-            closeOverlay(); loadRulebook(); toast('Rulebook updated', 'success');
-        } catch (e) { toast('Update failed', 'error'); }
+            await API('settings/rulebook/' + (versionId ? versionId + '/' : ''), {
+                method: versionId ? 'PUT' : 'POST',
+                body: JSON.stringify(payload),
+            });
+            if (TOC.drawer.revision === revision) {
+                versionEditor?.destroy();
+                versionEditor = null;
+                TOC.drawer.close();
+            }
+            await loadRulebook();
+            toast('Rulebook version saved', 'success');
+        } catch (error) {
+            feedback.textContent = error.message || 'Unable to save this version.';
+        } finally {
+            save.disabled = false;
+        }
+    }
+
+    function confirmCreateRulebook() {
+        return saveRulebookVersion(null);
+    }
+
+    function confirmEditRulebook(versionId) {
+        return saveRulebookVersion(versionId);
     }
 
     function publishRulebook (versionId) {
         TOC.dangerConfirm({
             title: 'Publish Rulebook Version',
-            message: 'This version will become active and all other versions will be deactivated. Participants may be prompted to re-acknowledge.',
+            message: 'This version will replace the rules shown on the public event page and player hub.',
             confirmText: 'Publish Version',
             variant: 'warning',
             onConfirm: async function () {
@@ -1536,7 +1545,9 @@
                 placement_points: pp,
             }) });
             toast('BR Scoring saved', 'success');
-            _markSettingsDirty(false);
+            _finishSectionSave('settings-br-scoring');
+            _refreshGlobalDirtyFromSections();
+            return true;
         } catch (e) { toast('BR Scoring save failed', 'error'); }
     }
 
@@ -1618,7 +1629,7 @@
         if (!container) return;
         var s = seed || {};
         var hint = {
-            bkash: 'Use the same number participants send payment from to reduce review friction.',
+            bkash: 'Enter the organizer’s receiving account.',
             nagad: 'Keep account name identical to your KYC/legal display name.',
             rocket: 'Agent wallets are recommended for high-volume tournaments.',
             bank_transfer: 'Include SWIFT and routing details for international/local transfers.',
@@ -1925,12 +1936,13 @@
     function _setScoringVal(id, val) { var el = _scoringEl(id); if (el) el.value = val ?? ''; }
     function _getScoringVal(id) { var el = _scoringEl(id); return el ? el.value : ''; }
 
-    async function loadScoringConfig() {
+    async function loadScoringConfig(request) {
         try {
-            var data = await API('settings/game-config/');
-            var rules = data.scoring_rules || {};
-
-            _setScoringVal('scoring-type', rules.scoring_type || 'win_loss');
+            const data = await (request || API('settings/game-config/'));
+            const rules = data.scoring_rules || {};
+            const preset = SCORING_PRESETS[scoringPresetForGame()];
+            const type = rules.scoring_type || preset?.scoring_type || 'win_loss';
+            _setScoringVal('scoring-type', type);
             _setScoringVal('scoring-win-pts', rules.win_points ?? 3);
             _setScoringVal('scoring-draw-pts', rules.draw_points ?? 1);
             _setScoringVal('scoring-loss-pts', rules.loss_points ?? 0);
@@ -1944,9 +1956,8 @@
             var aggEl = document.getElementById('scoring-aggregate');
             if (aggEl) aggEl.checked = !!rules.aggregate;
 
-            _currentTiebreakers = rules.tiebreakers || ['head_to_head', 'round_difference', 'rounds_won'];
-            renderTiebreakers();
-            onScoringTypeChange(rules.scoring_type || 'win_loss');
+            _currentTiebreakers = rules.tiebreakers || [...(preset?.tiebreakers || ['head_to_head'])];
+            onScoringTypeChange(type);
         } catch (e) {
             console.warn('[toc:settings] scoring config load failed', e);
         }
@@ -1973,13 +1984,17 @@
                 body: JSON.stringify({ scoring_rules: rules }),
             });
             toast('Scoring configuration saved', 'success');
-            _markSettingsDirty(false);
+            _finishSectionSave('settings-scoring');
+            _refreshGlobalDirtyFromSections();
+            return true;
         } catch (e) {
             toast('Save failed: ' + e.message, 'error');
         }
     }
 
     function onScoringTypeChange(type) {
+        syncScoringChoices(type);
+        renderTiebreakers();
         var pointTable = document.getElementById('scoring-point-table');
         var roundsConfig = document.getElementById('scoring-rounds-config');
         var goalsConfig = document.getElementById('scoring-goals-config');
@@ -1991,7 +2006,7 @@
 
     function applyScoringPreset(presetName) {
         var preset = SCORING_PRESETS[presetName];
-        if (!preset) return;
+        if (!preset || presetName !== scoringPresetForGame()) return;
 
         setVal('scoring-type', preset.scoring_type);
         if (preset.win_points != null) setVal('scoring-win-pts', preset.win_points);
@@ -2013,6 +2028,7 @@
         }
 
         onScoringTypeChange(preset.scoring_type);
+        markScoringDirty();
         toast('Preset "' + presetName + '" applied — save to persist', 'info');
     }
 
@@ -2033,7 +2049,10 @@
         }).join('');
 
         // Add button for unused tiebreakers
-        var unused = ALL_TIEBREAKERS.filter(function (t) { return _currentTiebreakers.indexOf(t.key) === -1; });
+        const preset = SCORING_PRESETS[scoringPresetForGame()];
+        const general = ['head_to_head', 'total_points', 'buchholz', 'sonneborn_berger', 'coin_flip'];
+        const unused = ALL_TIEBREAKERS.filter(t => !_currentTiebreakers.includes(t.key) &&
+            (!preset || preset.tiebreakers.includes(t.key) || general.includes(t.key)));
         if (unused.length > 0) {
             container.innerHTML += '<div class="mt-2"><select data-change="TOC.settings.addTiebreaker" data-change-pass="value" class="bg-dc-surface border border-dc-border rounded-lg px-3 py-1.5 text-[10px] text-dc-textBright focus:border-theme/50 outline-none">' +
                 '<option value="">+ Add tiebreaker…</option>' +
@@ -2048,11 +2067,13 @@
         if (!key || _currentTiebreakers.indexOf(key) !== -1) return;
         _currentTiebreakers.push(key);
         renderTiebreakers();
+        markScoringDirty();
     }
 
     function removeTiebreaker(idx) {
         _currentTiebreakers.splice(idx, 1);
         renderTiebreakers();
+        markScoringDirty();
     }
 
     function moveTiebreaker(idx, dir) {
@@ -2062,6 +2083,7 @@
         _currentTiebreakers[idx] = _currentTiebreakers[newIdx];
         _currentTiebreakers[newIdx] = temp;
         renderTiebreakers();
+        markScoringDirty();
     }
 
     /* ==================================================================
@@ -2136,12 +2158,17 @@
      * INIT
      * ================================================================== */
     async function init (options) {
+        _initCategoryNavigation();
+        _associateSettingsLabels();
         const opts = options || {};
         const force = opts.force === true;
         const silent = opts.silent === true;
 
+        // Background refresh and tab re-entry must never replace an unsaved draft.
+        if (_settingsDirty) return;
+
         if (!force && hasFreshSettingsCache()) {
-            await _initRichTextEditors();
+            _initRichTextEditors();
             setSettingsSyncStatus('ok');
             return;
         }
@@ -2156,29 +2183,31 @@
 
         _settingsInflight = (async function () {
             try {
-                const settingsLoaded = await loadSettings();
-                if (!settingsLoaded) {
+                _initRichTextEditors();
+                if (!await loadSettings()) {
                     throw new Error('Unable to load tournament settings data.');
-                }
-
-                await _initRichTextEditors();
-                const refreshed = await loadSettings();
-                if (!refreshed) {
-                    throw new Error('Unable to hydrate rich text settings content.');
                 }
 
                 // Render per-section controls as soon as core settings are present.
                 _ensureSectionStateBadges();
                 _ensureSectionActionButtons();
 
+                applyGameAwareVisibility();
+                const gameConfigRequest = API('settings/game-config/');
+                const optionalTasks = [];
+                if (!document.getElementById('settings-mappool-section')?.classList.contains('hidden')) {
+                    optionalTasks.push(loadMapPool());
+                }
+                if (!document.getElementById('settings-br-section')?.classList.contains('hidden')) {
+                    optionalTasks.push(loadBRScoring());
+                }
                 const results = await Promise.allSettled([
-                    loadGameConfig(),
-                    loadMapPool(),
+                    loadGameConfig(gameConfigRequest),
+                    loadScoringConfig(gameConfigRequest),
                     loadRegions(),
                     loadRulebook(),
-                    loadBRScoring(),
                     loadPaymentMethods(),
-                    loadScoringConfig(),
+                    ...optionalTasks,
                 ]);
 
                 const failed = results.filter(function (r) { return r && r.status === 'rejected'; });

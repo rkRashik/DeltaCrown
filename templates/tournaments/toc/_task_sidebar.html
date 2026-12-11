@@ -1,0 +1,19 @@
+{% load static %}
+        <aside class="toc-sidebar toc-registration-sidebar">
+            <a href="/" class="toc-wordmark">
+                <img src="{% static brand.symbol_light %}" width="26" height="26" alt=""><span>{{ brand.name }}</span>
+            </a>
+            <a class="toc-registration-context" href="{% url 'toc:hub' tournament.slug %}">
+                {% include "tournaments/toc/_event_icon.html" with event=tournament only %}
+                <strong>{{ tournament.name }}</strong>
+            </a>
+            <nav aria-label="Tournament workspace" class="toc-primary-nav">
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}"><i data-lucide="layout-dashboard" aria-hidden="true"></i> Workspace</a>
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#participants" {% if workspace_group == "registration" %}aria-current="page"{% endif %}><i data-lucide="users" aria-hidden="true"></i> Registration</a>
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#brackets" {% if workspace_group == "competition" %}aria-current="page"{% endif %}><i data-lucide="git-fork" aria-hidden="true"></i> Competition</a>
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#announcements"><i data-lucide="message-square" aria-hidden="true"></i> Communication</a>
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#prizes"><i data-lucide="trophy" aria-hidden="true"></i> Rewards</a>
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#public-hub-config"><i data-lucide="panels-top-left" aria-hidden="true"></i> Event page</a>
+                <a class="toc-group-button" href="{% url 'toc:hub' tournament.slug %}#settings"><i data-lucide="settings-2" aria-hidden="true"></i> Settings and reporting</a>
+            </nav>
+        </aside>

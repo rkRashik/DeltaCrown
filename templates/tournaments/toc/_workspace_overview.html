@@ -1,0 +1,53 @@
+{% include "tournaments/toc/_workspace_intro.html" %}
+<p id="overview-sync-status" class="sr-only" role="status">Loading overview</p>
+<div class="toc-overview-columns">
+    <div class="toc-overview-main">
+        <section class="toc-overview-section" id="overview-next-match-card" aria-labelledby="workspace-matches-title">
+            <header>
+                <h2 id="workspace-matches-title">Upcoming matches</h2>
+                <button class="toc-text-button" type="button" data-click="TOC.navigate" data-click-args='["schedule"]'>Open schedule <i data-lucide="arrow-up-right" aria-hidden="true"></i></button>
+            </header>
+            <div id="upcoming-matches"><p class="toc-overview-empty">Loading match schedule…</p></div>
+        </section>
+
+        <section class="toc-overview-section" aria-labelledby="workspace-dates-title">
+            <header><h2 id="workspace-dates-title">Key dates</h2></header>
+            <div id="overview-events"></div>
+        </section>
+
+        {% if has_groups %}
+        <section class="toc-overview-section" aria-labelledby="workspace-groups-title">
+            <header>
+                <h2 id="workspace-groups-title">Group progress</h2><span id="group-progress-badge" class="hidden"></span>
+                <button type="button" class="toc-text-button" data-click="TOC.navigate" data-click-args='["standings"]'>View standings</button>
+            </header>
+            <div id="group-progress"></div>
+        </section>
+        {% endif %}
+
+        {% if can_view_logs %}
+        <details id="overview-audit-details" class="toc-overview-disclosure">
+            <summary>Recent organizer activity <span id="activity-log-count" class="hidden"></span></summary>
+            <div id="activity-log"><p class="toc-overview-empty">No activity recorded yet.</p></div>
+        </details>
+        {% endif %}
+    </div>
+    <aside class="toc-overview-inspector" aria-label="Tournament operations">
+        <section class="toc-overview-section" id="overview-lifecycle" aria-labelledby="workspace-lifecycle-title">
+            <header><h2 id="workspace-lifecycle-title">Tournament lifecycle</h2></header>
+            <div id="lifecycle-next-action" class="toc-next-action hidden"></div>
+            <div id="lifecycle-stages"><p class="toc-overview-empty">Loading milestones…</p></div>
+            <div class="toc-lifecycle-actions">
+                <button id="btn-transition" type="button" data-cap-require="edit_settings" class="toc-workspace-button hidden">Change stage</button>
+                <button id="btn-finalize" type="button" data-cap-require="edit_settings" class="toc-workspace-button hidden">Finalize</button>
+                {% if workspace_quick_ops_url %}<a href="{{ workspace_quick_ops_url }}" class="toc-text-button">Quick Operations <i data-lucide="arrow-up-right" aria-hidden="true"></i></a>{% endif %}
+            </div>
+        </section>
+        <section class="toc-overview-section" aria-labelledby="workspace-attention-title">
+            <header><h2 id="workspace-attention-title">Needs attention <span id="action-queue-count" class="hidden"></span></h2></header>
+            <div id="action-queue"></div>
+            <div id="overview-alerts"></div>
+        </section>
+        <div id="overview-countdowns" class="hidden"></div>
+    </aside>
+</div>

@@ -59,17 +59,30 @@ def test_approve_reject_and_approve_all_respect_capacity():
 def test_next_step_walks_the_lifecycle_and_shows_the_guard_reason():
     organizer, tournament, _ = _world(4, pool_size=4, slug='qo-life')
     Tournament.objects.filter(pk=tournament.pk).update(status=Tournament.REGISTRATION_OPEN, max_participants=8, min_participants=8)
+    pending = _entry(tournament, 'qo_waiting')
     client, url = _ops(organizer, tournament)
-    page = client.post(url, {'step': 'advance'})  # only 4 confirmed, minimum is 8
+    close = {'step': 'advance', 'expected_status': Tournament.REGISTRATION_OPEN, 'confirm_close': 'yes'}
+    page = client.post(url, {'step': 'advance', 'expected_status': Tournament.REGISTRATION_OPEN})
+    assert b'Confirm that you want to close registration' in page.content
+    tournament.refresh_from_db()
+    assert tournament.status == Tournament.REGISTRATION_OPEN
+    assert tournament.registration_end > timezone.now()
+    page = client.post(url, close)  # only 4 confirmed, minimum is 8
     assert page.status_code == 200 and b'minimum is 8' in page.content
     tournament.refresh_from_db()
     assert tournament.status == Tournament.REGISTRATION_OPEN and tournament.registration_end > timezone.now()  # refusal changed nothing
     Tournament.objects.filter(pk=tournament.pk).update(min_participants=2)
-    assert client.post(url, {'step': 'advance'}).status_code == 302
+    closed = client.post(url, close, follow=True)
+    assert b'Registration closed. You can still review pending entries.' in closed.content
     tournament.refresh_from_db()
     assert tournament.status == Tournament.REGISTRATION_CLOSED
+    assert tournament.registration_end <= timezone.now()
+    pending.refresh_from_db()
+    assert pending.status == Registration.PENDING
     # no matches yet: starting would leave an empty tournament that finishes itself
-    page = client.post(url, {'step': 'advance'})
+    stale = client.post(url, close)
+    assert b'The tournament stage changed' in stale.content
+    page = client.post(url, {'step': 'advance', 'expected_status': Tournament.REGISTRATION_CLOSED})
     assert page.status_code == 200 and b'save the in-game pairs first' in page.content
     tournament.refresh_from_db()
     assert tournament.status == Tournament.REGISTRATION_CLOSED
@@ -79,7 +92,7 @@ def test_next_step_walks_the_lifecycle_and_shows_the_guard_reason():
     page = client.get(url)  # the date-based auto start runs when the page loads
     tournament.refresh_from_db()
     assert tournament.status == Tournament.LIVE and b'Available once the final has a result' in page.content
-    assert client.post(url, {'step': 'advance'}).status_code == 200  # cannot finish before there is a champion
+    assert client.post(url, {'step': 'advance', 'expected_status': Tournament.LIVE}).status_code == 200
     tournament.refresh_from_db()
     assert tournament.status == Tournament.LIVE
 

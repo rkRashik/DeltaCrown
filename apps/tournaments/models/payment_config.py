@@ -254,6 +254,22 @@ class TournamentPaymentMethod(models.Model):
         if errors:
             raise ValidationError(errors)
     
+    @classmethod
+    def for_checkout(cls, tournament):
+        configured = list(tournament.payment_configurations.all())
+        if configured:
+            return [method for method in configured if method.is_enabled]
+        supported = dict(cls.METHOD_CHOICES)
+        legacy_methods = dict.fromkeys(
+            cls.BANK_TRANSFER if method == 'bank' else method
+            for method in (tournament.payment_methods or [])
+        )
+        return [
+            cls(tournament=tournament, method=method)
+            for method in legacy_methods
+            if method in supported
+        ]
+
     def get_account_number(self):
         """Get the primary account number for this payment method."""
         if self.method == self.BKASH:

@@ -76,6 +76,7 @@ Documents/
 # Reviewed project documentation: only these files are tracked; other local docs/ content stays private.
 /docs/*
 !/docs/index.md
+!/docs/UI_UX_STANDARDS.md
 !/docs/architecture/
 /docs/architecture/*
 !/docs/architecture/auth-and-permissions.md
@@ -111,6 +112,7 @@ Documents/
 !/docs/runbooks/signing-key-rotation.md
 evidence/
 Artifacts/
+/.impeccable/critique/
 reports/
 
 # Misc

@@ -1,0 +1,8 @@
+{% load tournament_filters %}
+{% if event.thumbnail_image %}
+    <img class="toc-switcher-image" src="{{ event.thumbnail_image.url }}" width="36" height="36" loading="lazy" alt="">
+{% elif event.game.logo %}
+    <img class="toc-switcher-image" src="{{ event.game.logo.url }}" width="36" height="36" loading="lazy" alt="">
+{% else %}
+    <img class="toc-switcher-image toc-switcher-poster" src="{{ event|tournament_fallback_art }}" width="36" height="36" loading="lazy" alt="">
+{% endif %}

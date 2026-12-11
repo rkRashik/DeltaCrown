@@ -1,0 +1,20 @@
+<div class="toc-secondary-nav" id="toc-secondary-navigation" hidden>
+    {% for group in workspace_groups %}
+    {% if group.id != 'workspace' %}
+    <nav aria-label="{{ group.label }}" data-workspace-subnav="{{ group.id }}" hidden>
+        {% for tab in group.tabs %}
+        <button type="button" data-tab="{{ tab.id }}" data-click="TOC.navigate" data-click-args='["{{ tab.id }}"]'
+                class="toc-nav-btn">
+            {{ tab.label }}
+            <span class="toc-badge hidden" data-badge="{{ tab.id }}"></span>
+        </button>
+        {% endfor %}
+        {% if group.id == 'registration' and workspace_registration_url %}
+        <a href="{{ workspace_registration_url }}">Registration channels</a>
+        {% elif group.id == 'competition' and workspace_competition_url %}
+        <a href="{{ workspace_competition_url }}">In-game competition</a>
+        {% endif %}
+    </nav>
+    {% endif %}
+    {% endfor %}
+</div>

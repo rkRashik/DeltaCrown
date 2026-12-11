@@ -1753,7 +1753,7 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
             excluded_statuses = ["cancelled", "rejected", "draft"]
             reg_filter = Q(is_deleted=False)
             reg_filter &= ~Q(status__in=excluded_statuses)
-            reg_filter &= (Q(user=user) | Q(team_id__in=[t["id"] for t in my_teams])) if my_teams else Q(user=user)
+            reg_filter &= Q(user=user) | Q(partner=user) | Q(team_id__in=[t["id"] for t in my_teams])
 
             regs = list(
                 Registration.objects.filter(reg_filter)
@@ -1974,20 +1974,17 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
     has_passport = bool(game_passports_list)
     has_teams = bool(my_teams)
     has_matches = bool(recent_matches) or match_stats.get("total", 0) > 0
-    try:
-        from allauth.account.models import EmailAddress
-        email_verified = EmailAddress.objects.filter(user=user, verified=True).exists()
-    except Exception:
-        email_verified = getattr(user, "is_active", True)
-    is_new_player = not has_teams and not has_matches and not has_passport
+    email_verified = bool(user.is_verified or user.email_verified_at)
+    is_new_player = not has_teams and not has_matches and not has_passport and not tournament_count
+    passport_settings_url = reverse("user_profile:profile_settings_section", kwargs={"section": "game-passports"})
 
     # ── ONBOARDING STEPS ─────────────────────────────────────────────────
     onboarding_steps = [
         {"key": "account",    "label": "Create your account",        "desc": "Username & display name set",                    "done": True,            "url": None},
-        {"key": "email",      "label": "Verify your email",          "desc": "Secure your account",                            "done": email_verified,  "url": "/account/email/"},
-        {"key": "passport",   "label": "Build your Game Passport",   "desc": "Link your IGN & rank for Valorant, MLBB, CS2…",  "done": has_passport,    "url": "/me/game-passports/"},
-        {"key": "team",       "label": "Create or join a team",      "desc": "Compete with a roster, or set LFT status",        "done": has_teams,       "url": "/teams/create/"},
-        {"key": "tournament", "label": "Enter your first tournament", "desc": brand_copy("Win [[ranking_points]] & start your climb"),             "done": has_matches,     "url": "/tournaments/"},
+        {"key": "email", "label": "Verify your email", "desc": "Secure your account", "done": email_verified, "url": reverse("account:verify_email_otp")},
+        {"key": "passport", "label": "Build your Game Passport", "desc": "Add your in-game name and rank", "done": has_passport, "url": passport_settings_url},
+        {"key": "team", "label": "Find a team", "desc": "Compete with a roster", "done": has_teams, "url": reverse("organizations:team_directory")},
+        {"key": "tournament", "label": "Enter your first tournament", "desc": "Browse events and register", "done": bool(tournament_count), "url": reverse("tournaments:list")},
     ]
     onboarding_pct = round(sum(1 for s in onboarding_steps if s["done"]) / len(onboarding_steps) * 100)
     onboarding_done_count = sum(1 for s in onboarding_steps if s["done"])
@@ -2026,6 +2023,7 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
         "primary_game_id": primary_game_id,
         "lenses_json": lenses_json,
         "onboarding_steps": onboarding_steps,
+        "passport_settings_url": passport_settings_url,
         "onboarding_pct": onboarding_pct,
         "onboarding_done_count": onboarding_done_count,
     }

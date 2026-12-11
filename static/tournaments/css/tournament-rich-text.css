@@ -1,0 +1,63 @@
+.tournament-prose {
+    line-height: 1.65;
+    overflow-wrap: anywhere;
+}
+.tournament-prose :where(p, ul, ol, blockquote, pre, table, hr) { margin-block: .65em; }
+.tournament-prose :where(h1, h2, h3, h4, h5, h6) {
+    margin-block: 1.15em .4em;
+    font-size: 1.07em;
+    line-height: 1.35;
+    font-weight: 700;
+}
+.tournament-prose :where(h1, h2) { font-size: 1.24em; }
+.tournament-prose > :where(:first-child) { margin-block-start: 0; }
+.tournament-prose > :where(:last-child) { margin-block-end: 0; }
+.tournament-prose ul { list-style: disc; padding-inline-start: 1.5em; }
+.tournament-prose ol { list-style: decimal; padding-inline-start: 1.5em; }
+.tournament-prose li + li { margin-block-start: .2em; }
+.tournament-prose a { color: inherit; text-decoration: underline; text-underline-offset: .2em; }
+.tournament-prose blockquote { border-inline-start: 2px solid currentColor; padding-inline-start: .75em; }
+.tournament-prose pre { white-space: pre-wrap; }
+.tournament-prose hr { border: 0; border-block-start: 1px solid currentColor; }
+.tournament-prose img { max-width: 100%; height: auto; }
+.tournament-prose :is(th, td) { padding: .3em .6em; text-align: start; border: 1px solid currentColor; }
+
+.tournament-editor {
+    background: var(--ws-surface);
+    border: 1px solid var(--ws-border);
+    border-radius: 8px;
+}
+.tournament-editor-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px;
+    padding: 4px 6px;
+    background: var(--ws-raised);
+    border-block-end: 1px solid var(--ws-border);
+    border-radius: 7px 7px 0 0;
+}
+.tournament-editor-toolbar button {
+    color: var(--ws-ink);
+    min-height: 32px;
+    padding-inline: 7px;
+    border-radius: 4px;
+    font-size: .75rem;
+    font-weight: 620;
+    cursor: pointer;
+}
+.tournament-editor-toolbar button:hover { background: var(--ws-border); }
+.tournament-editor-body { padding: 10px 12px; min-height: 8rem; }
+.tournament-editor-body:focus-visible { outline-offset: -2px; }
+.tournament-prose[contenteditable][data-empty="true"] { position: relative; }
+.tournament-prose[contenteditable][data-empty="true"]:not(:focus)::before {
+    content: attr(data-placeholder);
+    position: absolute;
+    color: var(--ws-muted);
+    pointer-events: none;
+}
+.tournament-editor-feedback { padding-inline: 10px; color: var(--ws-red); }
+.tournament-editor-feedback:empty { display: none; }
+
+.tournament-editor-toolbar button { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; }
+.tournament-editor-toolbar button[aria-pressed="true"] { background: var(--ws-amber-bg); color: var(--ws-gold); box-shadow: inset 0 0 0 1px var(--ws-gold); }
+.tournament-editor-toolbar svg { width: 16px; height: 16px; pointer-events: none; }

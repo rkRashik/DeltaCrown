@@ -79,6 +79,20 @@ class TestTournamentListView:
         assert response.status_code == 200
         assert published_tournament in response.context['tournament_list']
     
+    def test_discovery_keeps_duo_events_visible_to_players_without_registrations(self, client, published_tournament):
+        published_tournament.participation_type = Tournament.SOLO
+        published_tournament.config = {"duo": True}
+        published_tournament.save(update_fields=["participation_type", "config"])
+        viewer = User.objects.create_user(username="discovery_viewer", email="discovery@example.test")
+        client.force_login(viewer)
+
+        response = client.get(reverse("tournaments:list"))
+
+        assert response.status_code == 200
+        assert b"Duo" in response.content
+        assert b"Public Tournament" in response.content
+        assert b"No tournaments yet" not in response.content
+
     def test_list_view_filters_by_game(self, client, published_tournament, game):
         """List view should filter tournaments by game."""
         url = reverse('tournaments:list') + f'?game={game.slug}'

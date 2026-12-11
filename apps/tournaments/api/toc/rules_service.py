@@ -9,6 +9,7 @@ import logging
 from django.utils import timezone
 
 from apps.tournaments.models.tournament import Tournament
+from apps.tournaments.services.rich_text import clean_rich_text_source, render_rich_text
 
 logger = logging.getLogger("toc.rules")
 
@@ -55,7 +56,10 @@ class TOCRulesService:
         ).count()
 
         return {
-            "sections": sections,
+            "sections": [
+                {**section, "content_html": render_rich_text(section.get("content", ""))}
+                for section in sections
+            ],
             "faq": faq,
             "prize_info": prize_info,
             "quick_reference": quick_ref,
@@ -95,7 +99,7 @@ class TOCRulesService:
                 if "title" in data:
                     s["title"] = data["title"]
                 if "content" in data:
-                    s["content"] = data["content"]
+                    s["content"] = clean_rich_text_source(data["content"])
                 s["updated_at"] = timezone.now().isoformat()
                 found = True
                 break
@@ -105,7 +109,7 @@ class TOCRulesService:
             sections.append({
                 "id": section_id,
                 "title": data.get("title", section_id.replace("_", " ").title()),
-                "content": data.get("content", ""),
+                "content": clean_rich_text_source(data.get("content", "")),
                 "order": len(sections) + 1,
                 "updated_at": timezone.now().isoformat(),
             })

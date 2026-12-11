@@ -19,8 +19,6 @@
   // query param so a browser refresh / bookmark hit doesn't re-trigger the
   // guide on every page load.
   var forceOpen = cfg.forceOpen;
-  var alreadyDone = localStorage.getItem(STORAGE_KEY) === "1";
-  var autoShow = forceOpen || !alreadyDone;
 
   if (forceOpen) {
     // The user is mid-redirect from tournament creation. Mark this view
@@ -345,8 +343,6 @@
     // Always wire the sidebar "Launch Guide" button so users can re-open
     // the guide whenever they want, regardless of dismiss state.
     wireReopenButton();
-    // Only auto-open the modal on first visit / forced redirect.
-    if (autoShow) init();
   }
 
   if (document.readyState === "loading") {

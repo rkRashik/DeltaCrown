@@ -1,0 +1,11 @@
+<header class="toc-workspace-header">
+    <nav class="toc-breadcrumb" aria-label="Current location">
+        <a href="{% url 'toc:hub' tournament.slug %}">Workspace</a>
+        <i data-lucide="chevron-right" aria-hidden="true"></i><span>{{ workspace_title }}</span>
+    </nav>
+    {% if public_url %}
+    <a class="toc-workspace-button" href="{{ public_url }}?view_as=spectator"><i data-lucide="external-link" aria-hidden="true"></i> Preview event</a>
+    {% else %}
+    <a class="toc-workspace-button" href="{% url 'tournaments:detail' tournament.slug %}?view_as=spectator"><i data-lucide="external-link" aria-hidden="true"></i> Preview event</a>
+    {% endif %}
+</header>

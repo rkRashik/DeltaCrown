@@ -2558,10 +2558,10 @@ const HubEngine = (() => {
       }
 
       // Rules text
-      if (data.rules.text) {
+      if (data.rules.html) {
         const textEl = document.getElementById('rules-text-content');
         if (textEl) {
-          textEl.innerHTML = _renderSimpleMarkdown(data.rules.text);
+          textEl.innerHTML = data.rules.html;
         }
       }
 
@@ -2661,7 +2661,7 @@ const HubEngine = (() => {
       if (hasSupportInfo) {
         const supportText = document.getElementById('resources-support-text');
         if (supportRow) supportRow.classList.remove('hidden');
-        if (supportText) supportText.innerHTML = `<span class="hub-support-title">Support & Disputes</span>${_esc(data.support_info).replace(/\n/g, '<br>')}`;
+        if (supportText) supportText.innerHTML = `<span class="hub-support-title">Support & Disputes</span><div class="tournament-prose">${data.support_html || ''}</div>`;
       }
     }
 
@@ -2760,36 +2760,6 @@ const HubEngine = (() => {
       btn.classList.toggle('hidden', !enabled);
       btn.disabled = !enabled;
     });
-  }
-
-  // Smart content renderer: detects HTML vs plain/markdown
-  function _renderSimpleMarkdown(text) {
-    if (!text) return '';
-
-    // Detect if content is already HTML (starts with a tag or contains common block tags)
-    const trimmed = text.trim();
-    if (/^<[a-z][\s\S]*>/i.test(trimmed) || /<(p|div|h[1-6]|ul|ol|li|br|table|blockquote)\b/i.test(trimmed)) {
-      // Content is HTML — render directly (trusted content from admin)
-      return trimmed;
-    }
-
-    // Plain text / markdown — escape then transform
-    let html = _esc(text);
-    // Headers
-    html = html.replace(/^### (.+)$/gm, '<h4 class="text-sm font-bold text-white mt-4 mb-1">$1</h4>');
-    html = html.replace(/^## (.+)$/gm, '<h3 class="text-base font-bold text-white mt-5 mb-2">$1</h3>');
-    html = html.replace(/^# (.+)$/gm, '<h2 class="text-lg font-bold text-white mt-6 mb-2">$1</h2>');
-    // Bold / italic
-    html = html.replace(/\*\*(.+?)\*\*/g, '<strong class="text-white">$1</strong>');
-    html = html.replace(/\*(.+?)\*/g, '<em>$1</em>');
-    // Lists
-    html = html.replace(/^- (.+)$/gm, '<li class="ml-4 list-disc">$1</li>');
-    html = html.replace(/^(\d+)\. (.+)$/gm, '<li class="ml-4 list-decimal">$2</li>');
-    // Line breaks → paragraphs
-    html = html.replace(/\n\n/g, '</p><p class="mb-2">');
-    html = html.replace(/\n/g, '<br>');
-    html = '<p class="mb-2">' + html + '</p>';
-    return html;
   }
 
   // ── DOM helpers ──

@@ -11,6 +11,7 @@ from .serializers_payments import (
     PaymentVerificationSerializer,
 )
 from ..models import PaymentVerification
+from ..models.staffing import TournamentStaffAssignment
 
 
 class IsOwnerOrReadOnly(permissions.BasePermission):
@@ -35,19 +36,18 @@ class IsStaff(permissions.BasePermission):
 
 class IsStaffOrTournamentOrganizer(permissions.BasePermission):
     """
-    Allow access to staff, superusers, or the organizer / co-organizer of
-    the tournament linked to the payment.
+    Allow moderation by superusers and authorized staff of the tournament
+    linked to the payment.
 
     has_permission gates on authentication only; the real ownership check
     lives in has_object_permission (called by DRF's get_object()).
     """
 
     def has_permission(self, request, view):
-        return request.user and request.user.is_authenticated
+        return bool(request.user and request.user.is_authenticated)
 
     def has_object_permission(self, request, view, obj):
-        # Superusers bypass organizer check
-        if request.user.is_superuser or request.user.is_staff:
+        if request.user.is_superuser:
             return True
         tournament = getattr(obj.registration, 'tournament', None)
         if tournament is None:
@@ -56,7 +56,9 @@ class IsStaffOrTournamentOrganizer(permissions.BasePermission):
             return True
         if hasattr(tournament, 'co_organizers') and tournament.co_organizers.filter(id=request.user.id).exists():
             return True
-        return False
+        return TournamentStaffAssignment.objects.filter(
+            tournament_id=tournament.pk, user_id=request.user.pk, is_active=True, stage__isnull=True
+        ).filter(Q(role__capabilities__approve_payments=True) | Q(role__capabilities__full_access=True)).exists()
 
 
 class PaymentVerificationViewSet(viewsets.GenericViewSet):

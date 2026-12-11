@@ -1,0 +1,45 @@
+{% load static %}
+<aside id="toc-sidebar" class="toc-sidebar">
+    <a href="/" class="toc-wordmark">
+        <img src="{% static brand.symbol_light %}" alt="" width="26" height="26">
+        <span>{{ brand.name }}</span>
+    </a>
+    <details id="toc-context-card" class="toc-switcher">
+        <summary>
+            {% include "tournaments/toc/_event_icon.html" with event=tournament only %}
+            <span class="toc-switcher-title sidebar-label"><strong title="{{ tournament.name }}">{{ tournament.name }}</strong><small>{{ game.display_name|default:game.name }}</small></span>
+            <i data-lucide="chevrons-up-down" aria-hidden="true"></i>
+        </summary>
+        <div class="toc-switcher-menu">
+            <label class="toc-switcher-search"><i data-lucide="search" aria-hidden="true"></i><input type="search" data-tournament-search placeholder="Find your tournament" aria-label="Find your tournament"></label>
+            <div class="toc-switcher-events">
+                {% for event in workspace_other_events %}
+                <a class="toc-switcher-event" data-tournament-option href="{% url 'toc:hub' event.slug %}">
+                    {% include "tournaments/toc/_event_icon.html" with event=event only %}
+                    <span><strong>{{ event.name }}</strong><small>{{ event.game.display_name|default:event.game.name }} ? {{ event.get_platform_display }}</small><small>{{ event.get_status_display }}</small></span>
+                </a>
+                {% empty %}<p class="toc-switcher-empty">Your current event is your only available workspace.</p>{% endfor %}
+                <p class="toc-switcher-empty" data-tournament-no-results hidden>No matching tournaments.</p>
+            </div>
+            <div class="toc-switcher-actions">
+                <a href="{% url 'tournaments:list' %}">Browse tournaments</a>
+                <a href="{% url 'tournaments:create' %}"><i data-lucide="plus" aria-hidden="true"></i>Create tournament</a>
+            </div>
+        </div>
+    </details>
+    <nav id="toc-nav" aria-label="Tournament workspace" class="toc-primary-nav">
+        {% for group in workspace_groups %}
+        <button type="button" class="toc-group-button" aria-label="{{ group.label }}" data-workspace-group="{{ group.id }}"
+                data-click="TOC.navigate" data-click-args='["{{ group.tabs.0.id }}"]'
+                {% if forloop.first %}aria-current="true"{% endif %}>
+            <i data-lucide="{{ group.icon }}" aria-hidden="true"></i>
+            <span class="sidebar-label">{{ group.label }}</span>
+        </button>
+        {% endfor %}
+    </nav>
+    <div class="toc-sidebar-tools">
+        <button type="button" data-open-onboarding><i data-lucide="circle-help" aria-hidden="true"></i><span class="sidebar-label">Organizer guide</span></button>
+        <button type="button" id="sidebar-collapse-btn" aria-label="Toggle sidebar"><i data-lucide="panel-left-close" aria-hidden="true"></i></button>
+        <span class="toc-sidebar-account sidebar-label">{{ request.user.username }}</span>
+    </div>
+</aside>

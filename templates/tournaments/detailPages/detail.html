@@ -1,13 +1,15 @@
 {% extends "tournaments/base.html" %}
 {% block body_class %}ol-tourney{% endblock %}
-{% load static humanize media_derivatives %}
+{% load static humanize media_derivatives tournament_filters %}
 
 {% block title %}{{ tournament.name }} | {{ brand.name }}{% endblock %}
 {% block og_title %}{{ tournament.name }} | {{ brand.name }}{% endblock %}
 {% block og_image %}{% if tournament.banner_image %}{{ tournament.banner_image.url }}{% elif tournament.thumbnail_image %}{{ tournament.thumbnail_image.url }}{% else %}{% static brand.social_image %}{% endif %}{% endblock %}
-{% block og_description %}{% if tournament.meta_description %}{{ tournament.meta_description }}{% else %}{{ tournament.name }} - {{ game_spec.display_name }} {{ tournament_format_label }} tournament on {{ brand.name }}.{% endif %}{% endblock %}
+{% block og_description %}{% if event_summary %}{{ event_summary }}{% else %}{{ tournament.name }} - {{ game_spec.display_name }} {{ tournament_format_label }} tournament on {{ brand.name }}.{% endif %}{% endblock %}
 
 {% block tournament_css %}
+<link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/public/css/event-presentation.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/bracket-demo.css' %}?v=20260427a">
 <link rel="stylesheet" href="{% static 'css/td-mobile.css' %}?v=20260622" media="(max-width:1023px)">
 <style>
@@ -750,7 +752,7 @@
     </div>
 
     <div class="hidden lg:block">
-    <div class="relative w-full min-h-[280px] flex flex-col justify-end pt-24 border-b border-white/5">
+    <div class="ol-event-hero relative w-full flex flex-col justify-end border-b border-white/5">
         <div class="absolute inset-0 z-0 overflow-hidden" style="background:var(--ol-surface)">
             {% if tournament.promo_video_url and is_registration_phase %}
             <a href="{{ tournament.promo_video_url }}" target="_blank" rel="noopener" class="absolute inset-0 w-full h-full opacity-45 block">
@@ -761,14 +763,19 @@
             </a>
             {% else %}
             {% if tournament.banner_image %}
-            <img {% image_attrs tournament.banner_image "card,large,hero" "100vw" %} alt="{{ tournament.name }}" class="w-full h-full object-cover opacity-80 mix-blend-screen transform scale-105 hover:scale-100 transition-transform duration-[20s]">
+            <img {% image_attrs tournament.banner_image "card,large,hero" "100vw" %} alt="" class="ol-event-art w-full h-full object-cover">
             {% elif tournament.thumbnail_image %}
-            <img {% image_attrs tournament.thumbnail_image "card,large,hero" "100vw" %} alt="{{ tournament.name }}" class="w-full h-full object-cover opacity-74 mix-blend-screen transform scale-105 hover:scale-100 transition-transform duration-[20s]">
+            <img {% image_attrs tournament.thumbnail_image "card,large,hero" "100vw" %} alt="" class="ol-event-art w-full h-full object-cover">
+            {% elif tournament.game.banner %}
+            <img {% image_attrs tournament.game.banner "card,large,hero" "100vw" %} alt="" class="ol-event-art ol-event-art-fallback w-full h-full object-cover">
+            {% elif tournament.game.card_image %}
+            <img {% image_attrs tournament.game.card_image "card,large,hero" "100vw" %} alt="" class="ol-event-art ol-event-art-fallback w-full h-full object-cover">
+            {% elif public_game_poster %}
+            <img src="{{ public_game_poster }}" alt="" class="ol-event-art ol-event-art-fallback w-full h-full object-cover">
             {% endif %}
             {% endif %}
 
-            <div class="absolute inset-0 hero-mask"></div>
-            <div class="absolute inset-0 bg-gradient-to-b from-black/8 via-black/5 to-[#030305]/96"></div>
+            <div class="ol-event-shade absolute inset-0 pointer-events-none"></div>
         </div>
 
         <div class="relative z-10 max-w-[1800px] mx-auto w-full px-4 sm:px-6 lg:px-8 pb-12">
@@ -816,19 +823,17 @@
                         {% endif %}
                     </div>
 
-                    <h1 class="ol-h1 mb-6" style="font-size:clamp(2rem,4.5vw,3.25rem);">
-                        <span class="block">{{ tournament.name }}</span>
-                        <span class="block mt-2 text-base font-medium" style="color:var(--ol-text-muted);letter-spacing:0;">{{ game_spec.display_name }}</span>
-                    </h1>
+                    <p class="mb-2 text-base font-medium text-gray-300">{{ game_spec.display_name|default:tournament.game.name }}</p>
+                    <h1 class="ol-h1 ol-event-title mb-5">{{ tournament.name }}</h1>
 
-                    <div class="flex flex-wrap items-center gap-4 mb-8 bg-black/35 w-max pr-6 pl-2 py-2 rounded-full border border-white/10 backdrop-blur-md">
+                    <div class="flex flex-wrap items-center gap-3 mb-5 w-fit max-w-full pr-4 pl-2 py-2 rounded-lg border border-white/10">
                         <div class="w-9 h-9 rounded-full border-2 border-white overflow-hidden bg-white">
                             {% if tournament.is_official %}
                             <img src="{% static brand.symbol_dark %}" alt="{{ brand.name }}" class="w-full h-full object-cover rounded-full">
                             {% elif tournament.organizer.profile.avatar %}
                             <img src="{% image_url tournament.organizer.profile.avatar 'icon' %}" alt="Organizer" class="w-full h-full object-cover">
                             {% else %}
-                            <img src="https://ui-avatars.com/api/?name={{ tournament.organizer.username|urlencode }}&background=fff&color=000" alt="Organizer" class="w-full h-full object-cover">
+                            <span class="flex h-full items-center justify-center text-sm font-bold text-black" aria-hidden="true">{{ tournament.organizer.username|slice:":2"|upper }}</span>
                             {% endif %}
                         </div>
                         <div>
@@ -842,20 +847,19 @@
                         </div>
                         {% endif %}
                     </div>
+                    {% if detail_cta_primary.url and not detail_cta_primary.disabled %}
+                    <a class="ol-btn ol-btn--primary" href="{{ detail_cta_primary.url }}">{{ detail_cta_primary.label }}</a>
+                    {% endif %}
                 </div>
 
                 <div class="lg:col-span-4 flex lg:justify-end">
-                    <div class="flex flex-wrap lg:flex-col gap-4 lg:gap-5 mood-surface backdrop-blur-xl rounded-[1.7rem] p-5 lg:p-6 w-full lg:w-auto shadow-2xl">
-                        <div>
-                            <p class="text-[10px] font-bold text-gray-300 uppercase tracking-widest mb-2 flex items-center gap-2"><i data-lucide="trophy" class="w-4 h-4 text-dc-gold"></i> Prize Pool</p>
-                            <div class="flex items-baseline gap-2">
-                                <p class="font-display font-black {% if tournament.prize_pool %}text-4xl lg:text-[2.9rem]{% else %}text-2xl{% endif %} text-white tracking-tight">{% if tournament.prize_pool %}৳{{ tournament.prize_pool|floatformat:0|intcomma }}{% else %}No prize pool{% endif %}</p>
-                                {% if tournament.prize_deltacoin %}
-                                <p class="text-xs font-bold text-dc-cyan bg-dc-cyan/10 px-2 py-1 rounded">+ {{ tournament.prize_deltacoin|intcomma }} {{ brand.features.coins }}</p>
-                                {% endif %}
-                            </div>
+                    <div class="ol-event-facts flex flex-wrap lg:flex-col gap-4 mood-surface rounded-xl p-5 lg:p-6 w-full">
+                        {% if tournament.prize_pool or tournament.prize_deltacoin %}
+                        <div class="border-b border-white/10 pb-4 w-full">
+                            <p class="text-sm font-medium text-gray-300 mb-1">Prize pool</p>
+                            <p class="text-2xl font-bold text-white">{{ tournament|tournament_rewards }}</p>
                         </div>
-                        <div class="h-px w-full bg-gradient-to-r from-white/20 to-transparent hidden lg:block"></div>
+                        {% endif %}
                         <div class="flex gap-8">
                             <div>
                                 <p class="text-[10px] font-bold text-gray-300 uppercase tracking-widest mb-1 flex items-center gap-2"><i data-lucide="swords" class="w-4 h-4 theme-text"></i> Format</p>
@@ -865,6 +869,10 @@
                                 <p class="text-[10px] font-bold text-gray-300 uppercase tracking-widest mb-1 flex items-center gap-2"><i data-lucide="users" class="w-4 h-4 text-dc-purple"></i> Participants</p>
                                 <p class="font-display font-bold text-xl text-white"><span data-slots-filled>{{ slots_filled }}</span><span class="text-gray-600 text-base">/<span data-slots-total>{{ slots_total }}</span></span></p>
                             </div>
+                        </div>
+                        <div class="border-t border-white/10 pt-3 w-full">
+                            <p class="text-sm font-medium text-gray-300 mb-1">Start time</p>
+                            <time class="font-semibold text-white" datetime="{{ tournament.tournament_start|date:'c' }}">{{ tournament.tournament_start|date:"j M Y, H:i T" }}</time>
                         </div>
                         {% if has_streams and featured_stream %}
                         <div class="rounded-xl bg-black/45 border border-white/10 px-3 py-2.5 space-y-1">
@@ -992,8 +1000,8 @@
                                 <div class="max-w-3xl">
                                     <h2 class="font-display font-bold text-2xl text-white mb-4">About this tournament</h2>
                                     <div class="prose prose-invert prose-sm md:prose-base max-w-none text-gray-200 leading-relaxed">
-                                        {% if tournament.description %}
-                                        <div>{{ tournament.description|safe }}</div>
+                                        {% if event_description %}
+                                        <div class="tournament-prose">{{ event_description|render_rulebook }}</div>
                                         {% else %}
                                         <p>Organizer has not published a detailed description yet.</p>
                                         {% endif %}
@@ -1024,7 +1032,7 @@
                         <div class="glass-panel p-5 rounded-2xl flex flex-col justify-center border-l-2 theme-border">
                             <i data-lucide="wallet" class="w-5 h-5 theme-text mb-3"></i>
                             <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Entry</p>
-                            <p class="font-bold text-white text-sm">{% if tournament.has_entry_fee %}{% if tournament.entry_fee_currency == 'BDT' %}৳{% else %}{{ tournament.entry_fee_currency }} {% endif %}{{ tournament.entry_fee_amount|floatformat:0|intcomma }}{% else %}Free Entry{% endif %}</p>
+                            <p class="font-bold text-white text-sm">{% if tournament.has_entry_fee %}{{ tournament|tournament_entry_fee }}{% else %}Free Entry{% endif %}</p>
                         </div>
 
                         {% if tournament.check_in_minutes_before %}
@@ -1466,18 +1474,22 @@
                         <div class="flex items-center gap-3 mb-4">
                             <span class="px-3 py-1 bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold uppercase tracking-widest rounded-md">{{ tournament.get_refund_policy_display }}</span>
                         </div>
-                        <p class="text-sm text-gray-400 leading-relaxed">{% if tournament.refund_policy_text %}{{ tournament.refund_policy_text }}{% else %}Entry fees are governed by the selected policy above. For organizer cancellations, approved reversals are processed to participant wallets or original payment channels according to platform policy.{% endif %}</p>
+                        {% if tournament.refund_policy_text %}
+                        <div class="tournament-prose text-sm text-gray-300">{{ tournament.refund_policy_text|render_rulebook }}</div>
+                        {% else %}
+                        <p class="text-sm text-gray-300">Entry fees are governed by the selected policy above. For organizer cancellations, approved reversals are processed to participant wallets or original payment channels according to platform policy.</p>
+                        {% endif %}
                     </div>
 
                     <div class="glass-extreme p-8 rounded-[2rem] border-white/5">
                         <h3 class="font-display font-bold text-2xl text-white mb-6">General Guidelines</h3>
                         <div class="prose prose-invert prose-sm max-w-none text-gray-300">
                             {% if tournament.rules_text %}
-                            {{ tournament.rules_text|safe }}
+                            <div class="tournament-prose">{{ tournament.rules_text|render_rulebook }}</div>
                             {% else %}
-                            <p>1. <strong>Check-in is mandatory.</strong> Failure to check in within the allowed window can trigger automatic no-show handling.</p>
-                            <p>2. <strong>Roster locks apply.</strong> Changes after registration closure may be rejected based on tournament policy.</p>
-                            <p>3. <strong>Disputes must be timely.</strong> Report issues through the official support channel with evidence.</p>
+                            {% if tournament.enable_check_in %}<p><strong>Check-in is required.</strong> Missing the check-in window can trigger automatic no-show handling.</p>{% endif %}
+                            <p><strong>Roster locks apply.</strong> Changes after registration closes may be rejected based on tournament policy.</p>
+                            <p><strong>Report disputes promptly.</strong> Use the official support channel and include evidence.</p>
                             {% endif %}
                         </div>
                     </div>
@@ -1497,16 +1509,7 @@
                         <div class="relative glass-extreme rounded-[calc(2rem-1px)] p-8 md:p-12 overflow-hidden flex flex-col items-center text-center">
                             <div class="absolute top-0 right-0 w-96 h-96 bg-dc-gold/10 rounded-full blur-[100px] pointer-events-none"></div>
                             <p class="font-gaming text-dc-gold font-bold uppercase tracking-[0.3em] mb-4 flex items-center gap-2"><i data-lucide="trophy" class="w-4 h-4"></i> Prize pool</p>
-                            <h1 class="font-display font-black text-5xl md:text-7xl lg:text-9xl text-white tracking-tighter drop-shadow-[0_0_30px_rgba(255,215,0,0.15)] mb-4">{% if tournament.prize_pool %}৳{{ tournament.prize_pool|floatformat:0|intcomma }}{% else %}No prize pool listed{% endif %}</h1>
-                            {% if tournament.prize_deltacoin %}
-                            <div class="flex items-center gap-3 bg-white/5 border border-white/10 px-6 py-2 rounded-full backdrop-blur-md mt-2">
-                                <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Ecosystem Bonus</span>
-                                <div class="flex items-center gap-1.5">
-                                    <div class="w-5 h-5 rounded-full bg-dc-cyan flex items-center justify-center text-black"><i data-lucide="coins" class="w-3 h-3"></i></div>
-                                    <span class="font-mono font-bold text-dc-cyan text-lg">{{ tournament.prize_deltacoin|intcomma }} {{ brand.features.coins }}</span>
-                                </div>
-                            </div>
-                            {% endif %}
+                            <h1 class="ol-event-title font-bold text-white mb-4">{% if tournament.prize_pool or tournament.prize_deltacoin %}{{ tournament|tournament_rewards }}{% else %}No prize pool listed{% endif %}</h1>
                         </div>
                     </div>
 
@@ -1526,7 +1529,7 @@
                                 <img src="{% image_url winner.team.logo 'thumb' %}" alt="" class="w-12 h-12 rounded-xl mx-auto mb-2 object-cover border border-white/10">
                                 {% endif %}
                                 <p class="font-bold text-white text-base">{% if winner.team %}{{ winner.team.name }}{% elif winner.player %}{{ winner.player.username }}{% else %}Not recorded{% endif %}</p>
-                                <p class="font-mono font-bold text-lg mt-1 {% if forloop.first %}text-dc-gold{% else %}text-gray-300{% endif %}">{% if winner.prize_amount %}৳{{ winner.prize_amount|floatformat:0|intcomma }}{% else %}—{% endif %}</p>
+                                <p class="font-mono font-bold text-lg mt-1 {% if forloop.first %}text-dc-gold{% else %}text-gray-300{% endif %}">{% if winner.prize_amount %}{{ winner.prize_amount|reward_amount:tournament.prize_currency }}{% else %}—{% endif %}</p>
                             </div>
                             {% endfor %}
                         </div>
@@ -1546,7 +1549,7 @@
                                     <div class="w-12 h-12 rounded-xl bg-black/50 border border-white/5 flex items-center justify-center font-display font-bold text-gray-400 text-lg group-hover:border-dc-cyan/30 transition-colors">{{ forloop.counter }}{% if forloop.counter == 1 %}st{% elif forloop.counter == 2 %}nd{% else %}rd{% endif %}</div>
                                     <span class="font-bold text-white text-base">{% if winner.team %}{{ winner.team.name }}{% elif winner.player %}{{ winner.player.username }}{% else %}Not recorded{% endif %}</span>
                                 </div>
-                                <span class="font-display font-bold text-2xl text-white">{% if winner.prize_amount %}৳{{ winner.prize_amount|floatformat:0|intcomma }}{% else %}—{% endif %}</span>
+                                <span class="font-display font-bold text-2xl text-white">{% if winner.prize_amount %}{{ winner.prize_amount|reward_amount:tournament.prize_currency }}{% else %}—{% endif %}</span>
                             </div>
                             {% endfor %}
                             {% else %}
@@ -2346,7 +2349,7 @@
                                     <div class="flex justify-between items-center p-4 bg-black/50 rounded-xl border border-white/10 mb-5">
                                         <span class="text-xs font-bold text-gray-400 uppercase tracking-widest">Entry Fee</span>
                                         <div class="text-right">
-                                            <span class="font-display font-bold text-2xl text-white">{% if tournament.has_entry_fee %}{% if tournament.entry_fee_currency == 'BDT' %}৳{% else %}{{ tournament.entry_fee_currency }} {% endif %}{{ tournament.entry_fee_amount|floatformat:0|intcomma }}{% else %}Free{% endif %}</span>
+                                            <span class="font-display font-bold text-2xl text-white">{% if tournament.has_entry_fee %}{{ tournament|tournament_entry_fee }}{% else %}Free{% endif %}</span>
                                             {% if tournament.entry_fee_deltacoin %}<p class="text-[10px] text-dc-cyan font-bold">or {{ tournament.entry_fee_deltacoin|intcomma }} {{ brand.features.coins }}</p>{% endif %}
                                         </div>
                                     </div>

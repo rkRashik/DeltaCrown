@@ -7,6 +7,8 @@ hitting TOC API endpoints.
 import json
 import logging
 
+from django.http.request import RawPostDataException
+
 logger = logging.getLogger(__name__)
 
 
@@ -49,27 +51,31 @@ class TOCAuditMiddleware:
             endpoint = "/".join(parts[3:]) if len(parts) > 3 else ""
 
             # Resolve tournament
-            from apps.tournaments.models import Tournament
+            from apps.tournaments.models import AuditLog, Tournament
             try:
                 tournament = Tournament.objects.get(slug=slug)
             except Tournament.DoesNotExist:
                 return
 
             action = f"{request.method} /{endpoint}"
+            action_limit = AuditLog._meta.get_field("action").max_length
+            if len(action) > action_limit:
+                route = getattr(request.resolver_match, "url_name", None) or self._infer_tab(endpoint)
+                action = f"{request.method} {route}"[:action_limit]
             user = request.user if request.user and request.user.is_authenticated else None
 
             # Build detail
             detail = {"tab": self._infer_tab(endpoint), "endpoint": endpoint}
 
-            # Build diff (body snapshot for POST/PUT)
+            # Record which fields changed without retaining form values,
+            # which can include room credentials, payment data or private notes.
             diff = None
             if request.method in ("POST", "PUT", "PATCH"):
                 try:
                     body = json.loads(request.body) if request.body else {}
-                    # Redact sensitive fields
-                    redacted = {k: v for k, v in body.items() if k not in ("password", "token", "secret")}
-                    diff = redacted
-                except (json.JSONDecodeError, Exception):
+                    if isinstance(body, dict):
+                        diff = {"fields": sorted(body)}
+                except (ValueError, TypeError, OSError, RawPostDataException):
                     pass
 
             TOCAuditService.log_action(tournament, user, action, detail=detail, diff=diff)

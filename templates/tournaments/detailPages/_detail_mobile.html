@@ -19,8 +19,12 @@
       <img {% image_attrs tournament.banner_image "card,large,hero" "100vw" %} alt="" style="width:100%;height:100%;object-fit:cover;display:block;">
       {% elif tournament.thumbnail_image %}
       <img {% image_attrs tournament.thumbnail_image "card,large,hero" "100vw" %} alt="" style="width:100%;height:100%;object-fit:cover;display:block;">
-      {% else %}
-      <div style="width:100%;height:100%;background:linear-gradient(135deg,#15171e,#0c0d11);"></div>
+      {% elif tournament.game.banner %}
+      <img {% image_attrs tournament.game.banner "card,large,hero" "100vw" %} alt="" class="ol-event-art-fallback" style="width:100%;height:100%;object-fit:cover;display:block;">
+      {% elif tournament.game.card_image %}
+      <img {% image_attrs tournament.game.card_image "card,large,hero" "100vw" %} alt="" class="ol-event-art-fallback" style="width:100%;height:100%;object-fit:cover;display:block;">
+      {% elif public_game_poster %}
+      <img src="{{ public_game_poster }}" alt="" class="ol-event-art-fallback" style="width:100%;height:100%;object-fit:cover;display:block;">
       {% endif %}
       <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(4,6,10,0.18) 0%,rgba(4,6,10,0.12) 45%,rgba(10,13,20,0.98) 100%);"></div>
 
@@ -110,7 +114,7 @@
 
     <div style="display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:8px;padding:16px 16px 0;">
       <div style="padding:11px 8px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);text-align:center;">
-        <div class="tdm-mono" style="font-weight:700;font-size:17px;color:#E2B761;letter-spacing:-0.02em;">{% if tournament.prize_pool %}৳{{ tournament.prize_pool|floatformat:0|intcomma }}{% else %}None{% endif %}</div>
+        <div class="tdm-mono" style="font-weight:700;font-size:17px;color:#E2B761;letter-spacing:-0.02em;">{% if tournament.prize_pool or tournament.prize_deltacoin %}{{ tournament|tournament_rewards }}{% else %}None{% endif %}</div>
         <div style="font-size:9.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ol-text-muted);margin-top:3px;">Prize</div>
       </div>
       <div style="padding:11px 8px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);text-align:center;">
@@ -118,7 +122,7 @@
         <div style="font-size:9.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ol-text-muted);margin-top:3px;">Slots</div>
       </div>
       <div style="padding:11px 8px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);text-align:center;">
-        <div class="tdm-mono" style="font-weight:700;font-size:17px;{% if tournament.has_entry_fee %}color:#A7A198{% else %}color:#2ECC71{% endif %};letter-spacing:-0.02em;">{% if tournament.has_entry_fee %}৳{{ tournament.entry_fee_amount|floatformat:0 }}{% else %}Free{% endif %}</div>
+        <div class="tdm-mono" style="font-weight:700;font-size:17px;{% if tournament.has_entry_fee %}color:#A7A198{% else %}color:#2ECC71{% endif %};letter-spacing:-0.02em;">{% if tournament.has_entry_fee %}{{ tournament|tournament_entry_fee }}{% else %}Free{% endif %}</div>
         <div style="font-size:9.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ol-text-muted);margin-top:3px;">Entry</div>
       </div>
       <div style="padding:11px 8px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);text-align:center;">
@@ -148,7 +152,7 @@
       <button type="button" class="tdm-tap tdm-tab-btn" data-tdm-tab="participants" aria-controls="tdm-panel-participants" aria-pressed="false">
         <i data-lucide="users" aria-hidden="true"></i>{% if tournament.participation_type == 'team' %}Teams{% else %}Players{% endif %}
       </button>
-      {% if tournament.prize_pool %}
+      {% if tournament.prize_pool or tournament.prize_deltacoin %}
       <button type="button" class="tdm-tap tdm-tab-btn" data-tdm-tab="rewards" aria-controls="tdm-panel-rewards" aria-pressed="false">
         <i data-lucide="trophy" aria-hidden="true"></i>{% if is_live_phase or is_completed_phase %}Results{% else %}Rewards{% endif %}
       </button>
@@ -222,7 +226,7 @@
         {% endif %}
       </div>
 
-      {% if tournament.prize_pool %}
+      {% if tournament.prize_pool or tournament.prize_deltacoin %}
       <div style="margin:16px 16px 0;padding:14px;border-radius:16px;background:linear-gradient(135deg,rgba(226,183,97,0.08),rgba(226,183,97,0.03));box-shadow:0 0 0 1px rgba(226,183,97,0.15);display:flex;align-items:center;justify-content:space-between;cursor:pointer;" onclick="document.querySelector('[data-tdm-tab=rewards]').click();">
         <div style="display:flex;align-items:center;gap:10px;">
           <i data-lucide="trophy" style="width:18px;height:18px;color:#E2B761;"></i>
@@ -232,7 +236,7 @@
           </div>
         </div>
         <div style="display:flex;align-items:center;gap:8px;">
-          <span class="tdm-mono" style="font-weight:700;font-size:18px;color:#E2B761;">৳{{ tournament.prize_pool|floatformat:0|intcomma }}</span>
+          <span class="tdm-mono" style="font-weight:700;font-size:18px;color:#E2B761;">{{ tournament|tournament_rewards }}</span>
           <i data-lucide="chevron-right" style="width:16px;height:16px;color:var(--ol-text-muted);"></i>
         </div>
       </div>
@@ -272,11 +276,18 @@
         {% endif %}
       </div>
 
-      {% if tournament.description %}
-      <div style="margin:16px 16px 0;padding:16px;border-radius:18px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.06);">
-        <div class="tdm-sora" style="font-weight:700;font-size:16px;color:#F6F1E7;letter-spacing:-0.01em;margin-bottom:10px;">About</div>
-        <div class="tdm-about-content" style="font-size:13.5px;line-height:1.6;color:#A7A198;overflow-wrap:anywhere;">{{ tournament.description|render_rulebook }}</div>
-      </div>
+      {% if tournament.rules_text %}
+      <section class="tdm-content-section" aria-labelledby="mobile-event-rulebook">
+        <h2 id="mobile-event-rulebook" class="tdm-sora">Rulebook</h2>
+        <div class="tournament-prose">{{ tournament.rules_text|render_rulebook }}</div>
+      </section>
+      {% endif %}
+
+      {% if event_description %}
+      <section class="tdm-content-section" aria-labelledby="mobile-event-about">
+        <h2 id="mobile-event-about" class="tdm-sora">About</h2>
+        <div class="tdm-about-content tournament-prose">{{ event_description|render_rulebook }}</div>
+      </section>
       {% endif %}
     </div>
 
@@ -320,19 +331,13 @@
       </div>
     </div>
 
-    {% if tournament.prize_pool %}
+    {% if tournament.prize_pool or tournament.prize_deltacoin %}
     <div id="tdm-panel-rewards" class="tdm-tab-panel">
       <div style="padding:16px 16px 0;">
 
         <div style="padding:20px;border-radius:20px;background:linear-gradient(135deg,#232427,#17181A);box-shadow:0 0 0 1px rgba(226,183,97,0.15);text-align:center;margin-bottom:14px;">
-          <div style="font-size:10px;font-weight:700;letter-spacing:.12em;color:#E2B761;margin-bottom:10px;">GUARANTEED PRIZE POOL</div>
-          <div class="tdm-sora" style="font-weight:800;font-size:32px;color:#F6F1E7;letter-spacing:-0.02em;">৳{{ tournament.prize_pool|floatformat:0|intcomma }}</div>
-          {% if tournament.prize_deltacoin %}
-          <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:8px;">
-            <span style="font-size:12px;color:var(--ol-text-muted);">+ </span>
-            <span class="tdm-mono" style="font-weight:700;font-size:14px;color:#E2B761;">{{ tournament.prize_deltacoin|intcomma }} {{ brand.features.coins }}</span>
-          </div>
-          {% endif %}
+          <div style="font-size:10px;font-weight:700;letter-spacing:.12em;color:#E2B761;margin-bottom:10px;">Prize pool</div>
+          <div class="tdm-sora" style="font-weight:800;font-size:32px;color:#F6F1E7;letter-spacing:-0.02em;">{{ tournament|tournament_rewards }}</div>
         </div>
 
         {% if is_completed_phase and podium %}
@@ -363,7 +368,7 @@
           <div style="display:flex;align-items:center;gap:12px;padding:12px 14px;{% if not forloop.last %}border-bottom:1px solid rgba(255,255,255,0.05);{% endif %}">
             <div style="width:32px;height:32px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:700;flex:none;{% if forloop.first %}background:linear-gradient(135deg,#E2B761,#B17D31);color:#fff;{% elif forloop.counter == 2 %}background:rgba(148,163,184,0.2);color:#A7A198;{% else %}background:rgba(226,183,97,0.16);color:#E2B761;{% endif %}">{{ forloop.counter }}</div>
             <span style="flex:1;font-size:14px;font-weight:600;color:#F6F1E7;">{% if winner.team %}{{ winner.team.name }}{% elif winner.player %}{{ winner.player.username }}{% else %}Not recorded{% endif %}</span>
-            <span class="tdm-mono" style="font-weight:700;font-size:15px;{% if forloop.first %}color:#E2B761{% else %}color:#A7A198{% endif %};">{% if winner.prize_amount %}৳{{ winner.prize_amount|floatformat:0|intcomma }}{% else %}—{% endif %}</span>
+            <span class="tdm-mono" style="font-weight:700;font-size:15px;{% if forloop.first %}color:#E2B761{% else %}color:#A7A198{% endif %};">{% if winner.prize_amount %}{{ winner.prize_amount|reward_amount:tournament.prize_currency }}{% else %}—{% endif %}</span>
           </div>
           {% endfor %}
           {% else %}

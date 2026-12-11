@@ -22,9 +22,11 @@ from django.db import models
 from django.http import HttpResponse
 from django.utils import timezone
 from rest_framework import status
+from rest_framework.exceptions import PermissionDenied
 from rest_framework.response import Response
 
 from apps.tournaments.api.toc.base import TOCBaseView
+from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 from apps.tournaments.api.toc.cache_utils import bump_toc_scopes, toc_cache_key
 from apps.tournaments.api.toc.participants_service import TOCParticipantService
 from apps.tournaments.api.toc.serializers import (
@@ -35,7 +37,37 @@ from apps.tournaments.api.toc.serializers import (
 )
 
 
-class ParticipantListView(TOCBaseView):
+class ParticipantManagementView(TOCBaseView):
+    required_capabilities = ('manage_registrations',)
+
+    def _can_review_payment(self):
+        return StaffPermissionChecker(self.tournament, self.request.user).can_approve_payments()
+
+    def finalize_response(self, request, response, *args, **kwargs):
+        if response.status_code < 400 and isinstance(getattr(response, 'data', None), dict):
+            data = response.data
+            actions = data.get('participant')
+            rows = data.get('results')
+            if not self._can_review_payment():
+                if isinstance(actions, dict) and 'quick_payment' in actions:
+                    response.data = {**data, 'participant': {**actions, 'quick_payment': None}}
+                elif isinstance(rows, list):
+                    response.data = {**data, 'results': [
+                        {**row, 'quick_payment': None} if isinstance(row, dict) and 'quick_payment' in row else row
+                        for row in rows
+                    ]}
+                elif isinstance(data.get('payment'), dict):
+                    response.data = {**data, 'payment': {
+                        key: data['payment'].get(key) for key in ('status', 'status_display')
+                    }}
+        return super().finalize_response(request, response, *args, **kwargs)
+
+
+class ParticipantPaymentReviewView(TOCBaseView):
+    required_capabilities = ('approve_payments',)
+
+
+class ParticipantListView(ParticipantManagementView):
     """
     GET /api/toc/<slug>/participants/
     S2-B1: Paginated, filterable, searchable participant list.
@@ -69,7 +101,7 @@ class ParticipantListView(TOCBaseView):
         return Response(payload)
 
 
-class ParticipantDetailView(TOCBaseView):
+class ParticipantDetailView(ParticipantManagementView):
     """
     GET /api/toc/<slug>/participants/<id>/
     S2-B8: Full participant detail for drawer.
@@ -97,7 +129,7 @@ class ParticipantDetailView(TOCBaseView):
             )
 
 
-class ApproveView(TOCBaseView):
+class ApproveView(ParticipantManagementView):
     """
     POST /api/toc/<slug>/participants/<id>/approve/
     S2-B2: Approve a pending registration.
@@ -124,7 +156,7 @@ class ApproveView(TOCBaseView):
             )
 
 
-class RejectView(TOCBaseView):
+class RejectView(ParticipantManagementView):
     """
     POST /api/toc/<slug>/participants/<id>/reject/
     S2-B3: Reject a registration with optional reason.
@@ -154,7 +186,7 @@ class RejectView(TOCBaseView):
             )
 
 
-class DisqualifyView(TOCBaseView):
+class DisqualifyView(ParticipantManagementView):
     """
     POST /api/toc/<slug>/participants/<id>/disqualify/
     S2-B4: Disqualify with reason and evidence.
@@ -163,6 +195,8 @@ class DisqualifyView(TOCBaseView):
     def post(self, request, slug, pk):
         ser = RejectInputSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        if request.data.get('auto_refund') and not self._can_review_payment():
+            raise PermissionDenied('You do not have permission to refund payments.')
         try:
             row = TOCParticipantService.disqualify_registration(
                 tournament=self.tournament,
@@ -186,7 +220,7 @@ class DisqualifyView(TOCBaseView):
             )
 
 
-class HardBlockView(TOCBaseView):
+class HardBlockView(ParticipantManagementView):
     """
     POST /api/toc/<slug>/participants/<id>/hard-block/
     Permanently block participant/team from re-registration in this tournament.
@@ -195,6 +229,8 @@ class HardBlockView(TOCBaseView):
     def post(self, request, slug, pk):
         ser = RejectInputSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
+        if request.data.get('auto_refund') and not self._can_review_payment():
+            raise PermissionDenied('You do not have permission to refund payments.')
         reason = (ser.validated_data.get('reason') or '').strip()
         if not reason:
             return Response(
@@ -224,7 +260,7 @@ class HardBlockView(TOCBaseView):
             )
 
 
-class UnblockView(TOCBaseView):
+class UnblockView(ParticipantManagementView):
     """
     POST /api/toc/<slug>/participants/<id>/unblock/
     Lift tournament-specific hard block for this participant/team.
@@ -254,7 +290,7 @@ class UnblockView(TOCBaseView):
             )
 
 
-class NotifyParticipantView(TOCBaseView):
+class NotifyParticipantView(ParticipantManagementView):
     """
     POST /api/toc/<slug>/participants/<id>/notify/
     Send direct alert/message to participant roster.
@@ -286,7 +322,7 @@ class NotifyParticipantView(TOCBaseView):
             )
 
 
-class VerifyPaymentView(TOCBaseView):
+class VerifyPaymentView(ParticipantPaymentReviewView):
     """
     POST /api/toc/<slug>/participants/<id>/verify-payment/
     S2-B6: Manual payment verification.
@@ -313,7 +349,7 @@ class VerifyPaymentView(TOCBaseView):
             )
 
 
-class ToggleCheckinView(TOCBaseView):
+class ToggleCheckinView(ParticipantManagementView):
     """
     POST /api/toc/<slug>/participants/<id>/toggle-checkin/
     S2-B7: Toggle check-in status.
@@ -340,7 +376,7 @@ class ToggleCheckinView(TOCBaseView):
             )
 
 
-class BulkActionView(TOCBaseView):
+class BulkActionView(ParticipantManagementView):
     """
     POST /api/toc/<slug>/participants/bulk-action/
     S2-B5: Bulk approve/reject/DQ/check-in.
@@ -367,21 +403,21 @@ class BulkActionView(TOCBaseView):
             )
 
 
-class ExportCSVView(TOCBaseView):
+class ExportCSVView(ParticipantManagementView):
     """
     GET /api/toc/<slug>/participants/export/
     S2-B9: CSV export of all participants.
     """
 
     def get(self, request, slug):
-        csv_content = TOCParticipantService.export_csv(self.tournament)
+        csv_content = TOCParticipantService.export_csv(self.tournament, include_payment_details=self._can_review_payment())
         response = HttpResponse(csv_content, content_type='text/csv')
         filename = f"{self.tournament.slug}_participants.csv"
         response['Content-Disposition'] = f'attachment; filename="{filename}"'
         return response
 
 
-class ImportCSVView(TOCBaseView):
+class ImportCSVView(ParticipantManagementView):
     """
     POST /api/toc/<slug>/participants/import/
     S28: Bulk import participants from CSV.
@@ -462,7 +498,7 @@ class ImportCSVView(TOCBaseView):
         return Response(results)
 
 
-class SystemChecksView(TOCBaseView):
+class SystemChecksView(ParticipantManagementView):
     """
     GET /api/toc/<slug>/participants/system-checks/
     Run automated verification checks across all registrations.
@@ -481,7 +517,7 @@ class SystemChecksView(TOCBaseView):
         return Response(data)
 
 
-class VerificationPolicyView(TOCBaseView):
+class VerificationPolicyView(ParticipantManagementView):
     """
     GET/POST /api/toc/<slug>/participants/verification-policy/
     Controls strict verification for free-entry tournaments.

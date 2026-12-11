@@ -1,4 +1,5 @@
 {% extends "tournaments/base.html" %}
+{% load tournament_filters %}
 
 {% block title %}Complete Registration Payment | {{ tournament.name }}{% endblock %}
 
@@ -18,7 +19,7 @@
       </div>
       <div class="rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-4 py-3">
         <p class="text-[10px] uppercase tracking-[0.14em] text-cyan-300 font-black">Entry Fee</p>
-        <p class="text-xl font-black text-white mt-0.5">{{ entry_fee }}</p>
+        <p class="text-xl font-black text-white mt-0.5">{{ tournament|tournament_entry_fee }}</p>
       </div>
     </div>
 
@@ -60,6 +61,7 @@
     </div>
 
     <div class="mt-5 grid grid-cols-1 xl:grid-cols-[1.2fr_0.8fr] gap-4 items-start">
+      {% if manual_option_details %}
       <form id="manual-payment-form" method="post" enctype="multipart/form-data" class="rounded-2xl border border-amber-400/30 bg-[linear-gradient(160deg,rgba(54,35,9,.46),rgba(25,16,4,.64))] p-4 sm:p-5 space-y-4">
         {% csrf_token %}
         <input type="hidden" name="payment_method" value="manual" />
@@ -139,6 +141,8 @@
         </button>
       </form>
 
+      {% endif %}
+      {% if can_pay_with_coins %}
       <form method="post" class="rounded-2xl border border-cyan-400/25 bg-[linear-gradient(160deg,rgba(8,48,66,.45),rgba(3,22,34,.62))] p-4 sm:p-5 space-y-4">
         {% csrf_token %}
         <input type="hidden" name="payment_method" value="deltacoin" />
@@ -159,7 +163,7 @@
           </div>
           <div class="flex items-center justify-between text-sm mt-1">
             <span class="text-gray-300">Required</span>
-            <span class="font-black text-white">{{ entry_fee }}</span>
+            <span class="font-black text-white">{{ entry_fee }} {{ brand.features.coins }}</span>
           </div>
           {% if deltacoin_can_afford %}
           <p class="mt-2 text-xs text-emerald-300">Sufficient balance found. Instant confirmation available.</p>
@@ -173,7 +177,12 @@
           Confirm {{ brand.features.coins }} Payment
         </button>
       </form>
+      {% endif %}
     </div>
+
+    {% if not manual_option_details and not can_pay_with_coins %}
+    <p class="mt-4 text-sm text-gray-200">The organizer has not made a payment method available. Contact them before sending payment.</p>
+    {% endif %}
 
     <div class="mt-5 flex flex-wrap gap-x-4 gap-y-2 text-xs">
       <a href="{% url 'tournaments:tournament_hub' slug=tournament.slug %}" class="font-bold text-gray-200 hover:text-white">Back to Hub</a>

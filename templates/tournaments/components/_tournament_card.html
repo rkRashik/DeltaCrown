@@ -1,3 +1,4 @@
+{% load tournament_filters %}
 {% load media_derivatives %}
 {% comment %}
 ─── Tournament Card Partial ───
@@ -84,8 +85,8 @@ Context (from parent template):
         <div class="text-center">
           <div class="text-[10px] text-gray-500 uppercase font-bold">Prize</div>
           <div class="text-dc-gold font-bold font-display">
-            {% if tournament.prize_pool > 0 %}
-              {{ tournament.prize_currency }}{{ tournament.prize_pool|floatformat:0|intcomma }}
+            {% if tournament.prize_pool or tournament.prize_deltacoin %}
+              {{ tournament|tournament_rewards }}
             {% elif tournament.prize_deltacoin > 0 %}
               {{ tournament.prize_deltacoin|intcomma }} {{ brand.features.coins }}
             {% else %}

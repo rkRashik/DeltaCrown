@@ -15,6 +15,7 @@
 
   const $ = (s, c) => (c || document).querySelector(s);
   const $$ = (s, c) => [...(c || document).querySelectorAll(s)];
+  const canReviewPayments = () => (window.TOC_USER_CAPABILITIES || []).some(cap => cap === 'full_access' || cap === 'approve_payments');
 
   /* ── State ─────────────────────────────────────────────────────── */
   let currentPage = 1;
@@ -295,7 +296,7 @@
           <td class="px-3 py-2.5 text-right" data-click="event.stopPropagation">
             <div class="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
               <button data-click="TOC.participants.openDetail" data-click-args="[${row.id}]"
-                title="View" class="w-7 h-7 rounded-lg border border-dc-border/60 bg-dc-panel/60 hover:bg-dc-panel flex items-center justify-center transition-colors">
+                title="View participant" class="participant-view-button w-7 h-7 rounded-lg border flex items-center justify-center transition-colors">
                 <i data-lucide="eye" class="w-3 h-3 text-dc-text"></i>
               </button>
               ${isAwaitingVerification ? `
@@ -564,6 +565,7 @@
   /* ── Inline Row Actions — Optimistic UI ───────────────────────── */
 
   async function rowAction(action, id) {
+    const drawerRevision = TOC.drawer.el()?.contains(document.activeElement) ? TOC.drawer.revision : null;
     let endpoint = '';
     let body = {};
 
@@ -585,7 +587,7 @@
           TOC.toast('A reason is required for disqualification.', 'warning');
           return;
         }
-        const autoRefund = window.confirm('Refund this participant payment now?');
+        const autoRefund = canReviewPayments() && window.confirm('Refund this participant payment now?');
         endpoint = `${TOC.config.apiBase}/participants/${id}/disqualify/`;
         body = { reason, auto_refund: autoRefund };
         break;
@@ -614,7 +616,7 @@
           TOC.toast('A block reason is required.', 'warning');
           return;
         }
-        const autoRefund = window.confirm('Refund this participant payment now?');
+        const autoRefund = canReviewPayments() && window.confirm('Refund this participant payment now?');
         endpoint = `${TOC.config.apiBase}/participants/${id}/hard-block/`;
         body = { reason: reason.trim(), auto_refund: autoRefund };
         break;
@@ -641,6 +643,7 @@
       });
       const isSuccess = (typeof result.ok === 'boolean') ? result.ok : !result.error;
       if (isSuccess) {
+        if (drawerRevision !== null && TOC.drawer.revision === drawerRevision) TOC.drawer.close();
         TOC.toast(result.message || 'Done: action completed successfully.', 'success');
         // Optimistic DOM update — splice the new row data in
         if (result.participant && currentData) {
@@ -676,53 +679,33 @@
    * @param {boolean} optional - if true, empty reason is accepted
    */
   function promptReason(question, optional) {
-    return new Promise((resolve) => {
-      const overlay = document.createElement('div');
-      overlay.className = 'fixed inset-0 z-[9999] flex items-center justify-center bg-black/60 backdrop-blur-sm';
-      overlay.style.animation = 'fadeIn 0.15s ease-out';
-      overlay.innerHTML = `
-        <div class="bg-dc-bg border border-dc-border rounded-2xl shadow-2xl w-full max-w-md mx-4 overflow-hidden">
-          <div class="p-6 space-y-4">
-            <div class="flex items-center gap-3">
-              <div class="w-10 h-10 rounded-xl bg-red-500/10 border border-red-500/20 flex items-center justify-center">
-                <i data-lucide="alert-triangle" class="w-5 h-5 text-red-400"></i>
-              </div>
-              <div>
-                <h3 class="text-white font-bold text-sm">Confirm Action</h3>
-                <p class="text-zinc-400 text-xs">This action cannot be easily undone.</p>
-              </div>
-            </div>
-            <div>
-              <label class="text-[10px] font-bold text-zinc-400 uppercase tracking-widest block mb-1.5">${esc(question)}</label>
-              <textarea id="confirm-reason-input" rows="3"
-                        placeholder="${optional ? 'Optional reason...' : 'Enter reason (required)...'}"
-                        class="w-full bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none resize-none placeholder:text-zinc-600"></textarea>
-            </div>
+    return new Promise(resolve => {
+      const dialog = document.createElement('dialog');
+      const notification = question.startsWith('Participant alert');
+      const previous = document.activeElement;
+      dialog.className = 'toc-reason-dialog';
+      dialog.setAttribute('aria-labelledby', 'toc-reason-title');
+      dialog.innerHTML = `
+        <form method="dialog">
+          <h2 id="toc-reason-title">${notification ? 'Send a message' : 'Confirm participant action'}</h2>
+          <label for="confirm-reason-input">${esc(question)} ${optional ? '(optional)' : ''}</label>
+          <textarea id="confirm-reason-input" rows="3" ${optional ? '' : 'required'} autofocus></textarea>
+          <div class="toc-reason-actions">
+            <button type="button" class="toc-workspace-button" data-dismiss>Cancel</button>
+            <button value="confirm" class="toc-workspace-button ${notification ? 'toc-workspace-primary' : 'toc-reason-danger'}">${notification ? 'Send message' : 'Confirm'}</button>
           </div>
-          <div class="flex border-t border-dc-border">
-            <button id="confirm-cancel" class="flex-1 py-3 text-zinc-400 text-xs font-bold uppercase tracking-widest hover:bg-white/5 transition-colors">Cancel</button>
-            <button id="confirm-ok" class="flex-1 py-3 text-red-400 text-xs font-bold uppercase tracking-widest hover:bg-red-500/10 transition-colors border-l border-dc-border">Confirm</button>
-          </div>
-        </div>`;
-
-      document.body.appendChild(overlay);
-      if (typeof lucide !== 'undefined') lucide.createIcons();
-
-      const input = overlay.querySelector('#confirm-reason-input');
-      const cancel = overlay.querySelector('#confirm-cancel');
-      const ok = overlay.querySelector('#confirm-ok');
-
-      setTimeout(() => input?.focus(), 50);
-
-      const cleanup = (val) => { overlay.remove(); resolve(val); };
-
-      cancel.onclick = () => cleanup(null);
-      ok.onclick = () => cleanup(input.value || '');
-      overlay.addEventListener('click', (e) => { if (e.target === overlay) cleanup(null); });
-      input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); cleanup(input.value || ''); }
-        if (e.key === 'Escape') cleanup(null);
-      });
+        </form>`;
+      document.body.append(dialog);
+      const input = dialog.querySelector('textarea');
+      dialog.querySelector('[data-dismiss]').addEventListener('click', () => dialog.close());
+      dialog.addEventListener('close', () => {
+        const value = dialog.returnValue === 'confirm' ? input.value : null;
+        dialog.remove();
+        if (previous?.getClientRects().length) previous.focus();
+        else TOC.drawer.el()?.querySelector('[role="dialog"]')?.focus();
+        resolve(value);
+      }, { once: true });
+      dialog.showModal();
     });
   }
 
@@ -769,10 +752,11 @@
   /* ── Participant Detail Drawer — Card-based Layout ────────────── */
 
   async function openDetail(id) {
-    TOC.drawer.open('Loading...', '<div class="flex items-center justify-center h-40"><div class="w-5 h-5 border-2 border-theme border-t-transparent rounded-full animate-spin"></div></div>');
+    const revision = TOC.drawer.open('Loading participant...', '<div role="status" aria-label="Loading participant" class="flex items-center justify-center h-40"><div class="w-5 h-5 border-2 border-theme border-t-transparent rounded-full animate-spin"></div></div>');
 
     try {
       const d = await TOC.fetch(`${TOC.config.apiBase}/participants/${id}/`);
+      if (TOC.drawer.revision !== revision) return;
       const sc = STATUS_CONFIG[d.status] || STATUS_CONFIG.draft;
       const ti = d.team_info || {};
       const gm = d.game_meta || {};
@@ -794,35 +778,35 @@
 
       // ━━ Card 1: Identity ━━
       const identityCard = `
-        <div class="bg-dc-panel border border-dc-border rounded-xl overflow-hidden">
-          <div class="px-4 py-2.5 border-b border-dc-border/50 bg-dc-bg/50">
-            <span class="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">${d.team_id ? 'Team' : 'Player'} Identity</span>
+        <div class="toc-participant-details-section">
+          <div class="toc-participant-details-heading">
+            <h3>${d.team_id ? 'Team' : 'Player'} Identity</h3>
           </div>
-          <div class="p-4 space-y-2.5 text-xs">
+          <div class="toc-participant-details-body space-y-2.5 ">
             <div class="flex items-center gap-3 mb-3">
               ${avatarHtml}
               <div class="min-w-0">
                 <div class="flex items-center gap-2">
-                  ${d.team_slug ? `<a href="/teams/${esc(d.team_slug)}/" target="_blank" class="text-white font-bold text-sm hover:text-theme transition-colors">${esc(d.participant_name)}</a>` : `<h3 class="text-white font-bold text-sm">${esc(d.participant_name)}</h3>`}
+                  ${d.team_slug ? `<a href="/teams/${esc(d.team_slug)}/" target="_blank" class="text-white font-bold text-sm hover:text-theme transition-colors">${esc(d.participant_name)}</a>` : `<strong class="text-sm">${esc(d.participant_name)}</strong>`}
                   ${ti.tag ? `<span class="text-[10px] px-1.5 py-0.5 rounded bg-dc-surface border border-dc-border/50 text-dc-text font-mono">[${esc(ti.tag)}]</span>` : ''}
                 </div>
-                <p class="text-zinc-500 text-[10px] font-mono">${esc(d.registration_number || '')}</p>
+                <p class="toc-participant-muted text-[10px] font-mono">${esc(d.registration_number || '')}</p>
               </div>
             </div>
-            ${d.username ? `<div class="flex justify-between"><span class="text-zinc-500">Username</span><span class="text-white">@${esc(d.username)}</span></div>` : ''}
-            <div class="flex justify-between"><span class="text-zinc-500">Status</span>
-              <span class="inline-flex items-center gap-1 px-2 py-0.5 ${sc.bg} border ${sc.border} ${sc.text} text-[9px] font-bold uppercase tracking-widest rounded-md">
+            ${d.username ? `<div class="flex justify-between"><span class="toc-participant-muted">Username</span><span class="text-white">@${esc(d.username)}</span></div>` : ''}
+            <div class="flex justify-between"><span class="toc-participant-muted">Status</span>
+              <span class="inline-flex items-center gap-1 px-2 py-0.5 toc-participant-status" data-tone="${sc.icon === 'check-circle' ? 'success' : sc.icon === 'x-circle' ? 'danger' : 'neutral'}">
                 <i data-lucide="${sc.icon}" class="w-2.5 h-2.5"></i> ${esc(sc.label)}
               </span>
             </div>
-            <div class="flex justify-between"><span class="text-zinc-500">Check-In</span>
-              <span class="${d.checked_in ? 'text-emerald-400 font-bold' : 'text-zinc-600'}">${d.checked_in ? '✓ Checked In' : 'Not checked in'}</span>
+            <div class="flex justify-between"><span class="toc-participant-muted">Check-In</span>
+              <span class="${d.checked_in ? 'toc-participant-success font-bold' : 'toc-participant-muted'}">${d.checked_in ? '✓ Checked In' : 'Not checked in'}</span>
             </div>
-            ${d.seed != null ? `<div class="flex justify-between"><span class="text-zinc-500">Seed</span><span class="text-white font-mono font-bold">#${d.seed}</span></div>` : ''}
-            ${d.slot_number != null ? `<div class="flex justify-between"><span class="text-zinc-500">Slot</span><span class="text-white font-mono">${d.slot_number}</span></div>` : ''}
-            ${d.waitlist_position != null ? `<div class="flex justify-between"><span class="text-zinc-500">Waitlist</span><span class="text-white font-mono">#${d.waitlist_position}</span></div>` : ''}
-            ${d.is_guest_team ? '<div class="flex justify-between"><span class="text-zinc-500">Guest Team</span><span class="text-purple-400 font-bold">Yes</span></div>' : ''}
-            <div class="flex justify-between"><span class="text-zinc-500">Registered</span><span class="text-white font-mono text-[10px]">${formatDate(d.registered_at)}</span></div>
+            ${d.seed != null ? `<div class="flex justify-between"><span class="toc-participant-muted">Seed</span><span class="text-white font-mono font-bold">#${d.seed}</span></div>` : ''}
+            ${d.slot_number != null ? `<div class="flex justify-between"><span class="toc-participant-muted">Slot</span><span class="text-white font-mono">${d.slot_number}</span></div>` : ''}
+            ${d.waitlist_position != null ? `<div class="flex justify-between"><span class="toc-participant-muted">Waitlist</span><span class="text-white font-mono">#${d.waitlist_position}</span></div>` : ''}
+            ${d.is_guest_team ? '<div class="flex justify-between"><span class="toc-participant-muted">Guest Team</span><span class="text-purple-400 font-bold">Yes</span></div>' : ''}
+            <div class="flex justify-between"><span class="toc-participant-muted">Registered</span><span class="text-white font-mono text-[10px]">${formatDate(d.registered_at)}</span></div>
           </div>
         </div>`;
 
@@ -831,20 +815,20 @@
       const coord = d.coordinator;
       if (coord && coord.display_name) {
         coordinatorCard = `
-          <div class="bg-dc-panel border border-dc-border rounded-xl overflow-hidden">
-            <div class="px-4 py-2.5 border-b border-dc-border/50 bg-dc-bg/50 flex items-center gap-2">
+          <div class="toc-participant-details-section">
+            <div class="toc-participant-details-heading flex items-center gap-2">
               <i data-lucide="crown" class="w-3 h-3 text-amber-400"></i>
-              <span class="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">IGL / Coordinator</span>
+              <h3>IGL / Coordinator</h3>
             </div>
-            <div class="p-4 space-y-2 text-xs">
+            <div class="toc-participant-details-body space-y-2 ">
               <div class="flex justify-between">
-                <span class="text-zinc-500">Name</span>
+                <span class="toc-participant-muted">Name</span>
                 ${coord.profile_slug
                   ? `<a href="/u/${esc(coord.profile_slug)}/" target="_blank" class="text-theme hover:underline font-medium">${esc(coord.display_name)}</a>`
                   : `<span class="text-white font-medium">${esc(coord.display_name)}</span>`}
               </div>
-              <div class="flex justify-between"><span class="text-zinc-500">Role</span><span class="text-amber-400 text-[10px] font-bold">${esc(coord.role || 'IGL')}</span></div>
-              ${coord.game_id ? `<div class="flex justify-between"><span class="text-zinc-500">${esc(gameIdLabel)}</span><span class="text-emerald-300 font-mono text-[10px]">${esc(coord.game_id)}</span></div>` : ''}
+              <div class="flex justify-between"><span class="toc-participant-muted">Role</span><span class="text-amber-400 text-[10px] font-bold">${esc(coord.role || 'IGL')}</span></div>
+              ${coord.game_id ? `<div class="flex justify-between"><span class="toc-participant-muted">${esc(gameIdLabel)}</span><span class="toc-participant-success font-mono text-[10px]">${esc(coord.game_id)}</span></div>` : ''}
             </div>
           </div>`;
       }
@@ -855,16 +839,16 @@
       if (channels.length > 0) {
         const iconMap = { discord: 'message-circle', whatsapp: 'phone', phone: 'phone', messenger: 'message-square', email: 'mail', telegram: 'send' };
         commCard = `
-          <div class="bg-dc-panel border border-dc-border rounded-xl overflow-hidden">
-            <div class="px-4 py-2.5 border-b border-dc-border/50 bg-dc-bg/50">
-              <span class="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Communication</span>
+          <div class="toc-participant-details-section">
+            <div class="toc-participant-details-heading">
+              <h3>Communication</h3>
             </div>
-            <div class="p-4 space-y-2 text-xs">
+            <div class="toc-participant-details-body space-y-2 ">
               ${channels.map(ch => {
                 const icon = iconMap[(ch.key || '').toLowerCase()] || 'globe';
                 const val = ch.value || '—';
                 return `<div class="flex items-center justify-between">
-                  <span class="flex items-center gap-1.5 text-zinc-500"><i data-lucide="${icon}" class="w-3 h-3"></i>${esc(ch.label)}</span>
+                  <span class="flex items-center gap-1.5 toc-participant-muted"><i data-lucide="${icon}" class="w-3 h-3"></i>${esc(ch.label)}</span>
                   <span class="text-white font-mono text-[10px]">${esc(val)}</span>
                 </div>`;
               }).join('')}
@@ -875,13 +859,13 @@
       // ━━ Card 2: Automated Checks ━━
       const regFlags = systemChecks[String(d.id)] || systemChecks[d.id] || [];
       const checksCard = `
-        <div class="bg-dc-panel border border-dc-border rounded-xl overflow-hidden">
-          <div class="px-4 py-2.5 border-b border-dc-border/50 bg-dc-bg/50">
-            <span class="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Automated Checks</span>
+        <div class="toc-participant-details-section">
+          <div class="toc-participant-details-heading">
+            <h3>Automated Checks</h3>
           </div>
-          <div class="p-4 text-xs">
+          <div class="toc-participant-details-body ">
             ${regFlags.length === 0
-              ? `<div class="flex items-center gap-2 text-emerald-400">
+              ? `<div class="flex items-center gap-2 toc-participant-success">
                    <i data-lucide="check-circle" class="w-4 h-4"></i>
                    <span class="font-bold">All system checks passed</span>
                  </div>`
@@ -892,7 +876,7 @@
                     <div>
                       <span class="text-[9px] font-bold text-${c}-400 uppercase tracking-widest">${esc(f.severity)}</span>
                       <p class="text-zinc-300 text-xs mt-0.5">${esc(f.message)}</p>
-                      ${f.details ? `<p class="text-zinc-500 text-[10px] mt-0.5">${esc(f.details)}</p>` : ''}
+                      ${f.details ? `<p class="toc-participant-muted text-[10px] mt-0.5">${esc(f.details)}</p>` : ''}
                     </div>
                   </div>`;
                 }).join('')}</div>`
@@ -905,22 +889,22 @@
       if (d.payment) {
         const ppc = PAYMENT_CONFIG[d.payment.status_display] || PAYMENT_CONFIG.None;
         paymentCard = `
-          <div class="bg-dc-panel border border-dc-border rounded-xl overflow-hidden">
-            <div class="px-4 py-2.5 border-b border-dc-border/50 bg-dc-bg/50">
-              <span class="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Payment Details</span>
+          <div class="toc-participant-details-section">
+            <div class="toc-participant-details-heading">
+              <h3>Payment Details</h3>
             </div>
-            <div class="p-4 space-y-2 text-xs">
-              <div class="flex justify-between"><span class="text-zinc-500">Status</span><span class="${ppc.text} font-bold">${esc(d.payment.status_display)}</span></div>
-              ${d.payment.method ? `<div class="flex justify-between"><span class="text-zinc-500">Method</span><span class="text-white">${esc(d.payment.method)}</span></div>` : ''}
-              ${d.payment.amount_bdt ? `<div class="flex justify-between"><span class="text-zinc-500">Amount</span><span class="text-white font-mono font-bold">৳${esc(d.payment.amount_bdt)}</span></div>` : ''}
-              ${d.payment.transaction_id ? `<div class="flex justify-between"><span class="text-zinc-500">Transaction ID</span><span class="text-white font-mono text-[10px]">${esc(d.payment.transaction_id)}</span></div>` : ''}
-              ${d.payment.payer_account_number ? `<div class="flex justify-between"><span class="text-zinc-500">Sender Phone</span><span class="text-white font-mono text-[10px]">${esc(d.payment.payer_account_number)}</span></div>` : ''}
-              ${d.payment.reference_number ? `<div class="flex justify-between"><span class="text-zinc-500">Reference</span><span class="text-white font-mono text-[10px]">${esc(d.payment.reference_number)}</span></div>` : ''}
-              ${d.payment.verified_by ? `<div class="flex justify-between"><span class="text-zinc-500">Verified By</span><span class="text-white">${esc(d.payment.verified_by)}</span></div>` : ''}
-              ${d.payment.reject_reason ? `<div class="flex justify-between"><span class="text-zinc-500">Reject Reason</span><span class="text-red-400">${esc(d.payment.reject_reason)}</span></div>` : ''}
+            <div class="toc-participant-details-body space-y-2 ">
+              <div class="flex justify-between"><span class="toc-participant-muted">Status</span><span class="${ppc.text} font-bold">${esc(d.payment.status_display)}</span></div>
+              ${d.payment.method ? `<div class="flex justify-between"><span class="toc-participant-muted">Method</span><span class="text-white">${esc(d.payment.method)}</span></div>` : ''}
+              ${d.payment.amount_bdt ? `<div class="flex justify-between"><span class="toc-participant-muted">Amount</span><span class="text-white font-mono font-bold">৳${esc(d.payment.amount_bdt)}</span></div>` : ''}
+              ${d.payment.transaction_id ? `<div class="flex justify-between"><span class="toc-participant-muted">Transaction ID</span><span class="text-white font-mono text-[10px]">${esc(d.payment.transaction_id)}</span></div>` : ''}
+              ${d.payment.payer_account_number ? `<div class="flex justify-between"><span class="toc-participant-muted">Sender Phone</span><span class="text-white font-mono text-[10px]">${esc(d.payment.payer_account_number)}</span></div>` : ''}
+              ${d.payment.reference_number ? `<div class="flex justify-between"><span class="toc-participant-muted">Reference</span><span class="text-white font-mono text-[10px]">${esc(d.payment.reference_number)}</span></div>` : ''}
+              ${d.payment.verified_by ? `<div class="flex justify-between"><span class="toc-participant-muted">Verified By</span><span class="text-white">${esc(d.payment.verified_by)}</span></div>` : ''}
+              ${d.payment.reject_reason ? `<div class="flex justify-between"><span class="toc-participant-muted">Reject Reason</span><span class="toc-participant-danger">${esc(d.payment.reject_reason)}</span></div>` : ''}
               ${d.payment.proof_image ? `
                 <div class="mt-2 pt-2 border-t border-dc-border/30">
-                  <p class="text-[9px] text-zinc-500 uppercase tracking-widest mb-2">Payment Proof</p>
+                  <p class="text-[9px] toc-participant-muted uppercase tracking-widest mb-2">Payment Proof</p>
                   <img src="${d.payment.proof_image}" alt="Payment proof"
                        data-click="window.open" data-click-args="['${d.payment.proof_image}', &quot;_blank&quot;]"
                        class="w-full max-h-48 object-contain rounded-lg border border-dc-border cursor-zoom-in hover:opacity-80 transition-opacity" />
@@ -934,14 +918,14 @@
       const regDataFiltered = Object.entries(d.registration_data || {}).filter(([k]) => k !== 'communication_channels');
       if (regDataFiltered.length > 0) {
         regAnswersCard = `
-          <div class="bg-dc-panel border border-dc-border rounded-xl overflow-hidden">
-            <div class="px-4 py-2.5 border-b border-dc-border/50 bg-dc-bg/50">
-              <span class="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Registration Answers</span>
+          <div class="toc-participant-details-section">
+            <div class="toc-participant-details-heading">
+              <h3>Registration Answers</h3>
             </div>
-            <div class="p-4 space-y-2 text-xs">
+            <div class="toc-participant-details-body space-y-2 ">
               ${regDataFiltered.map(([k, v]) => `
                 <div class="flex justify-between gap-3">
-                  <span class="text-zinc-500 shrink-0">${esc(k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()))}</span>
+                  <span class="toc-participant-muted shrink-0">${esc(k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()))}</span>
                   <span class="text-white text-right font-mono text-[10px] break-all">${esc(typeof v === 'object' ? JSON.stringify(v) : String(v))}</span>
                 </div>
               `).join('')}
@@ -958,12 +942,12 @@
           return `<span class="text-[9px] px-1.5 py-0.5 rounded bg-dc-surface/60 text-dc-text border border-dc-border/30">START</span>`;
         };
         lineupCard = `
-          <div class="bg-dc-panel border border-dc-border rounded-xl overflow-hidden">
-            <div class="px-4 py-2.5 border-b border-dc-border/50 bg-dc-bg/50">
-              <span class="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Roster (${d.lineup_snapshot.length})</span>
+          <div class="toc-participant-details-section">
+            <div class="toc-participant-details-heading">
+              <h3>Roster (${d.lineup_snapshot.length})</h3>
             </div>
             <table class="w-full text-[10px]">
-              <thead><tr class="border-b border-dc-border/30 text-zinc-500">
+              <thead><tr class="border-b border-dc-border/30 toc-participant-muted">
                 <th class="text-left px-4 py-1.5">Player</th>
                 <th class="text-left px-2 py-1.5">Role</th>
                 <th class="text-left px-2 py-1.5">${esc(gameIdLabel)}</th>
@@ -972,7 +956,7 @@
                 ${d.lineup_snapshot.map(p => {
                   const name = p.display_name || p.username || 'Unknown';
                   const profileLink = p.profile_slug ? `<a href="/u/${esc(p.profile_slug)}/" target="_blank" class="text-white hover:text-theme transition-colors">${esc(name)}</a>` : `<span class="text-white">${esc(name)}</span>`;
-                  const gid = p.game_id ? `<span class="font-mono text-emerald-300">${esc(p.game_id)}</span>` : `<span class="text-zinc-600 italic">—</span>`;
+                  const gid = p.game_id ? `<span class="font-mono toc-participant-success">${esc(p.game_id)}</span>` : `<span class="toc-participant-muted italic">—</span>`;
                   return `<tr class="hover:bg-white/[.02]">
                     <td class="px-4 py-1.5">${profileLink}</td>
                     <td class="px-2 py-1.5">${roleIcon(p)}</td>
@@ -988,9 +972,9 @@
       let teamLinksCard = '';
       if (ti.discord_invite_url || ti.twitter_url || ti.website_url) {
         teamLinksCard = `
-          <div class="bg-dc-panel border border-dc-border rounded-xl overflow-hidden">
-            <div class="px-4 py-2.5 border-b border-dc-border/50 bg-dc-bg/50">
-              <span class="text-[9px] font-bold text-zinc-400 uppercase tracking-widest">Team Links</span>
+          <div class="toc-participant-details-section">
+            <div class="toc-participant-details-heading">
+              <h3>Team Links</h3>
             </div>
             <div class="p-4 flex flex-wrap gap-2">
               ${ti.discord_invite_url ? `<a href="${esc(ti.discord_invite_url)}" target="_blank" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-[#5865F2]/10 border border-[#5865F2]/20 text-[#7289DA] text-[10px] font-medium hover:bg-[#5865F2]/20"><i data-lucide="message-circle" class="w-3 h-3"></i>Discord</a>` : ''}
@@ -1002,7 +986,7 @@
 
       // ━━ Timestamps ━━
       const timestampsHtml = `
-        <div class="pt-3 border-t border-dc-border/30 text-[10px] text-zinc-600 space-y-1">
+        <div class="pt-3 border-t border-dc-border/30 text-[10px] toc-participant-muted space-y-1">
           <p>Created: ${formatDate(d.created_at)}</p>
           <p>Updated: ${formatDate(d.updated_at)}</p>
         </div>`;
@@ -1013,52 +997,52 @@
       let footerActions = [];
       if (['pending', 'needs_review', 'submitted', 'payment_submitted'].includes(d.status)) {
         footerActions.push(`
-          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;approve&quot;, ${d.id}]" data-click-also="TOC.drawer.close"
-                  class="flex-1 py-2.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-400 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-emerald-500/20 transition-colors flex items-center justify-center gap-1.5">
+          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;approve&quot;, ${d.id}]"
+                  class="toc-workspace-button toc-participant-action toc-participant-action--primary">
             <i data-lucide="check-circle" class="w-3.5 h-3.5"></i> Approve
           </button>`);
         footerActions.push(`
-          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;reject&quot;, ${d.id}]" data-click-also="TOC.drawer.close"
-                  class="flex-1 py-2.5 bg-red-500/10 border border-red-500/20 text-red-400 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-red-500/20 transition-colors flex items-center justify-center gap-1.5">
+          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;reject&quot;, ${d.id}]"
+                  class="toc-workspace-button toc-participant-action toc-participant-action--destructive">
             <i data-lucide="x-circle" class="w-3.5 h-3.5"></i> Reject
           </button>`);
       }
       if (d.status === 'confirmed' || d.status === 'auto_approved') {
         footerActions.push(`
-          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;dq&quot;, ${d.id}]" data-click-also="TOC.drawer.close"
-                  class="flex-1 py-2.5 bg-red-500/10 border border-red-500/20 text-red-400 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-red-500/20 transition-colors flex items-center justify-center gap-1.5">
+          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;dq&quot;, ${d.id}]"
+                  class="toc-workspace-button toc-participant-action toc-participant-action--destructive">
             <i data-lucide="shield-off" class="w-3.5 h-3.5"></i> Disqualify
           </button>`);
       }
       if (d.status === 'waitlisted') {
         footerActions.push(`
-          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;promote_waitlist&quot;, ${d.id}]" data-click-also="TOC.drawer.close"
-                  class="flex-1 py-2.5 bg-violet-500/10 border border-violet-500/20 text-violet-300 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-violet-500/20 transition-colors flex items-center justify-center gap-1.5">
+          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;promote_waitlist&quot;, ${d.id}]"
+                  class="toc-workspace-button toc-participant-action toc-participant-action--secondary">
             <i data-lucide="arrow-up-circle" class="w-3.5 h-3.5"></i> Promote Waitlist
           </button>`);
       }
       footerActions.push(`
-        <button data-click="TOC.participants.rowAction" data-click-args="[&quot;notify&quot;, ${d.id}]" data-click-also="TOC.drawer.close"
-                class="flex-1 py-2.5 bg-sky-500/10 border border-sky-500/20 text-sky-400 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-sky-500/20 transition-colors flex items-center justify-center gap-1.5">
-          <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Send Alert
+        <button data-click="TOC.participants.rowAction" data-click-args="[&quot;notify&quot;, ${d.id}]"
+                class="toc-workspace-button toc-participant-action toc-participant-action--secondary">
+          <i data-lucide="megaphone" class="w-3.5 h-3.5"></i> Send message
         </button>`);
       if (d.is_hard_blocked) {
         footerActions.push(`
-          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;unblock&quot;, ${d.id}]" data-click-also="TOC.drawer.close"
-                  class="flex-1 py-2.5 bg-emerald-500/10 border border-emerald-500/20 text-emerald-300 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-emerald-500/20 transition-colors flex items-center justify-center gap-1.5">
+          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;unblock&quot;, ${d.id}]"
+                  class="toc-workspace-button toc-participant-action toc-participant-action--primary">
             <i data-lucide="shield-check" class="w-3.5 h-3.5"></i> Remove Block
           </button>`);
       } else {
         footerActions.push(`
-          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;hard_block&quot;, ${d.id}]" data-click-also="TOC.drawer.close"
-                  class="flex-1 py-2.5 bg-rose-500/10 border border-rose-500/20 text-rose-300 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-rose-500/20 transition-colors flex items-center justify-center gap-1.5">
-            <i data-lucide="ban" class="w-3.5 h-3.5"></i> Hard Block
+          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;hard_block&quot;, ${d.id}]"
+                  class="toc-workspace-button toc-participant-action toc-participant-action--destructive">
+            <i data-lucide="ban" class="w-3.5 h-3.5"></i> Block participant
           </button>`);
       }
-      if (d.payment && d.payment.status_display === 'Pending') {
+      if (canReviewPayments() && d.payment && d.payment.status_display === 'Pending') {
         footerActions.push(`
-          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;verify&quot;, ${d.id}]" data-click-also="TOC.drawer.close"
-                  class="flex-1 py-2.5 bg-sky-500/10 border border-sky-500/20 text-sky-400 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-sky-500/20 transition-colors flex items-center justify-center gap-1.5">
+          <button data-click="TOC.participants.rowAction" data-click-args="[&quot;verify&quot;, ${d.id}]"
+                  class="toc-workspace-button toc-participant-action toc-participant-action--secondary">
             <i data-lucide="badge-check" class="w-3.5 h-3.5"></i> Verify Payment
           </button>`);
       }
@@ -1067,7 +1051,7 @@
       if (d.team_id && coord && coord.display_name) {
         footerActions.push(`
           <button data-click="TOC.notifications.teamMessage" data-click-args="[${d.team_id}]"
-                  class="flex-1 py-2.5 bg-theme/10 border border-theme/20 text-theme text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-theme/20 transition-colors flex items-center justify-center gap-1.5">
+                  class="toc-workspace-button toc-participant-action toc-participant-action--secondary">
             <i data-lucide="send" class="w-3.5 h-3.5"></i> Message Team
           </button>`);
       }
@@ -1079,7 +1063,8 @@
       TOC.drawer.open(d.participant_name, html, footerHtml);
       if (typeof lucide !== 'undefined') lucide.createIcons();
     } catch (err) {
-      TOC.drawer.open('Error', `<p class="text-red-400 text-sm p-4">Failed to load participant details.</p>`);
+      if (TOC.drawer.revision !== revision) return;
+      TOC.drawer.open('Participant details', `<p class="toc-participant-danger text-sm p-4">Failed to load participant details.</p>`);
     }
   }
 

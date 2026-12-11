@@ -11,7 +11,11 @@
 
   const $ = (sel) => document.querySelector(sel);
   function toast(msg, type) { if (window.TOC?.toast) window.TOC.toast(msg, type); }
-  function esc(s) { const d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; }
+  function esc(s) {
+    const d = document.createElement('div');
+    d.textContent = s ?? '';
+    return d.innerHTML.replaceAll('"', '&quot;').replaceAll("'", '&#39;');
+  }
   function refreshIcons() { if (typeof lucide !== 'undefined') lucide.createIcons(); }
 
   const CACHE_TTL_MS = 25000;
@@ -482,14 +486,14 @@
               <i data-lucide="file-text" class="w-4 h-4 text-theme"></i> ${esc(s.title)}
             </span>
             <div class="flex items-center gap-2">
-              <button data-click="event.stopPropagation" class="text-[10px] text-theme hover:underline">Edit</button>
-              <button data-click="event.stopPropagation" class="text-[10px] text-dc-danger hover:underline">Delete</button>
+              <button type="button" data-click="TOC.rules.editSection" data-click-args="${esc(JSON.stringify([s.id]))}" class="toc-workspace-button">Edit</button>
+              <button type="button" data-click="TOC.rules.deleteSection" data-click-args="${esc(JSON.stringify([s.id]))}" class="toc-workspace-button text-dc-danger">Delete</button>
               <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
             </div>
           </summary>
           <div class="px-5 pb-5">
-            <div class="prose prose-invert prose-sm max-w-none text-dc-text">
-              ${s.content ? s.content.replace(/\n/g, '<br>') : '<p class="text-dc-text opacity-50">No content yet</p>'}
+            <div class="tournament-prose text-dc-textBright">
+              ${s.content_html || '<p class="text-dc-text">No content yet</p>'}
             </div>
             ${s.updated_at ? `<p class="text-[10px] text-dc-text mt-3 opacity-50">Last updated: ${new Date(s.updated_at).toLocaleString()}</p>` : ''}
           </div>
@@ -515,8 +519,8 @@
           <summary class="p-3 cursor-pointer flex items-center justify-between select-none text-sm">
             <span class="text-white font-medium">${esc(f.question)}</span>
             <div class="flex items-center gap-2">
-              <button data-click="event.stopPropagation" class="text-[10px] text-theme hover:underline">Edit</button>
-              <button data-click="event.stopPropagation" class="text-[10px] text-dc-danger hover:underline">Delete</button>
+              <button type="button" data-click="TOC.rules.editFaq" data-click-args="${esc(JSON.stringify([f.id]))}" class="toc-workspace-button">Edit</button>
+              <button type="button" data-click="TOC.rules.deleteFaq" data-click-args="${esc(JSON.stringify([f.id]))}" class="toc-workspace-button text-dc-danger">Delete</button>
               <i data-lucide="chevron-down" class="w-3 h-3 text-dc-text group-open:rotate-180 transition-transform"></i>
             </div>
           </summary>
@@ -589,29 +593,42 @@
   /* ─── Drawer helpers ─────────────────────── */
   const FIELD = 'w-full bg-dc-surface/50 border border-dc-border/50 rounded-lg px-3 py-2 text-sm text-white placeholder-dc-text/40 focus:outline-none focus:border-theme';
   const LABEL = 'block text-[10px] text-dc-text uppercase tracking-widest mb-1';
-  function drawerFooter(submitCall, submitLabel, danger = false) {
-    const btnCls = danger ? 'bg-dc-danger hover:opacity-90' : 'bg-theme hover:opacity-90';
-    const scMatch = submitCall.match(/^([\w.]+)\((.*)\)$/s);
-    const scAttrs = scMatch
-      ? `data-click="${scMatch[1]}"` + (scMatch[2].trim() ? ` data-click-args="[${scMatch[2].trim()}]"` : '')
-      : '';
+  function drawerFooter(handler, submitLabel, args = []) {
     return `<div class="flex gap-3 p-4 pt-0">
-      <button ${scAttrs} class="flex-1 ${btnCls} text-white text-sm font-bold py-2 rounded-lg transition">${submitLabel}</button>
+      <button data-click="${handler}" data-click-args="${esc(JSON.stringify(args))}" class="flex-1 toc-workspace-button toc-workspace-primary">${submitLabel}</button>
       <button data-click="TOC.drawer.close" class="text-dc-text text-sm py-2 px-4 hover:text-white transition">Cancel</button>
     </div>`;
   }
 
   /* ─── Actions ─────────────────────────────── */
+  function mountSectionEditor(inputId, section = {}) {
+    const input = document.getElementById(inputId);
+    if (!input || !window.TournamentRichText) return;
+    const shell = document.createElement('div');
+    shell.className = 'tournament-editor';
+    const toolbar = document.createElement('div');
+    const editor = document.createElement('div');
+    editor.className = 'tournament-editor-body';
+    editor.contentEditable = 'true';
+    editor.dataset.placeholder = 'Write this section of the rulebook.';
+    shell.append(toolbar, editor);
+    const control = window.TournamentRichText.mount(input, editor, toolbar, 'Rule section content');
+    control.setData(section.content, section.content_html);
+    input.hidden = true;
+    input.after(shell);
+  }
+
   function addSection() {
     const body = `<div class="space-y-4 p-5">
-      <div><label class="${LABEL}">Section ID *</label>
+      <div><label for="rules-sec-id" class="${LABEL}">Section ID</label>
         <input id="rules-sec-id" type="text" class="${FIELD}" placeholder="e.g. custom_rules"></div>
-      <div><label class="${LABEL}">Title *</label>
+      <div><label for="rules-sec-title" class="${LABEL}">Title</label>
         <input id="rules-sec-title" type="text" class="${FIELD}" placeholder="Section title"></div>
-      <div><label class="${LABEL}">Content</label>
+      <div><label for="rules-sec-content" class="${LABEL}">Content</label>
         <textarea id="rules-sec-content" rows="5" class="${FIELD} resize-none" placeholder="Section content (Markdown supported)"></textarea></div>
     </div>`;
-    TOC.drawer.open('Add Rule Section', body, drawerFooter("TOC.rules._submitAddSection()", 'Add Section'));
+    TOC.drawer.open('Add Rule Section', body, drawerFooter('TOC.rules._submitAddSection', 'Add section'));
+    mountSectionEditor('rules-sec-content');
     setTimeout(() => document.getElementById('rules-sec-id')?.focus(), 50);
   }
 
@@ -620,7 +637,7 @@
     const title = document.getElementById('rules-sec-title')?.value.trim();
     const content = document.getElementById('rules-sec-content')?.value.trim() || '';
     if (!id) { toast('Section ID is required', 'error'); return; }
-    API.post(`rules/sections/${id}/`, { title: title || id, content })
+    API.post(`rules/sections/${encodeURIComponent(id)}/`, { title: title || id, content })
       .then(() => { toast('Section added', 'success'); TOC.drawer.close(); invalidate(); refresh({ force: true }); })
       .catch(() => toast('Failed', 'error'));
   }
@@ -628,26 +645,27 @@
   function editSection(sectionId) {
     const s = (dashData?.sections || []).find(x => x.id === sectionId);
     const body = `<div class="space-y-4 p-5">
-      <div><label class="${LABEL}">Title *</label>
+      <div><label for="rules-esec-title" class="${LABEL}">Title</label>
         <input id="rules-esec-title" type="text" value="${esc(s?.title || '')}" class="${FIELD}"></div>
-      <div><label class="${LABEL}">Content</label>
+      <div><label for="rules-esec-content" class="${LABEL}">Content</label>
         <textarea id="rules-esec-content" rows="6" class="${FIELD} resize-none">${esc(s?.content || '')}</textarea></div>
     </div>`;
-    TOC.drawer.open('Edit Section', body, drawerFooter(`TOC.rules._submitEditSection('${sectionId}')`, 'Save Changes'));
+    TOC.drawer.open('Edit Section', body, drawerFooter('TOC.rules._submitEditSection', 'Save changes', [sectionId]));
+    mountSectionEditor('rules-esec-content', s);
   }
 
   function _submitEditSection(sectionId) {
     const title = document.getElementById('rules-esec-title')?.value.trim();
     const content = document.getElementById('rules-esec-content')?.value.trim() || '';
     if (!title) { toast('Title is required', 'error'); return; }
-    API.post(`rules/sections/${sectionId}/`, { title, content })
+    API.post(`rules/sections/${encodeURIComponent(sectionId)}/`, { title, content })
       .then(() => { toast('Updated', 'success'); TOC.drawer.close(); invalidate(); refresh({ force: true }); })
       .catch(() => toast('Failed', 'error'));
   }
 
   function deleteSection(sectionId) {
     if (!confirm('Delete this section?')) return;
-    API.delete(`rules/sections/${sectionId}/`)
+    API.delete(`rules/sections/${encodeURIComponent(sectionId)}/`)
       .then(() => { toast('Deleted', 'success'); invalidate(); refresh({ force: true }); })
       .catch(() => toast('Failed', 'error'));
   }
@@ -659,7 +677,7 @@
       <div><label class="${LABEL}">Answer *</label>
         <textarea id="rules-faq-a" rows="4" class="${FIELD} resize-none" placeholder="Detailed answer..."></textarea></div>
     </div>`;
-    TOC.drawer.open('Add FAQ', body, drawerFooter("TOC.rules._submitAddFaq()", 'Add FAQ'));
+    TOC.drawer.open('Add FAQ', body, drawerFooter('TOC.rules._submitAddFaq', 'Add FAQ'));
     setTimeout(() => document.getElementById('rules-faq-q')?.focus(), 50);
   }
 
@@ -680,7 +698,7 @@
       <div><label class="${LABEL}">Answer</label>
         <textarea id="rules-efaq-a" rows="4" class="${FIELD} resize-none">${esc(f?.answer || '')}</textarea></div>
     </div>`;
-    TOC.drawer.open('Edit FAQ', body, drawerFooter(`TOC.rules._submitEditFaq('${faqId}')`, 'Save Changes'));
+    TOC.drawer.open('Edit FAQ', body, drawerFooter('TOC.rules._submitEditFaq', 'Save changes', [faqId]));
   }
 
   function _submitEditFaq(faqId) {
@@ -701,7 +719,7 @@
 
   function publishVersion() {
     const body = `<div class="space-y-4 p-5">
-      <p class="text-xs text-dc-text">Publishing timestamps the rulebook and sends acknowledgement requests to all participants.</p>
+      <p class="text-xs text-dc-text">Publishing records the version and resets rule acknowledgements.</p>
       <div><label class="${LABEL}">Version Number *</label>
         <input id="rules-pub-version" type="text" class="${FIELD}" placeholder="e.g. 2.0"></div>
       <div><label class="${LABEL}">Changelog</label>
@@ -740,7 +758,7 @@
       <div><label class="${LABEL}">Contact</label>
         <input id="rules-qr-contact" type="text" value="${esc(qr.contact || '')}" class="${FIELD}" placeholder="Discord handle or email"></div>
     </div>`;
-    TOC.drawer.open('Edit Quick Reference', body, drawerFooter("TOC.rules._submitQuickRef()", 'Save Quick Reference'));
+    TOC.drawer.open('Edit Quick Reference', body, drawerFooter('TOC.rules._submitQuickRef', 'Save quick reference'));
   }
 
   function _submitQuickRef() {

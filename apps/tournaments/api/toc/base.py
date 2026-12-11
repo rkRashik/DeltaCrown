@@ -32,6 +32,7 @@ class TOCBaseView(APIView):
     """
 
     permission_classes = [IsAuthenticated]
+    required_capabilities = ()
     slow_request_ms = 250
     perf_counter_ttl_seconds = 60 * 90
 
@@ -39,28 +40,17 @@ class TOCBaseView(APIView):
         slug = self.kwargs.get('slug')
         try:
             tournament = Tournament.objects.select_related('game', 'organizer').get(slug=slug)
-            try:
-                TournamentLifecycleService.auto_advance(tournament)
-                tournament.refresh_from_db(fields=['status'])
-            except Exception:
-                pass
             return tournament
         except Tournament.DoesNotExist:
             raise Http404(f'Tournament not found: {slug}')
 
     def check_toc_permission(self, tournament, user):
         """Verify user has organizer-level access to this tournament."""
-        if user.is_superuser or user.is_staff:
-            return True
-        if tournament.organizer_id == user.id:
-            return True
-        # Keep API permissions in parity with TOC shell access rules.
-        from apps.tournaments.models.staffing import TournamentStaffAssignment
-        return TournamentStaffAssignment.objects.filter(
-            tournament=tournament,
-            user=user,
-            is_active=True,
-        ).exists()
+        from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
+        checker = StaffPermissionChecker(tournament, user)
+        return checker.can_access_organizer_hub() and (
+            not self.required_capabilities or checker.has_any(self.required_capabilities)
+        )
 
     def initial(self, request, *args, **kwargs):
         self._toc_request_started_at = time.perf_counter()
@@ -69,6 +59,12 @@ class TOCBaseView(APIView):
         if not self.check_toc_permission(self.tournament, request.user):
             from rest_framework.exceptions import PermissionDenied
             raise PermissionDenied('You do not have access to this tournament.')
+        try:
+            TournamentLifecycleService.auto_advance(self.tournament)
+            self.tournament.refresh_from_db(fields=['status'])
+        except Exception:
+            pass
+
 
     def finalize_response(self, request, response, *args, **kwargs):
         finalized = super().finalize_response(request, response, *args, **kwargs)

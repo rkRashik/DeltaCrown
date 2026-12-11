@@ -44,6 +44,8 @@ from apps.tournaments.models.game_config import (
     ServerRegion,
 )
 from apps.tournaments.models.payment_config import TournamentPaymentMethod
+from apps.tournaments.services.public_presentation import public_description
+from apps.tournaments.services.rich_text import RICH_TEXT_FIELDS, clean_rich_text_source, render_rich_text
 from apps.tournaments.services.lobby_policy_profile import (
     apply_lobby_policy_capabilities,
     clamp_lobby_round_overrides,
@@ -51,6 +53,23 @@ from apps.tournaments.services.lobby_policy_profile import (
 )
 
 logger = logging.getLogger("toc.settings")
+
+
+def _parse_settings_datetime(value):
+    if not value:
+        return None
+    try:
+        return parse_datetime(str(value))
+    except ValueError:
+        return None
+
+
+def _event_timezone(name):
+    try:
+        return ZoneInfo(str(name) if name else 'Asia/Dhaka')
+    except (ZoneInfoNotFoundError, ValueError):
+        # Legacy rows may predate validation of the stored timezone.
+        return ZoneInfo('Asia/Dhaka')
 
 
 class TOCSettingsService:
@@ -560,6 +579,7 @@ class TOCSettingsService:
     def get_settings(tournament: Tournament) -> dict:
         """Return editable tournament fields grouped by section (1:1 model parity)."""
         t = tournament
+        event_zone = _event_timezone(t.timezone_name)
         lobby_policy = TOCSettingsService._get_lobby_policy_config(t)
         social_settings = TOCSettingsService._apply_official_social_defaults(
             t,
@@ -580,6 +600,12 @@ class TOCSettingsService:
         return {
             "_meta": {
                 "settings_version": t.updated_at.isoformat() if getattr(t, "updated_at", None) else None,
+            },
+            "rich_text_html": {
+                field: render_rich_text(
+                    public_description(t.description) if field == "description" else getattr(t, field, "")
+                )
+                for field in RICH_TEXT_FIELDS
             },
             "basic": {
                 "name": t.name,
@@ -608,16 +634,16 @@ class TOCSettingsService:
             },
             "dates": {
                 "registration_start": (
-                    t.registration_start.isoformat() if t.registration_start else None
+                    t.registration_start.astimezone(event_zone).isoformat() if t.registration_start else None
                 ),
                 "registration_end": (
-                    t.registration_end.isoformat() if t.registration_end else None
+                    t.registration_end.astimezone(event_zone).isoformat() if t.registration_end else None
                 ),
                 "tournament_start": (
-                    t.tournament_start.isoformat() if t.tournament_start else None
+                    t.tournament_start.astimezone(event_zone).isoformat() if t.tournament_start else None
                 ),
                 "tournament_end": (
-                    t.tournament_end.isoformat() if t.tournament_end else None
+                    t.tournament_end.astimezone(event_zone).isoformat() if t.tournament_end else None
                 ),
                 "timezone_name": getattr(t, "timezone_name", "Asia/Dhaka") or "Asia/Dhaka",
             },
@@ -780,11 +806,21 @@ class TOCSettingsService:
                 _image_clears.append(field_name)
                 data.pop(clear_key, None)
 
+        # Browser datetime-local values are wall times in the event's named zone.
+        # Explicit offsets from API clients already identify an instant; retain them.
+        event_zone = _event_timezone(data.get("timezone_name") or tournament.timezone_name)
+        date_fields = ("registration_start", "registration_end", "tournament_start", "tournament_end")
+        for field in date_fields:
+            parsed = _parse_settings_datetime(data.get(field))
+            if parsed is not None:
+                data[field] = timezone.make_aware(parsed, event_zone) if timezone.is_naive(parsed) else parsed
+
         lobby_capabilities = TOCSettingsService._lobby_capabilities_for_tournament(tournament)
 
         field_errors, section_errors = TOCSettingsService._validate_settings_payload(
             data,
             lobby_capabilities=lobby_capabilities,
+            existing_dates={field: getattr(tournament, field) for field in date_fields},
         )
         if field_errors or section_errors:
             return {
@@ -979,6 +1015,8 @@ class TOCSettingsService:
         changed: list[str] = []
         for key, value in data.items():
             if key in updatable and hasattr(tournament, key):
+                if key in RICH_TEXT_FIELDS:
+                    value = clean_rich_text_source(value)
                 setattr(tournament, key, value)
                 changed.append(key)
 
@@ -1028,6 +1066,7 @@ class TOCSettingsService:
         data: dict,
         *,
         lobby_capabilities: dict[str, Any] | None = None,
+        existing_dates: dict[str, Any] | None = None,
     ) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
         field_errors: dict[str, list[str]] = {}
         section_errors: dict[str, list[str]] = {}
@@ -1119,32 +1158,36 @@ class TOCSettingsService:
         if timezone_name:
             try:
                 ZoneInfo(str(timezone_name))
-            except ZoneInfoNotFoundError:
+            except (ZoneInfoNotFoundError, ValueError):
                 add_field_error("timezone_name", "Select a valid timezone.")
 
-        registration_start = parse_datetime(str(data.get("registration_start"))) if data.get("registration_start") else None
-        registration_end = parse_datetime(str(data.get("registration_end"))) if data.get("registration_end") else None
-        tournament_start = parse_datetime(str(data.get("tournament_start"))) if data.get("tournament_start") else None
-        tournament_end = parse_datetime(str(data.get("tournament_end"))) if data.get("tournament_end") else None
+        existing_dates = existing_dates or {}
+        names = {
+            "registration_start": "Registration start", "registration_end": "Registration end",
+            "tournament_start": "Tournament start", "tournament_end": "Tournament end",
+        }
+        dates = {}
+        for field, label in names.items():
+            if field not in data:
+                dates[field] = existing_dates.get(field)
+                continue
+            dates[field] = _parse_settings_datetime(data[field])
+            if data[field] and dates[field] is None:
+                add_field_error(field, f"{label} must be a valid datetime.")
 
-        if data.get("registration_start") and registration_start is None:
-            add_field_error("registration_start", "Registration start must be a valid datetime.")
-        if data.get("registration_end") and registration_end is None:
-            add_field_error("registration_end", "Registration end must be a valid datetime.")
-        if data.get("tournament_start") and tournament_start is None:
-            add_field_error("tournament_start", "Tournament start must be a valid datetime.")
-        if data.get("tournament_end") and tournament_end is None:
-            add_field_error("tournament_end", "Tournament end must be a valid datetime.")
-
-        if registration_start and registration_end and registration_end < registration_start:
-            add_field_error("registration_end", "Registration end cannot be before registration start.")
-            add_section_error("settings-dates", "Registration dates are out of order.")
-        if tournament_start and tournament_end and tournament_end < tournament_start:
-            add_field_error("tournament_end", "Tournament end cannot be before tournament start.")
-            add_section_error("settings-dates", "Tournament dates are out of order.")
-        if registration_end and tournament_start and registration_end > tournament_start:
-            add_field_error("registration_end", "Registration should close on or before tournament start.")
-            add_section_error("settings-dates", "Registration closes after tournament start.")
+        constraints = (
+            ("registration_start", "registration_end", "Registration end cannot be before registration start."),
+            ("tournament_start", "tournament_end", "Tournament end cannot be before tournament start."),
+            ("registration_end", "tournament_start", "Registration should close on or before tournament start."),
+        )
+        for start_field, end_field, message in constraints:
+            if start_field not in data and end_field not in data:
+                continue
+            start, end = dates[start_field], dates[end_field]
+            if start and end and start > end:
+                field = end_field if end_field in data else start_field
+                add_field_error(field, message)
+                add_section_error("settings-dates", message)
 
         payment_deadline_hours = _as_int(data.get("payment_deadline_hours"))
         if "payment_deadline_hours" in data:
@@ -1788,7 +1831,8 @@ class TOCSettingsService:
 
     @staticmethod
     def get_rulebook_versions(tournament: Tournament) -> list[dict]:
-        return list(
+        public_rules = clean_rich_text_source(tournament.rules_text)
+        versions = list(
             RulebookVersion.objects.filter(tournament=tournament)
             .values(
                 "id", "version", "content", "changelog",
@@ -1796,13 +1840,17 @@ class TOCSettingsService:
             )
             .order_by("-created_at")
         )
+        for version in versions:
+            version["content_html"] = render_rich_text(version["content"])
+            version["matches_public"] = clean_rich_text_source(version["content"]) == public_rules
+        return versions
 
     @staticmethod
     def create_rulebook_version(tournament: Tournament, data: dict, user=None) -> dict:
         rv = RulebookVersion.objects.create(
             tournament=tournament,
             version=data["version"],
-            content=data.get("content", ""),
+            content=clean_rich_text_source(data.get("content", "")),
             changelog=data.get("changelog", ""),
             created_by=user,
         )
@@ -1813,15 +1861,21 @@ class TOCSettingsService:
         rv = RulebookVersion.objects.get(pk=version_id)
         for field in ("content", "changelog", "version"):
             if field in data:
-                setattr(rv, field, data[field])
+                value = clean_rich_text_source(data[field]) if field == "content" else data[field]
+                setattr(rv, field, value)
         rv.save()
         return {"id": str(rv.id)}
 
     @staticmethod
+    @transaction.atomic
     def publish_rulebook(version_id: str) -> dict:
-        rv = RulebookVersion.objects.get(pk=version_id)
+        tournament_id = RulebookVersion.objects.values_list("tournament_id", flat=True).get(pk=version_id)
+        tournament = Tournament.objects.select_for_update().get(pk=tournament_id)
+        rv = RulebookVersion.objects.select_for_update().get(pk=version_id, tournament=tournament)
         rv.publish()
-        return {"id": str(rv.id), "published_at": rv.published_at.isoformat()}
+        tournament.rules_text = clean_rich_text_source(rv.content)
+        tournament.save(update_fields=["rules_text", "updated_at"])
+        return {"id": str(rv.id), "version": rv.version}
 
     @staticmethod
     def get_consent_count(version_id: str) -> int:
@@ -1905,6 +1959,7 @@ class TOCSettingsService:
         return result
 
     @staticmethod
+    @transaction.atomic
     def add_payment_method(tournament: Tournament, data: dict) -> dict:
         """Create a new payment method for the tournament."""
         method = data.get("method", "deltacoin")
@@ -1937,7 +1992,9 @@ class TOCSettingsService:
             if "deltacoin_instructions" in data:
                 kwargs["deltacoin_instructions"] = data["deltacoin_instructions"]
 
-        pm = TournamentPaymentMethod.objects.create(**kwargs)
+        pm = TournamentPaymentMethod(**kwargs)
+        pm.full_clean(validate_unique=False)
+        pm.save()
         return {"id": pm.id, "method": pm.method}
 
     @staticmethod
@@ -1980,15 +2037,17 @@ class TOCSettingsService:
                 changed.append(key)
 
         if changed:
+            pm.full_clean(validate_unique=False)
             pm.save(update_fields=changed + ["updated_at"])
 
         return {"id": pm.id, "method": pm.method, "updated_fields": changed}
 
     @staticmethod
-    def delete_payment_method(payment_method_id: int) -> dict:
-        """Delete a payment method."""
-        TournamentPaymentMethod.objects.filter(pk=payment_method_id).delete()
-        return {"deleted": True}
+    def delete_payment_method(tournament: Tournament, payment_method_id: int) -> dict:
+        deleted, _ = TournamentPaymentMethod.objects.filter(
+            tournament=tournament, pk=payment_method_id
+        ).delete()
+        return {"deleted": bool(deleted)}
 
     # ------------------------------------------------------------------
     # File Upload (banner_image, thumbnail_image, rules_pdf, terms_pdf)

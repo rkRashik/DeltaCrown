@@ -494,17 +494,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
         Falls back to a simple method list if no detailed config exists.
         """
         from apps.tournaments.models.payment_config import TournamentPaymentMethod
-        configs = list(
-            TournamentPaymentMethod.objects.filter(
-                tournament=tournament,
-                is_enabled=True,
-            ).order_by('display_order', 'method')
-        )
-
-        if not configs:
-            # Fallback: convert legacy simple list to basic dicts
-            legacy = getattr(tournament, 'payment_methods', None) or ['bkash', 'nagad', 'rocket']
-            return [{'method': m, 'label': m.title(), 'account_number': '', 'account_name': '', 'instructions': '', 'requires_reference': True} for m in legacy]
+        configs = TournamentPaymentMethod.for_checkout(tournament)
 
         methods = []
         for cfg in configs:

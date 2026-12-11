@@ -1,0 +1,165 @@
+.app-shell #createApp,
+body #createApp {
+    --ws-canvas: #101116;
+    --ws-surface: #17191f;
+    --ws-raised: #22252e;
+    --ws-border: #454958;
+    --ws-muted: #aab0ba;
+    --ws-ink: #f5f6fa;
+    --ws-red: #fca5a5;
+    --ws-focus: #e9bf74;
+    font-family: var(--ol-font, system-ui);
+    background: var(--ws-canvas);
+    color: var(--ws-ink);
+    --accent: #e9bf74;
+    --accent-rgb: 233, 191, 116;
+}
+
+body #createApp::before,
+body #createApp::after { display: none; }
+
+#createApp .font-space { font-family: inherit; }
+#createApp .wizard-card,
+#createApp .glass-panel {
+    background: var(--ws-surface);
+    border-color: var(--ws-border);
+    border-radius: 12px;
+    box-shadow: none;
+    backdrop-filter: none;
+}
+
+#createApp [data-panel] h2:first-of-type {
+    font-size: clamp(1.75rem, 3vw, 2.6rem);
+    line-height: 1.12;
+    text-wrap: balance;
+}
+
+#createApp .game-card-portrait {
+    background: #22252e;
+    border: 1px solid #454958;
+    border-radius: 12px;
+    box-shadow: none;
+    isolation: isolate;
+    text-align: left;
+    aspect-ratio: 4 / 3;
+}
+
+#createApp .game-card-portrait:hover { transform: none; border-color: #adb3c2; }
+#createApp .game-card-portrait[aria-pressed="true"] { border-color: #e9bf74; outline: 2px solid #e9bf74; outline-offset: 2px; }
+#createApp .game-card-portrait .card-info {
+    opacity: 1;
+    inset: auto 0 0;
+    min-height: 48px;
+    background: #191b22;
+    transform: none;
+    flex-direction: row;
+    justify-content: flex-start;
+    padding: 8px 10px;
+    text-align: left;
+}
+#createApp .game-card-portrait .card-info > :first-child { width: 26px; height: 26px; flex: 0 0 26px; border-radius: 5px; }
+#createApp .game-card-portrait .card-overlay { display: none; }
+#createApp .game-card-portrait .tournament-game-art { position: absolute; inset: 0; width: 100%; height: calc(100% - 47px); object-fit: cover; object-position: center 29%; }
+#createApp .desktop-shell { background: #17191f; box-shadow: none; backdrop-filter: none; }
+#createApp :is(.mobile-shell, .wizard-account, .wizard-actions) { background: var(--ws-surface); border-color: var(--ws-border); }
+#createApp .wizard-game-search { background: var(--ws-raised); border: 1px solid var(--ws-border); }
+#createApp :is(.step-dot, #timelineBar) { box-shadow: none; }
+#createApp .step-dot:not(.active):not(.done) { background: var(--ws-raised); color: var(--ws-muted); border-color: var(--ws-border); }
+#createApp .desktop-shell > div { padding-inline: 20px; }
+#createApp #desktopStepper > * + * { margin-block-start: 5px; }
+#createApp #step-1 > div:first-of-type { margin-bottom: 20px; }
+#createApp #gameSearch { min-height: 30px; background: transparent; border: 0; }
+#createApp #gameSearch::placeholder { color: #aab0ba; }
+
+@media (min-width: 1024px) {
+    #createApp .desktop-shell { width: 232px; }
+    #createApp .main-with-sidebar { margin-inline-start: 232px; }
+    #createApp .game-card-grid { grid-template-columns: repeat(auto-fill, minmax(172px, 1fr)); }
+}
+
+#createApp .tournament-pay-option {
+    min-height: 44px;
+    border-color: #454958;
+    background: #20222a;
+    color: #f5f6fa;
+    cursor: pointer;
+}
+
+#createApp .tournament-pay-option:hover { border-color: #adb3c2; }
+#createApp .tournament-pay-option:has(input:checked) { border-color: #e9bf74; background: #35291a; }
+#createApp .tournament-pay-option:has(input:disabled:not(:checked)) { color: #adb3c2; background: #181a20; cursor: default; }
+#createApp .payment-method-checkbox { appearance: auto; accent-color: #e9bf74; flex: 0 0 1rem; }
+#createApp .dc-input::placeholder { color: var(--ws-muted); opacity: 1; }
+#createApp .tournament-editor-toolbar { background: var(--ws-raised); border-color: var(--ws-border); }
+#createApp .tournament-editor-toolbar button { color: var(--ws-ink); }
+#createApp .tournament-editor-toolbar button:hover { background: var(--ws-border); color: var(--ws-ink); }
+#createApp .wizard-check-in { display: grid; gap: 8px; padding-block-start: 12px; border-block-start: 1px solid var(--ws-border); }
+#createApp .wizard-check-in input[type="checkbox"] { accent-color: var(--accent); }
+#createApp .wizard-check-in input:disabled { opacity: .55; cursor: not-allowed; }
+#createApp .switch :is(.switch-track, .switch-thumb) { pointer-events: none; }
+#createApp .switch input:focus-visible + .switch-track { outline: 2px solid #e9bf74; outline-offset: 3px; }
+#createApp :is(input, button, select, textarea, [contenteditable]) { scroll-margin-top: 5rem; }
+#createApp [aria-invalid="true"] { border-color: #fca5a5; }
+
+#createApp .tournament-wizard-error {
+    position: sticky;
+    z-index: 2;
+    top: .6rem;
+    width: min(100% - 1.5rem, 52rem);
+    margin: .6rem auto 0;
+    padding: .7rem 1rem;
+    background: #3d232b;
+    color: #fff1f2;
+    border: 1px solid #ca7c8d;
+    border-radius: 8px;
+}
+
+#createApp :is(a, button, input, select, textarea, [contenteditable]):focus-visible {
+    outline: 2px solid var(--ws-focus);
+    outline-offset: 3px;
+}
+
+html:not(.dark) #createApp {
+    color-scheme: light;
+    --ws-canvas: #f8f9fb;
+    --ws-surface: #fff;
+    --ws-raised: #eef0f4;
+    --ws-border: #d8dce3;
+    --ws-muted: #535965;
+    --ws-ink: #22252b;
+    --ws-red: #9a3040;
+    --ws-focus: #215d91;
+    --accent: #805112;
+    --accent-rgb: 128, 81, 18;
+}
+html:not(.dark) #createApp :is(.desktop-shell, .dc-input, .choice-card, .tournament-pay-option) {
+    background-color: var(--ws-surface);
+    border-color: var(--ws-border);
+    color: var(--ws-ink);
+}
+html:not(.dark) #createApp :is(select.dc-input, select.dc-input option) {
+    appearance: auto;
+    background: var(--ws-surface);
+    color: var(--ws-ink);
+    color-scheme: inherit;
+}
+html:not(.dark) #createApp :is(.dc-input, #gameSearch)::placeholder { color: var(--ws-muted); }
+html:not(.dark) #createApp
+    :is(.text-white, [class*="text-white/"]):not(.game-card-portrait *, .deploy-overlay *) {
+    color: var(--ws-ink);
+}
+html:not(.dark) #createApp
+    :is(.text-white\/30, .text-white\/40, .text-white\/45, .text-white\/50, .text-white\/55, .text-white\/60, .text-white\/65):not(.game-card-portrait *, .deploy-overlay *) { color: var(--ws-muted); }
+html:not(.dark) #createApp :is(.bg-black\/20, .bg-black\/30, .bg-black\/40, .bg-white\/5) {
+    background-color: var(--ws-raised);
+}
+html:not(.dark) #createApp :is(.border-white\/10, .border-white\/15) { border-color: var(--ws-border); }
+html:not(.dark) #createApp :is(.choice-card.selected, .tournament-pay-option:has(input:checked)) {
+    background: #f8efdc;
+    border-color: var(--accent);
+}
+html:not(.dark) #createApp .tournament-wizard-error { background: #fbe8ed; color: var(--ws-red); }
+
+@media (prefers-reduced-motion: reduce) {
+    #createApp * { scroll-behavior: auto; animation-duration: .01ms !important; transition-duration: .01ms !important; }
+}

@@ -65,8 +65,14 @@
   let _overviewFeedFilter = 'all';
   let _overviewFeedSearch = '';
   let _overviewFeedDebounce = null;
-  const OVERVIEW_CACHE_KEY = `toc-overview-cache-${CFG.tournamentSlug || 'default'}`;
-  const OVERVIEW_CACHE_TTL_MS = 30000;
+  const OVERVIEW_REFRESH_MS = 30000;
+  let overviewSnapshot = null;
+  let auditLoaded = false;
+  try {
+    localStorage.removeItem(`toc-overview-cache-${CFG.tournamentSlug || 'default'}`);
+  } catch {
+    // Local storage can be disabled in an embedded browser.
+  }
 
   const LOADING_IDS = [
     '#stat-participants', '#stat-revenue', '#stat-active-matches', '#stat-open-disputes',
@@ -81,6 +87,7 @@
 
   async function load(options) {
     const opts = options || {};
+    if (opts.background && _lastSyncAt && Date.now() - _lastSyncAt.getTime() < OVERVIEW_REFRESH_MS) return;
     const showLoading = !opts.background;
     if (showLoading) {
       setOverviewLoading(true);
@@ -88,7 +95,7 @@
     updateSyncStatus('loading');
     try {
       const data = await TOC.fetch(`${API}/overview/`);
-      storeOverviewCache(data);
+      overviewSnapshot = data;
       render(data);
       _lastSyncAt = new Date();
       updateSyncStatus('ok');
@@ -99,28 +106,6 @@
       if (showLoading) {
         setOverviewLoading(false);
       }
-    }
-  }
-
-  function storeOverviewCache(payload) {
-    if (!payload) return;
-    try {
-      localStorage.setItem(OVERVIEW_CACHE_KEY, JSON.stringify({ ts: Date.now(), data: payload }));
-    } catch (e) {
-      // Ignore storage quota and serialization failures.
-    }
-  }
-
-  function loadOverviewCache() {
-    try {
-      const raw = localStorage.getItem(OVERVIEW_CACHE_KEY);
-      if (!raw) return null;
-      const parsed = JSON.parse(raw);
-      if (!parsed || !parsed.ts || !parsed.data) return null;
-      if ((Date.now() - parsed.ts) > OVERVIEW_CACHE_TTL_MS) return null;
-      return parsed.data;
-    } catch (e) {
-      return null;
     }
   }
 
@@ -135,7 +120,24 @@
 
     renderLifecycle(lifecycle, transitions, lifecycleStepper);
     renderStats(Array.isArray(payload.stats) ? payload.stats : [], isCompleted);
-    renderAlerts(alerts);
+    const counts = payload.operational_counts;
+    if (counts) {
+      _setText('#toc-pending-entries', counts.pending);
+      _setText('#stat-participants-meta', '/ ' + counts.capacity);
+      _setText('#stat-active-meta', counts.match_total ? '/ ' + counts.match_total : '');
+      const registrationMeter = $('#toc-registration-meter');
+      const matchesMeter = $('#toc-matches-meter');
+      if (registrationMeter) {
+        registrationMeter.max = counts.capacity || 1;
+        registrationMeter.value = counts.confirmed;
+      }
+      if (matchesMeter) {
+        matchesMeter.max = counts.match_total || 1;
+        matchesMeter.value = counts.matches_played;
+      }
+    }
+    const error = $('#overview-alerts');
+    if (error) error.replaceChildren();
     renderEvents(events);
     renderActionQueue(alerts);
     renderProgress(lifecycle);
@@ -144,15 +146,18 @@
     renderGroupProgress(payload.group_progress || null, isCompleted);
     renderCountdowns(payload.countdowns || []);
     renderQuickStats(payload.quick_stats || null);
-    renderActivityLog(payload.activity_log || []);
+    if (Array.isArray(payload.activity_log)) {
+      renderActivityLog(payload.activity_log);
+      auditLoaded = true;
+    }
     renderTournamentFeed(payload.tournament_feed || []);
     updateGlobalStatus(payload);
     applyCompletedState(payload, isCompleted);
 
     // Backward compatibility fallback when backend doesn't provide bundled data yet.
-    if (!payload.quick_stats) loadQuickStats();
-    if (!Array.isArray(payload.activity_log)) loadActivityLog();
-    if (!Array.isArray(payload.tournament_feed)) loadTournamentFeed();
+
+    if (!Array.isArray(payload.activity_log) && $('#overview-audit-details')?.open) loadActivityLog();
+
 
     setOverviewLoading(false);
   }
@@ -190,7 +195,7 @@
     }
 
     if (state === 'error') {
-      el.className = 'text-[10px] font-mono text-dc-danger';
+      el.className = 'toc-overview-error text-sm text-dc-danger';
       el.textContent = `Sync failed${note ? `: ${note}` : ''}`;
       return;
     }
@@ -207,119 +212,72 @@
 
   function renderLifecycle(lifecycle, transitions, lifecycleStepper) {
     const container = $('#lifecycle-stages');
-    const nextActionEl = $('#lifecycle-next-action');
-    if (!container) return;
-
-    const stages = lifecycle.stages || [];
-    const steps = Array.isArray(lifecycleStepper && lifecycleStepper.steps) ? lifecycleStepper.steps : [];
-    const hasStepper = steps.length > 0;
-    const hasTransitions = transitions && transitions.some(t => t.can_transition);
-    const btnAdvance = $('#btn-transition');
-
-    if (hasStepper) {
-      const activeIndex = steps.findIndex((s) => s.status === 'active');
-
-      container.innerHTML = `
-        <div class="flex items-start min-w-full">
-          ${steps.map((step, i) => {
-            const status = step.status || 'pending';
-            const isDone = status === 'done';
-            const isActive = status === 'active';
-            const markerClass = isDone
-              ? 'bg-dc-success/20 border-dc-success/50 text-dc-success'
-              : isActive
-                ? 'bg-theme-surface border-theme text-theme shadow-[0_0_20px_var(--color-primary-muted)]'
-                : 'bg-dc-bg border-dc-border text-dc-text';
-            const labelClass = isDone
-              ? 'text-dc-success'
-              : isActive
-                ? 'text-white font-black'
-                : 'text-dc-text';
-            const connectorDone = activeIndex >= 0 ? i < activeIndex : isDone;
-            const connector = i < steps.length - 1
-              ? `<div class="h-0.5 flex-1 mt-4 mx-2 ${connectorDone ? 'bg-dc-success/60' : 'bg-dc-border'}"></div>`
-              : '';
-            const iconName = isDone ? 'check' : (step.icon || 'circle');
-
-            return `
-              <div class="flex items-start ${i < steps.length - 1 ? 'flex-1' : ''}">
-                <div class="flex flex-col items-center gap-2 min-w-[96px]">
-                  <div class="w-8 h-8 rounded-xl border ${markerClass} flex items-center justify-center ${isActive ? 'animate-pulse' : ''}">
-                    <i data-lucide="${_esc(iconName)}" class="w-4 h-4"></i>
-                  </div>
-                  <div class="text-center">
-                    <p class="text-[9px] uppercase tracking-[0.18em] ${labelClass}">${_esc(step.label || step.key || '')}</p>
-                    <p class="text-[8px] mt-0.5 font-mono uppercase tracking-widest ${isDone ? 'text-dc-success/80' : isActive ? 'text-theme' : 'text-dc-text/60'}">${_esc(status)}</p>
-                  </div>
-                </div>
-                ${connector}
-              </div>`;
-          }).join('')}
-        </div>`;
-
-      if (nextActionEl) {
-        const nextAction = lifecycleStepper && lifecycleStepper.next_action;
-        if (nextAction && nextAction.label) {
-          const tab = (nextAction.tab || '').trim();
-          const tabLabel = _tabLabel(tab);
-          nextActionEl.classList.remove('hidden');
-          nextActionEl.innerHTML = `
-            <div class="mt-4 rounded-xl border border-theme/25 bg-theme/5 px-4 py-3">
-              <div class="flex items-start gap-3">
-                <div class="w-7 h-7 rounded-lg bg-theme/20 border border-theme/35 text-theme flex items-center justify-center shrink-0">
-                  <i data-lucide="move-right" class="w-4 h-4"></i>
-                </div>
-                <div class="min-w-0 flex-1">
-                  <p class="text-[9px] uppercase tracking-[0.2em] text-theme font-black">Next Action</p>
-                  <p class="text-xs text-white mt-1 leading-relaxed">${_esc(nextAction.label)}</p>
-                </div>
-                ${tab ? `<button class="shrink-0 px-3 py-1.5 rounded-lg bg-theme-surface border border-theme/40 text-[10px] font-black uppercase tracking-widest text-theme hover:bg-theme hover:text-dc-bg transition-colors" data-click="TOC.navigate" data-click-args="[&quot;${_attr(tab)}&quot;]">Open ${_esc(tabLabel)}</button>` : ''}
-              </div>
-            </div>`;
-        } else {
-          nextActionEl.classList.add('hidden');
-          nextActionEl.innerHTML = '';
-        }
+    const recommended = $('#lifecycle-next-action');
+    const steps = lifecycleStepper?.steps || lifecycle.stages || [];
+    const names = { 'Generate Bracket': 'Competition setup', 'Scheduling': 'Schedule', 'Live': 'Live competition', 'Completed': 'Results and completion' };
+    const states = {
+      done: ['Completed', 'check'],
+      active: ['Current', 'circle-dot'],
+      pending: ['Upcoming', 'circle'],
+      skipped: ['Skipped', 'minus'],
+      blocked: ['Waiting', 'lock'],
+    };
+    const availableTabs = new Set(Array.from(document.querySelectorAll('[data-tab-content]'), node => node.dataset.tabContent));
+    const timeline = document.createElement('ol');
+    timeline.className = 'toc-milestones';
+    timeline.setAttribute('aria-label', 'Tournament lifecycle');
+    for (const step of steps) {
+      const [label, icon] = states[step.status] || states.pending;
+      const item = document.createElement('li');
+      item.dataset.stage = step.status;
+      if (step.status === 'active') item.setAttribute('aria-current', 'step');
+      const marker = document.createElement('span');
+      marker.className = 'toc-milestone-marker';
+      marker.innerHTML = '<i data-lucide="' + icon + '" aria-hidden="true"></i>';
+      const name = step.label || step.name || step.key;
+      const title = document.createElement(availableTabs.has(step.tab) ? 'button' : 'span');
+      title.textContent = names[name] || name;
+      if (title.tagName === 'BUTTON') {
+        title.type = 'button';
+        title.addEventListener('click', () => TOC.navigate(step.tab));
       }
-    } else {
-      container.innerHTML = stages.map((s, i) => {
-        const isActive = s.status === 'active';
-        const isDone = s.status === 'done';
-        const isCancelled = s.status === 'cancelled';
+      const status = document.createElement('small');
+      status.textContent = label;
+      item.append(marker, title, status);
+      if (step.detail) {
+        const detail = document.createElement('p');
+        detail.className = 'toc-milestone-detail';
+        detail.textContent = step.detail;
+        item.append(detail);
+      }
+      timeline.append(item);
+    }
+    container.replaceChildren(timeline);
 
-        let dotClass = 'bg-dc-border';
-        let textClass = 'text-dc-text';
-
-        if (isDone) { dotClass = 'bg-dc-success'; textClass = 'text-dc-success'; }
-        else if (isActive) { dotClass = 'bg-theme shadow-[0_0_10px_var(--color-primary)]'; textClass = 'text-theme font-bold'; }
-        else if (isCancelled) { dotClass = 'bg-dc-danger'; textClass = 'text-dc-danger'; }
-
-        const connector = i < stages.length - 1
-          ? `<div class="flex-1 h-0.5 ${isDone ? 'bg-dc-success' : 'bg-dc-border'} mx-1"></div>`
-          : '';
-
-        return `
-          <div class="flex items-center ${i < stages.length - 1 ? 'flex-1' : ''}">
-            <div class="flex flex-col items-center gap-1.5 min-w-[60px]">
-              <div class="w-3 h-3 rounded-full ${dotClass} ${isActive ? 'animate-pulse' : ''} shrink-0"></div>
-              <span class="text-[9px] ${textClass} uppercase tracking-widest whitespace-nowrap">${s.name}</span>
-            </div>
-            ${connector}
-          </div>`;
-      }).join('');
-
-      if (nextActionEl) {
-        nextActionEl.classList.add('hidden');
-        nextActionEl.innerHTML = '';
+    const next = lifecycleStepper?.next_action;
+    recommended.classList.toggle('hidden', !next?.label);
+    recommended.replaceChildren();
+    if (next?.label) {
+      const heading = document.createElement('strong');
+      heading.textContent = 'Recommended next step';
+      const message = document.createElement('p');
+      message.textContent = next.label;
+      recommended.append(heading, message);
+      if (availableTabs.has(next.tab)) {
+        const action = document.createElement('button');
+        action.type = 'button';
+        action.className = 'toc-text-button';
+        action.textContent = 'Open ' + _tabLabel(next.tab);
+        action.addEventListener('click', () => TOC.navigate(next.tab));
+        recommended.append(action);
       }
     }
 
-    // Show/hide Advance button
-    if (btnAdvance) {
-      btnAdvance.classList.toggle('hidden', !hasTransitions);
-      btnAdvance.onclick = () => openTransitionModal(transitions);
+    const advance = $('#btn-transition');
+    if (advance) {
+      advance.classList.toggle('hidden', !transitions.length);
+      advance.onclick = () => openTransitionModal(transitions);
     }
-
     _reinitIcons();
   }
 
@@ -345,9 +303,7 @@
       if (valEl) {
         valEl.textContent = typeof s.value === 'number' ? s.value.toLocaleString() : s.value;
         // Danger pulse for disputes > 0
-        if (s.key === 'disputes' && s.value > 0) {
-          valEl.classList.add('text-dc-danger', 'drop-shadow-[0_0_10px_rgba(255,42,85,0.8)]');
-        }
+        if (s.key === 'disputes') valEl.classList.toggle('toc-attention-number', s.value > 0);
         if (s.key === 'matches') {
           valEl.classList.toggle('text-dc-success', Number(s.value || 0) > 0 && !isCompleted);
           valEl.classList.toggle('drop-shadow-[0_0_14px_rgba(16,185,129,0.6)]', Number(s.value || 0) > 0 && !isCompleted);
@@ -416,36 +372,18 @@
   function renderEvents(events) {
     const container = $('#overview-events');
     if (!container) return;
-
-    if (!events || events.length === 0) {
-      container.innerHTML = `
-        <div class="flex flex-col items-center justify-center h-32 text-center">
-          <i data-lucide="calendar-check" class="w-8 h-8 text-dc-text mb-3 opacity-50"></i>
-          <p class="text-sm text-dc-text">No upcoming events.</p>
-        </div>`;
-      _reinitIcons();
+    if (!events?.length) {
+      container.innerHTML = '<p class="toc-overview-empty">No upcoming dates.</p>';
       return;
     }
-
-    container.innerHTML = events.map(ev => {
-      const dt = new Date(ev.datetime);
-      const relative = _relativeTime(dt);
-      const formatted = dt.toLocaleDateString('en-US', { month: 'short', day: 'numeric' }) + ' at ' + dt.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
-
-      return `
-        <div class="flex items-start gap-3 group">
-          <div class="w-8 h-8 rounded-lg bg-theme-surface border border-theme-border flex items-center justify-center shrink-0">
-            <i data-lucide="${ev.icon || 'calendar'}" class="w-4 h-4 text-theme"></i>
-          </div>
-          <div class="flex-1 min-w-0">
-            <p class="text-xs font-bold text-white">${_esc(ev.label)}</p>
-            <p class="text-[10px] text-dc-text mt-0.5 font-mono">${formatted}</p>
-          </div>
-          <span class="text-[9px] font-mono text-theme bg-theme-surface px-2 py-0.5 rounded border border-theme-border whitespace-nowrap">${relative}</span>
-        </div>`;
-    }).join('');
-
-    _reinitIcons();
+    container.innerHTML = '<ol class="toc-workspace-list">' + events.map((event) => {
+      const date = new Date(event.datetime);
+      const day = date.toLocaleDateString(undefined, { day: 'numeric' });
+      const dateLabel = date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' });
+      return '<li class="toc-event-row"><span class="toc-row-icon" aria-hidden="true">' + _esc(day) + '</span><span><strong>' +
+        _esc(event.title || event.label || 'Tournament event') + '</strong><small>' + _esc(dateLabel) +
+        '</small></span><small>' + _esc(_relativeTime(date)) + '</small></li>';
+    }).join('') + '</ol>';
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -454,45 +392,33 @@
 
   function renderActionQueue(alerts) {
     const container = $('#action-queue');
-    const countBadge = $('#action-queue-count');
+    const counter = $('#action-queue-count');
     if (!container) return;
-
-    // Filter to actionable alerts (those with a link_tab)
-    const actionable = (alerts || []).filter(function (a) { return !!a.link_tab; });
-
-    if (countBadge) {
-      countBadge.textContent = actionable.length;
-      countBadge.classList.toggle('hidden', actionable.length === 0);
+    const actionable = (alerts || []).filter((alert) => alert.link_tab && !getDismissed().includes(alert.title));
+    if (counter) {
+      counter.textContent = actionable.length || '';
+      counter.classList.toggle('hidden', !actionable.length);
     }
-
-    if (actionable.length === 0) {
-      container.innerHTML = `
-        <div class="flex flex-col items-center justify-center h-32 text-center">
-          <i data-lucide="inbox" class="w-8 h-8 text-dc-success mb-3 opacity-60"></i>
-          <p class="text-sm font-bold text-white">No pending actions</p>
-          <p class="text-xs text-dc-text mt-1">All clear — nothing needs attention.</p>
-        </div>`;
-      _reinitIcons();
+    if (!actionable.length) {
+      container.innerHTML = '<p class="toc-overview-empty"><i data-lucide="circle-check" aria-hidden="true"></i>No issues to review</p>';
       return;
     }
-
-    container.innerHTML = actionable.map(function (a) {
-      var sev = SEVERITY[a.severity] || SEVERITY.info;
-      return `
-        <button class="w-full flex items-center gap-3 p-3 rounded-lg ${sev.bg} border ${sev.border} hover:brightness-110 transition-all text-left group"
-                data-click="TOC.navigate" data-click-args="['${a.link_tab}']">
-          <div class="w-7 h-7 rounded-full ${sev.bg} border ${sev.border} flex items-center justify-center shrink-0">
-            <i data-lucide="${sev.icon}" class="w-3.5 h-3.5 ${sev.text}"></i>
-          </div>
-          <div class="flex-1 min-w-0">
-            <p class="text-xs font-bold text-white truncate">${_esc(a.title)}</p>
-            <p class="text-[10px] text-dc-text mt-0.5 truncate">${_esc(a.description)}</p>
-          </div>
-          <i data-lucide="chevron-right" class="w-4 h-4 text-dc-text group-hover:text-white transition-colors shrink-0"></i>
-        </button>`;
-    }).join('');
-
-    _reinitIcons();
+    const list = document.createElement('ul');
+    list.className = 'toc-workspace-list';
+    actionable.forEach((alert) => {
+      const row = document.createElement('li');
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'toc-action-row';
+      const icon = SEVERITY[alert.severity]?.icon || 'circle-alert';
+      button.innerHTML = '<span class="toc-row-icon" aria-hidden="true"><i data-lucide="' + icon +
+        '"></i></span><span><strong>' + _esc(alert.title) + '</strong><small>' + _esc(alert.description || '') +
+        '</small></span><i data-lucide="chevron-right" aria-hidden="true" class="w-4 h-4"></i>';
+      button.addEventListener('click', () => TOC.navigate(alert.link_tab));
+      row.append(button);
+      list.append(row);
+    });
+    container.replaceChildren(list);
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -573,6 +499,7 @@
     try {
       var entries = await TOC.fetch(API + '/audit-log/?limit=25');
       renderActivityLog(entries);
+      auditLoaded = true;
     } catch (e) {
       console.warn('[TOC:overview] Activity log fetch failed:', e);
     }
@@ -803,63 +730,38 @@
   // ═══════════════════════════════════════════════════════════════
 
   function renderUpcomingMatches(matches, isCompleted) {
-    var container = $('#upcoming-matches');
+    const container = $('#upcoming-matches');
     if (!container) return;
-
-    if (isCompleted) {
-      container.innerHTML = `
-        <div class="flex flex-col items-center justify-center h-24 text-center">
-          <i data-lucide="trophy" class="w-6 h-6 text-amber-300/70 mb-2"></i>
-          <p class="text-[10px] text-dc-text font-mono">Tournament completed</p>
-          <button data-click="TOC.navigate" data-click-args="[&quot;results-achievements&quot;]" class="mt-2 text-[9px] text-theme hover:text-white transition-colors font-mono uppercase tracking-widest">Review results</button>
-        </div>`;
-      _reinitIcons();
+    if (!matches?.length || isCompleted) {
+      container.innerHTML = '<p class="toc-overview-empty">' +
+        (isCompleted ? 'The tournament is complete.' : 'No matches scheduled yet.') + '</p>';
       return;
     }
-
-    if (!matches || matches.length === 0) {
-      container.innerHTML = `
-        <div class="flex flex-col items-center justify-center h-24 text-center">
-          <i data-lucide="calendar-check" class="w-6 h-6 text-dc-text/30 mb-2"></i>
-          <p class="text-[10px] text-dc-text font-mono">No upcoming matches</p>
-        </div>`;
-      _reinitIcons();
-      return;
-    }
-
-    container.innerHTML = matches.map(function (m) {
-      var time = '—';
-      var relative = '';
-      var isLive = String(m.state || '').toLowerCase() === 'live';
-      if (m.scheduled_time) {
-        var d = new Date(m.scheduled_time);
-        time = d.toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) + ' ' +
-               d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
-        relative = _relativeTime(d);
+    const list = document.createElement('ul');
+    list.className = 'toc-workspace-list';
+    matches.forEach((match) => {
+      const row = document.createElement('li');
+      const isLive = match.state === 'live';
+      const action = document.createElement(isLive ? 'a' : 'button');
+      action.className = 'toc-match-row';
+      if (isLive) {
+        action.href = '/tournaments/' + encodeURIComponent(CFG.tournamentSlug || '') + '/matches/' +
+          encodeURIComponent(match.id) + '/room/?admin=1';
+      } else {
+        action.type = 'button';
+        action.addEventListener('click', () => TOC.navigate('schedule'));
       }
-      return `
-        <div class="next-match-command-row ${isLive ? 'live' : ''} flex items-center gap-3 p-2.5 rounded-lg hover:bg-white/[0.05] transition-colors group cursor-pointer" data-click="TOC.navigate" data-click-args="[&quot;schedule&quot;]">
-          <div class="w-7 h-7 rounded-lg bg-dc-info/10 border border-dc-info/20 flex items-center justify-center shrink-0">
-            <span class="text-[9px] font-mono font-black text-dc-info">M${m.match_number || '?'}</span>
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="flex items-center gap-1.5">
-              <span class="text-[10px] text-white font-bold truncate">${_esc(m.participant1_name)}</span>
-              <span class="text-[9px] text-dc-text">vs</span>
-              <span class="text-[10px] text-white font-bold truncate">${_esc(m.participant2_name)}</span>
-            </div>
-            <div class="flex items-center gap-2 mt-0.5">
-              <span class="text-[9px] text-dc-text font-mono">${time}</span>
-              <span class="text-[8px] text-theme bg-theme/10 px-1.5 py-0.5 rounded border border-theme/20 font-mono">R${m.round_number || '?'}</span>
-            </div>
-          </div>
-          ${isLive
-            ? '<a href="/tournaments/' + _attr(CFG.tournamentSlug || '') + '/matches/' + _attr(m.id || '') + '/room/?admin=1" data-click="event.stopPropagation" class="text-[9px] font-black uppercase tracking-widest text-emerald-200 bg-emerald-500/15 border border-emerald-400/35 px-2.5 py-1 rounded animate-pulse shrink-0">LIVE - Enter Lobby</a>'
-            : (relative ? '<span class="text-[9px] font-mono text-dc-info bg-dc-info/10 px-2 py-0.5 rounded border border-dc-info/20 shrink-0">' + relative + '</span>' : '')}
-        </div>`;
-    }).join('');
-
-    _reinitIcons();
+      const date = match.scheduled_time ? new Date(match.scheduled_time) : null;
+      const time = date ? date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Time pending';
+      action.innerHTML = '<span class="toc-row-icon" aria-hidden="true">M' + _esc(String(match.match_number || '')) +
+        '</span><span><strong>' + _esc(match.participant1_name || 'Participant pending') + ' vs ' +
+        _esc(match.participant2_name || 'Participant pending') + '</strong><small>' + _esc(time) +
+        (match.round_number ? ' · Round ' + _esc(String(match.round_number)) : '') + '</small></span>' +
+        (isLive ? '<span class="toc-live-label">Open live match</span>' : '<i data-lucide="chevron-right" aria-hidden="true" class="w-4 h-4"></i>');
+      row.append(action);
+      list.append(row);
+    });
+    container.replaceChildren(list);
   }
 
   // ═══════════════════════════════════════════════════════════════
@@ -931,23 +833,22 @@
 
   function openTransitionModal(transitions) {
     const modal = $('#modal-transition');
-    const container = $('#transition-options');
+    const container = $('#transition-choices');
     const btnConfirm = $('#btn-confirm-transition');
     if (!modal || !container) return;
 
     _selectedTransition = null;
+    $('#transition-reason').value = '';
     if (btnConfirm) btnConfirm.disabled = true;
 
     container.innerHTML = transitions.map(t => {
       const canTransition = t.can_transition;
       return `
-        <label class="flex items-center gap-3 p-3 rounded-lg border ${canTransition ? 'border-dc-borderLight hover:border-theme cursor-pointer' : 'border-dc-border opacity-40 cursor-not-allowed'} transition-colors ${canTransition ? 'group' : ''}">
-          <input type="radio" name="transition_target" value="${t.to_status}" ${canTransition ? '' : 'disabled'} class="hidden peer">
-          <div class="w-4 h-4 rounded-full border-2 border-dc-borderLight peer-checked:border-theme peer-checked:bg-theme shrink-0 transition-colors"></div>
-          <div class="flex-1 min-w-0">
-            <span class="text-xs font-bold text-white">${_esc(t.label)}</span>
-            ${t.reason ? `<p class="text-[9px] text-dc-danger mt-0.5">${_esc(t.reason)}</p>` : ''}
-          </div>
+        <label class="toc-stage-choice">
+          <input type="radio" name="transition_target" value="${_attr(t.to_status)}" ${canTransition ? '' : 'disabled'}>
+          <span><strong>${_esc(t.label)}</strong>
+            ${t.reason ? `<small>${_esc(t.reason)}</small>` : ''}
+          </span>
         </label>`;
     }).join('');
 
@@ -956,9 +857,6 @@
       radio.addEventListener('change', () => {
         _selectedTransition = radio.value;
         if (btnConfirm) btnConfirm.disabled = false;
-        // Visual active state
-        $$('label', container).forEach(l => l.classList.remove('border-theme', 'bg-theme-surface'));
-        radio.closest('label').classList.add('border-theme', 'bg-theme-surface');
       });
     });
 
@@ -966,7 +864,7 @@
       btnConfirm.onclick = () => executeTransition();
     }
 
-    modal.classList.remove('hidden');
+    modal.showModal();
   }
 
   async function executeTransition() {
@@ -977,18 +875,18 @@
     if (btnConfirm) { btnConfirm.disabled = true; btnConfirm.textContent = 'Processing…'; }
 
     try {
-      const result = await TOC.fetch(`${API}/lifecycle/transition/`, {
+      await TOC.fetch(`${API}/lifecycle/transition/`, {
         method: 'POST',
         body: { to_status: _selectedTransition, reason },
       });
 
-      $('#modal-transition').classList.add('hidden');
-      TOC.toast(result.message || 'Transition successful', 'success');
-      load(); // Refresh overview
+      $('#modal-transition').close();
+      // Refresh the stage and the actions rendered by the server for it.
+      window.location.reload();
     } catch (e) {
       TOC.toast(e.message || 'Transition failed', 'error');
     } finally {
-      if (btnConfirm) { btnConfirm.disabled = false; btnConfirm.textContent = 'Confirm Transition'; }
+      if (btnConfirm) { btnConfirm.disabled = false; btnConfirm.textContent = 'Change stage'; }
     }
   }
 
@@ -1044,25 +942,48 @@
   //  S1-F5: Freeze / Unfreeze
   // ═══════════════════════════════════════════════════════════════
 
+  function openFreeze() {
+    const dialog = $('#modal-freeze');
+    if (!dialog || dialog.open) return;
+    $('#freeze-error').hidden = true;
+    $('#freeze-reason').removeAttribute('aria-invalid');
+    dialog.showModal();
+  }
+
   async function executeFreeze() {
-    const reason = ($('#freeze-reason') || {}).value || '';
-    if (!reason || reason.length < 3) {
-      TOC.toast('Please provide a reason (at least 3 characters)', 'warning');
+    const dialog = $('#modal-freeze');
+    const input = $('#freeze-reason');
+    const error = $('#freeze-error');
+    const button = $('#modal-freeze-confirm');
+    if (!dialog.open || button.disabled) return;
+    const reason = input.value.trim();
+    error.hidden = true;
+    input.removeAttribute('aria-invalid');
+    if (reason.length < 3) {
+      error.textContent = 'Enter a reason of at least 3 characters.';
+      error.hidden = false;
+      input.setAttribute('aria-invalid', 'true');
+      input.focus();
       return;
     }
 
+    button.disabled = true;
     try {
       const result = await TOC.fetch(`${API}/lifecycle/freeze/`, {
         method: 'POST',
         body: { reason },
       });
 
-      $('#modal-freeze').classList.add('hidden');
+      dialog.close();
+      input.value = '';
       $('#toc-freeze-banner').classList.remove('hidden');
       TOC.toast(result.message || 'Tournament frozen', 'warning');
       load(); // Refresh
     } catch (e) {
-      TOC.toast(e.message || 'Freeze failed', 'error');
+      error.textContent = e.message || 'Freeze failed. Try again.';
+      error.hidden = false;
+    } finally {
+      button.disabled = false;
     }
   }
 
@@ -1105,36 +1026,23 @@
     // ── Dynamic status pill styling ──
     const pill = $('#toc-status-pill');
     if (pill) {
-      // Remove old color classes
-      pill.className = pill.className.replace(/bg-\S+|text-\S+|border-\S+/g, '').trim();
-      const statusColors = {
-        draft:        'bg-dc-text/10 text-dc-text border border-dc-border',
-        registration: 'bg-dc-info/15 text-dc-info border border-dc-info/30',
-        published:    'bg-dc-info/15 text-dc-info border border-dc-info/30',
-        registration_open: 'bg-dc-info/15 text-dc-info border border-dc-info/30',
-        registration_closed: 'bg-dc-warning/15 text-dc-warning border border-dc-warning/30',
-        check_in:     'bg-dc-warning/15 text-dc-warning border border-dc-warning/30',
-        in_progress:  'bg-dc-success/15 text-dc-success border border-dc-success/30',
-        live:         'bg-dc-success/15 text-dc-success border border-dc-success/30',
-        completed:    'bg-dc-text/10 text-dc-textBright border border-dc-border',
-        finalized:    'bg-dc-text/10 text-dc-textBright border border-dc-border',
-        cancelled:    'bg-dc-danger/15 text-dc-danger border border-dc-danger/30',
-      };
-      const colorClasses = statusColors[data.status] || statusColors.draft;
-      pill.className += ` inline-flex items-center gap-2 px-4 py-2 rounded-xl text-sm font-bold uppercase tracking-wider ${colorClasses}`;
+      pill.dataset.status = data.status;
     }
 
     // ── Dynamic action button (Freeze/Resume) ──
     const actionBtn = $('#toc-action-btn');
     if (actionBtn) {
       if (data.is_frozen) {
-        actionBtn.innerHTML = '<i data-lucide="play" class="w-4 h-4"></i> Resume';
+        actionBtn.innerHTML = '<i data-lucide="play" class="w-4 h-4" aria-hidden="true"></i><span>Resume</span>';
         actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-dc-success/20 text-dc-success border border-dc-success/30 text-sm font-bold hover:bg-dc-success/30 transition-colors';
+        actionBtn.removeAttribute('aria-haspopup');
         actionBtn.setAttribute('data-click', 'TOC.overview.executeUnfreeze');
       } else {
-        actionBtn.innerHTML = '<i data-lucide="shield-alert" class="w-4 h-4"></i> Freeze';
+        actionBtn.innerHTML = '<i data-lucide="shield-alert" class="w-4 h-4" aria-hidden="true"></i><span>Freeze</span>';
         actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-dc-danger/20 text-dc-danger border border-dc-danger/30 text-sm font-bold hover:bg-dc-danger/30 transition-colors';
-        actionBtn.setAttribute('data-click-show', 'modal-freeze');
+        actionBtn.removeAttribute('data-click-args');
+        actionBtn.setAttribute('data-click', 'TOC.overview.openFreeze');
+        actionBtn.setAttribute('aria-haspopup', 'dialog');
       }
       if (typeof lucide !== 'undefined') lucide.createIcons();
     }
@@ -1157,9 +1065,9 @@
 
     const actionBtn = $('#toc-action-btn');
     if (actionBtn) {
-      actionBtn.innerHTML = '<i data-lucide="trophy" class="w-4 h-4"></i> Results & Achievements';
+      actionBtn.innerHTML = '<i data-lucide="trophy" class="w-4 h-4" aria-hidden="true"></i><span>Results</span>';
       actionBtn.className = 'flex items-center gap-2 px-4 py-2 rounded-xl bg-theme/15 text-theme border border-theme/30 text-sm font-bold hover:bg-theme/25 transition-colors';
-      actionBtn.removeAttribute('data-click-show');
+      actionBtn.removeAttribute('aria-haspopup');
       actionBtn.setAttribute('data-click', 'TOC.navigate');
       actionBtn.setAttribute('data-click-args', '["results-achievements"]');
     }
@@ -1182,10 +1090,10 @@
     _refreshTimer = setInterval(() => {
       // Only refresh if overview tab is visible
       const panel = $('[data-tab-content="overview"]');
-      if (panel && !panel.classList.contains('hidden-view')) {
-        load();
+      if (!document.hidden && panel && !panel.classList.contains('hidden-view')) {
+        load({ background: true });
       }
-    }, 30000);
+    }, OVERVIEW_REFRESH_MS);
   }
 
   function stopAutoRefresh() {
@@ -1375,6 +1283,7 @@
     load,
     startAutoRefresh,
     stopAutoRefresh,
+    openFreeze,
     executeFreeze,
     executeUnfreeze,
     executeFinalize,
@@ -1395,11 +1304,7 @@
 
   function _init() {
     wireTournamentFeedControls();
-    const cached = loadOverviewCache();
-    if (cached) {
-      render(cached);
-      _lastSyncAt = new Date();
-      updateSyncStatus('ok');
+    if (overviewSnapshot) {
       load({ background: true });
     } else {
       load();
@@ -1408,8 +1313,12 @@
   }
 
   function _boot() {
+    const audit = $('#overview-audit-details');
+    audit?.addEventListener('toggle', () => {
+      if (audit.open && !auditLoaded) loadActivityLog();
+    });
     const activeTab = (window.location.hash || '#overview').replace('#', '') || 'overview';
-    if (activeTab === 'overview') {
+    if (activeTab === 'overview' && !_refreshTimer) {
       _init();
     }
 

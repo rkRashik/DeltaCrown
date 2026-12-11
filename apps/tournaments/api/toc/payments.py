@@ -31,7 +31,11 @@ from apps.tournaments.api.toc.serializers import (
 # ── S4-B1: Payment List ──────────────────────────────────────────
 
 
-class PaymentListView(TOCBaseView):
+class TournamentPaymentView(TOCBaseView):
+    required_capabilities = ('approve_payments',)
+
+
+class PaymentListView(TournamentPaymentView):
     """GET /api/toc/<slug>/payments/"""
 
     def get(self, request, slug):
@@ -75,7 +79,7 @@ class PaymentListView(TOCBaseView):
 # ── S4-B2: Verify Payment ────────────────────────────────────────
 
 
-class PaymentVerifyView(TOCBaseView):
+class PaymentVerifyView(TournamentPaymentView):
     """POST /api/toc/<slug>/payments/<pk>/verify/"""
 
     def post(self, request, slug, pk):
@@ -99,7 +103,7 @@ class PaymentVerifyView(TOCBaseView):
 # ── S4-B3: Reject Payment ────────────────────────────────────────
 
 
-class PaymentRejectView(TOCBaseView):
+class PaymentRejectView(TournamentPaymentView):
     """POST /api/toc/<slug>/payments/<pk>/reject/"""
 
     def post(self, request, slug, pk):
@@ -127,7 +131,7 @@ class PaymentRejectView(TOCBaseView):
 # ── S4-B4: Refund Payment ────────────────────────────────────────
 
 
-class PaymentRefundView(TOCBaseView):
+class PaymentRefundView(TournamentPaymentView):
     """POST /api/toc/<slug>/payments/<pk>/refund/"""
 
     def post(self, request, slug, pk):
@@ -155,7 +159,7 @@ class PaymentRefundView(TOCBaseView):
 # ── S4-B5: Bulk Verify ───────────────────────────────────────────
 
 
-class PaymentBulkVerifyView(TOCBaseView):
+class PaymentBulkVerifyView(TournamentPaymentView):
     """POST /api/toc/<slug>/payments/bulk-verify/"""
 
     def post(self, request, slug):
@@ -174,7 +178,7 @@ class PaymentBulkVerifyView(TOCBaseView):
 # ── S4-B6: Revenue Summary ───────────────────────────────────────
 
 
-class PaymentSummaryView(TOCBaseView):
+class PaymentSummaryView(TournamentPaymentView):
     """GET /api/toc/<slug>/payments/summary/"""
 
     def get(self, request, slug):
@@ -192,7 +196,7 @@ class PaymentSummaryView(TOCBaseView):
 # ── S4-B7: CSV Export ─────────────────────────────────────────────
 
 
-class PaymentExportView(TOCBaseView):
+class PaymentExportView(TournamentPaymentView):
     """GET /api/toc/<slug>/payments/export/"""
 
     def get(self, request, slug):

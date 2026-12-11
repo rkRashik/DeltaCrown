@@ -17,9 +17,12 @@ from django.http import Http404
 from django.urls import reverse
 from django.views.generic import TemplateView
 
+from apps.common.game_poster_preview import fast_game_card, static_poster
 from apps.tournaments.api.toc.settings_service import TOCSettingsService
 from apps.tournaments.models.tournament import Tournament
+from apps.tournaments.services import duo_service, registration_method
 from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
+from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 
 
 class TOCView(LoginRequiredMixin, TemplateView):
@@ -46,40 +49,29 @@ class TOCView(LoginRequiredMixin, TemplateView):
     def get_tournament(self):
         slug = self.kwargs.get('slug')
         try:
-            tournament = Tournament.objects.select_related('game', 'organizer').get(
+            return Tournament.objects.select_related('game', 'organizer').get(
                 slug=slug
             )
-            try:
-                TournamentLifecycleService.auto_advance(tournament)
-                tournament.refresh_from_db(fields=['status'])
-            except Exception:
-                pass
-            return tournament
         except Tournament.DoesNotExist:
             raise Http404(f'Tournament not found: {slug}')
 
     def check_permission(self, tournament, user):
         """Verify user has organizer-level or staff-level access."""
-        if user.is_superuser or user.is_staff:
-            return True
-        if tournament.organizer_id == user.id:
-            # Time-bound organizer access (Faceit/Toornament model)
-            from django.utils import timezone
-            expires = getattr(tournament, 'organizer_access_expires_at', None)
-            if expires and timezone.now() > expires:
-                return False  # Access window has closed
-            return True
-        # Check StaffRole assignments (Sprint 10G RBAC)
-        from apps.tournaments.models.staffing import TournamentStaffAssignment
-        return TournamentStaffAssignment.objects.filter(
-            tournament=tournament, user=user, is_active=True,
-        ).exists()
+        return StaffPermissionChecker(tournament, user).can_access_organizer_hub()
 
-    def get(self, request, *args, **kwargs):
+    def _load(self, request):
         tournament = self.get_tournament()
         if not self.check_permission(tournament, request.user):
             raise Http404('Not authorized')
-        self.tournament = tournament
+        try:
+            TournamentLifecycleService.auto_advance(tournament)
+            tournament.refresh_from_db(fields=['status'])
+        except Exception:
+            pass
+        return tournament
+
+    def get(self, request, *args, **kwargs):
+        self.tournament = self._load(request)
         self.show_onboarding = request.GET.get('onboarding') == 'true'
         return super().get(request, *args, **kwargs)
 
@@ -110,13 +102,12 @@ class TOCView(LoginRequiredMixin, TemplateView):
         ctx['is_official'] = getattr(t, 'is_official', False)
         ctx['can_view_logs'] = bool(
             self.request.user.is_superuser
-            or self.request.user.is_staff
             or t.organizer_id == self.request.user.id
         )
 
         # Inject user capabilities for frontend RBAC enforcement
         user = self.request.user
-        if user.is_superuser or user.is_staff or t.organizer_id == user.id:
+        if user.is_superuser or t.organizer_id == user.id:
             ctx['user_capabilities'] = ['full_access']
         else:
             from apps.tournaments.models.staffing import TournamentStaffAssignment
@@ -157,46 +148,42 @@ class TOCView(LoginRequiredMixin, TemplateView):
         _struct_label, _struct_icon = _STRUCT_TAB.get(fmt, ('Brackets', 'git-branch'))
 
         base_tabs = [
-            {'id': 'overview', 'label': 'Overview', 'icon': 'layout-dashboard', 'group': 'Management'},
-            {'id': 'participants', 'label': 'Participants', 'icon': 'users', 'group': 'Management'},
-            {'id': 'payments', 'label': 'Payments', 'icon': 'wallet', 'group': 'Management'},
+            {'id': 'overview', 'label': 'Overview', 'icon': 'layout-dashboard', 'group': 'Workspace'},
+            {'id': 'participants', 'label': 'Participants', 'icon': 'users', 'group': 'Registration'},
         ]
+        base_tabs.append({'id': 'payments', 'label': 'Payments', 'icon': 'wallet', 'group': 'Registration'})
         if not is_solo:
-            base_tabs.append({'id': 'rosters', 'label': 'Rosters', 'icon': 'users-round', 'group': 'Management'})
-        base_tabs.extend([
-            {'id': 'checkin', 'label': 'Check-in', 'icon': 'user-check', 'group': 'Management'},
-            {'id': 'analytics', 'label': 'Analytics', 'icon': 'bar-chart-3', 'group': 'Management'},
-        ])
+            base_tabs.append({'id': 'rosters', 'label': 'Rosters', 'icon': 'users-round', 'group': 'Registration'})
+        base_tabs.append({'id': 'checkin', 'label': 'Check-in', 'icon': 'user-check', 'group': 'Registration'})
         if fmt:  # every format with a known competition structure gets this tab
             base_tabs.append({'id': 'brackets', 'label': _struct_label, 'icon': _struct_icon, 'group': 'Competition'})
         base_tabs.extend([
             {'id': 'matches', 'label': 'Matches', 'icon': 'swords', 'group': 'Competition'},
             {'id': 'schedule', 'label': 'Schedule', 'icon': 'calendar', 'group': 'Competition'},
+            {'id': 'disputes', 'label': 'Disputes', 'icon': 'scale', 'group': 'Competition'},
         ])
         if has_standings:
             base_tabs.append({'id': 'standings', 'label': 'Standings', 'icon': 'trophy', 'group': 'Competition'})
-        base_tabs.append({'id': 'streams', 'label': 'Streams', 'icon': 'tv', 'group': 'Competition'})
         # Show Lobbies for multiplayer/team games or when game has dedicated servers
         game_category = getattr(game, 'category', 'OTHER') if game else 'OTHER'
         show_lobby = game_has_servers or (not is_solo) or game_category in ('FPS', 'MOBA', 'BR', 'SPORTS')
         if show_lobby:
             base_tabs.append({'id': 'lobby', 'label': 'Lobbies', 'icon': 'server', 'group': 'Competition'})
         base_tabs.extend([
-            {'id': 'disputes', 'label': 'Disputes', 'icon': 'scale', 'group': 'Platform'},
-            {'id': 'announcements', 'label': 'Announcements', 'icon': 'megaphone', 'group': 'Platform'},
-            {'id': 'notifications', 'label': 'Notifications', 'icon': 'bell', 'group': 'Platform'},
+            {'id': 'announcements', 'label': 'Announcements', 'icon': 'megaphone', 'group': 'Communication'},
+            {'id': 'notifications', 'label': 'Notifications', 'icon': 'bell', 'group': 'Communication'},
+            {'id': 'prizes', 'label': 'Prize setup', 'icon': 'trophy', 'group': 'Rewards'},
+            {'id': 'results-achievements', 'label': 'Results & Achievements', 'icon': 'award', 'group': 'Rewards'},
+            {'id': 'public-hub-config', 'label': 'Public page layout', 'icon': 'monitor-smartphone', 'group': 'Event page'},
+            {'id': 'streams', 'label': 'Streams', 'icon': 'tv', 'group': 'Event page'},
+            {'id': 'rules', 'label': 'Rules & Info', 'icon': 'book-open', 'group': 'Event page'},
+            {'id': 'fan-predictions', 'label': 'Fan predictions', 'icon': 'pie-chart', 'group': 'Event page'},
+            {'id': 'match-center', 'label': 'Match page layout', 'icon': 'monitor-play', 'group': 'Event page'},
+            {'id': 'settings', 'label': 'Settings', 'icon': 'settings', 'group': 'Settings and reporting'},
+            {'id': 'analytics', 'label': 'Analytics', 'icon': 'bar-chart-3', 'group': 'Settings and reporting'},
         ])
         if ctx['can_view_logs']:
-            base_tabs.append({'id': 'logs', 'label': 'Logs', 'icon': 'activity', 'group': 'Platform'})
-        base_tabs.extend([
-            {'id': 'rules', 'label': 'Rules & Info', 'icon': 'book-open', 'group': 'Platform'},
-            {'id': 'settings', 'label': 'Settings', 'icon': 'settings', 'group': 'Platform'},
-            {'id': 'prizes', 'label': 'Prizes & Awards', 'icon': 'trophy', 'group': 'Engagement'},
-            {'id': 'results-achievements', 'label': 'Results & Achievements', 'icon': 'award', 'group': 'Engagement'},
-            {'id': 'public-hub-config', 'label': 'Public Hub Config', 'icon': 'monitor-smartphone', 'group': 'Engagement'},
-            {'id': 'fan-predictions', 'label': 'Fan Predictions', 'icon': 'pie-chart', 'group': 'Engagement'},
-            {'id': 'match-center', 'label': 'Match Center', 'icon': 'monitor-play', 'group': 'Engagement'},
-        ])
+            base_tabs.append({'id': 'logs', 'label': 'Activity log', 'icon': 'activity', 'group': 'Settings and reporting'})
 
         # Phase 4: apply format-specific tab label overrides and inject UI metadata
         # via the strategy registry so each format can rename/relabel its tabs
@@ -217,6 +204,24 @@ class TOCView(LoginRequiredMixin, TemplateView):
             format_hub_ui = _strategy.get_hub_ui()
 
         ctx['toc_tabs'] = base_tabs
+        groups = (
+            ('workspace', 'Workspace', 'layout-dashboard'),
+            ('registration', 'Registration', 'users'),
+            ('competition', 'Competition', 'brackets'),
+            ('communication', 'Communication', 'message-square'),
+            ('rewards', 'Rewards', 'trophy'),
+            ('event-page', 'Event page', 'panels-top-left'),
+            ('settings', 'Settings and reporting', 'settings-2'),
+        )
+        ctx['workspace_groups'] = [
+            {'id': key, 'label': label, 'icon': icon, 'tabs': [tab for tab in base_tabs if tab['group'] == label]}
+            for key, label, icon in groups
+        ]
+        from apps.tournaments.services.staff_permission_checker import accessible_tournaments
+        ctx['workspace_other_events'] = (
+            accessible_tournaments(self.request.user).exclude(pk=t.pk)
+            .select_related('game').order_by('-tournament_start', 'name')
+        )
         ctx['participation_type'] = participation
         ctx['is_solo'] = is_solo
         ctx['has_brackets'] = has_brackets
@@ -227,12 +232,13 @@ class TOCView(LoginRequiredMixin, TemplateView):
         ctx['format_hub_ui'] = format_hub_ui
         ctx['current_stage'] = t.get_current_stage() if hasattr(t, 'get_current_stage') else ''
 
-        # Provide initial settings payload so Settings tab can hydrate even if
-        # runtime API calls fail due transient client/network issues.
-        try:
-            initial_settings = TOCSettingsService.get_settings(t)
-        except Exception:
-            initial_settings = {}
+        # Match the settings API boundary when embedding a fallback payload.
+        initial_settings = {}
+        if StaffPermissionChecker(t, user).can_edit_settings():
+            try:
+                initial_settings = TOCSettingsService.get_settings(t)
+            except Exception:
+                pass
         ctx['toc_initial_settings_json'] = json.dumps(initial_settings, cls=DjangoJSONEncoder)
 
         config = t.config if isinstance(t.config, dict) else {}
@@ -240,14 +246,47 @@ class TOCView(LoginRequiredMixin, TemplateView):
         verification_policy = config.get('verification_policy') if isinstance(config.get('verification_policy'), dict) else {}
         ctx['toc_initial_detail_widgets_json'] = json.dumps(detail_widgets, cls=DjangoJSONEncoder)
         ctx['toc_verification_policy_json'] = json.dumps(verification_policy, cls=DjangoJSONEncoder)
-        ctx['show_onboarding'] = getattr(self, 'show_onboarding', False)
+        ctx['show_onboarding'] = t.status == Tournament.DRAFT and getattr(self, 'show_onboarding', False)
         ctx['toc_onboarding_bootstrap_json'] = json.dumps({
             "slug": t.slug,
-            "enabled": getattr(self, 'show_onboarding', False),
-            "forceOpen": getattr(self, 'show_onboarding', False),
+            "enabled": ctx['show_onboarding'],
+            "forceOpen": ctx['show_onboarding'],
             "isDraft": (t.status == 'draft'),
         }, cls=DjangoJSONEncoder)
         ctx['toc_detail_page_url'] = reverse('tournaments:detail', kwargs={'slug': t.slug})
+        ctx['workspace_art'] = t.banner_image.url if t.banner_image else (
+            fast_game_card(game) or static_poster(game.slug) if game else ''
+        )
+        ctx['workspace_entry_type'] = 'Duo' if duo_service.is_duo(t) else ('Solo' if is_solo else 'Team')
+        if 'full_access' in ctx['user_capabilities'] or 'edit_settings' in ctx['user_capabilities']:
+            ctx['workspace_registration_url'] = reverse('toc:registration_method', kwargs={'slug': t.slug})
+        if 'full_access' in ctx['user_capabilities'] and is_solo:
+            ctx['workspace_quick_ops_url'] = reverse('toc:quick', kwargs={'slug': t.slug})
+            ctx['workspace_competition_url'] = reverse('toc:competition', kwargs={'slug': t.slug})
+        if ctx['status'] not in (Tournament.DRAFT, Tournament.PENDING_APPROVAL):
+            public_url = self.request.build_absolute_uri(ctx['toc_detail_page_url'])
+            ctx['workspace_public_url'] = public_url
+            if ctx['status'] in (Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN):
+                method = registration_method.get_method(t)
+                links = []
+                if method[registration_method.QUICK]:
+                    quick_url = registration_method.quick_url(t)
+                    if quick_url:
+                        ctx['workspace_quick_url'] = self.request.build_absolute_uri(quick_url)
+                        links.append({'label': 'Quick Join', 'url': ctx['workspace_quick_url']})
+                if method[registration_method.FORM]:
+                    form_url = self.request.build_absolute_uri(registration_method.form_url(t))
+                    links.append({'label': 'OwnLobby registration form', 'url': form_url})
+                if method[registration_method.GOOGLE_FORM] and method['google_form_url']:
+                    try:
+                        form_url = registration_method.clean_google_form_url(method['google_form_url'])
+                    except ValueError:
+                        pass
+                    else:
+                        links.append({'label': 'Google Form', 'url': form_url})
+                ctx['workspace_registration_links'] = links
+                if ctx['status'] == Tournament.REGISTRATION_OPEN:
+                    ctx['workspace_invitation'] = f"Join {t.name} on OwnLobby.\n{public_url}"
         ctx['toc_tournament_hub_url'] = reverse('tournaments:tournament_hub', kwargs={'slug': t.slug})
         ctx['toc_detail_widgets_save_url'] = reverse('tournaments:detail_widgets_save', kwargs={'slug': t.slug})
         ctx['toc_match_center_api_url'] = reverse('toc_api:match-center-config', kwargs={'slug': t.slug})
@@ -269,12 +308,6 @@ class TOCRegistrationMethodView(TOCView):
     """Organizer turns on any mix of Quick Join, the OwnLobby form and a Google Form (CL-02)."""
 
     template_name = 'tournaments/toc/registration_method.html'
-
-    def _load(self, request):
-        tournament = self.get_tournament()
-        if not self.check_permission(tournament, request.user):
-            raise Http404('Not authorized')
-        return tournament
 
     def _page(self, request, tournament, **extra):
         from django.shortcuts import render
@@ -302,6 +335,8 @@ class TOCRegistrationMethodView(TOCView):
         from django.shortcuts import redirect
         from apps.tournaments.services import registration_method as rm
         tournament = self._load(request)
+        if not StaffPermissionChecker(tournament, request.user).can_edit_settings():
+            raise Http404('Not authorized')
         posted = {m: request.POST.get(m) == 'on' for m in rm.MODES}
         posted.update(default=request.POST.get('default', ''), google_form_url=request.POST.get('google_form_url', ''))
         try:
@@ -331,6 +366,8 @@ class TOCResponseImportView(TOCRegistrationMethodView):
     def post(self, request, *args, **kwargs):
         from apps.tournaments.services import response_import as ri
         tournament = self._load(request)
+        if not StaffPermissionChecker(tournament, request.user).can_manage_registrations():
+            raise Http404('Not authorized')
         if tournament.participation_type != tournament.SOLO:
             return self._render(request, tournament, error='Response import is for solo tournaments.')
         key = self._key(tournament)

@@ -107,7 +107,7 @@ class FreezeView(TOCBaseView):
         frozen_at = config.get('frozen', {}).get('frozen_at', '')
 
         return Response({
-            'message': 'Tournament frozen. All automation halted.',
+            'message': 'Tournament frozen.',
             'frozen_at': frozen_at,
         })
 

@@ -167,12 +167,18 @@ class InformationPagesBatchBTests(TestCase):
         self.assertEqual(resp.status_code, 302)
         self.assertTrue(ContactMessage.objects.filter(email="player@example.test").exists())
 
-    def test_social_links_are_icons_with_names_and_no_youtube(self):
+    def test_contact_social_icons_and_official_footer_youtube(self):
         html = self.client.get("/contact/").content.decode()
-        for label in ("Facebook", "Discord", "Instagram", "WhatsApp"):
-            self.assertIn('aria-label="%s"' % label, html)
-        self.assertNotIn("youtube.com", html.lower())
-        self.assertNotIn(">f<", html)
+        contact = html.split('<main id="main"', 1)[1].split("</main>", 1)[0]
+        footer = html.split("<footer", 1)[1].split("</footer>", 1)[0]
+        for label in ("Facebook", "Discord", "Instagram", "WhatsApp", "YouTube"):
+            self.assertIn('aria-label="%s"' % label, contact)
+        self.assertNotIn(">f<", contact)
+        for section in (contact, footer):
+            self.assertEqual(
+                {url for url in _hrefs(section) if "youtube.com" in url.lower()},
+                {"https://www.youtube.com/@ownlobbygg"},
+            )
 
     def test_about_page_is_plain_language(self):
         html = self.client.get("/about/").content.decode()

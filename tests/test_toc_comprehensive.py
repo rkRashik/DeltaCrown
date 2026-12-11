@@ -602,8 +602,9 @@ class TestTOCLifecycleAPI:
         """Freeze endpoint requires a reason."""
         url = reverse('toc_api:lifecycle-freeze', kwargs={'slug': tournament.slug})
         response = organizer_client.post(url, data={}, format='json')
-        # Should return 400 (missing reason) or 200 if reason is optional
-        assert response.status_code in (200, 400)
+        assert response.status_code == 400
+        tournament.refresh_from_db()
+        assert not (tournament.config or {}).get('frozen')
 
     def test_freeze_with_reason(self, organizer_client, tournament):
         """Freeze with reason should succeed."""
@@ -613,7 +614,11 @@ class TestTOCLifecycleAPI:
             data={'reason': 'Emergency maintenance'},
             format='json',
         )
-        assert response.status_code in (200, 201, 400)
+        assert response.status_code == 200
+        tournament.refresh_from_db()
+        frozen = tournament.config['frozen']
+        assert frozen['reason'] == 'Emergency maintenance'
+        assert response.json() == {'message': 'Tournament frozen.', 'frozen_at': frozen['frozen_at']}
 
     def test_unfreeze_endpoint(self, organizer_client, tournament):
         """Unfreeze endpint accessible."""

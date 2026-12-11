@@ -94,8 +94,14 @@ class StaffPermissionChecker:
             ]
         elif self.assignment and self.assignment.role:
             # Phase 7: capabilities JSON → permission list
-            caps = self.assignment.role.capabilities or {}
-            self._permissions = [k for k, v in caps.items() if v]
+            from apps.tournaments.models.staffing import TournamentStaffAssignment
+            roles = TournamentStaffAssignment.objects.filter(
+                tournament=self.tournament, user=self.user, is_active=True,
+            ).select_related('role')
+            self._permissions = sorted({
+                key for assignment in roles
+                for key, enabled in (assignment.role.capabilities or {}).items() if enabled
+            })
         elif self.staff and self.staff.role:
             # Legacy fallback
             self._permissions = getattr(self.staff.role, 'permissions', None) or []
@@ -108,8 +114,8 @@ class StaffPermissionChecker:
         return self.tournament.organizer_id == self.user.id
     
     def is_superuser(self) -> bool:
-        """Check if user is superuser/staff"""
-        return self.user.is_superuser or self.user.is_staff
+        """Only platform superadministrators have cross-tournament access."""
+        return self.user.is_superuser
     
     def is_staff_member(self) -> bool:
         """Check if user is an active staff member (Phase 7 or legacy)"""
@@ -117,23 +123,31 @@ class StaffPermissionChecker:
     
     def can_access_organizer_hub(self) -> bool:
         """Check if user can access organizer hub at all"""
-        return self.is_organizer() or self.is_superuser() or self.is_staff_member()
+        if not self.user.is_authenticated:
+            return False
+        if self.is_superuser():
+            return True
+        if self.is_organizer():
+            from django.utils import timezone
+            expires = self.tournament.organizer_access_expires_at
+            return not expires or timezone.now() <= expires
+        return self.is_staff_member()
     
     def has_permission(self, permission_code: str) -> bool:
         """Check if user has specific permission"""
-        if self.is_organizer() or self.is_superuser():
+        if self.is_organizer() or self.is_superuser() or 'full_access' in self.permissions:
             return True
         return permission_code in self.permissions
     
     def has_any(self, permission_codes: list) -> bool:
         """Check if user has ANY of the specified permissions"""
-        if self.is_organizer() or self.is_superuser():
+        if self.is_organizer() or self.is_superuser() or 'full_access' in self.permissions:
             return True
         return any(code in self.permissions for code in permission_codes)
     
     def has_all(self, permission_codes: list) -> bool:
         """Check if user has ALL of the specified permissions"""
-        if self.is_organizer() or self.is_superuser():
+        if self.is_organizer() or self.is_superuser() or 'full_access' in self.permissions:
             return True
         return all(code in self.permissions for code in permission_codes)
     
@@ -169,3 +183,18 @@ class StaffPermissionChecker:
     def can_view_analytics(self) -> bool:
         """Can view tournament analytics"""
         return self.has_permission('view_all')
+
+
+def accessible_tournaments(user):
+    """Management catalog scoped to ownership or active delegated roles."""
+    from django.db.models import Q
+    from django.utils import timezone
+    tournaments = Tournament.objects.filter(is_deleted=False)
+    if not user.is_authenticated:
+        return tournaments.none()
+    if user.is_superuser:
+        return tournaments
+    return tournaments.filter(
+        Q(organizer=user) & (Q(organizer_access_expires_at__isnull=True) | Q(organizer_access_expires_at__gte=timezone.now()))
+        | Q(epic73_staff_assignments__user=user, epic73_staff_assignments__is_active=True)
+    ).distinct()

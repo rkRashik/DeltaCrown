@@ -381,6 +381,330 @@ class CreateAPIFeeIntegrationTest(TestCase):
         data = resp.json()
         self.assertEqual(data["hosting_fee_charged"], 0)
 
+    def test_creation_saves_the_selected_platform(self):
+        response = self._post(self.staff, platform=Tournament.MOBILE)
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        self.assertEqual(tournament.platform, Tournament.MOBILE)
+
+    def test_workspace_access_is_tournament_scoped(self):
+        from apps.tournaments.models.staffing import StaffRole, TournamentStaffAssignment
+        from unittest.mock import patch
+        response = self._post(self.staff)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        Tournament.objects.filter(pk=tournament.pk).update(organizer=self.regular)
+        delegate = User.objects.create_user(username="scoped-editor", email="scoped-editor@test.com")
+        spectator = User.objects.create_user(username="scoped-spectator", email="scoped-spectator@test.com")
+        platform_staff = User.objects.create_user(username="platform-staff", email="platform-staff@test.com", is_staff=True)
+        role = StaffRole.objects.create(name="Event editor test", code="event-editor-test", capabilities={"edit_settings": True})
+        assignment = TournamentStaffAssignment.objects.create(tournament=tournament, user=delegate, role=role)
+        observer_role = StaffRole.objects.create(name="Event observer test", code="event-observer-test", capabilities={"view_all": True})
+        observer_assignment = TournamentStaffAssignment.objects.create(tournament=tournament, user=delegate, role=observer_role)
+        url = f"/api/toc/{tournament.slug}/settings/"
+        for user in (self.regular, delegate, self.staff):
+            self.client.force_login(user)
+            self.assertEqual(self.client.get(url).status_code, 200)
+            self.assertEqual(self.client.put(url, {"name": tournament.name}, content_type="application/json").status_code, 200)
+            self.assertEqual(self.client.get(f"/toc/{tournament.slug}/").status_code, 200)
+        for user in (spectator, platform_staff):
+            self.client.force_login(user)
+            with patch("apps.tournaments.api.toc.base.TournamentLifecycleService.auto_advance") as advance:
+                self.assertEqual(self.client.get(url).status_code, 403)
+                advance.assert_not_called()
+            self.assertEqual(self.client.put(url, {"name": "Forbidden"}, content_type="application/json").status_code, 403)
+            self.assertEqual(self.client.get(f"/toc/{tournament.slug}/").status_code, 404)
+        role.capabilities = {"view_all": True}
+        role.save(update_fields=["capabilities"])
+        self.client.force_login(delegate)
+        self.assertEqual(self.client.put(url, {"name": "Forbidden"}, content_type="application/json").status_code, 403)
+        for tool in ("quick", "competition"):
+            tool_url = reverse(f"toc:{tool}", kwargs={"slug": tournament.slug})
+            self.assertEqual(self.client.get(tool_url).status_code, 404)
+        assignment.is_active = False
+        assignment.save(update_fields=["is_active"])
+        observer_assignment.is_active = False
+        observer_assignment.save(update_fields=["is_active"])
+        self.client.force_login(delegate)
+        self.assertEqual(self.client.get(url).status_code, 403)
+        tournament.refresh_from_db()
+        self.assertNotEqual(tournament.name, "Forbidden")
+
+    def test_participant_and_payment_tools_require_scoped_capabilities(self):
+        from apps.tournaments.models.staffing import StaffRole, TournamentStaffAssignment
+        from apps.tournaments.models import Registration
+
+        response = self._post(self.staff)
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        role = StaffRole.objects.create(name="Scoped staff test", code="scoped-staff-test", capabilities={"view_all": True})
+        TournamentStaffAssignment.objects.create(tournament=tournament, user=self.regular, role=role)
+        registration = Registration.objects.create(tournament=tournament, user=self.regular, status=Registration.PENDING)
+        self.client.force_login(self.regular)
+        base = f"/api/toc/{tournament.slug}/"
+        self.assertEqual(self.client.get(base + "participants/").status_code, 403)
+        shell = self.client.get(reverse("toc:hub", kwargs={"slug": tournament.slug}))
+        self.assertEqual(shell.status_code, 200)
+        self.assertEqual(json.loads(shell.context["toc_initial_settings_json"]), {})
+        self.assertEqual(self.client.get(base + "payments/").status_code, 403)
+        role.capabilities = {"manage_registrations": True}
+        role.save(update_fields=["capabilities"])
+        self.assertEqual(self.client.get(base + "participants/").status_code, 200)
+        self.assertEqual(self.client.get(base + "payments/").status_code, 403)
+        self.assertEqual(self.client.post(base + f"participants/{registration.pk}/verify-payment/").status_code, 403)
+        role.capabilities = {"approve_payments": True}
+        role.save(update_fields=["capabilities"])
+        self.assertEqual(self.client.get(base + "payments/").status_code, 200)
+        self.assertEqual(self.client.post(base + f"participants/{registration.pk}/approve/").status_code, 403)
+        registration.refresh_from_db()
+        self.assertEqual(registration.status, Registration.PENDING)
+
+    def test_switcher_catalog_includes_only_authorized_tournaments(self):
+        from apps.tournaments.models.staffing import StaffRole, TournamentStaffAssignment
+        from apps.tournaments.services.staff_permission_checker import accessible_tournaments
+        first = Tournament.objects.get(slug=self._post(self.staff).json()["tournament"]["slug"])
+        second = Tournament.objects.get(slug=self._post(self.staff).json()["tournament"]["slug"])
+        Tournament.objects.filter(pk=first.pk).update(organizer=self.regular)
+        delegate = User.objects.create_user(username="switcher-delegate", email="switcher@test.com")
+        unrelated = User.objects.create_user(username="switcher-staff", email="switcher-staff@test.com", is_staff=True)
+        role = StaffRole.objects.create(name="Switcher role test", code="switcher-test", capabilities={"view_all": True})
+        TournamentStaffAssignment.objects.create(tournament=first, user=delegate, role=role)
+        TournamentStaffAssignment.objects.create(tournament=second, user=delegate, role=role, is_active=False)
+        for user, expected in ((self.regular, {first.pk}), (delegate, {first.pk}), (unrelated, set()), (self.staff, {first.pk, second.pk})):
+            self.assertEqual(set(accessible_tournaments(user).values_list("pk", flat=True)), expected)
+
+    def test_settings_resources_remain_scoped_to_the_selected_event(self):
+        from apps.tournaments.models.game_config import GameMatchConfig, MapPoolEntry, ServerRegion, RulebookVersion
+        from apps.tournaments.models import Match
+        first = Tournament.objects.get(slug=self._post(self.staff).json()["tournament"]["slug"])
+        second = Tournament.objects.get(slug=self._post(self.staff).json()["tournament"]["slug"])
+        Tournament.objects.filter(pk=first.pk).update(organizer=self.regular)
+        config, _ = GameMatchConfig.objects.get_or_create(tournament=second)
+        entry = MapPoolEntry.objects.create(config=config, map_name="Other event map")
+        region = ServerRegion.objects.create(tournament=second, name="Other event region", code="test")
+        rulebook = RulebookVersion.objects.create(tournament=second, version="1", content="Existing rules")
+        match = Match.objects.create(tournament=second, round_number=1, match_number=1)
+        self.client.force_login(self.regular)
+        base = f"/api/toc/{first.slug}/settings/"
+        requests = [
+            ("put", f"map-pool/{entry.pk}/", {"map_name": "Changed"}),
+            ("delete", f"map-pool/{entry.pk}/", {}),
+            ("post", "map-pool/toggle/", {"map_id": str(entry.pk), "is_active": False}),
+            ("delete", f"regions/{region.pk}/", {}),
+            ("put", f"rulebook/{rulebook.pk}/", {"content": "Changed"}),
+            ("post", f"rulebook/{rulebook.pk}/publish/", {}),
+            ("get", f"veto/{match.pk}/", {}),
+            ("post", f"veto/{match.pk}/", {}),
+        ]
+        for method, path, payload in requests:
+            with self.subTest(path=path, method=method):
+                response = getattr(self.client, method)(base + path, payload, content_type="application/json")
+                self.assertEqual(response.status_code, 404)
+        entry.refresh_from_db()
+        rulebook.refresh_from_db()
+        self.assertEqual(entry.map_name, "Other event map")
+        self.assertTrue(entry.is_active)
+        self.assertEqual(rulebook.content, "Existing rules")
+        self.assertFalse(rulebook.is_active)
+        self.assertTrue(ServerRegion.objects.filter(pk=region.pk).exists())
+
+    def test_settings_dates_round_trip_in_the_event_timezone(self):
+        from datetime import datetime, timezone as dt_timezone
+        response = self._post(self.staff)
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        instant = datetime(2035, 5, 20, 12, 0, tzinfo=dt_timezone.utc)
+        Tournament.objects.filter(pk=tournament.pk).update(
+            tournament_start=instant, timezone_name="Asia/Dhaka",
+        )
+        self.client.force_login(self.staff)
+        url = f"/api/toc/{tournament.slug}/settings/"
+        dates = self.client.get(url).json()["dates"]
+        self.assertEqual(dates["tournament_start"], "2035-05-20T18:00:00+06:00")
+        # datetime-local sends a wall time without an offset, in the event zone.
+        for zone, wall, expected_hour in (
+            ("Asia/Dhaka", "2035-05-20 18:00", 12),
+            ("Asia/Tokyo", "2035-05-20 18:00", 9),
+            ("Asia/Tokyo", "2035-05-20T12:00:00+00:00", 12),
+        ):
+            saved = self.client.put(url, {
+                "timezone_name": zone, "tournament_start": wall,
+            }, content_type="application/json")
+            self.assertEqual(saved.status_code, 200, saved.content)
+            tournament.refresh_from_db()
+            self.assertEqual(tournament.tournament_start.hour, expected_hour)
+
+        rejected = self.client.put(url, {"registration_end": "2036-05-21T12:00:00+00:00"}, content_type="application/json")
+        self.assertEqual(rejected.status_code, 400, rejected.content)
+        self.assertIn("registration_end", rejected.json()["error"]["fields"])
+
+    def test_publishing_a_rulebook_version_updates_public_rules(self):
+        response = self._post(self.staff, rules_text="Previous rulebook")
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        self.client.force_login(self.staff)
+        url = f"/api/toc/{tournament.slug}/settings/rulebook/"
+        saved = self.client.post(url, {
+            "version": "2.0",
+            "content": '<h3 class="old-style">Fair play</h3><ol><li>Check in</li></ol>',
+        }, content_type="application/json")
+        self.assertEqual(saved.status_code, 201, saved.content)
+        expected = "<h3>Fair play</h3><ol><li>Check in</li></ol>"
+        version = self.client.get(url).json()[0]
+        self.assertEqual(version["content"], expected)
+        self.assertEqual(version["content_html"], expected)
+        tournament.refresh_from_db()
+        self.assertEqual(tournament.rules_text, "Previous rulebook")
+        response = self.client.post(f'{url}{version["id"]}/publish/')
+        self.assertEqual(response.status_code, 200, response.content)
+        tournament.refresh_from_db()
+        self.assertEqual(tournament.rules_text, expected)
+        from apps.tournaments.models import AuditLog
+        self.assertTrue(AuditLog.objects.filter(tournament_id=tournament.pk, action="POST settings-rulebook-publish").exists())
+        preview = self.client.get(reverse("tournaments:detail", kwargs={"slug": tournament.slug}), {"view_as": "spectator"})
+        self.assertContains(preview, expected, html=True)
+
+    def test_rich_text_survives_creation_settings_and_public_rendering(self):
+        description = "<h3>ম্যাচের বিবরণ 🎮</h3><p><strong>Welcome</strong> &lt;players&gt;</p>"
+        rules = '<ol><li>Check the <a href="https://example.com/rules">schedule</a>.</li></ol>'
+        response = self._post(self.staff, description=description, rules_text=rules)
+        self.assertEqual(response.status_code, 201)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        self.assertEqual(tournament.description, description)
+        self.assertEqual(tournament.rules_text, rules)
+
+        self.client.force_login(self.staff)
+        settings_url = f"/api/toc/{tournament.slug}/settings/"
+        revised_rules = rules + '<blockquote class="old-style">Play fair.</blockquote>'
+        for _ in range(2):
+            saved = self.client.put(settings_url, {"rules_text": revised_rules}, content_type="application/json")
+            self.assertEqual(saved.status_code, 200, saved.content)
+            settings = self.client.get(settings_url).json()
+            revised_rules = settings["rich_text_html"]["rules_text"]
+            self.assertEqual(revised_rules, rules + "<blockquote>Play fair.</blockquote>")
+            self.assertEqual(settings["rich_text_html"]["description"], description)
+
+        public_url = reverse("tournaments:detail", kwargs={"slug": tournament.slug})
+        self.assertContains(self.client.get(public_url, {"view_as": "spectator"}), description, html=True)
+        Tournament.objects.filter(pk=tournament.pk).update(status=Tournament.PUBLISHED)
+        public = Client().get(public_url)
+        self.assertContains(public, revised_rules, html=True)
+        self.assertNotContains(public, "old-style")
+
+        rules_dashboard = f"/api/toc/{tournament.slug}/rules/"
+        section_url = f"{rules_dashboard}sections/general/"
+        markdown = "**Match conduct**\n\n1. Join\n2. Play"
+        added = self.client.post(section_url, {"content": markdown}, content_type="application/json")
+        self.assertEqual(added.status_code, 200, added.content)
+        general = self.client.get(rules_dashboard).json()["sections"][0]
+        self.assertEqual(general["content"], markdown)
+        self.assertIn("<strong>Match conduct</strong>", general["content_html"])
+        self.assertIn("<ol>", general["content_html"])
+        updated = self.client.post(section_url, {
+            "content": '<p class="old-style"><em>Play fair</em></p>',
+        }, content_type="application/json")
+        self.assertEqual(updated.status_code, 200, updated.content)
+        general = self.client.get(rules_dashboard).json()["sections"][0]
+        self.assertEqual(general["content"], "<p><em>Play fair</em></p>")
+        self.assertEqual(general["content_html"], general["content"])
+
+    def test_creation_rejects_unsupported_platform(self):
+        response = self._post(self.staff, platform="other")
+        self.assertEqual(response.status_code, 400, response.content)
+
+    def test_creation_saves_prize_shares_in_the_supported_distribution_format(self):
+        from apps.tournaments.services.prize_config_service import PrizeConfigService
+
+        response = self._post(
+            self.staff, prize_currency="DC", prize_deltacoin=150,
+            prize_distribution={"first_percent": 60, "second_percent": 30, "third_percent": 10},
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        self.assertEqual(tournament.prize_distribution["percent"], {"1": 60, "2": 30, "3": 10})
+        self.assertEqual([row["coins"] for row in PrizeConfigService.get_config(tournament)["placements"]], [90, 45, 15])
+
+    def test_creation_rejects_prize_shares_that_do_not_add_up(self):
+        response = self._post(
+            self.staff, prize_deltacoin=150,
+            prize_distribution={"percent": {"1": 60, "2": 30, "3": 20}},
+        )
+        self.assertEqual(response.status_code, 400, response.content)
+
+    def test_public_page_uses_configured_prize_and_omits_legacy_metadata(self):
+        response = self._post(
+            self.staff,
+            description="A knockout cup.\n\n[Organizer Metadata]\nSupport Contact: internal-reference",
+            prize_currency="DC",
+            prize_deltacoin=150,
+        )
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        Tournament.objects.filter(pk=tournament.pk).update(status=Tournament.PUBLISHED)
+
+        page = self.client.get(reverse("tournaments:detail", kwargs={"slug": tournament.slug}))
+
+        self.assertContains(page, "A knockout cup.")
+        self.assertContains(page, "150 Coins")
+        self.assertNotContains(page, "internal-reference")
+
+        detail_url = reverse("tournaments_api:tournament-detail", kwargs={"pk": tournament.pk})
+        detail_response = self.client.get(detail_url)
+        self.assertEqual(detail_response.status_code, 200)
+        self.assertEqual(detail_response.json()["description"], "A knockout cup.")
+        self.assertEqual(self.client.get(self.url).status_code, 200)
+
+    def test_organizer_can_configure_checkout_and_keep_review_notes_private(self):
+        payload = self._post(self.staff, name=_fresh_name()).json()["tournament"]
+        slug = payload["slug"]
+        self.client.force_login(self.staff)
+        methods_url = reverse("toc_api:settings-payment-methods", kwargs={"slug": slug})
+        note_url = reverse("toc_api:settings-payment-verification-note", kwargs={"slug": slug})
+        response = self.client.post(methods_url, {"method": "nagad"}, content_type="application/json")
+        self.assertEqual(response.status_code, 400)
+        response = self.client.post(methods_url, {
+            "method": "nagad", "nagad_account_number": "00000000000",
+            "nagad_instructions": "Use the registration number with payment.",
+        }, content_type="application/json")
+        self.assertEqual(response.status_code, 201, response.content)
+        methods = self.client.get(methods_url).json()
+        self.assertEqual(methods[0]["account_number"], "00000000000")
+        self.assertEqual(methods[0]["instructions"], "Use the registration number with payment.")
+
+        note = "Review the registration reference before approval."
+        self.assertEqual(self.client.put(note_url, {"note": note}, content_type="application/json").json(), {"note": note})
+        self.assertEqual(self.client.get(note_url).json(), {"note": note})
+        tournament = Tournament.objects.get(slug=slug)
+        Tournament.objects.filter(pk=tournament.pk).update(status=Tournament.PUBLISHED)
+        self.client.force_login(self.regular)
+        self.assertEqual(self.client.get(note_url).status_code, 403)
+        self.assertNotContains(self.client.get(reverse("tournaments:detail", kwargs={"slug": slug})), note)
+
+    def test_paid_checkout_uses_enabled_methods_with_legacy_fallback(self):
+        from apps.tournaments.models import Registration, TournamentPaymentMethod
+        from apps.tournaments.views.smart_registration import SmartRegistrationView
+
+        response = self._post(self.staff, name=_fresh_name(), has_entry_fee=True, entry_fee_amount="120",
+                              entry_fee_currency="BDT", payment_methods=["bkash"])
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        registration = Registration.objects.create(tournament=tournament, user=self.regular, status=Registration.PENDING)
+        self.client.force_login(self.regular)
+        checkout = reverse("tournaments:payment_complete", kwargs={"registration_id": registration.pk})
+        legacy_page = self.client.get(checkout)
+        self.assertContains(legacy_page, 'data-value="bkash"')
+        self.assertNotContains(legacy_page, 'value="deltacoin"')
+
+        TournamentPaymentMethod.objects.create(
+            tournament=tournament, method="nagad", nagad_account_number="00000000000",
+            nagad_instructions="Include the entry reference.",
+        )
+        configured_page = self.client.get(checkout)
+        self.assertContains(configured_page, "Include the entry reference.")
+        self.assertNotContains(configured_page, 'data-value="bkash"')
+        self.assertEqual(
+            [row["method"] for row in SmartRegistrationView._get_payment_methods_context(tournament)], ["nagad"]
+        )
+
     def test_staff_creates_successfully_with_optional_media(self):
         resp = self._post_multipart(self.staff, name=_fresh_name())
         self.assertEqual(resp.status_code, 201, resp.content)

@@ -50,6 +50,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction, IntegrityError
 from django.utils import timezone
 from apps.tournaments.models.tournament import Tournament, TournamentVersion
+from apps.tournaments.services.rich_text import RICH_TEXT_FIELDS, clean_rich_text_source
 from apps.games.models.game import Game
 import logging
 
@@ -153,10 +154,16 @@ class TournamentService:
         # Create tournament
         tournament = Tournament(
             name=data['name'],
-            description=data.get('description', ''),
+            description=clean_rich_text_source(data.get('description', '')),
             organizer=organizer,
             game=game,
             format=data['format'],
+            platform=data.get('platform', Tournament.PC),
+            mode=data.get('mode', Tournament.ONLINE),
+            venue_name=data.get('venue_name', ''),
+            venue_address=data.get('venue_address', ''),
+            venue_city=data.get('venue_city', ''),
+            venue_map_url=data.get('venue_map_url', ''),
             participation_type=data.get('participation_type', Tournament.TEAM),
             max_participants=max_participants,
             min_participants=min_participants,
@@ -164,6 +171,7 @@ class TournamentService:
             registration_end=reg_end,
             tournament_start=tour_start,
             tournament_end=data.get('tournament_end'),
+            timezone_name=data.get('timezone_name', 'Asia/Dhaka'),
             status=Tournament.DRAFT,
             
             # Prize pool
@@ -201,7 +209,10 @@ class TournamentService:
             enable_fan_voting=data.get('enable_fan_voting', False),
             
             # Rules
-            rules_text=data.get('rules_text', ''),
+            rules_text=clean_rich_text_source(data.get('rules_text', '')),
+            social_discord=data.get('social_discord', ''),
+            social_website=data.get('social_website', ''),
+            support_info=clean_rich_text_source(data.get('support_info', '')),
             
             # SEO
             meta_description=data.get('meta_description', ''),
@@ -229,7 +240,8 @@ class TournamentService:
         _saved = False
         for _attempt in range(5):
             try:
-                tournament.save()
+                with transaction.atomic():
+                    tournament.save()
                 _saved = True
                 break
             except IntegrityError as _exc:
@@ -374,6 +386,8 @@ class TournamentService:
             if field in data:
                 old_value = getattr(tournament, field)
                 new_value = data[field]
+                if field in RICH_TEXT_FIELDS:
+                    new_value = clean_rich_text_source(new_value)
                 if old_value != new_value:
                     setattr(tournament, field, new_value)
                     changes.append(f"{field}: {old_value} → {new_value}")

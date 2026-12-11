@@ -166,19 +166,38 @@ class PrizeConfigService:
         legacy_dist = getattr(tournament, 'prize_distribution', None) or {}
         placements = []
         if isinstance(legacy_dist, dict) and legacy_dist:
-            for raw_key, raw_value in legacy_dist.items():
-                rank = _to_int(re.sub(r'\D', '', str(raw_key) or '0'), 0)
-                if rank <= 0:
-                    continue
-                fiat = int(_to_decimal(raw_value))
-                placements.append({
-                    'rank': rank,
-                    'title': _ordinal(rank),
-                    'percent': 0 if not fiat_pool else round((fiat / fiat_pool) * 100),
-                    'fiat': fiat,
-                    'coins': 0,
-                })
-            placements.sort(key=lambda p: p['rank'])
+            shares = legacy_dist.get('percent')
+            legacy_fields = ('first_percent', 'second_percent', 'third_percent')
+            if shares is None and any(key in legacy_dist for key in legacy_fields):
+                shares = {str(rank): legacy_dist.get(key, 0) for rank, key in enumerate(legacy_fields, 1)}
+            if isinstance(shares, dict):
+                percentages = [_to_int(shares.get(str(rank)), 0) for rank in (1, 2, 3)]
+                if sum(percentages) == 100 and all(0 <= part <= 100 for part in percentages):
+                    for rank, percent in enumerate(percentages, 1):
+                        placements.append({
+                            'rank': rank,
+                            'title': _ordinal(rank),
+                            'percent': percent,
+                            'fiat': fiat_pool * percent // 100,
+                            'coins': coin_pool * percent // 100,
+                        })
+                    # Match the payout service convention for indivisible units.
+                    placements[0]['fiat'] += fiat_pool - sum(row['fiat'] for row in placements)
+                    placements[0]['coins'] += coin_pool - sum(row['coins'] for row in placements)
+            else:
+                for raw_key, raw_value in legacy_dist.items():
+                    rank = _to_int(re.sub(r'\D', '', str(raw_key) or '0'), 0)
+                    if rank <= 0:
+                        continue
+                    fiat = int(_to_decimal(raw_value))
+                    placements.append({
+                        'rank': rank,
+                        'title': _ordinal(rank),
+                        'percent': 0 if not fiat_pool else round((fiat / fiat_pool) * 100),
+                        'fiat': fiat,
+                        'coins': 0,
+                    })
+                placements.sort(key=lambda p: p['rank'])
         if not placements:
             placements = [dict(p) for p in _DEFAULT_PLACEMENTS]
             for p in placements:
