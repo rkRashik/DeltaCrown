@@ -64,3 +64,53 @@ def test_detail_has_no_countdown_once_start_has_passed(client, make_tournament):
     assert response.status_code == 200
     assert response.context['countdown_target'] is None
     assert '00:00:00' not in response.content.decode()
+
+
+# ── Spotlight classes: featured / live / registration open / upcoming / finished / none ──
+
+def _slugs(events):
+    return [t.slug for t in events]
+
+
+def test_spotlight_includes_live_events_that_already_started(make_tournament):
+    from apps.tournaments.views.discovery import spotlight_events
+    live = make_tournament('live-now', Tournament.LIVE, start_in_days=-1, tournament_end=timezone.now() + timedelta(days=1))
+    open_soon = make_tournament('open-later', Tournament.REGISTRATION_OPEN, start_in_days=2)
+
+    assert _slugs(spotlight_events()) == [live.slug, open_soon.slug]  # live first, then registration open
+
+
+def test_spotlight_orders_registration_open_before_upcoming(make_tournament):
+    from apps.tournaments.views.discovery import spotlight_events
+    make_tournament('published-soon', Tournament.PUBLISHED, start_in_days=1)
+    make_tournament('closed-soon', Tournament.REGISTRATION_CLOSED, start_in_days=2)
+    open_later = make_tournament('open-later', Tournament.REGISTRATION_OPEN, start_in_days=5)
+
+    assert _slugs(spotlight_events())[0] == open_later.slug
+
+
+def test_spotlight_never_holds_finished_cancelled_draft_or_stale_live_events(make_tournament):
+    from apps.tournaments.views.discovery import spotlight_events
+    make_tournament('done', Tournament.COMPLETED, start_in_days=-3)
+    make_tournament('cancelled', Tournament.CANCELLED, start_in_days=2)
+    make_tournament('draft', Tournament.DRAFT, start_in_days=2)
+    make_tournament('stale-live', Tournament.LIVE, start_in_days=-9, tournament_end=timezone.now() - timedelta(days=2))
+
+    assert spotlight_events() == []
+
+
+def test_featured_flag_only_counts_for_eligible_events(make_tournament):
+    from apps.tournaments.views.discovery import spotlight_events
+    make_tournament('featured-but-done', Tournament.COMPLETED, start_in_days=-3, is_featured=True)
+    open_soon = make_tournament('open-soon', Tournament.REGISTRATION_OPEN, start_in_days=2)
+
+    assert _slugs(spotlight_events()) == [open_soon.slug]
+
+
+def test_empty_listing_renders_a_compact_header_not_a_hero(client, make_tournament):
+    make_tournament('done', Tournament.COMPLETED, start_in_days=-3)
+
+    html = client.get(reverse('tournaments:list')).content.decode()
+
+    assert 'id="discovery-hero"' not in html
+    assert 'ol-discovery-header' in html

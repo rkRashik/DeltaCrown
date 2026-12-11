@@ -37,20 +37,10 @@
     outline-offset: 3px;
 }
 
-.ol-discovery-intro {
-    display: flex;
-    align-items: center;
-    background: #17191f;
-}
-.ol-discovery-intro h1 {
-    max-width: 22ch;
-    color: #f6f1e7;
-    font: 700 clamp(2.15rem, 4.5vw, 3.6rem)/1.08 var(--ol-font-display, system-ui);
-    letter-spacing: -.035em;
-    text-wrap: balance;
-}
-.ol-discovery-intro p { color: #c3c0bc; margin: .8rem 0 1.2rem; }
-.ol-discovery-intro .ol-btn { min-height: 44px; }
+.ol-discovery-header { background: var(--ol-surface, #17181a); }
+.ol-discovery-header h1 { color: var(--ol-text, #f6f1e7); font: 600 1.75rem/1.2 var(--ol-font, Inter, system-ui, sans-serif); }
+.ol-discovery-header p { color: var(--ol-text-muted, #a7a198); margin: .35rem 0 0; max-width: 60ch; }
+.ol-discovery-header .ol-btn { min-height: 44px; }
 .tdm-content-section {
     margin: 16px 16px 0;
     padding: 16px;
@@ -62,9 +52,6 @@
 .tdm-content-section .tournament-prose { font-size: .875rem; }
 
 /* Discovery refinement: foundation tokens, 8px rhythm, borders only on fields and state. */
-.ol-discovery-steps { display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0 0 24px; padding: 0; list-style: none; color: var(--ol-text, #f6f1e7); font-size: .875rem; }
-.ol-discovery-steps li { display: flex; align-items: center; gap: 8px; }
-.ol-discovery-steps span { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 999px; background: var(--ol-surface-raised, #232427); color: var(--ol-saffron, #e2b761); font-size: .75rem; font-weight: 600; }
 .ol-discovery-toolbar { display: flex; gap: 8px; }
 .ol-discovery-search { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--ol-border, #38332c); border-radius: var(--ol-radius-md, 10px); background: var(--ol-surface, #17181a); color: var(--ol-text-muted, #a7a198); }
 .ol-discovery-search:focus-within { border-color: var(--ol-saffron, #e2b761); }

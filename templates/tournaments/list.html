@@ -335,6 +335,20 @@
 <div class="dc-tourn-desktop esports-bg min-h-screen select-none">
 
     {# ── Standardized Swipable Hero Carousel ── #}
+    {% if not featured_tournaments %}
+    {# Nothing live, open or upcoming: a compact header instead of an empty hero. #}
+    <header class="ol-discovery-header">
+      <div class="max-w-[1600px] mx-auto px-4 lg:px-6 py-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1>Tournaments</h1>
+          <p>No events are live or open for registration right now. Browse past events below, or host your own.</p>
+        </div>
+        <a href="{% url 'tournaments:create' %}" class="ol-btn ol-btn--secondary">
+          <i data-lucide="plus-circle" class="w-4 h-4" aria-hidden="true"></i> Create tournament
+        </a>
+      </div>
+    </header>
+    {% else %}
     <div id="discovery-hero" tabindex="0" class="hero-container w-full h-[360px] md:h-[420px] bg-black focus:outline-none">
       
       {% for t in featured_tournaments %}
@@ -373,7 +387,7 @@
                 <a href="{% if t.id in organizer_tournaments %}{% url 'toc:hub' t.slug %}{% elif t.id in user_registered_tournaments and t.effective_status == 'live' %}{% url 'tournaments:tournament_hub' t.slug %}{% elif t.effective_status == 'registration_open' %}{{ t.discovery_eligibility.action_url|default:'#' }}{% else %}{% url 'tournaments:detail' t.slug %}{% endif %}"
                    class="ol-btn ol-btn--primary ol-btn--lg">
                   <i data-lucide="{% if t.effective_status == 'live' %}play{% elif t.effective_status == 'registration_open' %}swords{% else %}arrow-right{% endif %}" class="w-4 h-4 fill-current"></i>
-                  {% if t.id in organizer_tournaments %}Manage Event{% elif t.id in user_registered_tournaments and t.effective_status == 'live' %}Enter Hub{% elif t.effective_status == 'live' %}Watch Live{% elif t.effective_status == 'registration_open' %}{% if t.discovery_eligibility.action_label == 'View Details' %}View Tournament{% else %}{{ t.discovery_eligibility.action_label|default:'Join Tournament' }}{% endif %}{% else %}View Tournament{% endif %}
+                  {% if t.id in organizer_tournaments %}Manage Event{% elif t.id in user_registered_tournaments and t.effective_status == 'live' %}Enter Hub{% elif t.effective_status == 'live' %}View live event{% elif t.effective_status == 'registration_open' %}{% if t.discovery_eligibility.action_label == 'View Details' %}View Tournament{% else %}{{ t.discovery_eligibility.action_label|default:'Join Tournament' }}{% endif %}{% else %}View Tournament{% endif %}
                 </a>
                 
                 {% if t.prize_pool or t.prize_deltacoin %}
@@ -389,27 +403,6 @@
         </div>
       </div>
       
-      {% empty %}
-
-      <div class="hero-slide active ol-discovery-intro">
-        <div class="max-w-[1600px] mx-auto px-6 w-full">
-          <h1>Find your next tournament</h1>
-          <p>Nothing is live or open right now. Browse past events, or host your own.</p>
-          <ol class="ol-discovery-steps" aria-label="How tournaments work">
-            <li><span>1</span>Pick a game and an event</li>
-            <li><span>2</span>Register with your Game Passport</li>
-            <li><span>3</span>Play, report results and climb</li>
-          </ol>
-          <div class="flex flex-wrap gap-3">
-            <a href="#tournament-results" class="ol-btn ol-btn--primary">
-              <i data-lucide="arrow-down" class="w-4 h-4" aria-hidden="true"></i> Browse tournaments
-            </a>
-            <a href="{% url 'tournaments:create' %}" class="ol-btn ol-btn--secondary">
-              <i data-lucide="plus-circle" class="w-4 h-4" aria-hidden="true"></i> Create tournament
-            </a>
-          </div>
-        </div>
-      </div>
       {% endfor %}
 
       {% if featured_tournaments|length > 1 %}
@@ -418,7 +411,7 @@
         <div class="max-w-[1600px] mx-auto px-6 py-4 flex items-center gap-2">
             {% for t in featured_tournaments %}
             <button type="button" data-hero-dot="{{ forloop.counter0 }}" aria-label="Slide {{ forloop.counter }}"
-              class="hero-dot relative h-1 transition-all duration-300 rounded-full overflow-hidden {% if forloop.first %}w-12 bg-white shadow-[0_0_10px_rgba(255,255,255,0.8)]{% else %}w-3 bg-white/20 hover:bg-white/40{% endif %}">
+              class="hero-dot relative h-1 transition-all duration-300 rounded-full overflow-hidden {% if forloop.first %}w-12 bg-white{% else %}w-3 bg-white/20 hover:bg-white/40{% endif %}">
             </button>
             {% endfor %}
         </div>
@@ -426,8 +419,10 @@
       {% endif %}
     </div>
 
+    {% endif %}
+
     {# ── Main Layout ── #}
-    <div class="max-w-[1600px] mx-auto px-4 lg:px-6 py-8 relative z-20 -mt-6">
+    <div class="max-w-[1600px] mx-auto px-4 lg:px-6 py-8 relative z-20{% if featured_tournaments %} -mt-6{% endif %}">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
         {# ── Left Sidebar (Sticky Filters) ── #}

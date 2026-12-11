@@ -43,11 +43,12 @@ REVIEWED_URL_TAGS = {
         "{% url 'account:password_reset' %}",
     ],
     # OL-14: discovery links to the organizer workspace and creation wizard.
+    # Tournament UX refinement: the compact no-spotlight header links the creation wizard first.
     "templates/tournaments/list.html": [
+        "{% url 'tournaments:create' %}",
         "{% url 'toc:hub' t.slug %}",
         "{% url 'tournaments:tournament_hub' t.slug %}",
         "{% url 'tournaments:detail' t.slug %}",
-        "{% url 'tournaments:create' %}",
         "{% url 'tournaments:detail' t.slug %}",
         "{% url 'tournaments:list' %}",
         "{% url 'tournaments:tournament_hub' mt.slug %}",
@@ -55,6 +56,10 @@ REVIEWED_URL_TAGS = {
         "{% url 'dashboard:index' %}",
         "{% url 'tournaments:create' %}",
         "{% url 'tournaments:detail' w.tournament_slug %}",
+    ],
+    # Tournament UX refinement: battle royale hubs link the public leaderboard instead of a bracket.
+    "templates/tournaments/hub/_sidebar.html": [
+        "{% url 'tournaments:leaderboard' slug=tournament.slug %}",
     ],
     # CL-02: the Registration Command Center links the new "How players join" page.
     # CL-03: the brackets view links the in-game pools (competition) page.

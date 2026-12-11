@@ -975,7 +975,7 @@
                             <div><dt>Scoring</dt><dd>{{ game_spec.tournament_config.default_scoring_type|cut:"_"|lower|capfirst }}</dd></div>
                             {% endif %}
                             {% if map_pool_preview %}
-                            <div class="is-wide"><dt>Maps and modes</dt><dd>{{ map_pool_preview|join:", " }}</dd></div>
+                            <div class="is-wide"><dt>{% if map_pool_preview|length > 1 %}Map pool{% else %}Map{% endif %}</dt><dd>{{ map_pool_preview|join:", " }}</dd></div>
                             {% endif %}
                         </dl>
                     </section>

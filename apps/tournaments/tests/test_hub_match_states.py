@@ -177,3 +177,23 @@ def test_solo_matches_api_finds_matches_stored_by_registration_id(arena, client)
     data = client.get(reverse('tournaments:hub_matches_api', kwargs={'slug': tournament.slug})).json()
 
     assert [m['is_my_match'] for m in data['active_matches']] == [True]
+
+
+@pytest.mark.parametrize('fmt, shown, hidden', [
+    (Tournament.BATTLE_ROYALE, ['My lobbies', 'Leaderboard'], ['Bracket']),
+    (Tournament.SINGLE_ELIM, ['My matches', 'Bracket'], ['Leaderboard', 'My lobbies']),
+    (Tournament.ROUND_ROBIN, ['Fixtures', 'Standings'], ['Bracket', 'Leaderboard']),
+])
+def test_hub_navigation_uses_the_competition_format_vocabulary(arena, fmt, shown, hidden):
+    from django.template.loader import render_to_string
+
+    build, _, me, now = arena
+    tournament, _, _ = build()
+    tournament.format = fmt
+
+    html = render_to_string('tournaments/hub/_sidebar.html', {'tournament': tournament, 'effective_status': 'live'})
+
+    for label in shown:
+        assert f'>{label}<' in html
+    for label in hidden:
+        assert f'>{label}<' not in html
