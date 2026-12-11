@@ -499,11 +499,10 @@ class HeroViewTests(TestCase):
         self.assertContains(resp, "No open tournaments right now.")
         self.assertContains(resp, 'href="/tournaments/"')
 
-    def test_footer_hides_youtube_without_verified_channel(self):
-        """No verified official channel is configured, so no YouTube link may render."""
+    def test_footer_renders_official_youtube_channel(self):
+        """The homepage footer links to the official OwnLobby YouTube channel."""
         html = self.client.get("/").content.decode("utf-8", errors="replace")
-        self.assertEqual(html.count('title="YouTube"'), 0)
-        self.assertNotIn("youtube.com", html.replace("googletagmanager", ""))
+        self.assertIn('href="https://www.youtube.com/@ownlobbygg"', html)
 
     def test_footer_single_youtube_icon_link_when_configured(self):
         """When BRAND_YOUTUBE_URL is configured the footer shows exactly one YouTube icon button."""
