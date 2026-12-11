@@ -165,7 +165,8 @@
       }
       if (inside) rememberSelection();
     }
-    document.addEventListener('selectionchange', updateFormattingState);
+    const selectionListener = new AbortController();
+    document.addEventListener('selectionchange', updateFormattingState, { signal: selectionListener.signal });
     editor.addEventListener('focusout', rememberSelection);
     editor.addEventListener('input', sync);
     editor.addEventListener('paste', event => {
@@ -183,6 +184,7 @@
     return {
       getData: () => input.value,
       getHTML: () => editor.innerHTML,
+      destroy: () => selectionListener.abort(),
       setData(source, html) {
         input.value = source || '';
         if (typeof html === 'string') editor.innerHTML = html;

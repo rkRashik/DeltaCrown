@@ -400,18 +400,17 @@
         const pill = $('#fanpred-status-pill');
         if (!pill) return;
 
-        let text = 'Draft Mode';
-        let classes = 'inline-flex items-center mt-1 px-2 py-0.5 rounded border text-[10px] font-bold uppercase tracking-widest bg-amber-500/20 text-amber-400 border-amber-500/30';
-
+        let text = 'Draft';
+        let tone = 'draft';
         if (!state.poll.enabled) {
             text = 'Hidden';
-            classes = 'inline-flex items-center mt-1 px-2 py-0.5 rounded border text-[10px] font-bold uppercase tracking-widest bg-gray-500/20 text-gray-300 border-gray-400/30';
+            tone = 'hidden';
         } else if (state.poll.isPublished) {
-            text = 'Live on Hub';
-            classes = 'inline-flex items-center mt-1 px-2 py-0.5 rounded border text-[10px] font-bold uppercase tracking-widest bg-green-500/20 text-green-400 border-green-500/30';
+            text = 'Published';
+            tone = 'published';
         }
-
-        pill.className = classes;
+        pill.className = 'toc-fan-status';
+        pill.dataset.tone = tone;
         pill.textContent = text;
     }
 

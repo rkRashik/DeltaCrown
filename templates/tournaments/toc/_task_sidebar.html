@@ -4,9 +4,7 @@
                 <img src="{% static brand.symbol_light %}" width="26" height="26" alt=""><span>{{ brand.name }}</span>
             </a>
             <a class="toc-registration-context" href="{% url 'toc:hub' tournament.slug %}">
-                {% if tournament.thumbnail_image %}<img class="toc-switcher-image" src="{{ tournament.thumbnail_image.url }}" width="34" height="34" alt="">
-                {% elif tournament.game.logo %}<img class="toc-switcher-image" src="{{ tournament.game.logo.url }}" width="34" height="34" alt="">
-                {% else %}<i data-lucide="trophy" aria-hidden="true"></i>{% endif %}
+                {% include "tournaments/toc/_event_icon.html" with event=tournament only %}
                 <strong>{{ tournament.name }}</strong>
             </a>
             <nav aria-label="Tournament workspace" class="toc-primary-nav">

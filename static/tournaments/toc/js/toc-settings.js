@@ -453,23 +453,27 @@
         }
     }
 
-    function _initRichTextEditors () {
+    function _mountRichTextEditor(input) {
+        if (!input || !window.TournamentRichText) return null;
+        const shell = document.createElement('div');
+        shell.className = 'tournament-editor';
+        const toolbar = document.createElement('div');
+        const editor = document.createElement('div');
+        editor.className = 'tournament-editor-body';
+        editor.contentEditable = 'true';
+        editor.dataset.placeholder = input.placeholder;
+        shell.append(toolbar, editor);
+        const control = window.TournamentRichText.mount(input, editor, toolbar, input.dataset.richtext);
+        control.setData(input.value);
+        input.hidden = true;
+        input.after(shell);
+        return control;
+    }
+
+    function _initRichTextEditors() {
         if (!window.TournamentRichText) return;
         for (const input of document.querySelectorAll('#view-settings textarea[data-richtext]')) {
-            if (_richTextEditors.has(input)) continue;
-            const shell = document.createElement('div');
-            shell.className = 'tournament-editor';
-            const toolbar = document.createElement('div');
-            const editor = document.createElement('div');
-            editor.className = 'tournament-editor-body';
-            editor.contentEditable = 'true';
-            editor.dataset.placeholder = input.placeholder;
-            shell.append(toolbar, editor);
-            const control = window.TournamentRichText.mount(input, editor, toolbar, input.dataset.richtext);
-            control.setData(input.value);
-            input.hidden = true;
-            input.after(shell);
-            _richTextEditors.set(input, control);
+            if (!_richTextEditors.has(input)) _richTextEditors.set(input, _mountRichTextEditor(input));
         }
     }
 
@@ -1143,9 +1147,9 @@
     /* ==================================================================
      * GAME CONFIG (GameMatchConfig model)
      * ================================================================== */
-    async function loadGameConfig () {
+    async function loadGameConfig (request) {
         try {
-            const gc = await API('settings/game-config/');
+            const gc = await (request || API('settings/game-config/'));
             if (!gc) return;
             const c = document.getElementById('settings-game-config');
             if (c) {
@@ -1397,80 +1401,101 @@
                 '<div class="flex items-center justify-between py-2 px-3 bg-dc-surface/50 rounded-lg border border-dc-border">'
                 + '<div class="flex items-center gap-2">'
                 + '<span class="text-sm text-white font-bold">v' + esc(v.version) + '</span>'
-                + (v.is_active ? '<span class="text-[10px] bg-dc-success/20 text-dc-success px-2 py-0.5 rounded-full">Active</span>' : '')
+                + (v.is_active ? '<span class="text-xs text-dc-success">' + (v.matches_public ? 'Published' : 'Changes pending') + '</span>' : '')
                 + (v.changelog ? '<span class="text-xs text-dc-text truncate max-w-[200px]">' + esc(v.changelog) + '</span>' : '')
                 + '</div>'
                 + '<div class="flex items-center gap-1">'
                 + '<button data-click="TOC.settings.editRulebook" data-click-args="[&quot;' + v.id + '&quot;]" class="px-2 py-1 text-[10px] border border-dc-border rounded hover:bg-dc-surface transition-colors text-dc-text">Edit</button>'
-                + (!v.is_active ? '<button data-click="TOC.settings.publishRulebook" data-click-args="[&quot;' + v.id + '&quot;]" class="px-2 py-1 text-[10px] border border-dc-success/30 text-dc-success rounded hover:bg-dc-success/10 transition-colors">Publish</button>' : '')
+                + (!v.matches_public || !v.is_active ? '<button data-click="TOC.settings.publishRulebook" data-click-args="[&quot;' + v.id + '&quot;]" class="px-2 py-1 text-[10px] border border-dc-success/30 text-dc-success rounded hover:bg-dc-success/10 transition-colors">Publish</button>' : '')
                 + '</div></div>'
             ).join('');
         } catch (e) { console.warn('[TOC.settings] loadRulebook failed', e); }
     }
 
-    function openCreateRulebook () {
-        showOverlay('New Rulebook Version', '<div class="space-y-4">'
-            + '<div><label class="block text-xs text-dc-text mb-1">Version (e.g. 1.0, 2.0)</label>'
-            + '<input id="new-rb-version" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-            + '<div><label class="block text-xs text-dc-text mb-1">Content (Markdown/HTML)</label>'
-            + '<textarea id="new-rb-content" rows="8" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright font-mono focus:outline-none focus:border-theme/50"></textarea></div>'
-            + '<div class="grid grid-cols-2 gap-3">'
-            + '<div><label class="block text-xs text-dc-text mb-1">Change Type</label>'
-            + '<select id="new-rb-change-type" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">'
-            + '<option value="minor">Minor (formatting, typo)</option><option value="material">Material (rule change)</option></select></div>'
-            + '<div class="flex items-end pb-1"><label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input id="new-rb-reconsent" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Require Re-Consent</label></div></div>'
-            + '<div><label class="block text-xs text-dc-text mb-1">Changelog</label>'
-            + '<input id="new-rb-changelog" type="text" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-            + '<button data-click="TOC.settings.confirmCreateRulebook" class="w-full py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Create Version</button>'
-            + '</div>');
+    let versionEditor = null;
+
+    function openRulebookDrawer(version) {
+        versionEditor?.destroy();
+        const isNew = !version;
+        const action = isNew ? 'confirmCreateRulebook' : 'confirmEditRulebook';
+        const args = isNew ? '' : ' data-click-args="[&quot;' + esc(version.id) + '&quot;]"';
+        TOC.drawer.open(isNew ? 'New rulebook version' : 'Edit rulebook version ' + version.version,
+            '<div class="space-y-4">'
+            + (isNew ? '<label class="block">Version name<input id="rulebook-version-name" class="toc-input w-full" maxlength="30" placeholder="For example, 2.0"></label>' : '')
+            + '<label for="rulebook-version-content" class="block">Rulebook</label>'
+            + '<textarea id="rulebook-version-content" data-richtext="Versioned rulebook" class="toc-input w-full" placeholder="Write the rules for this version."></textarea>'
+            + '<label class="block">Change summary<input id="rulebook-version-summary" class="toc-input w-full" value="' + esc(version?.changelog || '') + '"></label>'
+            + '<p class="text-sm text-dc-text">Publish this version when you want it to replace the public rulebook.</p>'
+            + '<p id="rulebook-version-feedback" role="status" class="text-sm text-dc-danger"></p>'
+            + '</div>',
+            '<button type="button" data-save-rulebook-version data-click="TOC.settings.' + action + '"' + args
+            + ' class="toc-workspace-button toc-workspace-primary">' + (isNew ? 'Create version' : 'Save changes') + '</button>');
+        const input = document.getElementById('rulebook-version-content');
+        input.value = version?.content || '';
+        versionEditor = _mountRichTextEditor(input);
+        if (version && typeof version.content_html === 'string') {
+            versionEditor?.setData(version.content, version.content_html);
+        }
     }
 
-    async function confirmCreateRulebook () {
-        var v = document.getElementById('new-rb-version')?.value?.trim();
-        if (!v) return;
-        await API('settings/rulebook/', { method: 'POST', body: JSON.stringify({
-            version: v,
-            content: document.getElementById('new-rb-content')?.value || '',
-            changelog: document.getElementById('new-rb-changelog')?.value?.trim() || '',
-            change_type: document.getElementById('new-rb-change-type')?.value || 'minor',
-            require_reconsent: document.getElementById('new-rb-reconsent')?.checked || false,
-        }) });
-        closeOverlay(); loadRulebook(); toast('Rulebook created', 'success');
+    function openCreateRulebook() {
+        openRulebookDrawer(null);
     }
 
-    function editRulebook (versionId) {
-        var v = rulebookVersions.find(function (r) { return String(r.id) === String(versionId); });
-        if (!v) return;
-        showOverlay('Edit Rulebook v' + esc(v.version), '<div class="space-y-4">'
-            + '<div><label class="block text-xs text-dc-text mb-1">Content (Markdown/HTML)</label>'
-            + '<textarea id="edit-rb-content" rows="10" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright font-mono focus:outline-none focus:border-theme/50">' + esc(v.content || '') + '</textarea></div>'
-            + '<div class="grid grid-cols-2 gap-3">'
-            + '<div><label class="block text-xs text-dc-text mb-1">Change Type</label>'
-            + '<select id="edit-rb-change-type" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">'
-            + '<option value="minor">Minor</option><option value="material">Material</option></select></div>'
-            + '<div class="flex items-end pb-1"><label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input id="edit-rb-reconsent" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Require Re-Consent</label></div></div>'
-            + '<div><label class="block text-xs text-dc-text mb-1">Changelog</label>'
-            + '<input id="edit-rb-changelog" type="text" value="' + esc(v.changelog || '') + '" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50"></div>'
-            + '<button data-click="TOC.settings.confirmEditRulebook" data-click-args="[&quot;' + versionId + '&quot;]" class="w-full py-2 rounded-lg bg-theme text-black text-sm font-bold hover:opacity-90">Save Changes</button>'
-            + '</div>');
+    function editRulebook(versionId) {
+        const version = rulebookVersions.find(row => String(row.id) === String(versionId));
+        if (version) openRulebookDrawer(version);
     }
 
-    async function confirmEditRulebook (versionId) {
+    async function saveRulebookVersion(versionId) {
+        const name = document.getElementById('rulebook-version-name');
+        const feedback = document.getElementById('rulebook-version-feedback');
+        if (!versionId && !name?.value.trim()) {
+            feedback.textContent = 'Enter a version name.';
+            name?.focus();
+            return;
+        }
+        const save = document.querySelector('[data-save-rulebook-version]');
+        if (save.disabled) return;
+        const revision = TOC.drawer.revision;
+        save.disabled = true;
+        feedback.textContent = 'Saving...';
+        const payload = {
+            content: document.getElementById('rulebook-version-content')?.value || '',
+            changelog: document.getElementById('rulebook-version-summary')?.value.trim() || '',
+        };
+        if (!versionId) payload.version = name.value.trim();
         try {
-            await API('settings/rulebook/' + versionId + '/', { method: 'PUT', body: JSON.stringify({
-                content: document.getElementById('edit-rb-content')?.value || '',
-                changelog: document.getElementById('edit-rb-changelog')?.value?.trim() || '',
-                change_type: document.getElementById('edit-rb-change-type')?.value || 'minor',
-                require_reconsent: document.getElementById('edit-rb-reconsent')?.checked || false,
-            }) });
-            closeOverlay(); loadRulebook(); toast('Rulebook updated', 'success');
-        } catch (e) { toast('Update failed', 'error'); }
+            await API('settings/rulebook/' + (versionId ? versionId + '/' : ''), {
+                method: versionId ? 'PUT' : 'POST',
+                body: JSON.stringify(payload),
+            });
+            if (TOC.drawer.revision === revision) {
+                versionEditor?.destroy();
+                versionEditor = null;
+                TOC.drawer.close();
+            }
+            await loadRulebook();
+            toast('Rulebook version saved', 'success');
+        } catch (error) {
+            feedback.textContent = error.message || 'Unable to save this version.';
+        } finally {
+            save.disabled = false;
+        }
+    }
+
+    function confirmCreateRulebook() {
+        return saveRulebookVersion(null);
+    }
+
+    function confirmEditRulebook(versionId) {
+        return saveRulebookVersion(versionId);
     }
 
     function publishRulebook (versionId) {
         TOC.dangerConfirm({
             title: 'Publish Rulebook Version',
-            message: 'This version will become active and all other versions will be deactivated. Participants may be prompted to re-acknowledge.',
+            message: 'This version will replace the rules shown on the public event page and player hub.',
             confirmText: 'Publish Version',
             variant: 'warning',
             onConfirm: async function () {
@@ -1897,9 +1922,9 @@
     function _setScoringVal(id, val) { var el = _scoringEl(id); if (el) el.value = val ?? ''; }
     function _getScoringVal(id) { var el = _scoringEl(id); return el ? el.value : ''; }
 
-    async function loadScoringConfig() {
+    async function loadScoringConfig(request) {
         try {
-            var data = await API('settings/game-config/');
+            const data = await (request || API('settings/game-config/'));
             const rules = data.scoring_rules || {};
             const preset = SCORING_PRESETS[scoringPresetForGame()];
             const type = rules.scoring_type || preset?.scoring_type || 'win_loss';
@@ -2153,14 +2178,22 @@
                 _ensureSectionStateBadges();
                 _ensureSectionActionButtons();
 
+                applyGameAwareVisibility();
+                const gameConfigRequest = API('settings/game-config/');
+                const optionalTasks = [];
+                if (!document.getElementById('settings-mappool-section')?.classList.contains('hidden')) {
+                    optionalTasks.push(loadMapPool());
+                }
+                if (!document.getElementById('settings-br-section')?.classList.contains('hidden')) {
+                    optionalTasks.push(loadBRScoring());
+                }
                 const results = await Promise.allSettled([
-                    loadGameConfig(),
-                    loadMapPool(),
+                    loadGameConfig(gameConfigRequest),
+                    loadScoringConfig(gameConfigRequest),
                     loadRegions(),
                     loadRulebook(),
-                    loadBRScoring(),
                     loadPaymentMethods(),
-                    loadScoringConfig(),
+                    ...optionalTasks,
                 ]);
 
                 const failed = results.filter(function (r) { return r && r.status === 'rejected'; });

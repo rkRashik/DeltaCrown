@@ -281,9 +281,17 @@ class RulebookListView(TOCConfigurationView):
         return Response(data)
 
     def post(self, request, slug):
-        result = TOCSettingsService.create_rulebook_version(
-            self.tournament, request.data, user=request.user,
+        version = serializers.CharField(max_length=30).run_validation(
+            request.data.get("version", serializers.empty),
         )
+        if RulebookVersion.objects.filter(tournament=self.tournament, version=version).exists():
+            return Response({"detail": "This version name is already in use."}, status=status.HTTP_400_BAD_REQUEST)
+        data = {**request.data, "version": version}
+        try:
+            with transaction.atomic():
+                result = TOCSettingsService.create_rulebook_version(self.tournament, data, user=request.user)
+        except IntegrityError:
+            return Response({"detail": "This version name is already in use."}, status=status.HTTP_400_BAD_REQUEST)
         return Response(result, status=status.HTTP_201_CREATED)
 
 

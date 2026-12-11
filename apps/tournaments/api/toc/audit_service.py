@@ -11,6 +11,7 @@ import json
 import logging
 from datetime import timedelta
 
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -46,12 +47,13 @@ class TOCAuditService:
             if diff:
                 metadata["diff"] = diff
 
-            AuditLog.objects.create(
-                user=user,
-                action=action,
-                tournament_id=getattr(tournament, "id", None),
-                metadata=metadata,
-            )
+            with transaction.atomic():
+                AuditLog.objects.create(
+                    user=user,
+                    action=action,
+                    tournament_id=getattr(tournament, "id", None),
+                    metadata=metadata,
+                )
         except Exception as e:
             logger.warning("Audit log write failed: %s", e)
             # Best-effort — never block the main operation

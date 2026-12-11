@@ -30,7 +30,7 @@ Decision state is independent of implementation status. Accepted constraints are
 
 **OL-14 organizer refinement / 2026-12-11.** Apply the [UI and UX standards](../../docs/UI_UX_STANDARDS.md). Organize settings by task and preserve drafts across category changes. Event-local date editing preserves timezone-aware instants. Scope tournament management to ownership or active assignments, with platform-wide access reserved for superadministrators.
 
-**OL-14 rich text / 2026-12-11.** The tournament editor stores sanitized HTML in the existing fields. Readers use the same server-side allowlist and can still render legacy plain text, Markdown and escaped HTML. The authenticated settings API supplies formatted editor content alongside existing source values. Public descriptions omit the old organizer appendix.
+**OL-14 rich text / 2026-12-11.** The tournament editor stores sanitized HTML in the existing fields. Readers use the same server-side allowlist and can still render legacy plain text, Markdown and escaped HTML. The authenticated settings API supplies formatted editor content alongside existing source values. Public descriptions omit the old organizer appendix. Publishing a rulebook version copies its sanitized content into the event rules. Editing a version keeps public rules intact until it is published.
 
 **OL-10 mobile discovery / 2026-12-09.** Use native modal dialogs for the shared mobile picker and preserve each page’s existing catalog and query contract. Tournament discovery and Teams Hub retain server navigation. Arena and Scouting Grounds retain their existing live filtering. An open sheet gets a temporary history entry so Back dismisses it before leaving discovery.
 

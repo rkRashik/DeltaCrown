@@ -533,6 +533,36 @@ class CreateAPIFeeIntegrationTest(TestCase):
             tournament.refresh_from_db()
             self.assertEqual(tournament.tournament_start.hour, expected_hour)
 
+        rejected = self.client.put(url, {"registration_end": "2036-05-21T12:00:00+00:00"}, content_type="application/json")
+        self.assertEqual(rejected.status_code, 400, rejected.content)
+        self.assertIn("registration_end", rejected.json()["error"]["fields"])
+
+    def test_publishing_a_rulebook_version_updates_public_rules(self):
+        response = self._post(self.staff, rules_text="Previous rulebook")
+        self.assertEqual(response.status_code, 201, response.content)
+        tournament = Tournament.objects.get(slug=response.json()["tournament"]["slug"])
+        self.client.force_login(self.staff)
+        url = f"/api/toc/{tournament.slug}/settings/rulebook/"
+        saved = self.client.post(url, {
+            "version": "2.0",
+            "content": '<h3 class="old-style">Fair play</h3><ol><li>Check in</li></ol>',
+        }, content_type="application/json")
+        self.assertEqual(saved.status_code, 201, saved.content)
+        expected = "<h3>Fair play</h3><ol><li>Check in</li></ol>"
+        version = self.client.get(url).json()[0]
+        self.assertEqual(version["content"], expected)
+        self.assertEqual(version["content_html"], expected)
+        tournament.refresh_from_db()
+        self.assertEqual(tournament.rules_text, "Previous rulebook")
+        response = self.client.post(f'{url}{version["id"]}/publish/')
+        self.assertEqual(response.status_code, 200, response.content)
+        tournament.refresh_from_db()
+        self.assertEqual(tournament.rules_text, expected)
+        from apps.tournaments.models import AuditLog
+        self.assertTrue(AuditLog.objects.filter(tournament_id=tournament.pk, action="POST settings-rulebook-publish").exists())
+        preview = self.client.get(reverse("tournaments:detail", kwargs={"slug": tournament.slug}), {"view_as": "spectator"})
+        self.assertContains(preview, expected, html=True)
+
     def test_rich_text_survives_creation_settings_and_public_rendering(self):
         description = "<h3>ম্যাচের বিবরণ 🎮</h3><p><strong>Welcome</strong> &lt;players&gt;</p>"
         rules = '<ol><li>Check the <a href="https://example.com/rules">schedule</a>.</li></ol>'

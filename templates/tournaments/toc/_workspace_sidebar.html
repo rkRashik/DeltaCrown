@@ -6,13 +6,7 @@
     </a>
     <details id="toc-context-card" class="toc-switcher">
         <summary>
-            {% if tournament.thumbnail_image %}
-            <img class="toc-switcher-image" src="{{ tournament.thumbnail_image.url }}" width="36" height="36" alt="">
-            {% elif game.logo %}
-            <img class="toc-switcher-image" src="{{ game.logo.url }}" width="36" height="36" alt="">
-            {% else %}
-            <span class="toc-switcher-image"><i data-lucide="trophy" aria-hidden="true"></i></span>
-            {% endif %}
+            {% include "tournaments/toc/_event_icon.html" with event=tournament only %}
             <span class="toc-switcher-title sidebar-label"><strong title="{{ tournament.name }}">{{ tournament.name }}</strong><small>{{ game.display_name|default:game.name }}</small></span>
             <i data-lucide="chevrons-up-down" aria-hidden="true"></i>
         </summary>
@@ -21,9 +15,7 @@
             <div class="toc-switcher-events">
                 {% for event in workspace_other_events %}
                 <a class="toc-switcher-event" data-tournament-option href="{% url 'toc:hub' event.slug %}">
-                    {% if event.thumbnail_image %}<img src="{{ event.thumbnail_image.url }}" alt="" width="36" height="36" loading="lazy">
-                    {% elif event.game.logo %}<img src="{{ event.game.logo.url }}" alt="" width="36" height="36" loading="lazy">
-                    {% else %}<span class="toc-switcher-fallback"><i data-lucide="trophy" aria-hidden="true"></i></span>{% endif %}
+                    {% include "tournaments/toc/_event_icon.html" with event=event only %}
                     <span><strong>{{ event.name }}</strong><small>{{ event.game.display_name|default:event.game.name }} ? {{ event.get_platform_display }}</small><small>{{ event.get_status_display }}</small></span>
                 </a>
                 {% empty %}<p class="toc-switcher-empty">Your current event is your only available workspace.</p>{% endfor %}
