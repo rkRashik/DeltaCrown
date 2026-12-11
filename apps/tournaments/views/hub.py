@@ -1023,7 +1023,7 @@ def _build_hub_completed_command_center(
     }
 
 
-def _resolve_hub_command_center(
+def _resolve_hub_command_center_core(
     tournament,
     registration,
     user,
@@ -1040,13 +1040,14 @@ def _resolve_hub_command_center(
         'show': False,
         'badge_label': 'Standby',
         'badge_tone': 'info',
-        'title': 'Waiting for matchups',
-        'subtitle': 'As soon as matches are generated, your next action will appear here.',
+        'title': 'No match yet',
+        'subtitle': 'Matches are created after the draw. Your next step will appear here.',
+        'opponent_known': False,
         'countdown_label': 'Next Update',
         'countdown_target': '',
         'countdown_mode': 'static',
         'countdown_text': 'Awaiting schedule',
-        'hint': 'Track mission progress while match operations are staged.',
+        'hint': 'The organizer publishes the schedule here.',
         'cta_label': 'View Schedule',
         'cta_action': 'view_schedule',
         'cta_url': '',
@@ -1146,6 +1147,26 @@ def _resolve_hub_command_center(
                 .order_by('-completed_at', '-updated_at', '-id')
                 .first()
             )
+            if latest_terminal and latest_terminal.state == Match.DISPUTED:
+                payload.update({
+                    'show': True,
+                    'state_key': 'disputed',
+                    'badge_label': 'Under review',
+                    'badge_tone': 'warning',
+                    'title': 'Result under review',
+                    'subtitle': 'This match result is disputed. An organizer will review it and update the result.',
+                    'countdown_label': 'Status',
+                    'countdown_mode': 'static',
+                    'countdown_text': 'Under review',
+                    'hint': 'Add evidence or follow the case in Support.',
+                    'cta_label': 'Open support',
+                    'cta_action': 'open_support',
+                    'match_id': latest_terminal.id,
+                    'match_number': latest_terminal.match_number,
+                    'match_state': latest_terminal.state,
+                    'opponent_known': True,
+                })
+                return payload
             terminal_eliminated = bool(
                 latest_terminal
                 and (
@@ -1374,15 +1395,15 @@ def _resolve_hub_command_center(
     lobby_can_reschedule = _lobby_cmd['can_reschedule']
     lobby_closes_at = _lobby_cmd['closes_at']
 
-    if is_staff_view:
-        opponent_name = (target.participant2_name or target.participant1_name or 'Opponent')
+    if is_staff_view or target.participant1_id not in participant_ids and target.participant2_id not in participant_ids:
+        other_id, other_name = target.participant2_id, target.participant2_name
+    elif target.participant1_id in participant_ids:
+        other_id, other_name = target.participant2_id, target.participant2_name
     else:
-        if target.participant1_id in participant_ids:
-            opponent_name = target.participant2_name or 'Opponent'
-        elif target.participant2_id in participant_ids:
-            opponent_name = target.participant1_name or 'Opponent'
-        else:
-            opponent_name = target.participant2_name or target.participant1_name or 'Opponent'
+        other_id, other_name = target.participant1_id, target.participant1_name
+    opponent_known = bool(other_id or other_name)
+    opponent_name = other_name or ''
+    title_vs = f'You vs {opponent_name}' if opponent_known else 'Opponent not decided yet'
 
     show_command = bool(
         target.state in active_states
@@ -1396,13 +1417,20 @@ def _resolve_hub_command_center(
         show_command = True
 
     cta_action = 'view_schedule'
-    cta_label = 'View Schedule'
+    cta_label = 'View schedule'
     cta_url = ''
-    badge_label = 'Up Next'
+    badge_label = 'Up next'
     badge_tone = 'info'
-    title = f"VS {opponent_name}"
-    subtitle = 'Your next match assignment is staged.'
-    hint = 'Your opponent and match room appear here when the bracket is set.'
+    title = title_vs
+    state_key = 'scheduled' if opponent_known else 'opponent_pending'
+    subtitle = (
+        'Your next match is scheduled.' if opponent_known
+        else 'We will show your opponent as soon as it is decided.'
+    )
+    hint = (
+        'The match room opens shortly before the start time.' if opponent_known
+        else 'Your opponent is decided when the earlier match finishes.'
+    )
     countdown_label = 'Match Starts In'
     countdown_target = scheduled_at.isoformat() if scheduled_at else ''
     countdown_mode = 'countdown' if countdown_target else 'static'
@@ -1412,8 +1440,9 @@ def _resolve_hub_command_center(
         # Dynamic Action Card for reschedule response
         badge_label = 'Response Required'
         badge_tone = 'warning'
-        title = f"Response Required: VS {opponent_name}"
-        subtitle = f"{opponent_name} proposed a new time for Match {target.match_number or ''}."
+        state_key = 'reschedule_response'
+        title = f"Response required: {title_vs}"
+        subtitle = f"{opponent_name or 'Your opponent'} proposed a new time for match {target.match_number or ''}."
         hint = 'Accept or counter-propose to confirm the match schedule.'
         cta_action = 'respond_reschedule'
         cta_label = 'Review Proposal'
@@ -1422,36 +1451,49 @@ def _resolve_hub_command_center(
         countdown_text = 'Pending Review'
         cta_url = ''
     elif target.state == Match.LIVE:
+        state_key = 'live'
         badge_label = 'Live Match'
         badge_tone = 'danger'
         cta_action = 'enter_lobby'
-        cta_label = 'Enter Lobby'
+        cta_label = 'Enter match room'
         cta_url = reverse('tournaments:match_room', kwargs={'slug': tournament.slug, 'match_id': target.id})
-        subtitle = 'Match is live now. Enter lobby for real-time operations.'
-        hint = 'Coordinate with opponent and submit results from lobby controls.'
+        subtitle = 'Your match is live. Enter the match room to play and report the result.'
+        hint = 'Submit the result from the match room when you finish.'
         countdown_label = 'Status'
         countdown_mode = 'live'
         countdown_text = 'LIVE NOW'
         countdown_target = ''
+    elif target.state == Match.PENDING_RESULT:
+        state_key = 'result_pending'
+        badge_label = 'Result submitted'
+        badge_tone = 'warning'
+        cta_action = 'enter_lobby'
+        cta_label = 'Open match room'
+        cta_url = reverse('tournaments:match_room', kwargs={'slug': tournament.slug, 'match_id': target.id})
+        title = 'Result waiting for confirmation'
+        subtitle = 'A result has been submitted for this match. Open the match room to confirm or dispute it.'
+        hint = 'If the result is wrong, dispute it from the match room.'
     elif lobby_window_open:
-        badge_label = 'Lobby Open'
+        state_key = 'ready'
+        badge_label = 'Match room open'
         badge_tone = 'success'
         cta_action = 'enter_lobby'
-        cta_label = 'Enter Lobby'
+        cta_label = 'Enter match room'
         cta_url = reverse('tournaments:match_room', kwargs={'slug': tournament.slug, 'match_id': target.id})
-        subtitle = 'Lobby window is open. Enter now to finalize match prep.'
-        hint = 'Use lobby chat and final readiness checks before kickoff.'
+        subtitle = 'The match room is open. Enter now to get ready.'
+        hint = 'Check the rules and confirm you are ready before the start.'
         countdown_label = 'Match Starts In'
         countdown_target = scheduled_at.isoformat() if scheduled_at else ''
         countdown_mode = 'countdown' if countdown_target else 'static'
         if seconds_to_match is not None and 0 <= seconds_to_match <= 30 * 60:
-            badge_label = 'Match Starting Soon'
-            title = f"Match Starting Soon: VS {opponent_name}"
+            badge_label = 'Starting soon'
+            title = f"Starting soon: {title_vs}"
     elif lobby_state_canonical in ('lobby_closed', 'forfeit_review'):
-        badge_label = 'Lobby Closed'
+        state_key = 'lobby_expired'
+        badge_label = 'Match room closed'
         badge_tone = 'danger'
-        title = f"Lobby Expired: VS {opponent_name}"
-        subtitle = 'The lobby window has expired. Request a reschedule or check match status.'
+        title = f"Match room closed: {title_vs}"
+        subtitle = 'The match window has passed. Request a reschedule or check the match status.'
         hint = 'If both players missed the window, request a reschedule. If opponent was absent, forfeit may apply.'
         countdown_label = 'Status'
         countdown_mode = 'static'
@@ -1464,24 +1506,26 @@ def _resolve_hub_command_center(
             cta_action = 'open_matches'
             cta_label = 'View Match Status'
     elif target.state == Match.CHECK_IN or (check_in_status == 'open' and not (check_in and check_in.is_checked_in)):
-        badge_label = 'Check-In Required'
+        state_key = 'check_in'
+        badge_label = 'Check-in required'
         badge_tone = 'warning'
         cta_action = 'check_in'
-        cta_label = 'Check In Now'
+        cta_label = 'Check in now'
         subtitle = 'Check in now to avoid no-show forfeit risk.'
         hint = 'Check-in confirms your presence for this match window.'
         if lobby_window_opens_at and not lobby_window_open:
             countdown_label = 'Lobby Opens In'
             countdown_target = lobby_window_opens_at.isoformat()
             countdown_mode = 'countdown'
-    elif target.state in {Match.READY, Match.PENDING_RESULT}:
-        badge_label = 'Match Ready'
+    elif target.state == Match.READY:
+        state_key = 'ready'
+        badge_label = 'Match ready'
         badge_tone = 'success'
         cta_action = 'enter_lobby'
-        cta_label = 'Open Match Ops'
+        cta_label = 'Open match room'
         cta_url = reverse('tournaments:match_room', kwargs={'slug': tournament.slug, 'match_id': target.id})
-        subtitle = 'Pre-match workflow is active. Continue in the match room.'
-        hint = 'Use the room controls to complete your current operation step.'
+        subtitle = 'Your match is ready. Continue in the match room.'
+        hint = 'Report the result from the match room when you finish.'
 
     cta_disabled = bool(hub_critical_locked and cta_action in {'check_in', 'enter_lobby'})
     if cta_disabled:
@@ -1529,12 +1573,33 @@ def _resolve_hub_command_center(
         'match_stage_label': match_stage_label,
         'match_room_url': reverse('tournaments:match_room', kwargs={'slug': tournament.slug, 'match_id': target.id}) if (show_command and cta_action == 'enter_lobby') else '',
         'opponent_name': opponent_name,
+        'opponent_known': opponent_known,
+        'state_key': state_key,
         'match_state': target.state,
         'scheduled_at': scheduled_at.isoformat() if scheduled_at else None,
         'lobby_window_open': bool(lobby_window_open),
         'lobby_state': lobby_state_canonical,
         'within_priority_window': bool(within_priority_window),
     })
+    return payload
+
+
+def _resolve_hub_command_center(*args, **kwargs):
+    """Persisted-state presentation of the participant's situation, with an explicit `state_key`.
+
+    state_key is one of: no_match, opponent_pending, scheduled, check_in, ready, live, result_pending,
+    disputed, lobby_expired, reschedule_response, advanced, eliminated, tournament_complete.
+    """
+    payload = _resolve_hub_command_center_core(*args, **kwargs)
+    if not payload.get('state_key'):
+        outcome = payload.get('outcome_state')
+        if outcome in ('advanced', 'eliminated'):
+            payload['state_key'] = outcome
+        elif payload.get('lobby_state') == 'completed' and payload.get('show'):
+            payload['state_key'] = 'tournament_complete'
+        else:
+            payload['state_key'] = 'no_match'
+    payload.setdefault('opponent_known', False)
     return payload
 
 
@@ -1589,7 +1654,8 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
         else:
             active_key = 'registered'
 
-    if command_center and command_center.get('show') and active_key in {'drawn', 'scheduled'}:
+    # A visible command only means "playing" once the event is live; a scheduled match is "scheduled".
+    if command_center and command_center.get('show') and status == Tournament.LIVE and active_key in {'drawn', 'scheduled'}:
         active_key = 'live_ops'
 
     # When the tournament is over, command center always shows the Champion
@@ -1622,7 +1688,7 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
         'steps': steps,
         'active_key': active_key,
         'active_index': active_idx,
-        'phase_label': f'PHASE {active_idx + 1}/{len(steps)}',
+        'phase_label': f'Step {active_idx + 1} of {len(steps)}',
         'progress_percent': progress_percent,
         'completed': is_completed,
     }

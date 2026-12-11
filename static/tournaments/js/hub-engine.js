@@ -5077,6 +5077,13 @@ const HubEngine = (() => {
         resolvedSubtitle = 'Nothing to do right now. Your next match appears here as soon as it is set.';
       }
 
+      // The server resolves the player's real match state; its copy is authoritative so the hero never contradicts the card below.
+      const serverStateKey = String(backendCommand.state_key || '').toLowerCase();
+      if (serverStateKey && backendCommand.title) {
+        resolvedTitle = backendCommand.title;
+        if (backendCommand.subtitle) resolvedSubtitle = backendCommand.subtitle;
+      }
+
       const scenarioState = heroScenario === 'advanced'
         ? 'advanced'
         : heroScenario === 'eliminated'
@@ -5104,7 +5111,7 @@ const HubEngine = (() => {
         else if (heroScenario === 'eliminated') heroOutcome.textContent = 'Run Ended';
         else if (heroScenario === 'season_complete') heroOutcome.textContent = 'Tournament complete';
         else if (heroScenario === 'live') heroOutcome.textContent = 'Match day';
-        else heroOutcome.textContent = 'Waiting for your match';
+        else heroOutcome.textContent = ({scheduled:'Match scheduled',check_in:'Check-in',ready:'Ready',result_pending:'Result pending',disputed:'Under review',opponent_pending:'Opponent pending',reschedule_response:'Action needed'})[serverStateKey] || 'Waiting for your match';
       }
 
       if (timeLabel) {

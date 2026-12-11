@@ -125,6 +125,7 @@ def _make_result_with_winner(tournament, winner_reg, runner_up_reg=None):
         winner=winner_reg,
         runner_up=runner_up_reg,
         determination_method='normal',
+        rules_applied={'rules': ['normal']},
     )
 
 

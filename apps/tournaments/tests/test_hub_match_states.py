@@ -1,0 +1,158 @@
+"""Hub command center: one persisted-state-derived answer per participant situation.
+
+The hub must never invent an opponent or say "nothing to do" while a real action exists.
+"""
+from datetime import timedelta
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.utils import timezone
+
+from apps.tournaments.models import Bracket, Game, Match, Registration, Tournament
+from apps.tournaments.views.hub import _build_hub_lifecycle_pipeline, _resolve_hub_command_center
+
+User = get_user_model()
+pytestmark = pytest.mark.django_db
+
+
+@pytest.fixture
+def arena():
+    """A single-elimination event with one registered player and a bracket."""
+    now = timezone.now()
+    organizer = User.objects.create_user(username='hs-org', email='hs-org@example.test', password=None)
+    me = User.objects.create_user(username='hs-me', email='hs-me@example.test', password=None)
+    rival = User.objects.create_user(username='hs-rival', email='hs-rival@example.test', password=None)
+    game = Game.objects.create(name='Hub State Game', slug='hub-state-game', is_active=True)
+
+    def build(status=Tournament.LIVE):
+        tournament = Tournament.objects.create(
+            name='Hub State Cup', slug='hub-state-cup', organizer=organizer, game=game,
+            format=Tournament.SINGLE_ELIM, participation_type=Tournament.SOLO, max_participants=8,
+            min_participants=2, registration_start=now - timedelta(days=2),
+            registration_end=now - timedelta(days=1), tournament_start=now + timedelta(hours=20),
+            tournament_end=now + timedelta(days=2), status=status)
+        registration = Registration.objects.create(
+            tournament=tournament, user=me, status=Registration.CONFIRMED, registration_data={})
+        bracket = Bracket.objects.create(
+            tournament=tournament, format=Bracket.SINGLE_ELIMINATION, total_rounds=2, total_matches=3)
+        return tournament, registration, bracket
+
+    def match(tournament, bracket, *, state, rival_known=True, scheduled=True, **extra):
+        return Match.objects.create(
+            tournament=tournament, bracket=bracket, round_number=1, match_number=1,
+            participant1_id=me.id, participant1_name='Me',
+            participant2_id=rival.id if rival_known else None,
+            participant2_name='Rival' if rival_known else '',
+            scheduled_time=now + timedelta(hours=20) if scheduled else None, state=state, **extra)
+
+    return build, match, me, now
+
+
+def resolve(tournament, registration, me, now):
+    return _resolve_hub_command_center(tournament, registration, me, now=now)
+
+
+def test_no_matches_yet_is_an_honest_waiting_state(arena):
+    build, _, me, now = arena
+    tournament, registration, _ = build(Tournament.REGISTRATION_CLOSED)
+
+    payload = resolve(tournament, registration, me, now)
+
+    assert payload['state_key'] == 'no_match'
+    assert payload['show'] is False
+
+
+def test_scheduled_match_without_opponent_never_invents_one(arena):
+    build, match, me, now = arena
+    tournament, registration, bracket = build()
+    match(tournament, bracket, state=Match.SCHEDULED, rival_known=False)
+
+    payload = resolve(tournament, registration, me, now)
+
+    assert payload['state_key'] == 'opponent_pending'
+    assert payload['opponent_known'] is False
+    assert payload['title'] == 'Opponent not decided yet'
+    assert 'Opponent' not in payload['title'].replace('Opponent not decided yet', '')
+    assert payload['countdown_target']  # the persisted start time is real, so the countdown stays
+
+
+def test_scheduled_match_with_opponent_names_them(arena):
+    build, match, me, now = arena
+    tournament, registration, bracket = build()
+    match(tournament, bracket, state=Match.SCHEDULED)
+
+    payload = resolve(tournament, registration, me, now)
+
+    assert payload['state_key'] == 'scheduled'
+    assert payload['opponent_known'] is True
+    assert payload['title'] == 'You vs Rival'
+
+
+def test_check_in_required_is_an_action(arena):
+    build, match, me, now = arena
+    tournament, registration, bracket = build()
+    match(tournament, bracket, state=Match.CHECK_IN)
+
+    payload = resolve(tournament, registration, me, now)
+
+    assert payload['state_key'] == 'check_in'
+    assert payload['cta_action'] == 'check_in'
+
+
+def test_ready_match_opens_the_match_room(arena):
+    build, match, me, now = arena
+    tournament, registration, bracket = build()
+    ready = match(tournament, bracket, state=Match.READY)
+
+    payload = resolve(tournament, registration, me, now)
+
+    assert payload['state_key'] == 'ready'
+    assert payload['cta_action'] == 'enter_lobby'
+    assert str(ready.id) in payload['cta_url']
+
+
+def test_submitted_result_awaiting_confirmation_is_not_called_match_ready(arena):
+    build, match, me, now = arena
+    tournament, registration, bracket = build()
+    match(tournament, bracket, state=Match.PENDING_RESULT)
+
+    payload = resolve(tournament, registration, me, now)
+
+    assert payload['state_key'] == 'result_pending'
+    assert payload['title'] == 'Result waiting for confirmation'
+
+
+def test_disputed_result_is_explained_and_points_to_support(arena):
+    build, match, me, now = arena
+    tournament, registration, bracket = build()
+    match(tournament, bracket, state=Match.DISPUTED, completed_at=now - timedelta(minutes=5))
+
+    payload = resolve(tournament, registration, me, now)
+
+    assert payload['state_key'] == 'disputed'
+    assert payload['show'] is True
+    assert payload['cta_action'] == 'open_support'
+
+
+def test_lost_match_is_eliminated(arena):
+    build, match, me, now = arena
+    tournament, registration, bracket = build()
+    rival_id = User.objects.get(username='hs-rival').id
+    match(tournament, bracket, state=Match.COMPLETED, winner_id=rival_id, loser_id=me.id,
+          completed_at=now - timedelta(minutes=5))
+
+    payload = resolve(tournament, registration, me, now)
+
+    assert payload['state_key'] == 'eliminated'
+
+
+def test_progress_does_not_say_playing_before_the_event_is_live(arena):
+    build, match, me, now = arena
+    tournament, registration, bracket = build(Tournament.REGISTRATION_CLOSED)
+    match(tournament, bracket, state=Match.SCHEDULED)
+    command = resolve(tournament, registration, me, now)
+    assert command['show'] is True
+
+    pipeline = _build_hub_lifecycle_pipeline(tournament, command_center=command)
+
+    assert pipeline['active_key'] == 'scheduled'
