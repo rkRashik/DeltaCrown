@@ -123,6 +123,10 @@ class PlacementService:
                 ordered = bracket_ordered
             else:
                 ordered = cls._overlay_completed_third_place_rows(ordered, bracket_ordered)
+            # A saved result without a runner-up must not lose the real finalist from the played final.
+            placed = {row['placement'] for row in ordered}
+            ordered += [row for row in bracket_ordered if row['placement'] in (1, 2) and row['placement'] not in placed]
+            ordered.sort(key=lambda row: row['placement'])
 
         return cls._sanitize_unresolved_single_elim_standings(tournament, ordered)
 

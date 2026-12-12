@@ -331,3 +331,17 @@ def test_listing_renders_recent_winner_with_a_prize_pool(client, organizer, game
     assert response.status_code == 200
     assert 'paid-winner' in response.content.decode()
     cache.clear()
+
+
+@pytest.mark.django_db
+def test_final_standings_keep_the_runner_up_when_the_saved_result_has_none(organizer, game):
+    """A result row without runner_up used to lose the real finalist (a derived 4th place hid it, then was sanitised away)."""
+    t = _tournament(organizer, game, 'it-no-runner-up')
+    regs = _solo_registrations(t, ['aria', 'bruno', 'chen', 'dara'])
+    final, champion = _play_to_final(t, regs, id_of=lambda r: r.id)
+    TournamentResult.objects.filter(tournament=t).delete()
+    winner = next(r for r in regs if r.user.username == champion)
+    TournamentResult.objects.create(tournament=t, winner=winner, determination_method='normal', rules_applied={'rule': 'test'})
+    rows = PlacementService.build_final_standings(t)
+    assert [r['placement'] for r in rows][:2] == [1, 2]
+    assert rows[0]['team_name'] == champion and rows[1]['team_name'] == final.participant1_name
