@@ -120,3 +120,15 @@ def test_battle_royale_returns_lobbies_with_the_squads_own_result_not_two_sided_
     done = next(l for l in lobbies if l['completed'])
     assert done['my_result']['placement'] == 1 and done['my_result']['kills'] == 3
     assert next(l for l in lobbies if not l['completed'])['my_result'] is None
+
+
+def test_bracket_standings_name_no_champion_until_the_tournament_is_completed(client, cup):
+    t, bracket, me, rival, now = cup
+    Match.objects.create(tournament=t, bracket=bracket, round_number=1, match_number=1, participant1_id=me.id, participant1_name='me',
+                         participant2_id=rival.id, participant2_name='rival', state=Match.COMPLETED, winner_id=me.id, loser_id=rival.id,
+                         participant1_score=2, participant2_score=1)
+    client.force_login(me)
+    url = reverse('tournaments:hub_standings_api', kwargs={'slug': t.slug})
+    assert client.get(url).json()['is_final'] is False
+    Tournament.objects.filter(pk=t.pk).update(status=Tournament.COMPLETED)
+    assert client.get(url).json()['is_final'] is True

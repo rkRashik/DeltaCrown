@@ -5036,6 +5036,8 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
             'has_standings': True,
             'standings_type': 'bracket',
             'rows': rows,
+            # Only a finished tournament has a champion; before that the table is results so far.
+            'is_final': getattr(tournament, 'status', '') == Tournament.COMPLETED,
         }, cache_control='private, max-age=15')
 
 

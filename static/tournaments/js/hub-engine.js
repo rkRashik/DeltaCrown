@@ -3303,7 +3303,7 @@ const HubEngine = (() => {
   }
 
   function _renderAvatarInitial(name, initialClass = 'stnd-team-initial') {
-    return `<span class="${initialClass}">${_esc(_initials(name, 2))}</span>`;
+    return `<span class="${initialClass} flex h-full w-full items-center justify-center">${_esc(_initials(name, 2))}</span>`;
   }
 
   function _renderAvatarInner(name, mediaUrl, initialClass = 'stnd-team-initial', imageClass = 'stnd-team-avatar-img') {
@@ -6404,7 +6404,10 @@ const HubEngine = (() => {
     if (data.standings_type === 'bracket' && Array.isArray(data.rows)) {
 
       // ── Champion banner (premium) ──
-      const champ = data.rows.find(r => r.rank === 1);
+      const champ = data.is_final === false ? null : data.rows.find(r => r.rank === 1);
+      if (data.is_final === false) {
+        html += `<p class="text-sm text-gray-400 mb-4">Results so far. The champion is named when the final is played and the organizer completes the tournament.</p>`;
+      }
       if (champ) {
         html += `<div class="premium-card p-8 mb-8 border-l-4 border-l-yellow-400 relative overflow-hidden">`;
         html += `<div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-yellow-400/10 to-transparent rounded-bl-full"></div>`;
