@@ -129,6 +129,24 @@ def _guard_go_live(t: Tournament) -> Optional[str]:
     return None
 
 
+def _unfinished_structure(t: Tournament) -> Optional[str]:
+    """Formats that create later rounds or stages on demand are not over just because every existing match is."""
+    from django.db.models import Max
+    from apps.brackets.models import Bracket
+    from apps.tournaments.models.match import Match
+
+    fmt = str(t.format or '').replace('-', '_')
+    played = Match.objects.filter(tournament=t, is_deleted=False).aggregate(top=Max('round_number'))['top'] or 0
+    bracket = Bracket.objects.filter(tournament=t).order_by('-id').first()
+    if fmt == Tournament.GROUP_PLAYOFF and bracket is None and played:
+        return "The playoff bracket has not been generated yet"
+    if fmt in (Tournament.SWISS, Tournament.SINGLE_ELIMINATION) and bracket is not None:
+        total = int(bracket.total_rounds or 0)
+        if total and played < total:
+            return f"Round {played + 1} of {total} has not been played yet"
+    return None
+
+
 def _guard_complete(t: Tournament) -> Optional[str]:
     from apps.tournaments.models.match import Match
 
@@ -139,7 +157,7 @@ def _guard_complete(t: Tournament) -> Optional[str]:
     )
     if incomplete.exists():
         return f"{incomplete.count()} match(es) are still incomplete"
-    return None
+    return _unfinished_structure(t)
 
 
 def _guard_archive(t: Tournament) -> Optional[str]:

@@ -279,3 +279,39 @@ def test_incomplete_final_is_never_presented_as_a_champion(organizer, game):
     with pytest.raises(ValidationError):
         WinnerDeterminationService(t, organizer).determine_winner()
     assert not TournamentResult.objects.filter(tournament=t).exists()
+
+
+@pytest.mark.django_db
+class TestOL005NoEarlyFinalization:
+    """A format that creates later rounds or stages on demand must not be finalized when only the existing ones are done."""
+
+    def _finish_all(self, t):
+        from apps.tournaments.services.match_service import MatchService
+        for _ in range(3):  # later matches can appear as earlier ones complete
+            for m in Match.objects.filter(tournament=t, is_deleted=False).exclude(state=Match.COMPLETED):
+                try:
+                    MatchService.organizer_submit_score(m, 2, 1)
+                except Exception as exc:
+                    raise AssertionError(f'{m.id} {m.state} {exc!r}')
+                if m.bracket_id:
+                    BracketService.update_bracket_after_match(m)
+
+    def test_swiss_is_not_finalized_after_round_one(self, organizer, game):
+        from apps.tournaments.services import format_strategy as fs
+        t = _tournament(organizer, game, 'it-swiss-early', fmt=Tournament.SWISS)
+        _solo_registrations(t, [f'sw{i}' for i in range(8)])
+        fs.SwissStrategy().generate_fixtures(t, {})
+        self._finish_all(t)
+        t.refresh_from_db()
+        assert t.status == Tournament.LIVE
+        assert not TournamentResult.objects.filter(tournament=t).exists()
+
+    def test_group_stage_alone_is_not_a_finished_group_playoff_event(self, organizer, game):
+        from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
+        t = _group_tournament(organizer, game, 'it-group-early')
+        Tournament.objects.filter(pk=t.pk).update(status=Tournament.LIVE)
+        t.refresh_from_db()
+        Match.objects.create(tournament=t, round_number=1, match_number=1, state=Match.COMPLETED, participant1_id=1, participant2_id=2,
+                             participant1_score=2, participant2_score=0, winner_id=1, loser_id=2, lobby_info={'group_id': 1})
+        ok, reason = TournamentLifecycleService.can_transition(t, Tournament.COMPLETED)
+        assert not ok and 'playoff' in reason.lower()
