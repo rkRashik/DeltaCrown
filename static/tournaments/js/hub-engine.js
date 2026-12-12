@@ -7237,6 +7237,7 @@ const HubEngine = (() => {
     _hide('matches-skeleton');
     if (Array.isArray(data?.br_lobbies)) {
       _renderBrLobbies(data);
+      _renderMobileLobby(data);
       _hide('match-history-empty');
       return;
     }
@@ -7740,6 +7741,41 @@ const HubEngine = (() => {
 
     panel.classList.remove('hub-mobile-lobby-live', 'hub-mobile-lobby-ready', 'hub-mobile-lobby-waiting');
 
+    // Battle Royale: every squad plays every lobby session, so there is no opponent to show.
+    const teamGrid = panel.querySelector('.hub-mobile-lobby-team-grid');
+    const brLobbies = Array.isArray(data?.br_lobbies) ? data.br_lobbies : [];
+    if (teamGrid) teamGrid.classList.toggle('hidden', brLobbies.length > 0);
+    if (brLobbies.length) {
+      const next = brLobbies.find((l) => !l.completed) || brLobbies[brLobbies.length - 1];
+      const isLiveLobby = String(next.state || '').toLowerCase() === 'live';
+      panel.classList.add(isLiveLobby ? 'hub-mobile-lobby-live' : 'hub-mobile-lobby-waiting');
+      if (statusEl) {
+        statusEl.className = `hub-badge ${isLiveLobby ? 'hub-badge-danger' : 'hub-badge-info'}`;
+        statusEl.textContent = next.completed ? 'Completed' : (isLiveLobby ? 'Live' : 'Upcoming');
+      }
+      if (roundEl) roundEl.textContent = 'Battle Royale';
+      if (titleEl) titleEl.textContent = next.completed ? 'All lobbies are finished' : (next.name || 'Next lobby');
+      if (subtitleEl) {
+        subtitleEl.textContent = next.completed && next.my_result
+          ? `Your squad finished #${next.my_result.placement} with ${next.my_result.kills} kills.`
+          : 'Every squad plays every lobby. The room code appears here when the organizer opens it.';
+      }
+      const when = next.scheduled_at ? new Date(next.scheduled_at) : null;
+      if (countdownEl) {
+        if (next.completed) { countdownEl.textContent = 'Played'; _stopMobileLobbyCountdown(); }
+        else if (when) _startMobileLobbyCountdown(when, null, countdownEl, null, null, panel);
+        else { countdownEl.textContent = 'Not set'; _stopMobileLobbyCountdown(); }
+      }
+      if (roomEl) roomEl.textContent = next.room_code || 'Not assigned';
+      if (joinBtn) {
+        joinBtn.textContent = 'See my lobbies';
+        joinBtn.classList.remove('hub-mobile-lobby-primary-live');
+        joinBtn.onclick = () => switchTab('matches');
+      }
+      if (noteWrap) noteWrap.classList.add('hidden');
+      return;
+    }
+
     if (!target) {
       panel.classList.add('hub-mobile-lobby-waiting');
       if (statusEl) {
@@ -7921,6 +7957,9 @@ const HubEngine = (() => {
     } else if (status === 'check_in') {
       title = 'Check-in is open';
       message = `Your ${noun} appear as soon as the organizer publishes the ${structure} and schedule.`;
+    } else if (status === 'live' || status === 'in_progress') {
+      title = placement ? 'No lobby to play right now' : 'Nothing to play right now';
+      message = `Your next ${placement ? 'lobby' : 'match'} appears here once it is drawn or scheduled. Finished ${noun} are listed below.`;
     }
 
     emptyEl.innerHTML = `

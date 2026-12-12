@@ -483,7 +483,7 @@
             <div class="hub-mobile-lobby-headline">
               <div>
                 <p class="text-xs font-black text-[color:var(--ol-saffron)]">Match lobby</p>
-                <h3 class="text-lg font-black text-white hub-mobile-heading">Your next match</h3>
+                <h3 class="text-lg font-black text-white hub-mobile-heading">{% if tournament.format == 'battle_royale' %}Your next lobby{% else %}Your next match{% endif %}</h3>
               </div>
               <span id="hub-mobile-lobby-status" class="hub-badge hub-badge-info">No match yet</span>
             </div>
