@@ -5954,7 +5954,7 @@ const HubEngine = (() => {
     const tree = document.getElementById('hub-bracket-tree');
     if (!tree) return;
 
-    if (!data.generated || !data.rounds || data.rounds.length === 0) {
+    if (!data.generated || ((!data.rounds || data.rounds.length === 0) && data.generated_mode !== 'lobbies')) {
       tree.innerHTML = '';
       tree.classList.add('hidden');
       _updateBracketEmptyState(data || {});
