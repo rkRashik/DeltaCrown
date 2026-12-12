@@ -764,6 +764,25 @@
             btnNext.classList.toggle('pointer-events-none', !currentStepValid);
         }
 
+        // Say why the primary action is unavailable instead of leaving a dead button.
+        const hint = document.getElementById('step-hint');
+        if (hint) {
+            let message = '';
+            if (!currentStepValid) {
+                const stepEl = document.querySelector('[data-wizard-step]:not(.step-hidden)');
+                const missing = [];
+                if (stepEl) {
+                    stepEl.querySelectorAll('input[required],select[required],textarea[required]').forEach(function (el) {
+                        if (el.type === 'hidden' || el.offsetParent === null || (el.value || '').trim()) return;
+                        const label = el.id && stepEl.querySelector('label[for="' + el.id + '"]');
+                        missing.push(label ? label.textContent.replace(/[*]/g, '').trim() : (el.getAttribute('placeholder') || el.name));
+                    });
+                }
+                message = missing.length ? 'Still needed: ' + missing.slice(0, 3).join(', ') : 'Complete this step to continue.';
+            }
+            hint.textContent = message;
+        }
+
         if (btnSubmit) {
             btnSubmit.style.display = isLastStep ? 'flex' : 'none';
             btnSubmit.disabled = !currentStepValid;
