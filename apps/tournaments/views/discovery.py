@@ -8,45 +8,13 @@ Extracted from main.py during Phase 3 restructure.
 from deltacrown.branding import brand_copy
 
 from django.views.generic import ListView
-from django.db.models import Case, Count, IntegerField, Q, When
-from django.utils import timezone
+from django.db.models import Q, Count
 from apps.common.media.derivatives import icon_url
 from apps.common.public_cache import public_cache_get_or_set
 from apps.tournaments.models import Tournament
 from apps.games.services import game_service
 from apps.common.seo import breadcrumb_schema, build_seo
 
-
-
-def spotlight_events(now=None, limit=3):
-    """Hero spotlight: events a visitor can still act on, never a finished or stale one.
-
-    Eligible: live events that have not passed their end time (a live event has by definition
-    already started, so the start time must not be required), and published, registration-open
-    or registration-closed events that have not started yet. Hand-picked (is_featured) events win
-    when any are eligible; otherwise live, then registration open, then upcoming. Completed,
-    cancelled, draft and archived events never qualify, so an empty spotlight means "nothing to show".
-    """
-    now = now or timezone.now()
-    eligible = (
-        Q(status='live') & (Q(tournament_end__isnull=True) | Q(tournament_end__gte=now))
-    ) | Q(
-        status__in=['registration_open', 'registration_closed', 'published'],
-        tournament_start__gte=now,
-    )
-    base = Tournament.objects.select_related('game').filter(eligible)
-    order = (_activity_rank(), 'tournament_start')
-    return list(base.filter(is_featured=True).order_by(*order)[:limit]) or list(base.order_by(*order)[:limit])
-
-
-def _activity_rank():
-    """Live, then open, then other upcoming states, then finished."""
-    return Case(
-        When(status='live', then=0),
-        When(status='registration_open', then=1),
-        When(status__in=['registration_closed', 'published'], then=2),
-        default=3, output_field=IntegerField(),
-    )
 
 class TournamentListView(ListView):
     """
@@ -108,12 +76,6 @@ class TournamentListView(ListView):
         if free_only and free_only.lower() in ['true', '1', 'yes']:
             queryset = queryset.filter(Q(has_entry_fee=False) | Q(entry_fee_amount__isnull=True) | Q(entry_fee_amount=0))
 
-        sort = self.request.GET.get('sort')
-        if sort == 'soonest':
-            # Events still ahead come first, nearest start first; finished ones follow.
-            queryset = queryset.order_by(_activity_rank(), 'tournament_start')
-        elif sort == 'prize':
-            queryset = queryset.order_by('-prize_pool', '-tournament_start')
         return queryset
 
     def get_context_data(self, **kwargs):
@@ -280,7 +242,6 @@ class TournamentListView(ListView):
         context['current_search'] = self.request.GET.get('search', '')
         context['current_format'] = self.request.GET.get('format', '')
         context['current_free_only'] = self.request.GET.get('free_only', '')
-        context['current_sort'] = self.request.GET.get('sort', '')
         has_low_value_filter = any([
             context['current_search'],
             self.request.GET.get('format'),
@@ -318,16 +279,19 @@ class TournamentListView(ListView):
         # Cache the queryset (5 min) — featured set turns over slowly. Eligibility
         # is per-user so it stays out of the cache.
         def _featured_payload():
-            return spotlight_events()
+            return list(Tournament.objects.select_related('game').filter(
+                status__in=['live', 'registration_open', 'published'],
+                is_featured=True,
+            ).order_by('-tournament_start')[:3])
         context['featured_tournaments'] = public_cache_get_or_set(
-            'discovery:featured_tournaments:v3', _featured_payload, 300,
+            'discovery:featured_tournaments:v1', _featured_payload, 300,
         )
         # Bulk-resolve eligibility for the featured set in one batched fetch.
         featured_eligibility = RegistrationEligibilityService.check_eligibility_bulk(
             context['featured_tournaments'], viewer,
         )
         for tournament in context['featured_tournaments']:
-            tournament.effective_status = tournament.status  # the spotlight never holds a completed event; templates read this
+            tournament.effective_status = tournament.status  # featured set is never completed; templates read this
             tournament.discovery_eligibility = featured_eligibility.get(
                 tournament.id, {'can_register': False, 'status': 'unknown'}
             )
