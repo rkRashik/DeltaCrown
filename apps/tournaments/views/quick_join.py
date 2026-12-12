@@ -87,6 +87,7 @@ def _facts(tournament):
     return {
         'taken': taken,
         'max': capacity,
+        'full': bool(capacity) and taken >= capacity,
         'percent': min(100, round(taken * 100 / capacity)) if capacity else 0,
         'start': to_site_time(tournament.tournament_start) if tournament.tournament_start else None,
         'game': tournament.game.display_name if tournament.game_id else '',

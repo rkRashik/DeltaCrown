@@ -114,3 +114,11 @@ class TestFullEventWaitlist:
         client.force_login(player)
         response = client.get(reverse('tournaments:register', kwargs={'slug': t.slug}))
         assert BLOCKED in _templates(response) and 'waitlist is full' in response.content.decode()
+
+
+@pytest.mark.django_db
+class TestQuickJoinAvailability:
+    def test_quick_join_is_closed_once_the_registration_window_is_over(self, organizer, game):
+        from apps.tournaments.services.quick_join_service import quick_mode
+        over = _event(organizer, game, 're-qj-over', opens=-5, closes=-1)  # status still says open
+        assert quick_mode(over) == 'closed'

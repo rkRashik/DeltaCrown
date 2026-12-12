@@ -63,7 +63,7 @@ def resolve_link(token: str) -> TournamentJoinLink | None:
 
 def quick_mode(tournament: Tournament) -> str:
     """'quick' when this tournament can take a Quick Join entry, else 'closed' or 'full_form'."""
-    if tournament.status != Tournament.REGISTRATION_OPEN:
+    if not tournament.is_registration_open():  # status AND the registration window
         return 'closed'
     if tournament.participation_type != Tournament.SOLO or tournament.has_entry_fee:
         return 'full_form'
