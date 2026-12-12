@@ -52,7 +52,7 @@
   }
 
   function initials(name) {
-    return String(name || '?').trim().split(/\s+/).slice(0, 2).map(function (part) {
+    return String(name || '?').trim().split(/[\s_.\-]+/).filter(Boolean).slice(0, 2).map(function (part) {
       return part.slice(0, 1).toUpperCase();
     }).join('') || '?';
   }
@@ -122,7 +122,7 @@
     return data || {};
   }
 
-  function podiumHtml(data) {
+  function podiumHtml(data, mode) {
     // Only render podium when the tournament is completed and results are available.
     // Prevents showing empty "Pending" cards for in-progress tournaments.
     var completed = !!(data.result_status && data.result_status.completed);
@@ -142,7 +142,7 @@
         var rank = Number(tier.rank) || idx + 1;
         var champion = rank === 1;
         var unresolved = !!tier.placement_unresolved;
-        var winner = winnerLabel(tier);
+        var winner = unresolved && mode !== 'toc' ? '' : winnerLabel(tier);
         return [
           '<div class="relative rounded-2xl border p-5 text-center transition ' + toneForRank(rank) + (champion ? ' md:-translate-y-5 ' : '') + '">',
           '<div class="absolute right-4 top-3 font-display text-6xl font-semibold text-white/5">' + rank + '</div>',
@@ -152,7 +152,7 @@
           '</div>',
           '<p class="text-xs font-semibold">' + ordinal(rank) + '</p>',
           winner ? '<h4 class="mt-2 truncate font-display text-lg font-semibold text-white">' + esc(winner) + '</h4>' : '',
-          unresolved ? '<p class="mt-2 text-xs font-bold text-[#FFB800]">Placement unresolved</p>' : '',
+          unresolved ? (mode === 'toc' ? '<p class="mt-2 text-xs font-bold text-[#FFB800]">Placement unresolved</p>' : '<h4 class="mt-2 font-display text-base font-semibold text-slate-200">Shared by the semi-finalists</h4><p class="mt-1 text-xs text-slate-400">No third-place match was played.</p>') : '',
           '<p class="mt-5 font-display text-2xl font-semibold text-white">' + money(data, tier.fiat) + '</p>',
           tier.coins ? '<p class="mt-1 text-xs text-[color:var(--ol-saffron)]">' + fmt(tier.coins) + ' DC</p>' : '',
           '</div>',
@@ -340,7 +340,7 @@
       '<div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">',
       '<div>',
       '<h3 class="font-display text-lg font-semibold text-white">Your Result</h3>',
-      result.rank ? '<p class="mt-2 text-sm text-slate-300">' + esc(result.rank_label || ordinal(result.rank)) + ' - ' + esc(result.title || 'Placement') + '</p>' : '<p class="mt-2 text-sm text-slate-400">No prize placement recorded for your registration.</p>',
+      result.rank ? '<p class="mt-2 text-sm text-slate-300">' + esc(result.rank_label || ordinal(result.rank)) + (result.title && result.title !== (result.rank_label || ordinal(result.rank)) ? ' - ' + esc(result.title) : '') + '</p>' : '<p class="mt-2 text-sm text-slate-400">No prize placement recorded for your registration.</p>',
       '<div class="mt-4 flex flex-wrap gap-2">',
       result.claimable ? badge('Claim available', 'gold') : '',
       result.claim && result.claim.status ? badge('Claim ' + result.claim.status, 'gold') : '',
@@ -392,7 +392,7 @@
       '<header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">',
       '<div><h2 class="font-display text-3xl font-semibold text-white">' + (status.completed ? 'Results &amp; rewards' : 'Prizes') + '</h2>',
       '<p class="mt-1 text-sm text-slate-400">' + (status.completed ? 'Final placements and the rewards that go with them.' : 'What is on offer, and how it is shared. Results appear here when the competition ends.') + '</p></div>',
-      '<div class="flex flex-wrap gap-2">' + badge(phase.text, phase.tone) + (resolution.message ? badge('Placement action needed', 'red') : '') + '</div>',
+      '<div class="flex flex-wrap gap-2">' + badge(phase.text, phase.tone) + (resolution.message && mode === 'toc' ? badge('Placement action needed', 'red') : '') + '</div>',
       '</header>',
       '<div class="grid grid-cols-1 gap-3 sm:grid-cols-3">',
       tile('Prize pool', pool ? esc(pool) : '<span class="text-slate-400">None published</span>', pool ? '' : 'The organizer has not announced a prize.'),
@@ -430,7 +430,7 @@
       '<div class="w-full space-y-6">',
       summaryHtml(data, mode),
       mode === 'hub' ? hubOwnResultHtml(data) : '',
-      podiumHtml(data),
+      podiumHtml(data, mode),
       distributionHtml(data),
       standingsHtml(data),
       achievementsHtml(data, mode),

@@ -2455,6 +2455,7 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         'squad_ready': squad_ready,
         'min_roster': min_roster,
         'max_roster': max_roster,
+        'squad_slots_needed': max(0, min_roster - len(starters)),
 
         # Announcements
         'announcements': announcements,

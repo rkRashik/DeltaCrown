@@ -245,12 +245,13 @@ body.hub-outcome-open {
   transform: scale(1.05);
 }
 
+/* Connection state only (not the tournament's lifecycle): real-time socket vs periodic refresh. */
 #hub-ws-indicator.connected .ws-dot { background:#7fd3a0; box-shadow:none; }
 #hub-ws-indicator.connected .ws-label { color:#7fd3a0; }
-#hub-ws-indicator.disconnected .ws-dot { background:#ef4444; box-shadow:none; }
-#hub-ws-indicator.disconnected .ws-label { color:#ef4444; }
-#hub-ws-indicator.disconnected .ws-label::after { content:'offline'; }
-#hub-ws-indicator.connected .ws-label::after { content:'live'; }
+#hub-ws-indicator.disconnected .ws-dot { background:#94a3b8; box-shadow:none; }
+#hub-ws-indicator.disconnected .ws-label { color:#94a3b8; }
+#hub-ws-indicator.disconnected .ws-label::after { content:'Auto-refresh'; }
+#hub-ws-indicator.connected .ws-label::after { content:'Real-time'; }
 #hub-ws-indicator .ws-label { font-size:0; }
 #hub-ws-indicator .ws-label::after { font-size: 12px; }
 

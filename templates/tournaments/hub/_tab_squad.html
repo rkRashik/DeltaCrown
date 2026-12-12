@@ -50,7 +50,7 @@
           <i data-lucide="user-check" class="w-4 h-4 text-[#7000FF]"></i>
         </div>
         <div>
-          <p class="text-xs text-gray-500 font-bold">Registered By</p>
+          <p class="text-xs text-gray-500 font-bold">Registered the team</p>
           <p class="text-sm text-white font-medium">{{ registered_by_name }}</p>
         </div>
       </div>
@@ -61,7 +61,7 @@
           <i data-lucide="crown" class="w-4 h-4 text-[#FFB800]"></i>
         </div>
         <div>
-          <p class="text-xs text-gray-500 font-bold">Captain / IGL</p>
+          <p class="text-xs text-gray-500 font-bold">In-game leader (IGL)</p>
           <p class="text-sm text-white font-medium">{{ igl_info.name }}</p>
         </div>
       </div>
@@ -71,7 +71,7 @@
           <i data-lucide="crown" class="w-4 h-4 text-[#FFB800]"></i>
         </div>
         <div>
-          <p class="text-xs text-gray-500 font-bold">Captain / IGL</p>
+          <p class="text-xs text-gray-500 font-bold">{{ coordinator_info.role|default:"Coordinator" }}</p>
           <p class="text-sm text-white font-medium">{{ coordinator_info.name }}</p>
         </div>
       </div>
@@ -98,6 +98,12 @@
         <span class="hub-badge bg-[#FFB800]/15 text-[#FFB800] border border-[#FFB800]/30">Needs Attention</span>
       {% endif %}
     </div>
+    <p class="mt-3 text-sm text-gray-300" id="squad-next-step">
+      {% if squad_slots_needed %}<strong class="text-white">Next:</strong> add {{ squad_slots_needed }} more starter{{ squad_slots_needed|pluralize }} &mdash; the minimum to play is {{ min_roster }}.
+      {% elif squad_missing_members %}<strong class="text-white">Next:</strong> {{ squad_missing_members|length }} player{{ squad_missing_members|length|pluralize }} still need{{ squad_missing_members|length|pluralize:"s," }} a Game ID before you can be placed in a lobby.
+      {% elif squad_ready %}Your squad is ready to play.
+      {% else %}Resolve the items below to be ready.{% endif %}
+    </p>
     <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
       <div class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
         <div class="flex items-center gap-2 text-xs text-gray-400">
@@ -124,7 +130,7 @@
       <div class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
         <div class="flex items-center gap-2 text-xs text-gray-400">
           <i data-lucide="crown" class="w-4 h-4 text-[#FFB800]"></i>
-          Captain / IGL
+          In-game leader (IGL)
         </div>
         {% if igl_info %}
           <span class="text-xs font-bold text-white">{{ igl_info.name }}</span>
@@ -156,7 +162,7 @@
       <div>
         <p class="text-xs text-gray-500 font-bold">Roster Issues</p>
         <h4 class="text-sm font-bold text-white">Missing Game IDs</h4>
-        <p class="text-xs text-gray-500 mt-1">Send alerts or adjust roster slots to clear readiness.</p>
+        <p class="text-xs text-gray-400 mt-1">{% if is_captain or is_staff_or_organizer %}Send a reminder, or move the player to a substitute slot, to clear readiness.{% else %}Add your Game ID so you can be placed in a lobby.{% endif %}</p>
       </div>
       {% if is_captain or is_staff_or_organizer %}
       {% if not roster_locked %}
