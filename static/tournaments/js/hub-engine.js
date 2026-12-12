@@ -4903,7 +4903,7 @@ const HubEngine = (() => {
       note: hasVerifiedOpponent
         ? ((hasOpponentFormData || hasOpponentMetricData)
           ? 'Verified scouting data is ready.'
-          : 'Limited-data scouting view.')
+          : 'No recorded matches for this opponent yet.')
         : 'Opponent scouting unlocks after assignment.',
       signals: [],
       avatarName: hasVerifiedOpponent ? opponentIdentity.name : 'OP',
@@ -4982,6 +4982,12 @@ const HubEngine = (() => {
     winrateEl.textContent = snapshot.stats.winrateValue;
     recordEl.textContent = snapshot.stats.recordValue;
     liveEl.textContent = snapshot.stats.liveValue;
+
+    // With nothing recorded yet, drop the row instead of showing a line of dashes.
+    const blank = (value) => !value || ['-', '—', 'N/A'].includes(value);
+    formEl.parentElement.style.display = (snapshot.formTokens || []).every(blank) ? 'none' : '';
+    winrateEl.closest('.hub-overview-intel-stats-clean').style.display =
+      [snapshot.stats.winrateValue, snapshot.stats.recordValue, snapshot.stats.liveValue].every(blank) ? 'none' : '';
 
     if (noteTitleEl) noteTitleEl.textContent = snapshot.noteTitle;
     noteEl.textContent = snapshot.note;

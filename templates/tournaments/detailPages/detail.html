@@ -924,7 +924,7 @@
                             {% elif countdown_target and countdown_label %}
                             <span data-runtime-countdown data-target="{{ countdown_target }}">--:--:--</span>
                             {% elif effective_status == 'live' %}
-                            Bracket execution is active
+                            Matches are being played
                             {% else %}
                             {{ effective_status_display }}
                             {% endif %}
@@ -951,7 +951,7 @@
                                         <p>Organizer has not published a detailed description yet.</p>
                                         {% endif %}
                                     </div>
-                                    {% if not is_completed_phase and not is_cancelled %}<p class="mt-4 text-sm text-gray-300 leading-relaxed max-w-2xl">If check-in is required, check in before the window closes or your slot may be released.</p>{% endif %}
+                                    {% if tournament.enable_check_in and not is_completed_phase and not is_cancelled %}<p class="mt-4 text-sm text-gray-300 leading-relaxed max-w-2xl">Check in before the window closes, or your slot may be released.</p>{% endif %}
                                 </div>
                             </div>
                         </div>
@@ -981,7 +981,7 @@
                             <div><dt>Scoring</dt><dd>{{ game_spec.tournament_config.default_scoring_type|cut:"_"|lower|capfirst }}</dd></div>
                             {% endif %}
                             {% if map_pool_preview %}
-                            <div class="is-wide"><dt>{% if map_pool_preview|length > 1 %}Map pool{% else %}Map{% endif %}</dt><dd>{{ map_pool_preview|join:", " }}</dd></div>
+                            <div class="is-wide"><dt>{% if tournament.game.category == "SPORTS" %}Match modes{% elif map_pool_preview|length > 1 %}Map pool{% else %}Map{% endif %}</dt><dd>{{ map_pool_preview|join:", " }}</dd></div>
                             {% endif %}
                         </dl>
                         <p class="mt-4 text-xs text-gray-400">All times are shown in {{ detail_timezone_label }}.</p>
@@ -990,8 +990,8 @@
                     {% if has_streams and featured_stream %}
                     <div class="glass-extreme rounded-[2rem] overflow-hidden border border-white/10">
                         <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-black/40">
-                            <h3 class="font-display font-bold text-xl text-white flex items-center gap-2"><i data-lucide="radio" class="w-5 h-5 theme-text"></i> Broadcast Surface</h3>
-                            <a href="{{ featured_stream.url }}" target="_blank" rel="noopener" class="text-xs font-bold uppercase tracking-wider theme-text hover:text-white transition-colors">Open External</a>
+                            <h3 class="font-display font-bold text-xl text-white flex items-center gap-2"><i data-lucide="radio" class="w-5 h-5 theme-text"></i> Live broadcast</h3>
+                            <a href="{{ featured_stream.url }}" target="_blank" rel="noopener" class="text-xs font-bold uppercase tracking-wider theme-text hover:text-white transition-colors">Open stream</a>
                         </div>
                         <div class="grid grid-cols-1 lg:grid-cols-3 gap-0">
                             <div class="lg:col-span-2 bg-black aspect-video">
@@ -1623,7 +1623,7 @@
                     <div class="glass-extreme rounded-[2rem] overflow-hidden border border-white/10">
                         <div class="px-6 py-5 border-b border-white/10 bg-black/35 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                             <h3 class="font-display font-bold text-2xl text-white flex items-center gap-2"><i data-lucide="radio" class="w-6 h-6 theme-text"></i> Featured Stream</h3>
-                            <a href="{{ featured_stream.url }}" target="_blank" rel="noopener" class="text-[11px] uppercase tracking-widest theme-text hover:text-white transition-colors">Open External</a>
+                            <a href="{{ featured_stream.url }}" target="_blank" rel="noopener" class="text-[11px] uppercase tracking-widest theme-text hover:text-white transition-colors">Open stream</a>
                         </div>
                         <div class="bg-black aspect-video">
                             <iframe src="{{ featured_stream.embed_url }}" title="Tournament Stream" class="w-full h-full" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>

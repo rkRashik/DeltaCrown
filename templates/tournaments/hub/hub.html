@@ -512,7 +512,7 @@
 
             <div class="grid grid-cols-2 gap-2.5 mt-3 hub-mobile-lobby-metrics-wrap">
               <div class="rounded-xl border border-white/10 bg-black/25 p-3 hub-mobile-lobby-metric">
-                <p class="text-xs text-gray-500">Kick-off in</p>
+                <p class="text-xs text-gray-500">Kick-off</p>
                 <p id="hub-mobile-lobby-countdown" class="text-xl font-black text-white mt-1">None</p>
               </div>
               <div class="rounded-xl border border-white/10 bg-black/25 p-3 hub-mobile-lobby-metric hub-mobile-lobby-room-display">
@@ -877,6 +877,7 @@
     </div>
   </div>
 
+  {% if not is_staff_view %}{# the guide is written for players #}
   {% comment %}Welcome Guide Overlay (shown once){% endcomment %}
   <div id="hub-welcome-guide" class="fixed inset-0 z-[100] flex items-center justify-center hidden" data-click-self="HubEngine.dismissGuide">
     <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
@@ -926,6 +927,7 @@
       </button>
     </div>
   </div>
+  {% endif %}
 
   <div id="ticketModal" class="fixed inset-0 z-[110] flex hidden items-center justify-center p-4" data-click-self="HubEngine.closeTicketModal">
     <div class="absolute inset-0 bg-black/75 backdrop-blur-sm"></div>
