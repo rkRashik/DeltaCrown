@@ -144,7 +144,7 @@ class GroupStageService:
         _now = timezone.now()
         GroupStanding.objects.filter(
             group__tournament=tournament, is_deleted=False
-        ).update(is_deleted=True, deleted_at=_now)
+        ).update(is_deleted=True)  # GroupStanding has no deleted_at; only Group does
         Group.objects.filter(tournament=tournament).update(is_deleted=True, deleted_at=_now)
         
         # Create groups

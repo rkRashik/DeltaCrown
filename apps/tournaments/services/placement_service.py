@@ -326,7 +326,11 @@ class PlacementService:
         if participation_type == Tournament.TEAM:
             lookup_order = ['team_id', 'user_id', 'pk']
         elif participation_type == Tournament.SOLO:
-            lookup_order = ['user_id', 'pk', 'team_id']
+            from apps.tournaments.services.result_identity import resolve_registration
+            reg = resolve_registration(tournament, participant_id, participant_name)
+            if reg or not participant_id:
+                return reg
+            lookup_order = ['team_id']
         else:
             lookup_order = ['pk', 'team_id', 'user_id']
 

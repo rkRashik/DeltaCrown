@@ -1,0 +1,281 @@
+"""OL-001..OL-004 regression tests: winner identity, BR lobby results, group configuration, group standings."""
+from __future__ import annotations
+
+from datetime import timedelta
+from decimal import Decimal
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.urls import reverse
+from django.utils import timezone
+
+from apps.games.models import Game
+from apps.tournaments.models import Match, Registration, Tournament
+from apps.tournaments.services.bracket_service import BracketService
+from apps.tournaments.models.result import TournamentResult
+from apps.tournaments.services.placement_service import PlacementService
+from apps.tournaments.services.winner_service import WinnerDeterminationService
+
+User = get_user_model()
+
+
+def _tournament(organizer, game, slug, *, fmt=Tournament.SINGLE_ELIMINATION, ptype=Tournament.SOLO, status=Tournament.LIVE):
+    now = timezone.now()
+    return Tournament.objects.create(
+        name=f'IT {slug}', slug=slug, organizer=organizer, game=game, format=fmt, participation_type=ptype,
+        max_participants=16, min_participants=2, prize_pool=Decimal('0'), prize_currency='BDT',
+        registration_start=now - timedelta(days=10), registration_end=now - timedelta(days=5),
+        tournament_start=now - timedelta(days=1), status=status)
+
+
+@pytest.fixture
+def organizer(db):
+    return User.objects.create_user(username='it_org', email='it_org@test.test', password='x')
+
+
+@pytest.fixture
+def game(db):
+    return Game.objects.create(slug='it-game', name='IT Game', is_active=True)
+
+
+def _solo_registrations(tournament, names):
+    """Each registration's primary key equals the NEXT player's user id, so a mixed-up id convention names the wrong person."""
+    users = [User.objects.create_user(username=n, email=f'{n}@t.test', password='x') for n in names]
+    regs = [Registration.objects.create(id=u.id + 1, tournament=tournament, user=u, status=Registration.CONFIRMED, registration_data={})
+            for u in users]
+    assert all(r.id != r.user_id for r in regs)
+    return regs
+
+
+def _play_to_final(tournament, regs, *, id_of):
+    """Generate a 4-player bracket whose participant ids follow ``id_of`` and play it to the final; return (final, champion name)."""
+    from apps.tournaments.services.match_service import MatchService
+    participants = [{'id': id_of(r), 'name': r.user.username, 'seed': i} for i, r in enumerate(regs, 1)]
+    bracket = BracketService.generate_bracket(tournament.id, 'single-elimination', 'manual', participants=participants)
+    BracketService.create_matches_from_bracket(bracket)
+    for m in list(Match.objects.filter(bracket=bracket, round_number=1).order_by('match_number')):
+        MatchService.organizer_submit_score(m, 2, 1)
+        BracketService.update_bracket_after_match(m)
+    final = Match.objects.filter(bracket=bracket).order_by('-round_number', 'match_number').first()
+    assert final.round_number == 2
+    champion = final.participant2_name
+    MatchService.organizer_submit_score(final, 1, 3)  # the second named finalist wins
+    BracketService.update_bracket_after_match(final)
+    final.refresh_from_db()
+    return final, champion
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('convention', ['registration_id', 'user_id'])
+class TestOL001WinnerIdentity:
+    """The champion is the person who won the final, whichever id convention the generator stored."""
+
+    def _setup(self, organizer, game, convention):
+        t = _tournament(organizer, game, f'it-champion-{convention}')
+        regs = _solo_registrations(t, ['aria', 'bruno', 'chen', 'dara'])
+        id_of = (lambda r: r.id) if convention == 'registration_id' else (lambda r: r.user_id)
+        final, champion = _play_to_final(t, regs, id_of=id_of)
+        TournamentResult.objects.filter(tournament=t).delete()  # recompute from the played final, not from a hook's earlier write
+        Tournament.objects.filter(pk=t.pk).update(status=Tournament.LIVE)
+        t.refresh_from_db()
+        return t, final, champion
+
+    def test_winner_determination_names_the_final_winner(self, organizer, game, convention):
+        t, final, champion = self._setup(organizer, game, convention)
+        result = WinnerDeterminationService(t, organizer).determine_winner()
+        assert result.winner.user.username == champion
+        assert result.runner_up.user.username == final.participant1_name
+
+    def test_placement_backfill_names_the_final_winner(self, organizer, game, convention):
+        t, final, champion = self._setup(organizer, game, convention)
+        result = PlacementService._backfill_result_from_completed_final(t)
+        assert result.winner.user.username == champion
+        assert result.runner_up.user.username == final.participant1_name
+
+
+def _group_tournament(organizer, game, slug, players=8):
+    t = _tournament(organizer, game, slug, fmt=Tournament.GROUP_PLAYOFF, status=Tournament.REGISTRATION_CLOSED)
+    _solo_registrations(t, [f'{slug}-p{i}' for i in range(players)])
+    return t
+
+
+@pytest.mark.django_db
+class TestOL003ConfigureGroups:
+    """Configure Groups crashed on a field GroupStanding does not have (deleted_at)."""
+
+    def test_service_configures_and_reconfigures(self, organizer, game):
+        from apps.tournaments.models import Group
+        from apps.tournaments.services.group_stage_service import GroupStageService
+        t = _group_tournament(organizer, game, 'it-cfg')
+        groups = GroupStageService.configure_groups(t.id, num_groups=2, advancement_count=2)
+        assert [g.name for g in groups] == ['Group A', 'Group B']
+        GroupStageService.draw_groups(t.id)
+        again = GroupStageService.configure_groups(t.id, num_groups=4, advancement_count=1)  # re-configure after a draw
+        assert len(again) == 4
+        live = Group.objects.filter(tournament=t, is_deleted=False)
+        assert live.count() == 4 and all(not g.standings.filter(is_deleted=False).exists() for g in live)
+
+    def test_toc_endpoint_saves_and_returns_groups(self, organizer, game):
+        from rest_framework.test import APIClient
+        t = _group_tournament(organizer, game, 'it-cfg-api')
+        c = APIClient()
+        c.force_authenticate(organizer)
+        r = c.post(f'/api/toc/{t.slug}/groups/configure/', {'num_groups': 2, 'group_size': 4, 'advancement_count': 2}, format='json')
+        assert r.status_code == 200, r.content
+        bad = c.post(f'/api/toc/{t.slug}/groups/configure/', {'num_groups': 3, 'group_size': 4, 'advancement_count': 2}, format='json')
+        assert bad.status_code == 400
+
+    def test_unsupported_format_is_refused_cleanly(self, organizer, game):
+        from django.core.exceptions import ValidationError
+        from apps.tournaments.services.group_stage_service import GroupStageService
+        t = _tournament(organizer, game, 'it-cfg-se')
+        _solo_registrations(t, [f'se{i}' for i in range(4)])
+        with pytest.raises(ValidationError):
+            GroupStageService.configure_groups(t.id, num_groups=2)
+
+
+@pytest.mark.django_db
+class TestOL004GroupStandings:
+    """The public group standings page returned HTTP 500 (invalid prefetch of a non-relation)."""
+
+    def _configured(self, organizer, game, slug):
+        from apps.tournaments.services.group_stage_service import GroupStageService
+        t = _group_tournament(organizer, game, slug)
+        GroupStageService.configure_groups(t.id, num_groups=2, advancement_count=2)
+        GroupStageService.draw_groups(t.id)
+        return t
+
+    def test_unconfigured_groups_redirect_not_500(self, client, organizer, game):
+        t = _group_tournament(organizer, game, 'it-st-none')
+        r = client.get(reverse('tournaments:group_standings', kwargs={'slug': t.slug}))
+        assert r.status_code == 302
+
+    def test_drawn_groups_without_results_render(self, client, organizer, game):
+        t = self._configured(organizer, game, 'it-st-drawn')
+        r = client.get(reverse('tournaments:group_standings', kwargs={'slug': t.slug}))
+        assert r.status_code == 200
+        assert b'it-st-drawn-p0' in r.content
+
+    def test_standings_follow_completed_results(self, client, organizer, game):
+        from apps.tournaments.models import Group
+        t = self._configured(organizer, game, 'it-st-played')
+        group = Group.objects.filter(tournament=t, is_deleted=False).order_by('display_order').first()
+        standings = list(group.standings.filter(is_deleted=False).select_related('user'))
+        winner, loser = standings[0], standings[1]
+        Match.objects.create(
+            tournament=t, round_number=1, match_number=1, state=Match.COMPLETED,
+            participant1_id=winner.user_id, participant1_name=winner.user.username,
+            participant2_id=loser.user_id, participant2_name=loser.user.username,
+            participant1_score=2, participant2_score=0, winner_id=winner.user_id, loser_id=loser.user_id,
+            lobby_info={'group_id': group.id, 'group_name': group.name})
+        r = client.get(reverse('tournaments:group_standings', kwargs={'slug': t.slug}))
+        assert r.status_code == 200
+        winner.refresh_from_db()
+        assert winner.matches_won == 1 and winner.points == 3
+
+
+def _br_event(organizer, game, slug, squads=4, lobbies=2):
+    from apps.tournaments.services.format_strategy import BattleRoyaleStrategy
+    t = _tournament(organizer, game, slug, fmt=Tournament.BATTLE_ROYALE, ptype=Tournament.TEAM)
+    for team_id in range(901, 901 + squads):
+        Registration.objects.create(tournament=t, team_id=team_id, status=Registration.CONFIRMED, registration_data={})
+    BattleRoyaleStrategy().generate_fixtures(t, {'lobbies_per_match_day': lobbies})
+    return t, list(Match.objects.filter(tournament=t).order_by('match_number'))
+
+
+def _rows(*triples):
+    return [{'participant_id': p, 'placement': pl, 'kills': k} for p, pl, k in triples]
+
+
+@pytest.mark.django_db
+class TestOL002BattleRoyaleLobbyResults:
+    """Every BR lobby result violated chk_match_completed_has_winner (winner set, loser missing)."""
+
+    def test_valid_lobby_completes_and_scores_the_leaderboard(self, organizer, game):
+        from apps.tournaments.models import GroupStanding
+        from apps.tournaments.services.br_scoring_service import BRScoringService
+        t, (lobby1, lobby2) = _br_event(organizer, game, 'it-br-ok')
+        BRScoringService.apply_lobby_results(lobby1, _rows((901, 2, 5), (902, 1, 3), (903, 4, 0), (904, 3, 7)))
+        lobby1.refresh_from_db()
+        assert lobby1.state == Match.COMPLETED
+        assert (lobby1.winner_id, lobby1.loser_id) == (902, 903)  # best and worst placed squads
+        BRScoringService.apply_lobby_results(lobby2, _rows((901, 1, 10), (902, 5, 1), (903, 2, 2), (904, 3, 4)))
+        board = {s.team_id: s for s in GroupStanding.objects.filter(group__tournament=t, is_deleted=False)}
+        # default matrix 1st=15 2nd=12 3rd=10 4th=8 5th=6, 1 point per kill
+        assert board[901].points == (12 + 5) + (15 + 10)
+        assert board[902].points == (15 + 3) + (6 + 1)
+        assert board[901].rank == 1 and board[901].matches_played == 2
+
+    def test_lobby_may_have_gaps_in_placements(self, organizer, game):
+        from apps.tournaments.services.br_scoring_service import BRScoringService
+        t, (lobby1, _) = _br_event(organizer, game, 'it-br-gaps')
+        BRScoringService.apply_lobby_results(lobby1, _rows((901, 3, 1), (902, 9, 0), (903, 14, 2)))  # other squads outside the event
+        lobby1.refresh_from_db()
+        assert (lobby1.winner_id, lobby1.loser_id) == (901, 903)
+
+    @pytest.mark.parametrize('rows,fragment', [
+        (_rows((901, 1, 0), (902, 1, 0)), 'placement'),          # two squads cannot share a finish
+        (_rows((901, 1, 0), (999, 2, 0)), 'leaderboard'),        # a squad that is not in the event
+        (_rows((901, 1, 0)), 'at least two'),                    # a lobby needs a field
+        (_rows((901, 0, 0), (902, 2, 0)), 'placement'),
+        (_rows((901, 1, -1), (902, 2, 0)), 'kills'),
+    ])
+    def test_invalid_results_are_refused_and_leave_nothing_behind(self, organizer, game, rows, fragment):
+        from django.core.exceptions import ValidationError
+        from apps.tournaments.models import GroupStanding
+        from apps.tournaments.services.br_scoring_service import BRScoringService
+        t, (lobby1, _) = _br_event(organizer, game, 'it-br-bad')
+        with pytest.raises(ValidationError) as exc:
+            BRScoringService.apply_lobby_results(lobby1, rows)
+        assert fragment in str(exc.value).lower()
+        lobby1.refresh_from_db()
+        assert lobby1.state == Match.SCHEDULED and not lobby1.game_scores and lobby1.winner_id is None
+        assert not GroupStanding.objects.filter(group__tournament=t, matches_played__gt=0).exists()
+
+    def test_resubmitting_a_lobby_replaces_it_without_double_counting(self, organizer, game):
+        from apps.tournaments.models import GroupStanding
+        from apps.tournaments.services.br_scoring_service import BRScoringService
+        t, (lobby1, _) = _br_event(organizer, game, 'it-br-redo')
+        first = _rows((901, 1, 4), (902, 2, 2), (903, 3, 1), (904, 4, 0))
+        BRScoringService.apply_lobby_results(lobby1, first)
+        BRScoringService.apply_lobby_results(lobby1, first)
+        assert GroupStanding.objects.get(group__tournament=t, team_id=901).points == 15 + 4
+        BRScoringService.apply_lobby_results(lobby1, _rows((901, 2, 4), (902, 1, 2), (903, 3, 1), (904, 4, 0)))  # correction
+        assert GroupStanding.objects.get(group__tournament=t, team_id=901).points == 12 + 4
+        assert GroupStanding.objects.get(group__tournament=t, team_id=901).matches_played == 1
+
+    def test_toc_endpoint_accepts_valid_and_explains_invalid(self, organizer, game):
+        from rest_framework.test import APIClient
+        t, (lobby1, _) = _br_event(organizer, game, 'it-br-api')
+        c = APIClient()
+        c.force_authenticate(organizer)
+        url = f'/api/toc/{t.slug}/brackets/br-score-entry/'
+        bad = c.post(url, {'match_id': lobby1.id, 'results': _rows((901, 1, 0), (902, 1, 0))}, format='json')
+        assert bad.status_code == 400 and 'placement' in bad.json()['error'].lower()
+        ok = c.post(url, {'match_id': lobby1.id, 'results': _rows((901, 1, 3), (902, 2, 0), (903, 3, 0), (904, 4, 0))}, format='json')
+        assert ok.status_code == 200, ok.content
+
+
+@pytest.mark.django_db
+def test_second_finalization_returns_the_first_result_unchanged(organizer, game):
+    t = _tournament(organizer, game, 'it-final-twice')
+    final, champion = _play_to_final(t, _solo_registrations(t, ['aria', 'bruno', 'chen', 'dara']), id_of=lambda r: r.id)
+    TournamentResult.objects.filter(tournament=t).delete()
+    Tournament.objects.filter(pk=t.pk).update(status=Tournament.LIVE)
+    t.refresh_from_db()
+    first = WinnerDeterminationService(t, organizer).determine_winner()
+    again = WinnerDeterminationService(t, organizer).determine_winner()
+    assert first.pk == again.pk and TournamentResult.objects.filter(tournament=t).count() == 1
+    assert again.winner.user.username == champion
+
+
+@pytest.mark.django_db
+def test_incomplete_final_is_never_presented_as_a_champion(organizer, game):
+    from django.core.exceptions import ValidationError
+    t = _tournament(organizer, game, 'it-unfinished')
+    regs = _solo_registrations(t, ['aria', 'bruno', 'chen', 'dara'])
+    BracketService.generate_bracket(t.id, 'single-elimination', 'manual',
+                                    participants=[{'id': r.id, 'name': r.user.username, 'seed': i} for i, r in enumerate(regs, 1)])
+    with pytest.raises(ValidationError):
+        WinnerDeterminationService(t, organizer).determine_winner()
+    assert not TournamentResult.objects.filter(tournament=t).exists()
