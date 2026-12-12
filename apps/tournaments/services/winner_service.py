@@ -213,6 +213,11 @@ class WinnerDeterminationService:
         
         # Use atomic transaction for status update + result creation
         with transaction.atomic():
+            # Serialize concurrent finalizations: the loser of the race returns the winner's result unchanged.
+            Tournament.objects.select_for_update().filter(pk=self.tournament.pk).first()
+            existing_result = TournamentResult.objects.filter(tournament=self.tournament, is_deleted=False).first()
+            if existing_result:
+                return existing_result
             # Determine winner, runner-up, third place
             winner_reg, runner_up_reg, third_place_reg, determination_method = (
                 self._determine_placements()

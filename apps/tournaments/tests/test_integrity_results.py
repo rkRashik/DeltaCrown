@@ -254,3 +254,28 @@ class TestOL002BattleRoyaleLobbyResults:
         assert bad.status_code == 400 and 'placement' in bad.json()['error'].lower()
         ok = c.post(url, {'match_id': lobby1.id, 'results': _rows((901, 1, 3), (902, 2, 0), (903, 3, 0), (904, 4, 0))}, format='json')
         assert ok.status_code == 200, ok.content
+
+
+@pytest.mark.django_db
+def test_second_finalization_returns_the_first_result_unchanged(organizer, game):
+    t = _tournament(organizer, game, 'it-final-twice')
+    final, champion = _play_to_final(t, _solo_registrations(t, ['aria', 'bruno', 'chen', 'dara']), id_of=lambda r: r.id)
+    TournamentResult.objects.filter(tournament=t).delete()
+    Tournament.objects.filter(pk=t.pk).update(status=Tournament.LIVE)
+    t.refresh_from_db()
+    first = WinnerDeterminationService(t, organizer).determine_winner()
+    again = WinnerDeterminationService(t, organizer).determine_winner()
+    assert first.pk == again.pk and TournamentResult.objects.filter(tournament=t).count() == 1
+    assert again.winner.user.username == champion
+
+
+@pytest.mark.django_db
+def test_incomplete_final_is_never_presented_as_a_champion(organizer, game):
+    from django.core.exceptions import ValidationError
+    t = _tournament(organizer, game, 'it-unfinished')
+    regs = _solo_registrations(t, ['aria', 'bruno', 'chen', 'dara'])
+    BracketService.generate_bracket(t.id, 'single-elimination', 'manual',
+                                    participants=[{'id': r.id, 'name': r.user.username, 'seed': i} for i, r in enumerate(regs, 1)])
+    with pytest.raises(ValidationError):
+        WinnerDeterminationService(t, organizer).determine_winner()
+    assert not TournamentResult.objects.filter(tournament=t).exists()
