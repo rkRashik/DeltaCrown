@@ -622,7 +622,10 @@ def test_remembered_session_slides_forward_when_half_used(world, mailoutbox, set
     (IPHONE, 'Open in Safari', 'intent://'),
     (ANDROID, 'Open in browser', None),
 ])
-def test_in_app_handoff_matches_the_phone(world, agent, present, absent):
+def test_in_app_handoff_matches_the_phone(world, settings, agent, present, absent):
+    # The handoff exists because Google refuses in-app browsers, so it is only offered when Google sign-in is on.
+    settings.QUICK_JOIN_GOOGLE = True
+    settings.GOOGLE_OAUTH_CLIENT_ID = 'test-client-id'
     _, _, _, link = world
     html = Client(HTTP_USER_AGENT=agent).get(_url(link)).content.decode()
     assert present in html and 'Copy' in html
