@@ -865,6 +865,10 @@ class TeamService:
             if status == MembershipStatus.ACTIVE:
                 _assert_no_active_game_membership(user, team)
 
+            if status == MembershipStatus.INVITED:  # an invitation carries an expiry
+                from apps.organizations.models import TeamInvite
+                TeamInvite.objects.create(team=team, invited_user=user, inviter=actor_user, role=role)
+
             membership = TeamMembership.objects.create(
                 team=team,
                 user=user,
