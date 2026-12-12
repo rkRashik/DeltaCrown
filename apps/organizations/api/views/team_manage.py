@@ -2066,7 +2066,8 @@ def cancel_invite(request, slug, invite_id):
         return JsonResponse({'error': reason, 'error_code': 'INSUFFICIENT_PERMISSIONS'}, status=403)
 
     try:
-        invite = TeamInvite.objects.get(id=invite_id, team=team)
+        # locked so a cancel cannot overwrite an accept that is in progress
+        invite = TeamInvite.objects.select_for_update().get(id=invite_id, team=team)
     except TeamInvite.DoesNotExist:
         return JsonResponse({'error': 'Invite not found.'}, status=404)
 

@@ -14,11 +14,15 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.user_profile.services.provider_account_service import (
+    LOCKED_IDENTITY_MESSAGE,
     ProviderIdentityInUse,
     claim_provider_account,
+    replaces_locked_identity,
 )
 from apps.games.models import Game
-from apps.user_profile.models import GameOAuthConnection, GameProfile, ProviderAccount
+from apps.user_profile.models import (
+    GameOAuthConnection, GamePassportCooldown, GameProfile, ProviderAccount,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -375,6 +379,8 @@ def upsert_riot_passports(
             ) from exc
 
         results: list[tuple[GameProfile, GameOAuthConnection, bool]] = []
+        locked = False
+        cooling_down = False
 
         for game_slug in RIOT_SUPPORTED_GAMES:
             game = (
@@ -389,6 +395,17 @@ def upsert_riot_passports(
                 continue
 
             riot_id = identity.riot_id
+
+            existing = GameProfile.objects.filter(user=user, game=game).first()
+            if existing is None and GamePassportCooldown.check_cooldown(user, game)[0]:
+                cooling_down = True
+                continue
+            if existing and replaces_locked_identity(
+                existing, provider="riot", id_field="puuid",
+                account_id=identity.puuid, identity_key=identity.riot_id,
+            ):
+                locked = True
+                continue
 
             try:
                 passport, created = GameProfile.objects.get_or_create(
@@ -479,6 +496,16 @@ def upsert_riot_passports(
                 ) from exc
 
             results.append((passport, oauth_conn, created))
+
+        if not results and locked:
+            raise RiotOAuthError("RIOT_IDENTITY_LOCKED", LOCKED_IDENTITY_MESSAGE, 409)
+
+    if not results and cooling_down:
+        raise RiotOAuthError(
+            "RIOT_PASSPORT_COOLDOWN",
+            "You removed this passport recently. It can't be added again yet.",
+            409,
+        )
 
     if not results:
         raise RiotOAuthError(

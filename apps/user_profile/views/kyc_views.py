@@ -38,6 +38,9 @@ def kyc_upload_view(request):
     
     # POST: Handle document upload
     try:
+        if user_profile.is_kyc_verified:
+            return JsonResponse({'success': False, 'error': 'Identity is already verified'}, status=400)
+
         document_type = request.POST.get('document_type')
         document_front = request.FILES.get('document_front')
         document_back = request.FILES.get('document_back')
@@ -161,6 +164,9 @@ def kyc_resubmit(request, submission_id):
         user_profile = UserProfile.objects.get(user=request.user)
         old_submission = KYCSubmission.objects.get(id=submission_id, user_profile=user_profile)
         
+        if user_profile.is_kyc_verified:
+            return JsonResponse({'success': False, 'error': 'Identity is already verified'}, status=400)
+
         if old_submission.status != 'rejected':
             return JsonResponse({
                 'success': False,

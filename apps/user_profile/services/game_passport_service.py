@@ -31,7 +31,7 @@ from typing import Dict, List, Optional, Tuple, Any
 from dataclasses import dataclass
 import logging
 
-from apps.user_profile.models import GameProfile, GameProfileAlias, GameProfileConfig
+from apps.user_profile.models import GamePassportCooldown, GameProfile, GameProfileAlias, GameProfileConfig
 from apps.user_profile.models.audit import UserAuditEvent
 from apps.user_profile.services.audit import AuditService
 from apps.user_profile.validators import GameValidators
@@ -136,6 +136,11 @@ class GamePassportService:
         # Check if user already has passport for this game
         if GameProfile.objects.filter(user=user, game=game_obj).exists():
             raise ValidationError(f"You already have a {game} passport")
+
+        # Checked after the duplicate check: deletion writes the cooldown before removing the row.
+        _, cooldown = GamePassportCooldown.check_cooldown(user, game_obj)
+        if cooldown:
+            raise ValidationError(cooldown.relink_message())
         
         # Validate using GP-2A structured validator
         result = GamePassportSchemaValidator.validate_structured(
@@ -259,6 +264,9 @@ class GamePassportService:
         if not config.allow_id_change:
             raise PermissionDenied("Identity changes are currently disabled")
         
+        if passport.verification_status == 'VERIFIED' and not user.is_superuser:
+            raise ValidationError("This identity is verified and can't be edited. Contact support.")
+
         # Check cooldown lock
         if passport.is_identity_locked():
             raise ValidationError(

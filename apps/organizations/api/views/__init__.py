@@ -1195,7 +1195,10 @@ def create_team(request: Request) -> Response:
                 try:
                     invited_user = User.objects.get(email=manager_email)
                     
-                    # Create invited membership
+                    # Create invited membership and its expiring invite
+                    TeamInvite.objects.create(
+                        team=team, invited_user=invited_user, inviter=request.user, role=MembershipRole.MANAGER,
+                    )
                     TeamMembership.objects.create(
                         team=team,
                         user=invited_user,
@@ -1300,6 +1303,9 @@ def create_team(request: Request) -> Response:
                                 member_invite_summary['skipped'] += 1
                                 continue
 
+                            TeamInvite.objects.create(
+                                team=team, invited_user=invited_user, inviter=request.user, role=MembershipRole.PLAYER,
+                            )
                             TeamMembership.objects.create(
                                 team=team,
                                 user=invited_user,
@@ -1771,8 +1777,17 @@ def update_organization_member_role(request: Request, org_slug: str, member_id: 
                 status=status.HTTP_400_BAD_REQUEST
             )
         
+        from apps.organizations.models import Organization
+        org = Organization.objects.filter(slug=org_slug).only('id').first()
+        if org is None:
+            return Response(
+                {'error_code': 'ORG_NOT_FOUND', 'message': f'Organization not found: {org_slug}'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
         # Update role
         OrganizationService.update_member_role(
+            organization_id=org.id,
             membership_id=member_id,
             new_role=new_role,
             updated_by_user_id=request.user.id
@@ -1862,6 +1877,7 @@ def remove_organization_member(request: Request, org_slug: str, member_id: int) 
         
         # Remove member
         OrganizationService.remove_organization_member(
+            organization_id=org.id,
             membership_id=member_id,
             removed_by_user_id=request.user.id
         )
@@ -2728,6 +2744,7 @@ def accept_membership_invite(request: Request, membership_id: int) -> Response:
     from apps.organizations.services.team_invite_service import (
         TeamInviteService,
         InviteConflictError,
+        InviteExpiredError,
         InviteNotFoundError,
         InviteForbiddenError,
         InviteAlreadyAcceptedError,
@@ -2802,7 +2819,7 @@ def accept_membership_invite(request: Request, membership_id: int) -> Response:
             status=status.HTTP_403_FORBIDDEN
         )
     
-    except InviteAlreadyAcceptedError as e:
+    except (InviteExpiredError, InviteAlreadyAcceptedError) as e:
         return Response(
             {
                 'ok': False,
