@@ -19,7 +19,7 @@
     </div>
     <div class="flex flex-wrap gap-2 shrink-0">
       {% if stage_display %}
-      <span class="inline-flex items-center gap-1.5 rounded-full border border-[#00F0FF]/30 bg-[#00F0FF]/10 px-3 py-1 text-xs font-black text-[#00F0FF]">
+      <span class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-black text-[color:var(--ol-saffron)]">
         <i data-lucide="layers" class="w-3.5 h-3.5"></i> {{ stage_display }}
       </span>
       {% endif %}
@@ -30,15 +30,15 @@
   {% if check_in_status != 'not_configured' %}
   <div class="premium-card p-6 md:p-8 mb-10 overflow-hidden relative">
     {% if check_in_status == 'open' and not is_checked_in %}
-    <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-[#00F0FF]"></div>
-    <div class="absolute inset-0 from-[#00F0FF]/10 to-transparent pointer-events-none opacity-80"></div>
+    <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-[color:var(--ol-saffron)]"></div>
+    <div class="absolute inset-0 from-[#E2B761]/10 to-transparent pointer-events-none opacity-80"></div>
     {% endif %}
     <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
       <div class="flex-1">
         <div class="flex items-center gap-3 mb-3">
           {% if check_in_status == 'open' %}
-          <span class="hub-badge bg-[#00F0FF]/20 text-[#00F0FF] border border-[#00F0FF]/40">
-            <span class="w-2 h-2 rounded-full bg-[#00F0FF] animate-pulse" style="box-shadow:0 0 8px #00F0FF"></span> Check-In Open
+          <span class="hub-badge bg-white/10 text-[color:var(--ol-saffron)] border border-white/15">
+            <span class="w-2 h-2 rounded-full bg-[color:var(--ol-saffron)] animate-pulse" style="box-shadow:0 0 8px #E2B761"></span> Check-In Open
           </span>
           {% elif check_in_status == 'closed' %}
           <span class="hub-badge hub-badge-danger">Check-In Closed</span>
@@ -69,7 +69,7 @@
           <i data-lucide="check-circle" class="w-5 h-5"></i> Check In Now
         </button>
         {% elif is_checked_in %}
-        <div class="w-full md:w-auto px-10 py-4 rounded-xl bg-[#00FF66]/15 border border-[#00FF66]/30 text-[#00FF66] font-black text-sm flex items-center justify-center gap-2">
+        <div class="w-full md:w-auto px-10 py-4 rounded-xl bg-[#7fd3a0]/15 border border-[#7fd3a0]/30 text-[#7fd3a0] font-black text-sm flex items-center justify-center gap-2">
           <i data-lucide="check" class="w-5 h-5"></i> Confirmed
         </div>
         {% endif %}
@@ -82,7 +82,7 @@
   <div class="mb-10">
     <div class="flex items-center gap-3 mb-6">
       <h3 class="text-sm font-black text-white flex items-center gap-2">
-        <i data-lucide="crosshair" class="w-5 h-5 text-[#00F0FF]"></i> Active Matches
+        <i data-lucide="crosshair" class="w-5 h-5 text-[color:var(--ol-saffron)]"></i> Active Matches
       </h3>
       <div class="h-px flex-1 from-white/20 to-transparent"></div>
     </div>
@@ -129,7 +129,7 @@
 
   <div class="lg:hidden mt-8">
     <h3 class="text-xs font-black text-gray-400 mb-4 flex items-center gap-2">
-      <i data-lucide="calendar-clock" class="w-4 h-4 text-[#00F0FF]"></i>
+      <i data-lucide="calendar-clock" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i>
       Full Match Schedule
     </h3>
     <div id="hub-mobile-matches-schedule" class="space-y-3"></div>

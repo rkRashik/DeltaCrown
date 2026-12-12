@@ -197,3 +197,46 @@ def test_hub_navigation_uses_the_competition_format_vocabulary(arena, fmt, shown
         assert f'>{label}<' in html
     for label in hidden:
         assert f'>{label}<' not in html
+
+
+def test_bracket_api_does_not_call_a_first_round_the_final(arena, client):
+    """A 4-player draw whose later rounds are not created yet shows Semifinal then a TBD Final, never "Final" for round 1."""
+    from django.urls import reverse
+    build, _, me, now = arena
+    tournament, _registration, _bracket = build()
+    Bracket.objects.filter(tournament=tournament).delete()  # the organizer flow persists matches without a Bracket row
+    others = [User.objects.create_user(username=f'bl{i}', email=f'bl{i}@example.test', password=None) for i in range(3)]
+    field = [me] + others
+    for number, (a, b) in enumerate([(field[0], field[1]), (field[2], field[3])], start=1):
+        Match.objects.create(tournament=tournament, round_number=1, match_number=number, state=Match.SCHEDULED,
+                             participant1_id=a.id, participant1_name=a.username,
+                             participant2_id=b.id, participant2_name=b.username)
+    client.force_login(me)
+    data = client.get(reverse('tournaments:hub_bracket_api', kwargs={'slug': tournament.slug})).json()
+    names = [r['round_name'] for r in data['rounds']]
+    assert names == ['Semifinal', 'Final'], names
+    assert data['rounds'][1]['matches'][0]['participant1']['name'] == 'TBD'
+
+
+def test_a_registration_id_that_equals_another_entrants_user_id_does_not_claim_their_match(arena, client):
+    """The viewer is registered but not drawn; their registration id equals a drawn player's user id.
+
+    The hub must say they have no match, not "You vs <someone>" (matches store user ids here)."""
+    from django.urls import reverse
+    build, _, me, now = arena
+    tournament, registration, bracket = build()
+    drawn = [User.objects.create_user(username=f'dr{i}', email=f'dr{i}@example.test', password=None) for i in range(2)]
+    # Make the viewer's registration id equal the first drawn player's user id.
+    new_id = drawn[0].id
+    Registration.objects.filter(pk=registration.pk).update(id=new_id)
+    registration = Registration.objects.get(pk=new_id)
+    Match.objects.create(tournament=tournament, bracket=bracket, round_number=1, match_number=1, state=Match.SCHEDULED,
+                         participant1_id=drawn[0].id, participant1_name='Dr0',
+                         participant2_id=drawn[1].id, participant2_name='Dr1',
+                         scheduled_time=now + timedelta(hours=20))
+    Registration.objects.create(tournament=tournament, user=drawn[0], status=Registration.CONFIRMED, registration_data={})
+    Registration.objects.create(tournament=tournament, user=drawn[1], status=Registration.CONFIRMED, registration_data={})
+    assert resolve(tournament, registration, me, now)['show'] is False
+    client.force_login(me)
+    data = client.get(reverse('tournaments:hub_matches_api', kwargs={'slug': tournament.slug})).json()
+    assert data['active_matches'] == [] and not data.get('completed_matches')

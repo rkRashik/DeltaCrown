@@ -72,11 +72,20 @@ def tournament_total_rounds(tournament, *, bracket=None) -> int:
         if total > 0:
             return total
     try:
+        import math
         from apps.tournaments.models.match import Match as _Match
-        rows = _Match.objects.filter(
+        rows = list(_Match.objects.filter(
             tournament=tournament, is_deleted=False,
-        ).values_list('round_number', flat=True)
-        return max((int(r or 0) for r in rows), default=0)
+        ).values_list('round_number', 'participant1_id', 'participant2_id'))
+        persisted = max((int(r[0] or 0) for r in rows), default=0)
+        if _fmt(tournament) in PURE_KNOCKOUT_FORMATS and rows:
+            # Later rounds may not exist yet; the first round's field says how many there will be, so a
+            # 4-player draw is "Semifinal" then "Final", never "Final" for round 1.
+            first = min((int(r[0]) for r in rows if r[0]), default=0)
+            field = {pid for r in rows if int(r[0] or 0) == first for pid in r[1:] if pid}
+            if first and len(field) >= 2:
+                persisted = max(persisted, first - 1 + math.ceil(math.log2(len(field))))
+        return persisted
     except Exception:
         return 0
 

@@ -48,33 +48,40 @@
   }
 
   function participantLogo(name, logo) {
-    if (logo) {
-      return '<img src="' + esc(logo) + '" alt="" class="w-9 h-9 rounded-xl mr-3 shadow-sm border border-white/10 object-cover">';
-    }
+    if (logo) return '<img src="' + esc(logo) + '" alt="" class="dc-av dc-av-img">';
     var initial = String(name || '?').trim().slice(0, 1).toUpperCase() || '?';
-    return '<div class="dc-bracket-avatar w-9 h-9 rounded-xl mr-3 bg-gradient-to-br from-zinc-700/80 to-zinc-950 border border-white/10 flex items-center justify-center"><span class="text-[11px] text-zinc-200 font-black">' + esc(initial) + '</span></div>';
+    return '<span class="dc-av" aria-hidden="true">' + esc(initial) + '</span>';
   }
 
   function teamRow(participant, isWinner, isBottom, isDone) {
     var p = participant || {};
     var name = p.name || 'TBD';
-    var hasParticipant = name !== 'TBD' || p.id;
-    var score = p.score != null && (isDone || p.score) ? p.score : '-';
+    var tbd = name === 'TBD' && !p.id;
+    var score = p.score != null && (isDone || p.score) ? p.score : '\u2013';
     return [
-      '<div class="dc-team-row flex items-center px-3.5 py-3 ' + (isBottom ? '' : 'border-b border-white/10') + (isWinner ? ' is-winner' : (isDone ? ' is-loser' : '')) + '">',
-      participantLogo(name, p.logo_url || p.logo || ''),
-      '<span class="dc-bracket-participant text-sm font-bold truncate flex-1 ' + (hasParticipant ? (isWinner ? 'text-white' : 'text-zinc-300') : 'text-zinc-600 italic') + '">' + esc(name) + '</span>',
-      '<span class="dc-bracket-score text-sm font-black font-mono ml-3 ' + (isWinner ? 'text-amber-200' : 'text-zinc-500') + '">' + esc(score) + '</span>',
+      '<div class="dc-team-row' + (isWinner ? ' is-winner' : (isDone ? ' is-loser' : '')) + (tbd ? ' is-tbd' : '') + '">',
+      tbd ? '<span class="dc-av dc-av-empty" aria-hidden="true"></span>' : participantLogo(name, p.logo_url || p.logo || ''),
+      '<span class="dc-bracket-participant">' + esc(tbd ? 'To be decided' : name) + '</span>',
+      isWinner ? '<i data-lucide="check" class="dc-win-mark" aria-label="Winner"></i>' : '',
+      '<span class="dc-bracket-score">' + esc(score) + '</span>',
       '</div>',
     ].join('');
   }
 
+  function whenLabel(match) {
+    if (!match.scheduled_at) return '';
+    var d = new Date(match.scheduled_at);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString([], { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  }
+
   function stateBadge(match, isFinal, isThird) {
     var state = String(match.state || '').toLowerCase();
-    if (state === 'live') return '<span class="dc-state-badge live">LIVE</span>';
-    if (state === 'completed' || state === 'forfeit') return '<span class="dc-state-badge done">DONE</span>';
-    if (isThird) return '<span class="dc-state-badge pending">PENDING</span>';
-    return '<span class="dc-state-badge">' + esc((match.state_display || state || 'TBD').toUpperCase()) + '</span>';
+    if (state === 'live') return '<span class="dc-state-badge live"><span class="dc-dot" aria-hidden="true"></span>Live</span>';
+    if (state === 'completed' || state === 'forfeit') return '<span class="dc-state-badge done">' + (state === 'forfeit' ? 'Forfeit' : 'Full time') + '</span>';
+    var when = whenLabel(match);
+    if (when) return '<span class="dc-state-badge">' + esc(when) + '</span>';
+    return '<span class="dc-state-badge">' + esc(match.state_display || 'Pending') + '</span>';
   }
 
   function matchCard(match, options) {
@@ -85,32 +92,26 @@
     var p1 = match.participant1 || {};
     var p2 = match.participant2 || {};
     var isDone = ['completed', 'forfeit'].indexOf(String(match.state || '').toLowerCase()) >= 0;
-    var p1Win = !!p1.is_winner;
-    var p2Win = !!p2.is_winner;
     var isFinal = !!match.is_final;
     var isThird = isThirdPlaceMatch(match);
     var nodeAttr = match.node_json ? ' data-node="' + esc(match.node_json) + '"' : '';
-    var header = isFinal
-      ? '<span class="text-[9px] font-bold text-amber-400 bg-amber-400/10 px-2 py-0.5 rounded flex items-center gap-1"><i data-lucide="trophy" class="w-3 h-3"></i> GRAND FINAL</span>'
-      : isThird
-        ? '<span class="text-[9px] font-bold text-slate-200 bg-slate-700/50 px-2 py-0.5 rounded">THIRD PLACE MATCH</span>'
-        : '<span class="text-[9px] font-semibold text-slate-500">MATCH ' + esc(match.match_number || match.render_label || '') + '</span>';
+    var label = isFinal ? 'Final' : isThird ? 'Third place' : ('Match ' + (match.match_number || match.render_label || ''));
+    var aria = label + ': ' + (p1.name || 'to be decided') + ' versus ' + (p2.name || 'to be decided');
     return [
-      '<div class="match-wrapper w-68 min-w-[17rem] my-3 relative" id="' + id + '" data-next="' + next + '" data-side="' + esc(side) + '">',
-      '<div class="match-card bracket-match-card dc-match-card ' + (isFinal ? 'dc-final-card ' : '') + (isThird ? 'dc-third-card ' : '') + 'flex flex-col overflow-hidden"' + nodeAttr + '>',
-      '<div class="dc-bracket-match-header px-3.5 py-2.5 border-b border-white/8 flex justify-between items-center">',
-      header,
-      stateBadge(match, isFinal, isThird),
-      '</div>',
-      teamRow(p1, p1Win, false, isDone),
-      teamRow(p2, p2Win, true, isDone),
+      '<div class="match-wrapper" id="' + id + '" data-next="' + next + '" data-side="' + esc(side) + '"' + (match.is_mine ? ' data-mine="1"' : '') + '>',
+      '<div class="match-card bracket-match-card dc-match-card ' + (isFinal ? 'dc-final-card ' : '') + (isThird ? 'dc-third-card ' : '') + (match.is_mine ? 'is-mine ' : '') + '" tabindex="0" role="group" aria-label="' + esc(aria) + '"' + nodeAttr + '>',
+      '<div class="dc-bracket-match-header"><span class="dc-match-label">' + esc(label) + '</span>' + stateBadge(match, isFinal, isThird) + '</div>',
+      teamRow(p1, !!p1.is_winner, false, isDone),
+      teamRow(p2, !!p2.is_winner, true, isDone),
       '</div>',
       '</div>',
     ].join('');
   }
 
   function normalizeHub(data) {
-    var rounds = (data.rounds || []).map(function (round) {
+    var mine = data.my_participant_id || null;
+    var last = (data.rounds || []).length - 1;
+    var rounds = (data.rounds || []).map(function (round, ri) {
       return {
         round_number: Number(round.round_number || 0),
         round_name: round.round_name || round.round_label || '',
@@ -118,6 +119,8 @@
           var out = Object.assign({}, m);
           out.round_name = round.round_name || round.round_label || '';
           out.render_id = 'h-' + (round.round_number || 0) + '-' + (m.match_number || idx + 1) + '-' + (m.id || idx);
+          out.is_mine = !!(mine && ((m.participant1 && m.participant1.id === mine) || (m.participant2 && m.participant2.id === mine)));
+          if (ri === last && round.matches.length === 1 && !m.is_third_place_match) out.is_final = true;
           return out;
         }),
       };
@@ -225,8 +228,8 @@
 
   function columnHtml(round, label, side, prefix) {
     return [
-      '<div class="flex flex-col justify-center gap-2 relative min-w-[14rem]">',
-      '<div class="dc-bracket-round absolute -top-8 ' + (side === 'right' ? 'right-0' : 'left-0') + ' text-[10px] font-bold text-slate-500 uppercase whitespace-nowrap">' + esc(label) + '</div>',
+      '<div class="dc-bracket-col">',
+      '<div class="dc-bracket-round ' + (side === 'right' ? 'right-0' : 'left-0') + '">' + esc(label) + '</div>',
       (round.matches || []).map(function (match) { return matchCard(match, { prefix: prefix, side: side }); }).join(''),
       '</div>',
     ].join('');
@@ -321,7 +324,7 @@
     var split = splitThirdPlace(normalized.rounds || []);
     var rounds = split.main;
     if (!rounds.length) {
-      root.innerHTML = '<div class="rounded-2xl border border-slate-800 bg-[#0a0e17] p-10 text-center text-sm text-slate-500">Bracket is not generated yet.</div>';
+      root.innerHTML = '<div class="dc-bracket-empty">The bracket has not been drawn yet.</div>';
       return;
     }
     var fmt = String(normalized.format || '').toLowerCase();
@@ -371,6 +374,11 @@
     }
 
     root.__dcBracketZoom = apply;
+    root.__dcBracketFit = function () {
+      var natural = stage.scrollWidth / (root.__dcBracketScale || 1);
+      apply(Math.max(0.3, Math.min(1, (shell.clientWidth - 24) / natural)));
+      return root.__dcBracketScale;
+    };
     apply(initialScale || root.__dcBracketScale || 1);
     if (!root.__dcResizeReady) {
       root.__dcResizeReady = true;
@@ -453,8 +461,9 @@
         var midX = startX + (endX - startX) / 2;
         var path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
         path.setAttribute('d', 'M ' + startX + ' ' + startY + ' C ' + midX + ' ' + startY + ', ' + midX + ' ' + endY + ', ' + endX + ' ' + endY);
-        path.setAttribute('stroke', '#52525b');
-        path.setAttribute('stroke-width', '2');
+        var mineLine = match.getAttribute('data-mine') === '1';
+        path.setAttribute('stroke', mineLine ? '#E2B761' : 'rgba(255,255,255,0.18)');
+        path.setAttribute('stroke-width', mineLine ? '2' : '1.5');
         path.setAttribute('fill', 'none');
         path.setAttribute('stroke-linecap', 'round');
         svg.appendChild(path);
@@ -477,5 +486,6 @@
       }
     },
     redraw: drawConnectors,
+    fit: function (root) { return root && typeof root.__dcBracketFit === 'function' ? root.__dcBracketFit() : 1; },
   };
 })();

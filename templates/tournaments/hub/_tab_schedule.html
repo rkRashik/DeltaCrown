@@ -23,7 +23,7 @@
     <div id="schedule-match-filter" class="flex bg-black/40 p-1 rounded-xl border border-white/10">
       <button type="button"
               data-schedule-filter="my"
-              class="hub-schedule-filter-btn active px-5 py-2.5 rounded-lg bg-[#00F0FF]/20 text-[#00F0FF] border border-[#00F0FF]/30 text-xs font-bold">
+              class="hub-schedule-filter-btn active px-5 py-2.5 rounded-lg bg-white/10 text-[color:var(--ol-saffron)] border border-white/15 text-xs font-bold">
         My Matches
       </button>
       <button type="button"
@@ -40,7 +40,7 @@
     <div class="relative group">
       {% comment %}Scroll left button (hidden on start){% endcomment %}
       <button type="button" id="date-tape-scroll-left"
-              class="absolute left-0 top-0 bottom-2 z-20 w-8 flex items-center justify-center from-[#0a0a0f] via-[#0a0a0f]/80 to-transparent text-gray-400 hover:text-white transition opacity-0 pointer-events-none"
+              class="absolute left-0 top-0 bottom-2 z-20 w-8 flex items-center justify-center from-[#0b0c0c] via-[#0b0c0c]/80 to-transparent text-gray-400 hover:text-white transition opacity-0 pointer-events-none"
               aria-label="Scroll dates left">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
       </button>
@@ -49,7 +49,7 @@
       </div>
       {% comment %}Scroll right button (visible when overflowing){% endcomment %}
       <button type="button" id="date-tape-scroll-right"
-              class="absolute right-0 top-0 bottom-2 z-20 w-8 flex items-center justify-center from-[#0a0a0f] via-[#0a0a0f]/80 to-transparent text-gray-400 hover:text-white transition opacity-0 pointer-events-none"
+              class="absolute right-0 top-0 bottom-2 z-20 w-8 flex items-center justify-center from-[#0b0c0c] via-[#0b0c0c]/80 to-transparent text-gray-400 hover:text-white transition opacity-0 pointer-events-none"
               aria-label="Scroll dates right">
         <svg xmlns="http://www.w3.org/2000/svg" class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
       </button>

@@ -123,10 +123,10 @@
     </div>
 
     {# â”€â”€ Current participant result â”€â”€ #}
-    <div id="your-result-section" class="hidden rounded-2xl hub-glass border border-[#00F0FF]/20 p-5">
+    <div id="your-result-section" class="hidden rounded-2xl hub-glass border border-white/15 p-5">
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <p class="text-xs font-black text-[#00F0FF] mb-1">Your Result</p>
+          <p class="text-xs font-black text-[color:var(--ol-saffron)] mb-1">Your Result</p>
           <h3 id="your-result-title" class="text-xl font-black text-white"></h3>
           <p id="your-result-detail" class="text-xs text-gray-400 mt-1"></p>
         </div>
@@ -171,7 +171,7 @@
 
       <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10 space-y-2">
         <div class="flex items-start gap-3">
-          <i data-lucide="info" class="w-4 h-4 text-[#00F0FF] mt-0.5 flex-shrink-0"></i>
+          <i data-lucide="info" class="w-4 h-4 text-[color:var(--ol-saffron)] mt-0.5 flex-shrink-0"></i>
           <div>
             <p class="text-xs font-bold text-white">Manual payout required</p>
             <p class="text-xs text-gray-400 mt-1">Submit your preferred payout details. The organizer will review the claim and complete payout manually.</p>
@@ -183,7 +183,7 @@
       <div>
         <label for="claim-payout-method" class="block text-xs font-bold text-gray-400 mb-2">Payout Method</label>
         <select id="claim-payout-method"
-                class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-[#00F0FF]/50 focus:outline-none transition">
+                class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-white/15 focus:outline-none transition">
           <option value="deltacoin">{{ brand.features.coins }} Wallet</option>
           <option value="bkash">bKash</option>
           <option value="nagad">Nagad</option>
@@ -195,7 +195,7 @@
       <div id="claim-destination-wrap" class="hidden">
         <label for="claim-payout-destination" class="block text-xs font-bold text-gray-400 mb-2">Account / Phone Number</label>
         <input id="claim-payout-destination" type="text" placeholder="e.g. 017XXXXXXXX"
-               class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-[#00F0FF]/50 focus:outline-none transition">
+               class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
       </div>
 
       <input type="hidden" id="claim-transaction-id" value="">
@@ -210,8 +210,8 @@
         Contact Organizer
       </button>
 
-      <p id="claim-error" class="hidden text-xs text-[#FF2A55] text-center"></p>
-      <p id="claim-success" class="hidden text-xs text-[#00FF66] text-center"></p>
+      <p id="claim-error" class="hidden text-xs text-[#f0857b] text-center"></p>
+      <p id="claim-success" class="hidden text-xs text-[#7fd3a0] text-center"></p>
     </div>
   </div>
 

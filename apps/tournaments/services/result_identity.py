@@ -74,3 +74,30 @@ def participant_name(match: Match, participant_id: Optional[int]) -> str:
     if participant_id and participant_id == match.participant2_id:
         return match.participant2_name or ''
     return ''
+
+
+def viewer_participant_ids(tournament: Tournament, registration: Optional[Registration], user=None) -> set:
+    """The ids on this tournament's matches that really name the viewer.
+
+    The viewer's registration id and user id are both candidates; a candidate only counts when the match slot that
+    carries it resolves to the viewer's own registration. A registration id that merely equals another entrant's
+    user id (or the reverse) therefore never makes someone else's match "yours".
+    """
+    if registration is None:
+        return set()
+    if (tournament.participation_type or '').lower() == Tournament.TEAM:
+        return {registration.team_id} if registration.team_id else set()
+    candidates = {registration.pk, registration.user_id or getattr(user, 'id', None)} - {None}
+    slots = {}
+    for p1, n1, p2, n2 in Match.objects.filter(tournament=tournament, is_deleted=False).values_list(
+            'participant1_id', 'participant1_name', 'participant2_id', 'participant2_name'):
+        for pid, name in ((p1, n1), (p2, n2)):
+            if pid in candidates:
+                slots.setdefault(pid, name or '')
+    mine = set()
+    for pid, name in slots.items():
+        resolved = resolve_registration(tournament, pid, name)
+        if resolved is not None and resolved.pk == registration.pk:
+            mine.add(pid)
+    # A candidate no match carries cannot claim anyone's match; keep it so announcements and results still resolve.
+    return mine | (candidates - set(slots))

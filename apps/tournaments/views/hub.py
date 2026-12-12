@@ -720,34 +720,17 @@ def _format_currency_amount(value):
         return str(value)
 
 
-def _resolve_hub_participant_id(tournament, registration, user):
-    if tournament.participation_type == 'team':
-        return registration.team_id if registration and registration.team_id else None
-    return user.id if user and user.is_authenticated else None
-
-
 def _resolve_hub_participant_ids(tournament, registration, user):
-    participant_ids = set()
+    """Ids on this tournament's matches that name the viewer (see result_identity.viewer_participant_ids)."""
+    from apps.tournaments.services.result_identity import viewer_participant_ids
+    return viewer_participant_ids(tournament, registration, user)
 
-    if registration:
-        if getattr(registration, 'id', None):
-            participant_ids.add(int(registration.id))
-        if getattr(registration, 'team_id', None):
-            participant_ids.add(int(registration.team_id))
 
-    if user and user.is_authenticated and getattr(user, 'id', None):
-        participant_ids.add(int(user.id))
-        try:
-            reg_ids = Registration.objects.filter(
-                tournament=tournament,
-                user=user,
-                is_deleted=False,
-            ).values_list('id', flat=True)
-            participant_ids.update(int(reg_id) for reg_id in reg_ids if reg_id)
-        except Exception:
-            pass
-
-    return participant_ids
+def _resolve_hub_participant_id(tournament, registration, user):
+    ids = _resolve_hub_participant_ids(tournament, registration, user)
+    if len(ids) > 1:
+        ids = {registration.id} & ids or ids
+    return next(iter(sorted(ids)), None)
 
 
 def _resolve_lifecycle_outcome_signal(tournament, registration, user, now):
@@ -4192,6 +4175,9 @@ class HubBracketAPIView(LoginRequiredMixin, View):
             bracket_total_rounds = max(
                 (int(m.round_number or 0) for m in matches), default=0,
             )
+            if is_pure_knockout:
+                from apps.tournaments.services.match_classification import tournament_total_rounds
+                bracket_total_rounds = tournament_total_rounds(tournament, bracket=bracket)
 
         rounds = {}
         group_sections = {}
@@ -4543,6 +4529,22 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                 round_payload['matches'].sort(key=lambda m: m.get('match_number') or 0)
 
             rounds_payload.sort(key=lambda r: r.get('round_number') or 0)
+        if bracket is None and is_pure_knockout and rounds_payload:
+            # Rounds that follow the persisted ones: structure only, every slot "TBD" (no invented opponents).
+            _tbd = lambda: {'id': None, 'name': 'TBD', 'score': 0, 'is_winner': False, 'logo_url': ''}
+            _last = max(rounds_payload, key=lambda r: r.get('round_number') or 0)
+            _count = len(_last['matches'])
+            for _rn in range((_last.get('round_number') or 0) + 1, bracket_total_rounds + 1):
+                _count = max(1, (_count + 1) // 2)
+                rounds_payload.append({
+                    'round_number': _rn,
+                    'round_name': knockout_round_label(_rn, bracket_total_rounds),
+                    'group_id': None, 'group_name': None,
+                    'matches': [{
+                        'id': None, 'match_number': i, 'state': 'pending', 'state_display': 'TBD', 'placeholder': True,
+                        'participant1': _tbd(), 'participant2': _tbd(), 'scheduled_at': None, 'lobby_state': 'upcoming_not_open',
+                    } for i in range(1, _count + 1)],
+                })
 
         group_stage_payload = None
         group_context_payload = None
@@ -4592,7 +4594,7 @@ class HubBracketAPIView(LoginRequiredMixin, View):
 
         response_payload = {
             'generated': True,
-            'generated_mode': 'bracket' if bracket is not None else 'group_stage',
+            'generated_mode': 'bracket' if (bracket is not None or is_pure_knockout) else 'group_stage',
             'format': bracket.format if bracket is not None else tournament.format,
             'format_display': bracket.get_format_display() if bracket is not None else tournament.get_format_display(),
             'total_rounds': bracket.total_rounds if bracket is not None else len(rounds),
@@ -4980,14 +4982,8 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
         requested_scope = (request.GET.get('scope') or '').strip().lower()
         include_all_matches = requested_scope == 'all'
         show_full_matchup = is_staff_view or include_all_matches
-        participant_id = (registration.team_id if registration else None) if is_team else request.user.id
-        if not is_team and registration and registration.id != participant_id:
-            # Solo matches reference the registration id; older rows used the user id.
-            reg_in_matches = Match.objects.filter(
-                tournament=tournament, is_deleted=False,
-            ).filter(models.Q(participant1_id=registration.id) | models.Q(participant2_id=registration.id)).exists()
-            if reg_in_matches:
-                participant_id = registration.id
+        my_ids = _resolve_hub_participant_ids(tournament, registration, request.user)
+        participant_id = _resolve_hub_participant_id(tournament, registration, request.user)
 
         # Canonical read model — one source of truth for stage/round_label.
         from apps.tournaments.services.match_read_model import MatchReadModel
@@ -5000,7 +4996,7 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
         )
         if not is_staff_view and not include_all_matches:
             user_matches = user_matches.filter(
-                models.Q(participant1_id=participant_id) | models.Q(participant2_id=participant_id)
+                models.Q(participant1_id__in=my_ids) | models.Q(participant2_id__in=my_ids)
             )
         user_matches = list(user_matches.order_by('round_number', 'match_number'))
 
@@ -5062,7 +5058,7 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
             Match.objects.bulk_update(matches_needing_save, ['lobby_info'], batch_size=50)
 
         for m in user_matches:
-            is_my_match = bool(participant_id and (m.participant1_id == participant_id or m.participant2_id == participant_id))
+            is_my_match = bool(my_ids and (m.participant1_id in my_ids or m.participant2_id in my_ids))
             my_side = None
             if participant_id:
                 if m.participant1_id == participant_id:
@@ -5091,11 +5087,11 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
                 opponent_score = None
                 is_winner = None
             else:
-                is_p1 = m.participant1_id == participant_id
+                is_p1 = m.participant1_id in my_ids
                 opponent_name = m.participant2_name if is_p1 else m.participant1_name
                 your_score = m.participant1_score if is_p1 else m.participant2_score
                 opponent_score = m.participant2_score if is_p1 else m.participant1_score
-                is_winner = inferred_winner_id == participant_id if inferred_winner_id else None
+                is_winner = (inferred_winner_id in my_ids) if inferred_winner_id else None
 
             # Canonical read model — bracket-node-aware stage + label.
             # Built once outside the per-match loop (see `_hub_matches_read_model`).

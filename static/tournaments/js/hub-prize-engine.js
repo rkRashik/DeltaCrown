@@ -119,7 +119,7 @@
       ? '<p class="text-sm font-bold ' + winnerTone + ' truncate mt-1">' + winner + '</p>'
       : '';
     var coinsHtml = coinsLabel
-      ? '<div class="inline-flex items-center gap-1.5 px-3 py-1 mt-3 rounded-lg bg-[#00F0FF]/10 border border-[#00F0FF]/20 text-xs font-bold text-[#00F0FF]"><i data-lucide="coins" class="w-3 h-3"></i><span>' + coinsLabel + '</span></div>'
+      ? '<div class="inline-flex items-center gap-1.5 px-3 py-1 mt-3 rounded-lg bg-white/5 border border-white/15 text-xs font-bold text-[color:var(--ol-saffron)]"><i data-lucide="coins" class="w-3 h-3"></i><span>' + coinsLabel + '</span></div>'
       : '';
     var certHtml = cert.enabled
       ? '<p class="text-[10px] font-mono text-emerald-300 mt-3 uppercase tracking-widest">Certificate ' + esc(cert.status || 'pending') + '</p>'
@@ -180,7 +180,7 @@
         '</div>',
         '<div class="text-right shrink-0">',
         '<p class="text-xl font-black text-white" style="font-family:Outfit,sans-serif;">' + money(data, tier.fiat) + '</p>',
-        coinsTxt ? '<p class="text-[10px] font-mono text-[#00F0FF] mt-0.5">' + coinsTxt + '</p>' : '',
+        coinsTxt ? '<p class="text-[10px] font-mono text-[color:var(--ol-saffron)] mt-0.5">' + coinsTxt + '</p>' : '',
         '</div>',
         '</div>'
       ].join('');
@@ -217,7 +217,7 @@
         '<p class="text-[9px] font-bold text-gray-500 uppercase tracking-widest">Reward</p>',
         '<p class="text-sm font-bold text-white mt-0.5">' + rewardTxt + '</p>',
         '</div>',
-        coinsTxt ? '<div class="text-right"><p class="text-[9px] font-bold text-[#00F0FF] uppercase tracking-widest">Bonus</p><p class="text-xs font-bold text-[#00F0FF]">' + coinsTxt + '</p></div>' : '',
+        coinsTxt ? '<div class="text-right"><p class="text-[9px] font-bold text-[color:var(--ol-saffron)] uppercase tracking-widest">Bonus</p><p class="text-xs font-bold text-[color:var(--ol-saffron)]">' + coinsTxt + '</p></div>' : '',
         '</div>',
         recipient,
         '</div>'
@@ -248,7 +248,7 @@
         '<div class="min-w-0 flex-1">',
         '<h4 class="text-base font-bold text-white" style="font-family:Outfit,sans-serif;">' + esc(a.title || 'Achievement') + '</h4>',
         '<p class="text-xs text-gray-400 mt-1">' + esc(a.description || '') + '</p>',
-        a.reward_text ? '<p class="text-xs font-mono text-[#00F0FF] mt-2">' + esc(a.reward_text) + '</p>' : '',
+        a.reward_text ? '<p class="text-xs font-mono text-[color:var(--ol-saffron)] mt-2">' + esc(a.reward_text) + '</p>' : '',
         recipient,
         '</div>',
         '</div>',
@@ -260,9 +260,9 @@
   function badge(label, tone) {
     var classes = {
       gold: 'bg-[#FFB800]/10 border-[#FFB800]/25 text-[#FFB800]',
-      cyan: 'bg-[#00F0FF]/10 border-[#00F0FF]/25 text-[#00F0FF]',
+      cyan: 'bg-white/5 border-white/15 text-[color:var(--ol-saffron)]',
       green: 'bg-emerald-500/10 border-emerald-500/25 text-emerald-300',
-      red: 'bg-[#FF2A55]/10 border-[#FF2A55]/25 text-[#FF2A55]',
+      red: 'bg-[#f0857b]/10 border-[#f0857b]/25 text-[#f0857b]',
       gray: 'bg-white/5 border-white/10 text-gray-300'
     };
     return '<span class="inline-flex items-center px-3 py-1 rounded-full border text-[10px] font-mono uppercase tracking-widest ' + (classes[tone] || classes.gray) + '">' + esc(label) + '</span>';

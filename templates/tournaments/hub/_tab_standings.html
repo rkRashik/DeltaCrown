@@ -18,7 +18,7 @@
     </div>
     <div class="flex items-center gap-2">
       {% if current_stage == 'knockout_stage' %}
-      <span class="hub-badge bg-[#00FF66]/10 border border-[#00FF66]/20 text-[#00FF66] px-3 py-1.5 text-xs font-black">Groups Completed</span>
+      <span class="hub-badge bg-[#7fd3a0]/10 border border-[#7fd3a0]/20 text-[#7fd3a0] px-3 py-1.5 text-xs font-black">Groups Completed</span>
       {% endif %}
       <span id="standings-format-badge" class="hub-badge bg-black/50 border border-white/10 text-gray-300 px-4 py-2 text-xs">{{ tournament.get_format_display|default:"Phase: Groups" }}</span>
     </div>
@@ -29,7 +29,7 @@
 
   {% if current_stage == 'knockout_stage' and tournament.format == 'group_playoff' %}
   {% comment %}── Knockout transition CTA — only for Group + Playoff ──{% endcomment %}
-  <div class="mb-6 rounded-xl overflow-hidden border border-emerald-500/20 bg-[#0e0e18] relative">
+  <div class="mb-6 rounded-xl overflow-hidden border border-emerald-500/20 bg-[#17181a] relative">
     <div class="absolute inset-0 from-emerald-500/[0.03] to-transparent pointer-events-none"></div>
     <div class="relative flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-5">
       <div class="flex items-center gap-3.5">

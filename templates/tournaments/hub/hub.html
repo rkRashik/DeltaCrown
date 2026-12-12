@@ -19,7 +19,7 @@
   /* Game Theme CSS Custom Properties */
   :root {
     --game-primary: var(--ol-saffron, #E2B761);
-    --game-secondary: {{ game_secondary_color|default:"#0C0C10" }};
+    --game-secondary: {{ game_secondary_color|default:"#0b0c0c" }};
     --game-accent: {{ game_accent_color|default:"#FFFFFF" }};
     --bg-deep: var(--ol-canvas, #0B0C0C);
     --dc-border: rgba(255, 255, 255, 0.08);
@@ -42,7 +42,7 @@
   }
 
   .dc-ticket {
-    background: #0A0A0F;
+    background: #0b0c0c;
     border: 1px solid var(--dc-border);
     border-radius: 24px;
     position: relative;
@@ -141,7 +141,7 @@
     left: 0;
     right: 0;
     height: 5px;
-    background: linear-gradient(90deg, #FFD700, #6C00FF, #00E5FF);
+    background: linear-gradient(90deg, #FFD700, #6C00FF, #E2B761);
     z-index: 2;
   }
 
@@ -310,7 +310,7 @@
           </span>
           <div class="flex items-center gap-2 mt-0.5">
             <span id="hub-tournament-status-badge" class=" hub-badge hub-badge- {% if effective_status == 'live' %} live {% elif effective_status == 'completed' %} neutral {% else %} info {% endif %}">
-              <span id="hub-tournament-status-dot" class=" w-1.5 h-1.5 rounded-full bg-[#00FF66] animate-pulse {% if effective_status != 'live' %} hidden {% endif %}"></span>
+              <span id="hub-tournament-status-dot" class=" w-1.5 h-1.5 rounded-full bg-[#7fd3a0] animate-pulse {% if effective_status != 'live' %} hidden {% endif %}"></span>
               <span id="hub-tournament-status-text">{% if stage_display and effective_status == 'live' %}{{ stage_display }}{% else %}{{ effective_status_display|default:tournament.get_status_display }}{% endif %}</span>
             </span>
             {% if game_name %}
@@ -331,7 +331,7 @@
         </span>
         {% comment %}Status Chip — clickable, opens status detail modal{% endcomment %}
         <button data-click="HubEngine.showStatusModal" class="hub-status-chip hidden sm:flex" id="hub-status-chip" title="View registration status details">
-          <span class=" hub-status-dot {% if is_checked_in %} bg-[#00FF66] {% elif user_status == 'Pending Approval' %} bg-[#FFB800] {% elif user_status == 'Registered' %} bg-[#00FF66] {% else %} bg-[#00F0FF] {% endif %}"></span>
+          <span class=" hub-status-dot {% if is_checked_in %} bg-[#7fd3a0] {% elif user_status == 'Pending Approval' %} bg-[#FFB800] {% elif user_status == 'Registered' %} bg-[#7fd3a0] {% else %} bg-[color:var(--ol-saffron)] {% endif %}"></span>
           <span class="text-xs font-semibold" id="hub-status-label">{{ user_status }}</span>
           <i data-lucide="chevron-down" class="w-3 h-3 text-gray-500"></i>
         </button>
@@ -651,11 +651,11 @@
     <div class="relative w-full max-w-md mx-4 hub-glass rounded-2xl border border-white/10 overflow-hidden">
       {% comment %}Modal Header with gradient{% endcomment %}
       <div class="relative p-6 pb-4">
-        <div class="absolute inset-0 from-[#00F0FF]/5 to-transparent pointer-events-none"></div>
+        <div class="absolute inset-0 from-[#E2B761]/5 to-transparent pointer-events-none"></div>
         <div class="relative flex items-center justify-between">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl from-[#00F0FF]/20 to-[#7000FF]/20 border border-white/10 flex items-center justify-center">
-              <i data-lucide="shield-check" class="w-5 h-5 text-[#00F0FF]"></i>
+            <div class="w-10 h-10 rounded-xl from-[#E2B761]/20 to-[#7000FF]/20 border border-white/10 flex items-center justify-center">
+              <i data-lucide="shield-check" class="w-5 h-5 text-[color:var(--ol-saffron)]"></i>
             </div>
             <div>
               <h3 id="hub-status-modal-title" class="text-lg font-bold text-white">Registration Status</h3>
@@ -670,9 +670,9 @@
 
       {% comment %}Current Status Badge{% endcomment %}
       <div class="px-6 pb-4">
-        <div class=" flex items-center gap-3 p-4 rounded-xl {% if status_detail.raw_status == 'confirmed' or status_detail.raw_status == 'auto_approved' %} bg-[#00FF66]/5 border border-[#00FF66]/15 {% elif status_detail.raw_status == 'pending' %} bg-[#FFB800]/5 border border-[#FFB800]/15 {% elif status_detail.raw_status == 'payment_submitted' %} bg-[#00F0FF]/5 border border-[#00F0FF]/15 {% else %} bg-white/[0.02] border border-white/5 {% endif %}">
-          <div class=" w-3 h-3 rounded-full animate-pulse {% if status_detail.raw_status == 'confirmed' or status_detail.raw_status == 'auto_approved' %} bg-[#00FF66] {% elif status_detail.raw_status == 'pending' %} bg-[#FFB800] {% elif status_detail.raw_status == 'payment_submitted' %} bg-[#00F0FF] {% else %} bg-white/40 {% endif %}"></div>
-          <span class=" text-sm font-bold {% if status_detail.raw_status == 'confirmed' or status_detail.raw_status == 'auto_approved' %} text-[#00FF66] {% elif status_detail.raw_status == 'pending' %} text-[#FFB800] {% elif status_detail.raw_status == 'payment_submitted' %} text-[#00F0FF] {% else %} text-white {% endif %}">{{ status_detail.label }}</span>
+        <div class=" flex items-center gap-3 p-4 rounded-xl {% if status_detail.raw_status == 'confirmed' or status_detail.raw_status == 'auto_approved' %} bg-[#7fd3a0]/5 border border-[#7fd3a0]/15 {% elif status_detail.raw_status == 'pending' %} bg-[#FFB800]/5 border border-[#FFB800]/15 {% elif status_detail.raw_status == 'payment_submitted' %} bg-white/5 border border-white/15 {% else %} bg-white/[0.02] border border-white/5 {% endif %}">
+          <div class=" w-3 h-3 rounded-full animate-pulse {% if status_detail.raw_status == 'confirmed' or status_detail.raw_status == 'auto_approved' %} bg-[#7fd3a0] {% elif status_detail.raw_status == 'pending' %} bg-[#FFB800] {% elif status_detail.raw_status == 'payment_submitted' %} bg-[color:var(--ol-saffron)] {% else %} bg-white/40 {% endif %}"></div>
+          <span class=" text-sm font-bold {% if status_detail.raw_status == 'confirmed' or status_detail.raw_status == 'auto_approved' %} text-[#7fd3a0] {% elif status_detail.raw_status == 'pending' %} text-[#FFB800] {% elif status_detail.raw_status == 'payment_submitted' %} text-[color:var(--ol-saffron)] {% else %} text-white {% endif %}">{{ status_detail.label }}</span>
         </div>
       </div>
 
@@ -683,12 +683,12 @@
           {% for step in status_detail.steps %}
           <div class=" flex items-start gap-3 relative {% if not forloop.last %} pb-5 {% endif %}">
             {% if not forloop.last %}
-            <div class=" absolute left-[11px] top-6 bottom-0 w-px {% if step.done %} bg-[#00F0FF]/30 {% else %} bg-white/5 {% endif %}"></div>
+            <div class=" absolute left-[11px] top-6 bottom-0 w-px {% if step.done %} bg-white/10 {% else %} bg-white/5 {% endif %}"></div>
             {% endif %}
-            <div class=" w-6 h-6 rounded-full flex items-center justify-center shrink-0 relative z-10 {% if step.error %} bg-[#FF2A55]/20 text-[#FF2A55] {% elif step.done %} bg-[#00F0FF]/15 text-[#00F0FF] {% elif step.active %} bg-[#FFB800]/15 text-[#FFB800] {% else %} bg-white/5 text-gray-600 {% endif %}">
+            <div class=" w-6 h-6 rounded-full flex items-center justify-center shrink-0 relative z-10 {% if step.error %} bg-[#f0857b]/20 text-[#f0857b] {% elif step.done %} bg-white/10 text-[color:var(--ol-saffron)] {% elif step.active %} bg-[#FFB800]/15 text-[#FFB800] {% else %} bg-white/5 text-gray-600 {% endif %}">
               <i data-lucide="{{ step.icon }}" class="w-3.5 h-3.5"></i>
             </div>
-            <span class=" text-sm pt-0.5 {% if step.error %} text-[#FF2A55] font-bold {% elif step.done %} text-white font-medium {% elif step.active %} text-[#FFB800] font-bold {% else %} text-gray-500 {% endif %}">{{ step.label }}</span>
+            <span class=" text-sm pt-0.5 {% if step.error %} text-[#f0857b] font-bold {% elif step.done %} text-white font-medium {% elif step.active %} text-[#FFB800] font-bold {% else %} text-gray-500 {% endif %}">{{ step.label }}</span>
           </div>
           {% endfor %}
         </div>
@@ -702,7 +702,7 @@
         {% if contact_email %}
         <a href="mailto:{{ contact_email }}?subject=Registration%20Status%20-%20{{ tournament.name|urlencode }}"
            class="w-full px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all flex items-center justify-center gap-2 text-xs font-bold text-white">
-          <i data-lucide="mail" class="w-4 h-4 text-[#00F0FF]"></i> Contact Organizer
+          <i data-lucide="mail" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i> Contact Organizer
         </a>
         {% endif %}
         <button data-click="HubEngine.closeStatusModal"
@@ -745,7 +745,7 @@
           <label for="hub-reschedule-modal-datetime" class="text-xs font-bold text-gray-400">New Match Time</label>
           <input id="hub-reschedule-modal-datetime"
                  type="datetime-local"
-                 class="w-full rounded-lg border border-white/15 bg-[#0B1120]/90 text-sm text-white px-3 py-2 focus:outline-none focus:border-transparent">
+                 class="w-full rounded-lg border border-white/15 bg-[#0b0c0c]/90 text-sm text-white px-3 py-2 focus:outline-none focus:border-transparent">
         </div>
 
         <div class="space-y-2">
@@ -756,7 +756,7 @@
           <textarea id="hub-reschedule-modal-note"
                     rows="4"
                     maxlength="500"
-                    class="w-full rounded-lg border border-white/15 bg-[#0B1120]/90 text-sm text-white px-3 py-2 resize-y focus:outline-none focus:border-transparent"
+                    class="w-full rounded-lg border border-white/15 bg-[#0b0c0c]/90 text-sm text-white px-3 py-2 resize-y focus:outline-none focus:border-transparent"
                     placeholder="Add context for your opponent..."></textarea>
         </div>
 
@@ -767,7 +767,7 @@
         <button id="hub-reschedule-modal-cancel" type="button" data-click="HubEngine.closeRescheduleModal" class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 text-xs font-bold transition-colors">
           Cancel
         </button>
-        <button id="hub-reschedule-modal-secondary" type="button" class="hidden px-4 py-2 rounded-lg bg-[#FF2A55]/18 hover:bg-[#FF2A55]/28 border border-[#FF2A55]/35 text-[#FF97AA] text-xs font-black transition-colors">
+        <button id="hub-reschedule-modal-secondary" type="button" class="hidden px-4 py-2 rounded-lg bg-[#f0857b]/18 hover:bg-[#f0857b]/28 border border-[#f0857b]/35 text-[#FF97AA] text-xs font-black transition-colors">
           Reject Proposal
         </button>
         <button id="hub-reschedule-modal-tertiary" type="button" class="hidden px-4 py-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/35 text-blue-200 text-xs font-black transition-colors">
@@ -809,7 +809,7 @@
           <button id="hub-alert-modal-clear"
              type="button"
              data-click="HubEngine.requestAlertClear"
-             class="px-4 py-2 rounded-lg bg-[#ff2a55]/15 hover:bg-[#ff2a55]/25 border border-[#ff2a55]/35 text-[#ff98ad] text-xs font-black transition-colors text-center">
+             class="px-4 py-2 rounded-lg bg-[#f0857b]/15 hover:bg-[#f0857b]/25 border border-[#f0857b]/35 text-[#ff98ad] text-xs font-black transition-colors text-center">
             Clear Alert
           </button>
           <a id="hub-alert-modal-action"
@@ -828,14 +828,14 @@
   {% comment %}Action Center Confirm Modal{% endcomment %}
   <div id="hub-alert-confirm-modal" class="fixed inset-0 z-[110] flex items-center justify-center hidden" data-click-self="HubEngine.closeAlertConfirmModal">
     <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
-    <div class="relative w-full max-w-md mx-4 hub-glass rounded-2xl border border-[#ff2a55]/25 overflow-hidden bg-[linear-gradient(150deg,rgba(28,10,16,0.94)_0%,rgba(15,10,18,0.97)_100%)]">
+    <div class="relative w-full max-w-md mx-4 hub-glass rounded-2xl border border-[#f0857b]/25 overflow-hidden bg-[linear-gradient(150deg,rgba(28,10,16,0.94)_0%,rgba(15,10,18,0.97)_100%)]">
       <div class="p-5 border-b border-white/10">
         <h3 id="hub-alert-confirm-title" class="text-lg font-black text-white">Clear This Alert?</h3>
         <p id="hub-alert-confirm-copy" class="text-sm text-gray-300 mt-2 leading-relaxed">This will remove this alert from your Action Center.</p>
       </div>
       <div class="p-5 flex flex-col sm:flex-row gap-2 sm:justify-end">
         <button type="button" data-click="HubEngine.closeAlertConfirmModal" class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 text-xs font-bold transition-colors">Cancel</button>
-        <button type="button" data-click="HubEngine.confirmAlertClear" class="px-4 py-2 rounded-lg bg-[#ff2a55]/20 hover:bg-[#ff2a55]/30 border border-[#ff2a55]/35 text-[#ff98ad] text-xs font-black transition-colors">Yes, Clear</button>
+        <button type="button" data-click="HubEngine.confirmAlertClear" class="px-4 py-2 rounded-lg bg-[#f0857b]/20 hover:bg-[#f0857b]/30 border border-[#f0857b]/35 text-[#ff98ad] text-xs font-black transition-colors">Yes, Clear</button>
       </div>
     </div>
   </div>
@@ -863,7 +863,7 @@
         </div>
         {% if contact_email %}
         <a href="mailto:{{ contact_email }}?subject=Tournament%20Inquiry%20-%20{{ tournament.name|urlencode }}"
-           class="w-full px-4 py-3 rounded-xl bg-[#00F0FF]/10 hover:bg-[#00F0FF]/20 border border-[#00F0FF]/20 transition-all flex items-center justify-center gap-2 text-sm font-bold text-[#00F0FF]">
+           class="w-full px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 transition-all flex items-center justify-center gap-2 text-sm font-bold text-[color:var(--ol-saffron)]">
           <i data-lucide="mail" class="w-4 h-4"></i> Send Email
         </a>
         {% endif %}
@@ -882,22 +882,22 @@
     <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
     <div class="relative w-full max-w-lg mx-4 hub-glass rounded-2xl border border-white/10 p-8 space-y-6">
       <div class="text-center">
-        <div class="w-14 h-14 rounded-2xl from-[#00F0FF]/20 to-[#7000FF]/20 border border-white/10 flex items-center justify-center mx-auto mb-4">
-          <i data-lucide="compass" class="w-7 h-7 text-[#00F0FF]"></i>
+        <div class="w-14 h-14 rounded-2xl from-[#E2B761]/20 to-[#7000FF]/20 border border-white/10 flex items-center justify-center mx-auto mb-4">
+          <i data-lucide="compass" class="w-7 h-7 text-[color:var(--ol-saffron)]"></i>
         </div>
         <h3 id="hub-welcome-modal-title" class="text-xl font-bold text-white">Welcome to The Hub</h3>
         <p class="text-sm text-gray-400 mt-2">Your tournament mission control. Here's what you can do:</p>
       </div>
       <div class="space-y-3">
         <div class="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/5">
-          <i data-lucide="layout-dashboard" class="w-5 h-5 text-[#00F0FF] shrink-0"></i>
+          <i data-lucide="layout-dashboard" class="w-5 h-5 text-[color:var(--ol-saffron)] shrink-0"></i>
           <div>
             <p class="text-sm font-medium text-white">Overview</p>
             <p class="text-xs text-gray-500">Announcements, countdown, and tournament status at a glance.</p>
           </div>
         </div>
         <div class="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/5">
-          <i data-lucide="swords" class="w-5 h-5 text-[#FF2A55] shrink-0"></i>
+          <i data-lucide="swords" class="w-5 h-5 text-[#f0857b] shrink-0"></i>
           <div>
             <p class="text-sm font-medium text-white">Match Lobby</p>
             <p class="text-xs text-gray-500">Check in, view match details, and submit results.</p>
@@ -913,7 +913,7 @@
         </div>
         {% endif %}
         <div class="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/5">
-          <i data-lucide="git-merge" class="w-5 h-5 text-[#00FF66] shrink-0"></i>
+          <i data-lucide="git-merge" class="w-5 h-5 text-[#7fd3a0] shrink-0"></i>
           <div>
             <p class="text-sm font-medium text-white">Bracket & Standings</p>
             <p class="text-xs text-gray-500">Live bracket visualization and leaderboard rankings.</p>
@@ -921,7 +921,7 @@
         </div>
       </div>
       <button data-click="HubEngine.dismissGuide"
-              class="w-full px-4 py-3 rounded-xl from-[#00F0FF] to-[#7000FF] text-white font-bold text-sm hover:opacity-90 transition-opacity">
+              class="w-full px-4 py-3 rounded-xl from-[#E2B761] to-[#7000FF] text-white font-bold text-sm hover:opacity-90 transition-opacity">
         Got it, let's go!
       </button>
     </div>
@@ -956,7 +956,7 @@
                         <linearGradient id="hubDcGrad" x1="0" y1="0" x2="1" y2="1">
                           <stop offset="0%" stop-color="#FFD700"/>
                           <stop offset="50%" stop-color="#6C00FF"/>
-                          <stop offset="100%" stop-color="#00E5FF"/>
+                          <stop offset="100%" stop-color="#E2B761"/>
                         </linearGradient>
                       </defs>
                       <path fill="url(#hubDcGrad)" d="M32 200 L64 96 L128 152 L192 96 L224 200 Z" />
@@ -1131,10 +1131,10 @@
        class="absolute inset-x-0 bottom-0 md:inset-0 md:flex md:items-center md:justify-center p-0 md:p-4 transition-all duration-300"
        style="transform:translateY(100%); opacity:0;">
     <div class="relative w-full md:max-w-2xl md:rounded-2xl rounded-t-2xl overflow-hidden shadow-2xl border border-white/[0.08]"
-         style="background:linear-gradient(160deg,#0d0d14 0%,#08080f 100%);">
+         style="background:linear-gradient(160deg,#0b0c0c 0%,#0b0c0c 100%);">
 
       {# Accent bar #}
-      <div id="hub-report-modal-accent" class="h-1 w-full" style="background:var(--ac,#00f0ff);"></div>
+      <div id="hub-report-modal-accent" class="h-1 w-full" style="background:var(--ac,#E2B761);"></div>
 
       {# Close button #}
       <button type="button" data-click="HubEngine.closeReportModal"
@@ -1155,10 +1155,10 @@
           {# Team A #}
           <div class="flex-1 min-w-0 flex flex-col items-center gap-2">
             <div id="hub-report-t1-logo" class="w-14 h-14 md:w-16 md:h-16 rounded-xl overflow-hidden flex items-center justify-center bg-black/50 border-2 border-white/10">
-              <span id="hub-report-t1-initial" class="text-xl font-black text-[#00f0ff]"></span>
+              <span id="hub-report-t1-initial" class="text-xl font-black text-[color:var(--ol-saffron)]"></span>
             </div>
             <p id="hub-report-t1-name" class="text-sm font-black text-white text-center truncate w-full"></p>
-            <span id="hub-report-t1-badge" class="hidden text-xs font-black px-2 py-0.5 rounded-full bg-[#00f0ff]/15 border border-[#00f0ff]/30 text-[#00f0ff]">Victory</span>
+            <span id="hub-report-t1-badge" class="hidden text-xs font-black px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[color:var(--ol-saffron)]">Victory</span>
           </div>
 
           {# Score block #}
@@ -1178,7 +1178,7 @@
               <span id="hub-report-t2-initial" class="text-xl font-black text-gray-500"></span>
             </div>
             <p id="hub-report-t2-name" class="text-sm font-black text-gray-400 text-center truncate w-full"></p>
-            <span id="hub-report-t2-badge" class="hidden text-xs font-black px-2 py-0.5 rounded-full bg-[#00f0ff]/15 border border-[#00f0ff]/30 text-[#00f0ff]">Victory</span>
+            <span id="hub-report-t2-badge" class="hidden text-xs font-black px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[color:var(--ol-saffron)]">Victory</span>
           </div>
         </div>
 
@@ -1200,7 +1200,7 @@
         {# Actions #}
         <div class="mt-5 flex flex-col sm:flex-row gap-2.5">
           <a id="hub-report-full-link" href="#" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black text-black transition-all hover:brightness-110 active:scale-95"
-             style="background:var(--ac,#00f0ff); box-shadow:0 0 16px rgba(0,240,255,0.2);">
+             style="background:var(--ac,#E2B761); box-shadow:0 0 16px rgba(226,183,97,0.2);">
             <i data-lucide="external-link" class="w-3.5 h-3.5"></i>Open Full Match Report
           </a>
           <a id="hub-report-bracket-link" href="#" class="hidden flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 text-xs font-bold text-white/80 hover:bg-white/5 transition-all">
