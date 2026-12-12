@@ -172,3 +172,85 @@ class TestOL004GroupStandings:
         assert r.status_code == 200
         winner.refresh_from_db()
         assert winner.matches_won == 1 and winner.points == 3
+
+
+def _br_event(organizer, game, slug, squads=4, lobbies=2):
+    from apps.tournaments.services.format_strategy import BattleRoyaleStrategy
+    t = _tournament(organizer, game, slug, fmt=Tournament.BATTLE_ROYALE, ptype=Tournament.TEAM)
+    for team_id in range(901, 901 + squads):
+        Registration.objects.create(tournament=t, team_id=team_id, status=Registration.CONFIRMED, registration_data={})
+    BattleRoyaleStrategy().generate_fixtures(t, {'lobbies_per_match_day': lobbies})
+    return t, list(Match.objects.filter(tournament=t).order_by('match_number'))
+
+
+def _rows(*triples):
+    return [{'participant_id': p, 'placement': pl, 'kills': k} for p, pl, k in triples]
+
+
+@pytest.mark.django_db
+class TestOL002BattleRoyaleLobbyResults:
+    """Every BR lobby result violated chk_match_completed_has_winner (winner set, loser missing)."""
+
+    def test_valid_lobby_completes_and_scores_the_leaderboard(self, organizer, game):
+        from apps.tournaments.models import GroupStanding
+        from apps.tournaments.services.br_scoring_service import BRScoringService
+        t, (lobby1, lobby2) = _br_event(organizer, game, 'it-br-ok')
+        BRScoringService.apply_lobby_results(lobby1, _rows((901, 2, 5), (902, 1, 3), (903, 4, 0), (904, 3, 7)))
+        lobby1.refresh_from_db()
+        assert lobby1.state == Match.COMPLETED
+        assert (lobby1.winner_id, lobby1.loser_id) == (902, 903)  # best and worst placed squads
+        BRScoringService.apply_lobby_results(lobby2, _rows((901, 1, 10), (902, 5, 1), (903, 2, 2), (904, 3, 4)))
+        board = {s.team_id: s for s in GroupStanding.objects.filter(group__tournament=t, is_deleted=False)}
+        # default matrix 1st=15 2nd=12 3rd=10 4th=8 5th=6, 1 point per kill
+        assert board[901].points == (12 + 5) + (15 + 10)
+        assert board[902].points == (15 + 3) + (6 + 1)
+        assert board[901].rank == 1 and board[901].matches_played == 2
+
+    def test_lobby_may_have_gaps_in_placements(self, organizer, game):
+        from apps.tournaments.services.br_scoring_service import BRScoringService
+        t, (lobby1, _) = _br_event(organizer, game, 'it-br-gaps')
+        BRScoringService.apply_lobby_results(lobby1, _rows((901, 3, 1), (902, 9, 0), (903, 14, 2)))  # other squads outside the event
+        lobby1.refresh_from_db()
+        assert (lobby1.winner_id, lobby1.loser_id) == (901, 903)
+
+    @pytest.mark.parametrize('rows,fragment', [
+        (_rows((901, 1, 0), (902, 1, 0)), 'placement'),          # two squads cannot share a finish
+        (_rows((901, 1, 0), (999, 2, 0)), 'leaderboard'),        # a squad that is not in the event
+        (_rows((901, 1, 0)), 'at least two'),                    # a lobby needs a field
+        (_rows((901, 0, 0), (902, 2, 0)), 'placement'),
+        (_rows((901, 1, -1), (902, 2, 0)), 'kills'),
+    ])
+    def test_invalid_results_are_refused_and_leave_nothing_behind(self, organizer, game, rows, fragment):
+        from django.core.exceptions import ValidationError
+        from apps.tournaments.models import GroupStanding
+        from apps.tournaments.services.br_scoring_service import BRScoringService
+        t, (lobby1, _) = _br_event(organizer, game, 'it-br-bad')
+        with pytest.raises(ValidationError) as exc:
+            BRScoringService.apply_lobby_results(lobby1, rows)
+        assert fragment in str(exc.value).lower()
+        lobby1.refresh_from_db()
+        assert lobby1.state == Match.SCHEDULED and not lobby1.game_scores and lobby1.winner_id is None
+        assert not GroupStanding.objects.filter(group__tournament=t, matches_played__gt=0).exists()
+
+    def test_resubmitting_a_lobby_replaces_it_without_double_counting(self, organizer, game):
+        from apps.tournaments.models import GroupStanding
+        from apps.tournaments.services.br_scoring_service import BRScoringService
+        t, (lobby1, _) = _br_event(organizer, game, 'it-br-redo')
+        first = _rows((901, 1, 4), (902, 2, 2), (903, 3, 1), (904, 4, 0))
+        BRScoringService.apply_lobby_results(lobby1, first)
+        BRScoringService.apply_lobby_results(lobby1, first)
+        assert GroupStanding.objects.get(group__tournament=t, team_id=901).points == 15 + 4
+        BRScoringService.apply_lobby_results(lobby1, _rows((901, 2, 4), (902, 1, 2), (903, 3, 1), (904, 4, 0)))  # correction
+        assert GroupStanding.objects.get(group__tournament=t, team_id=901).points == 12 + 4
+        assert GroupStanding.objects.get(group__tournament=t, team_id=901).matches_played == 1
+
+    def test_toc_endpoint_accepts_valid_and_explains_invalid(self, organizer, game):
+        from rest_framework.test import APIClient
+        t, (lobby1, _) = _br_event(organizer, game, 'it-br-api')
+        c = APIClient()
+        c.force_authenticate(organizer)
+        url = f'/api/toc/{t.slug}/brackets/br-score-entry/'
+        bad = c.post(url, {'match_id': lobby1.id, 'results': _rows((901, 1, 0), (902, 1, 0))}, format='json')
+        assert bad.status_code == 400 and 'placement' in bad.json()['error'].lower()
+        ok = c.post(url, {'match_id': lobby1.id, 'results': _rows((901, 1, 3), (902, 2, 0), (903, 3, 0), (904, 4, 0))}, format='json')
+        assert ok.status_code == 200, ok.content
