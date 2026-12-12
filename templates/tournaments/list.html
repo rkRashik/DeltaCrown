@@ -411,7 +411,7 @@
         <div class="max-w-[1600px] mx-auto px-6 py-4 flex items-center gap-2">
             {% for t in featured_tournaments %}
             <button type="button" data-hero-dot="{{ forloop.counter0 }}" aria-label="Slide {{ forloop.counter }}"
-              class="hero-dot relative h-1 transition-all duration-300 rounded-full overflow-hidden {% if forloop.first %}w-12 bg-white{% else %}w-3 bg-white/20 hover:bg-white/40{% endif %}">
+              class="hero-dot relative h-6 px-[6px] py-[10px] bg-clip-content transition-all duration-300 rounded-full {% if forloop.first %}w-14 bg-white{% else %}w-6 bg-white/20 hover:bg-white/40{% endif %}">
             </button>
             {% endfor %}
         </div>
@@ -730,10 +730,9 @@
     function updateDots(idx) {
       if (!dots.length) return;
       dots.forEach((d, i) => {
-        d.classList.toggle('w-12', i === idx);
+        d.classList.toggle('w-14', i === idx);
         d.classList.toggle('bg-white', i === idx);
-        d.classList.toggle('shadow-[0_0_10px_rgba(255,255,255,0.8)]', i === idx);
-        d.classList.toggle('w-3', i !== idx);
+        d.classList.toggle('w-6', i !== idx);
         d.classList.toggle('bg-white/20', i !== idx);
       });
     }
