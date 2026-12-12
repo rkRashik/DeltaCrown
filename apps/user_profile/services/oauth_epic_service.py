@@ -17,7 +17,9 @@ from apps.user_profile.services.provider_account_service import (
     claim_provider_account,
 )
 from apps.games.models import Game
-from apps.user_profile.models import GameOAuthConnection, GameProfile, ProviderAccount
+from apps.user_profile.models import (
+    GameOAuthConnection, GamePassportCooldown, GameProfile, ProviderAccount,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -189,6 +191,11 @@ def upsert_epic_connection(*, user, token_data: dict[str, Any]) -> tuple[GamePro
                 "This Epic account is already linked to another profile",
                 409,
             ) from exc
+
+        if not GameProfile.objects.filter(user=user, game=game).exists():
+            _, cooldown = GamePassportCooldown.check_cooldown(user, game)
+            if cooldown:
+                raise EpicOAuthError("EPIC_PASSPORT_COOLDOWN", cooldown.relink_message(), 409)
 
         try:
             passport, created = GameProfile.objects.get_or_create(

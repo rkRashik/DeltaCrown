@@ -18,7 +18,9 @@ from apps.user_profile.services.provider_account_service import (
     claim_provider_account,
 )
 from apps.games.models import Game
-from apps.user_profile.models import GameOAuthConnection, GameProfile, ProviderAccount
+from apps.user_profile.models import (
+    GameOAuthConnection, GamePassportCooldown, GameProfile, ProviderAccount,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -375,6 +377,7 @@ def upsert_riot_passports(
             ) from exc
 
         results: list[tuple[GameProfile, GameOAuthConnection, bool]] = []
+        cooling_down = False
 
         for game_slug in RIOT_SUPPORTED_GAMES:
             game = (
@@ -389,6 +392,11 @@ def upsert_riot_passports(
                 continue
 
             riot_id = identity.riot_id
+
+            if (not GameProfile.objects.filter(user=user, game=game).exists()
+                    and GamePassportCooldown.check_cooldown(user, game)[0]):
+                cooling_down = True
+                continue
 
             try:
                 passport, created = GameProfile.objects.get_or_create(
@@ -479,6 +487,13 @@ def upsert_riot_passports(
                 ) from exc
 
             results.append((passport, oauth_conn, created))
+
+    if not results and cooling_down:
+        raise RiotOAuthError(
+            "RIOT_PASSPORT_COOLDOWN",
+            "You removed this passport recently. It can't be added again yet.",
+            409,
+        )
 
     if not results:
         raise RiotOAuthError(

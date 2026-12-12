@@ -21,7 +21,9 @@ from apps.user_profile.services.provider_account_service import (
     claim_provider_account,
 )
 from apps.games.models import Game
-from apps.user_profile.models import GameOAuthConnection, GameProfile, ProviderAccount
+from apps.user_profile.models import (
+    GameOAuthConnection, GamePassportCooldown, GameProfile, ProviderAccount,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -335,6 +337,10 @@ def upsert_steam_passports(
                     game_slug,
                     required_appid,
                 )
+                continue
+
+            if (not GameProfile.objects.filter(user=user, game=game).exists()
+                    and GamePassportCooldown.check_cooldown(user, game)[0]):
                 continue
 
             # Create or update the GameProfile for this (user, game) pair
