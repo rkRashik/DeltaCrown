@@ -260,6 +260,10 @@ Feature scope is frozen. Pick these up only after the pilot, unless one blocks i
 - Non-tournament modernization and advanced visual refinements.
 - Other unsupported or incomplete features.
 - Operations: provider database backups and branch protection on `master`.
+- Dispute ruling ("submitter / opponent wins") closes the dispute only; the organizer then enters the final score under Matches.
+- Conflicting score reports do not raise a dispute by themselves: the match waits in "Pending result" until a player disputes or the organizer enters the score.
+- Player check-in for team events without a lobby record (solo and Duo use the event check-in settings).
+- Check-in window length differs between the event page settings and the check-in service default (30 minutes).
 
 ## OL-DOC-01
 
