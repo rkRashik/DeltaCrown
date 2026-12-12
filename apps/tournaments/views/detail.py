@@ -2116,10 +2116,21 @@ def _normalize_time_format_preference(value):
     return '12h'
 
 
+def _timezone_label():
+    """'Asia/Dhaka (UTC+06:00)': every date on the page is in this zone, so say so once."""
+    from django.utils import timezone as dj_tz
+    zone = dj_tz.get_current_timezone()
+    offset = dj_tz.localtime(dj_tz.now(), zone).utcoffset() or timedelta(0)
+    minutes = int(offset.total_seconds() // 60)
+    sign = '+' if minutes >= 0 else '-'
+    return f"{getattr(zone, 'key', None) or zone} (UTC{sign}{abs(minutes) // 60:02d}:{abs(minutes) % 60:02d})"
+
+
 def _build_detail_time_context(time_format='12h'):
     normalized = _normalize_time_format_preference(time_format)
     is_24h = normalized == '24h'
     return {
+        'detail_timezone_label': _timezone_label(),
         'detail_time_format': normalized,
         'detail_time_only_format': 'H:i' if is_24h else 'g:i A',
         'detail_datetime_format': 'M d, Y • H:i' if is_24h else 'M d, Y • g:i A',

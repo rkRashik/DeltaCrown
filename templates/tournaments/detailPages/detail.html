@@ -965,6 +965,12 @@
                             <div><dt>Participation</dt><dd>{{ tournament_participation_label }}</dd></div>
                             <div><dt>Platform</dt><dd>{{ tournament_platform_label }} · {{ tournament_mode_label }}</dd></div>
                             <div><dt>Entry</dt><dd>{% if tournament.has_entry_fee %}{{ tournament|tournament_entry_fee }}{% else %}Free{% endif %}</dd></div>
+                            {% if tournament.registration_end and not is_live_phase and not is_completed_phase and not is_cancelled %}
+                            <div><dt>Registration closes</dt><dd>{{ tournament.registration_end|date:detail_datetime_format }}</dd></div>
+                            {% endif %}
+                            {% if tournament.tournament_start %}
+                            <div><dt>{% if is_live_phase or is_completed_phase %}Started{% else %}Starts{% endif %}</dt><dd>{{ tournament.tournament_start|date:detail_datetime_format }}</dd></div>
+                            {% endif %}
                             {% if tournament.check_in_minutes_before %}
                             <div><dt>Check-in</dt><dd>Opens {{ tournament.check_in_minutes_before }} min before start</dd></div>
                             {% endif %}
@@ -978,44 +984,8 @@
                             <div class="is-wide"><dt>{% if map_pool_preview|length > 1 %}Map pool{% else %}Map{% endif %}</dt><dd>{{ map_pool_preview|join:", " }}</dd></div>
                             {% endif %}
                         </dl>
+                        <p class="mt-4 text-xs text-gray-400">All times are shown in {{ detail_timezone_label }}.</p>
                     </section>
-
-                    <div class="glass-extreme p-8 rounded-[2rem] border-white/5">
-                        <h3 class="font-display font-bold text-2xl text-white mb-6 flex items-center gap-3">
-                            <i data-lucide="activity" class="w-6 h-6 theme-text"></i>
-                            Event Status Timeline
-                        </h3>
-                        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-                            <div class="status-step rounded-xl p-4 {% if tournament_phase == 'registration_open' %}is-active{% elif tournament_phase == 'registration_closed' or is_live_phase or is_completed_phase or is_cancelled %}is-complete{% endif %}">
-                                <div class="flex items-center justify-between mb-2">
-                                    <p class="text-xs font-bold uppercase tracking-widest text-gray-300">Registration</p>
-                                    <span class="status-dot"></span>
-                                </div>
-                                <p class="text-xs text-gray-400">{% if tournament.registration_end %}Closes {{ tournament.registration_end|date:detail_short_datetime_format }}{% else %}Window TBD{% endif %}</p>
-                            </div>
-                            <div class="status-step rounded-xl p-4 {% if tournament_phase == 'registration_closed' %}is-active{% elif is_live_phase or is_completed_phase or is_cancelled %}is-complete{% endif %}">
-                                <div class="flex items-center justify-between mb-2">
-                                    <p class="text-xs font-bold uppercase tracking-widest text-gray-300">Check-In</p>
-                                    <span class="status-dot"></span>
-                                </div>
-                                <p class="text-xs text-gray-400">{% if tournament.check_in_minutes_before %}{{ tournament.check_in_minutes_before }} min pre-match{% else %}Policy managed by organizer{% endif %}</p>
-                            </div>
-                            <div class="status-step rounded-xl p-4 {% if is_live_phase %}is-active{% elif is_completed_phase %}is-complete{% endif %}">
-                                <div class="flex items-center justify-between mb-2">
-                                    <p class="text-xs font-bold uppercase tracking-widest text-gray-300">Live Bracket</p>
-                                    <span class="status-dot"></span>
-                                </div>
-                                <p class="text-xs text-gray-400">{% if is_live_phase %}Execution in progress{% elif is_completed_phase %}Run completed{% else %}Awaiting start{% endif %}</p>
-                            </div>
-                            <div class="status-step rounded-xl p-4 {% if is_completed_phase %}is-active is-complete{% endif %}">
-                                <div class="flex items-center justify-between mb-2">
-                                    <p class="text-xs font-bold uppercase tracking-widest text-gray-300">Finalization</p>
-                                    <span class="status-dot"></span>
-                                </div>
-                                <p class="text-xs text-gray-400">{% if is_completed_phase %}Results published{% else %}Pending closure{% endif %}</p>
-                            </div>
-                        </div>
-                    </div>
 
                     {% if has_streams and featured_stream %}
                     <div class="glass-extreme rounded-[2rem] overflow-hidden border border-white/10">
@@ -1073,14 +1043,6 @@
                                 </a>
                                 {% endif %}
                             </div>
-                            <div class="w-full md:w-64 h-48 bg-black rounded-2xl border border-white/10 overflow-hidden relative group">
-                                <img src="https://images.unsplash.com/photo-1524661135-423995f22d0b?q=80&w=800" alt="Venue" class="w-full h-full object-cover opacity-50 grayscale group-hover:grayscale-0 transition-all duration-500">
-                                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                    <div class="w-10 h-10 bg-dc-purple rounded-full flex items-center justify-center shadow-[0_0_20px_rgba(157,0,255,0.6)] animate-bounce">
-                                        <i data-lucide="map-pin" class="w-5 h-5 text-white"></i>
-                                    </div>
-                                </div>
-                            </div>
                         </div>
                     </div>
                     {% endif %}
@@ -1098,7 +1060,7 @@
                                 </div>
                                 <div>
                                     <h4 class="font-bold text-white text-lg">{% if tournament.is_official %}{{ brand.name }} Official{% else %}{{ tournament.organizer.username }}{% endif %}</h4>
-                                    <p class="text-xs text-gray-500">{{ tournament.contact_email|default:'No contact email published' }}</p>
+                                    {% if tournament.contact_email %}<p class="text-xs text-gray-400">{{ tournament.contact_email }}</p>{% else %}<p class="text-xs text-gray-400">Organizer</p>{% endif %}
                                 </div>
                             </div>
                             <div class="flex gap-3">
@@ -1265,7 +1227,7 @@
                                         <i data-lucide="calendar-days" class="w-5 h-5 theme-text"></i>
                                         Operations Schedule
                                     </h4>
-                                    <span class="text-[10px] uppercase tracking-widest text-gray-400">Pre-fixture timeline</span>
+                                    <span class="text-xs text-gray-400">Times in {{ detail_timezone_label }}</span>
                                 </div>
 
                                 <div class="relative pl-6 space-y-4">
@@ -1332,54 +1294,23 @@
 
                 {% if show_rules %}
                 <div x-show="activeTab === 'rules'" x-transition.opacity class="space-y-6" x-cloak>
-                    <div class="bg-val-red/10 border border-val-red/30 rounded-2xl p-6 flex items-start gap-4">
-                        <i data-lucide="alert-triangle" class="w-6 h-6 text-val-red shrink-0"></i>
-                        <div>
-                            <h4 class="text-white font-bold text-base mb-1">Mandatory Acceptance</h4>
-                            <p class="text-xs text-gray-400 leading-relaxed">By registering for this tournament, you agree to {{ brand.name }} terms and organizer-defined rules. Violations can result in forfeits, disqualification, and prize withholding.</p>
-                        </div>
+                    <p class="flex items-start gap-3 text-sm text-gray-300 leading-relaxed">
+                        <i data-lucide="info" class="w-5 h-5 text-gray-400 shrink-0 mt-0.5"></i>
+                        <span>By registering you agree to {{ brand.name }} terms and this organizer's rules. Breaking them can lead to forfeits, disqualification or withheld prizes.</span>
+                    </p>
+
+                    {% if tournament.rules_pdf or tournament.terms_pdf %}
+                    <div class="flex flex-wrap gap-3">
+                        {% if tournament.rules_pdf %}<a href="{{ tournament.rules_pdf.url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/[0.06] text-sm font-semibold text-white hover:bg-white/10 min-h-[44px]"><i data-lucide="file-text" class="w-4 h-4"></i> Official rulebook (PDF)</a>{% endif %}
+                        {% if tournament.terms_pdf %}<a href="{{ tournament.terms_pdf.url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/[0.06] text-sm font-semibold text-white hover:bg-white/10 min-h-[44px]"><i data-lucide="shield" class="w-4 h-4"></i> Terms &amp; conditions (PDF)</a>{% endif %}
                     </div>
+                    {% endif %}
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="glass-panel p-6 rounded-2xl flex items-center justify-between group hover:bg-white/[0.02]">
-                            <div class="flex items-center gap-4">
-                                <div class="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
-                                    <i data-lucide="file-text" class="w-6 h-6 text-dc-cyan"></i>
-                                </div>
-                                <div>
-                                    <h4 class="font-bold text-white">Official Rulebook</h4>
-                                    <p class="text-[10px] text-gray-500 font-mono mt-0.5">{% if tournament.rules_pdf %}PDF{% else %}Pending Upload{% endif %}</p>
-                                </div>
-                            </div>
-                            {% if tournament.rules_pdf %}
-                            <a href="{{ tournament.rules_pdf.url }}" target="_blank" rel="noopener" class="p-2 bg-white/5 rounded-lg text-gray-400 group-hover:text-white transition-colors"><i data-lucide="download" class="w-5 h-5"></i></a>
-                            {% else %}
-                            <span class="p-2 bg-white/5 rounded-lg text-gray-600"><i data-lucide="minus" class="w-5 h-5"></i></span>
-                            {% endif %}
-                        </div>
-
-                        <div class="glass-panel p-6 rounded-2xl flex items-center justify-between group hover:bg-white/[0.02]">
-                            <div class="flex items-center gap-4">
-                                <div class="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
-                                    <i data-lucide="shield" class="w-6 h-6 text-dc-purple"></i>
-                                </div>
-                                <div>
-                                    <h4 class="font-bold text-white">Terms &amp; Conditions</h4>
-                                    <p class="text-[10px] text-gray-500 font-mono mt-0.5">{% if tournament.terms_pdf %}PDF{% elif tournament.terms_and_conditions %}Text{% else %}Pending Upload{% endif %}</p>
-                                </div>
-                            </div>
-                            {% if tournament.terms_pdf %}
-                            <a href="{{ tournament.terms_pdf.url }}" target="_blank" rel="noopener" class="p-2 bg-white/5 rounded-lg text-gray-400 group-hover:text-white transition-colors"><i data-lucide="download" class="w-5 h-5"></i></a>
-                            {% else %}
-                            <span class="p-2 bg-white/5 rounded-lg text-gray-600"><i data-lucide="minus" class="w-5 h-5"></i></span>
-                            {% endif %}
-                        </div>
-                    </div>
-
+                    {% if tournament.has_entry_fee %}
                     <div class="glass-extreme p-8 rounded-[2rem] border-white/5">
                         <h3 class="font-display font-bold text-2xl text-white mb-4">Refund Policy</h3>
                         <div class="flex items-center gap-3 mb-4">
-                            <span class="px-3 py-1 bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold uppercase tracking-widest rounded-md">{{ tournament.get_refund_policy_display }}</span>
+                            <span class="px-3 py-1 bg-white/[0.06] text-gray-200 text-xs font-semibold rounded-md">{{ tournament.get_refund_policy_display }}</span>
                         </div>
                         {% if tournament.refund_policy_text %}
                         <div class="tournament-prose text-sm text-gray-300">{{ tournament.refund_policy_text|render_rulebook }}</div>
@@ -1387,6 +1318,7 @@
                         <p class="text-sm text-gray-300">Entry fees are governed by the selected policy above. For organizer cancellations, approved reversals are processed to participant wallets or original payment channels according to platform policy.</p>
                         {% endif %}
                     </div>
+                    {% endif %}
 
                     <div class="glass-extreme p-8 rounded-[2rem] border-white/5">
                         <h3 class="font-display font-bold text-2xl text-white mb-6">General Guidelines</h3>
