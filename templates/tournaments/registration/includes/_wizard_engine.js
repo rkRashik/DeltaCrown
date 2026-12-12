@@ -781,6 +781,8 @@
         const bar = document.getElementById('readiness-bar');
         const pctEl = document.getElementById('readiness-pct');
         if (bar) bar.style.width = pct + '%';
+        const track = document.getElementById('readiness-track');
+        if (track) track.setAttribute('aria-valuenow', pct);
         if (pctEl) pctEl.textContent = pct + '%';
 
         // SVG Progress Ring
@@ -795,9 +797,9 @@
         const statusText = document.getElementById('progress-status-text');
         if (statusText) {
             if (completedSteps >= TOTAL_STEPS) {
-                statusText.textContent = 'Ready to submit!';
+                statusText.textContent = 'Ready to submit';
             } else {
-                statusText.textContent = `Step ${currentStep + 1} of ${TOTAL_STEPS} - ${completedSteps} complete`;
+                statusText.textContent = `Step ${currentStep + 1} of ${TOTAL_STEPS}`;
             }
         }
     }

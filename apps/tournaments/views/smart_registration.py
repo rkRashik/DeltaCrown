@@ -540,7 +540,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                     user=effective_user,
                     game=tournament.game,
                 )
-                .only('platform', 'region', 'rank_name')
+                .only('platform', 'region', 'rank_name', 'verification_status', 'locked_until')
                 .order_by('-updated_at')
                 .first()
             )
@@ -722,6 +722,9 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                 'value': game_id_val,
                 'locked': game_id_locked,
                 'source': 'game_passport',
+                # Locked means "saved on your passport"; only a provider check makes it verified.
+                'verified': bool(passport and getattr(passport, 'verification_status', '') == 'VERIFIED'),
+                'locked_until': getattr(passport, 'locked_until', None),
             },
             'platform_server': {
                 'value': platform_val,

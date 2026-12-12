@@ -1,4 +1,4 @@
-{% load humanize %}
+{% load humanize tournament_filters %}
 {# Step 3 (Team) / Step 2 (Solo): Match Coordinator / Contact Info #}
 <div data-wizard-step="coordinator" class="wizard-step step-hidden animate-slide-up">
 
@@ -58,7 +58,7 @@
                     {% if member.user.profile.avatar %}
                     <img src="{{ member.user.profile.avatar.url }}" class="w-full h-full object-cover" alt="{{ member.user.username }}">
                     {% else %}
-                    <div class="w-full h-full bg-dc-card flex items-center justify-center text-xs font-bold text-white/40">{{ member.user.username|truncatechars:2 }}</div>
+                    <div class="w-full h-full bg-dc-card flex items-center justify-center text-xs font-bold text-white/40">{{ member.user.username|initials }}</div>
                     {% endif %}
                 </div>
                 <div class="flex-1 min-w-0">

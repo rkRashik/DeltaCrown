@@ -80,3 +80,18 @@ def remaining_slots(max_participants, current_count):
         return max(0, remaining)
     except (ValueError, TypeError):
         return 0
+
+
+@register.filter
+def initials(value, length=2):
+    """Meaningful initials for an avatar tile: "Striker FC" -> "SF", "uat_player1" -> "UP", "eFootball" -> "EF"."""
+    import re
+    text = str(value or '').strip()
+    if not text:
+        return '?'
+    length = int(length or 2)
+    words = [w for w in re.split(r"[\s_\-.]+", text) if w]
+    letters = [w[0] for w in words if w[0].isalnum()]
+    if len(letters) >= 2:
+        return ''.join(letters[:length]).upper()
+    return re.sub(r'[^0-9A-Za-z]', '', text)[:length].upper() or text[:length].upper()
