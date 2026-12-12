@@ -940,3 +940,45 @@ def test_reset_still_works_for_a_match_nothing_depends_on(world):
     # evidence retained (archived, not deleted)
     assert MatchResultSubmission.objects.filter(match=first, is_archived=True).count() == 1
     assert MatchResultSubmission.objects.filter(match=first, is_archived=False).count() == 0
+
+
+def test_http_hub_check_in_for_an_event_without_a_lobby_record(world):
+    """Nothing creates a TournamentLobby, so the Hub must work from the event's own check-in settings."""
+    organizer, players, _outsider, tournament = world
+    _open_registration(world)
+    reg = _confirm_entry(_register(tournament, players[0]), players[0], organizer, False)
+    Tournament.objects.filter(pk=tournament.pk).update(
+        enable_check_in=True, check_in_minutes_before=60, check_in_closes_minutes_before=10,
+        tournament_start=timezone.now() + timedelta(hours=3),
+    )
+    client = _web(players[0])
+    url = _url('hub_checkin_api', tournament.slug)
+
+    assert client.post(url, secure=True).status_code == 400  # window not open yet
+
+    Tournament.objects.filter(pk=tournament.pk).update(tournament_start=timezone.now() + timedelta(minutes=30))
+    hub = client.get(_url('tournament_hub', tournament.slug), secure=True).content.decode()
+    assert 'id="hub-checkin-btn-lobby"' in hub
+
+    assert client.post(url, secure=True).json()['success'] is True
+    reg.refresh_from_db()
+    assert reg.checked_in
+    assert 'id="hub-checkin-btn-lobby"' not in client.get(_url('tournament_hub', tournament.slug), secure=True).content.decode()
+
+
+def test_closing_registration_early_stays_closed(world):
+    """The console auto-advances on every request; a manual close must not be undone by it."""
+    organizer, _players, _outsider, tournament = world
+    _open_registration(world)
+    for n in (0, 1):
+        _confirm_entry(_register(tournament, world[1][n]), world[1][n], organizer, False)
+    closed = _to(tournament, Tournament.REGISTRATION_CLOSED, organizer)
+
+    assert TournamentLifecycleService.auto_advance(closed) is None
+    closed.refresh_from_db()
+    assert closed.status == Tournament.REGISTRATION_CLOSED
+
+    # Extending the deadline afterwards still reopens it.
+    closed.registration_end = timezone.now() + timedelta(hours=1)
+    closed.save(update_fields=['registration_end'])
+    assert TournamentLifecycleService.auto_advance(closed) == Tournament.REGISTRATION_OPEN

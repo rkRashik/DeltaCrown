@@ -48,6 +48,7 @@ from apps.tournaments.models.group import Group, GroupStanding
 from apps.tournaments.models.match import Match
 from apps.tournaments.models.prize import PrizeTransaction
 from apps.tournaments.services.lobby_service import LobbyService
+from apps.tournaments.views.detail import participant_checkin
 from apps.tournaments.services.rich_text import render_rich_text
 from apps.tournaments.services.match_lobby_service import ensure_match_lobby_info, hydrate_match_lobby_info
 from apps.common.display_time import format_local
@@ -196,6 +197,29 @@ def _is_tournament_staff_or_organizer(user, tournament):
     ).exists():
         return True
     return False
+
+
+def _hub_lobby(tournament):
+    """The event's lobby row; when none exists (nothing creates one), an unsaved one
+    built from the event's own check-in settings so the Hub can offer check-in."""
+    lobby = getattr(tournament, 'lobby', None)
+    start = tournament.tournament_start
+    if lobby or not (tournament.enable_check_in and start):
+        return lobby
+    return TournamentLobby(
+        check_in_required=True,
+        check_in_opens_at=start - timedelta(minutes=tournament.check_in_minutes_before or 60),
+        check_in_closes_at=start - timedelta(minutes=tournament.check_in_closes_minutes_before or 0),
+    )
+
+
+def _hub_check_in_record(tournament, registration, user):
+    """The viewer's check-in; without a lobby row it lives on the registration."""
+    if not getattr(tournament, 'lobby', None):
+        return CheckIn(is_checked_in=registration.checked_in) if registration else None
+    if tournament.participation_type == 'team' and registration and registration.team_id:
+        return CheckIn.objects.filter(tournament=tournament, team_id=registration.team_id, is_deleted=False).first()
+    return CheckIn.objects.filter(tournament=tournament, user=user, is_deleted=False).first()
 
 
 def _get_user_registration(user, tournament):
@@ -1919,7 +1943,7 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         hub_completion_payload = {'completed': False}
 
     # ── Lobby & Check-in ────────────────────────────────
-    lobby = getattr(tournament, 'lobby', None)
+    lobby = _hub_lobby(tournament)
     check_in = None
     check_in_status = 'not_configured'
     check_in_countdown = 0
@@ -1927,20 +1951,7 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
     if lobby:
         check_in_status = lobby.check_in_status
         check_in_countdown = lobby.check_in_countdown_seconds
-
-        # Personal check-in record
-        if is_team and registration and registration.team_id:
-            check_in = CheckIn.objects.filter(
-                tournament=tournament,
-                team_id=registration.team_id,
-                is_deleted=False,
-            ).first()
-        else:
-            check_in = CheckIn.objects.filter(
-                tournament=tournament,
-                user=user,
-                is_deleted=False,
-            ).first()
+        check_in = _hub_check_in_record(tournament, registration, user)
 
     # ── Phase Countdown ─────────────────────────────────
     phase_event = _get_next_phase_event(tournament, lobby, now)
@@ -3153,7 +3164,7 @@ class HubStateAPIView(LoginRequiredMixin, View):
 
         view_mode = _resolve_hub_view_mode(request, tournament, registration)
         now = timezone.now()
-        lobby = getattr(tournament, 'lobby', None)
+        lobby = _hub_lobby(tournament)
         hub_critical_locked = _critical_actions_locked(request.user, tournament, registration)
         check_in_status = lobby.check_in_status if lobby else 'not_configured'
 
@@ -3167,21 +3178,7 @@ class HubStateAPIView(LoginRequiredMixin, View):
             api_completion_payload = {'completed': False}
 
         # Check-in state
-        check_in = None
-        if lobby:
-            from apps.organizations.models import TeamMembership
-            if tournament.participation_type == 'team' and registration and registration.team_id:
-                check_in = CheckIn.objects.filter(
-                    tournament=tournament,
-                    team_id=registration.team_id,
-                    is_deleted=False,
-                ).first()
-            elif registration:
-                check_in = CheckIn.objects.filter(
-                    tournament=tournament,
-                    user=request.user,
-                    is_deleted=False,
-                ).first()
+        check_in = _hub_check_in_record(tournament, registration, request.user) if lobby else None
 
         phase_event = _get_next_phase_event(tournament, lobby, now)
         command_center = _resolve_hub_command_center(
@@ -3235,6 +3232,9 @@ class HubCheckInAPIView(LoginRequiredMixin, View):
         lock_resp = _forbidden_if_critical_locked(request, tournament, registration)
         if lock_resp:
             return lock_resp
+
+        if not getattr(tournament, 'lobby', None):
+            return participant_checkin(request, slug)
 
         try:
             team_id = None
@@ -3317,26 +3317,12 @@ class HubUnifiedAPIView(LoginRequiredMixin, View):
 
         view_mode = _resolve_hub_view_mode(request, tournament, registration)
         now = timezone.now()
-        lobby = getattr(tournament, 'lobby', None)
+        lobby = _hub_lobby(tournament)
         hub_critical_locked = _critical_actions_locked(request.user, tournament, registration)
         check_in_status = lobby.check_in_status if lobby else 'not_configured'
 
         # Check-in state
-        check_in = None
-        if lobby:
-            from apps.organizations.models import TeamMembership
-            if tournament.participation_type == 'team' and registration and registration.team_id:
-                check_in = CheckIn.objects.filter(
-                    tournament=tournament,
-                    team_id=registration.team_id,
-                    is_deleted=False,
-                ).first()
-            elif registration:
-                check_in = CheckIn.objects.filter(
-                    tournament=tournament,
-                    user=request.user,
-                    is_deleted=False,
-                ).first()
+        check_in = _hub_check_in_record(tournament, registration, request.user) if lobby else None
 
         phase_event = _get_next_phase_event(tournament, lobby, now)
         # Auto-converge (idempotent) before composing unified payload.
