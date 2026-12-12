@@ -393,6 +393,8 @@ def sync_match_completion_progression(sender, instance, created, **kwargs):
         from apps.tournaments.services.tournament_service import TournamentService
 
         tournament = instance.tournament
+        if tournament.format != Tournament.GROUP_PLAYOFF:
+            return  # lobbies and league fixtures also have no bracket; only group+playoff has a knockout stage
 
         # Use bracket__isnull=True to identify group-stage matches (aligned
         # with tournament_service.py).  This is more reliable than checking

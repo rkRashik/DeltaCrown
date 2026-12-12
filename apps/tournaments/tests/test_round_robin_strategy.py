@@ -288,6 +288,7 @@ def test_standings_update_after_match_result(rr_tournament, three_players, strat
     # Alice wins
     match.state = Match.COMPLETED
     match.winner_id = alice.id
+    match.loser_id = bob.id  # a completed match names both sides (chk_match_completed_has_winner)
     match.participant1_score = 2
     match.participant2_score = 0
     match.completed_at = timezone.now()
@@ -331,6 +332,7 @@ def test_can_finalize_true_after_all_matches_complete(rr_tournament, three_playe
     for match in matches:
         match.state = Match.COMPLETED
         match.winner_id = match.participant1_id
+        match.loser_id = match.participant2_id
         match.completed_at = timezone.now()
         match.save()
 
@@ -370,6 +372,7 @@ def test_champion_identified_by_points(rr_tournament, three_players, strategy):
             winner = match.participant1_id  # Bob
         match.state = Match.COMPLETED
         match.winner_id = winner
+        match.loser_id = (match.participant2_id if winner == match.participant1_id else match.participant1_id)
         match.completed_at = timezone.now()
         match.save()
 
