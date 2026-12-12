@@ -1613,3 +1613,58 @@ class CareerTabService:
             return f"${amount/1_000:.0f}k"
         else:
             return f"${int(amount)}"
+
+
+def redact_career_payload(payload, viewer, user_profile, passport):
+    """
+    Copy of a career payload with everything this viewer may not see removed.
+
+    Applied per request, after any cache read, so cached payloads stay shareable
+    and privacy changes take effect immediately.
+    """
+    from apps.user_profile.models.achievement_preference import UserAchievementPreference
+    from apps.user_profile.services.passport_visibility import visible_passport_visibilities
+    from apps.user_profile.services.profile_permissions import ProfilePermissionChecker
+
+    checker = ProfilePermissionChecker(viewer, user_profile)
+    if checker.is_owner:
+        return payload
+
+    data = dict(payload)
+    slots = {key: dict(slot) for key, slot in data['identity_slots'].items()}
+    data['identity_slots'] = slots
+
+    identity = checker.can_view_game_passports() and (
+        passport is None
+        or passport.visibility in visible_passport_visibilities(viewer, user_profile.user)
+    )
+    stats = checker.can_view_match_history()
+
+    if not identity:
+        for key in ('A', 'B', 'D'):
+            slots[key]['value'] = 'Hidden'
+        slots['D']['icon_url'] = None
+        data['attributes_sidebar'] = []
+        if data.get('passport'):
+            # Stays truthy: the template renders the other sections inside this check.
+            data['passport'] = {'in_game_name': None, 'rank_name': 'Hidden'}
+        if data.get('standing'):
+            data['standing'] = {**data['standing'], 'value': 'Hidden', 'icon_url': None}
+    if not stats:
+        slots['C']['value'] = 'Hidden'
+        data['matches_played'] = None
+    if not (identity and stats):  # tiles mix passport fields with match records
+        data['stats_engine'] = {**data['stats_engine'], 'tiles': []}
+        if 'stat_tiles' in data:
+            data['stat_tiles'] = []
+    if not checker.can_view_teams():
+        data['affiliation_history'] = []
+
+    if checker.can_view_achievements():
+        hidden = set(UserAchievementPreference.objects.filter(
+            user_profile=user_profile, is_hidden=True,
+        ).values_list('registration_id', flat=True))
+        data['match_history'] = [a for a in data['match_history'] if a.get('registration_id') not in hidden]
+    else:
+        data['match_history'] = []
+    return data
