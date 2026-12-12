@@ -181,7 +181,22 @@ def _guard_complete(t: Tournament) -> Optional[str]:
     )
     if incomplete.exists():
         return f"{incomplete.count()} match(es) are still incomplete"
-    return _unfinished_structure(t)
+    return _unfinished_structure(t) or _ambiguous_finalist(t)
+
+
+def _ambiguous_finalist(t: Tournament) -> Optional[str]:
+    """Solo results store a registration id or a user id; if the final's winner cannot be told apart, do not complete (and crown no one)."""
+    if t.participation_type != Tournament.SOLO:
+        return None
+    from apps.tournaments.services.result_identity import AmbiguousParticipant
+    from apps.tournaments.services.winner_service import WinnerDeterminationService
+    try:
+        WinnerDeterminationService(t)._determine_placements()
+    except AmbiguousParticipant as e:
+        return f"Cannot tell which entrant won: {e.messages[0] if e.messages else e}"
+    except ValidationError:
+        return None  # other reasons are covered by the structure guards
+    return None
 
 
 def _guard_archive(t: Tournament) -> Optional[str]:
