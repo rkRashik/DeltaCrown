@@ -298,3 +298,60 @@ def test_battle_royale_hub_shows_lobby_results_not_tbd_cards(arena, client):
     assert done['completed'] and [r['name'] for r in done['results']] == ['Squad 1', 'Squad 0', 'Squad 2']
     assert [r['kills'] for r in done['results']] == [7, 3, 0]
     assert not waiting['completed'] and waiting['results'] == []
+
+
+def test_organizer_who_is_not_playing_gets_the_event_view_not_a_players_match(arena, client):
+    """Even when an id collides with a drawn player, staff never see "You vs", an entry pass or progress."""
+    from django.urls import reverse
+
+    build, match, me, now = arena
+    tournament, _, bracket = build()
+    match(tournament, bracket, state=Match.SCHEDULED, scheduled=False)
+    client.force_login(User.objects.get(username='hs-org'))
+
+    response = client.get(reverse('tournaments:tournament_hub', kwargs={'slug': tournament.slug}))
+
+    command = response.context['hub_command_center']
+    assert command['state_key'] == 'operations'
+    assert command['title'] == '1 match needs a kick-off time'
+    assert command['opponent_name'] == '' and command['match_id'] is None
+    assert command['cta_action'] == 'open_organizer'
+    html = response.content.decode()
+    assert 'hub-overview-id-pass' not in html and 'hub-lifecycle-progress' not in html
+
+
+def test_organizer_who_also_plays_sees_their_match_only_in_the_player_view(arena, client):
+    from django.urls import reverse
+
+    build, match, me, now = arena
+    tournament, _, bracket = build()
+    match(tournament, bracket, state=Match.SCHEDULED)
+    Tournament.objects.filter(pk=tournament.pk).update(organizer=me)
+    client.force_login(me)
+    url = reverse('tournaments:tournament_hub', kwargs={'slug': tournament.slug})
+
+    staff = client.get(url).context['hub_command_center']
+    player = client.get(url, {'view_as': 'participant'}).context['hub_command_center']
+
+    assert staff['state_key'] == 'operations'
+    assert player['state_key'] == 'scheduled' and player['title'] == 'You vs Rival'
+
+
+def test_a_known_opponent_without_a_time_is_awaiting_schedule_until_one_is_set(arena):
+    build, match, me, now = arena
+    tournament, registration, bracket = build()
+    fixture = match(tournament, bracket, state=Match.SCHEDULED, scheduled=False)
+
+    waiting = resolve(tournament, registration, me, now)
+
+    assert waiting['state_key'] == 'awaiting_schedule'
+    assert waiting['title'] == 'You vs Rival'
+    assert waiting['countdown_text'] == 'Not set yet' and not waiting['countdown_target']
+    assert 'scheduled' not in waiting['subtitle'].lower()
+    assert _build_hub_lifecycle_pipeline(tournament, command_center=waiting)['active_key'] == 'scheduled'
+
+    for hours in (20, 44):  # first time, then rescheduled
+        Match.objects.filter(pk=fixture.pk).update(scheduled_time=now + timedelta(hours=hours))
+        timed = resolve(tournament, registration, me, now)
+        assert timed['state_key'] == 'scheduled'
+        assert timed['countdown_target'].startswith((now + timedelta(hours=hours)).isoformat()[:10])

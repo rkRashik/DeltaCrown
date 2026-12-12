@@ -245,8 +245,11 @@ def _registration_game_id(passport, values: dict) -> str:
     return str(meta.get('user_id') or values.get('user_id') or passport.identity_key or passport.ign)
 
 
-def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '', extra: dict | None = None) -> tuple[Registration, bool]:
-    """Register ``user`` through ``link``. Returns (registration, created). Idempotent per user."""
+def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '', extra: dict | None = None,
+         waitlist: bool = False) -> tuple[Registration, bool]:
+    """Register ``user`` through ``link``. Returns (registration, created). Idempotent per user.
+
+    ``waitlist`` is the player's own consent, given on a page that already said the event was full."""
     from apps.tournaments.services.registration_service import RegistrationService
 
     tournament = link.tournament
@@ -270,7 +273,7 @@ def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '',
         with transaction.atomic():
             registration = RegistrationService.register_participant(
                 tournament_id=tournament.id, user=user, registration_data=registration_data,
-                waitlist=True,  # the Quick Join page says plainly that a full event queues the player
+                waitlist=waitlist,
             )
     except IntegrityError:
         current = existing_registration(tournament, user)
@@ -281,6 +284,8 @@ def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '',
         current = existing_registration(tournament, user)
         if current:
             return current, False
+        if getattr(exc, 'code', None) == 'waitlist_confirmation_required':
+            raise QuickJoinError('waitlist_confirm')  # it filled after the page was shown: ask, never queue unasked
         raise QuickJoinError('not_eligible', detail=' '.join(exc.messages))
     link.record_join()
     return registration, True

@@ -165,14 +165,41 @@ class TestSurfaces:
         assert r.status_code == 201
         assert Registration.objects.get(tournament=t, user=user).status == Registration.WAITLISTED
 
-    def test_mobile_keeps_zero_as_no_waitlist_and_refuses_a_full_waitlist(self, organizer, game):
+    def test_mobile_reads_zero_like_the_web_and_refuses_a_full_waitlist(self, organizer, game):
         t0, u0 = self._mobile_ready(organizer, game, 'wl-mobile-zero', cap=0)
-        r = self._api(u0).post(reverse('mobile_api_v1:tournaments:tournament_join', args=[t0.slug]), {'join_waitlist': True}, format='json')
-        assert r.status_code == 400 and r.json()['data']['eligibility']['status'] == 'full'
+        url = reverse('mobile_api_v1:tournaments:tournament_join', args=[t0.slug])
+        r = self._api(u0).post(url, {}, format='json')  # an older app that knows nothing about join_waitlist
+        assert r.status_code == 409 and r.json()['data']['eligibility']['status'] == 'waitlist_available'
+        assert not Registration.objects.filter(tournament=t0, user=u0).exists()
+        assert self._api(u0).post(url, {'join_waitlist': True}, format='json').status_code == 201
+        assert Registration.objects.get(tournament=t0, user=u0).status == Registration.WAITLISTED
         t1, u1 = self._mobile_ready(organizer, game, 'wl-mobile-capped', cap=1)
         _join(t1, 'queued', waitlist=True)
         r = self._api(u1).post(reverse('mobile_api_v1:tournaments:tournament_join', args=[t1.slug]), {'join_waitlist': True}, format='json')
         assert r.status_code == 400 and 'both full' in r.json()['data']['eligibility']['message']
+
+    @pytest.mark.parametrize('fee', [0, 200])
+    def test_mobile_never_asks_a_waitlisted_player_to_pay_until_promoted(self, organizer, game, fee):
+        from apps.tournaments.models import Payment
+        t, user = self._mobile_ready(organizer, game, f'wl-fee{fee}', cap=3)
+        Tournament.objects.filter(pk=t.pk).update(has_entry_fee=bool(fee), entry_fee_amount=fee)
+        url = reverse('mobile_api_v1:tournaments:tournament_join', args=[t.slug])
+        data = self._api(user).post(url, {'join_waitlist': True}, format='json').json()['data']
+        state = data['eligibility']
+        assert (state['status'], state['next_action']) == ('waitlisted', 'waitlist')
+        assert 'position 1' in state['message'] and data['registration']['waitlist_position'] == 1
+        assert 'Payment is required' not in state['message']
+        again = self._api(user).post(url, {}, format='json').json()['data']['eligibility']
+        assert again['status'] == 'waitlisted'
+        assert not Payment.objects.filter(registration__tournament=t).exists()
+
+        seat = Registration.objects.filter(tournament=t, status=Registration.CONFIRMED).first()
+        Registration.objects.filter(pk=seat.pk).update(status=Registration.CANCELLED)
+        RegistrationService.promote_from_waitlist(tournament_id=t.pk)
+        state = self._api(user).post(url, {}, format='json').json()['data']['eligibility']
+        expected = ('payment_required', 'web_payment_required') if fee else ('already_joined', 'view_registration')
+        assert (state['status'], state['next_action']) == expected
+        assert not Payment.objects.filter(registration__tournament=t).exists()  # promotion asks; it does not charge
 
     def test_quick_join_closes_when_the_event_and_its_waitlist_are_full(self, organizer, game):
         from apps.tournaments.services.quick_join_service import quick_mode

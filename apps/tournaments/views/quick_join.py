@@ -45,6 +45,10 @@ ERRORS = {
     'invite_used': 'Your partner is already entered with someone else.',
     'self_invite': "That's your own link. Send it to your partner.",
     'already_in': "You're already entered in this tournament.",
+    'waitlist_confirm': 'This event just filled up, so you have not been entered. Choose "Join the waitlist" if you want '
+                        'a waitlist place.',
+    'partner_waitlist': 'This event filled up after your partner made this link, so neither of you was entered. Ask your '
+                        'partner to send a new link if you both want the waitlist.',
 }
 # Icon + label per step; the icons carry the meaning for players who skim.
 STEPS = [('signin', 'key', 'Sign in'), ('join', 'gamepad', 'Game ID'), ('done', 'trophy', 'Joined')]
@@ -243,7 +247,8 @@ class QuickJoinView(View):
             values = {} if passport else qj.clean_identity(qj.identity_fields(tournament.game, None, tournament), request.POST)
             if duo.is_duo(tournament):
                 return self._post_duo(request, here, values, passport)
-            qj.join(self.link, request.user, values, request.POST.get('messenger', ''))
+            qj.join(self.link, request.user, values, request.POST.get('messenger', ''),
+                    waitlist=request.POST.get('waitlist_ack') == '1')
         except duo.DuoError as exc:
             if exc.code == 'already_in':
                 return redirect(here)
@@ -259,18 +264,19 @@ class QuickJoinView(View):
         """Duo entry: follow a partner link, ask the organizer for a partner, or make a link for one's own partner."""
         link, user = self.link, request.user
         messenger = request.POST.get('messenger', '')
+        waitlist = request.POST.get('waitlist_ack') == '1'
         token = request.session.get('qj_pair', '')
         if token and self._pair_captain(request):
-            duo.accept_invite(link, token, user, {}, values, messenger)
+            duo.accept_invite(link, token, user, {}, values, messenger, waitlist=waitlist)
             request.session.pop('qj_pair', None)
             return redirect(here)
         mode = request.POST.get('duo_mode', '')
         if mode == 'need':
-            qj.join(link, user, values, messenger, extra={'duo': duo.NEED_PARTNER})
+            qj.join(link, user, values, messenger, extra={'duo': duo.NEED_PARTNER}, waitlist=waitlist)
             return redirect(here)
         if mode != 'invite':
             raise duo.DuoError('mode', 'Choose: I have a partner, or I need a partner.')
         qj.ensure_passport(user, link.tournament.game, {**qj.fixed_values(link.tournament), **values})
-        url = request.build_absolute_uri(here) + '?pair=' + duo.invite_token(user)
+        url = request.build_absolute_uri(here) + '?pair=' + duo.invite_token(user, waitlist=waitlist)
         text = f'Join me as my duo partner in {link.tournament.name} on OwnLobby: {url}'
         return self._render(request, 'invite', invite_url=url, invite_text=text, invite_days=duo.INVITE_DAYS)

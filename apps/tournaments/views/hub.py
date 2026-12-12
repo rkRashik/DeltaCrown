@@ -1049,6 +1049,53 @@ def _build_hub_completed_command_center(
     }
 
 
+def _build_hub_operations_command_center(tournament, payload):
+    """Staff and organizers run the event: they get its open work, never a personal opponent, entry or progress."""
+    matches = Match.objects.filter(tournament=tournament, is_deleted=False)
+    states = list(matches.values_list('state', flat=True))
+    total = len(states)
+    finished = sum(1 for s in states if s in (Match.COMPLETED, Match.FORFEIT, Match.CANCELLED))
+    disputed = states.count(Match.DISPUTED)
+    waiting = states.count(Match.PENDING_RESULT)
+    unscheduled = matches.filter(
+        state=Match.SCHEDULED, scheduled_time__isnull=True,
+        participant1_id__isnull=False, participant2_id__isnull=False,
+    ).count()
+
+    def count(n, one, many):
+        return f'{n} {one if n == 1 else many}'
+
+    tone = 'info'
+    if disputed:
+        title, tone = count(disputed, 'disputed result to review', 'disputed results to review'), 'warning'
+    elif waiting:
+        title, tone = count(waiting, 'result waiting for confirmation', 'results waiting for confirmation'), 'warning'
+    elif unscheduled:
+        title = count(unscheduled, 'match needs a kick-off time', 'matches need a kick-off time')
+    elif total - finished:
+        title = count(total - finished, 'match still to play', 'matches still to play')
+    elif total:
+        title = 'Every match is finished'
+    else:
+        title = 'No matches drawn yet'
+    payload.update({
+        'show': True,
+        'state_key': 'operations',
+        'badge_label': 'Organizer view',
+        'badge_tone': tone,
+        'title': title,
+        'subtitle': f'{finished} of {total} matches finished.' if total else 'Matches appear once the draw is made.',
+        'countdown_label': 'Live now',
+        'countdown_mode': 'static',
+        'countdown_text': count(states.count(Match.LIVE), 'match', 'matches'),
+        'hint': 'Results, schedules and disputes are managed in the organizer tools.',
+        'cta_label': 'Open organizer tools',
+        'cta_action': 'open_organizer',
+        'cta_url': reverse('toc:hub', kwargs={'slug': tournament.slug}),
+    })
+    return payload
+
+
 def _resolve_hub_command_center_core(
     tournament,
     registration,
@@ -1105,7 +1152,9 @@ def _resolve_hub_command_center_core(
             is_staff_view=is_staff_view,
         )
 
-    if not participant_ids and not is_staff_view:
+    if is_staff_view:
+        return _build_hub_operations_command_center(tournament, payload)
+    if not participant_ids:
         return payload
 
     terminal_states = {
@@ -1421,9 +1470,7 @@ def _resolve_hub_command_center_core(
     lobby_can_reschedule = _lobby_cmd['can_reschedule']
     lobby_closes_at = _lobby_cmd['closes_at']
 
-    if is_staff_view or target.participant1_id not in participant_ids and target.participant2_id not in participant_ids:
-        other_id, other_name = target.participant2_id, target.participant2_name
-    elif target.participant1_id in participant_ids:
+    if target.participant1_id in participant_ids:
         other_id, other_name = target.participant2_id, target.participant2_name
     else:
         other_id, other_name = target.participant1_id, target.participant1_name
@@ -1461,6 +1508,12 @@ def _resolve_hub_command_center_core(
     countdown_target = scheduled_at.isoformat() if scheduled_at else ''
     countdown_mode = 'countdown' if countdown_target else 'static'
     countdown_text = '--:--' if countdown_target else 'Awaiting schedule'
+    if opponent_known and not scheduled_at:  # "scheduled" is only true once there is a kick-off time
+        state_key = 'awaiting_schedule'
+        subtitle = 'Your opponent is set. The organizer has not set a kick-off time yet.'
+        hint = 'The time appears here as soon as the organizer sets it.'
+        countdown_label = 'Kick-off'
+        countdown_text = 'Not set yet'
 
     if target_reschedule:
         # Dynamic Action Card for reschedule response
@@ -1613,8 +1666,8 @@ def _resolve_hub_command_center_core(
 def _resolve_hub_command_center(*args, **kwargs):
     """Persisted-state presentation of the participant's situation, with an explicit `state_key`.
 
-    state_key is one of: no_match, opponent_pending, scheduled, check_in, ready, live, result_pending,
-    disputed, lobby_expired, reschedule_response, advanced, eliminated, tournament_complete.
+    state_key is one of: no_match, operations (staff view), opponent_pending, awaiting_schedule, scheduled, check_in,
+    ready, live, result_pending, disputed, lobby_expired, reschedule_response, advanced, eliminated, tournament_complete.
     """
     payload = _resolve_hub_command_center_core(*args, **kwargs)
     if not payload.get('state_key'):
@@ -1691,6 +1744,10 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
     # A visible command only means "playing" once the event is live; a scheduled match is "scheduled".
     if command_center and command_center.get('show') and status == Tournament.LIVE and active_key in {'drawn', 'scheduled'}:
         active_key = 'live_ops'
+
+    # An unscheduled next match leaves "Scheduled" as the current step, not a finished one.
+    if command_center and command_center.get('state_key') == 'awaiting_schedule':
+        active_key = 'scheduled'
 
     # When the tournament is over, command center always shows the Champion
     # card — but mission progress must read 'rewards', not 'live_ops'.

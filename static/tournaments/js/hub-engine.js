@@ -3690,6 +3690,11 @@ const HubEngine = (() => {
       return;
     }
 
+    if (action === 'open_organizer' && command.cta_url) {
+      window.location.assign(command.cta_url);
+      return;
+    }
+
     if (action === 'enter_lobby') {
       const targetUrl = command.cta_url || command.match_room_url;
       if (targetUrl) {
@@ -4092,6 +4097,7 @@ const HubEngine = (() => {
       open_announcements: 'megaphone',
       respond_reschedule: 'clock-3',
       view_schedule: 'calendar',
+      open_organizer: 'settings-2',
       open_result_spotlight: 'sparkles',
       open_outcome_share: 'send',
     };
@@ -5119,7 +5125,7 @@ const HubEngine = (() => {
         else if (heroScenario === 'eliminated') heroOutcome.textContent = 'Run Ended';
         else if (heroScenario === 'season_complete') heroOutcome.textContent = 'Tournament complete';
         else if (heroScenario === 'live') heroOutcome.textContent = 'Match day';
-        else heroOutcome.textContent = ({scheduled:'Match scheduled',check_in:'Check-in',ready:'Ready',result_pending:'Result pending',disputed:'Under review',opponent_pending:'Opponent pending',reschedule_response:'Action needed'})[serverStateKey] || 'Waiting for your match';
+        else heroOutcome.textContent = ({operations:'Running',awaiting_schedule:'Time not set',scheduled:'Match scheduled',check_in:'Check-in',ready:'Ready',result_pending:'Result pending',disputed:'Under review',opponent_pending:'Opponent pending',reschedule_response:'Action needed'})[serverStateKey] || 'Waiting for your match';
       }
 
       if (timeLabel) {

@@ -121,6 +121,8 @@
               data-click-href="{{ hub_command_center.cta_url }}"
             {% elif hub_command_center.cta_action == 'respond_reschedule' and hub_command_center.match_id %}
               data-click="HubEngine.respondReschedule" data-click-args='["{{ hub_command_center.match_id }}"]'
+            {% elif hub_command_center.cta_action == 'open_organizer' %}
+              data-click-href="{{ hub_command_center.cta_url }}"
             {% elif hub_command_center.cta_action == 'open_matches' %}
               data-click="HubEngine.switchTab" data-click-args='["matches"]'
             {% elif hub_command_center.cta_action == 'open_bracket' %}
@@ -219,6 +221,7 @@
   </section>
 
   <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 md:gap-6 items-start">
+    {% if not is_staff_view %}{# personal progress and next match: players only #}
     <div class="lg:col-span-8 flex flex-col gap-5 md:gap-6 min-w-0">
     <div class="lg:col-span-8 hub-overview-mission-card hub-overview-system-card premium-glass-card">
       <div class="hub-overview-card-head">
@@ -405,7 +408,9 @@
     {% endif %}
 
     </div>
-    <div class="lg:col-span-4 flex flex-col gap-5 md:gap-6 min-w-0">
+    {% endif %}
+    <div class="{% if is_staff_view %}lg:col-span-12{% else %}lg:col-span-4{% endif %} flex flex-col gap-5 md:gap-6 min-w-0">
+    {% if not is_staff_view %}
     <aside class="lg:col-span-4 hub-overview-id-pass hub-overview-system-card premium-glass-card p-5 md:p-6 flex flex-col justify-between">
       <div class="flex justify-between items-start">
         <div class="pr-2 min-w-0">
@@ -444,6 +449,7 @@
         </button>
       </div>
     </aside>
+    {% endif %}
     <div class="lg:col-span-5 hub-overview-feed-card hub-overview-system-card premium-glass-card">
       <div class="hub-overview-card-head hub-overview-card-head--compact">
         <div class="hub-overview-section-title">
@@ -483,11 +489,12 @@
     </div>
   </section>
 
-  <section class="grid grid-cols-1 lg:grid-cols-2 gap-5 md:gap-6">
+  <section class="grid grid-cols-1 {% if not is_staff_view %}lg:grid-cols-2{% endif %} gap-5 md:gap-6">
+    {% if not is_staff_view %}
     <div class="hub-overview-lower-card hub-overview-system-card premium-glass-card">
       <div class="hub-overview-card-head hub-overview-card-head--compact">
         <div class="hub-overview-section-title">
-          <p class="hub-overview-title-eyebrow">Operator Onboarding</p>
+          <p class="hub-overview-title-eyebrow">Getting started</p>
           <h3 class="hub-overview-card-title">
             <span class="hub-overview-title-icon hub-overview-title-icon--ghost is-emerald" aria-hidden="true">
               <i data-lucide="help-circle" class="w-4 h-4"></i>
@@ -530,6 +537,7 @@
         </div>
       </div>
     </div>
+    {% endif %}
 
     <div class="hub-overview-lower-card hub-overview-system-card premium-glass-card">
       <div class="hub-overview-card-head hub-overview-card-head--compact">
