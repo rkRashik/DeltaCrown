@@ -243,12 +243,12 @@ class TestDoubleElimination:
         DoubleEliminationStrategy().generate_fixtures(t, {})
 
         bracket = Bracket.objects.get(tournament=t)
-        gf_with_match = BracketNode.objects.filter(
-            bracket=bracket,
-            bracket_type__in=[BracketNode.GRAND_FINAL, BracketNode.GRAND_FINAL_RESET],
-            match__isnull=False,
-        )
-        assert gf_with_match.count() == 0
+        # The grand final and the reset are the two highest-round main-bracket nodes (there is no separate node type).
+        main = BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.MAIN)
+        top_round = main.order_by('-round_number').first().round_number
+        final_rounds = [top_round - 1, top_round]
+        assert main.filter(round_number__in=final_rounds).count() == 2
+        assert main.filter(round_number__in=final_rounds, match__isnull=False).count() == 0
 
     @pytest.mark.django_db
     def test_8_players_creates_4_wb_r1_matches(self, game, organizer):
