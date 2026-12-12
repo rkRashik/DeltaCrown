@@ -1195,7 +1195,10 @@ def create_team(request: Request) -> Response:
                 try:
                     invited_user = User.objects.get(email=manager_email)
                     
-                    # Create invited membership
+                    # Create invited membership and its expiring invite
+                    TeamInvite.objects.create(
+                        team=team, invited_user=invited_user, inviter=request.user, role=MembershipRole.MANAGER,
+                    )
                     TeamMembership.objects.create(
                         team=team,
                         user=invited_user,
@@ -1300,6 +1303,9 @@ def create_team(request: Request) -> Response:
                                 member_invite_summary['skipped'] += 1
                                 continue
 
+                            TeamInvite.objects.create(
+                                team=team, invited_user=invited_user, inviter=request.user, role=MembershipRole.PLAYER,
+                            )
                             TeamMembership.objects.create(
                                 team=team,
                                 user=invited_user,
@@ -2728,6 +2734,7 @@ def accept_membership_invite(request: Request, membership_id: int) -> Response:
     from apps.organizations.services.team_invite_service import (
         TeamInviteService,
         InviteConflictError,
+        InviteExpiredError,
         InviteNotFoundError,
         InviteForbiddenError,
         InviteAlreadyAcceptedError,
@@ -2802,7 +2809,7 @@ def accept_membership_invite(request: Request, membership_id: int) -> Response:
             status=status.HTTP_403_FORBIDDEN
         )
     
-    except InviteAlreadyAcceptedError as e:
+    except (InviteExpiredError, InviteAlreadyAcceptedError) as e:
         return Response(
             {
                 'ok': False,

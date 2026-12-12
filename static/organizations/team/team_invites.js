@@ -242,13 +242,15 @@ function createMembershipCard(invite) {
                         <span>${formatTimeAgo(invite.created_at)} · ${createdDate}</span>
                     </div>
                 </div>
-                <div class="flex items-center gap-2 md:pt-1">
-                    <button 
+                <div class="flex flex-wrap items-center gap-2 md:pt-1">
+                    ${invite.status === 'EXPIRED'
+                        ? `<p class="text-sm text-gray-300 max-w-xs">This invitation expired. Ask the team to send you a new one.</p>`
+                        : `<button
                         data-click="acceptMembershipInvite" data-click-args='[${invite.id}]'
                         class="action-btn action-btn-primary px-4 py-2 rounded-lg"
                     >
                         <i class="fas fa-check mr-2"></i>Accept Invite
-                    </button>
+                    </button>`}
                     <button 
                         data-click="declineMembershipInvite" data-click-args='[${invite.id}]'
                         class="action-btn action-btn-ghost px-4 py-2 rounded-lg"
