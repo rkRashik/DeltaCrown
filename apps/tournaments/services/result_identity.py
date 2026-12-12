@@ -99,5 +99,7 @@ def viewer_participant_ids(tournament: Tournament, registration: Optional[Regist
         resolved = resolve_registration(tournament, pid, name)
         if resolved is not None and resolved.pk == registration.pk:
             mine.add(pid)
+        elif resolved is not None and name and _norm(name) not in _names_of(resolved) | _names_of(registration):
+            mine.add(pid)  # the stored label names neither claimant (a custom display name): nothing speaks against the viewer
     # A candidate no match carries cannot claim anyone's match; keep it so announcements and results still resolve.
     return mine | (candidates - set(slots))

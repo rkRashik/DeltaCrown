@@ -5141,10 +5141,10 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
         for m in user_matches:
             is_my_match = bool(my_ids and (m.participant1_id in my_ids or m.participant2_id in my_ids))
             my_side = None
-            if participant_id:
-                if m.participant1_id == participant_id:
+            if my_ids:
+                if m.participant1_id in my_ids:
                     my_side = 1
-                elif m.participant2_id == participant_id:
+                elif m.participant2_id in my_ids:
                     my_side = 2
 
             inferred_winner_id = m.winner_id
