@@ -516,7 +516,7 @@ class WinnerDeterminationService:
 
         def _reg_for_participant_id(pid: Optional[int]):
             """Resolve a match participant id to a Registration, using the stored name when ids collide."""
-            return resolve_registration(self.tournament, pid, participant_name(finals_match, pid))
+            return resolve_registration(self.tournament, pid, participant_name(finals_match, pid), strict=True)
 
         winner_reg = _reg_for_participant_id(finals_match.winner_id)
 

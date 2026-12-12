@@ -144,6 +144,28 @@ def _unfinished_structure(t: Tournament) -> Optional[str]:
         total = int(bracket.total_rounds or 0)
         if total and played < total:
             return f"Round {played + 1} of {total} has not been played yet"
+    if fmt == Tournament.DOUBLE_ELIM and bracket is not None:
+        return _unfinished_double_elimination(bracket)
+    return None
+
+
+def _unfinished_double_elimination(bracket) -> Optional[str]:
+    """Lower-bracket and grand-final matches only exist once earlier results feed them, so "no pending match" is not "finished".
+
+    The grand final must have a winner. The reset (flagged ``is_bye`` until the lower-bracket finalist wins the grand final) is
+    required only once it has been activated.
+    """
+    from apps.brackets.models import BracketNode
+
+    # Generation links WB final → grand final → reset, and the reset is the highest-numbered main-bracket node.
+    reset = BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.MAIN).order_by('-round_number').first()
+    grand_final = reset.child1_node if reset is not None else None
+    if grand_final is None or grand_final.parent_node_id != reset.id:
+        return "The grand final has not been generated yet"
+    if not grand_final.winner_id:
+        return "The grand final has not been played yet"
+    if not reset.is_bye and not reset.winner_id:
+        return "The grand final reset has not been played yet"
     return None
 
 
