@@ -1499,67 +1499,63 @@
 
                 {% if show_participants %}
                 <div x-show="activeTab === 'participants'" x-transition.opacity class="space-y-6" x-cloak>
-                    <div class="flex flex-col md:flex-row justify-between items-center gap-4 bg-black/40 p-4 rounded-2xl border border-white/5 backdrop-blur-md">
-                        <div class="relative w-full md:w-96">
-                            <input type="text" placeholder="Search teams or players..." class="w-full bg-[#0A0A0E] border border-white/10 rounded-xl pl-12 pr-4 py-2.5 text-sm leading-5 text-white focus:theme-border focus:outline-none transition-colors" disabled>
-                            <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none"></i>
+                    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                            <h2 class="font-display text-3xl font-semibold text-white">Participants</h2>
+                            <p class="mt-1 text-sm text-gray-400">
+                                {% if participants_total %}{{ participants_confirmed|default:0 }} confirmed of {{ participants_total }} {% if participants_total == 1 %}entry{% else %}entries{% endif %}{% if slots_total %} &middot; {{ slots_total }} slots{% endif %}
+                                {% else %}Nobody has registered yet.{% endif %}
+                            </p>
                         </div>
-                        <div class="flex items-center gap-3">
-                            <span class="text-xs font-mono text-gray-500 px-2">Showing <span class="text-white font-bold" data-slots-filled>{{ participants_total|default:slots_filled }}</span> Entries</span>
-                            <span class="text-xs font-mono text-gray-500 px-2">Confirmed <span class="text-white font-bold">{{ participants_confirmed|default:0 }}</span></span>
+                        {% if participants_total > 5 %}
+                        <div class="w-full sm:w-80">
+                            <label for="participant-search" class="sr-only">Search participants</label>
+                            <div class="relative">
+                                <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true"></i>
+                                <input id="participant-search" type="search" autocomplete="off" placeholder="Search by name" style="padding-left:2.5rem"
+                                       class="h-11 w-full rounded-xl border border-white/15 bg-white/[0.04] pr-3 text-sm text-white placeholder:text-gray-500 focus:border-[color:var(--ol-saffron)] focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ol-saffron)]">
+                            </div>
                         </div>
-                    </div>
+                        {% endif %}
+                    </header>
 
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {% if participants %}
+                    <ul id="participant-list" class="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
                         {% for p in participants %}
-                        <div class="glass-panel p-4 rounded-2xl border-l-4 transition-all duration-300 group {% if p.rank and p.rank <= 2 %}border-l-dc-gold hover:theme-border hover:shadow-[0_10px_30px_rgba(255,215,0,0.1)]{% else %}border-l-transparent hover:theme-border hover:-translate-y-1{% endif %}">
-                            <div class="flex justify-between items-start mb-4">
-                                <div class="flex items-center gap-4 min-w-0">
-                                    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-gray-800 to-black border border-white/10 overflow-hidden flex items-center justify-center text-white font-black text-lg shadow-xl group-hover:scale-105 transition-transform">
-                                        {% if p.type == 'team' and p.logo %}
-                                        <img src="{{ p.logo }}" alt="{{ p.name|default:p.display_name }}" class="w-full h-full object-cover">
-                                        {% elif p.type == 'solo' and p.avatar %}
-                                        <img src="{{ p.avatar }}" alt="{{ p.name|default:p.display_name }}" class="w-full h-full object-cover">
-                                        {% else %}
-                                        {{ p.name|default:p.display_name|slice:":2"|upper }}
-                                        {% endif %}
-                                    </div>
-                                    <div class="min-w-0">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <h4 class="font-display font-bold text-xl text-white group-hover:theme-text transition-colors truncate">{{ p.name|default:p.display_name }}</h4>
-                                            <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-widest bg-white/5 text-gray-300 border border-white/10">{{ p.badge_label|default:'Entry' }}</span>
-                                        </div>
-                                        <p class="text-xs text-gray-400 mt-1 truncate">{{ p.sub_label|default:tournament_participation_label }}</p>
-                                        <div class="flex items-center gap-2 mt-1.5">
-                                            {% if p.rank %}<span class="px-2 py-0.5 bg-white/5 rounded text-[9px] font-bold text-gray-400 uppercase tracking-widest">Rank #{{ p.rank }}</span>{% endif %}
-                                            {% if p.type == 'team' and p.roster_count %}<span class="px-2 py-0.5 bg-white/5 rounded text-[9px] font-bold text-gray-400 uppercase tracking-widest">{{ p.roster_count }} Players</span>{% endif %}
-                                        </div>
-                                    </div>
+                        <li data-pname="{{ p.name|default:p.display_name|lower }}" class="rounded-2xl bg-white/[0.03] p-4">
+                            <div class="flex items-center gap-4">
+                                <div class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/[0.06] text-base font-semibold text-white">
+                                    {% if p.type == 'team' and p.logo %}<img src="{{ p.logo }}" alt="" class="h-full w-full object-cover">
+                                    {% elif p.type == 'solo' and p.avatar %}<img src="{{ p.avatar }}" alt="" class="h-full w-full object-cover">
+                                    {% else %}{{ p.name|default:p.display_name|slice:":2"|upper }}{% endif %}
                                 </div>
-                                <div class="w-7 h-7 rounded-full {% if p.checked_in %}bg-green-500/10 border border-green-500/20{% else %}bg-white/5 border border-white/10{% endif %} flex items-center justify-center" title="Entry Status">
-                                    <i data-lucide="{% if p.checked_in %}check{% else %}clock-3{% endif %}" class="w-4 h-4 {% if p.checked_in %}text-green-500{% else %}text-gray-400{% endif %}"></i>
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate text-base font-semibold text-white">{{ p.name|default:p.display_name }}{% if p.is_current_user %} <span class="ml-1 text-xs font-normal text-[color:var(--ol-saffron)]">You</span>{% endif %}</p>
+                                    <p class="mt-0.5 truncate text-sm text-gray-400">{% if p.type == 'team' %}{{ p.roster_count|default:0 }} player{{ p.roster_count|default:0|pluralize }}{% if p.region %} &middot; {{ p.region }}{% endif %}{% elif p.region %}{{ p.region }}{% else %}{{ tournament_participation_label|default:'Player' }}{% endif %}</p>
                                 </div>
+                                <span class="inline-flex shrink-0 items-center gap-1.5 text-sm {% if p.status == 'confirmed' %}text-emerald-300{% else %}text-gray-400{% endif %}">
+                                    <i data-lucide="{% if p.checked_in %}circle-check{% elif p.status == 'confirmed' %}check{% else %}clock-3{% endif %}" class="h-4 w-4" aria-hidden="true"></i>
+                                    {% if p.checked_in %}Checked in{% elif p.status == 'confirmed' %}Confirmed{% else %}Pending{% endif %}
+                                </span>
                             </div>
-
                             {% if p.type == 'team' and p.roster_summary %}
-                            <div class="space-y-2 bg-black/40 p-3 rounded-xl border border-white/5">
-                                <p class="text-[9px] font-bold text-gray-500 uppercase tracking-widest mb-2 pl-1">Active Roster</p>
+                            <ul class="mt-3 divide-y divide-white/5 rounded-xl bg-white/[0.03] px-3">
                                 {% for member in p.roster_summary|slice:":5" %}
-                                <div class="flex items-center justify-between p-2 rounded-lg hover:bg-white/5 transition-colors">
-                                    <div class="flex items-center gap-3 min-w-0">
-                                        <div class="w-7 h-7 rounded-full border border-white/10 bg-black/40 flex items-center justify-center text-[10px] font-bold text-white">{{ member.name|slice:":1"|upper }}</div>
-                                        <span class="text-sm font-bold text-gray-300 truncate">{{ member.name }}</span>
-                                    </div>
-                                    <span class="text-[9px] font-bold uppercase tracking-widest px-2 py-1 rounded border {% if member.role == 'Captain' %}bg-dc-gold/10 text-dc-gold border-dc-gold/20{% else %}bg-white/5 text-gray-500 border-white/10{% endif %}">{{ member.role }}</span>
-                                </div>
+                                <li class="flex items-center justify-between gap-3 py-2 text-sm"><span class="truncate text-gray-200">{{ member.name }}</span><span class="shrink-0 text-xs {% if member.role == 'Captain' %}text-[color:var(--ol-saffron)]{% else %}text-gray-400{% endif %}">{{ member.role }}</span></li>
                                 {% endfor %}
-                            </div>
+                            </ul>
                             {% endif %}
-                        </div>
-                        {% empty %}
-                        <div class="glass-panel p-6 rounded-[2rem] text-gray-400 text-sm">No participants are registered yet.</div>
+                        </li>
                         {% endfor %}
+                    </ul>
+                    <p id="participant-empty" hidden class="rounded-2xl bg-white/[0.03] p-6 text-sm text-gray-400" role="status">No participant matches &ldquo;<span id="participant-empty-q"></span>&rdquo;.</p>
+                    {% else %}
+                    <div class="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.03] px-6 py-12 text-center">
+                        <i data-lucide="users" class="h-6 w-6 text-gray-500" aria-hidden="true"></i>
+                        <p class="text-base font-semibold text-white">No participants yet</p>
+                        <p class="max-w-md text-sm text-gray-400">{% if tournament_phase == 'registration_open' %}Registration is open. Entrants appear here as they confirm.{% else %}Entrants appear here once they register and are confirmed.{% endif %}</p>
                     </div>
+                    {% endif %}
                 </div>
                 {% endif %}
 
@@ -2245,7 +2241,7 @@
                                         {% else %}
                                         <i data-lucide="lock" class="w-6 h-6 text-gray-500"></i>
                                         {% endif %}
-                                        <span id="nd-action-heading" class="font-display font-bold text-2xl text-white tracking-tight">{% if is_cancelled %}Tournament cancelled{% elif is_completed_phase %}Tournament completed{% elif is_live_phase and detail_cta_primary.disabled %}Tournament is live{% elif tournament_phase == 'registration_open' and detail_cta_primary.disabled %}Registration is open{% elif tournament_phase == 'published' %}Registration opens soon{% else %}{{ detail_cta_heading }}{% endif %}</span>
+                                        <span id="nd-action-heading" class="font-display font-bold text-2xl text-white tracking-tight">{% if is_cancelled %}Tournament cancelled{% elif is_completed_phase %}Tournament completed{% elif is_live_phase and detail_cta_primary.disabled %}Tournament is live{% elif tournament_phase == 'registration_open' and detail_cta_primary.disabled %}Registration is open{% else %}{{ detail_cta_heading }}{% endif %}</span>
                                     </div>
                                 </div>
                             </div>
@@ -2317,7 +2313,7 @@
                             >
                                 <span class="relative z-10 flex items-center gap-2">
                                     <i data-lucide="{{ detail_cta_primary.icon|default:'arrow-right' }}" class="w-5 h-5"></i>
-                                    <span id="nd-primary-cta-label">{% if tournament_phase == 'published' and detail_cta_primary.disabled %}Registration opens soon{% else %}{{ detail_cta_primary.label }}{% endif %}</span>
+                                    <span id="nd-primary-cta-label">{{ detail_cta_primary.label }}</span>
                                 </span>
                             </a>
                             {% endif %}
@@ -2360,18 +2356,18 @@
                         </div>
                     </div>
 
-                    <div class="glass-panel p-6 rounded-[2rem] flex items-center justify-between cursor-pointer hover:bg-white/[0.03] transition-colors" role="button" tabindex="0" @click="setTab('prizes')" @keydown.enter="setTab('prizes')" @keydown.space.prevent="setTab('prizes')">
-                        <div class="flex items-center gap-5">
-                            <div class="w-12 h-12 rounded-full bg-dc-gold/10 flex items-center justify-center border border-dc-gold/20">
-                                <i data-lucide="coins" class="w-6 h-6 text-dc-gold"></i>
-                            </div>
-                            <div>
-                                <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-0.5">Prizes</p>
-                                <p class="font-bold text-white text-base">View Prize Distribution</p>
-                            </div>
-                        </div>
-                        <i data-lucide="chevron-right" class="w-5 h-5 text-gray-600"></i>
-                    </div>
+                    {% if show_prizes %}
+                    <button type="button" x-show="activeTab !== 'prizes'" @click="setTab('prizes')" class="flex w-full items-center justify-between rounded-2xl bg-white/[0.03] p-5 text-left transition-colors hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ol-saffron)]">
+                        <span class="flex items-center gap-4">
+                            <i data-lucide="trophy" class="h-5 w-5 text-[color:var(--ol-saffron)]" aria-hidden="true"></i>
+                            <span>
+                                <span class="block text-xs text-gray-400">Prizes</span>
+                                <span class="block text-base font-semibold text-white">See how prizes are shared</span>
+                            </span>
+                        </span>
+                        <i data-lucide="chevron-right" class="h-5 w-5 text-gray-500" aria-hidden="true"></i>
+                    </button>
+                    {% endif %}
 
                     <div x-show="activeTab === 'overview'" x-transition.opacity class="space-y-4" x-cloak>
                         {% include "tournaments/detailPages/widgets/_overview_widget_stack.html" %}
@@ -3326,6 +3322,21 @@ document.addEventListener('DOMContentLoaded', function () {
   setTimeout(function(){
     if(root.children.length>0&&!root.querySelector('.text-rose-300')){fallback.style.display='none';}
   },3000);
+})();
+</script>
+<script nonce="{{ request.csp_nonce }}">
+(function(){
+  var input=document.getElementById('participant-search'),list=document.getElementById('participant-list');
+  if(!input||!list)return;
+  var empty=document.getElementById('participant-empty'),echo=document.getElementById('participant-empty-q');
+  input.addEventListener('input',function(){
+    var q=input.value.trim().toLowerCase(),shown=0;
+    list.querySelectorAll('[data-pname]').forEach(function(li){
+      var hit=!q||li.dataset.pname.indexOf(q)!==-1;
+      li.hidden=!hit; if(hit)shown++;
+    });
+    if(empty){empty.hidden=!(q&&!shown); if(echo)echo.textContent=input.value.trim();}
+  });
 })();
 </script>
 <script nonce="{{ request.csp_nonce }}">

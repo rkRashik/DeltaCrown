@@ -2894,7 +2894,17 @@ def _build_detail_action_context(tournament, user, *, context):
             closed_label = 'Tournament Completed'
         elif status == 'cancelled':
             closed_label = 'Tournament Cancelled'
-        if not (user and user.is_authenticated):
+        elif status == Tournament.PUBLISHED:
+            # Not open yet is a different message from closed; say which, and when if the organizer set a date.
+            from django.utils import timezone as _tz
+            opens = getattr(tournament, 'registration_start', None)
+            if opens and opens > _tz.now():
+                closed_label = heading = 'Registration opens soon'
+                note = f'Registration opens {_tz.localtime(opens):%d %b, %H:%M %z}.'
+            else:
+                closed_label = heading = 'Registration not open yet'
+                note = 'The organizer has not opened registration yet.'
+        if status != Tournament.PUBLISHED and not (user and user.is_authenticated):
             # The eligibility reason for anonymous viewers is "log in", which contradicts a closed CTA.
             note = {
                 'Tournament Completed': 'This tournament has ended.',

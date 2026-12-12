@@ -91,3 +91,7 @@
 .ol-detail-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 16px 0; border-top: 1px solid rgb(246 241 231 / .07); }
 .ol-detail-facts dt { color: var(--ol-text-muted, #a7a198); font-size: .875rem; }
 .ol-detail-facts dd { margin: 0; color: var(--ol-text, #f6f1e7); font-size: .875rem; font-weight: 600; text-align: right; }
+
+/* Detail tabs: keyboard focus is a tight inset ring on the tab itself, never a full-width box. */
+[data-detail-tab]:focus { outline: none; }
+[data-detail-tab]:focus-visible { outline: 2px solid var(--ol-saffron); outline-offset: -4px; border-radius: 8px; }
