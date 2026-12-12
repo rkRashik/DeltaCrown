@@ -119,6 +119,10 @@ svg.bracket-connectors {
 .dc-state-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--ol-text-muted, #9aa0aa); }
 .dc-state-badge.live { color: var(--ol-danger, #f08a7c); font-weight: 600; }
 .dc-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.dc-bracket-roundnav{display:flex;gap:8px;overflow-x:auto;padding:0 0 12px;margin:0 0 8px;scrollbar-width:thin}
+.dc-bracket-roundnav button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:rgba(255,255,255,.06);color:#f6f1e7;font:500 14px/1 inherit;cursor:pointer}
+.dc-bracket-roundnav button:hover{background:rgba(255,255,255,.1)}
+.dc-bracket-roundnav button:focus-visible{outline:2px solid #E2B761;outline-offset:2px}
 .dc-bracket-lane{padding:16px 0 24px}
 .dc-bracket-lane + .dc-bracket-lane{border-top:1px solid rgba(255,255,255,.08);margin-top:8px}
 .dc-bracket-lane-title{margin:0 0 56px;font-size:13px;font-weight:600;color:rgba(246,241,231,.7)}

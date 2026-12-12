@@ -382,6 +382,7 @@
     root.style.transform = 'none';
     root.style.transformOrigin = 'top left';
     root.innerHTML = [
+      roundNavHtml(rounds),
       '<div class="dc-bracket-shell overflow-auto custom-scrollbar">',
       '<div class="dc-bracket-scale">',
       '<div class="dc-bracket-stage">',
@@ -394,7 +395,32 @@
     prepareZoom(root, 1);
     window.requestAnimationFrame(function () { drawConnectors(root); });
     enablePan(root);
+    bindRoundNav(root);
     if (window.lucide && typeof window.lucide.createIcons === 'function') window.lucide.createIcons();
+  }
+
+  // Round chips: a small-screen way to jump the canvas to a round without dragging.
+  function roundNavHtml(rounds) {
+    var names = [];
+    rounds.forEach(function (r) { if (r.round_name && names.indexOf(r.round_name) < 0) names.push(r.round_name); });
+    if (names.length < 3) return '';
+    return '<nav class="dc-bracket-roundnav" aria-label="Jump to round">' + names.map(function (n) {
+      return '<button type="button" data-round-jump="' + esc(n) + '">' + esc(n) + '</button>';
+    }).join('') + '</nav>';
+  }
+
+  function bindRoundNav(root) {
+    var nav = root.querySelector('.dc-bracket-roundnav');
+    if (!nav) return;
+    var calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    nav.addEventListener('click', function (event) {
+      var btn = event.target.closest('[data-round-jump]');
+      if (!btn) return;
+      var target = Array.prototype.find.call(root.querySelectorAll('.dc-bracket-round'), function (el) {
+        return el.textContent.trim() === btn.getAttribute('data-round-jump');
+      });
+      if (target) target.scrollIntoView({ behavior: calm ? 'auto' : 'smooth', inline: 'start', block: 'nearest' });
+    });
   }
 
   function prepareZoom(root, initialScale) {
