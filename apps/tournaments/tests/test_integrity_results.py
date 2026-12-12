@@ -315,3 +315,19 @@ class TestOL005NoEarlyFinalization:
                              participant1_score=2, participant2_score=0, winner_id=1, loser_id=2, lobby_info={'group_id': 1})
         ok, reason = TournamentLifecycleService.can_transition(t, Tournament.COMPLETED)
         assert not ok and 'playoff' in reason.lower()
+
+
+@pytest.mark.django_db
+def test_listing_renders_recent_winner_with_a_prize_pool(client, organizer, game):
+    """OL-006: the recent-winners rail passed a dict to a model-only filter, so the public listing returned HTTP 500."""
+    from django.core.cache import cache
+    cache.clear()
+    t = _tournament(organizer, game, 'it-paid-done', status=Tournament.COMPLETED)
+    Tournament.objects.filter(pk=t.pk).update(prize_pool=Decimal('500'))
+    winner = User.objects.create_user(username='paid-winner', email='paid-winner@t.test', password='x')
+    reg = Registration.objects.create(tournament=t, user=winner, status=Registration.CONFIRMED, registration_data={})
+    TournamentResult.objects.create(tournament=t, winner=reg, determination_method='normal', rules_applied={'rule': 'test'})
+    response = client.get(reverse('tournaments:list'))
+    assert response.status_code == 200
+    assert 'paid-winner' in response.content.decode()
+    cache.clear()

@@ -39,11 +39,13 @@ def reward_amount(amount, currency):
 
 @register.filter
 def tournament_rewards(tournament):
+    # Accepts a Tournament or the plain dict the "recent winners" rail passes.
+    get = tournament.get if isinstance(tournament, dict) else lambda key, default=None: getattr(tournament, key, default)
     rewards = []
-    if tournament.prize_pool:
-        rewards.append(reward_amount(tournament.prize_pool, tournament.prize_currency))
-    if tournament.prize_deltacoin:
-        rewards.append(reward_amount(tournament.prize_deltacoin, 'DC'))
+    if get('prize_pool'):
+        rewards.append(reward_amount(get('prize_pool'), get('prize_currency')))
+    if get('prize_deltacoin'):
+        rewards.append(reward_amount(get('prize_deltacoin'), 'DC'))
     return ' + '.join(rewards)
 
 
