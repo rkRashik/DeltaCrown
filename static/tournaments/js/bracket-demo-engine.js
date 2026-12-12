@@ -49,7 +49,8 @@
 
   function participantLogo(name, logo) {
     if (logo) return '<img src="' + esc(logo) + '" alt="" class="dc-av dc-av-img">';
-    var initial = String(name || '?').trim().slice(0, 1).toUpperCase() || '?';
+    var words = String(name || '?').trim().split(/[\s_.\-]+/).filter(Boolean);
+    var initial = (words.length > 1 ? words[0].charAt(0) + words[1].charAt(0) : (words[0] || '?').slice(0, 1)).toUpperCase();
     return '<span class="dc-av" aria-hidden="true">' + esc(initial) + '</span>';
   }
 

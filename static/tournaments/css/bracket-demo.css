@@ -105,7 +105,7 @@ svg.bracket-connectors {
 
 .dc-team-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
 .dc-team-row + .dc-team-row { border-top: 1px solid rgba(255, 255, 255, 0.05); }
-.dc-av { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; border-radius: 8px; background: rgba(255, 255, 255, 0.07); color: #d4d4d8; font-size: 0.75rem; font-weight: 600; }
+.dc-av { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; border-radius: 8px; background: rgba(255, 255, 255, 0.07); color: #d4d4d8; font-size: 0.6875rem; font-weight: 600; letter-spacing: -0.01em; }
 .dc-av-img { object-fit: cover; }
 .dc-av-empty { background: rgba(255, 255, 255, 0.03); }
 .dc-bracket-participant { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; color: var(--ol-text, #f2efe6); }
