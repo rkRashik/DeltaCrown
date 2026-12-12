@@ -247,6 +247,20 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 
 Add `waitlist_enabled` (boolean) beside `max_waitlist_size`, where 0 keeps meaning unlimited. Migration: add the column with default `True`, so every existing event behaves as today; organizers then turn it off per event. A later change may set the default for new events. Entry points to update together: `register_participant`, wizard, Quick Join, Duo invite, mobile eligibility, organizer settings. Mobile contract stays additive: a disabled waitlist reads as `full`. Rollback: drop the check, keep the column.
 
+### Deferred until after the eFootball pilot (owner decision, 2026-12-12)
+
+Feature scope is frozen. Pick these up only after the pilot, unless one blocks it. The pilot is free entry: no wallet charges, cash payouts, withdrawals or KYC-dependent prizes.
+
+- KYC prize requirement (`require_kyc_for_prizes`): not enforced yet; do not rely on it.
+- Profile match statistics for solo matches that store registration IDs: fix prepared, not merged.
+- Historical statistics reconciliation (draft PR #100).
+- One-off transition for invitations that predate expiry: prepared, not merged or run.
+- Waitlist enable field (proposal above).
+- Baseline test-suite stabilization.
+- Non-tournament modernization and advanced visual refinements.
+- Other unsupported or incomplete features.
+- Operations: provider database backups and branch protection on `master`.
+
 ## OL-DOC-01
 
 **Development management workspace — documentation / DONE (PR #38 merged)**
