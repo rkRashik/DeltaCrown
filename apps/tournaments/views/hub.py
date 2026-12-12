@@ -80,6 +80,49 @@ def _get_sync_redis_presence():
         return None
 
 
+def match_next_step(state, *, opponent_known, has_time, lobby_open, submission_status='', i_submitted=False, opponent_submitted=False):
+    """What the viewer has to do (or wait for) in one of their matches. One decision for every hub surface.
+
+    Returns ``(code, tone)``; the client turns the code into words with the local kick-off time. Tones: ``wait`` (nothing to
+    do yet), ``action`` (the viewer must act), ``live``, ``alert`` (needs staff or attention) and ``done``. Both sides report
+    their own score in the match room (blind until both are in), so the viewer either still has to report or waits for the other side.
+    """
+    state = str(state or '')
+    if state == 'completed':
+        return 'completed', 'done'
+    if state in ('forfeit', 'cancelled'):
+        return state, 'done'
+    if state == 'disputed' or submission_status in ('disputed', 'under_review'):
+        return 'disputed', 'alert'
+    if not opponent_known:
+        return 'opponent_pending', 'wait'
+    if i_submitted:
+        return 'awaiting_opponent_report', 'wait'
+    if state == 'pending_result' or opponent_submitted:
+        return 'report_result', 'action'
+    if state == 'live':
+        return 'in_progress', 'live'
+    if state == 'ready' or lobby_open:
+        return 'enter_room', 'action'
+    if state == 'check_in':
+        return 'check_in', 'action'
+    return ('scheduled', 'wait') if has_time else ('awaiting_schedule', 'wait')
+
+
+def _next_step_payload(match, viewer_is_player, lobby_open, submission, user, my_ids):
+    submissions = submission or []
+    mine = [x for x in submissions if x.submitted_by_user_id == getattr(user, 'id', None)
+            or (x.submitted_by_team_id and x.submitted_by_team_id in (my_ids or ()))]
+    theirs = [x for x in submissions if x not in mine]
+    flagged = next((x.status for x in submissions if x.status in ('disputed', 'under_review')), '')
+    code, tone = match_next_step(
+        match.state, opponent_known=bool(match.participant1_id and match.participant2_id), has_time=bool(match.scheduled_time),
+        lobby_open=bool(lobby_open), submission_status=flagged, i_submitted=bool(mine), opponent_submitted=bool(theirs))
+    # Only the players act; staff and spectators just read the state.
+    return {'code': code, 'tone': tone if viewer_is_player else ('done' if tone == 'done' else 'wait'),
+            'viewer_is_player': bool(viewer_is_player), 'opponent_submitted': bool(theirs)}
+
+
 def _bulk_match_presence(match_ids):
     """
     For a list of match IDs, return {match_id: set_of_user_ids_online}.
@@ -5071,6 +5114,21 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
         my_ids = _resolve_hub_participant_ids(tournament, registration, request.user)
         participant_id = _resolve_hub_participant_id(tournament, registration, request.user)
 
+        if tournament.format == Tournament.BATTLE_ROYALE:
+            # Every squad plays every lobby session: these are placement lobbies, not two-sided matches.
+            lobbies = _battle_royale_lobbies_payload(tournament, registration)['lobbies']
+            codes = {m.id: ((m.lobby_info or {}).get('lobby_code') or '') for m in Match.objects.filter(
+                id__in=[l['id'] for l in lobbies])} if registration else {}
+            for lobby in lobbies:
+                lobby['room_code'] = codes.get(lobby['id'], '')
+                lobby['my_result'] = next((r for r in lobby['results'] if r['is_mine']), None)
+                lobby['room_url'] = reverse('tournaments:match_room', kwargs={'slug': tournament.slug, 'match_id': lobby['id']}) if registration or is_staff_view else ''
+            return _json_response({
+                'active_matches': [], 'match_history': [], 'br_lobbies': lobbies, 'total': len(lobbies),
+                'tournament_format': tournament.format,
+                'effective_status': tournament.get_effective_status() if hasattr(tournament, 'get_effective_status') else tournament.status,
+            }, cache_control='private, max-age=10')
+
         # Canonical read model — one source of truth for stage/round_label.
         from apps.tournaments.services.match_read_model import MatchReadModel
         _hub_matches_read_model = MatchReadModel.for_tournament(tournament)
@@ -5128,6 +5186,12 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
             if m.state not in (Match.COMPLETED, Match.FORFEIT, Match.CANCELLED, Match.DISPUTED)
         ]
         presence_map = _bulk_match_presence(active_match_ids)
+
+        # Each side's result report per match decides "report", "wait for the opponent" and "confirm" for the viewer.
+        from apps.tournaments.models.result_submission import MatchResultSubmission
+        submissions_by_match = {}
+        for sub in MatchResultSubmission.objects.filter(match_id__in=[m.id for m in user_matches]).order_by('submitted_at'):
+            submissions_by_match.setdefault(sub.match_id, []).append(sub)
 
         # Pre-hydrate lobby_info for all matches to avoid per-match saves
         matches_needing_save = []
@@ -5363,6 +5427,7 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
                 'lobby_policy_summary': lobby['policy_summary'],
                 'p1_online': p1_online,
                 'p2_online': p2_online,
+                'next_step': _next_step_payload(m, is_my_match and not is_staff_view, lobby_window_open, submissions_by_match.get(m.id), request.user, my_ids),
                 'game_scores': raw_gs,
                 'best_of': best_of,
                 'p1_logo_url': participant_media_map.get(m.participant1_id, ''),

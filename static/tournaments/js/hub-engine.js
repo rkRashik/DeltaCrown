@@ -2784,7 +2784,8 @@ const HubEngine = (() => {
   function _initials(name, maxChars = 2) {
     const safe = String(name || '').trim();
     if (!safe) return '?';
-    const parts = safe.split(/\s+/).filter(Boolean);
+    // Names like review_aster or in-game tags split on _ . - too, so people get their own letters, not a shared prefix.
+    const parts = safe.split(/[\s_.\-]+/).filter(Boolean);
     if (parts.length >= 2) {
       return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase().slice(0, maxChars);
     }
@@ -6975,6 +6976,66 @@ const HubEngine = (() => {
     });
   }
 
+  // What the player has to do next, in words. The server picks the code (views/hub.py match_next_step); this adds the
+  // local kick-off time and who the opponent is. `room` marks steps that continue in the match room.
+  function _nextStepCopy(match) {
+    const ns = match && match.next_step;
+    if (!ns || !ns.viewer_is_player) return null;
+    const opponent = match.opponent_name && match.opponent_name !== 'TBD' ? match.opponent_name : 'your opponent';
+    const when = match.scheduled_at
+      ? _formatDateTime(match.scheduled_at, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+      : '';
+    const lead = Number(match.lobby_window_minutes_before || 0);
+    const copy = {
+      opponent_pending: ['Opponent not decided yet', 'Waiting for the earlier match in this round to finish. You will be notified when it is set.'],
+      awaiting_schedule: ['Waiting for a kick-off time', 'The organizer has not set a time yet. It will appear here as soon as they do.'],
+      scheduled: [when ? `Kick-off ${when}` : 'Scheduled', lead ? `The match room opens ${lead} minutes before kick-off.` : 'The match room opens shortly before kick-off.'],
+      check_in: ['Check in now', 'Confirm you are ready so the match can start on time.', 'Open match room'],
+      enter_room: ['The room is open', `Join ${opponent}, play the match, then report the score in the room.`, 'Enter match room'],
+      in_progress: ['Match in progress', 'When it ends, report the final score in the match room.', 'Open match room'],
+      report_result: ['Report your result', ns.opponent_submitted
+        ? `${opponent} has already submitted. Enter your score in the match room; scores stay hidden until both sides are in.`
+        : `Enter the final score against ${opponent} in the match room. Scores stay hidden until both sides submit.`, 'Report result'],
+      awaiting_opponent_report: ['Your score is in', `Waiting for ${opponent} to submit theirs. Scores stay hidden until both sides are in.`],
+      disputed: ['Result under review', 'The organizer is reviewing this match. The outcome will appear here.', 'View match room'],
+    }[ns.code];
+    if (!copy) return null;
+    return { code: ns.code, tone: ns.tone, headline: copy[0], detail: copy[1], cta: copy[2] || '' };
+  }
+
+  function _renderNextStep(match) {
+    const step = _nextStepCopy(match);
+    if (!step) return '';
+    const tones = {
+      action: 'border-[color:var(--ol-saffron)]/40 bg-[color:var(--ol-saffron)]/[0.07]',
+      live: 'border-[#7fd3a0]/35 bg-[#7fd3a0]/[0.06]',
+      alert: 'border-[#f0857b]/35 bg-[#f0857b]/[0.06]',
+      wait: 'border-white/10 bg-white/[0.03]',
+    };
+    const icons = { action: 'arrow-right-circle', live: 'radio', alert: 'alert-triangle', wait: 'clock', done: 'check' };
+    const hasRoom = Boolean(match.match_room_url) && Boolean(step.cta);
+    const button = hasRoom
+      ? `<button type="button" data-click="HubEngine.openMatchRoom" data-click-args='[${JSON.stringify(String(match.id || ''))}]' class="hub-match-cta hub-match-cta-primary shrink-0">${_esc(step.cta)}</button>`
+      : '';
+    return `
+      <div class="mt-3 flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between ${tones[step.tone] || tones.wait}">
+        <div class="flex items-start gap-2.5 min-w-0">
+          <i data-lucide="${icons[step.tone] || 'clock'}" class="w-4 h-4 mt-0.5 shrink-0 text-[color:var(--ol-saffron)]" aria-hidden="true"></i>
+          <div class="min-w-0"><p class="text-sm font-bold text-white">${_esc(step.headline)}</p><p class="mt-0.5 text-xs leading-relaxed text-gray-400">${_esc(step.detail)}</p></div>
+        </div>
+        ${button}
+      </div>`;
+  }
+
+  function openMatchRoom(matchId) {
+    const match = _findMatchById(matchId);
+    if (!match || !match.match_room_url) {
+      _emitToast('warning', 'Match room is not available yet.');
+      return;
+    }
+    _openMatchRoom(match.match_room_url);
+  }
+
   function _matchUrgencyText(match, lobbyWindow, lobbyOpen) {
     const state = String(match?.state || '').toLowerCase();
     if (state === 'live') {
@@ -7066,10 +7127,10 @@ const HubEngine = (() => {
       } else if (['forfeit','cancelled','disputed'].includes(stateRaw)) {
         buttons.push(makeButton('View Match Details', `HubEngine.openMatchReport(${matchId})`, 'neutral', { icon: 'file-text' }));
       }
-    } else if (lobbyClosed) {
+    } else if (lobbyClosed && !['live', 'pending_result'].includes(stateRaw)) {
       // Lobby window expired, match not terminal
       buttons.push(makeButton('Request Reschedule', `HubEngine.requestExpiredLobbyReschedule(${matchId})`, 'warning', { icon: 'calendar-x' }));
-    } else if (hasLobby) {
+    } else if (hasLobby && !(m.next_step && m.next_step.viewer_is_player)) {
       if (lobbyOpen) {
         buttons.push(makeButton('Enter Match Room', `HubEngine.openMatchLobby(${matchId})`, 'primary', { icon: 'log-in' }));
       } else {
@@ -7119,8 +7180,63 @@ const HubEngine = (() => {
       </div>`;
   }
 
+  // Battle Royale: every squad plays every lobby session, so these are placement lobbies, never "A vs B".
+  function _renderBrLobbies(data) {
+    const el = document.getElementById('hub-match-cards');
+    const lobbies = data.br_lobbies || [];
+    if (!el) return;
+    if (!lobbies.length) {
+      el.innerHTML = '';
+      el.classList.add('hidden');
+      _renderMatchLobbyEmptyState();
+      _show('matches-empty');
+      return;
+    }
+    _hide('matches-empty');
+    const badge = (lobby) => lobby.completed
+      ? ['Completed', 'bg-white/5 text-gray-300 border-white/15']
+      : (String(lobby.state).toLowerCase() === 'live' ? ['Live', 'bg-[#7fd3a0]/10 text-[#7fd3a0] border-[#7fd3a0]/30'] : ['Upcoming', 'bg-[#FFB800]/10 text-[#FFB800] border-[#FFB800]/30']);
+    el.innerHTML = lobbies.map((lobby) => {
+      const [label, cls] = badge(lobby);
+      const when = lobby.scheduled_at
+        ? _formatDateTime(lobby.scheduled_at, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : 'Time not set yet';
+      const mine = lobby.my_result;
+      const standings = (lobby.results || []).slice(0, 3).map((r) => `
+        <li class="flex items-center justify-between gap-3 py-1.5 ${r.is_mine ? 'text-[color:var(--ol-saffron)] font-bold' : 'text-gray-300'}">
+          <span class="flex min-w-0 items-center gap-2"><span class="w-5 text-xs tabular-nums text-gray-500">${r.placement}</span><span class="truncate">${_esc(r.name)}${r.is_mine ? ' (you)' : ''}</span></span>
+          <span class="shrink-0 text-xs tabular-nums text-gray-400">${r.kills} kills</span>
+        </li>`).join('');
+      let status;
+      if (lobby.completed && mine) {
+        status = `<p class="text-sm text-white"><span class="text-2xl font-black text-[color:var(--ol-saffron)]">#${mine.placement}</span> <span class="ml-1 text-gray-400">${mine.kills} kills</span></p>`;
+      } else if (lobby.completed) {
+        status = '<p class="text-sm text-gray-400">Your squad has no result in this lobby.</p>';
+      } else if (lobby.room_code) {
+        status = `<p class="text-sm text-white">Room code <span class="font-black text-[color:var(--ol-saffron)]">${_esc(lobby.room_code)}</span></p>`;
+      } else {
+        status = '<p class="text-sm text-gray-400">Room details appear here when the organizer opens the lobby. Results are posted after it ends.</p>';
+      }
+      return `
+        <article class="rounded-xl border border-white/10 bg-black/40 p-4 md:px-5">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0"><h3 class="text-base font-bold text-white">${_esc(lobby.name)}</h3><p class="mt-0.5 text-xs text-gray-500">${_esc(when)}${lobby.map_name ? ` · ${_esc(lobby.map_name)}` : ''}</p></div>
+            <span class="hub-badge ${cls} shrink-0">${label}</span>
+          </div>
+          <div class="mt-3">${status}</div>
+          ${standings ? `<ul class="mt-3 divide-y divide-white/5 border-t border-white/5 pt-2 text-sm">${standings}</ul>` : ''}
+        </article>`;
+    }).join('');
+    el.classList.remove('hidden');
+  }
+
   function _renderMatches(data) {
     _hide('matches-skeleton');
+    if (Array.isArray(data?.br_lobbies)) {
+      _renderBrLobbies(data);
+      _hide('match-history-empty');
+      return;
+    }
     _renderOverviewActionCard(data, _lastPolledState);
 
     const activeMatches = _sortMatchesByUrgency(data?.active_matches || []);
@@ -7195,7 +7311,7 @@ const HubEngine = (() => {
           const p2AvatarHtml = _renderAvatarInner(p2Name, p2Logo, 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
           const kickoffLabel = _matchKickoffLabel(m);
           const lobbyCode = m.lobby_info?.lobby_code || '';
-          const showScoreline = isLive || stateRaw === 'pending_result';
+          const showScoreline = isLive;
 
           // Presence indicator dots
           const p1OnlineDot = m.p1_online
@@ -7231,8 +7347,8 @@ const HubEngine = (() => {
 
                 <!-- Middle row: Team A → VS/Score → Team B -->
                 <div class="flex items-center justify-between gap-3 md:gap-6">
-                  <div class="flex items-center gap-3 flex-1 min-w-0 justify-end md:justify-start">
-                    <span class="font-bold text-base ${p1NameCls} text-right truncate">${_esc(p1Name)}</span>
+                  <div class="flex flex-col-reverse items-center gap-2 flex-1 min-w-0 text-center md:flex-row md:gap-3 md:justify-start md:text-right">
+                    <span class="font-bold text-sm md:text-base ${p1NameCls} [overflow-wrap:anywhere] md:truncate">${_esc(p1Name)}</span>
                     <div class="relative w-12 h-12 rounded-lg bg-[#0b0c0c] overflow-visible shrink-0">
                       <div class="w-full h-full rounded-lg overflow-hidden border border-white/10 ${p1Border}">${p1AvatarHtml}</div>
                       ${p1OnlineDot}
@@ -7244,12 +7360,12 @@ const HubEngine = (() => {
                       : `<span class="font-black text-xs text-gray-600 bg-black/50 px-3 py-1.5 rounded-lg border border-white/5">VS</span>`
                     }
                   </div>
-                  <div class="flex items-center gap-3 flex-1 min-w-0">
+                  <div class="flex flex-col items-center gap-2 flex-1 min-w-0 text-center md:flex-row md:gap-3 md:text-left">
                     <div class="relative w-12 h-12 rounded-lg bg-[#0b0c0c] overflow-visible shrink-0">
                       <div class="w-full h-full rounded-lg overflow-hidden border border-white/10 ${p2Border}">${p2AvatarHtml}</div>
                       ${p2OnlineDot}
                     </div>
-                    <span class="font-bold text-base ${p2NameCls} truncate">${_esc(p2Name)}</span>
+                    <span class="font-bold text-sm md:text-base ${p2NameCls} [overflow-wrap:anywhere] md:truncate">${p2Name ? _esc(p2Name) : 'TBD'}</span>
                   </div>
                 </div>
 
@@ -7268,6 +7384,7 @@ const HubEngine = (() => {
                   ${m.result_state_label === 'Awaiting Result' ? '<span class="px-2 py-0.5 rounded text-xs font-black bg-orange-500/8 border border-orange-500/20 text-orange-500/80">Awaiting Result</span>' : ''}
                 </div>
 
+                ${_renderNextStep(m)}
                 ${_renderMatchActionControls(m)}
               </div>
             </article>`;
@@ -7615,7 +7732,8 @@ const HubEngine = (() => {
       const lobbyWindow = _resolveLobbyWindow(m);
       return lobbyWindow.isOpen && Boolean(m?.match_room_url);
     });
-    const target = live || ready || warmup || allMatches[0] || null;
+    const needsYou = allMatches.find((m) => m.next_step && m.next_step.viewer_is_player && ['action', 'alert'].includes(m.next_step.tone));
+    const target = needsYou || live || ready || warmup || allMatches[0] || null;
 
     panel.classList.remove('hub-mobile-lobby-live', 'hub-mobile-lobby-ready', 'hub-mobile-lobby-waiting');
 
@@ -7625,11 +7743,11 @@ const HubEngine = (() => {
         statusEl.className = 'hub-badge hub-badge-neutral';
         statusEl.textContent = 'Waiting';
       }
-      if (roundEl) roundEl.textContent = 'No active round';
-      if (titleEl) titleEl.textContent = 'No active match yet';
-      if (subtitleEl) subtitleEl.textContent = 'No room assignment yet. This tab will auto-focus when your match opens.';
-      if (countdownEl) countdownEl.textContent = '--:--';
-      if (roomEl) roomEl.textContent = 'TBD';
+      if (roundEl) roundEl.textContent = 'No match yet';
+      if (titleEl) titleEl.textContent = 'Nothing to play right now';
+      if (subtitleEl) subtitleEl.textContent = 'Your next match appears here as soon as the draw or schedule includes you. This tab opens by itself when a room is ready.';
+      if (countdownEl) countdownEl.textContent = 'None';
+      if (roomEl) roomEl.textContent = 'Not assigned';
       if (sideAAvatarEl) {
         sideAAvatarEl.innerHTML = _renderAvatarInner('Team A', '', 'hub-mobile-lobby-team-initial', 'hub-mobile-lobby-team-image');
       }
@@ -7639,7 +7757,7 @@ const HubEngine = (() => {
       if (sideANameEl) sideANameEl.textContent = 'Team A';
       if (sideBNameEl) sideBNameEl.textContent = 'Team B';
       if (joinBtn) {
-        joinBtn.textContent = 'Open Match Queue';
+        joinBtn.textContent = 'See my matches';
         joinBtn.classList.remove('hub-mobile-lobby-primary-live');
         joinBtn.onclick = () => switchTab('matches');
       }
@@ -7663,7 +7781,12 @@ const HubEngine = (() => {
 
     if (statusEl) {
       statusEl.className = `hub-badge ${isLive ? 'hub-badge-danger' : (isReady || isWarmup) ? 'hub-badge-live' : 'hub-badge-info'}`;
-      statusEl.textContent = isLive ? 'Live' : (isWarmup ? 'Room Open' : (target.state_display || 'Ready'));
+      const stepBadge = {
+        opponent_pending: 'Opponent TBD', awaiting_schedule: 'No time yet', scheduled: 'Scheduled', check_in: 'Check-in open',
+        enter_room: 'Room open', in_progress: 'Live', report_result: 'Report result', awaiting_opponent_report: 'Score sent',
+        disputed: 'Under review',
+      }[target.next_step && target.next_step.code];
+      statusEl.textContent = stepBadge || (isLive ? 'Live' : (isWarmup ? 'Room Open' : (target.state_display || 'Ready')));
     }
     if (roundEl) roundEl.textContent = `${target.round_name || 'Round'} · Match ${target.match_number || ''}`;
     if (titleEl) {
@@ -7690,7 +7813,10 @@ const HubEngine = (() => {
       if (sideANameEl) sideANameEl.textContent = p1;
       if (sideBNameEl) sideBNameEl.textContent = p2;
     }
-    if (subtitleEl) {
+    const step = _nextStepCopy(target);
+    if (subtitleEl && step) {
+      subtitleEl.textContent = `${step.headline}. ${step.detail}`;
+    } else if (subtitleEl) {
       subtitleEl.textContent = isLive
         ? 'Room is live. Finish strong and submit the result right away.'
         : (isWarmup
@@ -7705,6 +7831,10 @@ const HubEngine = (() => {
       if (isLive) {
         countdownEl.textContent = 'LIVE';
         _stopMobileLobbyCountdown();
+      } else if (step && ['report_result', 'awaiting_opponent_report', 'disputed'].includes(step.code)) {
+        countdownEl.textContent = 'Played';
+        countdownEl.style.color = '';
+        _stopMobileLobbyCountdown();
       } else if (lobbyWindow.isClosed) {
         countdownEl.textContent = 'CLOSED';
         countdownEl.style.color = '#ef4444';
@@ -7712,17 +7842,27 @@ const HubEngine = (() => {
       } else if (scheduled && !Number.isNaN(scheduled.getTime())) {
         _startMobileLobbyCountdown(scheduled, lobbyWindow.closesAt || null, countdownEl, joinBtn, statusEl, panel);
       } else {
-        countdownEl.textContent = '--:--';
+        countdownEl.textContent = 'Not set';
         _stopMobileLobbyCountdown();
       }
     }
 
-    const roomCode = target.lobby_info?.lobby_code || target.lobby_code || 'Pending';
+    const roomCode = target.lobby_info?.lobby_code || target.lobby_code || 'Not assigned';
     if (roomEl) roomEl.textContent = roomCode;
     const matchRoomUrl = target.match_room_url || '';
 
     if (joinBtn) {
-      if (lobbyWindow.isClosed && !isLive) {
+      if (step && step.cta && matchRoomUrl) {
+        joinBtn.textContent = step.cta;
+        joinBtn.disabled = false;
+        joinBtn.classList.toggle('hub-mobile-lobby-primary-live', step.tone === 'action' || step.tone === 'live');
+        joinBtn.onclick = () => { _openMatchRoom(matchRoomUrl); };
+      } else if (step && matchRoomUrl) {
+        joinBtn.textContent = 'Open match room';
+        joinBtn.disabled = false;
+        joinBtn.classList.remove('hub-mobile-lobby-primary-live');
+        joinBtn.onclick = () => { _openMatchRoom(matchRoomUrl); };
+      } else if (lobbyWindow.isClosed && !isLive && !step) {
         joinBtn.textContent = 'Lobby Closed';
         joinBtn.disabled = true;
         joinBtn.classList.remove('hub-mobile-lobby-primary-live');
@@ -7735,7 +7875,7 @@ const HubEngine = (() => {
           _openMatchRoom(matchRoomUrl);
         };
       } else {
-        joinBtn.textContent = 'Open Match Queue';
+        joinBtn.textContent = 'See my matches';
         joinBtn.disabled = false;
         joinBtn.classList.remove('hub-mobile-lobby-primary-live');
         joinBtn.onclick = () => {
@@ -10203,6 +10343,7 @@ const HubEngine = (() => {
     refreshScheduleMatches,
     scheduleSelectDay,
     openMatchLobby,
+    openMatchRoom,
     openMatchReport,
     closeReportModal,
     openRescheduleProposal,

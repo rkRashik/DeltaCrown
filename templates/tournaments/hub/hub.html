@@ -482,16 +482,16 @@
 
             <div class="hub-mobile-lobby-headline">
               <div>
-                <p class="text-xs font-black text-[color:var(--ol-saffron)]">Mobile Lobby</p>
-                <h3 class="text-lg font-black text-white hub-mobile-heading">Match Control Deck</h3>
+                <p class="text-xs font-black text-[color:var(--ol-saffron)]">Match lobby</p>
+                <h3 class="text-lg font-black text-white hub-mobile-heading">Your next match</h3>
               </div>
-              <span id="hub-mobile-lobby-status" class="hub-badge hub-badge-info">Waiting</span>
+              <span id="hub-mobile-lobby-status" class="hub-badge hub-badge-info">No match yet</span>
             </div>
 
             <div id="hub-mobile-lobby-match-head" class="rounded-xl border border-white/10 bg-white/[0.03] p-3 hub-mobile-lobby-match-head">
-              <p id="hub-mobile-lobby-round" class="text-xs text-gray-500">No active round</p>
-              <p id="hub-mobile-lobby-title" class="text-base font-bold text-white mt-1">No active match yet</p>
-              <p id="hub-mobile-lobby-subtitle" class="text-xs text-gray-400 mt-1">You will be auto-focused here when your match goes live.</p>
+              <p id="hub-mobile-lobby-round" class="text-xs text-gray-500">No match yet</p>
+              <p id="hub-mobile-lobby-title" class="text-base font-bold text-white mt-1">Nothing to play right now</p>
+              <p id="hub-mobile-lobby-subtitle" class="text-xs text-gray-400 mt-1">Your next match appears here as soon as it is set.</p>
 
               <div class="hub-mobile-lobby-team-grid">
                 <div class="hub-mobile-lobby-team">
@@ -512,23 +512,23 @@
 
             <div class="grid grid-cols-2 gap-2.5 mt-3 hub-mobile-lobby-metrics-wrap">
               <div class="rounded-xl border border-white/10 bg-black/25 p-3 hub-mobile-lobby-metric">
-                <p class="text-xs text-gray-500">Countdown</p>
-                <p id="hub-mobile-lobby-countdown" class="text-xl font-black text-white mt-1">--:--</p>
+                <p class="text-xs text-gray-500">Kick-off in</p>
+                <p id="hub-mobile-lobby-countdown" class="text-xl font-black text-white mt-1">None</p>
               </div>
               <div class="rounded-xl border border-white/10 bg-black/25 p-3 hub-mobile-lobby-metric hub-mobile-lobby-room-display">
                 <p class="text-xs text-gray-500">Room Code</p>
-                <p id="hub-mobile-lobby-room" class="text-xl font-black text-[color:var(--ol-saffron)] mt-1">TBD</p>
+                <p id="hub-mobile-lobby-room" class="text-base font-black text-[color:var(--ol-saffron)] mt-1 break-all leading-snug">Not assigned</p>
               </div>
             </div>
 
             <div class="mt-3 grid grid-cols-1 gap-2.5 hub-mobile-lobby-action-wrap">
               <button id="hub-mobile-lobby-join" type="button" class="w-full py-3 rounded-xl bg-[color:var(--ol-surface-raised)] border border-transparent text-[color:var(--ol-saffron)] font-black text-xs hub-mobile-lobby-primary" data-click="HubEngine.switchTab" data-click-args='["matches"]'>
-                Open Match Queue
+                See my matches
               </button>
               <div class="grid grid-cols-3 gap-2">
                 <button type="button" class="py-2.5 rounded-xl bg-white/5 border border-white/10 text-gray-300 text-xs font-bold hub-mobile-lobby-secondary" data-click="HubEngine.switchTab" data-click-args='["rulebook"]'>Rules</button>
                 <button type="button" class="py-2.5 rounded-xl bg-[color:var(--ol-surface-raised)] border border-transparent text-[color:var(--ol-saffron)] text-xs font-bold hub-mobile-lobby-secondary" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Schedule</button>
-                <button type="button" class="py-2.5 rounded-xl bg-amber-400/10 border border-amber-300/30 text-amber-200 text-xs font-bold hub-mobile-lobby-secondary" data-click="HubEngine.switchTab" data-click-args='["support"]'>Dispute</button>
+                <button type="button" class="py-2.5 rounded-xl bg-amber-400/10 border border-amber-300/30 text-amber-200 text-xs font-bold hub-mobile-lobby-secondary" data-click="HubEngine.switchTab" data-click-args='["support"]'>Get help</button>
               </div>
             </div>
 

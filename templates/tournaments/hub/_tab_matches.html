@@ -12,7 +12,7 @@
       <p class="text-xs text-gray-400 mt-3 max-w-2xl leading-relaxed">
         {% if current_stage == 'knockout_stage' %}Knockout stage is live. Your bracket matches appear below.
         {% elif current_stage == 'group_stage' %}Group stage matches and standings are active.
-        {% elif tournament.format == 'battle_royale' %}Your lobby sessions. Check in, get the lobby code, and report your placement.
+        {% elif tournament.format == 'battle_royale' %}Every squad plays every lobby session. Room details and your placement appear here as each lobby is set up and finishes.
         {% else %}Your matches in play order. Live matches come first, then the closest kickoff.{% endif %}
       </p>
       <p class="text-xs text-gray-500 mt-2" data-hub-timezone></p>
@@ -82,7 +82,7 @@
   <div class="mb-10">
     <div class="flex items-center gap-3 mb-6">
       <h3 class="text-sm font-black text-white flex items-center gap-2">
-        <i data-lucide="crosshair" class="w-5 h-5 text-[color:var(--ol-saffron)]"></i> Active Matches
+        <i data-lucide="crosshair" class="w-5 h-5 text-[color:var(--ol-saffron)]"></i> {% if tournament.format == 'battle_royale' %}Lobbies{% else %}Current matches{% endif %}
       </h3>
       <div class="h-px flex-1 from-white/20 to-transparent"></div>
     </div>
