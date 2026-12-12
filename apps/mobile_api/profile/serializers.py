@@ -203,6 +203,14 @@ class MobileGamePassportSerializer(serializers.Serializer):
 
 
 def apply_profile_updates(profile: UserProfile, validated_data: dict) -> None:
+    if profile.is_kyc_verified:
+        locked = {
+            field: "Locked after KYC verification."
+            for field in UserProfile.LEGAL_IDENTITY_FIELDS
+            if field in validated_data and validated_data[field] != getattr(profile, field)
+        }
+        if locked:
+            raise serializers.ValidationError(locked)
     for field, value in validated_data.items():
         setattr(profile, field, value)
     try:

@@ -512,6 +512,9 @@ class UserProfile(models.Model):
             return False
         return self.age >= 16
     
+    # Written only by KYC approval once verified; user edit paths must not change these.
+    LEGAL_IDENTITY_FIELDS = ("real_full_name", "date_of_birth", "nationality")
+
     @property
     def is_kyc_verified(self):
         """Check if profile is KYC verified."""
