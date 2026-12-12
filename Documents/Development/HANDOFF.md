@@ -2,7 +2,7 @@
 
 Updated 2026-12-12. Read [STATUS](STATUS.md), and [OL-15](BACKLOG.md#ol-15) first. Merge draft PR #95 (integrity) before #94 (experience); neither is deployed.
 
-* Local review: `Artifacts/tournament-ux-review/start_preview.ps1` serves `http://127.0.0.1:8890` (loopback only, synthetic database) and `review_links.html` lists every persona and format link. Rebuild fixtures with `seed_review.py`.
+* Local review: `Artifacts/tournament-ux-review/start_preview.ps1` serves `http://127.0.0.1:8890` (loopback only, synthetic database) and `review_links.html` lists every persona and format link. Rebuild fixtures with `seed_review.py`. Section 12 of the links covers registration entry (open, full with waitlist, waitlist full, closed, live, draft) and Game Passport reuse versus creation. Owner decisions still open: `max_waitlist_size` 0 semantics and the production passport placeholder text (see OL-15).
 
 * Continue OL-14 in the existing worktree on `feature/tournament-experience`. [Draft PR #92](https://github.com/rkRashik/DeltaCrown/pull/92) includes master `d5992319`. Use the private acceptance guide and captures under `Artifacts/tournament-review/`.
 * In the isolated rehearsal, review event switching and lifecycle, open a direct Settings category, test the participant drawer, open the registration closure review, and cancel Freeze with Escape. Open Share at 125% Windows scaling and compare the public event with spectator preview. Confirm game-aware controls and repeat the rich-text round trip before owner approval.
