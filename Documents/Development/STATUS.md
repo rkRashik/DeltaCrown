@@ -17,7 +17,7 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 ## Tournament integrity and experience (2026-12-12)
 
 * OL-15 has two draft PRs, neither merged nor deployed: [#95](https://github.com/rkRashik/DeltaCrown/pull/95) integrity fixes (wrong champion across solo id conventions, Battle Royale lobby constraint, Configure Groups, group standings 500, Swiss early finalization, listing 500 with a prize pool, lost runner-up) and [#94](https://github.com/rkRashik/DeltaCrown/pull/94) experience work (shared bracket renderer with double-elimination lanes, Swiss boards, Battle Royale lobby results, mobile round chips, rebuilt Prizes and Participants tabs, neutral hub palette). **Merge #95 first.**
-* Evidence and the format coverage matrix are in [TOURNAMENT_INTEGRITY](TOURNAMENT_INTEGRITY.md). The eFootball public pilot remains NO-GO until the owner repeats the rehearsal on the review links and plays a full bracket.
+* Evidence, the issue register and the format coverage are in [OL-15](BACKLOG.md#ol-15). The eFootball public pilot remains NO-GO until the owner repeats the rehearsal on the review links and plays a full bracket.
 
 ## Production (historical snapshot, 2026-11-10)
 

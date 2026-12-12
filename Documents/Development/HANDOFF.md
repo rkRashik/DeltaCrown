@@ -1,6 +1,6 @@
 # Continuation brief
 
-Updated 2026-12-12. Read [STATUS](STATUS.md), [OL-15](BACKLOG.md#ol-15) and [TOURNAMENT_INTEGRITY](TOURNAMENT_INTEGRITY.md) first. Merge draft PR #95 (integrity) before #94 (experience); neither is deployed.
+Updated 2026-12-12. Read [STATUS](STATUS.md), and [OL-15](BACKLOG.md#ol-15) first. Merge draft PR #95 (integrity) before #94 (experience); neither is deployed.
 
 * Local review: `Artifacts/tournament-ux-review/start_preview.ps1` serves `http://127.0.0.1:8890` (loopback only, synthetic database) and `review_links.html` lists every persona and format link. Rebuild fixtures with `seed_review.py`.
 
