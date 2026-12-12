@@ -8,7 +8,18 @@ from django.apps import apps
 UserProfile = apps.get_model("user_profile", "UserProfile")
 
 
-class UserProfileForm(forms.ModelForm):
+class KYCLockedFormMixin:
+    """Ignore submitted legal identity once KYC is verified."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if self.instance.is_kyc_verified:
+            for name in UserProfile.LEGAL_IDENTITY_FIELDS:
+                if name in self.fields:
+                    self.fields[name].disabled = True
+
+
+class UserProfileForm(KYCLockedFormMixin, forms.ModelForm):
     """Modern comprehensive user profile form"""
     
     class Meta:
@@ -325,7 +336,7 @@ class PrivacySettingsForm(forms.ModelForm):
 # PHASE 4: COMPREHENSIVE SETTINGS FORMS
 # ============================================================================
 
-class UserProfileSettingsForm(forms.ModelForm):
+class UserProfileSettingsForm(KYCLockedFormMixin, forms.ModelForm):
     """
     Comprehensive profile settings form covering all tabs:
     - Identity, Connections, Social, Platform, About

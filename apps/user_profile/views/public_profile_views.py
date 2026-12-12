@@ -2417,8 +2417,7 @@ def update_basic_info(request: HttpRequest) -> HttpResponse:
                     return JsonResponse({'success': False, 'error': 'Nationality must be 100 characters or less'}, status=400)
                 profile.nationality = nationality
             
-            # Date of birth (separate from KYC lock - can be updated independently)
-            if 'date_of_birth' in data:
+            if 'date_of_birth' in data and not profile.is_kyc_verified:
                 dob_str = data.get('date_of_birth', '').strip()
                 if dob_str:
                     try:
