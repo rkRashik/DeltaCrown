@@ -116,7 +116,7 @@
         {% else %}<p class="qj-lead">So the organizer can find you in the game.</p>{% endif %}
         <form method="post" class="qj-form" data-qj-form data-draft="qj-draft-{{ tournament.id }}" novalidate>
           {% csrf_token %}<input type="hidden" name="action" value="join">
-          {% if facts.full %}<p class="qj-hint" role="note"><strong>This event is full.</strong> You will join the waitlist and move up if a place opens. Nothing is charged.</p>{% endif %}
+          {% if facts.full %}<p class="qj-alert qj-alert--ok" role="note">{% include "tournaments/quick_join/_icon.html" with name="hourglass" %}<span><strong>This event is full.</strong> You will join the waitlist and move up if a place opens. Nothing is charged.</span></p>{% endif %}
           {% for f in fields %}
             <div class="qj-field">
               <label class="qj-label" for="qj-f-{{ f.name }}">{{ f.label }}</label>
