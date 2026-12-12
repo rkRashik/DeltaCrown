@@ -94,6 +94,10 @@ def patched_read_model(monkeypatch):
         monkeypatch.setattr(mrm, '_total_rounds',
                             lambda t, bracket=None: total_rounds)
 
+        # Participant names/logos come from the database; the model's own rules are under test here.
+        monkeypatch.setattr(mrm.ParticipantIdentityService, 'for_match_participants',
+                            lambda tournament, ids: {})
+
         # Patch the Bracket/BracketNode import inside _load.
         import sys, types as _types
         brackets_models_fake = _types.ModuleType('apps.brackets.models')
