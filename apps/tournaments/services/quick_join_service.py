@@ -65,6 +65,9 @@ def quick_mode(tournament: Tournament) -> str:
     """'quick' when this tournament can take a Quick Join entry, else 'closed' or 'full_form'."""
     if not tournament.is_registration_open():  # status AND the registration window
         return 'closed'
+    from apps.tournaments.services.eligibility_service import RegistrationEligibilityService as _Elig
+    if tournament.is_full() and _Elig._waitlist_is_full(tournament):
+        return 'closed'  # full and the waitlist is full too
     if tournament.participation_type != Tournament.SOLO or tournament.has_entry_fee:
         return 'full_form'
     from apps.tournaments.models.smart_registration import RegistrationQuestion
@@ -267,6 +270,7 @@ def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '',
         with transaction.atomic():
             registration = RegistrationService.register_participant(
                 tournament_id=tournament.id, user=user, registration_data=registration_data,
+                waitlist=True,  # the Quick Join page says plainly that a full event queues the player
             )
     except IntegrityError:
         current = existing_registration(tournament, user)

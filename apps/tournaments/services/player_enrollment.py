@@ -111,7 +111,7 @@ def register(actor, user, tournament: Tournament, *, team=None, game_id: str = '
             if not team.created_by_id:
                 raise EnrollError('This team has no owner to register it.')
             registration = RegistrationService.register_participant(
-                tournament_id=tournament.id, user=team.created_by, team_id=team.id, registration_data=data,
+                tournament_id=tournament.id, user=team.created_by, team_id=team.id, registration_data=data, waitlist=True,
             )
             registration.lineup_snapshot = _team_snapshot(team, tournament.game)
             registration.save(update_fields=['lineup_snapshot'])
@@ -123,7 +123,7 @@ def register(actor, user, tournament: Tournament, *, team=None, game_id: str = '
             data['game_id'] = (game_id or '').strip() or (passport.ign if passport else '')
             data['ign'] = (ign or '').strip() or (passport.in_game_name or passport.ign if passport else '') or user.username
             registration = RegistrationService.register_participant(
-                tournament_id=tournament.id, user=user, registration_data=data,
+                tournament_id=tournament.id, user=user, registration_data=data, waitlist=True,
             )
         if confirm and registration.status != Registration.WAITLISTED:
             registration = RegistrationService.approve_registration(registration, actor)

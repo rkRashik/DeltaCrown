@@ -1113,6 +1113,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
             registration_data=registration_data,
             is_guest_team=is_guest_team,
             guest_team_data=guest_team_data,
+            waitlist=request.POST.get('waitlist_ack') == '1',
         )
 
         # Note: Game passport is created upfront via the registration-page modal

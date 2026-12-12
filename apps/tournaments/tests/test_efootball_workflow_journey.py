@@ -89,7 +89,7 @@ def _to(tournament, status, actor):
 
 def _register(tournament, user):
     return RegistrationService.register_participant(
-        tournament.id, user, registration_data={'game_id': f'{user.username}-efootball'},
+        tournament.id, user, registration_data={'game_id': f'{user.username}-efootball'}, waitlist=True,
     )
 
 

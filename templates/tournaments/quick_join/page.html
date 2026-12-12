@@ -193,8 +193,8 @@
       {% elif step == 'closed' %}
         <div class="qj-done qj-done--other">
           <span class="qj-done__badge">{% include "tournaments/quick_join/_icon.html" with name="lock" %}</span>
-          <h2 class="qj-title">Registration closed</h2>
-          <p class="qj-lead">This tournament isn't taking new players right now.</p>
+          <h2 class="qj-title">{% if facts.full and tournament.status == 'registration_open' %}Event and waitlist are full{% else %}Registration closed{% endif %}</h2>
+          <p class="qj-lead">{% if facts.full and tournament.status == 'registration_open' %}Every place and every waitlist place is taken. Check the tournament page in case a place opens.{% else %}This tournament isn't taking new players right now.{% endif %}</p>
           <a class="qj-btn qj-btn--quiet" href="{% url 'tournaments:detail' slug=tournament.slug %}">Tournament page</a>
         </div>
 

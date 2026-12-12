@@ -2856,7 +2856,7 @@
                     </header>
                     <div class="px-5 pb-5 grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-4" id="settings-waitlist">
                         <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input data-field="auto_forfeit_no_shows" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Auto-forfeit no-shows</label>
-                        <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input data-field="waitlist_auto_promote" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Auto-promote from waitlist</label>
+                        <p class="text-sm text-dc-text">Waitlist promotion is automatic: when a seat frees up (withdrawal, rejection, cancellation) the next person in line is offered it.</p>
                         <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer">
                             <input id="toggle-no-show-timer" data-field="enable_no_show_timer" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme" data-change="TOC.settings.syncNoShowVisibility">
                             Auto-DQ on no-show
@@ -2866,7 +2866,7 @@
                             <input data-field="no_show_timeout_minutes" type="number" min="1" max="60" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                         </div>
                         <div>
-                            <label class="block text-xs text-dc-text mb-1">Max Waitlist Size (0 = unlimited)</label>
+                            <label class="block text-xs text-dc-text mb-1">Max waitlist size (0 = unlimited waitlist; the event itself never takes more than its capacity)</label>
                             <input data-field="max_waitlist_size" type="number" min="0" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                         </div>
                     </div>

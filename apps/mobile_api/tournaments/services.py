@@ -6,6 +6,7 @@ from django.db import IntegrityError
 
 from apps.organizations.models import Team, TeamMembership
 from apps.tournaments.models import Registration, Tournament
+from apps.tournaments.services.eligibility_service import RegistrationEligibilityService
 from apps.tournaments.services.registration_service import RegistrationService
 from apps.user_profile.models import GameProfile, UserProfile
 
@@ -61,8 +62,13 @@ def build_eligibility(tournament: Tournament, user) -> dict:
     if not tournament.is_registration_open():
         return _state(False, "closed", "Registration is outside the active registration window.", "none")
 
-    if tournament.is_full() and tournament.max_waitlist_size == 0:
+    # Mobile has always treated max_waitlist_size 0 as "no waitlist" (the web treats it as unlimited); kept until the
+    # model gets an explicit on/off field. A full waitlist refuses entry; a waitlist place is never taken implicitly.
+    full = tournament.is_full()
+    if full and tournament.max_waitlist_size == 0:
         return _state(False, "full", "This tournament is full.", "none")
+    if full and RegistrationEligibilityService._waitlist_is_full(tournament):
+        return _state(False, "full", "This tournament and its waitlist are both full.", "none")
 
     if not UserProfile.objects.filter(user=user).exists():
         return _state(False, "profile_required", "Complete your profile before joining.", "complete_profile")
@@ -83,10 +89,12 @@ def build_eligibility(tournament: Tournament, user) -> dict:
             "create_or_join_team",
         )
 
+    if full:
+        return _state(True, "waitlist_available", "This tournament is full. You can join the waitlist.", "join_waitlist")
     return _state(True, "joinable", "You can join this tournament.", "join")
 
 
-def join_tournament(tournament: Tournament, user, team_id: int | None = None) -> tuple[dict, int]:
+def join_tournament(tournament: Tournament, user, team_id: int | None = None, join_waitlist: bool = False) -> tuple[dict, int]:
     existing = current_registration(tournament, user)
     if existing:
         return (
@@ -108,6 +116,9 @@ def join_tournament(tournament: Tournament, user, team_id: int | None = None) ->
     if not eligibility["can_join"]:
         return {"joined": False, "eligibility": eligibility}, 400
 
+    if eligibility["status"] == "waitlist_available" and not join_waitlist:
+        return {"joined": False, "eligibility": eligibility}, 409
+
     selected_team_id = None
     if tournament.participation_type == Tournament.TEAM:
         if team_id is not None:
@@ -124,6 +135,7 @@ def join_tournament(tournament: Tournament, user, team_id: int | None = None) ->
             user=user,
             team_id=selected_team_id,
             registration_data={"source": "mobile_api"},
+            waitlist=join_waitlist,
         )
     except (ValidationError, IntegrityError) as exc:
         existing = current_registration(tournament, user)
