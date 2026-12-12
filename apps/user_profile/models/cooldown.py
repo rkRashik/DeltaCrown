@@ -102,6 +102,9 @@ class GamePassportCooldown(models.Model):
         delta = self.expires_at - timezone.now()
         return max(0, delta.days)
     
+    def relink_message(self):
+        return f"You removed this passport recently. It can be added again after {self.expires_at:%Y-%m-%d}."
+
     def override(self, admin_user, reason):
         """Override cooldown (admin action)"""
         self.overridden = True

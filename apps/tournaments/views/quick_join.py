@@ -39,6 +39,8 @@ ERRORS = {
     'code_expired': 'That code has expired. Get a new one.',
     'code_locked': 'Too many wrong tries. Get a new code.',
     'identity_in_use': 'This game ID is linked to another account. Ask the organizer for help.',
+    'passport_cooldown': "You removed your game ID for this game recently, so it can't be added again yet. "
+                         "Ask the organizer for help.",
     'field_required': 'Required',
     'consent': 'Tick the box to agree to the rules.',
     'invite_invalid': 'This partner link is not valid any more. Ask your partner for a new one.',

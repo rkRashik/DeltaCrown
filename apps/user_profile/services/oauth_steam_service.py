@@ -17,11 +17,15 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.user_profile.services.provider_account_service import (
+    LOCKED_IDENTITY_MESSAGE,
     ProviderIdentityInUse,
     claim_provider_account,
+    replaces_locked_identity,
 )
 from apps.games.models import Game
-from apps.user_profile.models import GameOAuthConnection, GameProfile, ProviderAccount
+from apps.user_profile.models import (
+    GameOAuthConnection, GamePassportCooldown, GameProfile, ProviderAccount,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -318,6 +322,7 @@ def upsert_steam_passports(
             ) from exc
 
         results: list[tuple[GameProfile, GameOAuthConnection, bool]] = []
+        locked = False
 
         for game_slug in STEAM_SUPPORTED_GAMES:
             game = Game.objects.filter(slug__iexact=game_slug).first()
@@ -335,6 +340,16 @@ def upsert_steam_passports(
                     game_slug,
                     required_appid,
                 )
+                continue
+
+            existing = GameProfile.objects.filter(user=user, game=game).first()
+            if existing is None and GamePassportCooldown.check_cooldown(user, game)[0]:
+                continue
+            if existing and replaces_locked_identity(
+                existing, provider="steam", id_field="steam_id",
+                account_id=summary.steam_id, identity_key=summary.steam_id,
+            ):
+                locked = True
                 continue
 
             # Create or update the GameProfile for this (user, game) pair
@@ -425,5 +440,8 @@ def upsert_steam_passports(
             )
 
             results.append((passport, oauth_conn, created))
+
+        if not results and locked:
+            raise SteamOpenIDError("STEAM_IDENTITY_LOCKED", LOCKED_IDENTITY_MESSAGE, 409)
 
     return results
