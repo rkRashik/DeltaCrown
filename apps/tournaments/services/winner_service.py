@@ -42,6 +42,7 @@ from django.utils import timezone
 from django.core.exceptions import ValidationError
 from django.db.models import Q, QuerySet, F, Count, Prefetch, Max
 
+from apps.tournaments.services.result_identity import participant_name, resolve_registration
 from apps.tournaments.models import (
     Tournament,
     Match,
@@ -212,6 +213,11 @@ class WinnerDeterminationService:
         
         # Use atomic transaction for status update + result creation
         with transaction.atomic():
+            # Serialize concurrent finalizations: the loser of the race returns the winner's result unchanged.
+            Tournament.objects.select_for_update().filter(pk=self.tournament.pk).first()
+            existing_result = TournamentResult.objects.filter(tournament=self.tournament, is_deleted=False).first()
+            if existing_result:
+                return existing_result
             # Determine winner, runner-up, third place
             winner_reg, runner_up_reg, third_place_reg, determination_method = (
                 self._determine_placements()
@@ -509,13 +515,8 @@ class WinnerDeterminationService:
         )
 
         def _reg_for_participant_id(pid: Optional[int]):
-            """Resolve a match participant id to a Registration, slot-aware."""
-            if not pid:
-                return None
-            qs = Registration.objects.filter(tournament=self.tournament)
-            if is_team_tournament:
-                return qs.filter(team_id=pid).first()
-            return qs.filter(id=pid).first()
+            """Resolve a match participant id to a Registration, using the stored name when ids collide."""
+            return resolve_registration(self.tournament, pid, participant_name(finals_match, pid), strict=True)
 
         winner_reg = _reg_for_participant_id(finals_match.winner_id)
 
@@ -544,7 +545,10 @@ class WinnerDeterminationService:
         runner_up_reg = _reg_for_participant_id(loser_id)
         
         # Third place: look for 3rd place match, or use semi-final losers with tie-breaker
-        third_place_reg = self._determine_third_place(final_bracket, winner_reg, runner_up_reg)
+        third_place_reg = self._determine_third_place(
+            final_bracket, winner_reg, runner_up_reg,
+            winner_pid=finals_match.winner_id, runner_up_pid=loser_id,
+        )
         
         determination_method = 'normal'
         
@@ -561,7 +565,9 @@ class WinnerDeterminationService:
         self,
         final_bracket: Bracket,
         winner: Registration,
-        runner_up: Registration
+        runner_up: Optional[Registration],
+        winner_pid: Optional[int] = None,
+        runner_up_pid: Optional[int] = None,
     ) -> Optional[Registration]:
         """
         Determine third place finisher.
@@ -586,15 +592,15 @@ class WinnerDeterminationService:
             is_deleted=False,
             round_number=highest_round - 1
         ).exclude(
-            Q(winner_id=winner.id) | Q(winner_id=runner_up.id)
+            Q(winner_id=winner_pid) | Q(winner_id=runner_up_pid)
         ).order_by('-round_number').first()
         
         if third_place_match and third_place_match.winner_id:
             # Find which registration this winner_id belongs to
-            third_place = Registration.objects.filter(
-                tournament=self.tournament,
-                id=third_place_match.winner_id
-            ).first()
+            third_place = resolve_registration(
+                self.tournament, third_place_match.winner_id,
+                participant_name(third_place_match, third_place_match.winner_id), strict=True,
+            )
             
             if third_place:
                 self.audit_steps.append({
@@ -610,14 +616,14 @@ class WinnerDeterminationService:
         
         # Find semi-final losers (participants who lost to finalists)
         # Use IDs for all comparisons
-        winner_id = self._rid(winner)
-        runner_up_id = self._rid(runner_up)
+        winner_id = winner_pid
+        runner_up_id = runner_up_pid
         
         semi_final_losers = []
         semi_finals = Match.objects.filter(
             bracket=final_bracket,
             is_deleted=False,
-            winner_id__in=[winner_id, runner_up_id]
+            winner_id__in=[i for i in (winner_id, runner_up_id) if i]
         )
         
         for match in semi_finals:
@@ -629,10 +635,7 @@ class WinnerDeterminationService:
             
             # Exclude winner and runner_up from losers list
             if loser_id and loser_id not in [winner_id, runner_up_id]:
-                loser_reg = Registration.objects.filter(
-                    id=loser_id,
-                    tournament=self.tournament
-                ).first()
+                loser_reg = resolve_registration(self.tournament, loser_id, participant_name(match, loser_id), strict=True)
                 if loser_reg:
                     semi_final_losers.append(loser_reg)
         

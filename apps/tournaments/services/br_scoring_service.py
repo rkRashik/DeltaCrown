@@ -108,13 +108,14 @@ class BRScoringService:
                 raise ValidationError(f"Result row {idx}: kills cannot be negative.")
             if pid in seen_pids:
                 raise ValidationError(f"Duplicate participant_id={pid} in results.")
+            if placement in seen_placements:
+                raise ValidationError(f"Duplicate placement={placement}: two squads cannot share a finish position.")
             seen_pids.add(pid)
             seen_placements.append(placement)
             cleaned.append({'participant_id': pid, 'placement': placement, 'kills': kills})
 
-        # Soft check: placements should be roughly contiguous from 1
-        if 1 not in seen_placements:
-            logger.warning("BR lobby results submitted without a 1st-place entry.")
+        if len(cleaned) < 2:
+            raise ValidationError("A lobby needs results for at least two squads.")
         return cleaned
 
     # ── Apply / Recalculate ──────────────────────────────────────────────────
@@ -173,11 +174,12 @@ class BRScoringService:
         match.game_scores = {'br_results': cleaned}
         match.state = Match.COMPLETED
         match.completed_at = timezone.now()
-        # Winner = #1 placement
-        winner_row = next((r for r in cleaned if r['placement'] == 1), None)
-        if winner_row:
-            match.winner_id = winner_row['participant_id']
-        match.save(update_fields=['game_scores', 'state', 'completed_at', 'winner_id'])
+        # The best and the worst placed entrants stand in for winner/loser: a completed Match must name both
+        # (chk_match_completed_has_winner), and lobbies may include squads outside the event, so 1st place need not be ours.
+        ordered_rows = sorted(cleaned, key=lambda r: r['placement'])
+        match.winner_id = ordered_rows[0]['participant_id']
+        match.loser_id = ordered_rows[-1]['participant_id']
+        match.save(update_fields=['game_scores', 'state', 'completed_at', 'winner_id', 'loser_id'])
 
         # Replay all COMPLETED lobbies and recompute the leaderboard from zero.
         BRScoringService.recalculate_leaderboard(match.tournament_id)

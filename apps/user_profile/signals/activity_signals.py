@@ -38,7 +38,14 @@ def on_tournament_registration(sender, instance, created, **kwargs):
     # Only record if status is CONFIRMED
     if instance.status != 'confirmed':
         return
-    
+
+    # A team registration has no user (registration_user_xor_team). One join event per registration is all the activity
+    # table allows (unique on source_model, source_id, event_type), so per-player events for a lineup would need a schema
+    # change; until then team joins are not recorded here (they never were: this used to raise and log an error).
+    if instance.user_id is None:
+        logger.debug("Registration %s belongs to a team; no individual join activity recorded", instance.id)
+        return
+
     try:
         # Record tournament join event (idempotent)
         event = UserActivityService.record_tournament_join(
@@ -96,17 +103,13 @@ def on_match_completed(sender, instance, created, **kwargs):
         return
     
     try:
-        # Team matches may store team IDs in winner_id/loser_id. Activity events
-        # are user-scoped, so skip if these IDs are not real users.
-        from django.contrib.auth import get_user_model
+        # The stored numbers may be team or registration ids; only a resolved Solo result names two players.
+        from apps.tournaments.services.result_identity import solo_result_user_ids
 
-        UserModel = get_user_model()
-        if not UserModel.objects.filter(id=instance.winner_id).exists() or not UserModel.objects.filter(id=instance.loser_id).exists():
-            logger.debug(
-                "Skipping match activity for match %s: winner/loser are not user IDs",
-                instance.id,
-            )
+        users = solo_result_user_ids(instance)
+        if not users:
             return
+        winner_user_id, loser_user_id = users
 
         # Extract scores if available
         winner_score = None
@@ -125,8 +128,8 @@ def on_match_completed(sender, instance, created, **kwargs):
         # Record match result events (idempotent)
         winner_event, loser_event = UserActivityService.record_match_result(
             match_id=instance.id,
-            winner_id=instance.winner_id,
-            loser_id=instance.loser_id,
+            winner_id=winner_user_id,
+            loser_id=loser_user_id,
             winner_score=winner_score,
             loser_score=loser_score,
             timestamp=instance.completed_at or timezone.now()

@@ -238,7 +238,8 @@ class MatchReadModel:
         from types import SimpleNamespace
         label_shim = SimpleNamespace(
             round_number=canonical_round_number,
-            bracket_id=m.bracket_id or getattr(self._bracket, 'id', None),
+            # group matches must not borrow the playoff bracket's round names
+            bracket_id=m.bracket_id or (getattr(self._bracket, 'id', None) if stage == 'knockout' else None),
         )
         round_label = ''
         if canonical_round_number:

@@ -144,6 +144,11 @@ def on_registration_status_change(
     """
     if not _is_enabled():
         return
+    if user_id is None:
+        # Team registrations belong to a team, not a user (registration_user_xor_team): there is no personal activity feed
+        # or audit subject for them, so this is expected, not a failure to log.
+        logger.debug('Registration %s (%s) has no individual subject; no personal activity recorded', registration_id, status)
+        return
     
     try:
         idempotency_key = _generate_idempotency_key(

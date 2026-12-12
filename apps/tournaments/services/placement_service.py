@@ -37,6 +37,7 @@ from apps.tournaments.models import (
     Tournament,
     TournamentResult,
 )
+from apps.tournaments.services.result_identity import AmbiguousParticipant
 from apps.tournaments.services.winner_service import WinnerDeterminationService
 
 logger = logging.getLogger(__name__)
@@ -123,6 +124,10 @@ class PlacementService:
                 ordered = bracket_ordered
             else:
                 ordered = cls._overlay_completed_third_place_rows(ordered, bracket_ordered)
+            # A saved result without a runner-up must not lose the real finalist from the played final.
+            placed = {row['placement'] for row in ordered}
+            ordered += [row for row in bracket_ordered if row['placement'] in (1, 2) and row['placement'] not in placed]
+            ordered.sort(key=lambda row: row['placement'])
 
         return cls._sanitize_unresolved_single_elim_standings(tournament, ordered)
 
@@ -326,7 +331,11 @@ class PlacementService:
         if participation_type == Tournament.TEAM:
             lookup_order = ['team_id', 'user_id', 'pk']
         elif participation_type == Tournament.SOLO:
-            lookup_order = ['user_id', 'pk', 'team_id']
+            from apps.tournaments.services.result_identity import resolve_registration
+            reg = resolve_registration(tournament, participant_id, participant_name, strict=True)
+            if reg or not participant_id:
+                return reg
+            lookup_order = ['team_id']
         else:
             lookup_order = ['pk', 'team_id', 'user_id']
 
@@ -588,6 +597,8 @@ class PlacementService:
             try:
                 service = WinnerDeterminationService(tournament, created_by=actor)
                 result = service.determine_winner()
+            except AmbiguousParticipant:
+                raise  # never fall back to a guess when the stored id could name two entrants
             except Exception as det_err:
                 # Determination can fail if bracket matches aren't all resolved
                 # (e.g. legacy tournaments with disputed/skipped matches). In
