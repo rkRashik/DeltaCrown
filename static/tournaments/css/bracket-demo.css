@@ -119,6 +119,9 @@ svg.bracket-connectors {
 .dc-state-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--ol-text-muted, #9aa0aa); }
 .dc-state-badge.live { color: var(--ol-danger, #f08a7c); font-weight: 600; }
 .dc-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.dc-bracket-lane{padding:16px 0 24px}
+.dc-bracket-lane + .dc-bracket-lane{border-top:1px solid rgba(255,255,255,.08);margin-top:8px}
+.dc-bracket-lane-title{margin:0 0 56px;font-size:13px;font-weight:600;color:rgba(246,241,231,.7)}
 .dc-bracket-empty { padding: 48px 16px; text-align: center; font-size: 0.875rem; color: var(--ol-text-muted, #9aa0aa); }
 
 @media (prefers-reduced-motion: reduce) { .dc-match-card { transition: none; } }

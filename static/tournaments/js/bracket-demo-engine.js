@@ -95,7 +95,7 @@
     var isFinal = !!match.is_final;
     var isThird = isThirdPlaceMatch(match);
     var nodeAttr = match.node_json ? ' data-node="' + esc(match.node_json) + '"' : '';
-    var label = isFinal ? 'Final' : isThird ? 'Third place' : ('Match ' + (match.match_number || match.render_label || ''));
+    var label = match.card_label || (isFinal ? (match.final_label || 'Final') : isThird ? 'Third place' : ('Match ' + (match.match_number || match.render_label || '')));
     var aria = label + ': ' + (p1.name || 'to be decided') + ' versus ' + (p2.name || 'to be decided');
     return [
       '<div class="match-wrapper" id="' + id + '" data-next="' + next + '" data-side="' + esc(side) + '"' + (match.is_mine ? ' data-mine="1"' : '') + '>',
@@ -115,12 +115,13 @@
       return {
         round_number: Number(round.round_number || 0),
         round_name: round.round_name || round.round_label || '',
+        lane: round.lane || '',
         matches: (round.matches || []).map(function (m, idx) {
           var out = Object.assign({}, m);
           out.round_name = round.round_name || round.round_label || '';
           out.render_id = 'h-' + (round.round_number || 0) + '-' + (m.match_number || idx + 1) + '-' + (m.id || idx);
           out.is_mine = !!(mine && ((m.participant1 && m.participant1.id === mine) || (m.participant2 && m.participant2.id === mine)));
-          if (ri === last && round.matches.length === 1 && !m.is_third_place_match) out.is_final = true;
+          if (!round.lane && ri === last && round.matches.length === 1 && !m.is_third_place_match) out.is_final = true;
           return out;
         }),
       };
@@ -244,6 +245,45 @@
       '</div>';
   }
 
+  // Swiss and other round-based formats: columns of pairings, no tree, no champion card.
+  function roundsHtml(rounds, prefix) {
+    rounds.forEach(function (round, ri) {
+      round.matches.forEach(function (match, mi) {
+        match.render_id = match.render_id || (prefix + '-r' + ri + '-' + mi);
+        match.is_final = false;
+        match.card_label = 'Board ' + (match.match_number || mi + 1);
+      });
+    });
+    return '<div class="dc-bracket-container relative flex items-start gap-12 lg:gap-20 min-w-max">' +
+      rounds.map(function (round) { return columnHtml(round, round.round_name, 'left', prefix); }).join('') + '</div>';
+  }
+
+  // Double elimination: winners tree, losers rounds, then the grand final, each in its own lane.
+  var LANE_TITLES = { winners: 'Winners bracket', losers: 'Losers bracket', grand_final: 'Grand final' };
+  function lanesHtml(rounds, prefix) {
+    return ['winners', 'losers', 'grand_final'].map(function (lane) {
+      var laneRounds = rounds.filter(function (r) { return r.lane === lane; });
+      if (!laneRounds.length) return '';
+      if (lane === 'winners') {
+        assignStandardNext(laneRounds, prefix + '-w');
+        laneRounds.forEach(function (r) { r.matches.forEach(function (m) { m.is_final = false; }); });
+      } else {
+        laneRounds.forEach(function (r, ri) {
+          r.matches.forEach(function (m, mi) {
+            m.render_id = m.render_id || (prefix + '-' + lane + '-' + ri + '-' + mi);
+            m.is_final = lane === 'grand_final' && !/reset/i.test(r.round_name);
+            m.final_label = 'Grand final';
+          });
+        });
+      }
+      return '<section class="dc-bracket-lane" aria-label="' + LANE_TITLES[lane] + '">' +
+        '<h3 class="dc-bracket-lane-title">' + LANE_TITLES[lane] + '</h3>' +
+        '<div class="dc-bracket-container relative flex items-start gap-12 lg:gap-20 min-w-max">' +
+        laneRounds.map(function (round) { return columnHtml(round, round.round_name, 'left', prefix); }).join('') +
+        '</div></section>';
+    }).join('');
+  }
+
   function splitHtml(rounds, prefix) {
     var finalRound = rounds[rounds.length - 1] || { matches: [] };
     var finalMatch = (finalRound.matches || [])[0] || null;
@@ -334,7 +374,9 @@
     var prefix = options.prefix || ('dc-bk-' + Math.floor(Math.random() * 100000));
     var teams = estimateTeams(rounds);
     var bracketHtml;
-    if (!hasDouble && teams >= 16 && rounds.length >= 3) bracketHtml = splitHtml(rounds, prefix);
+    if (rounds.some(function (r) { return r.lane; })) bracketHtml = lanesHtml(rounds, prefix);
+    else if (fmt.indexOf('swiss') >= 0) bracketHtml = roundsHtml(rounds, prefix);
+    else if (!hasDouble && teams >= 16 && rounds.length >= 3) bracketHtml = splitHtml(rounds, prefix);
     else bracketHtml = standardHtml(rounds, prefix);
     root.classList.add('dc-bracket-render-root');
     root.style.transform = 'none';

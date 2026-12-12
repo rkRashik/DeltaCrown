@@ -1685,6 +1685,46 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
     }
 
 
+def _double_elimination_rounds(bracket, media_map):
+    """Winners, losers and grand-final rounds as separate lanes (the same round number exists in several lanes)."""
+    from apps.brackets.models import BracketNode
+
+    named = {(r.get('bracket_type'), int(r.get('round_number') or 0)): r.get('round_name')
+             for r in ((bracket.bracket_structure or {}).get('rounds') or [])}
+    winners_rounds = {rn for (kind, rn) in named if kind == 'main'}
+    lanes, order = {}, {'winners': 0, 'losers': 1, 'grand_final': 2}
+
+    def side(node, match, n):
+        pid = getattr(match, f'participant{n}_id', None) if match else getattr(node, f'participant{n}_id')
+        name = (getattr(match, f'participant{n}_name', '') if match else getattr(node, f'participant{n}_name')) or ''
+        winner = getattr(match, 'winner_id', None) if match else node.winner_id
+        return {'id': pid, 'name': name or 'TBD', 'score': getattr(match, f'participant{n}_score', 0) if match else 0,
+                'is_winner': bool(winner and pid and winner == pid), 'logo_url': media_map.get(pid, '') if pid else ''}
+
+    for node in BracketNode.objects.filter(bracket=bracket).select_related('match').order_by('round_number', 'match_number_in_round'):
+        rn = node.round_number
+        if node.bracket_type == BracketNode.LOSERS:
+            lane, label = 'losers', named.get(('losers', rn))
+        elif rn in winners_rounds:
+            lane, label = 'winners', named.get(('main', rn))
+        else:
+            lane, label = 'grand_final', named.get(('grand_final', rn)) or named.get(('grand_final_reset', rn))
+            if 'reset' in str(label or '').lower() and not (node.participant1_id or node.participant2_id):
+                continue  # a reset only exists if the lower-bracket finalist wins the first grand final
+        match = node.match
+        entry = lanes.setdefault((lane, rn), {
+            'round_number': rn, 'round_name': label or f'Round {rn}', 'lane': lane,
+            'group_id': None, 'group_name': None, 'matches': []})
+        entry['matches'].append({
+            'id': match.id if match else None, 'match_number': node.match_number_in_round,
+            'state': match.state if match else 'pending', 'state_display': match.get_state_display() if match else 'TBD',
+            'bracket_type': node.bracket_type, 'lane': lane, 'phase': 'knockout_stage', 'is_third_place_match': False,
+            'participant1': side(node, match, 1), 'participant2': side(node, match, 2),
+            'scheduled_at': match.scheduled_time.isoformat() if match and match.scheduled_time else None,
+            'lobby_state': 'completed' if match and match.state in ('completed', 'forfeit') else 'upcoming_not_open'})
+    return [lanes[key] for key in sorted(lanes, key=lambda k: (order[k[0]], k[1]))]
+
+
 def _build_hub_official_pass(user, tournament, registration, *, team_name='', is_team=False, is_captain=False, hub_critical_locked=False):
     username = user.username if user and user.is_authenticated else 'Participant'
     display_name = (user.get_full_name() or username) if user and user.is_authenticated else 'Participant'
@@ -4538,6 +4578,8 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                 round_payload['matches'].sort(key=lambda m: m.get('match_number') or 0)
 
             rounds_payload.sort(key=lambda r: r.get('round_number') or 0)
+            if 'double' in str(bracket.format or '').lower():
+                rounds_payload = _double_elimination_rounds(bracket, slot_media_map)
         if bracket is None and is_pure_knockout and rounds_payload:
             # Rounds that follow the persisted ones: structure only, every slot "TBD" (no invented opponents).
             _tbd = lambda: {'id': None, 'name': 'TBD', 'score': 0, 'is_winner': False, 'logo_url': ''}

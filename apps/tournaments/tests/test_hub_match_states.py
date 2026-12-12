@@ -243,3 +243,28 @@ def test_a_registration_id_that_equals_another_entrants_user_id_does_not_claim_t
     client.force_login(me)
     data = client.get(reverse('tournaments:hub_matches_api', kwargs={'slug': tournament.slug})).json()
     assert data['active_matches'] == [] and not data.get('completed_matches')
+
+
+def test_double_elimination_hub_bracket_keeps_winners_losers_and_grand_final_apart(arena, client):
+    """The payload used to merge lanes by round number ("WB Quarterfinal" held losers matches, then "Round of 128")."""
+    from django.urls import reverse
+    from apps.tournaments.services import format_strategy as fs
+    _, _, me, _ = arena
+    organizer = User.objects.get(username='hs-org')
+    game = Game.objects.get(slug='hub-state-game')
+    now = timezone.now()
+    t = Tournament.objects.create(
+        name='Hub DE Cup', slug='hub-de-cup', organizer=organizer, game=game, format=Tournament.DOUBLE_ELIM,
+        participation_type=Tournament.SOLO, max_participants=8, min_participants=2, status=Tournament.LIVE,
+        registration_start=now - timedelta(days=3), registration_end=now - timedelta(days=2), tournament_start=now - timedelta(days=1))
+    for i in range(4):
+        user = me if i == 0 else User.objects.create_user(username=f'de{i}', email=f'de{i}@example.test', password=None)
+        Registration.objects.create(tournament=t, user=user, status=Registration.CONFIRMED, registration_data={})
+    fs.DoubleEliminationStrategy().generate_fixtures(t, {})
+    client.force_login(me)
+    data = client.get(reverse('tournaments:hub_bracket_api', kwargs={'slug': t.slug})).json()
+    lanes = [r['lane'] for r in data['rounds']]
+    assert lanes == sorted(lanes, key={'winners': 0, 'losers': 1, 'grand_final': 2}.get)
+    assert {'winners', 'losers', 'grand_final'} <= set(lanes)
+    assert not any(r['round_name'].startswith('Round of') for r in data['rounds'])
+    assert all(m.get('lane') == r['lane'] for r in data['rounds'] for m in r['matches'])
