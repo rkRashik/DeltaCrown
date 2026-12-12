@@ -91,7 +91,7 @@ def initials(value, length=2):
         return '?'
     length = int(length or 2)
     words = [w for w in re.split(r"[\s_\-.]+", text) if w]
-    letters = [w[0] for w in words if w[0].isalnum()]
+    letters = [w[0] for w in words if w[0].isalnum() and w.lower() not in ('of', 'the', 'and', 'a', 'vs')]
     if len(letters) >= 2:
         return ''.join(letters[:length]).upper()
     return re.sub(r'[^0-9A-Za-z]', '', text)[:length].upper() or text[:length].upper()

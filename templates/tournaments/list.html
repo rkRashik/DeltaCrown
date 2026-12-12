@@ -443,7 +443,7 @@
                 {% if game.icon %}
                 <img src="{{ game.icon }}" class="w-6 h-6 rounded object-cover border border-white/10" alt="{{ game.name }}" width="24" height="24" loading="lazy" decoding="async">
                 {% else %}
-                <div class="w-6 h-6 rounded bg-dc-cyan/20 text-dc-cyan flex items-center justify-center text-[10px] font-bold">{{ game.name|truncatechars:2 }}</div>
+                <div class="w-6 h-6 rounded bg-dc-cyan/20 text-dc-cyan flex items-center justify-center text-[10px] font-bold">{{ game.name|initials }}</div>
                 {% endif %}
                 <span class="text-sm font-semibold group-hover:text-white">{{ game.name }}</span>
               </a>
