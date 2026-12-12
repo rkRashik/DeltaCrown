@@ -1771,8 +1771,17 @@ def update_organization_member_role(request: Request, org_slug: str, member_id: 
                 status=status.HTTP_400_BAD_REQUEST
             )
         
+        from apps.organizations.models import Organization
+        org = Organization.objects.filter(slug=org_slug).only('id').first()
+        if org is None:
+            return Response(
+                {'error_code': 'ORG_NOT_FOUND', 'message': f'Organization not found: {org_slug}'},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
         # Update role
         OrganizationService.update_member_role(
+            organization_id=org.id,
             membership_id=member_id,
             new_role=new_role,
             updated_by_user_id=request.user.id
@@ -1862,6 +1871,7 @@ def remove_organization_member(request: Request, org_slug: str, member_id: int) 
         
         # Remove member
         OrganizationService.remove_organization_member(
+            organization_id=org.id,
             membership_id=member_id,
             removed_by_user_id=request.user.id
         )
