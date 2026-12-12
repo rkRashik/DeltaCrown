@@ -5469,13 +5469,13 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
             else:
                 match_data['opponent_logo_url'] = ''
 
-            if m.state in ('completed', 'forfeit', 'cancelled', 'disputed'):
+            if m.state in ('completed', 'forfeit', 'cancelled'):
                 history.append(match_data)
             else:
                 active.append(match_data)
 
         # Sort active: knockout matches first, then by state priority
-        _state_priority = {'live': 0, 'in_progress': 0, 'pending_result': 1, 'ready': 2, 'check_in': 3, 'scheduled': 4}
+        _state_priority = {'live': 0, 'in_progress': 0, 'disputed': 1, 'pending_result': 1, 'ready': 2, 'check_in': 3, 'scheduled': 4}
         active.sort(key=lambda x: (
             0 if x.get('round_name') != 'Group Stage' else 1,
             _state_priority.get(x.get('state', ''), 9),

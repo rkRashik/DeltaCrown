@@ -8073,8 +8073,8 @@ const HubEngine = (() => {
 
         let dayLabel, dateLabel;
         if (dayKey === 'Unscheduled') {
-          dayLabel = 'TBD';
-          dateLabel = 'Unsched.';
+          dayLabel = 'TIME';
+          dateLabel = 'TBD';
         } else {
           const d = info.date;
           dayLabel = isToday ? 'TODAY' : ['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()];
@@ -8170,7 +8170,7 @@ const HubEngine = (() => {
         const color = stateColors[m.state] || '#6b7280';
         const time = m.scheduled_at
           ? _formatTime(m.scheduled_at, { hour: '2-digit', minute: '2-digit' })
-          : '—';
+          : 'TBD';
         const isLive = m.state === 'live';
         const isCompleted = m.state === 'completed' || m.state === 'forfeit';
         const isParticipantOwnMatch = Boolean(m.is_my_match && !m.is_staff_view);
@@ -8198,8 +8198,8 @@ const HubEngine = (() => {
         const p2Border = (!isP1You && isParticipantOwnMatch) ? 'border-white/15 ' : 'border-white/10';
         const p1NameClass = isP1You ? 'text-[color:var(--ol-saffron)]' : 'text-white';
         const p2NameClass = (!isP1You && isParticipantOwnMatch) ? 'text-[color:var(--ol-saffron)]' : 'text-gray-400';
-        const p1AvatarHtml = _renderAvatarInner(p1Name, p1Logo, 'text-xs font-black text-white', 'w-full h-full object-cover');
-        const p2AvatarHtml = _renderAvatarInner(p2Name, p2Logo, 'text-xs font-black text-white', 'w-full h-full object-cover opacity-50');
+        const p1AvatarHtml = _renderAvatarInner(m.p1_name || p1Name, p1Logo, 'text-xs font-black text-white', 'w-full h-full object-cover');
+        const p2AvatarHtml = _renderAvatarInner(isParticipantOwnMatch && !m.is_staff_view ? (m.opponent_name || p2Name) : (m.p2_name || p2Name), p2Logo, 'text-xs font-black text-white', 'w-full h-full object-cover');
 
         // Score display for completed matches
         let centerContent;
@@ -8227,20 +8227,20 @@ const HubEngine = (() => {
         html += `
           <div class="premium-card p-5 border-l-4 mb-4 hover:bg-white/5 transition group${isCompleted ? ' cursor-pointer' : ''}" style="border-left-color:${color}" ${schedCardClick}>
             <div class="flex flex-col md:flex-row items-center gap-6 relative z-10">
-              <div class="w-full md:w-32 text-center border-b md:border-b-0 md:border-r border-white/10 pb-4 md:pb-0 md:pr-6 shrink-0">
-                <p class="font-bold text-3xl text-white">${_esc(time)}</p>
+              <div class="w-full md:w-36 text-center border-b md:border-b-0 md:border-r border-white/10 pb-4 md:pb-0 md:pr-6 shrink-0">
+                <p class="font-bold text-2xl whitespace-nowrap text-white">${_esc(time)}</p>
                 <p class="text-xs text-[color:var(--ol-saffron)] mt-1 ">${_esc(m.round_name || 'Round')}</p>
               </div>
 
               <div class="flex-1 w-full flex items-center justify-between md:justify-center gap-4 md:gap-10">
-                <div class="flex items-center gap-4 w-[40%] md:w-auto justify-end">
-                  <span class="font-display font-bold text-lg ${p1NameClass} text-right truncate">${p1Name}</span>
-                  <div class="w-12 h-12 rounded-xl bg-[#050508] overflow-hidden shrink-0 border ${p1Border}">${p1AvatarHtml}</div>
+                <div class="flex flex-col-reverse md:flex-row items-center gap-2 md:gap-4 w-[40%] md:w-auto md:justify-end min-w-0">
+                  <span class="font-display font-bold text-sm md:text-lg ${p1NameClass} text-center md:text-right [overflow-wrap:anywhere] md:truncate">${p1Name}</span>
+                  <div class="w-12 h-12 rounded-xl bg-white/5 overflow-hidden shrink-0 border flex items-center justify-center ${p1Border}">${p1AvatarHtml}</div>
                 </div>
                 ${centerContent}
-                <div class="flex items-center gap-4 w-[40%] md:w-auto justify-start">
-                  <div class="w-12 h-12 rounded-xl bg-[#050508] overflow-hidden shrink-0 border ${p2Border}">${p2AvatarHtml}</div>
-                  <span class="font-display font-bold text-lg ${p2NameClass} truncate">${p2Name}</span>
+                <div class="flex flex-col md:flex-row items-center gap-2 md:gap-4 w-[40%] md:w-auto md:justify-start min-w-0">
+                  <div class="w-12 h-12 rounded-xl bg-white/5 overflow-hidden shrink-0 border flex items-center justify-center ${p2Border}">${p2AvatarHtml}</div>
+                  <span class="font-display font-bold text-sm md:text-lg ${p2NameClass} text-center md:text-left [overflow-wrap:anywhere] md:truncate">${p2Name}</span>
                 </div>
               </div>
 
@@ -9072,11 +9072,9 @@ const HubEngine = (() => {
     if (platform) meta.push(String(platform));
     if (source.seed) meta.push(`Seed #${source.seed}`);
 
-    if (!meta.length) {
-      meta.push(source.type === 'team' ? 'Team' : 'Solo');
-    }
-
-    meta.push('Verified');
+    // Everyone listed here is confirmed, so only an unconfirmed entry (the viewer's own) gets a status.
+    if (source.verified === false && source.status_label) meta.push(String(source.status_label));
+    if (!meta.length) return '';
 
     return `<span class="px-2 py-0.5 rounded border border-white/10 bg-white/5 text-xs font-bold text-gray-300 inline-flex items-center gap-1">${_esc(meta.join(' • '))}</span>`;
   }

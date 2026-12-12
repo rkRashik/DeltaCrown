@@ -65,6 +65,17 @@ def test_the_matches_api_carries_the_next_step_for_the_player(client, cup):
     assert data['active_matches'][0]['next_step']['viewer_is_player'] is True
 
 
+def test_a_disputed_match_stays_in_current_matches_so_the_player_sees_it(client, cup):
+    t, bracket, me, rival, now = cup
+    Match.objects.create(tournament=t, bracket=bracket, round_number=1, match_number=1, participant1_id=me.id, participant1_name='me',
+                         participant2_id=rival.id, participant2_name='rival', state=Match.DISPUTED,
+                         scheduled_time=now - timedelta(minutes=30))
+    client.force_login(me)
+    data = _matches(client, t)
+    assert [m['next_step']['code'] for m in data['active_matches']] == ['disputed']
+    assert data['match_history'] == []
+
+
 def test_each_side_sees_whether_it_still_has_to_report(client, cup):
     from apps.tournaments.models.result_submission import MatchResultSubmission
     t, bracket, me, rival, now = cup

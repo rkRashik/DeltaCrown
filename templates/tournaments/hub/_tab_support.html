@@ -40,7 +40,7 @@
       </div>
       <div class="flex-1 min-w-0">
         <p class="text-sm font-bold text-white group-hover:text-[#5865F2] transition-colors">Discord Server</p>
-        <p class="text-xs text-gray-500">Fastest way to get help</p>
+        <p class="text-xs text-gray-500">Chat with the organizer and other players</p>
       </div>
       <i data-lucide="external-link" class="w-3.5 h-3.5 text-gray-600 group-hover:text-[#5865F2] transition-colors"></i>
     </a>
@@ -54,7 +54,7 @@
       </div>
       <div class="flex-1 min-w-0">
         <p class="text-sm font-bold text-white group-hover:text-[#1DA1F2] transition-colors">X / Twitter</p>
-        <p class="text-xs text-gray-500">DM for quick inquiries</p>
+        <p class="text-xs text-gray-500">Message the organizer</p>
       </div>
       <i data-lucide="external-link" class="w-3.5 h-3.5 text-gray-600 group-hover:text-[#1DA1F2] transition-colors"></i>
     </a>
@@ -102,30 +102,6 @@
         {% endif %}
       </div>
 
-      {% comment %}Response Time / SLA Info{% endcomment %}
-      <div class="hub-glass rounded-xl p-5 border border-white/5">
-        <p class="text-xs font-black text-gray-500 mb-4">
-          <i data-lucide="clock" class="w-3 h-3 inline-block mr-1 align-text-bottom"></i>
-          Expected Response
-        </p>
-        <div class="space-y-3">
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-gray-400">General Inquiries</span>
-            <span class="text-xs font-bold text-white">24–48 hours</span>
-          </div>
-          <div class="h-px bg-white/5"></div>
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-gray-400">Disputes</span>
-            <span class="text-xs font-bold text-[#FFB800]">Within 24 hours</span>
-          </div>
-          <div class="h-px bg-white/5"></div>
-          <div class="flex items-center justify-between">
-            <span class="text-xs text-gray-400">Urgent / Live Match</span>
-            <span class="text-xs font-bold text-[#f0857b]">ASAP (use Discord)</span>
-          </div>
-        </div>
-      </div>
-
       {% comment %}Guidelines{% endcomment %}
       <div class="hub-glass rounded-xl p-5 border border-white/5">
         <p class="text-xs font-black text-gray-500 mb-3">
@@ -143,11 +119,11 @@
           </li>
           <li class="flex items-start gap-2">
             <span class="text-[var(--game-primary)] mt-0.5">•</span>
-            <span>Dispute decisions by the organizer are final. Repeated and frivolous disputes may result in penalties</span>
+            <span>The organizer reviews every dispute against the tournament rules and the evidence you attach</span>
           </li>
           <li class="flex items-start gap-2">
             <span class="text-[var(--game-primary)] mt-0.5">•</span>
-            <span>For live match issues, use Discord for the fastest response</span>
+            {% if discord_url %}<span>For live match issues, use the organizer's Discord</span>{% else %}<span>For live match issues, include the match and your in-game name so the organizer can act quickly</span>{% endif %}
           </li>
         </ul>
       </div>
@@ -198,7 +174,7 @@
           {% comment %}Dispute-specific: Match selector{% endcomment %}
           <div id="support-dispute-fields" class="hidden space-y-3">
             <div>
-              <label class="text-xs font-black text-gray-500 mb-2 block">Match Reference</label>
+              <label for="support-match-ref" class="text-xs font-black text-gray-500 mb-2 block">Match Reference</label>
               <input type="text" id="support-match-ref" placeholder="e.g. Round 1 — Match #3 or Match ID"
                      class="support-input w-full">
             </div>
@@ -206,14 +182,14 @@
 
           {% comment %}Subject{% endcomment %}
           <div>
-            <label class="text-xs font-black text-gray-500 mb-2 block">Subject</label>
+            <label for="support-subject" class="text-xs font-black text-gray-500 mb-2 block">Subject</label>
             <input type="text" id="support-subject" placeholder="Brief description of your issue"
                    class="support-input w-full" maxlength="200">
           </div>
 
           {% comment %}Message{% endcomment %}
           <div>
-            <label class="text-xs font-black text-gray-500 mb-2 block">Message</label>
+            <label for="support-message" class="text-xs font-black text-gray-500 mb-2 block">Message</label>
             <textarea id="support-message" rows="5" placeholder="Describe your issue in detail. Include screenshots links if applicable."
                       class="support-input w-full resize-none" maxlength="2000"></textarea>
             <div class="flex items-center justify-between mt-1">
@@ -268,7 +244,7 @@
               <i data-lucide="chevron-down" class="w-4 h-4 text-gray-600 group-open:rotate-180 transition-transform"></i>
             </summary>
             <div class="px-3 pb-3 text-xs text-gray-400 leading-relaxed">
-              When your match is ready, you'll see a "Check In" notification on the Overview tab. Click the check-in button within the allowed time window. Both teams must check in for the match to begin.
+              When check-in opens for your match, a Check In button appears on My matches and in the match room. Check-in windows are set by the organizer, so watch the time shown on your match.
             </div>
           </details>
           <details class="support-faq-item group">
@@ -277,7 +253,7 @@
               <i data-lucide="chevron-down" class="w-4 h-4 text-gray-600 group-open:rotate-180 transition-transform"></i>
             </summary>
             <div class="px-3 pb-3 text-xs text-gray-400 leading-relaxed">
-              Select "Match Dispute" as the category above, enter the match reference, and describe the issue with evidence. The organizer will review your dispute within 24 hours.
+              Select "Match Dispute" as the category above, enter the match reference, and describe the issue with evidence. The organizer will review it and you can follow its status under Your Tickets.
             </div>
           </details>
           <details class="support-faq-item group">
@@ -295,7 +271,7 @@
               <i data-lucide="chevron-down" class="w-4 h-4 text-gray-600 group-open:rotate-180 transition-transform"></i>
             </summary>
             <div class="px-3 pb-3 text-xs text-gray-400 leading-relaxed">
-              Prizes are distributed after the tournament concludes. Go to the Prizes tab to claim your prize and provide your payout details. Processing times vary by payment method.
+              Prizes are handled by the organizer after the tournament concludes. The Prizes tab shows what is on offer and any payout step that applies to you.
             </div>
           </details>
         </div>

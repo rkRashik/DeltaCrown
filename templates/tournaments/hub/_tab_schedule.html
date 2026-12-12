@@ -10,12 +10,12 @@
     <div>
       <h2 class="font-semibold text-3xl text-white">Schedule</h2>
       <p class="text-xs text-gray-400 mt-2">
-        {% if tournament.format == 'round_robin' %}League fixtures. Every participant plays every other once. Swipe the date tape to browse.
-        {% elif tournament.format == 'swiss' %}Swiss-round pairings. Swipe the date tape to browse past and future rounds.
-        {% elif tournament.format == 'battle_royale' %}Lobby session schedule. Swipe the date tape to browse past and future lobbies.
-        {% elif current_stage == 'knockout_stage' %}Knockout fixtures are shown first. Swipe the date tape to browse.
-        {% elif current_stage == 'group_stage' %}Group stage fixtures. Swipe the date tape to browse past and future matches.
-        {% else %}Swipe the date tape to browse past and future fixtures.{% endif %}
+        {% if tournament.format == 'round_robin' %}League fixtures. Every participant plays every other once. Pick a day to see its fixtures.
+        {% elif tournament.format == 'swiss' %}Swiss-round pairings. Pick a day to see its rounds.
+        {% elif tournament.format == 'battle_royale' %}Lobby session schedule. Pick a day to see its lobbies.
+        {% elif current_stage == 'knockout_stage' %}Knockout fixtures are shown first. Pick a day to see its fixtures.
+        {% elif current_stage == 'group_stage' %}Group stage fixtures. Pick a day to see its matches.
+        {% else %}Pick a day to see its fixtures.{% endif %}
       </p>
       <p class="text-xs text-gray-500 mt-1" data-hub-timezone></p>
     </div>
