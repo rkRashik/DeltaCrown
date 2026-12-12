@@ -8,6 +8,7 @@ Handles invite listing, acceptance, and decline operations for:
 
 from typing import Dict, List, Any, Optional
 from django.db import transaction
+from django.db.models import Q
 from django.contrib.auth import get_user_model
 from django.utils import timezone
 from dataclasses import dataclass
@@ -93,7 +94,7 @@ class InviteExpiredError(InviteServiceError):
         super().__init__(
             error_code="INVITE_EXPIRED",
             message="Invite has expired",
-            safe_message="This invitation has expired and can no longer be accepted."
+            safe_message="This invitation has expired. Ask the team owner or manager to send you a new invitation."
         )
 
 
@@ -145,6 +146,44 @@ def _assert_no_active_game_membership(user, team):
     )
     if conflicting_membership:
         raise InviteConflictError(conflicting_membership.team.name)
+
+
+# ============================================================================
+# Invitation validity (the one rule every acceptance path uses)
+# ============================================================================
+
+def _paired_invites(user):
+    """The TeamInvite rows issued to this user (by account, or by e-mail before sign-up), newest first."""
+    match = Q(invited_user=user)
+    if user.email:
+        match |= Q(invited_user__isnull=True, invited_email__iexact=user.email)
+    return TeamInvite.objects.filter(match).order_by('-created_at', '-id')
+
+
+def _invite_state(pairs) -> str:
+    """'open', 'expired' or 'revoked' for an invited membership, from its paired invites (newest first).
+
+    No paired invite at all means a legacy invitation that never had an expiry: it stays open. Expired pairs that are
+    still PENDING are marked EXPIRED, so sender and recipient see the same status.
+    """
+    if not pairs:
+        return 'open'
+    now = timezone.now()
+    lapsed = [p for p in pairs if p.status == 'PENDING' and p.expires_at <= now]
+    for pair in lapsed:
+        pair.status = 'EXPIRED'
+        pair.save(update_fields=['status'])
+    if any(p.status == 'PENDING' for p in pairs):
+        return 'open'
+    return 'expired' if pairs[0].status == 'EXPIRED' else 'revoked'
+
+
+def _close_invites(pairs, status: str) -> None:
+    for pair in pairs:
+        if pair.status == 'PENDING':
+            pair.status = status
+            pair.responded_at = timezone.now()
+            pair.save(update_fields=['status', 'responded_at'])
 
 
 # ============================================================================
@@ -234,7 +273,13 @@ class TeamInviteService:
         
         # Convert membership invites
         membership_invites = []
+        pairs_by_team = {}
+        for pair in _paired_invites(user).filter(team_id__in=[m.team_id for m in membership_invites_qs]):
+            pairs_by_team.setdefault(pair.team_id, []).append(pair)
         for invite in membership_invites_qs:
+            state = _invite_state(pairs_by_team.get(invite.team_id, []))
+            if state == 'revoked' or invite.team.status != TeamStatus.ACTIVE:
+                continue
             game_name = game_lookup.get(invite.team_id, "Unknown Game")
             
             # Get inviter name (team creator or org name)
@@ -255,7 +300,7 @@ class TeamInviteService:
                 role=invite.role,
                 inviter_name=inviter_name,
                 created_at=invite.joined_at.isoformat() if invite.joined_at else timezone.now().isoformat(),
-                status=invite.status
+                status='EXPIRED' if state == 'expired' else invite.status
             ))
         
         # Convert email invites (filter expired)
@@ -292,7 +337,6 @@ class TeamInviteService:
         )
     
     @staticmethod
-    @transaction.atomic
     def accept_membership_invite(membership_id: int, actor_user_id: int) -> Dict[str, Any]:
         """
         Accept a TeamMembership invite.
@@ -310,20 +354,32 @@ class TeamInviteService:
             InviteNotFoundError: Membership doesn't exist
             InviteForbiddenError: User not authorized
             InviteAlreadyAcceptedError: Already accepted (idempotent)
-            
-        Query Budget: ≤6 queries
+            InviteExpiredError: The paired invitation ran out
         """
-        # Lock row to prevent race conditions
+        with transaction.atomic():
+            result = TeamInviteService._activate_membership(membership_id, actor_user_id)
+        if result is None:  # raised outside the transaction so the EXPIRED mark is kept
+            raise InviteExpiredError()
+        return result
+
+    @staticmethod
+    def _activate_membership(membership_id: int, actor_user_id: int) -> Optional[Dict[str, Any]]:
+        owner = TeamMembership.objects.filter(id=membership_id).select_related('user').first()
+        if owner is None:
+            raise InviteNotFoundError("Membership invite not found")
+
+        # Security check: only invited user can accept
+        if owner.user_id != actor_user_id:
+            raise InviteForbiddenError()
+
+        # Lock order everywhere: invites, then the membership (cancel_invite takes the same order).
+        pairs = list(_paired_invites(owner.user).filter(team_id=owner.team_id).select_for_update())
         try:
             membership = TeamMembership.objects.select_for_update().select_related('team').get(
                 id=membership_id
             )
         except TeamMembership.DoesNotExist:
             raise InviteNotFoundError("Membership invite not found")
-        
-        # Security check: only invited user can accept
-        if membership.user_id != actor_user_id:
-            raise InviteForbiddenError()
         
         # Idempotent: if already ACTIVE, return success
         if membership.status == MembershipStatus.ACTIVE:
@@ -333,11 +389,21 @@ class TeamInviteService:
         if membership.status != MembershipStatus.INVITED:
             raise InviteNotFoundError("Invite is not in pending state")
 
+        if membership.team.status != TeamStatus.ACTIVE:
+            raise InviteNotFoundError("The team is no longer active")
+
+        state = _invite_state(pairs)
+        if state == 'expired':
+            return None
+        if state == 'revoked':
+            raise InviteNotFoundError("Invite was withdrawn")
+
         _assert_no_active_game_membership(membership.user, membership.team)
         
         # Accept: change status to ACTIVE
         membership.status = MembershipStatus.ACTIVE
         membership.save(update_fields=['status'])
+        _close_invites(pairs, 'ACCEPTED')
 
         team = membership.team
         
@@ -385,6 +451,9 @@ class TeamInviteService:
             
         Query Budget: ≤6 queries
         """
+        owner = TeamMembership.objects.filter(id=membership_id, user_id=actor_user_id).select_related('user').first()
+        pairs = list(_paired_invites(owner.user).filter(team_id=owner.team_id).select_for_update()) if owner else []
+
         # Lock row
         try:
             membership = TeamMembership.objects.select_for_update().get(id=membership_id)
@@ -403,6 +472,8 @@ class TeamInviteService:
         old_status = membership.status
         membership.status = MembershipStatus.INACTIVE
         membership.save(update_fields=['status'])
+        _invite_state(pairs)  # anything already lapsed is recorded as EXPIRED, not DECLINED
+        _close_invites(pairs, 'DECLINED')
 
         TeamMembershipEvent.objects.create(
             membership=membership,
@@ -418,7 +489,6 @@ class TeamInviteService:
         return {'success': True}
     
     @staticmethod
-    @transaction.atomic
     def accept_email_invite(token: str, actor_user_id: int) -> Dict[str, Any]:
         """
         Accept an email-based TeamInvite.
@@ -437,9 +507,15 @@ class TeamInviteService:
             InviteExpiredError: Invite expired
             InviteForbiddenError: Email doesn't match
             InviteAlreadyAcceptedError: Already accepted
-            
-        Query Budget: ≤6 queries
         """
+        with transaction.atomic():
+            result = TeamInviteService._activate_from_token(token, actor_user_id)
+        if result is None:  # raised outside the transaction so the EXPIRED mark is kept
+            raise InviteExpiredError()
+        return result
+
+    @staticmethod
+    def _activate_from_token(token: str, actor_user_id: int) -> Optional[Dict[str, Any]]:
         user = User.objects.get(id=actor_user_id)
         
         # Lock row
@@ -450,21 +526,24 @@ class TeamInviteService:
         except TeamInvite.DoesNotExist:
             raise InviteNotFoundError("Email invite not found")
         
-        # Check expiry
-        if invite.is_expired():
-            invite.mark_expired_if_needed()
-            raise InviteExpiredError()
-        
-        # Security check: email must match
-        if invite.invited_email.lower() != user.email.lower():
+        # Security check: the intended recipient only (a blank address never matches a blank address)
+        if not invite.invited_email or invite.invited_email.lower() != (user.email or '').lower() \
+                or (invite.invited_user_id and invite.invited_user_id != user.id):
             raise InviteForbiddenError()
         
         # Check status
         if invite.status == 'ACCEPTED':
             raise InviteAlreadyAcceptedError()
+
+        if invite.status == 'EXPIRED' or invite.is_expired():
+            invite.mark_expired_if_needed()
+            return None
         
         if invite.status != 'PENDING':
             raise InviteNotFoundError("Invite is not in pending state")
+
+        if invite.team.status != TeamStatus.ACTIVE:
+            raise InviteNotFoundError("The team is no longer active")
 
         _assert_no_active_game_membership(user, invite.team)
         
@@ -475,6 +554,8 @@ class TeamInviteService:
         ).first()
         
         if existing_membership:
+            if existing_membership.status == MembershipStatus.SUSPENDED:
+                raise InviteForbiddenError()  # an old invitation never lifts a suspension
             if existing_membership.status == MembershipStatus.ACTIVE:
                 # Already a member - just mark invite accepted
                 invite.status = 'ACCEPTED'

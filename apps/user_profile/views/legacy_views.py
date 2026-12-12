@@ -553,11 +553,7 @@ def save_game_profiles(request):
     
     created_count = 0
     updated_count = 0
-    deleted_count = 0
     errors = []
-    
-    # Collect submitted games
-    submitted_games = set()
     
     # Process each of the 11 games
     for game_slug in ALL_GAMES:
@@ -566,7 +562,6 @@ def save_game_profiles(request):
         if not ign:
             continue
             
-        submitted_games.add(game_slug)
         
         # Prepare metadata
         metadata = {}
@@ -609,21 +604,11 @@ def save_game_profiles(request):
             errors.append(f"{game_slug}: Unexpected error")
             logger.error(f"Error saving {game_slug} for user {request.user.id}: {e}", exc_info=True)
     
-    # Delete passports not in submitted data
-    existing_passports = GameProfile.objects.filter(user=request.user)
-    for passport in existing_passports:
-        if passport.game not in submitted_games:
-            try:
-                passport.delete()
-                deleted_count += 1
-            except Exception as e:
-                errors.append(f"Error deleting {passport.game}")
-    
     # Show results
     if errors:
-        messages.warning(request, f'âš ï¸ Saved with errors: {created_count} created, {updated_count} updated, {deleted_count} deleted. Errors: {"; ".join(errors)}')
+        messages.warning(request, f'âš ï¸ Saved with errors: {created_count} created, {updated_count} updated. Errors: {"; ".join(errors)}')
     else:
-        messages.success(request, f'âœ… Game profiles saved successfully! ({created_count} created, {updated_count} updated, {deleted_count} deleted)')
+        messages.success(request, f'âœ… Game profiles saved successfully! ({created_count} created, {updated_count} updated)')
     
     return redirect('user_profile:settings')
 
@@ -807,47 +792,13 @@ def edit_game_profile(request, profile_id):
 @login_required
 def delete_game_profile(request, profile_id):
     """
-    Handle game profile deletion from settings page.
-    MIGRATED: GP-STABILIZE-02 - Now uses GamePassportService auditing.
+    Retired delete route. Deleting a passport needs the OTP flow, which also
+    applies the identity lock, team and tournament blocks and re-link cooldown.
     """
-    from apps.user_profile.models import GameProfile
-    from apps.user_profile.services.audit import AuditService
-    from apps.user_profile.models.audit import UserAuditEvent
-    
     if request.method == 'POST':
-        # Get the game profile or 404
-        game_profile = get_object_or_404(GameProfile, id=profile_id, user=request.user)
-        
-        try:
-            game_name = game_profile.game_display_name
-            game_code = game_profile.game
-            
-            # Audit before deletion
-            AuditService.record_event(
-                subject_user_id=request.user.id,
-                event_type='game_passport.deleted',
-                source_app='user_profile',
-                object_type='GameProfile',
-                object_id=game_profile.id,
-                actor_user_id=request.user.id,
-                before_snapshot={
-                    'game': game_code,
-                    'in_game_name': game_profile.in_game_name
-                },
-                metadata={
-                    'deleted_via': 'settings_form',
-                    'game_display_name': game_name
-                },
-                ip_address=request.META.get('REMOTE_ADDR'),
-                user_agent=request.META.get('HTTP_USER_AGENT')
-            )
-            
-            game_profile.delete()
-            messages.success(request, f'{game_name} profile deleted successfully!')
-        except Exception as e:
-            messages.error(request, f'Error deleting game profile: {str(e)}')
-            logger.error(f"Error deleting game profile {profile_id} for user {request.user.id}: {e}", exc_info=True)
-    
+        messages.error(request, 'Delete game passports from your Game Passport settings; '
+                                'a confirmation code is required.')
+
     return redirect('user_profile:settings')
 
 
@@ -1194,9 +1145,7 @@ def save_game_profiles_safe(request):
     
     created_count = 0
     updated_count = 0
-    deleted_count = 0
     errors = []
-    submitted_games = set()
     
     # Parse POST data for each game
     for game_slug in ALL_GAMES:
@@ -1205,7 +1154,6 @@ def save_game_profiles_safe(request):
         if not ign:
             continue
             
-        submitted_games.add(game_slug)
         
         # For MLBB, capture zone_id
         metadata = {}
@@ -1245,36 +1193,10 @@ def save_game_profiles_safe(request):
             errors.append(f"{game_slug}: Unexpected error")
             logger.error(f"Error saving {game_slug}: {e}", exc_info=True)
     
-    # Remove game profiles not in submitted data
-    existing_passports = GameProfile.objects.filter(user=request.user)
-    for passport in existing_passports:
-        if passport.game not in submitted_games:
-            try:
-                from apps.user_profile.services.audit import AuditService
-                AuditService.record_event(
-                    subject_user_id=request.user.id,
-                    event_type='game_passport.deleted',
-                    source_app='user_profile',
-                    object_type='GameProfile',
-                    object_id=passport.id,
-                    actor_user_id=request.user.id,
-                    before_snapshot={
-                        'game': passport.game,
-                        'in_game_name': passport.in_game_name
-                    },
-                    metadata={'deleted_via': 'batch_save'},
-                    ip_address=request.META.get('REMOTE_ADDR'),
-                    user_agent=request.META.get('HTTP_USER_AGENT')
-                )
-                passport.delete()
-                deleted_count += 1
-            except Exception as e:
-                errors.append(f"Error deleting {passport.game}")
-    
     if errors:
-        messages.warning(request, f'âš ï¸ Saved with errors: {created_count} created, {updated_count} updated, {deleted_count} deleted. Errors: {"; ".join(errors)}')
+        messages.warning(request, f'âš ï¸ Saved with errors: {created_count} created, {updated_count} updated. Errors: {"; ".join(errors)}')
     else:
-        messages.success(request, f'âœ… Game profiles saved successfully! ({created_count} created, {updated_count} updated, {deleted_count} deleted)')
+        messages.success(request, f'âœ… Game profiles saved successfully! ({created_count} created, {updated_count} updated)')
     
     return redirect('user_profile:settings')
 

@@ -28,6 +28,7 @@ GAME_FIELD_MAP = {
     'fc24': 'ea_id',
     'codm': 'codm_uid',
 }
+GAME_ID_FIELDS = frozenset(GAME_FIELD_MAP.values()) | {'mlbb_server_id'}
 
 
 @login_required
@@ -153,6 +154,9 @@ def update_game_id(request):
         if game_ids:
             # New format: {"game": "valorant", "game_ids": {"riot_id": "value"}}
             for field_name, field_value in game_ids.items():
+                # Request keys are untrusted: only game-ID fields may be written.
+                if field_name not in GAME_ID_FIELDS:
+                    continue
                 if field_value and hasattr(profile, field_name):
                     setattr(profile, field_name, field_value.strip())
                     logger.info(f"User {request.user.username} updated {field_name}: {field_value}")

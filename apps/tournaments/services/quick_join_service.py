@@ -191,6 +191,9 @@ def ensure_passport(user, game, values: dict):
     passport = existing_passport(user, game)
     if passport:
         return passport
+    from apps.user_profile.models import GamePassportCooldown
+    if GamePassportCooldown.check_cooldown(user, game)[0]:
+        raise QuickJoinError('passport_cooldown')
     metadata = dict(values)
     ok, errors = validate_passport_payload(game, metadata, is_update=False)
     if not ok:

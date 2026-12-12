@@ -784,7 +784,9 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     context['showcase'] = _extended['showcase']
     
     # PHASE UP 5: Career Tab Enhanced Context (append-only, no impact on other tabs)
-    from apps.user_profile.services.career_tab_service import CareerTabService, GAME_DISPLAY_CONFIG
+    from apps.user_profile.services.career_tab_service import (
+        CareerTabService, GAME_DISPLAY_CONFIG, redact_career_payload,
+    )
     
     # Get linked games for game selector using central passport visibility policy.
     career_linked_games = CareerTabService.get_linked_games(
@@ -803,7 +805,7 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
 
     try:
         _ach_all = []
-        for _gi in _all_games_for_achievements:
+        for _gi in (_all_games_for_achievements if permissions.get('can_view_achievements') else []):
             _gobj = _gi.get('game')
             if not _gobj or not user_profile:
                 continue
@@ -1016,6 +1018,8 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
                 'stat_tiles': stat_tiles,
                 'matches_played': matches_played,
             }
+            _career_viewer = request.user if request.user.is_authenticated and not _spectator_mode else None
+            career_payload = redact_career_payload(career_payload, _career_viewer, user_profile, passport)
         except Exception as e:
             logger.warning(f"Career tab data loading failed for {username}: {str(e)}")
             career_payload = None
@@ -2413,8 +2417,7 @@ def update_basic_info(request: HttpRequest) -> HttpResponse:
                     return JsonResponse({'success': False, 'error': 'Nationality must be 100 characters or less'}, status=400)
                 profile.nationality = nationality
             
-            # Date of birth (separate from KYC lock - can be updated independently)
-            if 'date_of_birth' in data:
+            if 'date_of_birth' in data and not profile.is_kyc_verified:
                 dob_str = data.get('date_of_birth', '').strip()
                 if dob_str:
                     try:
@@ -2536,7 +2539,10 @@ def career_tab_data_api(request: HttpRequest, username: str) -> JsonResponse:
     - Detailed profiling with perf_counter() timings
     - Achievement slicing to [:25] for faster payload
     """
-    from apps.user_profile.services.career_tab_service import CareerTabService, GAME_DISPLAY_CONFIG
+    from apps.user_profile.services.career_tab_service import (
+        CareerTabService, GAME_DISPLAY_CONFIG, redact_career_payload,
+    )
+    from apps.user_profile.services.passport_visibility import visible_passport_visibilities
     from apps.games.models import Game
     from django.core.serializers.json import DjangoJSONEncoder
     from django.contrib.auth import get_user_model
@@ -2554,15 +2560,6 @@ def career_tab_data_api(request: HttpRequest, username: str) -> JsonResponse:
     game_slug = request.GET.get('game')
     if not game_slug:
         return JsonResponse({'success': False, 'error': 'game parameter required'}, status=400)
-    
-    # PERFORMANCE: Check cache first (bypass with ?nocache=1 for testing)
-    cache_key = f"career:{username}:{game_slug}"
-    if not request.GET.get('nocache'):
-        cached_data = cache.get(cache_key)
-        if cached_data:
-            total_ms = (time.perf_counter() - perf_start) * 1000
-            logger.info(f"[CAREER] user={username} game={game_slug} total_ms={total_ms:.1f} source=CACHE")
-            return JsonResponse(cached_data, encoder=DjangoJSONEncoder)
     
     # Get user (OPTIMIZED: only fetch needed fields)
     step_start = time.perf_counter()
@@ -2597,22 +2594,37 @@ def career_tab_data_api(request: HttpRequest, username: str) -> JsonResponse:
     }
     accent_hex = GAME_ACCENT_MAP.get(game_slug, '#00f0ff')  # Default: cyan
     
-    # Privacy guard: public visitors cannot fetch career data for PRIVATE passports
-    _viewer_is_owner = request.user.is_authenticated and request.user.username == username
-    if not _viewer_is_owner:
-        from apps.user_profile.models_main import GameProfile
-        _passport_qs = GameProfile.objects.filter(user_id=user_profile.id, game=game)
-        _passport_visibility = _passport_qs.values_list('visibility', flat=True).first()
-        if _passport_visibility and _passport_visibility == 'PRIVATE':
-            return JsonResponse({'success': False, 'error': 'Passport is private'}, status=403)
+    # Authorization runs before any cache read.
+    viewer = request.user if request.user.is_authenticated else None
+    checker = ProfilePermissionChecker(viewer, user_profile)
+    if not checker.can_view_profile():
+        return JsonResponse({'success': False, 'error': 'This profile is private'}, status=403)
+
+    step_start = time.perf_counter()
+    passport = CareerTabService.get_game_passport(user_profile, game)
+    perf_timings['passport_ms'] = (time.perf_counter() - step_start) * 1000
+    if (passport and not checker.is_owner
+            and passport.visibility not in visible_passport_visibilities(viewer, profile_user)):
+        return JsonResponse({'success': False, 'error': 'Passport is private'}, status=403)
+
+    def respond(data):
+        data = redact_career_payload(data, viewer, user_profile, passport)
+        return JsonResponse(data, encoder=DjangoJSONEncoder)
+
+    # The cached payload is unredacted; respond() filters it for each viewer.
+    # A new, edited or removed passport changes the key.
+    version = f"{passport.pk}:{passport.updated_at.timestamp()}" if passport else "none"
+    cache_key = f"career:{profile_user.id}:{game.id}:{version}"
+    if not request.GET.get('nocache'):
+        cached_data = cache.get(cache_key)
+        if cached_data:
+            total_ms = (time.perf_counter() - perf_start) * 1000
+            logger.info(f"[CAREER] user={username} game={game_slug} total_ms={total_ms:.1f} source=CACHE")
+            return respond(cached_data)
 
     # Build career data using GAME_DISPLAY_CONFIG
     try:
         # PERFORMANCE: Profile each service call
-        step_start = time.perf_counter()
-        passport = CareerTabService.get_game_passport(user_profile, game)
-        perf_timings['passport_ms'] = (time.perf_counter() - step_start) * 1000
-        
         step_start = time.perf_counter()
         matches_played = CareerTabService.get_matches_played(profile_user, game)
         perf_timings['matches_ms'] = (time.perf_counter() - step_start) * 1000
@@ -2784,7 +2796,7 @@ def career_tab_data_api(request: HttpRequest, username: str) -> JsonResponse:
             f"matches_ms={perf_timings.get('matches_ms', 0):.1f}"
         )
         
-        return JsonResponse(career_data, encoder=DjangoJSONEncoder)
+        return respond(career_data)
     
     except Exception as e:
         logger.exception(f"Career tab API error for {username}/{game_slug}: {str(e)}")

@@ -352,6 +352,14 @@ def create_game_passport_api(request):
                 message=f'You already have a {game.display_name} passport. Edit it instead.',
                 metadata={'existing_passport_id': existing_id},
             )
+
+        from apps.user_profile.models.cooldown import GamePassportCooldown
+        _, cooldown = GamePassportCooldown.check_cooldown(request.user, game)
+        if cooldown:
+            return error_response(
+                'COOLDOWN', cooldown.relink_message(), status=403,
+                metadata={'expires_at': cooldown.expires_at.isoformat()},
+            )
         
         # Phase 9A-15: Catch Django ValidationError explicitly
         try:

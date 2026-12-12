@@ -2201,10 +2201,10 @@
     // ---- Staff role change ----
     document.querySelectorAll('.staff-role-select').forEach(select => {
       select.addEventListener('change', async function() {
-        const userId = this.dataset.userId;
+        const memberId = this.dataset.memberId;
         const newRole = this.value;
         try {
-          const resp = await fetch(`/api/vnext/orgs/${ORG_SLUG}/members/${userId}/role/`, {
+          const resp = await fetch(`/api/vnext/orgs/${ORG_SLUG}/members/${memberId}/role/`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
             body: JSON.stringify({ role: newRole }),
@@ -2224,18 +2224,18 @@
     // ---- Remove staff member ----
     document.querySelectorAll('.btn-remove-member').forEach(btn => {
       btn.addEventListener('click', async function() {
-        const userId = this.dataset.userId;
+        const memberId = this.dataset.memberId;
         const username = this.dataset.username;
         if (!confirm(`Remove ${username} from organization? This cannot be undone.`)) return;
         try {
-          const resp = await fetch(`/api/vnext/orgs/${ORG_SLUG}/members/${userId}/remove/`, {
+          const resp = await fetch(`/api/vnext/orgs/${ORG_SLUG}/members/${memberId}/remove/`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
           });
           const data = await resp.json();
           if (resp.ok && data.success) {
             showToast(`${username} removed`, 'success');
-            this.closest('[data-member-id]').remove();
+            this.parentElement.closest('[data-member-id]').remove();
           } else {
             showToast(data.message || 'Failed to remove member', 'error');
           }
