@@ -572,16 +572,6 @@ def handle_tournament_status_change(sender, instance, created, **kwargs):
         f"Tournament completion notifications sent: tournament_id={instance.id}, "
         f"created={result.get('created', 0)}, email_sent={result.get('email_sent', 0)}"
     )
-    
-    # Auto-generate certificates for top placements
-    try:
-        from apps.user_profile.services.certificate_service import auto_generate_certificates_for_tournament
-        certificates = auto_generate_certificates_for_tournament(instance)
-        logger.info(
-            f"Auto-generated {len(certificates)} certificates for tournament {instance.id}"
-        )
-    except Exception as e:
-        logger.error(f"Failed to auto-generate certificates: {e}")
 
 
 # Phase 6: DRYed via make_status_tracker (apps/common/signals.py)
