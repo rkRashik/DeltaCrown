@@ -14,8 +14,10 @@ from django.db import IntegrityError, transaction
 from django.utils import timezone
 
 from apps.user_profile.services.provider_account_service import (
+    LOCKED_IDENTITY_MESSAGE,
     ProviderIdentityInUse,
     claim_provider_account,
+    replaces_locked_identity,
 )
 from apps.games.models import Game
 from apps.user_profile.models import (
@@ -377,6 +379,7 @@ def upsert_riot_passports(
             ) from exc
 
         results: list[tuple[GameProfile, GameOAuthConnection, bool]] = []
+        locked = False
         cooling_down = False
 
         for game_slug in RIOT_SUPPORTED_GAMES:
@@ -393,9 +396,15 @@ def upsert_riot_passports(
 
             riot_id = identity.riot_id
 
-            if (not GameProfile.objects.filter(user=user, game=game).exists()
-                    and GamePassportCooldown.check_cooldown(user, game)[0]):
+            existing = GameProfile.objects.filter(user=user, game=game).first()
+            if existing is None and GamePassportCooldown.check_cooldown(user, game)[0]:
                 cooling_down = True
+                continue
+            if existing and replaces_locked_identity(
+                existing, provider="riot", id_field="puuid",
+                account_id=identity.puuid, identity_key=identity.riot_id,
+            ):
+                locked = True
                 continue
 
             try:
@@ -487,6 +496,9 @@ def upsert_riot_passports(
                 ) from exc
 
             results.append((passport, oauth_conn, created))
+
+        if not results and locked:
+            raise RiotOAuthError("RIOT_IDENTITY_LOCKED", LOCKED_IDENTITY_MESSAGE, 409)
 
     if not results and cooling_down:
         raise RiotOAuthError(
