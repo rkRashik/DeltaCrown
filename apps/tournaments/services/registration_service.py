@@ -213,6 +213,11 @@ class RegistrationService:
         if is_guest_team:
             initial_status = Registration.PENDING  # Guest teams always start as PENDING for review
         elif at_capacity:
+            cap = int(getattr(tournament, 'max_waitlist_size', 0) or 0)  # 0 = unlimited
+            if cap and Registration.objects.filter(
+                tournament=tournament, status=Registration.WAITLISTED, is_deleted=False,
+            ).count() >= cap:
+                raise ValidationError("This tournament and its waitlist are both full.")
             initial_status = Registration.WAITLISTED
         else:
             initial_status = Registration.PENDING

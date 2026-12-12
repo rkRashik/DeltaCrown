@@ -27,7 +27,7 @@ from django.urls import reverse
 from django.utils.crypto import salted_hmac
 from django.utils import timezone
 from django.db import IntegrityError, models as db_models, transaction
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 
 from apps.tournaments.models import Tournament, Registration, Payment
 from apps.tournaments.models.smart_registration import (
@@ -44,6 +44,16 @@ from apps.organizations.models import Team, TeamMembership
 logger = logging.getLogger(__name__)
 
 OFFICIAL_DISCORD_URL = "https://discord.gg/UaHRC8Cd"
+
+
+def _visible_tournament(request, slug, select_game=False):
+    """The tournament, or 404 when this person may not see it (a draft's registration wizard must not confirm it exists)."""
+    from apps.tournaments.security.visibility import can_view_tournament
+    qs = Tournament.objects.select_related('game') if select_game else Tournament.objects
+    tournament = get_object_or_404(qs, slug=slug)
+    if not can_view_tournament(request.user, tournament):
+        raise Http404
+    return tournament
 
 
 class SmartRegistrationView(LoginRequiredMixin, View):
@@ -67,10 +77,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
 
     def get(self, request, slug=None, tournament_slug=None):
         actual_slug = slug or tournament_slug
-        tournament = get_object_or_404(
-            Tournament.objects.select_related('game'),
-            slug=actual_slug
-        )
+        tournament = _visible_tournament(request, actual_slug, select_game=True)
 
         # Eligibility check
         eligibility = RegistrationEligibilityService.check_eligibility(tournament, request.user)
@@ -82,16 +89,18 @@ class SmartRegistrationView(LoginRequiredMixin, View):
 
     def post(self, request, slug=None, tournament_slug=None):
         actual_slug = slug or tournament_slug
-        tournament = get_object_or_404(
-            Tournament.objects.select_related('game'),
-            slug=actual_slug
-        )
+        tournament = _visible_tournament(request, actual_slug, select_game=True)
 
         # Re-check eligibility
         eligibility = RegistrationEligibilityService.check_eligibility(tournament, request.user)
         if not eligibility['can_register']:
             messages.error(request, eligibility['reason'])
             return redirect('tournaments:detail', slug=actual_slug)
+
+        # The event filled while this person was registering: never turn a "Register" into a waitlist place unasked.
+        if eligibility.get('status') == 'full_waitlist' and request.POST.get('waitlist_ack') != '1':
+            messages.warning(request, "This tournament just filled up. Nothing was submitted - review the form and choose Join Waitlist if you want a waitlist place.")
+            return render(request, self.template_name, self._build_context(request, tournament, eligibility))
 
         try:
             # One transaction: a late lineup/roster failure must not leave an orphan registration row.
@@ -1645,7 +1654,7 @@ class SmartDraftSaveAPIView(LoginRequiredMixin, View):
     def post(self, request, slug=None, tournament_slug=None):
         import json as _json
         actual_slug = slug or tournament_slug
-        tournament = get_object_or_404(Tournament, slug=actual_slug)
+        tournament = _visible_tournament(request, actual_slug)
 
         try:
             body = _json.loads(request.body)
@@ -1683,7 +1692,7 @@ class SmartDraftGetAPIView(LoginRequiredMixin, View):
 
     def get(self, request, slug=None, tournament_slug=None):
         actual_slug = slug or tournament_slug
-        tournament = get_object_or_404(Tournament, slug=actual_slug)
+        tournament = _visible_tournament(request, actual_slug)
 
         try:
             draft = RegistrationDraft.objects.get(

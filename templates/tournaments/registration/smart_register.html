@@ -231,6 +231,7 @@
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 py-6 md:py-10 flex flex-col items-center relative z-10">
         <form method="post" enctype="multipart/form-data" id="registration-form" class="w-full" novalidate>
             {% csrf_token %}
+            {% if is_waitlist %}<input type="hidden" name="waitlist_ack" value="1">{% endif %}
             <input type="hidden" name="registration_type" value="{{ registration_type }}">
             {% if team %}<input type="hidden" name="team_id" value="{{ team.id }}">{% endif %}
 
