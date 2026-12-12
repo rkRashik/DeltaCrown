@@ -157,10 +157,12 @@ def _unfinished_double_elimination(bracket) -> Optional[str]:
     """
     from apps.brackets.models import BracketNode
 
-    # Generation links WB final → grand final → reset, and the reset is the highest-numbered main-bracket node.
+    # The reset is the highest-numbered main-bracket node.
     reset = BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.MAIN).order_by('-round_number').first()
-    grand_final = reset.child1_node if reset is not None else None
-    if grand_final is None or grand_final.parent_node_id != reset.id:
+    # The grand final is the main-bracket node that feeds the reset (the parent link is set wherever the structure is built).
+    grand_final = (BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.MAIN, parent_node=reset).first()
+                   if reset is not None else None)
+    if grand_final is None:
         return "The grand final has not been generated yet"
     if not grand_final.winner_id:
         return "The grand final has not been played yet"
