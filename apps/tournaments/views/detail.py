@@ -541,18 +541,18 @@ class TournamentDetailView(DetailView):
         # Registration phase extras
         if phase_ctx['is_registration_phase']:
             # Countdown targets
+            target, label = None, None
             if tournament.status == 'registration_open' and tournament.registration_end:
-                phase_ctx['countdown_target'] = tournament.registration_end.isoformat()
-                phase_ctx['countdown_label'] = 'Registration closes in'
+                target, label = tournament.registration_end, 'Registration closes in'
             elif tournament.status in ['registration_closed', 'published'] and tournament.tournament_start:
-                phase_ctx['countdown_target'] = tournament.tournament_start.isoformat()
-                phase_ctx['countdown_label'] = 'Tournament starts in'
+                target, label = tournament.tournament_start, 'Tournament starts in'
             elif tournament.status == 'registration_open' and not tournament.registration_end and tournament.tournament_start:
-                phase_ctx['countdown_target'] = tournament.tournament_start.isoformat()
-                phase_ctx['countdown_label'] = 'Tournament starts in'
-            else:
-                phase_ctx['countdown_target'] = None
-                phase_ctx['countdown_label'] = None
+                target, label = tournament.tournament_start, 'Tournament starts in'
+            # A passed target would render a frozen 00:00:00; show the status instead.
+            if target and target <= now:
+                target, label = None, None
+            phase_ctx['countdown_target'] = target.isoformat() if target else None
+            phase_ctx['countdown_label'] = label
 
             # Check-in info
             phase_ctx['is_checkin_phase'] = tournament.status == 'registration_closed'
@@ -2116,10 +2116,21 @@ def _normalize_time_format_preference(value):
     return '12h'
 
 
+def _timezone_label():
+    """'Asia/Dhaka (UTC+06:00)': every date on the page is in this zone, so say so once."""
+    from django.utils import timezone as dj_tz
+    zone = dj_tz.get_current_timezone()
+    offset = dj_tz.localtime(dj_tz.now(), zone).utcoffset() or timedelta(0)
+    minutes = int(offset.total_seconds() // 60)
+    sign = '+' if minutes >= 0 else '-'
+    return f"{getattr(zone, 'key', None) or zone} (UTC{sign}{abs(minutes) // 60:02d}:{abs(minutes) % 60:02d})"
+
+
 def _build_detail_time_context(time_format='12h'):
     normalized = _normalize_time_format_preference(time_format)
     is_24h = normalized == '24h'
     return {
+        'detail_timezone_label': _timezone_label(),
         'detail_time_format': normalized,
         'detail_time_only_format': 'H:i' if is_24h else 'g:i A',
         'detail_datetime_format': 'M d, Y • H:i' if is_24h else 'M d, Y • g:i A',
@@ -2821,7 +2832,7 @@ def _build_detail_action_context(tournament, user, *, context):
             )
         elif viewer_is_participant:
             secondary = _action(
-                label='Open HUB',
+                label='Open match hub',
                 url=reverse('tournaments:tournament_hub', kwargs={'slug': tournament.slug}),
                 icon='layout-dashboard',
                 tone='hub',
@@ -2839,7 +2850,7 @@ def _build_detail_action_context(tournament, user, *, context):
             kind='manage',
         )
         secondary = _action(
-            label='Open HUB',
+            label='Open match hub',
             url=reverse('tournaments:tournament_hub', kwargs={'slug': tournament.slug}),
             icon='layout-dashboard',
             tone='hub',
@@ -2851,9 +2862,9 @@ def _build_detail_action_context(tournament, user, *, context):
         if user_next_match is not None and context.get('user_next_match_lobby_opens_at'):
             note = 'Your next match is scheduled. Lobby access will unlock at the correct runtime window.'
         else:
-            note = 'You are registered for this tournament. Open HUB for match and check-in updates.'
+            note = 'You are registered for this tournament. Open your match hub for check-in and match updates.'
         primary = _action(
-            label='Open HUB',
+            label='Open match hub',
             url=reverse('tournaments:tournament_hub', kwargs={'slug': tournament.slug}),
             icon='layout-dashboard',
             tone='hub',
@@ -2894,7 +2905,17 @@ def _build_detail_action_context(tournament, user, *, context):
             closed_label = 'Tournament Completed'
         elif status == 'cancelled':
             closed_label = 'Tournament Cancelled'
-        if not (user and user.is_authenticated):
+        elif status == Tournament.PUBLISHED:
+            # Not open yet is a different message from closed; say which, and when if the organizer set a date.
+            from django.utils import timezone as _tz
+            opens = getattr(tournament, 'registration_start', None)
+            if opens and opens > _tz.now():
+                closed_label = heading = 'Registration opens soon'
+                note = f'Registration opens {_tz.localtime(opens):%d %b, %H:%M %z}.'
+            else:
+                closed_label = heading = 'Registration not open yet'
+                note = 'The organizer has not opened registration yet.'
+        if status != Tournament.PUBLISHED and not (user and user.is_authenticated):
             # The eligibility reason for anonymous viewers is "log in", which contradicts a closed CTA.
             note = {
                 'Tournament Completed': 'This tournament has ended.',

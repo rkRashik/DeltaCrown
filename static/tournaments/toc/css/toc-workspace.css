@@ -488,6 +488,11 @@ button.toc-text-button { background: transparent; border: 0; padding: 4px 0; cur
 .toc-workspace #bracket-content .dc-team-row.is-winner { background: var(--ws-green-bg); }
 .toc-workspace #bracket-content .dc-team-row.is-loser { opacity: 1; filter: none; }
 .toc-workspace #bracket-content .dc-team-row.is-loser .dc-bracket-participant { color: var(--ws-muted); }
+/* the shared bracket renderer is dark by default: round jumps, lane titles and initials need workspace ink */
+.toc-workspace #bracket-content .dc-bracket-roundnav button { background: var(--ws-raised); border: 1px solid var(--ws-border); color: var(--ws-ink); }
+.toc-workspace #bracket-content .dc-bracket-lane-title { color: var(--ws-muted); }
+.toc-workspace #bracket-content .dc-bracket-lane + .dc-bracket-lane { border-top-color: var(--ws-border); }
+.toc-workspace #bracket-content .dc-av { color: var(--ws-muted); }
 .toc-workspace #bracket-content .dc-state-badge { background: var(--ws-blue-bg); color: var(--ws-blue); border-color: transparent; }
 .toc-workspace #bracket-content .dc-state-badge.done { background: var(--ws-green-bg); color: var(--ws-green); }
 .toc-workspace #bracket-content .dc-state-badge.live, .toc-workspace #bracket-content .dc-state-badge.pending { background: var(--ws-amber-bg); color: var(--ws-warning); }

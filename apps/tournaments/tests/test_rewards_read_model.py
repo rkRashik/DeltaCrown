@@ -161,6 +161,7 @@ def _seed_rewards_fixture():
     }, actor=organizer)
 
     TournamentResult.objects.create(
+        rules_applied={'rule': 'test'},
         tournament=tournament,
         winner=winner,
         runner_up=runner,
@@ -284,6 +285,7 @@ def test_live_tournament_with_result_reads_as_completed_without_writing_standing
     }, actor=organizer)
 
     result = TournamentResult.objects.create(
+        rules_applied={'rule': 'test'},
         tournament=tournament,
         winner=winner,
         runner_up=runner,
@@ -685,6 +687,7 @@ def test_empty_result_standings_use_final_bracket_runner_up():
         'special_awards': [],
     }, actor=organizer)
     TournamentResult.objects.create(
+        rules_applied={'rule': 'test'},
         tournament=tournament,
         winner=champion,
         final_bracket=bracket,
@@ -694,6 +697,7 @@ def test_empty_result_standings_use_final_bracket_runner_up():
     payload = TournamentRewardsReadModel.public_payload(tournament)
 
     assert payload['result_status']['results_available'] is True
+    assert len(payload['standings']) >= 2, payload['standings']
     assert payload['standings'][0]['team_name'] == 'partial_rkrashik'
     assert payload['standings'][1]['team_name'] == 'partial_Tower_Tareq'
 
@@ -931,6 +935,7 @@ def test_placement_achievements_fallback_when_special_awards_absent():
         'special_awards': [],
     }, actor=organizer)
     TournamentResult.objects.create(
+        rules_applied={'rule': 'test'},
         tournament=tournament,
         winner=winner,
         runner_up=runner,
@@ -1010,7 +1015,8 @@ def test_special_awards_save_load_and_render_assignment_state():
     assert config['special_awards'][0]['recipient_name'] == 'Mastaan'
     assert config['special_awards'][1]['awaiting_recipient'] is True
     assert public_payload['special_awards'][0]['recipient_name'] == 'Mastaan'
-    assert public_payload['special_awards'][1]['recipient_name'] == 'Awaiting assignment'
+    # Before completion the copy is blank on purpose (P4.1): an unassigned award is not an error yet.
+    assert public_payload['special_awards'][1]['recipient_name'] == ''
     assert public_payload['special_awards'][1]['awaiting_recipient'] is True
     assert 'recipient_id' not in public_payload['special_awards'][0]
     assert toc_payload['operations']['special_awards'][0]['recipient_id'] == 42

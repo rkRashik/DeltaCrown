@@ -439,7 +439,7 @@ class TournamentFormConfiguration(models.Model):
         {
             'key': 'discord',
             'label': 'Discord ID',
-            'placeholder': 'Username#0000',
+            'placeholder': 'your_discord_username',
             'icon': 'discord',
             'required': False,
             'type': 'text',

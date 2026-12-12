@@ -9,7 +9,7 @@
   {% comment %}── Header ──────────────────────────────────────────────────{% endcomment %}
   <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-white/5 pb-6 gap-4">
     <div>
-      <h2 class="font-black text-2xl lg:text-3xl text-white" style="font-family:Outfit,sans-serif;">
+      <h2 class="font-black text-2xl lg:text-3xl text-white">
         {% if is_team %}Verified Roster{% else %}Participants{% endif %}
       </h2>
       <p class="text-sm text-gray-400 mt-1">
@@ -21,7 +21,7 @@
     <div class="flex w-full sm:w-auto items-center gap-2">
       <label for="participants-sort" class="sr-only">Sort participants</label>
       <select id="participants-sort"
-              class="w-40 px-3 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs text-gray-200 focus:outline-none focus:border-[#00F0FF]/30 transition-colors">
+              class="w-40 px-3 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs text-gray-200 focus:outline-none focus:border-white/15 transition-colors">
         <option value="joined_desc">Newest Joined</option>
         <option value="joined_asc">Oldest Joined</option>
         <option value="seed_asc">Seed: High Priority</option>
@@ -30,7 +30,7 @@
       <div class="relative w-full sm:w-64">
         <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500"></i>
         <input type="text" id="participants-search" aria-label="Search participants"
-               class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/50 border border-white/10 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-[#00F0FF]/30 transition-colors"
+               class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/50 border border-white/10 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-white/15 transition-colors"
                placeholder="Search {% if is_team %}teams{% else %}participants{% endif %}..." autocomplete="off"
                data-input="HubEngine.filterParticipants" data-input-pass="value">
       </div>
@@ -50,7 +50,7 @@
       </div>
       <div class="flex -space-x-2">
         {% for _ in "12345" %}
-        <div class="w-8 h-8 rounded-full bg-white/5 ring-2 ring-[#08080C]"></div>
+        <div class="w-8 h-8 rounded-full bg-white/5 ring-2 ring-[#0b0c0c]"></div>
         {% endfor %}
       </div>
     </div>
@@ -65,7 +65,7 @@
     <div class="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
       <i data-lucide="users" class="w-8 h-8 text-gray-600"></i>
     </div>
-    <h3 class="text-lg font-bold text-white mb-2" style="font-family:Outfit,sans-serif;">No Participants Yet</h3>
+    <h3 class="text-lg font-bold text-white mb-2">No Participants Yet</h3>
     <p class="text-sm text-gray-500 max-w-md">
       Confirmed participants will appear here once registrations are approved.
     </p>

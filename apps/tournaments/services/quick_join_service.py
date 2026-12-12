@@ -63,8 +63,11 @@ def resolve_link(token: str) -> TournamentJoinLink | None:
 
 def quick_mode(tournament: Tournament) -> str:
     """'quick' when this tournament can take a Quick Join entry, else 'closed' or 'full_form'."""
-    if tournament.status != Tournament.REGISTRATION_OPEN:
+    if not tournament.is_registration_open():  # status AND the registration window
         return 'closed'
+    from apps.tournaments.services.eligibility_service import RegistrationEligibilityService as _Elig
+    if tournament.is_full() and _Elig._waitlist_is_full(tournament):
+        return 'closed'  # full and the waitlist is full too
     if tournament.participation_type != Tournament.SOLO or tournament.has_entry_fee:
         return 'full_form'
     from apps.tournaments.models.smart_registration import RegistrationQuestion
@@ -245,8 +248,11 @@ def _registration_game_id(passport, values: dict) -> str:
     return str(meta.get('user_id') or values.get('user_id') or passport.identity_key or passport.ign)
 
 
-def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '', extra: dict | None = None) -> tuple[Registration, bool]:
-    """Register ``user`` through ``link``. Returns (registration, created). Idempotent per user."""
+def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '', extra: dict | None = None,
+         waitlist: bool = False) -> tuple[Registration, bool]:
+    """Register ``user`` through ``link``. Returns (registration, created). Idempotent per user.
+
+    ``waitlist`` is the player's own consent, given on a page that already said the event was full."""
     from apps.tournaments.services.registration_service import RegistrationService
 
     tournament = link.tournament
@@ -270,6 +276,7 @@ def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '',
         with transaction.atomic():
             registration = RegistrationService.register_participant(
                 tournament_id=tournament.id, user=user, registration_data=registration_data,
+                waitlist=waitlist,
             )
     except IntegrityError:
         current = existing_registration(tournament, user)
@@ -280,6 +287,8 @@ def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '',
         current = existing_registration(tournament, user)
         if current:
             return current, False
+        if getattr(exc, 'code', None) == 'waitlist_confirmation_required':
+            raise QuickJoinError('waitlist_confirm')  # it filled after the page was shown: ask, never queue unasked
         raise QuickJoinError('not_eligible', detail=' '.join(exc.messages))
     link.record_join()
     return registration, True

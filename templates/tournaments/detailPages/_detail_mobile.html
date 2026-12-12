@@ -43,12 +43,13 @@
       </div>
 
       <div style="position:absolute;top:64px;left:16px;z-index:10;">
-        <span style="display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:11px;font-weight:700;letter-spacing:.05em;backdrop-filter:blur(12px);
+        <span style="display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;backdrop-filter:blur(12px);
           {% if is_live_phase %}background:rgba(255,59,92,0.2);color:#FF6076;box-shadow:0 0 0 1px rgba(255,59,92,0.4);
           {% elif is_completed_phase %}background:rgba(148,163,184,0.2);color:#A7A198;box-shadow:0 0 0 1px rgba(148,163,184,0.2);
-          {% else %}background:rgba(46,204,113,0.2);color:#2ECC71;box-shadow:0 0 0 1px rgba(46,204,113,0.3);{% endif %}">
+          {% elif tournament_phase == 'registration_open' %}background:rgba(127,211,160,0.16);color:#7FD3A0;box-shadow:0 0 0 1px rgba(127,211,160,0.35);
+          {% else %}background:rgba(11,12,12,0.72);color:#F6F1E7;box-shadow:0 0 0 1px rgba(246,241,231,0.12);{% endif %}">
           {% if is_live_phase %}<span class="tdm-live-dot"></span>{% endif %}
-          {{ effective_status_display|upper }}
+          {{ effective_status_display }}
         </span>
       </div>
 
@@ -74,7 +75,7 @@
     <div style="margin:0 16px;margin-top:-8px;position:relative;z-index:5;">
       <div style="padding:16px;border-radius:20px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.07),0 16px 40px -16px rgba(0,0,0,0.6);">
 
-        {% if is_registration_phase and tournament.registration_end %}
+        {% if tournament_phase == 'registration_open' and tournament.registration_end %}
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;padding:10px 14px;border-radius:13px;background:rgba(255,255,255,0.04);box-shadow:inset 0 0 0 1px rgba(255,255,255,0.07);">
           <span style="font-size:12px;font-weight:600;color:#A7A198;">Registration closes</span>
           <span class="tdm-mono" style="font-weight:700;font-size:14px;color:#F6F1E7;letter-spacing:.04em;" data-countdown="{{ tournament.registration_end|date:'c' }}" data-countdown-done="Closed">--:--:--</span>
@@ -304,7 +305,7 @@
               {% if p.logo %}
               <img src="{{ p.logo }}" alt="" style="width:100%;height:100%;object-fit:cover;">
               {% else %}
-              <span class="tdm-sora" style="font-weight:800;font-size:14px;color:#fff;">{{ p.tag|default:p.name|truncatechars:3 }}</span>
+              <span class="tdm-sora" style="font-weight:800;font-size:14px;color:#fff;">{{ p.tag|default:p.name|initials:3 }}</span>
               {% endif %}
             </div>
             <div style="flex:1;min-width:0;">
@@ -348,7 +349,7 @@
             {% if champion.team and champion.team.logo %}
             <img {% image_attrs champion.team.logo "icon" %} alt="" style="width:100%;height:100%;object-fit:cover;">
             {% else %}
-            <span class="tdm-sora" style="font-weight:800;font-size:20px;color:#fff;">{% if champion.team %}{{ champion.team.tag|default:champion.team.name|truncatechars:3 }}{% elif champion.player %}{{ champion.player.username|truncatechars:3 }}{% endif %}</span>
+            <span class="tdm-sora" style="font-weight:800;font-size:20px;color:#fff;">{% if champion.team %}{{ champion.team.tag|default:champion.team.name|initials:3 }}{% elif champion.player %}{{ champion.player.username|initials:3 }}{% endif %}</span>
             {% endif %}
           </div>
           <div class="tdm-sora" style="font-weight:800;font-size:20px;color:#F6F1E7;letter-spacing:-0.01em;">{% if champion.team %}{{ champion.team.name }}{% elif champion.player %}{{ champion.player.username }}{% else %}Not recorded{% endif %}</div>
@@ -421,7 +422,7 @@
                   {% if m.team1_logo_url %}
                   <img src="{{ m.team1_logo_url }}" alt="" style="width:30px;height:30px;border-radius:9px;object-fit:cover;flex:none;">
                   {% else %}
-                  <div style="width:30px;height:30px;border-radius:9px;background:rgba(var(--theme-rgb),0.3);display:flex;align-items:center;justify-content:center;flex:none;"><span class="tdm-sora" style="font-weight:800;font-size:10px;color:#fff;">{{ m.team1_name|truncatechars:3 }}</span></div>
+                  <div style="width:30px;height:30px;border-radius:9px;background:rgba(var(--theme-rgb),0.3);display:flex;align-items:center;justify-content:center;flex:none;"><span class="tdm-sora" style="font-weight:800;font-size:10px;color:#fff;">{{ m.team1_name|initials:3 }}</span></div>
                   {% endif %}
                   <span style="font-size:14px;font-weight:700;{% if m.team1_is_winner %}color:#F6F1E7{% elif m.ui_status == 'completed' %}color:var(--ol-text-muted){% else %}color:#F6F1E7{% endif %};">{{ m.team1_name|truncatechars:15 }}</span>
                 </div>
@@ -429,7 +430,7 @@
                   {% if m.team2_logo_url %}
                   <img src="{{ m.team2_logo_url }}" alt="" style="width:30px;height:30px;border-radius:9px;object-fit:cover;flex:none;">
                   {% else %}
-                  <div style="width:30px;height:30px;border-radius:9px;background:rgba(var(--theme-rgb),0.3);display:flex;align-items:center;justify-content:center;flex:none;"><span class="tdm-sora" style="font-weight:800;font-size:10px;color:#fff;">{{ m.team2_name|truncatechars:3 }}</span></div>
+                  <div style="width:30px;height:30px;border-radius:9px;background:rgba(var(--theme-rgb),0.3);display:flex;align-items:center;justify-content:center;flex:none;"><span class="tdm-sora" style="font-weight:800;font-size:10px;color:#fff;">{{ m.team2_name|initials:3 }}</span></div>
                   {% endif %}
                   <span style="font-size:14px;font-weight:700;{% if m.team2_is_winner %}color:#F6F1E7{% elif m.ui_status == 'completed' %}color:var(--ol-text-muted){% else %}color:#F6F1E7{% endif %};">{{ m.team2_name|truncatechars:15 }}</span>
                 </div>
@@ -507,7 +508,7 @@
             {% if champion.team and champion.team.logo %}
             <img {% image_attrs champion.team.logo "icon" %} alt="" style="width:100%;height:100%;object-fit:cover;">
             {% else %}
-            <span class="tdm-sora" style="font-weight:800;font-size:20px;color:#fff;">{% if champion.team %}{{ champion.team.tag|default:champion.team.name|truncatechars:3 }}{% elif champion.player %}{{ champion.player.username|truncatechars:3 }}{% endif %}</span>
+            <span class="tdm-sora" style="font-weight:800;font-size:20px;color:#fff;">{% if champion.team %}{{ champion.team.tag|default:champion.team.name|initials:3 }}{% elif champion.player %}{{ champion.player.username|initials:3 }}{% endif %}</span>
             {% endif %}
           </div>
           <div class="tdm-sora" style="font-weight:800;font-size:20px;color:#F6F1E7;letter-spacing:-0.01em;">{% if champion.team %}{{ champion.team.name }}{% elif champion.player %}{{ champion.player.username }}{% else %}Not recorded{% endif %}</div>
@@ -527,7 +528,7 @@
               {% if runner.team and runner.team.logo %}
               <img {% image_attrs runner.team.logo "icon" %} alt="" style="width:100%;height:100%;object-fit:cover;">
               {% else %}
-              <span class="tdm-sora" style="font-weight:800;font-size:14px;color:#fff;">{% if runner.team %}{{ runner.team.tag|default:runner.team.name|truncatechars:3 }}{% elif runner.player %}{{ runner.player.username|truncatechars:3 }}{% endif %}</span>
+              <span class="tdm-sora" style="font-weight:800;font-size:14px;color:#fff;">{% if runner.team %}{{ runner.team.tag|default:runner.team.name|initials:3 }}{% elif runner.player %}{{ runner.player.username|initials:3 }}{% endif %}</span>
               {% endif %}
             </div>
             <div class="tdm-sora" style="font-weight:700;font-size:14px;color:#F6F1E7;letter-spacing:-0.01em;">{% if runner.team %}{{ runner.team.name }}{% elif runner.player %}{{ runner.player.username }}{% endif %}</div>
@@ -557,7 +558,7 @@
               {% if s.logo_url %}
               <img src="{{ s.logo_url }}" alt="" style="width:28px;height:28px;border-radius:8px;object-fit:cover;flex:none;">
               {% else %}
-              <div style="width:28px;height:28px;border-radius:8px;background:rgba(var(--theme-rgb),0.3);display:flex;align-items:center;justify-content:center;flex:none;"><span class="tdm-sora" style="font-weight:800;font-size:9px;color:#fff;">{{ s.name|truncatechars:3 }}</span></div>
+              <div style="width:28px;height:28px;border-radius:8px;background:rgba(var(--theme-rgb),0.3);display:flex;align-items:center;justify-content:center;flex:none;"><span class="tdm-sora" style="font-weight:800;font-size:9px;color:#fff;">{{ s.name|initials:3 }}</span></div>
               {% endif %}
               <span style="font-size:13px;font-weight:600;color:#F6F1E7;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ s.name }}</span>
             </div>

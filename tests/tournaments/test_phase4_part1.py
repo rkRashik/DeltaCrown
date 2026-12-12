@@ -200,7 +200,7 @@ class TestDeltaCoinPayment:
         _make_wallet(user, balance=100)
         reg = _make_registration(tournament, user, status='pending')
 
-        with pytest.raises(ValidationError, match='Insufficient DeltaCoin'):
+        with pytest.raises(ValidationError, match='Insufficient Coins'):
             PaymentService.process_deltacoin_payment(
                 registration_id=reg.id,
                 user=user,

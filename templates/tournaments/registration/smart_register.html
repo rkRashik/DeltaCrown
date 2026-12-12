@@ -1,4 +1,4 @@
-{% load static humanize %}
+{% load static humanize tournament_filters %}
 <!DOCTYPE html>
 <html lang="en" class="dark">
 <head>
@@ -201,7 +201,7 @@
                 {% if request.user.profile.avatar %}
                 <img src="{{ request.user.profile.avatar.url }}" class="w-full h-full object-cover" alt="{{ request.user.username }}">
                 {% else %}
-                <div class="w-full h-full bg-dc-card flex items-center justify-center text-xs font-bold text-white/40">{{ request.user.username|truncatechars:2 }}</div>
+                <div class="w-full h-full bg-dc-card flex items-center justify-center text-xs font-bold text-white/40">{{ request.user.username|initials }}</div>
                 {% endif %}
             </div>
         </div>
@@ -220,7 +220,7 @@
     {% if messages %}
     <div class="w-full max-w-5xl mx-auto px-4 pt-4 relative z-10">
         {% for message in messages %}
-        <div class="p-3 rounded-xl border mb-2 text-sm font-medium {% if message.tags == 'error' %}bg-red-500/10 border-red-500/20 text-red-400{% elif message.tags == 'warning' %}bg-yellow-500/10 border-yellow-500/20 text-yellow-400{% else %}bg-dc-cyan/10 border-dc-cyan/20 text-dc-cyan{% endif %}">
+        <div class="p-3 rounded-xl border mb-2 text-sm font-medium {% if message.tags == 'error' %}bg-red-500/10 border-red-500/20 text-red-400{% elif message.tags == 'warning' %}bg-yellow-500/10 border-yellow-500/20 text-yellow-400{% else %}bg-white/[0.06] border-white/15 text-gray-200{% endif %}">
             {{ message }}
         </div>
         {% endfor %}
@@ -231,6 +231,7 @@
     <main class="flex-1 w-full max-w-5xl mx-auto px-4 py-6 md:py-10 flex flex-col items-center relative z-10">
         <form method="post" enctype="multipart/form-data" id="registration-form" class="w-full" novalidate>
             {% csrf_token %}
+            {% if is_waitlist %}<input type="hidden" name="waitlist_ack" value="1">{% endif %}
             <input type="hidden" name="registration_type" value="{{ registration_type }}">
             {% if team %}<input type="hidden" name="team_id" value="{{ team.id }}">{% endif %}
 
@@ -254,7 +255,7 @@
                             {% elif tournament.game.logo %}
                             <img src="{{ tournament.game.logo.url }}" class="w-8 h-8 rounded-lg border border-white/10 shadow-lg object-cover" alt="{{ tournament.game.name }}">
                             {% else %}
-                            <div class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-black border border-white/10" style="background: rgba(var(--accent-rgb), 0.2); color: var(--accent);">{{ tournament.game.name|truncatechars:2 }}</div>
+                            <div class="w-8 h-8 rounded-lg flex items-center justify-center text-xs font-black border border-white/10" style="background: rgba(var(--accent-rgb), 0.2); color: var(--accent);">{{ tournament.game.name|initials }}</div>
                             {% endif %}
                             <span class="px-2 py-0.5 text-[10px] font-black uppercase tracking-[0.12em] rounded" style="background: rgba(var(--accent-rgb), 0.15); color: var(--accent); border: 1px solid rgba(var(--accent-rgb), 0.3);">
                                 {% if registration_type == 'team' %}Team{% else %}Solo{% endif %}
@@ -264,28 +265,13 @@
                         <p class="text-xs text-gray-500">{{ tournament.game.name }} · {{ tournament.get_format_display }}</p>
                     </div>
 
-                    {# ── Progress Ring ── #}
+                    {# One progress read-out: the step list below is the navigation, this is the status. #}
                     <div class="px-5 py-4 border-b border-white/5">
-                        <div class="flex items-center gap-4">
-                            <div class="relative w-14 h-14 shrink-0">
-                                <svg class="w-14 h-14 -rotate-90" viewBox="0 0 56 56">
-                                    <circle cx="28" cy="28" r="24" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="4"/>
-                                    <circle id="progress-ring-circle" cx="28" cy="28" r="24" fill="none" stroke="var(--accent)" stroke-width="4" stroke-linecap="round"
-                                        stroke-dasharray="150.796" stroke-dashoffset="150.796"
-                                        style="transition: stroke-dashoffset 0.8s cubic-bezier(0.4, 0, 0.2, 1);"/>
-                                </svg>
-                                <div class="absolute inset-0 flex items-center justify-center">
-                                    <span id="readiness-pct" class="font-mono font-black text-xs" style="color: var(--accent);">0%</span>
-                                </div>
-                            </div>
-                            <div class="flex-1 min-w-0">
-                                <h3 class="text-xs font-bold text-white uppercase tracking-wider mb-0.5">Registration</h3>
-                                <p class="text-xs text-gray-500" id="progress-status-text">Getting started...</p>
-                                <div class="w-full bg-black/50 h-1 rounded-full overflow-hidden border border-white/5 mt-2">
-                                    <div class="h-full rounded-full transition-all duration-700" id="readiness-bar" style="width: 0%; background: var(--accent);"></div>
-                                </div>
-                            </div>
+                        <p class="text-sm font-semibold text-white" id="progress-status-text">Getting started</p>
+                        <div class="w-full bg-white/10 h-1 rounded-full overflow-hidden mt-2.5" role="progressbar" aria-label="Registration progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="readiness-track">
+                            <div class="h-full rounded-full transition-all duration-500" id="readiness-bar" style="width: 0%; background: var(--accent);"></div>
                         </div>
+                        <span id="readiness-pct" class="sr-only">0%</span>
                     </div>
 
                     {# ── Step List ── #}
@@ -293,12 +279,7 @@
                         <div class="space-y-1.5 relative z-10" id="sidebar-steps"></div>
                     </div>
 
-                    <div class="p-4 bg-black/60 border-t border-white/5 mt-auto">
-                        <div class="flex items-center gap-2">
-                            <i data-lucide="shield-check" class="w-3.5 h-3.5 text-green-500/70"></i>
-                            <p class="text-xs text-gray-500">Progress updates live as you complete each step</p>
-                        </div>
-                    </div>
+
                 </div>
 
                 <!-- WIZARD CONTENT -->
@@ -332,9 +313,11 @@
                     </div>
 
                     <div class="p-4 md:px-8 md:py-5 bg-black/80 backdrop-blur-xl border-t border-white/5 flex justify-between items-center gap-3" id="wizard-footer">
-                        <button type="button" id="btn-back" data-action="prev-step" class="px-5 py-2.5 rounded-xl font-bold text-sm text-gray-400 hover:text-white hover:bg-white/10 transition-all opacity-0 pointer-events-none border border-transparent hover:border-white/10 flex items-center gap-2">
+                        <button type="button" id="btn-back" data-action="prev-step" aria-label="Previous step" class="px-5 py-2.5 rounded-xl font-bold text-sm text-gray-400 hover:text-white hover:bg-white/10 transition-all opacity-0 pointer-events-none border border-transparent hover:border-white/10 flex items-center gap-2">
                             <i data-lucide="arrow-left" class="w-4 h-4"></i> <span class="hidden sm:inline">Back</span>
                         </button>
+
+                        <p id="step-hint" class="flex-1 min-w-0 text-xs leading-snug text-amber-200 text-right sm:text-left" role="status" aria-live="polite"></p>
 
                         <button type="button" id="btn-next" data-action="next-step" class="px-7 py-2.5 rounded-xl font-bold text-sm text-black bg-white hover:bg-gray-200 transition-all shadow-lg flex items-center gap-2">
                             Next <i data-lucide="arrow-right" class="w-4 h-4"></i>
@@ -466,7 +449,7 @@
     {# creation during registration. POSTs to /profile/api/passports/     #}
     {# create/, the same endpoint as the profile settings page.           #}
     {# ═══════════════════════════════════════════════════════════════════ #}
-    <div id="passport-modal" class="hidden fixed inset-0 z-[100] overflow-y-auto" aria-modal="true" role="dialog">
+    <div id="passport-modal" class="hidden fixed inset-0 z-[100] overflow-y-auto" aria-modal="true" role="dialog" aria-labelledby="passport-modal-title" aria-describedby="passport-modal-lock-note">
         <div class="fixed inset-0 bg-black/80 backdrop-blur-sm" id="passport-modal-backdrop"></div>
         <div class="relative min-h-screen flex items-center justify-center p-3 sm:p-4">
             <div class="relative w-full max-w-[min(92vw,760px)] bg-[#0a0b0f]/95 backdrop-blur-xl border border-white/10 rounded-2xl shadow-[0_30px_60px_rgba(0,0,0,0.6)] overflow-hidden flex flex-col max-h-[calc(100dvh-1.5rem)]">
@@ -491,21 +474,24 @@
                         <div class="inline-block w-6 h-6 border-2 border-white/15 border-t-white/60 rounded-full animate-spin"></div>
                         <p class="text-[11px] text-gray-500 mt-2">Loading passport schema…</p>
                     </div>
-                    <form id="passport-modal-form" class="hidden space-y-4">
-                        <div id="passport-modal-fields"></div>
-                        <p id="passport-modal-error" class="hidden text-[11px] text-red-400 leading-relaxed bg-red-500/[0.06] border border-red-500/20 rounded-lg px-3 py-2"></p>
+                    <form id="passport-modal-form" class="hidden space-y-5" novalidate>
+                        <p id="passport-modal-lock-note" class="flex gap-2.5 text-xs leading-relaxed text-gray-300 bg-white/[0.04] rounded-lg px-3.5 py-3">
+                            <i data-lucide="lock" class="w-4 h-4 shrink-0 mt-0.5 text-gray-400 pointer-events-none"></i>
+                            <span><strong class="text-white">Check these before you save.</strong> Once saved, this ID is locked to your account for 30 days, and changing it afterwards is limited by a re-link cooldown. An ID can belong to one account only. Saving does not verify it &mdash; organizers confirm in-game IDs.</span>
+                        </p>
+                        <div id="passport-modal-fields" class="space-y-5"></div>
+                        <p id="passport-modal-error" role="alert" tabindex="-1" class="hidden text-xs text-red-300 leading-relaxed bg-red-500/[0.08] border border-red-500/30 rounded-lg px-3.5 py-2.5"></p>
                     </form>
                 </div>
 
                 <div class="px-5 md:px-6 py-4 border-t border-white/10 shrink-0 bg-black/20 rounded-b-2xl">
-                    <div class="flex flex-col sm:flex-row gap-3 sm:justify-end">
+                    <div class="flex flex-row gap-3 sm:justify-end">
                         <button type="button" id="passport-modal-cancel" class="px-4 py-2.5 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 text-gray-200 text-sm font-bold uppercase tracking-wider transition-colors">Cancel</button>
-                        <button type="button" id="passport-modal-submit" class="px-4 py-2.5 rounded-lg bg-[color:var(--accent)] text-black text-sm font-black uppercase tracking-wider hover:brightness-110 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
+                        <button type="button" id="passport-modal-submit" class="flex-1 sm:flex-none px-4 py-2.5 rounded-lg bg-[color:var(--accent)] text-black text-sm font-black uppercase tracking-wider hover:brightness-110 transition-all active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2">
                             <i data-lucide="shield-check" class="w-4 h-4 pointer-events-none"></i>
                             <span id="passport-modal-submit-label">Save Passport</span>
                         </button>
                     </div>
-                    <p class="text-[10px] text-gray-500 text-center sm:text-right mt-3 uppercase tracking-wider">Protected by 30-day identity lock and 90-day re-link cooldown policy</p>
                 </div>
             </div>
         </div>
@@ -553,36 +539,59 @@
             errorEl.classList.add('hidden');
         }
 
+        var INPUT_CLASS = 'w-full bg-white/[0.04] border border-white/15 rounded-lg px-3.5 py-3 text-sm text-white placeholder:text-gray-500 focus:border-[color:var(--accent)] focus:outline-none focus:ring-2 focus:ring-[color:var(--accent)]/40 transition-colors';
+
         function buildField(field) {
-            var label = field.label + (field.required ? ' <span class="text-red-400">*</span>' : '');
-            var help = field.help_text ? '<p class="text-[10px] text-gray-500 mt-1">' + escapeHtml(field.help_text) + '</p>' : '';
-            var name = field.key;
+            var key = escapeHtml(field.key);
+            var id = 'pp-' + key;
+            var label = '<label for="' + id + '" class="block text-sm font-semibold text-gray-100 mb-1.5 normal-case tracking-normal">' + escapeHtml(field.label) +
+                (field.required ? ' <span class="text-red-400" aria-hidden="true">*</span><span class="sr-only"> (required)</span>'
+                                : ' <span class="text-xs font-normal text-gray-400">Optional</span>') + '</label>';
+            var help = field.help_text ? '<p id="' + id + '-help" class="text-xs text-gray-400 mt-1.5 leading-relaxed">' + escapeHtml(field.help_text) + '</p>' : '';
+            var err = '<p id="' + id + '-err" role="alert" class="hidden text-xs text-red-300 mt-1.5"></p>';
+            var describedBy = (field.help_text ? id + '-help ' : '') + id + '-err';
+            var common = 'id="' + id + '" name="' + key + '" data-field-key="' + key + '" aria-describedby="' + describedBy.trim() + '"' + (field.required ? ' required aria-required="true"' : '');
 
             if (field.type === 'select') {
-                var opts = '<option value="">Select…</option>';
+                var opts = '<option value="">Select\u2026</option>';
                 (field.options || []).forEach(function(opt) {
                     opts += '<option value="' + escapeHtml(opt.value) + '">' + escapeHtml(opt.label) + '</option>';
                 });
-                return '<div>' +
-                    '<label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">' + label + '</label>' +
-                    '<select name="' + escapeHtml(name) + '" data-field-key="' + escapeHtml(name) + '"' + (field.required ? ' required' : '') + ' class="w-full bg-white/[0.04] border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white focus:border-[color:var(--accent)] focus:outline-none focus:ring-1 focus:ring-[color:var(--accent)]/30 transition-colors">' + opts + '</select>' +
-                    help +
-                '</div>';
+                return '<div data-field-wrap="' + key + '">' + label + '<select ' + common + ' class="' + INPUT_CLASS + '">' + opts + '</select>' + help + err + '</div>';
             }
+            return '<div data-field-wrap="' + key + '">' + label +
+                '<input type="text" ' + common + ' placeholder="' + escapeHtml(field.placeholder || '') + '" autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="done"' +
+                    (field.min_length ? ' minlength="' + field.min_length + '"' : '') + (field.max_length ? ' maxlength="' + field.max_length + '"' : '') +
+                    ' class="' + INPUT_CLASS + '" />' + help + err + '</div>';
+        }
 
-            return '<div>' +
-                '<label class="block text-[10px] font-bold text-gray-400 uppercase tracking-widest mb-1.5">' + label + '</label>' +
-                '<input type="text" name="' + escapeHtml(name) + '" data-field-key="' + escapeHtml(name) + '" ' +
-                    'placeholder="' + escapeHtml(field.placeholder || '') + '" ' +
-                    'autocomplete="off"' + (field.required ? ' required' : '') + ' ' +
-                    (field.min_length ? 'minlength="' + field.min_length + '" ' : '') +
-                    (field.max_length ? 'maxlength="' + field.max_length + '" ' : '') +
-                    'class="w-full bg-white/[0.04] border border-white/10 rounded-lg px-3 py-2.5 text-sm text-white placeholder:text-gray-500 focus:border-[color:var(--accent)] focus:outline-none focus:ring-1 focus:ring-[color:var(--accent)]/30 transition-colors" />' +
-                help +
-            '</div>';
+        function setFieldError(key, message) {
+            var input = fieldsEl.querySelector('[data-field-key="' + key + '"]');
+            var errEl = document.getElementById('pp-' + key + '-err');
+            if (!input || !errEl) return;
+            errEl.textContent = message || '';
+            errEl.classList.toggle('hidden', !message);
+            if (message) input.setAttribute('aria-invalid', 'true'); else input.removeAttribute('aria-invalid');
+        }
+
+        // Focus stays inside the dialog while it is open and returns to the button that opened it.
+        var lastTrigger = null;
+        function focusables() {
+            return Array.prototype.filter.call(modal.querySelectorAll('a[href],button,input,select,textarea,[tabindex]:not([tabindex="-1"])'), function(el) {
+                return !el.disabled && el.offsetParent !== null;
+            });
+        }
+        function trapTab(e) {
+            if (e.key !== 'Tab' || modal.classList.contains('hidden')) return;
+            var items = focusables();
+            if (!items.length) return;
+            var first = items[0], last = items[items.length - 1];
+            if (e.shiftKey && (document.activeElement === first || !modal.contains(document.activeElement))) { e.preventDefault(); last.focus(); }
+            else if (!e.shiftKey && (document.activeElement === last || !modal.contains(document.activeElement))) { e.preventDefault(); first.focus(); }
         }
 
         function openModal(triggerEl) {
+            lastTrigger     = triggerEl;
             currentGameId   = parseInt(triggerEl.getAttribute('data-game-id') || '0', 10);
             currentGameSlug = triggerEl.getAttribute('data-game-slug') || '';
             var gameName    = triggerEl.getAttribute('data-game-name') || 'Game';
@@ -607,6 +616,8 @@
                     loadingEl.classList.add('hidden');
                     formEl.classList.remove('hidden');
                     if (window.lucide && window.lucide.createIcons) window.lucide.createIcons();
+                    var firstField = fieldsEl.querySelector('input,select');
+                    if (firstField) firstField.focus();
                 })
                 .catch(function() {
                     showError('Network error. Please try again.');
@@ -617,6 +628,8 @@
         function closeModal() {
             modal.classList.add('hidden');
             document.body.style.overflow = '';
+            if (lastTrigger && document.contains(lastTrigger) && lastTrigger.offsetParent !== null) lastTrigger.focus();
+            else { var cta = document.querySelector('[data-passport-modal-open]'); if (cta) cta.focus(); }
         }
 
         function submitForm() {
@@ -633,9 +646,15 @@
             // Client-side required check
             var missing = [];
             (currentSchema.passport_schema || []).forEach(function(f) {
-                if (f.required && !metadata[f.key]) missing.push(f.label);
+                if (f.required && !metadata[f.key]) { missing.push(f.label); setFieldError(f.key, f.label + ' is required.'); }
+                else setFieldError(f.key, '');
             });
-            if (missing.length) { showError('Required: ' + missing.join(', ')); return; }
+            if (missing.length) {
+                showError('Fill in the highlighted fields: ' + missing.join(', ') + '.');
+                var bad = fieldsEl.querySelector('[aria-invalid="true"]');
+                if (bad) bad.focus();
+                return;
+            }
 
             submitBtn.disabled = true;
             submitLabel.textContent = 'Saving…';
@@ -691,6 +710,7 @@
                     }
                     if (!msg) msg = (resp.data && resp.data.message) || (resp.data && resp.data.error) || 'Failed to save passport.';
                     showError(msg);
+                    errorEl.focus();
                 }
             })
             .catch(function() { showError('Network error. Please try again.'); })
@@ -712,6 +732,20 @@
         submitBtn.addEventListener('click', submitForm);
         document.addEventListener('keydown', function(e) {
             if (e.key === 'Escape' && !modal.classList.contains('hidden')) closeModal();
+            trapTab(e);
+        });
+        // Inline validation on leaving a field, Enter saves, and the focused field scrolls clear of the mobile keyboard.
+        fieldsEl.addEventListener('focusout', function(e) {
+            var el = e.target; var key = el && el.getAttribute && el.getAttribute('data-field-key');
+            if (!key || !el.hasAttribute('required')) return;
+            var label = ((currentSchema.passport_schema || []).filter(function(f) { return f.key === key; })[0] || {}).label || 'This field';
+            setFieldError(key, (el.value || '').trim() ? '' : label + ' is required.');
+        });
+        fieldsEl.addEventListener('focusin', function(e) {
+            if (e.target && e.target.scrollIntoView) setTimeout(function() { e.target.scrollIntoView({ block: 'center', behavior: 'auto' }); }, 250);
+        });
+        fieldsEl.addEventListener('keydown', function(e) {
+            if (e.key === 'Enter' && e.target && e.target.tagName === 'INPUT') { e.preventDefault(); submitForm(); }
         });
     })();
     </script>

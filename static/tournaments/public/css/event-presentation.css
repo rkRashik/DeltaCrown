@@ -37,20 +37,10 @@
     outline-offset: 3px;
 }
 
-.ol-discovery-intro {
-    display: flex;
-    align-items: center;
-    background: #17191f;
-}
-.ol-discovery-intro h1 {
-    max-width: 22ch;
-    color: #f6f1e7;
-    font: 700 clamp(2.15rem, 4.5vw, 3.6rem)/1.08 var(--ol-font-display, system-ui);
-    letter-spacing: -.035em;
-    text-wrap: balance;
-}
-.ol-discovery-intro p { color: #c3c0bc; margin: .8rem 0 1.2rem; }
-.ol-discovery-intro .ol-btn { min-height: 44px; }
+.ol-discovery-header { background: var(--ol-surface, #17181a); }
+.ol-discovery-header h1 { color: var(--ol-text, #f6f1e7); font: 600 1.75rem/1.2 var(--ol-font, Inter, system-ui, sans-serif); }
+.ol-discovery-header p { color: var(--ol-text-muted, #a7a198); margin: .35rem 0 0; max-width: 60ch; }
+.ol-discovery-header .ol-btn { min-height: 44px; }
 .tdm-content-section {
     margin: 16px 16px 0;
     padding: 16px;
@@ -60,3 +50,48 @@
 }
 .tdm-content-section h2 { margin-bottom: .5rem; font-size: 1rem; font-weight: 700; }
 .tdm-content-section .tournament-prose { font-size: .875rem; }
+
+/* Discovery refinement: foundation tokens, 8px rhythm, borders only on fields and state. */
+.ol-discovery-toolbar { display: flex; gap: 8px; }
+.ol-discovery-search { flex: 1 1 auto; min-width: 0; display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 16px; border: 1px solid var(--ol-border, #38332c); border-radius: var(--ol-radius-md, 10px); background: var(--ol-surface, #17181a); color: var(--ol-text-muted, #a7a198); }
+.ol-discovery-search:focus-within { border-color: var(--ol-saffron, #e2b761); }
+.ol-discovery-search input { flex: 1; min-width: 0; background: transparent; border: 0; outline: 0; color: var(--ol-text, #f6f1e7); font-size: 1rem; }
+.ol-discovery-search input::placeholder { color: var(--ol-text-muted, #a7a198); }
+.ol-discovery-sort { flex: 0 0 auto; width: auto !important; min-width: 176px; min-height: 44px; padding: 0 16px; border: 1px solid var(--ol-border, #38332c); border-radius: var(--ol-radius-md, 10px); background: var(--ol-surface, #17181a); color: var(--ol-text, #f6f1e7); font-size: .875rem; font-weight: 600; cursor: pointer; }
+.ol-discovery-sort:focus-visible { outline: 2px solid var(--ol-focus, #e2b761); outline-offset: 2px; }
+.ol-card-stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0; }
+.ol-card-stats dt { color: var(--ol-text-muted, #a7a198); font-size: .75rem; margin-bottom: 4px; }
+.ol-card-stats dd { margin: 0; color: var(--ol-text, #f6f1e7); font-size: .875rem; font-weight: 600; overflow-wrap: anywhere; }
+.ol-fill { height: 4px; border-radius: 999px; background: var(--ol-surface-raised, #232427); overflow: hidden; }
+.ol-fill span { display: block; height: 100%; max-width: 100%; background: var(--ol-saffron, #e2b761); }
+.ol-card-action { display: flex; align-items: center; gap: 8px; padding-top: 16px; border-top: 1px solid rgb(246 241 231 / .07); color: var(--ol-text-muted, #a7a198); font-size: .875rem; font-weight: 600; }
+.ol-card-action--go { color: var(--ol-saffron, #e2b761); }
+.ol-card-action--done { color: var(--ol-success, #7fd3a0); }
+
+/* Event hero: art keeps the right side; facts sit as one quiet row under the title. */
+@media (min-width: 1024px) { .ol-tourney .ol-event-hero { min-height: clamp(26rem, 38vw, 34rem); } }
+.ol-tourney .ol-event-shade {
+    background: linear-gradient(90deg, rgb(11 12 12 / 94%) 0%, rgb(11 12 12 / 78%) 34%, rgb(11 12 12 / 12%) 68%, transparent 100%),
+                linear-gradient(0deg, rgb(11 12 12 / 96%) 0%, transparent 45%);
+}
+@media (max-width: 1023px) { .ol-tourney .ol-event-shade { background: linear-gradient(0deg, rgb(11 12 12 / 97%) 20%, rgb(11 12 12 / 55%) 70%, rgb(11 12 12 / 25%)); } }
+.ol-event-keyfacts { display: flex; flex-wrap: wrap; gap: 16px 32px; margin: 0; }
+.ol-event-keyfacts dt { color: var(--ol-text-muted, #a7a198); font-size: .75rem; margin-bottom: 4px; }
+.ol-event-keyfacts dd { margin: 0; color: var(--ol-text, #f6f1e7); font-size: 1rem; font-weight: 600; white-space: nowrap; }
+
+/* Action card: one statement of state. A disabled CTA only repeated the heading, so it hides until enabled. */
+.ol-tourney #nd-primary-cta[aria-disabled="true"] { display: none; }
+.ol-action-note { display: flex; gap: 8px; align-items: flex-start; padding: 16px; border-radius: var(--ol-radius-md, 10px); background: var(--ol-surface-raised, #232427); color: var(--ol-text-muted, #a7a198); font-size: .875rem; line-height: 1.5; text-align: left; }
+.ol-action-note strong { color: var(--ol-text, #f6f1e7); font-weight: 600; }
+.ol-action-note--warning > i, .ol-action-note--warning > svg { color: var(--ol-warning, #d8804c); }
+
+/* Key details: one surface, horizontal rows, a single faint divider per row. */
+.ol-detail-facts { display: grid; grid-template-columns: 1fr; column-gap: 32px; margin: 0; }
+@media (min-width: 768px) { .ol-detail-facts { grid-template-columns: 1fr 1fr; } .ol-detail-facts .is-wide { grid-column: 1 / -1; } }
+.ol-detail-facts > div { display: flex; justify-content: space-between; gap: 16px; padding: 16px 0; border-top: 1px solid rgb(246 241 231 / .07); }
+.ol-detail-facts dt { color: var(--ol-text-muted, #a7a198); font-size: .875rem; }
+.ol-detail-facts dd { margin: 0; color: var(--ol-text, #f6f1e7); font-size: .875rem; font-weight: 600; text-align: right; }
+
+/* Detail tabs: keyboard focus is a tight inset ring on the tab itself, never a full-width box. */
+[data-detail-tab]:focus { outline: none; }
+[data-detail-tab]:focus-visible { outline: 2px solid var(--ol-saffron); outline-offset: -4px; border-radius: 8px; }

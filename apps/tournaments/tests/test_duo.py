@@ -5,7 +5,7 @@ from django.db import IntegrityError, transaction
 from django.test import Client
 
 from apps.leaderboards.models import UserMatchHistory, UserStats
-from apps.tournaments.models import Match, Registration
+from apps.tournaments.models import Match, Registration, Tournament
 from apps.tournaments.models.join_link import TournamentJoinLink
 from apps.tournaments.services import competition_service as cs
 from apps.tournaments.services import duo_service as duo
@@ -213,3 +213,27 @@ def test_results_name_the_pair_not_just_the_captain(cup):
     assert reg.entry_label == 'cap9-ign & par9-ign'
     from apps.tournaments.services.placement_service import _registration_label
     assert _registration_label(reg) == 'cap9-ign & par9-ign'
+
+
+def test_a_pair_is_queued_only_when_both_partners_saw_the_waitlist(cup):
+    _, tournament, link = cup
+    Tournament.objects.filter(pk=tournament.pk).update(max_participants=2)
+    captain, partner = _player('capw'), _player('parw')
+    old_url = _invite(link, captain)  # made while there was still room
+    for i in range(2):
+        Registration.objects.create(tournament=tournament, user=_player(f'seat{i}'), status=Registration.CONFIRMED,
+                                    registration_data={})
+
+    client = _client(partner)
+    client.get(old_url)
+    response = _join(client, link, 'ABCD-600-000-002', 'parw-ign', waitlist_ack='1')
+    assert b'neither of you was entered' in response.content
+    assert not Registration.objects.filter(tournament=tournament, user=captain).exists()
+
+    again = _join(_client(captain), link, 'ABCD-600-000-001', 'capw-ign', duo_mode='invite', waitlist_ack='1')
+    client.get(again.context['invite_url'])
+    unasked = _join(client, link, 'ABCD-600-000-002', 'parw-ign')  # the partner's page predates the event filling
+    assert b'you have not been entered' in unasked.content
+    _join(client, link, 'ABCD-600-000-002', 'parw-ign', waitlist_ack='1')
+    registration = Registration.objects.get(tournament=tournament, user=captain)
+    assert (registration.status, registration.partner) == (Registration.WAITLISTED, partner)

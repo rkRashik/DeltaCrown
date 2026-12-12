@@ -303,10 +303,32 @@ def test_full_tournament_waitlists_with_position(world):
     link = TournamentJoinLink.objects.create(tournament=tournament)
     for i in range(3):
         user, client = _signed_in(f'w{i}@example.com', f'w{i}')
-        _join(client, link, user_id=f'ABCD-123-456-78{i}', ign=f'w{i}')
+        _join(client, link, user_id=f'ABCD-123-456-78{i}', ign=f'w{i}', **({'waitlist_ack': '1'} if i == 2 else {}))
     last = Registration.objects.get(tournament=tournament, user__username='w2')
     assert last.status == Registration.WAITLISTED and last.waitlist_position == 1
     assert 'Waitlist #1' in client.get(_url(link)).content.decode()
+
+
+def test_a_page_opened_before_the_event_filled_never_queues_anyone(world):
+    organizer, game, _, _ = world
+    tournament = _tournament(game, organizer, max_participants=2, slug='stale-cup')
+    link = TournamentJoinLink.objects.create(tournament=tournament)
+    late, late_client = _signed_in('late@example.com', 'late')
+    assert 'waitlist_ack' not in late_client.get(_url(link)).content.decode()  # there was still room when they looked
+    for i in range(2):
+        _, client = _signed_in(f's{i}@example.com', f's{i}')
+        _join(client, link, user_id=f'ABCD-123-456-78{i}', ign=f's{i}')
+
+    response = _join(late_client, link, user_id='LATE-123-456-789', ign='late')
+    page = response.content.decode()
+    assert response.status_code == 200 and 'you have not been entered' in page
+    assert 'name="waitlist_ack" value="1"' in page and 'Join the waitlist' in page
+    assert not Registration.objects.filter(tournament=tournament, user=late).exists()
+
+    _join(late_client, link, user_id='LATE-123-456-789', ign='late', waitlist_ack='1')  # now they chose it
+    assert Registration.objects.get(tournament=tournament, user=late).status == Registration.WAITLISTED
+    _join(late_client, link, user_id='LATE-123-456-789', ign='late', waitlist_ack='1')  # a second submit adds nothing
+    assert Registration.objects.filter(tournament=tournament, user=late).count() == 1
 
 
 def test_konami_id_is_asked_only_when_the_game_requires_it(db):
@@ -377,6 +399,7 @@ def test_concurrent_last_seat_goes_to_exactly_one_player():
     racers = [User.objects.create_user(username=f'r{i}', email=f'r{i}@example.com', password='x') for i in range(2)]
     barrier = threading.Barrier(2)
     errors = []
+    # Both racers saw a free seat, so neither has agreed to a waitlist place.
 
     def race(i):
         try:
@@ -392,9 +415,9 @@ def test_concurrent_last_seat_goes_to_exactly_one_player():
         t.start()
     for t in threads:
         t.join()
-    assert not errors
-    statuses = sorted(Registration.objects.filter(user__in=racers).values_list('status', flat=True))
-    assert statuses == [Registration.PENDING, Registration.WAITLISTED]
+    assert [getattr(exc, 'code', exc) for exc in errors] == ['waitlist_confirm']  # the loser is asked, not queued
+    statuses = list(Registration.objects.filter(user__in=racers).values_list('status', flat=True))
+    assert statuses == [Registration.PENDING]
 
 
 # ---------- any game ----------
@@ -622,7 +645,10 @@ def test_remembered_session_slides_forward_when_half_used(world, mailoutbox, set
     (IPHONE, 'Open in Safari', 'intent://'),
     (ANDROID, 'Open in browser', None),
 ])
-def test_in_app_handoff_matches_the_phone(world, agent, present, absent):
+def test_in_app_handoff_matches_the_phone(world, settings, agent, present, absent):
+    # The handoff exists because Google refuses in-app browsers, so it is only offered when Google sign-in is on.
+    settings.QUICK_JOIN_GOOGLE = True
+    settings.GOOGLE_OAUTH_CLIENT_ID = 'test-client-id'
     _, _, _, link = world
     html = Client(HTTP_USER_AGENT=agent).get(_url(link)).content.decode()
     assert present in html and 'Copy' in html

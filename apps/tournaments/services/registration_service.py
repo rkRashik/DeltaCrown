@@ -115,9 +115,13 @@ class RegistrationService:
         registration_data: Optional[Dict[str, Any]] = None,
         is_guest_team: bool = False,
         guest_team_data: Optional[Dict[str, Any]] = None,
+        waitlist: bool = False,
     ) -> Registration:
         """
         Register a participant (user or team) for a tournament.
+
+        A full tournament is never waitlisted implicitly: the caller must pass ``waitlist=True`` to say the participant
+        agreed to queue (otherwise ValidationError with code ``waitlist_confirmation_required``).
         
         Args:
             tournament_id: ID of tournament to register for
@@ -213,6 +217,16 @@ class RegistrationService:
         if is_guest_team:
             initial_status = Registration.PENDING  # Guest teams always start as PENDING for review
         elif at_capacity:
+            if not waitlist:
+                raise ValidationError(
+                    'This tournament is full. Join the waitlist to be queued for a spot.',
+                    code='waitlist_confirmation_required',
+                )
+            cap = int(getattr(tournament, 'max_waitlist_size', 0) or 0)  # 0 = unlimited (no separate on/off field exists yet)
+            if cap and Registration.objects.filter(
+                tournament=tournament, status=Registration.WAITLISTED, is_deleted=False,
+            ).count() >= cap:
+                raise ValidationError("This tournament and its waitlist are both full.")
             initial_status = Registration.WAITLISTED
         else:
             initial_status = Registration.PENDING

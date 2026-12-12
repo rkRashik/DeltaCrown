@@ -6,6 +6,7 @@ from django.db import IntegrityError
 
 from apps.organizations.models import Team, TeamMembership
 from apps.tournaments.models import Registration, Tournament
+from apps.tournaments.services.eligibility_service import RegistrationEligibilityService
 from apps.tournaments.services.registration_service import RegistrationService
 from apps.user_profile.models import GameProfile, UserProfile
 
@@ -44,16 +45,26 @@ def current_registration(tournament: Tournament, user):
     )
 
 
+def _registration_state(tournament: Tournament, registration: Registration) -> dict:
+    """What a player with an entry should be told. Payment applies only to a held place (never to the waitlist)."""
+    if registration.status == Registration.WAITLISTED:
+        place = f" at position {registration.waitlist_position}" if registration.waitlist_position else ""
+        fee = " Nothing to pay unless a place opens for you." if tournament.has_entry_fee else ""
+        return _state(False, "waitlisted", f"You are on the waitlist{place}.{fee}", "waitlist", registration)
+    if tournament.has_entry_fee and registration.status == Registration.PENDING:
+        return _state(
+            False, "payment_required", "Payment is required to complete registration.", "web_payment_required",
+            registration,
+        )
+    return _state(
+        False, "already_joined", "You are already registered for this tournament.", "view_registration", registration,
+    )
+
+
 def build_eligibility(tournament: Tournament, user) -> dict:
     existing = current_registration(tournament, user)
     if existing:
-        return _state(
-            False,
-            "already_joined",
-            "You are already registered for this tournament.",
-            "view_registration",
-            existing,
-        )
+        return _registration_state(tournament, existing)
 
     if tournament.status not in [Tournament.REGISTRATION_OPEN]:
         return _state(False, "closed", "Registration is not open for this tournament.", "none")
@@ -61,8 +72,11 @@ def build_eligibility(tournament: Tournament, user) -> dict:
     if not tournament.is_registration_open():
         return _state(False, "closed", "Registration is outside the active registration window.", "none")
 
-    if tournament.is_full() and tournament.max_waitlist_size == 0:
-        return _state(False, "full", "This tournament is full.", "none")
+    # Same contract as the web and the model help text: max_waitlist_size 0 means an unlimited waitlist, a positive value
+    # caps it (there is no on/off field yet). A waitlist place is never taken implicitly: without join_waitlist, 409.
+    full = tournament.is_full()
+    if full and RegistrationEligibilityService._waitlist_is_full(tournament):
+        return _state(False, "full", "This tournament and its waitlist are both full.", "none")
 
     if not UserProfile.objects.filter(user=user).exists():
         return _state(False, "profile_required", "Complete your profile before joining.", "complete_profile")
@@ -83,23 +97,19 @@ def build_eligibility(tournament: Tournament, user) -> dict:
             "create_or_join_team",
         )
 
+    if full:
+        return _state(True, "waitlist_available", "This tournament is full. You can join the waitlist.", "join_waitlist")
     return _state(True, "joinable", "You can join this tournament.", "join")
 
 
-def join_tournament(tournament: Tournament, user, team_id: int | None = None) -> tuple[dict, int]:
+def join_tournament(tournament: Tournament, user, team_id: int | None = None, join_waitlist: bool = False) -> tuple[dict, int]:
     existing = current_registration(tournament, user)
     if existing:
         return (
             {
                 "joined": False,
                 "registration": registration_summary(existing),
-                "eligibility": _state(
-                    False,
-                    "already_joined",
-                    "You are already registered for this tournament.",
-                    "view_registration",
-                    existing,
-                ),
+                "eligibility": _registration_state(tournament, existing),
             },
             200,
         )
@@ -107,6 +117,9 @@ def join_tournament(tournament: Tournament, user, team_id: int | None = None) ->
     eligibility = build_eligibility(tournament, user)
     if not eligibility["can_join"]:
         return {"joined": False, "eligibility": eligibility}, 400
+
+    if eligibility["status"] == "waitlist_available" and not join_waitlist:
+        return {"joined": False, "eligibility": eligibility}, 409
 
     selected_team_id = None
     if tournament.participation_type == Tournament.TEAM:
@@ -124,6 +137,7 @@ def join_tournament(tournament: Tournament, user, team_id: int | None = None) ->
             user=user,
             team_id=selected_team_id,
             registration_data={"source": "mobile_api"},
+            waitlist=join_waitlist,
         )
     except (ValidationError, IntegrityError) as exc:
         existing = current_registration(tournament, user)
@@ -132,31 +146,20 @@ def join_tournament(tournament: Tournament, user, team_id: int | None = None) ->
                 {
                     "joined": False,
                     "registration": registration_summary(existing),
-                    "eligibility": _state(
-                        False,
-                        "already_joined",
-                        "You are already registered for this tournament.",
-                        "view_registration",
-                        existing,
-                    ),
+                    "eligibility": _registration_state(tournament, existing),
                 },
                 200,
             )
         return {"joined": False, "eligibility": _validation_error_state(exc)}, 400
 
-    next_action = "web_payment_required" if tournament.has_entry_fee else "view_registration"
-    status = "payment_required" if tournament.has_entry_fee else "already_joined"
+    state = _registration_state(tournament, registration)
+    if state["status"] == "already_joined":
+        state["message"] = "Registration started."
     return (
         {
             "joined": True,
             "registration": registration_summary(registration),
-            "eligibility": _state(
-                False,
-                status,
-                "Payment is required to complete registration." if tournament.has_entry_fee else "Registration started.",
-                next_action,
-                registration,
-            ),
+            "eligibility": state,
         },
         201,
     )

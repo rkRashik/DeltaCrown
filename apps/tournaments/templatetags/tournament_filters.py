@@ -39,11 +39,13 @@ def reward_amount(amount, currency):
 
 @register.filter
 def tournament_rewards(tournament):
+    # Accepts a Tournament or the plain dict the "recent winners" rail passes.
+    get = tournament.get if isinstance(tournament, dict) else lambda key, default=None: getattr(tournament, key, default)
     rewards = []
-    if tournament.prize_pool:
-        rewards.append(reward_amount(tournament.prize_pool, tournament.prize_currency))
-    if tournament.prize_deltacoin:
-        rewards.append(reward_amount(tournament.prize_deltacoin, 'DC'))
+    if get('prize_pool'):
+        rewards.append(reward_amount(get('prize_pool'), get('prize_currency')))
+    if get('prize_deltacoin'):
+        rewards.append(reward_amount(get('prize_deltacoin'), 'DC'))
     return ' + '.join(rewards)
 
 
@@ -78,3 +80,18 @@ def remaining_slots(max_participants, current_count):
         return max(0, remaining)
     except (ValueError, TypeError):
         return 0
+
+
+@register.filter
+def initials(value, length=2):
+    """Meaningful initials for an avatar tile: "Striker FC" -> "SF", "uat_player1" -> "UP", "eFootball" -> "EF"."""
+    import re
+    text = str(value or '').strip()
+    if not text:
+        return '?'
+    length = int(length or 2)
+    words = [w for w in re.split(r"[\s_\-.]+", text) if w]
+    letters = [w[0] for w in words if w[0].isalnum() and w.lower() not in ('of', 'the', 'and', 'a', 'vs')]
+    if len(letters) >= 2:
+        return ''.join(letters[:length]).upper()
+    return re.sub(r'[^0-9A-Za-z]', '', text)[:length].upper() or text[:length].upper()

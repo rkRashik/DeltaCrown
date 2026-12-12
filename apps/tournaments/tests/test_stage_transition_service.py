@@ -323,8 +323,8 @@ class TestGenerateNextStage:
         assert next_stage.state == TournamentStage.STATE_ACTIVE
         assert next_stage.start_date is not None
     
-    def test_generate_next_stage_creates_group_stage(self, tournament):
-        """Should create another group stage if next format is round_robin."""
+    def test_second_group_stage_is_refused_and_leaves_the_first_intact(self, tournament):
+        """Groups and standings are tournament-scoped, so a second group stage is refused clearly (not half-built)."""
         # Create 16 real teams
         teams = [
             Team.objects.create(name=f"Team {i}", tag=f"T{i}", slug=f"team-{i}", game=tournament.game.slug)
@@ -377,18 +377,12 @@ class TestGenerateNextStage:
         # Capture group IDs before generating next stage (QuerySet would re-evaluate later)
         old_group_ids = list(groups.values_list('id', flat=True))
         
-        next_stage = StageTransitionService.generate_next_stage(stage1.id)
-        
-        # Should create GroupStage for stage2
-        stage2.refresh_from_db()
-        assert stage2.group_stage is not None
-        assert stage2.state == TournamentStage.STATE_ACTIVE
-        
-        # Should have created groups
-        new_groups = Group.objects.filter(tournament=tournament).exclude(
-            id__in=old_group_ids
-        )
-        assert new_groups.count() > 0
+        standings_before = GroupStanding.objects.filter(group__tournament=tournament).count()
+        with pytest.raises(ValidationError, match='second group stage'):
+            StageTransitionService.generate_next_stage(stage1.id)
+
+        assert Group.objects.filter(tournament=tournament, is_deleted=False).count() == len(old_group_ids)
+        assert GroupStanding.objects.filter(group__tournament=tournament).count() == standings_before
     
     def test_generate_next_stage_final_stage(self, tournament):
         """Should return None when no next stage exists."""

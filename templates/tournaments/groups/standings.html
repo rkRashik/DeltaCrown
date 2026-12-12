@@ -75,7 +75,7 @@
                         <i data-lucide="chevron-up" class="w-3 h-3 text-green-400 flex-shrink-0"></i>
                       {% endif %}
                       <span class="text-sm text-white truncate">
-                        {% if standing.team %}{{ standing.team.name }}{% elif standing.user %}{{ standing.user.username }}{% else %}—{% endif %}
+                        {% if standing.team_name %}{{ standing.team_name }}{% elif standing.user %}{{ standing.user.username }}{% else %}—{% endif %}
                       </span>
                     </div>
                   </td>

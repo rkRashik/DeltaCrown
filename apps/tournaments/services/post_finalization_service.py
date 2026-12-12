@@ -208,6 +208,9 @@ class PostFinalizationService:
         """Best-effort fallback: bracket finals are resolved if no LIVE/SCHEDULED matches remain."""
         try:
             from apps.tournaments.models.match import Match
+            from apps.tournaments.services.lifecycle_service import _unfinished_structure
+            if _unfinished_structure(tournament):  # later rounds / playoffs not generated yet
+                return False
             return not Match.objects.filter(
                 tournament=tournament, is_deleted=False,
             ).exclude(

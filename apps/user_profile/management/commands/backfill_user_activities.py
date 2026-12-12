@@ -30,6 +30,7 @@ from django.db import transaction
 from django.utils import timezone
 from apps.user_profile.services.activity_service import UserActivityService
 from apps.tournaments.models import Registration, Match
+from apps.tournaments.services.result_identity import solo_result_user_ids
 from apps.economy.models import DeltaCrownTransaction
 import logging
 
@@ -199,6 +200,10 @@ class Command(BaseCommand):
                 processed += 1
                 
                 try:
+                    users = solo_result_user_ids(match)
+                    if not users:
+                        continue
+
                     # Extract scores
                     winner_score = None
                     loser_score = None
@@ -214,8 +219,8 @@ class Command(BaseCommand):
                     if not dry_run:
                         winner_event, loser_event = UserActivityService.record_match_result(
                             match_id=match.id,
-                            winner_id=match.winner_id,
-                            loser_id=match.loser_id,
+                            winner_id=users[0],
+                            loser_id=users[1],
                             winner_score=winner_score,
                             loser_score=loser_score,
                             timestamp=getattr(match, 'completed_at', None) or timezone.now()
@@ -227,7 +232,7 @@ class Command(BaseCommand):
                         from apps.user_profile.models.activity import UserActivity, EventType
                         winner_exists = UserActivity.objects.filter(
                             event_type=EventType.MATCH_WON,
-                            user_id=match.winner_id,
+                            user_id=users[0],
                             source_type='match',
                             source_id=match.id
                         ).exists()

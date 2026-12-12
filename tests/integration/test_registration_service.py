@@ -301,7 +301,8 @@ class TestRegistrationServiceWorkflows:
         registration3 = RegistrationService.register_participant(
             tournament_id=tournament.id,
             user=player3,
-            registration_data={'game_id': 'Player3#TAG'}
+            registration_data={'game_id': 'Player3#TAG'},
+            waitlist=True,
         )
         assert registration3.status == Registration.WAITLISTED
     

@@ -555,9 +555,9 @@ class Command(BaseCommand):
                 'identity_fields': [
                     {'field_name': 'konami_id', 'display_name': 'Konami ID', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'placeholder': 'exampleUser123', 'help_text': 'Find at my.konami.net → Personal Info → Konami ID', 'max_length': 64, 'order': 1},
                     {'field_name': 'user_id', 'display_name': 'User ID', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'placeholder': 'ABCD-123-456-789', 'help_text': 'In-game: Extras → User Information → User Personal Information → User ID', 'validation_regex': r'^[A-Z]{4}-\d{3}-\d{3}-\d{3}$', 'validation_error_message': 'Must be format: XXXX-XXX-XXX-XXX', 'max_length': 19, 'order': 2},
-                    {'field_name': 'username', 'display_name': 'Username', 'field_type': 'TEXT', 'is_required': False, 'placeholder': 'rkrashik', 'help_text': 'Your in-game username (optional)', 'max_length': 32, 'order': 3},
+                    {'field_name': 'username', 'display_name': 'Username', 'field_type': 'TEXT', 'is_required': False, 'placeholder': 'Your in-game username', 'help_text': 'Your in-game username (optional)', 'max_length': 32, 'order': 3},
                     {'field_name': 'division', 'display_name': 'Division', 'field_type': 'SELECT', 'is_required': False, 'help_text': 'Your current competitive division', 'order': 4},
-                    {'field_name': 'team_name', 'display_name': 'Team Name', 'field_type': 'TEXT', 'is_required': False, 'placeholder': 'SIUU', 'help_text': 'Your custom team name', 'max_length': 32, 'order': 5},
+                    {'field_name': 'team_name', 'display_name': 'Team Name', 'field_type': 'TEXT', 'is_required': False, 'placeholder': 'Your team name', 'help_text': 'Your custom team name', 'max_length': 32, 'order': 5},
                     {'field_name': 'platform', 'display_name': 'Platform', 'field_type': 'SELECT', 'is_required': True, 'help_text': 'Your gaming platform', 'order': 6},
                 ],
                 'dropdown_choices': {
@@ -639,9 +639,9 @@ class Command(BaseCommand):
                 'identity_fields': [
                     {'field_name': 'konami_id', 'display_name': 'Konami ID', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'placeholder': 'exampleUser123', 'help_text': 'Find at my.konami.net → Personal Info → Konami ID', 'max_length': 64, 'order': 1},
                     {'field_name': 'user_id', 'display_name': 'User ID', 'field_type': 'TEXT', 'is_required': True, 'is_immutable': True, 'placeholder': 'ABCD-123-456-789', 'help_text': 'Extras → User Information → User Personal Information → User ID', 'validation_regex': r'^[A-Z]{4}-\d{3}-\d{3}-\d{3}$', 'validation_error_message': 'Must be format: XXXX-XXX-XXX-XXX', 'max_length': 19, 'order': 2},
-                    {'field_name': 'username', 'display_name': 'Username', 'field_type': 'TEXT', 'is_required': False, 'placeholder': 'rkrashik', 'help_text': 'Your in-game username (optional)', 'max_length': 32, 'order': 3},
+                    {'field_name': 'username', 'display_name': 'Username', 'field_type': 'TEXT', 'is_required': False, 'placeholder': 'Your in-game username', 'help_text': 'Your in-game username (optional)', 'max_length': 32, 'order': 3},
                     {'field_name': 'division', 'display_name': 'Division', 'field_type': 'SELECT', 'is_required': False, 'help_text': 'Your current competitive division', 'order': 4},
-                    {'field_name': 'team_name', 'display_name': 'Team Name', 'field_type': 'TEXT', 'is_required': False, 'placeholder': 'SIUU', 'help_text': 'Your custom team name', 'max_length': 32, 'order': 5},
+                    {'field_name': 'team_name', 'display_name': 'Team Name', 'field_type': 'TEXT', 'is_required': False, 'placeholder': 'Your team name', 'help_text': 'Your custom team name', 'max_length': 32, 'order': 5},
                     {'field_name': 'platform', 'display_name': 'Platform', 'field_type': 'SELECT', 'is_required': True, 'help_text': 'Your gaming platform', 'order': 6},
                 ],
                 'dropdown_choices': {

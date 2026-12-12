@@ -129,6 +129,48 @@ def _guard_go_live(t: Tournament) -> Optional[str]:
     return None
 
 
+def _unfinished_structure(t: Tournament) -> Optional[str]:
+    """Formats that create later rounds or stages on demand are not over just because every existing match is."""
+    from django.db.models import Max
+    from apps.brackets.models import Bracket
+    from apps.tournaments.models.match import Match
+
+    fmt = str(t.format or '').replace('-', '_')
+    played = Match.objects.filter(tournament=t, is_deleted=False).aggregate(top=Max('round_number'))['top'] or 0
+    bracket = Bracket.objects.filter(tournament=t).order_by('-id').first()
+    if fmt == Tournament.GROUP_PLAYOFF and bracket is None and played:
+        return "The playoff bracket has not been generated yet"
+    if fmt in (Tournament.SWISS, Tournament.SINGLE_ELIMINATION) and bracket is not None:
+        total = int(bracket.total_rounds or 0)
+        if total and played < total:
+            return f"Round {played + 1} of {total} has not been played yet"
+    if fmt == Tournament.DOUBLE_ELIM and bracket is not None:
+        return _unfinished_double_elimination(bracket)
+    return None
+
+
+def _unfinished_double_elimination(bracket) -> Optional[str]:
+    """Lower-bracket and grand-final matches only exist once earlier results feed them, so "no pending match" is not "finished".
+
+    The grand final must have a winner. The reset (flagged ``is_bye`` until the lower-bracket finalist wins the grand final) is
+    required only once it has been activated.
+    """
+    from apps.brackets.models import BracketNode
+
+    # The reset is the highest-numbered main-bracket node.
+    reset = BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.MAIN).order_by('-round_number').first()
+    # The grand final is the main-bracket node that feeds the reset (the parent link is set wherever the structure is built).
+    grand_final = (BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.MAIN, parent_node=reset).first()
+                   if reset is not None else None)
+    if grand_final is None:
+        return "The grand final has not been generated yet"
+    if not grand_final.winner_id:
+        return "The grand final has not been played yet"
+    if not reset.is_bye and not reset.winner_id:
+        return "The grand final reset has not been played yet"
+    return None
+
+
 def _guard_complete(t: Tournament) -> Optional[str]:
     from apps.tournaments.models.match import Match
 
@@ -139,6 +181,21 @@ def _guard_complete(t: Tournament) -> Optional[str]:
     )
     if incomplete.exists():
         return f"{incomplete.count()} match(es) are still incomplete"
+    return _unfinished_structure(t) or _ambiguous_finalist(t)
+
+
+def _ambiguous_finalist(t: Tournament) -> Optional[str]:
+    """Solo results store a registration id or a user id; if the final's winner cannot be told apart, do not complete (and crown no one)."""
+    if t.participation_type != Tournament.SOLO:
+        return None
+    from apps.tournaments.services.result_identity import AmbiguousParticipant
+    from apps.tournaments.services.winner_service import WinnerDeterminationService
+    try:
+        WinnerDeterminationService(t)._determine_placements()
+    except AmbiguousParticipant as e:
+        return f"Cannot tell which entrant won: {e.messages[0] if e.messages else e}"
+    except ValidationError:
+        return None  # other reasons are covered by the structure guards
     return None
 
 
@@ -348,7 +405,15 @@ class TournamentLifecycleService:
 
         # Apply
         tournament.status = to_status
-        tournament.save(update_fields=['status'])
+        fields = ['status']
+        # Closing early ends the window now; otherwise auto_advance reads the
+        # future deadline as an extension and reopens registration.
+        now = timezone.now()
+        if (to_status == Tournament.REGISTRATION_CLOSED
+                and tournament.registration_end and tournament.registration_end > now):
+            tournament.registration_end = now
+            fields.append('registration_end')
+        tournament.save(update_fields=fields)
 
         # On-enter side-effects
         if tr.on_enter:

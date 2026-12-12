@@ -10,7 +10,7 @@
 {% block tournament_css %}
 <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/public/css/event-presentation.css' %}?v={{ STATIC_VERSION }}">
-<link rel="stylesheet" href="{% static 'tournaments/css/bracket-demo.css' %}?v=20260427a">
+<link rel="stylesheet" href="{% static 'tournaments/css/bracket-demo.css' %}?v=20261212d">
 <link rel="stylesheet" href="{% static 'css/td-mobile.css' %}?v=20260622" media="(max-width:1023px)">
 <style>
     /* One accent for every game: brand saffron. Game identity comes from the game name and artwork, not from recolouring the page. */
@@ -44,17 +44,14 @@
 
     .glass-extreme {
         background: var(--ol-surface, #17181A);
-        border: 1px solid var(--ol-border, #38332C);
+        border: 1px solid transparent;
         box-shadow: none;
     }
 
+    /* Surface shift separates sections; borders are kept for focus and state. */
     .glass-panel {
         background: var(--ol-surface, #17181A);
-        border: 1px solid var(--ol-border, #38332C);
-    }
-
-    .glass-panel:hover {
-        border-color: var(--ol-border-strong, #5a5042);
+        border: 1px solid transparent;
     }
 
     .hero-mask {
@@ -778,113 +775,61 @@
             <div class="ol-event-shade absolute inset-0 pointer-events-none"></div>
         </div>
 
-        <div class="relative z-10 max-w-[1800px] mx-auto w-full px-4 sm:px-6 lg:px-8 pb-12">
-            <div class="grid grid-cols-1 lg:grid-cols-12 gap-8 items-end">
-                <div class="lg:col-span-8">
-                    <div class="flex flex-wrap items-center gap-3 mb-6">
-                        {% if tournament.is_official %}
-                        <span class="ol-badge ol-badge--accent"><i data-lucide="shield-check" class="w-3.5 h-3.5" aria-hidden="true"></i> Official event</span>
-                        {% endif %}
-
-                        <div class="px-3 py-1.5 rounded text-[10px] font-bold uppercase tracking-widest flex items-center gap-2 border {% if is_live_phase %}theme-bg/10 theme-border theme-text theme-glow{% elif tournament_phase == 'registration_open' %}bg-green-500/10 border-green-500/30 text-green-400{% elif tournament_phase == 'registration_closed' %}bg-yellow-500/10 border-yellow-500/30 text-yellow-400{% elif is_completed_phase %}bg-gray-500/10 border-gray-500/30 text-gray-300{% elif is_cancelled %}bg-red-500/10 border-red-500/30 text-red-300{% else %}bg-gray-500/10 border-gray-500/30 text-gray-400{% endif %}">
-                            {% if not is_completed_phase and not is_cancelled %}
-                            <span class="relative flex h-2 w-2">
-                                <span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75 {% if is_live_phase %}theme-bg{% elif tournament_phase == 'registration_closed' %}bg-yellow-400{% else %}bg-green-400{% endif %}"></span>
-                                <span class="relative inline-flex rounded-full h-2 w-2 {% if is_live_phase %}theme-bg{% elif tournament_phase == 'registration_closed' %}bg-yellow-500{% else %}bg-green-500{% endif %}"></span>
-                            </span>
-                            {% else %}
-                            <i data-lucide="flag-checkered" class="w-3 h-3"></i>
-                            {% endif %}
-                            <span id="nd-status-context">{{ effective_status_display }}</span>
-                        </div>
-
-                        {% if tournament.registration_form_overrides.private_event or tournament.registration_form_overrides.invite_only %}
-                        <div class="px-3 py-1.5 rounded bg-red-900/40 border border-red-500/30 text-white text-[10px] font-bold uppercase tracking-wider backdrop-blur-md flex items-center gap-1.5">
-                            <i data-lucide="lock" class="w-3 h-3 text-red-400"></i> Invite Only
-                        </div>
-                        {% endif %}
-
-                        <div class="px-3 py-1.5 rounded bg-black/60 border border-white/10 text-gray-300 text-[10px] font-bold uppercase tracking-wider backdrop-blur-md flex items-center gap-2">
-                            <i data-lucide="{% if tournament.platform == 'mobile' %}smartphone{% else %}monitor{% endif %}" class="w-3 h-3 theme-text"></i>
-                            <span>{{ tournament_platform_label }}</span>
-                            <span class="w-px h-3 bg-white/20 mx-1"></span>
-                            <i data-lucide="{% if tournament.mode == 'online' %}wifi{% elif tournament.mode == 'lan' %}map-pin{% else %}network{% endif %}" class="w-3 h-3 theme-text"></i>
-                            <span>{{ tournament_mode_label }}</span>
-                        </div>
-
-                        {% if has_streams and featured_stream %}
-                        <a href="{{ featured_stream.url }}" target="_blank" rel="noopener" class="px-3 py-1.5 rounded border border-white/10 bg-black/60 text-[10px] font-bold uppercase tracking-widest text-gray-200 flex items-center gap-2 hover:border-white/20 transition-colors">
-                            <span class="inline-flex items-center gap-1.5 {% if featured_stream.is_live %}theme-text{% endif %}">
-                                <span class="w-1.5 h-1.5 rounded-full {% if featured_stream.is_live %}theme-bg mood-pulse{% else %}bg-gray-400{% endif %}"></span>
-                                {% if featured_stream.is_live %}Live{% else %}Stream{% endif %}
-                            </span>
-                            <span>{{ featured_stream.platform|upper }}</span>
-                        </a>
-                        {% endif %}
-                    </div>
-
-                    <p class="mb-2 text-base font-medium text-gray-300">{{ game_spec.display_name|default:tournament.game.name }}</p>
-                    <h1 class="ol-h1 ol-event-title mb-5">{{ tournament.name }}</h1>
-
-                    <div class="flex flex-wrap items-center gap-3 mb-5 w-fit max-w-full pr-4 pl-2 py-2 rounded-lg border border-white/10">
-                        <div class="w-9 h-9 rounded-full border-2 border-white overflow-hidden bg-white">
-                            {% if tournament.is_official %}
-                            <img src="{% static brand.symbol_dark %}" alt="{{ brand.name }}" class="w-full h-full object-cover rounded-full">
-                            {% elif tournament.organizer.profile.avatar %}
-                            <img src="{% image_url tournament.organizer.profile.avatar 'icon' %}" alt="Organizer" class="w-full h-full object-cover">
-                            {% else %}
-                            <span class="flex h-full items-center justify-center text-sm font-bold text-black" aria-hidden="true">{{ tournament.organizer.username|slice:":2"|upper }}</span>
-                            {% endif %}
-                        </div>
-                        <div>
-                            <p class="text-[9px] text-gray-400 uppercase tracking-widest leading-none mb-0.5">Organized By</p>
-                            <p class="text-sm font-bold text-white leading-none">{% if tournament.is_official %}{{ brand.name }} Official{% else %}{{ tournament.organizer.username }}{% endif %}</p>
-                        </div>
-                        {% if tournament.contact_email %}
-                        <div class="hidden sm:flex items-center gap-2 px-3 py-1 rounded-full bg-black/30 border border-white/10 text-xs text-gray-300">
-                            <i data-lucide="mail" class="w-3.5 h-3.5 theme-text"></i>
-                            <span>{{ tournament.contact_email }}</span>
-                        </div>
-                        {% endif %}
-                    </div>
-                    {% if detail_cta_primary.url and not detail_cta_primary.disabled %}
-                    <a class="ol-btn ol-btn--primary" href="{{ detail_cta_primary.url }}">{{ detail_cta_primary.label }}</a>
+        <div class="relative z-10 max-w-[1800px] mx-auto w-full px-4 sm:px-6 lg:px-8 pb-10">
+            <div class="max-w-3xl">
+                <div class="flex flex-wrap items-center gap-2 mb-4">
+                    {% if tournament.is_official %}
+                    <span class="ol-badge ol-badge--accent"><i data-lucide="shield-check" class="w-3.5 h-3.5" aria-hidden="true"></i> Official event</span>
+                    {% endif %}
+                    <span class="ol-badge {% if is_live_phase %}ol-badge--live{% elif tournament_phase == 'registration_open' %}ol-badge--success{% elif is_cancelled %}ol-badge--danger{% else %}ol-badge--neutral{% endif %}">
+                        {% if is_live_phase %}<span class="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true"></span>{% endif %}
+                        <span id="nd-status-context">{{ effective_status_display }}</span>
+                    </span>
+                    {% if tournament.registration_form_overrides.private_event or tournament.registration_form_overrides.invite_only %}
+                    <span class="ol-badge ol-badge--danger"><i data-lucide="lock" class="w-3.5 h-3.5" aria-hidden="true"></i> Invite only</span>
+                    {% endif %}
+                    <span class="ol-badge ol-badge--neutral">
+                        <i data-lucide="{% if tournament.platform == 'mobile' %}smartphone{% else %}monitor{% endif %}" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                        {{ tournament_platform_label }} · {{ tournament_mode_label }}
+                    </span>
+                    {% if has_streams and featured_stream %}
+                    <a href="{{ featured_stream.url }}" target="_blank" rel="noopener" class="ol-badge {% if featured_stream.is_live %}ol-badge--live{% else %}ol-badge--neutral{% endif %}">
+                        <i data-lucide="tv" class="w-3.5 h-3.5" aria-hidden="true"></i>
+                        {% if featured_stream.is_live %}Live on {% else %}Watch on {% endif %}{{ featured_stream.platform|title }}
+                    </a>
                     {% endif %}
                 </div>
 
-                <div class="lg:col-span-4 flex lg:justify-end">
-                    <div class="ol-event-facts flex flex-wrap lg:flex-col gap-4 mood-surface rounded-xl p-5 lg:p-6 w-full">
-                        {% if tournament.prize_pool or tournament.prize_deltacoin %}
-                        <div class="border-b border-white/10 pb-4 w-full">
-                            <p class="text-sm font-medium text-gray-300 mb-1">Prize pool</p>
-                            <p class="text-2xl font-bold text-white">{{ tournament|tournament_rewards }}</p>
-                        </div>
-                        {% endif %}
-                        <div class="flex gap-8">
-                            <div>
-                                <p class="text-[10px] font-bold text-gray-300 uppercase tracking-widest mb-1 flex items-center gap-2"><i data-lucide="swords" class="w-4 h-4 theme-text"></i> Format</p>
-                                <p class="font-display font-bold text-xl text-white">{{ tournament_format_label }}</p>
-                            </div>
-                            <div>
-                                <p class="text-[10px] font-bold text-gray-300 uppercase tracking-widest mb-1 flex items-center gap-2"><i data-lucide="users" class="w-4 h-4 text-dc-purple"></i> Participants</p>
-                                <p class="font-display font-bold text-xl text-white"><span data-slots-filled>{{ slots_filled }}</span><span class="text-gray-600 text-base">/<span data-slots-total>{{ slots_total }}</span></span></p>
-                            </div>
-                        </div>
-                        <div class="border-t border-white/10 pt-3 w-full">
-                            <p class="text-sm font-medium text-gray-300 mb-1">Start time</p>
-                            <time class="font-semibold text-white" datetime="{{ tournament.tournament_start|date:'c' }}">{{ tournament.tournament_start|date:"j M Y, H:i T" }}</time>
-                        </div>
-                        {% if has_streams and featured_stream %}
-                        <div class="rounded-xl bg-black/45 border border-white/10 px-3 py-2.5 space-y-1">
-                            <p class="text-[10px] uppercase tracking-widest font-bold text-gray-400">Featured Broadcast</p>
-                            <a href="{{ featured_stream.url }}" target="_blank" rel="noopener" class="flex items-center justify-between text-white hover:theme-text transition-colors">
-                                <span class="text-xs font-bold">{{ featured_stream.platform|upper }} Stream</span>
-                                <i data-lucide="external-link" class="w-4 h-4"></i>
-                            </a>
-                        </div>
-                        {% endif %}
-                    </div>
-                </div>
+                <h1 class="ol-h1 ol-event-title mb-3">{{ tournament.name }}</h1>
+                <p class="flex flex-wrap items-center gap-2 mb-6 text-base text-[color:var(--ol-text-muted)]">
+                    <span>{{ game_spec.display_name|default:tournament.game.name }}</span>
+                    <span aria-hidden="true">·</span>
+                    <span class="inline-flex items-center gap-2">
+                        <span class="w-6 h-6 rounded-full overflow-hidden bg-white shrink-0">
+                            {% if tournament.is_official %}
+                            <img src="{% static brand.symbol_dark %}" alt="" class="w-full h-full object-cover">
+                            {% elif tournament.organizer.profile.avatar %}
+                            <img src="{% image_url tournament.organizer.profile.avatar 'icon' %}" alt="" class="w-full h-full object-cover">
+                            {% else %}
+                            <span class="flex h-full items-center justify-center text-[11px] font-semibold text-black" aria-hidden="true">{{ tournament.organizer.username|slice:":2"|upper }}</span>
+                            {% endif %}
+                        </span>
+                        by <span class="text-white font-semibold">{% if tournament.is_official %}{{ brand.name }} Official{% else %}{{ tournament.organizer.username }}{% endif %}</span>
+                    </span>
+                </p>
+
+                <dl class="ol-event-keyfacts ol-event-facts mb-6">
+                    {% if tournament.prize_pool or tournament.prize_deltacoin %}
+                    <div><dt>Prize pool</dt><dd class="text-[color:var(--ol-saffron)]">{{ tournament|tournament_rewards }}</dd></div>
+                    {% endif %}
+                    <div><dt>Format</dt><dd>{{ tournament_format_label }}</dd></div>
+                    <div><dt>Players</dt><dd><span data-slots-filled>{{ slots_filled }}</span>/<span data-slots-total>{{ slots_total }}</span></dd></div>
+                    <div><dt>Starts</dt><dd><time datetime="{{ tournament.tournament_start|date:'c' }}">{{ tournament.tournament_start|date:"j M, H:i T" }}</time></dd></div>
+                </dl>
+
+                {% if detail_cta_primary.url and not detail_cta_primary.disabled %}
+                <a class="ol-btn ol-btn--primary ol-btn--lg" href="{{ detail_cta_primary.url }}">{{ detail_cta_primary.label }}</a>
+                {% endif %}
             </div>
         </div>
     </div>
@@ -979,7 +924,7 @@
                             {% elif countdown_target and countdown_label %}
                             <span data-runtime-countdown data-target="{{ countdown_target }}">--:--:--</span>
                             {% elif effective_status == 'live' %}
-                            Bracket execution is active
+                            Matches are being played
                             {% else %}
                             {{ effective_status_display }}
                             {% endif %}
@@ -1006,115 +951,47 @@
                                         <p>Organizer has not published a detailed description yet.</p>
                                         {% endif %}
                                     </div>
-                                    {% if not is_completed_phase and not is_cancelled %}<p class="mt-4 text-sm text-gray-300 leading-relaxed max-w-2xl">If check-in is required, check in before the window closes or your slot may be released.</p>{% endif %}
+                                    {% if tournament.enable_check_in and not is_completed_phase and not is_cancelled %}<p class="mt-4 text-sm text-gray-300 leading-relaxed max-w-2xl">Check in before the window closes, or your slot may be released.</p>{% endif %}
                                 </div>
                             </div>
                         </div>
 
                     {% comment %}Explore/Related sections removed — archived/related tournament cards were surfacing incorrectly.{% endcomment %}
 
-                    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-                        <div class="glass-panel p-5 rounded-2xl flex flex-col justify-center">
-                            <i data-lucide="layout-grid" class="w-5 h-5 text-gray-500 mb-3"></i>
-                            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Tournament Format</p>
-                            <p class="font-bold text-white text-sm">{{ tournament_format_label }}</p>
-                        </div>
-                        <div class="glass-panel p-5 rounded-2xl flex flex-col justify-center">
-                            <i data-lucide="users" class="w-5 h-5 text-gray-500 mb-3"></i>
-                            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Participation Type</p>
-                            <p class="font-bold text-white text-sm">{{ tournament_participation_label }}</p>
-                        </div>
-                        <div class="glass-panel p-5 rounded-2xl flex flex-col justify-center">
-                            <i data-lucide="monitor" class="w-5 h-5 text-gray-500 mb-3"></i>
-                            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Platform / Mode</p>
-                            <p class="font-bold text-white text-sm">{{ tournament_platform_label }} &bull; {{ tournament_mode_label }}</p>
-                        </div>
-                        <div class="glass-panel p-5 rounded-2xl flex flex-col justify-center border-l-2 theme-border">
-                            <i data-lucide="wallet" class="w-5 h-5 theme-text mb-3"></i>
-                            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Entry</p>
-                            <p class="font-bold text-white text-sm">{% if tournament.has_entry_fee %}{{ tournament|tournament_entry_fee }}{% else %}Free Entry{% endif %}</p>
-                        </div>
-
-                        {% if tournament.check_in_minutes_before %}
-                        <div class="glass-panel p-5 rounded-2xl flex flex-col justify-center">
-                            <i data-lucide="timer-reset" class="w-5 h-5 text-gray-500 mb-3"></i>
-                            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Check-In Window</p>
-                            <p class="font-bold text-white text-sm">{{ tournament.check_in_minutes_before }} min before start</p>
-                        </div>
-                        {% endif %}
-
-                        {% if game_spec.tournament_config.default_match_format %}
-                        <div class="glass-panel p-5 rounded-2xl flex flex-col justify-center">
-                            <i data-lucide="swords" class="w-5 h-5 text-gray-500 mb-3"></i>
-                            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Series Format</p>
-                            <p class="font-bold text-white text-sm">{{ game_spec.tournament_config.default_match_format }}</p>
-                        </div>
-                        {% endif %}
-
-                        {% if game_spec.tournament_config.default_scoring_type %}
-                        <div class="glass-panel p-5 rounded-2xl flex flex-col justify-center">
-                            <i data-lucide="bar-chart-3" class="w-5 h-5 text-gray-500 mb-3"></i>
-                            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Scoring Model</p>
-                            <p class="font-bold text-white text-sm">{{ game_spec.tournament_config.default_scoring_type|cut:"_" }}</p>
-                        </div>
-                        {% endif %}
-
-                        {% comment %}P4-C.3 â€" Map pool preview from apps/games{% endcomment %}
-                        {% if map_pool_preview %}
-                        <div class="glass-panel p-5 rounded-2xl flex flex-col justify-center md:col-span-2">
-                            <i data-lucide="map" class="w-5 h-5 text-gray-500 mb-3"></i>
-                            <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-2">Map Pool</p>
-                            <div class="flex flex-wrap gap-1.5">
-                                {% for map_name in map_pool_preview %}
-                                <span class="px-2 py-0.5 rounded text-[10px] font-bold text-gray-300 bg-white/5 border border-white/10">{{ map_name }}</span>
-                                {% endfor %}
-                            </div>
-                        </div>
-                        {% endif %}
-                    </div>
-
-                    <div class="glass-extreme p-8 rounded-[2rem] border-white/5">
-                        <h3 class="font-display font-bold text-2xl text-white mb-6 flex items-center gap-3">
-                            <i data-lucide="activity" class="w-6 h-6 theme-text"></i>
-                            Event Status Timeline
-                        </h3>
-                        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3">
-                            <div class="status-step rounded-xl p-4 {% if tournament_phase == 'registration_open' %}is-active{% elif tournament_phase == 'registration_closed' or is_live_phase or is_completed_phase or is_cancelled %}is-complete{% endif %}">
-                                <div class="flex items-center justify-between mb-2">
-                                    <p class="text-xs font-bold uppercase tracking-widest text-gray-300">Registration</p>
-                                    <span class="status-dot"></span>
-                                </div>
-                                <p class="text-xs text-gray-400">{% if tournament.registration_end %}Closes {{ tournament.registration_end|date:detail_short_datetime_format }}{% else %}Window TBD{% endif %}</p>
-                            </div>
-                            <div class="status-step rounded-xl p-4 {% if tournament_phase == 'registration_closed' %}is-active{% elif is_live_phase or is_completed_phase or is_cancelled %}is-complete{% endif %}">
-                                <div class="flex items-center justify-between mb-2">
-                                    <p class="text-xs font-bold uppercase tracking-widest text-gray-300">Check-In</p>
-                                    <span class="status-dot"></span>
-                                </div>
-                                <p class="text-xs text-gray-400">{% if tournament.check_in_minutes_before %}{{ tournament.check_in_minutes_before }} min pre-match{% else %}Policy managed by organizer{% endif %}</p>
-                            </div>
-                            <div class="status-step rounded-xl p-4 {% if is_live_phase %}is-active{% elif is_completed_phase %}is-complete{% endif %}">
-                                <div class="flex items-center justify-between mb-2">
-                                    <p class="text-xs font-bold uppercase tracking-widest text-gray-300">Live Bracket</p>
-                                    <span class="status-dot"></span>
-                                </div>
-                                <p class="text-xs text-gray-400">{% if is_live_phase %}Execution in progress{% elif is_completed_phase %}Run completed{% else %}Awaiting start{% endif %}</p>
-                            </div>
-                            <div class="status-step rounded-xl p-4 {% if is_completed_phase %}is-active is-complete{% endif %}">
-                                <div class="flex items-center justify-between mb-2">
-                                    <p class="text-xs font-bold uppercase tracking-widest text-gray-300">Finalization</p>
-                                    <span class="status-dot"></span>
-                                </div>
-                                <p class="text-xs text-gray-400">{% if is_completed_phase %}Results published{% else %}Pending closure{% endif %}</p>
-                            </div>
-                        </div>
-                    </div>
+                    <section class="glass-panel rounded-2xl p-6 lg:p-8" aria-labelledby="nd-key-details">
+                        <h2 id="nd-key-details" class="text-xl font-semibold text-white mb-2">Key details</h2>
+                        <dl class="ol-detail-facts">
+                            <div><dt>Format</dt><dd>{{ tournament_format_label }}</dd></div>
+                            <div><dt>Participation</dt><dd>{{ tournament_participation_label }}</dd></div>
+                            <div><dt>Platform</dt><dd>{{ tournament_platform_label }} · {{ tournament_mode_label }}</dd></div>
+                            <div><dt>Entry</dt><dd>{% if tournament.has_entry_fee %}{{ tournament|tournament_entry_fee }}{% else %}Free{% endif %}</dd></div>
+                            {% if tournament.registration_end and not is_live_phase and not is_completed_phase and not is_cancelled %}
+                            <div><dt>Registration closes</dt><dd>{{ tournament.registration_end|date:detail_datetime_format }}</dd></div>
+                            {% endif %}
+                            {% if tournament.tournament_start %}
+                            <div><dt>{% if is_live_phase or is_completed_phase %}Started{% else %}Starts{% endif %}</dt><dd>{{ tournament.tournament_start|date:detail_datetime_format }}</dd></div>
+                            {% endif %}
+                            {% if tournament.check_in_minutes_before %}
+                            <div><dt>Check-in</dt><dd>Opens {{ tournament.check_in_minutes_before }} min before start</dd></div>
+                            {% endif %}
+                            {% if game_spec.tournament_config.default_match_format %}
+                            <div><dt>Series</dt><dd>{{ game_spec.tournament_config.default_match_format }}</dd></div>
+                            {% endif %}
+                            {% if game_spec.tournament_config.default_scoring_type %}
+                            <div><dt>Scoring</dt><dd>{{ game_spec.tournament_config.default_scoring_type|cut:"_"|lower|capfirst }}</dd></div>
+                            {% endif %}
+                            {% if map_pool_preview %}
+                            <div class="is-wide"><dt>{% if tournament.game.category == "SPORTS" %}Match modes{% elif map_pool_preview|length > 1 %}Map pool{% else %}Map{% endif %}</dt><dd>{{ map_pool_preview|join:", " }}</dd></div>
+                            {% endif %}
+                        </dl>
+                        <p class="mt-4 text-xs text-gray-400">All times are shown in {{ detail_timezone_label }}.</p>
+                    </section>
 
                     {% if has_streams and featured_stream %}
                     <div class="glass-extreme rounded-[2rem] overflow-hidden border border-white/10">
                         <div class="flex items-center justify-between px-6 py-4 border-b border-white/10 bg-black/40">
-                            <h3 class="font-display font-bold text-xl text-white flex items-center gap-2"><i data-lucide="radio" class="w-5 h-5 theme-text"></i> Broadcast Surface</h3>
-                            <a href="{{ featured_stream.url }}" target="_blank" rel="noopener" class="text-xs font-bold uppercase tracking-wider theme-text hover:text-white transition-colors">Open External</a>
+                            <h3 class="font-display font-bold text-xl text-white flex items-center gap-2"><i data-lucide="radio" class="w-5 h-5 theme-text"></i> Live broadcast</h3>
+                            <a href="{{ featured_stream.url }}" target="_blank" rel="noopener" class="text-xs font-bold uppercase tracking-wider theme-text hover:text-white transition-colors">Open stream</a>
                         </div>
                         <div class="grid grid-cols-1 lg:grid-cols-3 gap-0">
                             <div class="lg:col-span-2 bg-black aspect-video">
@@ -1166,14 +1043,6 @@
                                 </a>
                                 {% endif %}
                             </div>
-                            <div class="w-full md:w-64 h-48 bg-black rounded-2xl border border-white/10 overflow-hidden relative group">
-                                <img src="https://images.unsplash.com/photo-1524661135-423995f22d0b?q=80&w=800" alt="Venue" class="w-full h-full object-cover opacity-50 grayscale group-hover:grayscale-0 transition-all duration-500">
-                                <div class="absolute inset-0 flex items-center justify-center pointer-events-none">
-                                    <div class="w-10 h-10 bg-dc-purple rounded-full flex items-center justify-center shadow-[0_0_20px_rgba(157,0,255,0.6)] animate-bounce">
-                                        <i data-lucide="map-pin" class="w-5 h-5 text-white"></i>
-                                    </div>
-                                </div>
-                            </div>
                         </div>
                     </div>
                     {% endif %}
@@ -1191,7 +1060,7 @@
                                 </div>
                                 <div>
                                     <h4 class="font-bold text-white text-lg">{% if tournament.is_official %}{{ brand.name }} Official{% else %}{{ tournament.organizer.username }}{% endif %}</h4>
-                                    <p class="text-xs text-gray-500">{{ tournament.contact_email|default:'No contact email published' }}</p>
+                                    {% if tournament.contact_email %}<p class="text-xs text-gray-400">{{ tournament.contact_email }}</p>{% else %}<p class="text-xs text-gray-400">Organizer</p>{% endif %}
                                 </div>
                             </div>
                             <div class="flex gap-3">
@@ -1358,7 +1227,7 @@
                                         <i data-lucide="calendar-days" class="w-5 h-5 theme-text"></i>
                                         Operations Schedule
                                     </h4>
-                                    <span class="text-[10px] uppercase tracking-widest text-gray-400">Pre-fixture timeline</span>
+                                    <span class="text-xs text-gray-400">Times in {{ detail_timezone_label }}</span>
                                 </div>
 
                                 <div class="relative pl-6 space-y-4">
@@ -1425,54 +1294,23 @@
 
                 {% if show_rules %}
                 <div x-show="activeTab === 'rules'" x-transition.opacity class="space-y-6" x-cloak>
-                    <div class="bg-val-red/10 border border-val-red/30 rounded-2xl p-6 flex items-start gap-4">
-                        <i data-lucide="alert-triangle" class="w-6 h-6 text-val-red shrink-0"></i>
-                        <div>
-                            <h4 class="text-white font-bold text-base mb-1">Mandatory Acceptance</h4>
-                            <p class="text-xs text-gray-400 leading-relaxed">By registering for this tournament, you agree to {{ brand.name }} terms and organizer-defined rules. Violations can result in forfeits, disqualification, and prize withholding.</p>
-                        </div>
+                    <p class="flex items-start gap-3 text-sm text-gray-300 leading-relaxed">
+                        <i data-lucide="info" class="w-5 h-5 text-gray-400 shrink-0 mt-0.5"></i>
+                        <span>By registering you agree to {{ brand.name }} terms and this organizer's rules. Breaking them can lead to forfeits, disqualification or withheld prizes.</span>
+                    </p>
+
+                    {% if tournament.rules_pdf or tournament.terms_pdf %}
+                    <div class="flex flex-wrap gap-3">
+                        {% if tournament.rules_pdf %}<a href="{{ tournament.rules_pdf.url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/[0.06] text-sm font-semibold text-white hover:bg-white/10 min-h-[44px]"><i data-lucide="file-text" class="w-4 h-4"></i> Official rulebook (PDF)</a>{% endif %}
+                        {% if tournament.terms_pdf %}<a href="{{ tournament.terms_pdf.url }}" target="_blank" rel="noopener" class="inline-flex items-center gap-2 px-4 py-3 rounded-xl bg-white/[0.06] text-sm font-semibold text-white hover:bg-white/10 min-h-[44px]"><i data-lucide="shield" class="w-4 h-4"></i> Terms &amp; conditions (PDF)</a>{% endif %}
                     </div>
+                    {% endif %}
 
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        <div class="glass-panel p-6 rounded-2xl flex items-center justify-between group hover:bg-white/[0.02]">
-                            <div class="flex items-center gap-4">
-                                <div class="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
-                                    <i data-lucide="file-text" class="w-6 h-6 text-dc-cyan"></i>
-                                </div>
-                                <div>
-                                    <h4 class="font-bold text-white">Official Rulebook</h4>
-                                    <p class="text-[10px] text-gray-500 font-mono mt-0.5">{% if tournament.rules_pdf %}PDF{% else %}Pending Upload{% endif %}</p>
-                                </div>
-                            </div>
-                            {% if tournament.rules_pdf %}
-                            <a href="{{ tournament.rules_pdf.url }}" target="_blank" rel="noopener" class="p-2 bg-white/5 rounded-lg text-gray-400 group-hover:text-white transition-colors"><i data-lucide="download" class="w-5 h-5"></i></a>
-                            {% else %}
-                            <span class="p-2 bg-white/5 rounded-lg text-gray-600"><i data-lucide="minus" class="w-5 h-5"></i></span>
-                            {% endif %}
-                        </div>
-
-                        <div class="glass-panel p-6 rounded-2xl flex items-center justify-between group hover:bg-white/[0.02]">
-                            <div class="flex items-center gap-4">
-                                <div class="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
-                                    <i data-lucide="shield" class="w-6 h-6 text-dc-purple"></i>
-                                </div>
-                                <div>
-                                    <h4 class="font-bold text-white">Terms &amp; Conditions</h4>
-                                    <p class="text-[10px] text-gray-500 font-mono mt-0.5">{% if tournament.terms_pdf %}PDF{% elif tournament.terms_and_conditions %}Text{% else %}Pending Upload{% endif %}</p>
-                                </div>
-                            </div>
-                            {% if tournament.terms_pdf %}
-                            <a href="{{ tournament.terms_pdf.url }}" target="_blank" rel="noopener" class="p-2 bg-white/5 rounded-lg text-gray-400 group-hover:text-white transition-colors"><i data-lucide="download" class="w-5 h-5"></i></a>
-                            {% else %}
-                            <span class="p-2 bg-white/5 rounded-lg text-gray-600"><i data-lucide="minus" class="w-5 h-5"></i></span>
-                            {% endif %}
-                        </div>
-                    </div>
-
+                    {% if tournament.has_entry_fee %}
                     <div class="glass-extreme p-8 rounded-[2rem] border-white/5">
                         <h3 class="font-display font-bold text-2xl text-white mb-4">Refund Policy</h3>
                         <div class="flex items-center gap-3 mb-4">
-                            <span class="px-3 py-1 bg-red-500/10 border border-red-500/20 text-red-400 text-xs font-bold uppercase tracking-widest rounded-md">{{ tournament.get_refund_policy_display }}</span>
+                            <span class="px-3 py-1 bg-white/[0.06] text-gray-200 text-xs font-semibold rounded-md">{{ tournament.get_refund_policy_display }}</span>
                         </div>
                         {% if tournament.refund_policy_text %}
                         <div class="tournament-prose text-sm text-gray-300">{{ tournament.refund_policy_text|render_rulebook }}</div>
@@ -1480,6 +1318,7 @@
                         <p class="text-sm text-gray-300">Entry fees are governed by the selected policy above. For organizer cancellations, approved reversals are processed to participant wallets or original payment channels according to platform policy.</p>
                         {% endif %}
                     </div>
+                    {% endif %}
 
                     <div class="glass-extreme p-8 rounded-[2rem] border-white/5">
                         <h3 class="font-display font-bold text-2xl text-white mb-6">General Guidelines</h3>
@@ -1592,67 +1431,63 @@
 
                 {% if show_participants %}
                 <div x-show="activeTab === 'participants'" x-transition.opacity class="space-y-6" x-cloak>
-                    <div class="flex flex-col md:flex-row justify-between items-center gap-4 bg-black/40 p-4 rounded-2xl border border-white/5 backdrop-blur-md">
-                        <div class="relative w-full md:w-96">
-                            <input type="text" placeholder="Search teams or players..." class="w-full bg-[#0A0A0E] border border-white/10 rounded-xl pl-12 pr-4 py-2.5 text-sm leading-5 text-white focus:theme-border focus:outline-none transition-colors" disabled>
-                            <i data-lucide="search" class="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500 pointer-events-none"></i>
+                    <header class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+                        <div>
+                            <h2 class="font-display text-3xl font-semibold text-white">Participants</h2>
+                            <p class="mt-1 text-sm text-gray-400">
+                                {% if participants_total %}{{ participants_confirmed|default:0 }} confirmed of {{ participants_total }} {% if participants_total == 1 %}entry{% else %}entries{% endif %}{% if slots_total %} &middot; {{ slots_total }} slots{% endif %}
+                                {% else %}Nobody has registered yet.{% endif %}
+                            </p>
                         </div>
-                        <div class="flex items-center gap-3">
-                            <span class="text-xs font-mono text-gray-500 px-2">Showing <span class="text-white font-bold" data-slots-filled>{{ participants_total|default:slots_filled }}</span> Entries</span>
-                            <span class="text-xs font-mono text-gray-500 px-2">Confirmed <span class="text-white font-bold">{{ participants_confirmed|default:0 }}</span></span>
+                        {% if participants_total > 5 %}
+                        <div class="w-full sm:w-80">
+                            <label for="participant-search" class="sr-only">Search participants</label>
+                            <div class="relative">
+                                <i data-lucide="search" class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-gray-400" aria-hidden="true"></i>
+                                <input id="participant-search" type="search" autocomplete="off" placeholder="Search by name" style="padding-left:2.5rem"
+                                       class="h-11 w-full rounded-xl border border-white/15 bg-white/[0.04] pr-3 text-sm text-white placeholder:text-gray-500 focus:border-[color:var(--ol-saffron)] focus:outline-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ol-saffron)]">
+                            </div>
                         </div>
-                    </div>
+                        {% endif %}
+                    </header>
 
-                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                    {% if participants %}
+                    <ul id="participant-list" class="grid grid-cols-1 gap-3 md:grid-cols-2 2xl:grid-cols-3">
                         {% for p in participants %}
-                        <div class="glass-panel p-4 rounded-2xl border-l-4 transition-all duration-300 group {% if p.rank and p.rank <= 2 %}border-l-dc-gold hover:theme-border hover:shadow-[0_10px_30px_rgba(255,215,0,0.1)]{% else %}border-l-transparent hover:theme-border hover:-translate-y-1{% endif %}">
-                            <div class="flex justify-between items-start mb-4">
-                                <div class="flex items-center gap-4 min-w-0">
-                                    <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-gray-800 to-black border border-white/10 overflow-hidden flex items-center justify-center text-white font-black text-lg shadow-xl group-hover:scale-105 transition-transform">
-                                        {% if p.type == 'team' and p.logo %}
-                                        <img src="{{ p.logo }}" alt="{{ p.name|default:p.display_name }}" class="w-full h-full object-cover">
-                                        {% elif p.type == 'solo' and p.avatar %}
-                                        <img src="{{ p.avatar }}" alt="{{ p.name|default:p.display_name }}" class="w-full h-full object-cover">
-                                        {% else %}
-                                        {{ p.name|default:p.display_name|slice:":2"|upper }}
-                                        {% endif %}
-                                    </div>
-                                    <div class="min-w-0">
-                                        <div class="flex flex-wrap items-center gap-2">
-                                            <h4 class="font-display font-bold text-xl text-white group-hover:theme-text transition-colors truncate">{{ p.name|default:p.display_name }}</h4>
-                                            <span class="px-2 py-0.5 rounded text-[9px] font-bold uppercase tracking-widest bg-white/5 text-gray-300 border border-white/10">{{ p.badge_label|default:'Entry' }}</span>
-                                        </div>
-                                        <p class="text-xs text-gray-400 mt-1 truncate">{{ p.sub_label|default:tournament_participation_label }}</p>
-                                        <div class="flex items-center gap-2 mt-1.5">
-                                            {% if p.rank %}<span class="px-2 py-0.5 bg-white/5 rounded text-[9px] font-bold text-gray-400 uppercase tracking-widest">Rank #{{ p.rank }}</span>{% endif %}
-                                            {% if p.type == 'team' and p.roster_count %}<span class="px-2 py-0.5 bg-white/5 rounded text-[9px] font-bold text-gray-400 uppercase tracking-widest">{{ p.roster_count }} Players</span>{% endif %}
-                                        </div>
-                                    </div>
+                        <li data-pname="{{ p.name|default:p.display_name|lower }}" class="rounded-2xl bg-white/[0.03] p-4">
+                            <div class="flex items-center gap-4">
+                                <div class="flex h-12 w-12 shrink-0 items-center justify-center overflow-hidden rounded-xl bg-white/[0.06] text-base font-semibold text-white">
+                                    {% if p.type == 'team' and p.logo %}<img src="{{ p.logo }}" alt="" class="h-full w-full object-cover">
+                                    {% elif p.type == 'solo' and p.avatar %}<img src="{{ p.avatar }}" alt="" class="h-full w-full object-cover">
+                                    {% else %}{{ p.name|default:p.display_name|slice:":2"|upper }}{% endif %}
                                 </div>
-                                <div class="w-7 h-7 rounded-full {% if p.checked_in %}bg-green-500/10 border border-green-500/20{% else %}bg-white/5 border border-white/10{% endif %} flex items-center justify-center" title="Entry Status">
-                                    <i data-lucide="{% if p.checked_in %}check{% else %}clock-3{% endif %}" class="w-4 h-4 {% if p.checked_in %}text-green-500{% else %}text-gray-400{% endif %}"></i>
+                                <div class="min-w-0 flex-1">
+                                    <p class="truncate text-base font-semibold text-white">{{ p.name|default:p.display_name }}{% if p.is_current_user %} <span class="ml-1 text-xs font-normal text-[color:var(--ol-saffron)]">You</span>{% endif %}</p>
+                                    <p class="mt-0.5 truncate text-sm text-gray-400">{% if p.type == 'team' %}{{ p.roster_count|default:0 }} player{{ p.roster_count|default:0|pluralize }}{% if p.region %} &middot; {{ p.region }}{% endif %}{% elif p.region %}{{ p.region }}{% else %}{{ tournament_participation_label|default:'Player' }}{% endif %}</p>
                                 </div>
+                                <span class="inline-flex shrink-0 items-center gap-1.5 text-sm {% if p.status == 'confirmed' %}text-emerald-300{% else %}text-gray-400{% endif %}">
+                                    <i data-lucide="{% if p.checked_in %}circle-check{% elif p.status == 'confirmed' %}check{% else %}clock-3{% endif %}" class="h-4 w-4" aria-hidden="true"></i>
+                                    {% if p.checked_in %}Checked in{% elif p.status == 'confirmed' %}Confirmed{% else %}Pending{% endif %}
+                                </span>
                             </div>
-
                             {% if p.type == 'team' and p.roster_summary %}
-                            <div class="space-y-2 bg-black/40 p-3 rounded-xl border border-white/5">
-                                <p class="text-[9px] font-bold text-gray-500 uppercase tracking-widest mb-2 pl-1">Active Roster</p>
+                            <ul class="mt-3 divide-y divide-white/5 rounded-xl bg-white/[0.03] px-3">
                                 {% for member in p.roster_summary|slice:":5" %}
-                                <div class="flex items-center justify-between p-2 rounded-lg hover:bg-white/5 transition-colors">
-                                    <div class="flex items-center gap-3 min-w-0">
-                                        <div class="w-7 h-7 rounded-full border border-white/10 bg-black/40 flex items-center justify-center text-[10px] font-bold text-white">{{ member.name|slice:":1"|upper }}</div>
-                                        <span class="text-sm font-bold text-gray-300 truncate">{{ member.name }}</span>
-                                    </div>
-                                    <span class="text-[9px] font-bold uppercase tracking-widest px-2 py-1 rounded border {% if member.role == 'Captain' %}bg-dc-gold/10 text-dc-gold border-dc-gold/20{% else %}bg-white/5 text-gray-500 border-white/10{% endif %}">{{ member.role }}</span>
-                                </div>
+                                <li class="flex items-center justify-between gap-3 py-2 text-sm"><span class="truncate text-gray-200">{{ member.name }}</span><span class="shrink-0 text-xs {% if member.role == 'Captain' %}text-[color:var(--ol-saffron)]{% else %}text-gray-400{% endif %}">{{ member.role }}</span></li>
                                 {% endfor %}
-                            </div>
+                            </ul>
                             {% endif %}
-                        </div>
-                        {% empty %}
-                        <div class="glass-panel p-6 rounded-[2rem] text-gray-400 text-sm">No participants are registered yet.</div>
+                        </li>
                         {% endfor %}
+                    </ul>
+                    <p id="participant-empty" hidden class="rounded-2xl bg-white/[0.03] p-6 text-sm text-gray-400" role="status">No participant matches &ldquo;<span id="participant-empty-q"></span>&rdquo;.</p>
+                    {% else %}
+                    <div class="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.03] px-6 py-12 text-center">
+                        <i data-lucide="users" class="h-6 w-6 text-gray-500" aria-hidden="true"></i>
+                        <p class="text-base font-semibold text-white">No participants yet</p>
+                        <p class="max-w-md text-sm text-gray-400">{% if tournament_phase == 'registration_open' %}Registration is open. Entrants appear here as they confirm.{% else %}Entrants appear here once they register and are confirmed.{% endif %}</p>
                     </div>
+                    {% endif %}
                 </div>
                 {% endif %}
 
@@ -1788,7 +1623,7 @@
                     <div class="glass-extreme rounded-[2rem] overflow-hidden border border-white/10">
                         <div class="px-6 py-5 border-b border-white/10 bg-black/35 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
                             <h3 class="font-display font-bold text-2xl text-white flex items-center gap-2"><i data-lucide="radio" class="w-6 h-6 theme-text"></i> Featured Stream</h3>
-                            <a href="{{ featured_stream.url }}" target="_blank" rel="noopener" class="text-[11px] uppercase tracking-widest theme-text hover:text-white transition-colors">Open External</a>
+                            <a href="{{ featured_stream.url }}" target="_blank" rel="noopener" class="text-[11px] uppercase tracking-widest theme-text hover:text-white transition-colors">Open stream</a>
                         </div>
                         <div class="bg-black aspect-video">
                             <iframe src="{{ featured_stream.embed_url }}" title="Tournament Stream" class="w-full h-full" allowfullscreen loading="lazy" referrerpolicy="no-referrer"></iframe>
@@ -2321,7 +2156,7 @@
                         <div class="p-8 md:p-10 relative z-10">
                             <div class="flex justify-between items-start mb-8 pb-6 border-b border-white/10">
                                 <div>
-                                    <p id="nd-action-kicker" class="text-[9px] font-bold text-gray-500 uppercase tracking-widest mb-2">{% if is_organizer %}Admin Access{% else %}Your next step{% endif %}</p>
+                                    <p id="nd-action-kicker" class="text-xs font-semibold text-[color:var(--ol-text-muted)] mb-2">{% if is_organizer %}Admin Access{% else %}Your next step{% endif %}</p>
                                     <div class="flex items-center gap-3">
                                         {% if detail_cta_state == 'organizer' %}
                                         <i data-lucide="shield-check" class="w-6 h-6 text-dc-gold"></i>
@@ -2338,7 +2173,7 @@
                                         {% else %}
                                         <i data-lucide="lock" class="w-6 h-6 text-gray-500"></i>
                                         {% endif %}
-                                        <span id="nd-action-heading" class="font-display font-bold text-2xl text-white tracking-tight">{% if is_cancelled %}Tournament cancelled{% elif is_completed_phase %}Tournament completed{% elif is_live_phase and detail_cta_primary.disabled %}Tournament is live{% elif tournament_phase == 'registration_open' and detail_cta_primary.disabled %}Registration is open{% elif tournament_phase == 'published' %}Registration opens soon{% else %}{{ detail_cta_heading }}{% endif %}</span>
+                                        <span id="nd-action-heading" class="font-display font-bold text-2xl text-white tracking-tight">{% if is_cancelled %}Tournament cancelled{% elif is_completed_phase %}Tournament completed{% elif is_live_phase and detail_cta_primary.disabled %}Tournament is live{% elif tournament_phase == 'registration_open' and detail_cta_primary.disabled %}Registration is open{% else %}{{ detail_cta_heading }}{% endif %}</span>
                                     </div>
                                 </div>
                             </div>
@@ -2363,11 +2198,10 @@
                                 </div>
                                 {% endif %}
 
-                                {% if tournament_phase == 'registration_closed' and detail_cta_state == 'hub' %}
-                                <div class="bg-yellow-500/10 border border-yellow-500/30 rounded-xl p-6 text-center">
-                                    <p class="text-[10px] font-bold text-yellow-500 uppercase tracking-widest mb-2">Check-in Window Active</p>
-                                    <p class="font-mono font-bold text-4xl text-white">LIVE</p>
-                                    <p class="text-[10px] text-gray-400 mt-2">Failure to check in can result in auto-forfeit.</p>
+                                {% if tournament_phase == 'registration_closed' and detail_cta_state == 'hub' and checkin_enabled %}
+                                <div class="ol-action-note ol-action-note--warning">
+                                    <i data-lucide="clock" class="w-4 h-4 shrink-0" aria-hidden="true"></i>
+                                    <p><strong>Check in before your match.</strong> Missing check-in can forfeit your slot.</p>
                                 </div>
                                 {% endif %}
 
@@ -2380,10 +2214,9 @@
                                 {% endif %}
 
                                 {% if detail_cta_state == 'hub' %}
-                                <div class="bg-cyan-400/10 border border-cyan-300/30 rounded-xl p-6 text-center shadow-[0_12px_30px_rgba(34,211,238,0.1)]">
-                                    <p class="text-[10px] font-bold text-cyan-300 uppercase tracking-widest mb-2">Participant Portal</p>
-                                    <p class="font-mono font-bold text-2xl text-white">HUB Access</p>
-                                    <p class="text-[10px] text-gray-300 mt-2">Realtime match room access, roster checks, and check-in status.</p>
+                                <div class="ol-action-note">
+                                    <i data-lucide="check-circle" class="w-4 h-4 shrink-0 text-[color:var(--ol-success)]" aria-hidden="true"></i>
+                                    <p><strong>You're in.</strong> Your match hub has check-in, match rooms and results.</p>
                                 </div>
                                 {% endif %}
 
@@ -2412,7 +2245,7 @@
                             >
                                 <span class="relative z-10 flex items-center gap-2">
                                     <i data-lucide="{{ detail_cta_primary.icon|default:'arrow-right' }}" class="w-5 h-5"></i>
-                                    <span id="nd-primary-cta-label">{% if tournament_phase == 'published' and detail_cta_primary.disabled %}Registration opens soon{% else %}{{ detail_cta_primary.label }}{% endif %}</span>
+                                    <span id="nd-primary-cta-label">{{ detail_cta_primary.label }}</span>
                                 </span>
                             </a>
                             {% endif %}
@@ -2455,18 +2288,18 @@
                         </div>
                     </div>
 
-                    <div class="glass-panel p-6 rounded-[2rem] flex items-center justify-between cursor-pointer hover:bg-white/[0.03] transition-colors" role="button" tabindex="0" @click="setTab('prizes')" @keydown.enter="setTab('prizes')" @keydown.space.prevent="setTab('prizes')">
-                        <div class="flex items-center gap-5">
-                            <div class="w-12 h-12 rounded-full bg-dc-gold/10 flex items-center justify-center border border-dc-gold/20">
-                                <i data-lucide="coins" class="w-6 h-6 text-dc-gold"></i>
-                            </div>
-                            <div>
-                                <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-0.5">Prizes</p>
-                                <p class="font-bold text-white text-base">View Prize Distribution</p>
-                            </div>
-                        </div>
-                        <i data-lucide="chevron-right" class="w-5 h-5 text-gray-600"></i>
-                    </div>
+                    {% if show_prizes %}
+                    <button type="button" x-show="activeTab !== 'prizes'" @click="setTab('prizes')" class="flex w-full items-center justify-between rounded-2xl bg-white/[0.03] p-5 text-left transition-colors hover:bg-white/[0.06] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ol-saffron)]">
+                        <span class="flex items-center gap-4">
+                            <i data-lucide="trophy" class="h-5 w-5 text-[color:var(--ol-saffron)]" aria-hidden="true"></i>
+                            <span>
+                                <span class="block text-xs text-gray-400">Prizes</span>
+                                <span class="block text-base font-semibold text-white">See how prizes are shared</span>
+                            </span>
+                        </span>
+                        <i data-lucide="chevron-right" class="h-5 w-5 text-gray-500" aria-hidden="true"></i>
+                    </button>
+                    {% endif %}
 
                     <div x-show="activeTab === 'overview'" x-transition.opacity class="space-y-4" x-cloak>
                         {% include "tournaments/detailPages/widgets/_overview_widget_stack.html" %}
@@ -2480,7 +2313,7 @@
 {% endblock %}
 
 {% block tournament_js %}
-<script src="{% static 'tournaments/js/bracket-demo-engine.js' %}?v=20260427a"></script>
+<script src="{% static 'tournaments/js/bracket-demo-engine.js' %}?v=20261212d"></script>
 <script nonce="{{ request.csp_nonce }}">
 document.addEventListener('alpine:init', function () {
     Alpine.data('detailPage', function () {
@@ -3186,7 +3019,7 @@ document.addEventListener('alpine:init', function () {
 
                         var diffMs = target.getTime() - Date.now();
                         if (diffMs <= 0) {
-                            node.textContent = '00:00:00';
+                            node.textContent = 'Any moment now';
                             return;
                         }
 
@@ -3421,6 +3254,21 @@ document.addEventListener('DOMContentLoaded', function () {
   setTimeout(function(){
     if(root.children.length>0&&!root.querySelector('.text-rose-300')){fallback.style.display='none';}
   },3000);
+})();
+</script>
+<script nonce="{{ request.csp_nonce }}">
+(function(){
+  var input=document.getElementById('participant-search'),list=document.getElementById('participant-list');
+  if(!input||!list)return;
+  var empty=document.getElementById('participant-empty'),echo=document.getElementById('participant-empty-q');
+  input.addEventListener('input',function(){
+    var q=input.value.trim().toLowerCase(),shown=0;
+    list.querySelectorAll('[data-pname]').forEach(function(li){
+      var hit=!q||li.dataset.pname.indexOf(q)!==-1;
+      li.hidden=!hit; if(hit)shown++;
+    });
+    if(empty){empty.hidden=!(q&&!shown); if(echo)echo.textContent=input.value.trim();}
+  });
 })();
 </script>
 <script nonce="{{ request.csp_nonce }}">

@@ -338,6 +338,13 @@ class StageTransitionService:
             stage: TournamentStage instance
             participant_ids: List of participant IDs to assign
         """
+        # Groups and standings are scoped to the tournament, not to a stage, so a second group stage would
+        # mix with (and later clear) the first stage's results. Refuse it clearly until groups carry a stage.
+        if Group.objects.filter(tournament=stage.tournament, is_deleted=False).exists():
+            raise ValidationError(
+                'This tournament already has a group stage. A second group stage in the same tournament is not supported yet.'
+            )
+
         # Determine group configuration
         num_participants = len(participant_ids)
         

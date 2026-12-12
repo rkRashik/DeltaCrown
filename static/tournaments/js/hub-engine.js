@@ -133,7 +133,7 @@ const HubEngine = (() => {
     urgent: 'border-rose-300/50 bg-rose-500/15 text-rose-100',
     warning: 'border-amber-300/50 bg-amber-500/15 text-amber-100',
     success: 'border-emerald-300/50 bg-emerald-500/15 text-emerald-100',
-    info: 'border-cyan-300/45 bg-cyan-500/12 text-cyan-100',
+    info: 'border-transparent bg-[color:var(--ol-surface-raised)] text-[color:var(--ol-saffron)]',
   };
 
   // ── State ───────────────────────────────────────────────
@@ -1632,27 +1632,27 @@ const HubEngine = (() => {
 
       const html = filtered.map((ann) => {
         const type = String(ann.type || 'info').toLowerCase();
-        const borderColor = type === 'urgent' ? '#FF2A55'
+        const borderColor = type === 'urgent' ? '#f0857b'
                           : type === 'warning' ? '#FFB800'
-                          : type === 'success' ? '#00FF66'
-                          : '#00F0FF';
+                          : type === 'success' ? '#7fd3a0'
+                          : '#E2B761';
         const borderStyle = type === 'success' ? 'border-dashed' : '';
-        const badgeBg = type === 'urgent' ? 'bg-[#FF2A55]/10 text-[#FF2A55] border border-[#FF2A55]/30'
+        const badgeBg = type === 'urgent' ? 'bg-[#f0857b]/10 text-[#f0857b] border border-[#f0857b]/30'
                       : type === 'warning' ? 'bg-[#FFB800]/10 text-[#FFB800] border border-[#FFB800]/30'
-                      : type === 'success' ? 'bg-[#00FF66]/10 text-[#00FF66] border border-[#00FF66]/30'
-                      : 'bg-[#00F0FF]/10 text-[#00F0FF] border border-[#00F0FF]/30';
+                      : type === 'success' ? 'bg-[#7fd3a0]/10 text-[#7fd3a0] border border-[#7fd3a0]/30'
+                      : 'bg-white/5 text-[color:var(--ol-saffron)] border border-white/15';
         const titleSize = type === 'urgent' ? 'text-2xl' : 'text-xl';
         const bodyColor = type === 'urgent' ? 'text-gray-300' : 'text-gray-400';
-        const glowStyle = type === 'urgent' ? ' style="text-shadow: 0 0 10px rgba(255,42,85,0.4)"' : '';
+        const glowStyle = type === 'urgent' ? ' style="text-shadow: 0 0 10px rgba(240,133,123,0.4)"' : '';
         const timeLabel = _resolveAnnouncementTimeLabel(ann);
 
         return `
           <div class="premium-card p-6 md:p-8 border-l-4 ${borderStyle}" style="border-left-color:${borderColor}">
-            ${type === 'urgent' ? '<div class="absolute right-0 top-0 p-6 opacity-5 pointer-events-none"><i data-lucide="siren" class="w-32 h-32 text-[#FF2A55]"></i></div>' : ''}
+            ${type === 'urgent' ? '<div class="absolute right-0 top-0 p-6 opacity-5 pointer-events-none"><i data-lucide="siren" class="w-32 h-32 text-[#f0857b]"></i></div>' : ''}
             <div class="flex items-center gap-3 mb-4 relative z-10">
-              ${ann.is_pinned ? '<span class="hub-badge bg-[#FF2A55]/20 text-[#FF8AA0] border border-[#FF2A55]/40" style="box-shadow: 0 0 15px rgba(255,42,85,0.3)"><i data-lucide="pin" class="w-3 h-3"></i> Pinned</span>' : ''}
+              ${ann.is_pinned ? '<span class="hub-badge bg-[#f0857b]/20 text-[#FF8AA0] border border-[#f0857b]/40" style="box-shadow: 0 0 15px rgba(240,133,123,0.3)"><i data-lucide="pin" class="w-3 h-3"></i> Pinned</span>' : ''}
               <span class="hub-badge ${badgeBg}">${_esc(ann.type || 'Info')}</span>
-              <span class="font-mono text-[10px] text-gray-400" data-ann-created-at="${_esc(ann.created_at || ann.createdAt || ann.timestamp || '')}">${_esc(timeLabel)}</span>
+              <span class="text-xs text-gray-400" data-ann-created-at="${_esc(ann.created_at || ann.createdAt || ann.timestamp || '')}">${_esc(timeLabel)}</span>
             </div>
             ${ann.title ? `<h3 class="font-display font-bold ${titleSize} text-white mb-3 relative z-10"${glowStyle}>${_esc(ann.title)}</h3>` : ''}
             <p class="text-sm ${bodyColor} leading-relaxed relative z-10 max-w-3xl">${_esc(ann.message)}</p>
@@ -1721,9 +1721,9 @@ const HubEngine = (() => {
             <div class="flex-1 min-w-0">
               <div class="flex items-center justify-between gap-2">
                 <p class="truncate text-sm font-semibold text-white">${_esc(ann.title || 'Announcement')}</p>
-                <span class="shrink-0 font-mono text-[9px] text-zinc-500" data-ann-created-at="${_esc(ann.created_at || '')}">${_esc(timeLabel)}</span>
+                <span class="shrink-0 text-xs text-zinc-500" data-ann-created-at="${_esc(ann.created_at || '')}">${_esc(timeLabel)}</span>
               </div>
-              <p class="mt-1 text-[11px] leading-relaxed text-zinc-400">${_esc(ann.message || '')}</p>
+              <p class="mt-1 text-xs leading-relaxed text-zinc-400">${_esc(ann.message || '')}</p>
             </div>
           </article>`;
       }).join('');
@@ -1878,9 +1878,9 @@ const HubEngine = (() => {
     const inner = toast.querySelector('div');
     if (inner) {
       if (isError) {
-        inner.className = 'px-6 py-3 rounded-xl bg-[#FF2A55]/10 border border-[#FF2A55]/20 backdrop-blur-xl shadow-2xl flex items-center gap-3';
+        inner.className = 'px-6 py-3 rounded-xl bg-[#f0857b]/10 border border-[#f0857b]/20 backdrop-blur-xl shadow-2xl flex items-center gap-3';
       } else {
-        inner.className = 'px-6 py-3 rounded-xl bg-[#00FF66]/10 border border-[#00FF66]/20 backdrop-blur-xl shadow-2xl flex items-center gap-3';
+        inner.className = 'px-6 py-3 rounded-xl bg-[#7fd3a0]/10 border border-[#7fd3a0]/20 backdrop-blur-xl shadow-2xl flex items-center gap-3';
       }
     }
 
@@ -1995,6 +1995,12 @@ const HubEngine = (() => {
     _redrawBracketLines();
   }
 
+  function bracketFit() {
+    const tree = document.getElementById('hub-bracket-tree');
+    if (!tree || !window.DCBracketRenderer) return;
+    _bracketScale = window.DCBracketRenderer.fit(tree) || 1;
+  }
+
   function bracketReset() {
     const tree = document.getElementById('hub-bracket-tree');
     if (!tree) return;
@@ -2047,7 +2053,8 @@ const HubEngine = (() => {
       const s = data.tournament_status;
       const cls = s === 'live' ? 'live' : s === 'completed' ? 'neutral' : 'info';
       statusEl.className = `hub-badge hub-badge-${cls}`;
-      statusEl.textContent = s.charAt(0).toUpperCase() + s.slice(1);
+      const t = String(s).replace(/_/g, ' ');
+      statusEl.textContent = t.charAt(0).toUpperCase() + t.slice(1);
     }
 
     // ── Distribution Breakdown ──
@@ -2082,8 +2089,8 @@ const HubEngine = (() => {
           html += `
             <div class="prize-placement-card ${cardClass} text-center ${tierGlow}">
               ${tierIcon}
-              <p class="text-xs font-bold text-gray-400 uppercase tracking-widest mb-2">${_esc(label)}</p>
-              <p class="text-2xl font-black text-[#FFB800]" style="font-family:Outfit,sans-serif;">${_esc(String(share))}</p>
+              <p class="text-xs font-bold text-gray-400 mb-2">${_esc(label)}</p>
+              <p class="text-2xl font-black text-[#FFB800]">${_esc(String(share))}</p>
             </div>`;
         });
         distContent.innerHTML = html;
@@ -2097,8 +2104,8 @@ const HubEngine = (() => {
           html += `
             <div class="prize-placement-card">
               <p class="text-xs font-bold text-white">${_esc(row.placement)}</p>
-              <p class="text-lg font-black text-[#FFB800]" style="font-family:Outfit,sans-serif;">${_formatNumber(parseFloat(row.total))}</p>
-              <p class="text-[10px] text-gray-500">${row.count} recipient${row.count !== 1 ? 's' : ''}</p>
+              <p class="text-lg font-black text-[#FFB800]">${_formatNumber(parseFloat(row.total))}</p>
+              <p class="text-xs text-gray-500">${row.count} recipient${row.count !== 1 ? 's' : ''}</p>
             </div>`;
         });
         distContent.innerHTML = html;
@@ -2154,7 +2161,7 @@ const HubEngine = (() => {
       <div class="w-full max-w-2xl mx-4 rounded-2xl hub-glass border border-white/10 p-6 space-y-5 shadow-2xl max-h-[90vh] overflow-y-auto custom-scrollbar">
         <div class="flex items-center justify-between">
           <div>
-            <p class="text-[10px] font-black uppercase tracking-[0.24em] text-[#00F0FF]">Manual payout required</p>
+            <p class="text-xs font-black text-[color:var(--ol-saffron)]">Manual payout required</p>
             <h3 class="text-lg font-black text-white">Claim Prize</h3>
           </div>
           <button type="button" data-claim-close class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition" aria-label="Close prize claim"><i data-lucide="x" class="w-5 h-5"></i></button>
@@ -2171,7 +2178,7 @@ const HubEngine = (() => {
         <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label for="claim-payout-method" class="block text-xs font-bold text-gray-400 mb-2">Payout Method</label>
-            <select id="claim-payout-method" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-[#00F0FF]/50 focus:outline-none transition">
+            <select id="claim-payout-method" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-white/15 focus:outline-none transition">
               <option value="bkash">bKash</option>
               <option value="nagad">Nagad</option>
               <option value="rocket">Rocket</option>
@@ -2181,32 +2188,32 @@ const HubEngine = (() => {
           </div>
           <div>
             <label for="claim-payout-number" class="block text-xs font-bold text-gray-400 mb-2">Number / Account</label>
-            <input id="claim-payout-number" type="text" inputmode="text" placeholder="e.g. 017XXXXXXXX or account no." class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-[#00F0FF]/50 focus:outline-none transition">
+            <input id="claim-payout-number" type="text" inputmode="text" placeholder="e.g. 017XXXXXXXX or account no." class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
           </div>
           <div>
             <label for="claim-account-name" class="block text-xs font-bold text-gray-400 mb-2">Account Name</label>
-            <input id="claim-account-name" type="text" placeholder="Name on wallet/account" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-[#00F0FF]/50 focus:outline-none transition">
+            <input id="claim-account-name" type="text" placeholder="Name on wallet/account" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
           </div>
           <div>
             <label for="claim-payout-note" class="block text-xs font-bold text-gray-400 mb-2">Payout Note</label>
-            <input id="claim-payout-note" type="text" placeholder="Optional payment instructions" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-[#00F0FF]/50 focus:outline-none transition">
+            <input id="claim-payout-note" type="text" placeholder="Optional payment instructions" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
           </div>
         </div>
         <div class="rounded-xl border border-white/10 bg-black/25 p-4">
-          <label class="flex items-center gap-3 text-xs font-bold text-gray-300"><input id="claim-needs-courier" type="checkbox" class="rounded border-white/20 bg-black/60 text-[#00F0FF] focus:ring-[#00F0FF]/40"> Physical prize / courier delivery needed</label>
+          <label class="flex items-center gap-3 text-xs font-bold text-gray-300"><input id="claim-needs-courier" type="checkbox" class="rounded border-white/20 bg-black/60 text-[color:var(--ol-saffron)] focus:ring-[#E2B761]/40"> Physical prize / courier delivery needed</label>
           <div id="claim-courier-fields" class="hidden mt-4 grid grid-cols-1 md:grid-cols-2 gap-4">
-            <input id="claim-courier-full-name" type="text" placeholder="Full name" class="bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-[#00F0FF]/50 focus:outline-none transition">
-            <input id="claim-courier-phone" type="text" placeholder="Phone" class="bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-[#00F0FF]/50 focus:outline-none transition">
-            <input id="claim-courier-district" type="text" placeholder="District" class="bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-[#00F0FF]/50 focus:outline-none transition">
-            <input id="claim-courier-notes" type="text" placeholder="Courier notes" class="bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-[#00F0FF]/50 focus:outline-none transition">
-            <textarea id="claim-courier-address" rows="3" placeholder="Full address" class="md:col-span-2 bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-[#00F0FF]/50 focus:outline-none transition resize-none"></textarea>
+            <input id="claim-courier-full-name" type="text" placeholder="Full name" class="bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
+            <input id="claim-courier-phone" type="text" placeholder="Phone" class="bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
+            <input id="claim-courier-district" type="text" placeholder="District" class="bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
+            <input id="claim-courier-notes" type="text" placeholder="Courier notes" class="bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
+            <textarea id="claim-courier-address" rows="3" placeholder="Full address" class="md:col-span-2 bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition resize-none"></textarea>
           </div>
         </div>
         <input type="hidden" id="claim-transaction-id" value="">
-        <button id="claim-submit-btn" type="button" data-claim-submit class="w-full py-3 rounded-xl bg-[#FFB800] hover:bg-[#FFC933] text-black font-black text-sm uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(255,184,0,0.3)]">Submit Claim</button>
-        <button type="button" data-claim-contact class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 font-bold text-xs uppercase tracking-wider transition">Contact Organizer</button>
-        <p id="claim-error" class="hidden text-xs text-[#FF2A55] text-center"></p>
-        <p id="claim-success" class="hidden text-xs text-[#00FF66] text-center"></p>
+        <button id="claim-submit-btn" type="button" data-claim-submit class="w-full py-3 rounded-xl bg-[#FFB800] hover:bg-[#FFC933] text-black font-black text-sm transition-all ">Submit Claim</button>
+        <button type="button" data-claim-contact class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 font-bold text-xs transition">Contact Organizer</button>
+        <p id="claim-error" class="hidden text-xs text-[#f0857b] text-center"></p>
+        <p id="claim-success" class="hidden text-xs text-[#7fd3a0] text-center"></p>
       </div>`;
   }
 
@@ -2261,17 +2268,17 @@ const HubEngine = (() => {
         </div>
         <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10 space-y-2">
           <div class="flex items-start gap-3">
-            <i data-lucide="info" class="w-4 h-4 text-[#00F0FF] mt-0.5 flex-shrink-0"></i>
+            <i data-lucide="info" class="w-4 h-4 text-[color:var(--ol-saffron)] mt-0.5 flex-shrink-0"></i>
             <div>
               <p class="text-xs font-bold text-white">Manual payout required</p>
               <p class="text-xs text-gray-400 mt-1">Submit your preferred payout details. The organizer will review the claim and complete payout manually.</p>
             </div>
           </div>
-          <p id="claim-modal-organizer-note" class="text-[11px] text-gray-500">Use Contact Organizer if you need to update payout details after submitting.</p>
+          <p id="claim-modal-organizer-note" class="text-xs text-gray-500">Use Contact Organizer if you need to update payout details after submitting.</p>
         </div>
         <div>
           <label for="claim-payout-method" class="block text-xs font-bold text-gray-400 mb-2">Payout Method</label>
-          <select id="claim-payout-method" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-[#00F0FF]/50 focus:outline-none transition">
+          <select id="claim-payout-method" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-white/15 focus:outline-none transition">
             <option value="deltacoin">Coins Wallet</option>
             <option value="bkash">bKash</option>
             <option value="nagad">Nagad</option>
@@ -2281,17 +2288,17 @@ const HubEngine = (() => {
         </div>
         <div id="claim-destination-wrap" class="hidden">
           <label for="claim-payout-destination" class="block text-xs font-bold text-gray-400 mb-2">Account / Phone Number</label>
-          <input id="claim-payout-destination" type="text" placeholder="e.g. 017XXXXXXXX" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-[#00F0FF]/50 focus:outline-none transition">
+          <input id="claim-payout-destination" type="text" placeholder="e.g. 017XXXXXXXX" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
         </div>
         <input type="hidden" id="claim-transaction-id" value="">
-        <button id="claim-submit-btn" type="button" data-click="HubEngine.submitPrizeClaim" class="w-full py-3 rounded-xl bg-[#FFB800] hover:bg-[#FFC933] text-black font-black text-sm uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(255,184,0,0.3)]">
+        <button id="claim-submit-btn" type="button" data-click="HubEngine.submitPrizeClaim" class="w-full py-3 rounded-xl bg-[#FFB800] hover:bg-[#FFC933] text-black font-black text-sm transition-all ">
           Submit Claim
         </button>
-        <button type="button" data-click="HubEngine.showContactModal" class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 font-bold text-xs uppercase tracking-wider transition">
+        <button type="button" data-click="HubEngine.showContactModal" class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 font-bold text-xs transition">
           Contact Organizer
         </button>
-        <p id="claim-error" class="hidden text-xs text-[#FF2A55] text-center"></p>
-        <p id="claim-success" class="hidden text-xs text-[#00FF66] text-center"></p>
+        <p id="claim-error" class="hidden text-xs text-[#f0857b] text-center"></p>
+        <p id="claim-success" class="hidden text-xs text-[#7fd3a0] text-center"></p>
       </div>`;
     document.body.appendChild(modal);
     return _upgradePrizeClaimModal(modal);
@@ -2706,7 +2713,7 @@ const HubEngine = (() => {
               ${imgTag}
               <div class="sponsor-info">
                 <p class="sponsor-name">${_esc(s.name)}</p>
-                ${s.description ? `<p class="text-[10px] text-gray-500 mt-0.5 line-clamp-2">${_esc(s.description)}</p>` : ''}
+                ${s.description ? `<p class="text-xs text-gray-500 mt-0.5 line-clamp-2">${_esc(s.description)}</p>` : ''}
               </div>
             </a>`;
         });
@@ -2732,9 +2739,9 @@ const HubEngine = (() => {
 
         nav.querySelectorAll('[data-hub-resource-target]').forEach((b) => {
           const isActive = b === btn;
-          b.classList.toggle('bg-cyan-400/15', isActive);
-          b.classList.toggle('text-cyan-200', isActive);
-          b.classList.toggle('border-cyan-400/30', isActive);
+          b.classList.toggle('bg-[color:var(--ol-surface-raised)]', isActive);
+          b.classList.toggle('text-[color:var(--ol-saffron)]', isActive);
+          b.classList.toggle('border-transparent', isActive);
           b.classList.toggle('border-white/15', !isActive);
           b.classList.toggle('text-gray-300', !isActive);
         });
@@ -2777,7 +2784,8 @@ const HubEngine = (() => {
   function _initials(name, maxChars = 2) {
     const safe = String(name || '').trim();
     if (!safe) return '?';
-    const parts = safe.split(/\s+/).filter(Boolean);
+    // Names like review_aster or in-game tags split on _ . - too, so people get their own letters, not a shared prefix.
+    const parts = safe.split(/[\s_.\-]+/).filter(Boolean);
     if (parts.length >= 2) {
       return (parts[0].charAt(0) + parts[1].charAt(0)).toUpperCase().slice(0, maxChars);
     }
@@ -3295,7 +3303,7 @@ const HubEngine = (() => {
   }
 
   function _renderAvatarInitial(name, initialClass = 'stnd-team-initial') {
-    return `<span class="${initialClass}">${_esc(_initials(name, 2))}</span>`;
+    return `<span class="${initialClass} flex h-full w-full items-center justify-center">${_esc(_initials(name, 2))}</span>`;
   }
 
   function _renderAvatarInner(name, mediaUrl, initialClass = 'stnd-team-initial', imageClass = 'stnd-team-avatar-img') {
@@ -3381,7 +3389,7 @@ const HubEngine = (() => {
     if (dot) {
       const isLive = status === 'live';
       dot.classList.toggle('hidden', !isLive);
-      dot.className = `w-1.5 h-1.5 rounded-full ${isLive ? 'bg-[#00FF66] animate-pulse' : 'bg-transparent hidden'}`;
+      dot.className = `w-1.5 h-1.5 rounded-full ${isLive ? 'bg-[#7fd3a0] animate-pulse' : 'bg-transparent hidden'}`;
     }
 
     const overviewTitle = document.getElementById('hub-overview-title');
@@ -3579,17 +3587,17 @@ const HubEngine = (() => {
       const canCounter = Boolean(m?.reschedule?.can_counter_offer);
 
       return `
-        <div class="hub-glass rounded-xl border border-amber-300/30 bg-gradient-to-br from-amber-300/12 via-[#0e1222]/88 to-[#0a1220]/92 p-3">
+        <div class="hub-glass rounded-xl border border-amber-300/30 bg-gradient-to-br from-amber-300/12 via-[#17181a]/88 to-[#17181a]/92 p-3">
           <div class="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
             <div class="min-w-0">
-              <p class="text-[10px] font-black uppercase tracking-[0.18em] text-amber-200">Response Required</p>
+              <p class="text-xs font-black text-amber-200">Response Required</p>
               <p class="text-sm font-semibold text-white mt-1">${_esc(m.round_name || 'Round')} · Match ${_esc(String(m.match_number || ''))}</p>
               <p class="text-xs text-gray-300 mt-1">${_esc(opponent)} proposed ${_esc(proposedAt)}.</p>
             </div>
             <div class="flex flex-wrap gap-2 lg:justify-end">
-              <button data-click="HubEngine.respondReschedule" data-click-args='["${matchId}&quot;,&quot;accept"]' class='px-3 py-1.5 rounded-lg border border-[#00FF66]/35 bg-[#00FF66]/12 text-[#66FFAE] text-[10px] font-black uppercase tracking-wider hover:bg-[#00FF66]/20 transition-colors'>Accept</button>
-              ${canCounter ? `<button data-click="HubEngine.respondReschedule" data-click-args='["${matchId}&quot;,&quot;counter"]' class='px-3 py-1.5 rounded-lg border border-blue-400/35 bg-blue-400/15 text-blue-100 text-[10px] font-black uppercase tracking-wider hover:bg-blue-400/25 transition-colors'>Propose New Time</button>` : ''}
-              <button data-click="HubEngine.respondReschedule" data-click-args='["${matchId}&quot;,&quot;reject"]' class='px-3 py-1.5 rounded-lg border border-[#FF2A55]/35 bg-[#FF2A55]/12 text-[#FF97AA] text-[10px] font-black uppercase tracking-wider hover:bg-[#FF2A55]/20 transition-colors'>Reject</button>
+              <button data-click="HubEngine.respondReschedule" data-click-args='["${matchId}&quot;,&quot;accept"]' class='px-3 py-1.5 rounded-lg border border-[#7fd3a0]/35 bg-[#7fd3a0]/12 text-[#66FFAE] text-xs font-black hover:bg-[#7fd3a0]/20 transition-colors'>Accept</button>
+              ${canCounter ? `<button data-click="HubEngine.respondReschedule" data-click-args='["${matchId}&quot;,&quot;counter"]' class='px-3 py-1.5 rounded-lg border border-blue-400/35 bg-blue-400/15 text-blue-100 text-xs font-black hover:bg-blue-400/25 transition-colors'>Propose New Time</button>` : ''}
+              <button data-click="HubEngine.respondReschedule" data-click-args='["${matchId}&quot;,&quot;reject"]' class='px-3 py-1.5 rounded-lg border border-[#f0857b]/35 bg-[#f0857b]/12 text-[#FF97AA] text-xs font-black hover:bg-[#f0857b]/20 transition-colors'>Reject</button>
             </div>
           </div>
         </div>`;
@@ -3597,7 +3605,7 @@ const HubEngine = (() => {
 
     const overflowCount = incoming.length - 3;
     const overflow = overflowCount > 0
-      ? `<p class="text-[10px] text-gray-500 uppercase tracking-widest">+${overflowCount} more pending reschedule request${overflowCount > 1 ? 's' : ''} in Match Lobby.</p>`
+      ? `<p class="text-xs text-gray-500 ">+${overflowCount} more pending reschedule request${overflowCount > 1 ? 's' : ''} in Match Lobby.</p>`
       : '';
 
     return `
@@ -3679,6 +3687,11 @@ const HubEngine = (() => {
 
     if (action === 'check_in') {
       performCheckIn();
+      return;
+    }
+
+    if (action === 'open_organizer' && command.cta_url) {
+      window.location.assign(command.cta_url);
       return;
     }
 
@@ -4084,6 +4097,7 @@ const HubEngine = (() => {
       open_announcements: 'megaphone',
       respond_reschedule: 'clock-3',
       view_schedule: 'calendar',
+      open_organizer: 'settings-2',
       open_result_spotlight: 'sparkles',
       open_outcome_share: 'send',
     };
@@ -4564,18 +4578,18 @@ const HubEngine = (() => {
       if (token === 'W') return 'Win';
       if (token === 'L') return 'Loss';
       if (token === 'D') return 'Draw';
-      return 'Data Pending';
+      return '—';
     };
 
     const resolveScoreline = (match) => {
-      if (!match || typeof match !== 'object') return 'Data Pending';
+      if (!match || typeof match !== 'object') return '—';
       const yourScore = readNumber(match?.your_score);
       const oppScore = readNumber(match?.opponent_score);
       if (yourScore !== null && oppScore !== null) return `${yourScore}-${oppScore}`;
       const p1Score = readNumber(match?.p1_score);
       const p2Score = readNumber(match?.p2_score);
       if (p1Score !== null && p2Score !== null) return `${p1Score}-${p2Score}`;
-      return 'Data Pending';
+      return '—';
     };
 
     const extractOpponentFormTokens = (match) => {
@@ -4655,9 +4669,9 @@ const HubEngine = (() => {
 
     const makePendingStats = (base) => ({
       ...base,
-      winrateValue: 'Data Pending',
-      recordValue: 'Data Pending',
-      liveValue: 'Data Pending',
+      winrateValue: '—',
+      recordValue: '—',
+      liveValue: '—',
     });
 
     const resolvePlayerStats = () => {
@@ -4666,9 +4680,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Goals / Match',
           liveLabel: 'Clean Sheets',
-          winrateValue: hasReliableHistory ? myWinRate : 'Data Pending',
-          recordValue: hasReliableHistory ? (avgGoals || 'N/A') : 'Data Pending',
-          liveValue: hasReliableHistory ? String(cleanSheets) : 'Data Pending',
+          winrateValue: hasReliableHistory ? myWinRate : '—',
+          recordValue: hasReliableHistory ? (avgGoals || 'N/A') : '—',
+          liveValue: hasReliableHistory ? String(cleanSheets) : '—',
         };
       }
 
@@ -4695,9 +4709,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Rounds Won / Match',
           liveLabel: 'K/D',
-          winrateValue: hasReliableHistory ? myWinRate : 'Data Pending',
-          recordValue: avgRounds || (hasReliableHistory ? (avgGoals || 'N/A') : 'Data Pending'),
-          liveValue: kdFromRows || kdFromTotals || 'Data Pending',
+          winrateValue: hasReliableHistory ? myWinRate : '—',
+          recordValue: avgRounds || (hasReliableHistory ? (avgGoals || 'N/A') : '—'),
+          liveValue: kdFromRows || kdFromTotals || '—',
         };
       }
 
@@ -4719,9 +4733,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Placement',
           liveLabel: 'Avg Kills / Match',
-          winrateValue: hasReliableHistory ? myWinRate : 'Data Pending',
-          recordValue: avgPlacement || 'Data Pending',
-          liveValue: avgKills || 'Data Pending',
+          winrateValue: hasReliableHistory ? myWinRate : '—',
+          recordValue: avgPlacement || '—',
+          liveValue: avgKills || '—',
         };
       }
 
@@ -4747,9 +4761,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Kills / Match',
           liveLabel: 'KDA',
-          winrateValue: hasReliableHistory ? myWinRate : 'Data Pending',
-          recordValue: avgKills || 'Data Pending',
-          liveValue: kdaFromRows || kdaFromTotals || 'Data Pending',
+          winrateValue: hasReliableHistory ? myWinRate : '—',
+          recordValue: avgKills || '—',
+          liveValue: kdaFromRows || kdaFromTotals || '—',
         };
       }
 
@@ -4757,9 +4771,9 @@ const HubEngine = (() => {
         winrateLabel: 'Win Rate',
         recordLabel: 'Avg Score / Match',
         liveLabel: 'Matches Played',
-        winrateValue: hasReliableHistory ? myWinRate : 'Data Pending',
-        recordValue: hasReliableHistory ? (avgGoals || 'N/A') : 'Data Pending',
-        liveValue: hasReliableHistory ? String(resolvedMatches) : 'Data Pending',
+        winrateValue: hasReliableHistory ? myWinRate : '—',
+        recordValue: hasReliableHistory ? (avgGoals || 'N/A') : '—',
+        liveValue: hasReliableHistory ? String(resolvedMatches) : '—',
       };
     };
 
@@ -4769,9 +4783,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Goals / Match',
           liveLabel: 'Clean Sheets',
-          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || 'Data Pending',
-          recordValue: resolveTargetMetric(['opponent_avg_goals', 'opponent_stats.avg_goals', 'opponent_avg_score', 'opponent_stats.avg_score']) || 'Data Pending',
-          liveValue: resolveTargetMetric(['opponent_clean_sheets', 'opponent_stats.clean_sheets']) || 'Data Pending',
+          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
+          recordValue: resolveTargetMetric(['opponent_avg_goals', 'opponent_stats.avg_goals', 'opponent_avg_score', 'opponent_stats.avg_score']) || '—',
+          liveValue: resolveTargetMetric(['opponent_clean_sheets', 'opponent_stats.clean_sheets']) || '—',
         };
       }
 
@@ -4782,9 +4796,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Rounds Won / Match',
           liveLabel: kdValue ? 'K/D' : 'Clean Wins / Maps',
-          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || 'Data Pending',
-          recordValue: resolveTargetMetric(['opponent_avg_rounds_won', 'opponent_rounds_won_avg', 'opponent_stats.avg_rounds_won', 'opponent_stats.avg_round_wins']) || 'Data Pending',
-          liveValue: kdValue || cleanMaps || 'Data Pending',
+          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
+          recordValue: resolveTargetMetric(['opponent_avg_rounds_won', 'opponent_rounds_won_avg', 'opponent_stats.avg_rounds_won', 'opponent_stats.avg_round_wins']) || '—',
+          liveValue: kdValue || cleanMaps || '—',
         };
       }
 
@@ -4793,9 +4807,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Placement',
           liveLabel: 'Avg Kills / Match',
-          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || 'Data Pending',
-          recordValue: resolveTargetMetric(['opponent_avg_placement', 'opponent_placement_avg', 'opponent_stats.avg_placement']) || 'Data Pending',
-          liveValue: resolveTargetMetric(['opponent_avg_kills', 'opponent_kills_avg', 'opponent_stats.avg_kills']) || 'Data Pending',
+          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
+          recordValue: resolveTargetMetric(['opponent_avg_placement', 'opponent_placement_avg', 'opponent_stats.avg_placement']) || '—',
+          liveValue: resolveTargetMetric(['opponent_avg_kills', 'opponent_kills_avg', 'opponent_stats.avg_kills']) || '—',
         };
       }
 
@@ -4806,9 +4820,9 @@ const HubEngine = (() => {
           winrateLabel: 'Win Rate',
           recordLabel: 'Avg Kills / Match',
           liveLabel: kdaValue ? 'KDA' : 'Avg Deaths / Match',
-          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || 'Data Pending',
-          recordValue: resolveTargetMetric(['opponent_avg_kills', 'opponent_stats.avg_kills']) || 'Data Pending',
-          liveValue: kdaValue || deathsValue || 'Data Pending',
+          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
+          recordValue: resolveTargetMetric(['opponent_avg_kills', 'opponent_stats.avg_kills']) || '—',
+          liveValue: kdaValue || deathsValue || '—',
         };
       }
 
@@ -4816,15 +4830,15 @@ const HubEngine = (() => {
         winrateLabel: 'Win Rate',
         recordLabel: 'Avg Score / Match',
         liveLabel: 'Match Record',
-        winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || 'Data Pending',
-        recordValue: resolveTargetMetric(['opponent_avg_score', 'opponent_stats.avg_score', 'opponent_avg_goals', 'opponent_stats.avg_goals']) || 'Data Pending',
+        winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
+        recordValue: resolveTargetMetric(['opponent_avg_score', 'opponent_stats.avg_score', 'opponent_avg_goals', 'opponent_stats.avg_goals']) || '—',
         liveValue: String(firstNonEmptyValue(
           getPathValue(target, 'opponent_record'),
           getPathValue(target, 'opponent_stats.record'),
           getPathValue(target, 'opponent_stats.wins') && getPathValue(target, 'opponent_stats.losses')
             ? `${getPathValue(target, 'opponent_stats.wins')}W-${getPathValue(target, 'opponent_stats.losses')}L`
             : '',
-        ) || 'Data Pending'),
+        ) || '—'),
       };
     };
 
@@ -4871,7 +4885,7 @@ const HubEngine = (() => {
     const opponentFormTokens = hasVerifiedOpponent ? extractOpponentFormTokens(target) : ['-', '-', '-', '-'];
 
     const opponentStats = resolveOpponentStats();
-    const hasOpponentMetricData = [opponentStats.winrateValue, opponentStats.recordValue, opponentStats.liveValue].some((value) => value !== 'Data Pending');
+    const hasOpponentMetricData = [opponentStats.winrateValue, opponentStats.recordValue, opponentStats.liveValue].some((value) => value !== '—');
     const hasOpponentFormData = opponentFormTokens.some((token) => token !== '-');
     const matchContext = formatMatchContext(target);
 
@@ -4889,7 +4903,7 @@ const HubEngine = (() => {
       note: hasVerifiedOpponent
         ? ((hasOpponentFormData || hasOpponentMetricData)
           ? 'Verified scouting data is ready.'
-          : 'Limited-data scouting view.')
+          : 'No recorded matches for this opponent yet.')
         : 'Opponent scouting unlocks after assignment.',
       signals: [],
       avatarName: hasVerifiedOpponent ? opponentIdentity.name : 'OP',
@@ -4914,7 +4928,7 @@ const HubEngine = (() => {
           latestHistory?.round_name,
           latestHistory?.stage_label,
           latestHistory?.match_stage_label,
-          'Data Pending',
+          '—',
         ),
         liveValue: resolveScoreline(latestHistory),
       },
@@ -4968,6 +4982,12 @@ const HubEngine = (() => {
     winrateEl.textContent = snapshot.stats.winrateValue;
     recordEl.textContent = snapshot.stats.recordValue;
     liveEl.textContent = snapshot.stats.liveValue;
+
+    // With nothing recorded yet, drop the row instead of showing a line of dashes.
+    const blank = (value) => !value || ['-', '—', 'N/A'].includes(value);
+    formEl.parentElement.style.display = (snapshot.formTokens || []).every(blank) ? 'none' : '';
+    winrateEl.closest('.hub-overview-intel-stats-clean').style.display =
+      [snapshot.stats.winrateValue, snapshot.stats.recordValue, snapshot.stats.liveValue].every(blank) ? 'none' : '';
 
     if (noteTitleEl) noteTitleEl.textContent = snapshot.noteTitle;
     noteEl.textContent = snapshot.note;
@@ -5042,8 +5062,8 @@ const HubEngine = (() => {
       const hasVerifiedTarget = Boolean(target && !['completed', 'forfeit', 'cancelled'].includes(targetState));
 
       let heroScenario = 'pending';
-      let resolvedTitle = backendCommand.title || 'Standing By';
-      let resolvedSubtitle = backendCommand.subtitle || 'No immediate match action is required. Monitor announcements and schedule updates.';
+      let resolvedTitle = backendCommand.title || 'Waiting for your match';
+      let resolvedSubtitle = backendCommand.subtitle || 'Nothing to do right now. Your next match appears here as soon as it is set.';
 
       if (outcomeState === 'eliminated') {
         heroScenario = 'eliminated';
@@ -5051,30 +5071,37 @@ const HubEngine = (() => {
         resolvedSubtitle = 'Your tournament run has ended. Review final standings, bracket outcomes, and support options if needed.';
       } else if (seasonComplete) {
         heroScenario = 'season_complete';
-        resolvedTitle = 'Season Complete';
-        resolvedSubtitle = 'Tournament operations are complete. Review final results, announcements, and records.';
+        resolvedTitle = 'Tournament complete';
+        resolvedSubtitle = 'The tournament has finished. See the final results and standings.';
       } else if (countdownMode === 'live' || lobbyState === 'live' || targetState === 'live') {
         heroScenario = 'live';
-        resolvedTitle = 'Live Ops';
-        resolvedSubtitle = 'Your tournament session is active. Review assignment details and complete required actions.';
+        resolvedTitle = 'Match day';
+        resolvedSubtitle = 'Your tournament is live. Check your match below and follow the steps.';
       } else if (outcomeState === 'advanced') {
         if (hasVerifiedTarget) {
           heroScenario = 'advanced';
           resolvedTitle = 'Advanced in Bracket';
-          resolvedSubtitle = 'Victory secured. Keep momentum and watch for your next assignment update.';
+          resolvedSubtitle = 'You won. Watch here for your next match.';
         } else {
           heroScenario = 'pending';
-          resolvedTitle = 'Assignment Pending';
-          resolvedSubtitle = 'You advanced successfully. Your next verified matchup will appear once the bracket updates.';
+          resolvedTitle = 'Next match pending';
+          resolvedSubtitle = 'You advanced. Your next opponent appears here once the bracket updates.';
         }
       } else if (status === 'live' && hasVerifiedTarget) {
         heroScenario = 'live';
-        resolvedTitle = 'Live Ops';
-        resolvedSubtitle = 'Your tournament session is active. Review assignment details and complete required actions.';
+        resolvedTitle = 'Match day';
+        resolvedSubtitle = 'Your tournament is live. Check your match below and follow the steps.';
       } else {
         heroScenario = 'standby';
-        resolvedTitle = 'Standing By';
-        resolvedSubtitle = 'No immediate match action is required. Monitor announcements and schedule updates.';
+        resolvedTitle = 'Waiting for your match';
+        resolvedSubtitle = 'Nothing to do right now. Your next match appears here as soon as it is set.';
+      }
+
+      // The server resolves the player's real match state; its copy is authoritative so the hero never contradicts the card below.
+      const serverStateKey = String(backendCommand.state_key || '').toLowerCase();
+      if (serverStateKey && backendCommand.title) {
+        resolvedTitle = backendCommand.title;
+        if (backendCommand.subtitle) resolvedSubtitle = backendCommand.subtitle;
       }
 
       const scenarioState = heroScenario === 'advanced'
@@ -5102,9 +5129,9 @@ const HubEngine = (() => {
       if (heroOutcome) {
         if (heroScenario === 'advanced') heroOutcome.textContent = 'Advanced';
         else if (heroScenario === 'eliminated') heroOutcome.textContent = 'Run Ended';
-        else if (heroScenario === 'season_complete') heroOutcome.textContent = 'Season Complete';
-        else if (heroScenario === 'live') heroOutcome.textContent = 'Live Ops';
-        else heroOutcome.textContent = 'Standing By';
+        else if (heroScenario === 'season_complete') heroOutcome.textContent = 'Tournament complete';
+        else if (heroScenario === 'live') heroOutcome.textContent = 'Match day';
+        else heroOutcome.textContent = ({operations:'Running',awaiting_schedule:'Time not set',scheduled:'Match scheduled',check_in:'Check-in',ready:'Ready',result_pending:'Result pending',disputed:'Under review',opponent_pending:'Opponent pending',reschedule_response:'Action needed'})[serverStateKey] || 'Waiting for your match';
       }
 
       if (timeLabel) {
@@ -5183,24 +5210,24 @@ const HubEngine = (() => {
       if (runEnded) {
         setHeroTitle('Run Complete', 'eliminated');
       } else if (seasonComplete) {
-        setHeroTitle('Season Complete', 'season_complete');
+        setHeroTitle('Tournament complete', 'season_complete');
       } else {
-        setHeroTitle('Standing By', 'pending');
+        setHeroTitle('Waiting for your match', 'pending');
       }
       if (subtitle) {
         if (runEnded) {
           subtitle.textContent = 'Your tournament run has ended. Review final standings, bracket outcomes, and support options if needed.';
         } else if (seasonComplete) {
-          subtitle.textContent = 'Tournament operations are complete. Review final results, announcements, and records.';
+          subtitle.textContent = 'The tournament has finished. See the final results and standings.';
         } else {
-          subtitle.textContent = 'No immediate match action is required. Monitor announcements and schedule updates.';
+          subtitle.textContent = 'Nothing to do right now. Your next match appears here as soon as it is set.';
         }
       }
       if (meta) meta.classList.add('hidden');
       if (heroOutcome) {
         if (runEnded) heroOutcome.textContent = 'Run Ended';
-        else if (seasonComplete) heroOutcome.textContent = 'Season Complete';
-        else heroOutcome.textContent = 'Standing By';
+        else if (seasonComplete) heroOutcome.textContent = 'Tournament complete';
+        else heroOutcome.textContent = 'Waiting for your match';
       }
       if (timeLabel) {
         const phaseLabel = stateData?.phase_event?.label;
@@ -5285,27 +5312,27 @@ const HubEngine = (() => {
     if (isLive) {
       card.dataset.tone = 'danger';
       _setOverviewBadgeTone(badge, 'danger', 'Live');
-      setHeroTitle('Live Ops', 'live');
-      if (heroOutcome) heroOutcome.textContent = 'Live Ops';
+      setHeroTitle('Match day', 'live');
+      if (heroOutcome) heroOutcome.textContent = 'Match day';
     } else if (isLobbyClosed) {
       card.dataset.tone = 'danger';
       _setOverviewBadgeTone(badge, 'danger', 'Lobby Closed');
-      setHeroTitle('Assignment Pending', 'pending');
+      setHeroTitle('Next match pending', 'pending');
       if (heroOutcome) heroOutcome.textContent = 'Window Closed';
     } else if (isLobbyWindowOpen) {
       card.dataset.tone = 'success';
       _setOverviewBadgeTone(badge, 'success', 'Lobby Open');
-      setHeroTitle('Live Ops', 'live');
+      setHeroTitle('Match day', 'live');
       if (heroOutcome) heroOutcome.textContent = 'Action Ready';
     } else if (isReady) {
       card.dataset.tone = 'success';
       _setOverviewBadgeTone(badge, 'success', 'Ready');
-      setHeroTitle('Live Ops', 'live');
+      setHeroTitle('Match day', 'live');
       if (heroOutcome) heroOutcome.textContent = 'Action Ready';
     } else {
       card.dataset.tone = 'info';
       _setOverviewBadgeTone(badge, 'info', opensAt ? 'Upcoming' : 'Up Next');
-      setHeroTitle('Assignment Pending', 'pending');
+      setHeroTitle('Next match pending', 'pending');
       if (heroOutcome) heroOutcome.textContent = 'Pending';
     }
 
@@ -5325,7 +5352,7 @@ const HubEngine = (() => {
         : 'Schedule time pending.';
 
       if (isLive) {
-        subtitle.textContent = 'Your tournament session is active. Review assignment details and complete required actions.';
+        subtitle.textContent = 'Your tournament is live. Check your match below and follow the steps.';
       } else if (isLobbyClosed) {
         subtitle.textContent = 'Your lobby window has closed for this assignment. Request a reschedule or contact support if needed.';
       } else if (isLobbyWindowOpen) {
@@ -5495,8 +5522,8 @@ const HubEngine = (() => {
       const key = btn.getAttribute('data-schedule-filter') || 'all';
       const active = key === _scheduleFilter;
       btn.className = active
-        ? 'hub-schedule-filter-btn active px-3 py-1.5 rounded-md text-[10px] font-black uppercase tracking-wider text-cyan-200 bg-cyan-400/15 border border-cyan-300/25 transition-colors'
-        : 'hub-schedule-filter-btn px-3 py-1.5 rounded-md text-[10px] font-black uppercase tracking-wider text-gray-400 border border-transparent hover:text-white transition-colors';
+        ? 'hub-schedule-filter-btn active px-3 py-1.5 rounded-md text-xs font-black text-[color:var(--ol-saffron)] bg-[color:var(--ol-surface-raised)] border border-transparent transition-colors'
+        : 'hub-schedule-filter-btn px-3 py-1.5 rounded-md text-xs font-black text-gray-400 border border-transparent hover:text-white transition-colors';
     });
 
     if (!rerender) return;
@@ -5575,7 +5602,7 @@ const HubEngine = (() => {
     const msg = message || 'Loading…';
     el.innerHTML = `
       <div class="flex flex-col items-center justify-center py-16 gap-4 text-gray-400">
-        <svg class="animate-spin w-8 h-8 text-[#00F0FF]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+        <svg class="animate-spin w-8 h-8 text-[color:var(--ol-saffron)]" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
           <circle class="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" stroke-width="4"></circle>
           <path class="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z"></path>
         </svg>
@@ -5598,8 +5625,8 @@ const HubEngine = (() => {
       : '';
     el.innerHTML = `
       <div class="flex flex-col items-center justify-center py-16 gap-3 text-center">
-        <div class="w-12 h-12 rounded-xl bg-[#FF2A55]/10 flex items-center justify-center">
-          <svg class="w-6 h-6 text-[#FF2A55]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
+        <div class="w-12 h-12 rounded-xl bg-[#f0857b]/10 flex items-center justify-center">
+          <svg class="w-6 h-6 text-[#f0857b]" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24">
             <circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/>
           </svg>
         </div>
@@ -5681,9 +5708,9 @@ const HubEngine = (() => {
               <span class="text-sm text-white font-medium">${_esc(mapName)}</span>
             </div>
             <div class="flex items-center gap-2">
-              <span class="text-lg font-black ${p1Win ? 'text-[#00FF66]' : 'text-[#FF2A55]'}" style="font-family:Outfit,sans-serif;">${p1r}</span>
+              <span class="text-lg font-black ${p1Win ? 'text-[#7fd3a0]' : 'text-[#f0857b]'}">${p1r}</span>
               <span class="text-gray-600 text-xs">:</span>
-              <span class="text-lg font-black ${p1Win ? 'text-[#FF2A55]' : 'text-[#00FF66]'}" style="font-family:Outfit,sans-serif;">${p2r}</span>
+              <span class="text-lg font-black ${p1Win ? 'text-[#f0857b]' : 'text-[#7fd3a0]'}">${p2r}</span>
             </div>
           </div>`;
       });
@@ -5696,10 +5723,10 @@ const HubEngine = (() => {
       <div class="relative w-full max-w-md mx-4 hub-glass rounded-2xl border border-white/10 overflow-hidden">
         <div class="p-5 flex items-center justify-between border-b border-white/5">
           <div>
-            <h3 class="text-base font-bold text-white" style="font-family:Outfit,sans-serif;">
+            <h3 class="text-base font-bold text-white">
               ${_esc(m.p1_name || 'Team 1')} vs ${_esc(m.p2_name || 'Team 2')}
             </h3>
-            <p class="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">
+            <p class="text-xs text-gray-500 mt-0.5">
               ${_esc(m.round_name || '')} · Match ${m.match_number || ''} · BO${bo}
             </p>
           </div>
@@ -5709,7 +5736,7 @@ const HubEngine = (() => {
         </div>
         <div class="flex items-center justify-between px-5 py-3 bg-white/[0.03]">
           <span class="text-sm font-bold text-white">${_esc(m.p1_name || 'Team 1')}</span>
-          <span class="text-2xl font-black text-white" style="font-family:Outfit,sans-serif;">
+          <span class="text-2xl font-black text-white">
             ${m.p1_score ?? 0} — ${m.p2_score ?? 0}
           </span>
           <span class="text-sm font-bold text-white">${_esc(m.p2_name || 'Team 2')}</span>
@@ -5769,13 +5796,13 @@ const HubEngine = (() => {
     if (!pairs.length) return '';
 
     const title = groupContext?.projected_seeding_title || 'Projected Seeding (Cross-Match)';
-    return `<div class="hub-glass rounded-xl p-4 border border-cyan-400/20 bg-cyan-400/[0.04] mb-5">
-      <p class="text-[10px] font-bold uppercase tracking-widest text-cyan-300 mb-3">${_esc(title)}</p>
+    return `<div class="hub-glass rounded-xl p-4 border border-transparent bg-cyan-400/[0.04] mb-5">
+      <p class="text-xs font-bold text-[color:var(--ol-saffron)] mb-3">${_esc(title)}</p>
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
         ${pairs.map((pair) => `
           <div class="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 flex items-center justify-between text-xs font-semibold text-white">
             <span>${_esc(pair?.p1_label || '?')}</span>
-            <span class="text-[10px] uppercase tracking-widest text-gray-500">vs</span>
+            <span class="text-xs text-gray-500">vs</span>
             <span>${_esc(pair?.p2_label || '?')}</span>
           </div>
         `).join('')}
@@ -5792,8 +5819,8 @@ const HubEngine = (() => {
     }
 
     html += `
-      <div class="premium-card p-6 border-l-4 border-l-[#00F0FF]">
-        <p class="font-mono text-[10px] font-bold uppercase tracking-widest text-[#00F0FF] mb-2">Group Stage</p>
+      <div class="premium-card p-6 border-l-4 border-l-[#E2B761]">
+        <p class="text-xs font-bold text-[color:var(--ol-saffron)] mb-2">Group Stage</p>
         <h3 class="font-display font-bold text-xl text-white">Group Tables Are Ready</h3>
         <p class="text-sm text-gray-400 mt-2">${_esc(message || 'Groups are drawn. The organizer will generate round-robin matches next; current group standings are shown below.')}</p>
       </div>`;
@@ -5803,22 +5830,22 @@ const HubEngine = (() => {
       html += `
         <div class="mb-8">
           <div class="flex items-center gap-3 mb-6">
-            <div class="w-8 h-8 rounded-lg bg-[#00F0FF]/20 flex items-center justify-center border border-[#00F0FF]/30">
-              <i data-lucide="flag" class="w-4 h-4 text-[#00F0FF]"></i>
+            <div class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center border border-white/15">
+              <i data-lucide="flag" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i>
             </div>
             <h3 class="font-display font-bold text-2xl text-white">${_esc(group?.name || 'Group')}</h3>
           </div>
           <div class="premium-card overflow-x-auto p-1">
             <table class="w-full text-left border-collapse">
               <thead><tr class="bg-black/40 border-b border-white/10">
-                <th class="p-4 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest w-12 text-center">#</th>
-                <th class="p-4 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest min-w-[180px]">Team</th>
-                <th class="p-4 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center">P</th>
-                <th class="p-4 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center">W</th>
-                <th class="p-4 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center">D</th>
-                <th class="p-4 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center">L</th>
-                <th class="p-4 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center hidden md:table-cell">GD</th>
-                <th class="p-4 font-mono text-sm font-black text-[#00F0FF] uppercase tracking-widest text-right pr-6">PTS</th>
+                <th class="p-4 text-xs font-bold text-gray-500 w-12 text-center">#</th>
+                <th class="p-4 text-xs font-bold text-gray-500 min-w-[180px]">Team</th>
+                <th class="p-4 text-xs font-bold text-gray-500 text-center">P</th>
+                <th class="p-4 text-xs font-bold text-gray-500 text-center">W</th>
+                <th class="p-4 text-xs font-bold text-gray-500 text-center">D</th>
+                <th class="p-4 text-xs font-bold text-gray-500 text-center">L</th>
+                <th class="p-4 text-xs font-bold text-gray-500 text-center hidden md:table-cell">GD</th>
+                <th class="p-4 text-sm font-black text-[color:var(--ol-saffron)] text-right pr-6">PTS</th>
               </tr></thead>
               <tbody class="divide-y divide-white/5">`;
 
@@ -5837,19 +5864,19 @@ const HubEngine = (() => {
           } else {
             rankBadge = `<div class="w-7 h-7 rounded bg-gray-800 text-gray-400 font-black text-xs flex items-center justify-center mx-auto">${row.rank ?? '-'}</div>`;
           }
-          const rowCls = isYou ? 'bg-[#00F0FF]/5 border-l-4 border-l-[#00F0FF]' : 'hover:bg-white/5 transition';
-          const nameCls = isYou ? 'font-display font-bold text-white text-[#00F0FF]' : 'font-display font-bold text-white';
-          const ptsCls = isYou ? 'font-mono font-black text-xl text-[#00F0FF] glow-text-primary' : 'font-mono font-black text-xl text-white';
-          const youTag = isYou ? `<span class="font-mono text-[9px] uppercase tracking-widest text-[#00F0FF] font-bold">You</span>` : '';
+          const rowCls = isYou ? 'bg-white/5 border-l-4 border-l-[#E2B761]' : 'hover:bg-white/5 transition';
+          const nameCls = isYou ? 'font-display font-bold text-white text-[color:var(--ol-saffron)]' : 'font-display font-bold text-white';
+          const ptsCls = isYou ? 'font-black text-xl text-[color:var(--ol-saffron)] glow-text-primary' : 'font-black text-xl text-white';
+          const youTag = isYou ? `<span class="text-xs text-[color:var(--ol-saffron)] font-bold">You</span>` : '';
           html += `
                 <tr class="${rowCls}">
                   <td class="p-4 text-center">${rankBadge}</td>
-                  <td class="p-4"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-lg bg-[#050508] overflow-hidden${isYou ? ' ring-2 ring-[#00F0FF]' : ''}">${avatarInner}</div><div class="flex flex-col"><span class="${nameCls}">${_esc(row?.name || 'TBD')}</span>${youTag}</div></div></td>
-                  <td class="p-4 text-center font-mono text-gray-300">${row?.matches_played ?? 0}</td>
-                  <td class="p-4 text-center font-mono text-[#00FF66] font-bold">${row?.won ?? 0}</td>
-                  <td class="p-4 text-center font-mono text-gray-500">${row?.drawn ?? 0}</td>
-                  <td class="p-4 text-center font-mono ${(row?.lost || 0) > 0 ? 'text-[#FF2A55] font-bold' : 'text-gray-600'}">${row?.lost ?? 0}</td>
-                  <td class="p-4 text-center font-mono ${gd > 0 ? 'text-[#00FF66]' : gd < 0 ? 'text-[#FF2A55]' : 'text-gray-400'} hidden md:table-cell">${gd > 0 ? '+' : ''}${gd}</td>
+                  <td class="p-4"><div class="flex items-center gap-3"><div class="w-9 h-9 rounded-lg bg-[#050508] overflow-hidden${isYou ? ' ring-2 ring-[#E2B761]' : ''}">${avatarInner}</div><div class="flex flex-col"><span class="${nameCls}">${_esc(row?.name || 'TBD')}</span>${youTag}</div></div></td>
+                  <td class="p-4 text-center text-gray-300">${row?.matches_played ?? 0}</td>
+                  <td class="p-4 text-center text-[#7fd3a0] font-bold">${row?.won ?? 0}</td>
+                  <td class="p-4 text-center text-gray-500">${row?.drawn ?? 0}</td>
+                  <td class="p-4 text-center ${(row?.lost || 0) > 0 ? 'text-[#f0857b] font-bold' : 'text-gray-600'}">${row?.lost ?? 0}</td>
+                  <td class="p-4 text-center ${gd > 0 ? 'text-[#7fd3a0]' : gd < 0 ? 'text-[#f0857b]' : 'text-gray-400'} hidden md:table-cell">${gd > 0 ? '+' : ''}${gd}</td>
                   <td class="p-4 text-right pr-6 ${ptsCls}">${_esc(String(row?.points ?? 0))}</td>
                 </tr>`;
         });
@@ -5940,7 +5967,7 @@ const HubEngine = (() => {
     const tree = document.getElementById('hub-bracket-tree');
     if (!tree) return;
 
-    if (!data.generated || !data.rounds || data.rounds.length === 0) {
+    if (!data.generated || ((!data.rounds || data.rounds.length === 0) && data.generated_mode !== 'lobbies')) {
       tree.innerHTML = '';
       tree.classList.add('hidden');
       _updateBracketEmptyState(data || {});
@@ -5974,14 +6001,14 @@ const HubEngine = (() => {
       const isMine = _isMyMatch(m);
       const mineAttr = isMine ? ' data-mine="1"' : '';
       const mineCls = isMine ? ' bk-mine' : '';
-      const p1Avatar = _renderAvatarInner(p1.name || 'TBD', p1.logo_url || '', 'text-[9px] font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
-      const p2Avatar = _renderAvatarInner(p2.name || 'TBD', p2.logo_url || '', 'text-[9px] font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
+      const p1Avatar = _renderAvatarInner(p1.name || 'TBD', p1.logo_url || '', 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
+      const p2Avatar = _renderAvatarInner(p2.name || 'TBD', p2.logo_url || '', 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
       const matchNum = m.match_number ? `M${m.match_number}` : '';
 
       // ── LIVE match ──
       if (isLive) {
         return `<div class="bk-match bk-live${mineCls}" data-mid="${m.id || ''}"${mineAttr}>
-          <div class="bk-match-head" style="background:rgba(0,240,255,0.08);border-bottom:1px solid rgba(0,240,255,0.15);">
+          <div class="bk-match-head" style="background:rgba(226,183,97,0.08);border-bottom:1px solid rgba(226,183,97,0.15);">
             <span class="bk-mnum">${matchNum}</span>
             <span class="bk-badge-live"><span class="bk-dot"></span> LIVE</span>
           </div>
@@ -6060,12 +6087,12 @@ const HubEngine = (() => {
           <span class="bk-badge-ft">FT</span>
         </div>
         <div class="bk-team${p1w ? ' bk-w' : ''}"${!p1w && isDone ? ' style="opacity:0.5;"' : ''}>
-          <div class="bk-team-meta">${p1w ? '<div style="width:3px;align-self:stretch;border-radius:2px;background:#00FF66;box-shadow:0 0 8px rgba(0,255,102,0.3);flex-shrink:0;"></div>' : ''}<div class="bk-team-avatar${p1w ? ' border border-[#00FF66]/40' : ''}">${p1Avatar}</div><span class="bk-name">${_esc(p1.name)}</span></div>
+          <div class="bk-team-meta">${p1w ? '<div style="width:3px;align-self:stretch;border-radius:2px;background:#7fd3a0;box-shadow:0 0 8px rgba(127,211,160,0.3);flex-shrink:0;"></div>' : ''}<div class="bk-team-avatar${p1w ? ' border border-[#7fd3a0]/40' : ''}">${p1Avatar}</div><span class="bk-name">${_esc(p1.name)}</span></div>
           <span class="bk-sc">${p1.score != null ? p1.score : '-'}</span>
         </div>
         <div class="bk-vs">VS</div>
         <div class="bk-team${p2w ? ' bk-w' : ''}"${!p2w && isDone ? ' style="opacity:0.5;"' : ''}>
-          <div class="bk-team-meta">${p2w ? '<div style="width:3px;align-self:stretch;border-radius:2px;background:#00FF66;box-shadow:0 0 8px rgba(0,255,102,0.3);flex-shrink:0;"></div>' : ''}<div class="bk-team-avatar${p2w ? ' border border-[#00FF66]/40' : ''}">${p2Avatar}</div><span class="bk-name">${_esc(p2.name)}</span></div>
+          <div class="bk-team-meta">${p2w ? '<div style="width:3px;align-self:stretch;border-radius:2px;background:#7fd3a0;box-shadow:0 0 8px rgba(127,211,160,0.3);flex-shrink:0;"></div>' : ''}<div class="bk-team-avatar${p2w ? ' border border-[#7fd3a0]/40' : ''}">${p2Avatar}</div><span class="bk-name">${_esc(p2.name)}</span></div>
           <span class="bk-sc">${p2.score != null ? p2.score : '-'}</span>
         </div>
       </div>`;
@@ -6107,6 +6134,24 @@ const HubEngine = (() => {
       });
     }
 
+    if (data.generated_mode === 'lobbies') {
+      const lobbies = Array.isArray(data.lobbies) ? data.lobbies : [];
+      tree.innerHTML = lobbies.length ? `<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">${lobbies.map((lobby) => {
+        const rows = (lobby.results || []).map((r) => `
+          <li class="flex items-center gap-3 py-2 ${r.is_mine ? 'text-[color:var(--ol-saffron)]' : 'text-white'}">
+            <span class="w-8 text-sm tabular-nums text-gray-400">#${r.placement}</span>
+            <span class="flex-1 min-w-0 truncate text-sm ${r.is_mine ? 'font-semibold' : ''}">${_esc(r.name)}${r.is_mine ? ' (your squad)' : ''}</span>
+            <span class="text-sm tabular-nums text-gray-300">${r.kills} kills</span>
+          </li>`).join('');
+        const meta = [lobby.map_name, lobby.completed ? 'Completed' : (lobby.state_display || 'Scheduled')].filter(Boolean).join(' · ');
+        return `<section class="rounded-xl bg-white/[0.04] p-5" aria-label="${_esc(lobby.name)}">
+          <div class="flex items-baseline justify-between gap-3 mb-2"><h3 class="font-semibold text-lg text-white">${_esc(lobby.name)}</h3><span class="text-xs text-gray-400">${_esc(meta)}</span></div>
+          ${rows ? `<ol class="divide-y divide-white/5">${rows}</ol>` : '<p class="text-sm text-gray-400 py-2">Results appear here once the organizer submits this lobby.</p>'}
+        </section>`;
+      }).join('')}</div>` : '<p class="text-sm text-gray-400">No lobbies have been created yet.</p>';
+      return;
+    }
+
     const fmt = (data.format || '').toLowerCase();
     const isDE = fmt.includes('double');
 
@@ -6128,7 +6173,7 @@ const HubEngine = (() => {
         // Premium group header
         groupedHtml += `<div class="mb-10">`;
         groupedHtml += `<div class="flex items-center gap-3 mb-6">`;
-        groupedHtml += `<div class="w-8 h-8 rounded-lg bg-[#00F0FF]/20 flex items-center justify-center border border-[#00F0FF]/30"><i data-lucide="flag" class="w-4 h-4 text-[#00F0FF]"></i></div>`;
+        groupedHtml += `<div class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center border border-white/15"><i data-lucide="flag" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i></div>`;
         groupedHtml += `<h3 class="font-display font-bold text-2xl text-white">${_esc(group?.group_name || 'Group')}</h3>`;
         groupedHtml += `</div>`;
 
@@ -6139,7 +6184,7 @@ const HubEngine = (() => {
 
           groupedHtml += `<div class="mb-6">`;
           groupedHtml += `<div class="flex items-center gap-3 mb-4">`;
-          groupedHtml += `<span class="font-mono text-[10px] font-bold uppercase tracking-widest text-gray-500">${_esc(title)}</span>`;
+          groupedHtml += `<span class="text-xs font-bold text-gray-500">${_esc(title)}</span>`;
           groupedHtml += `<div class="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent"></div>`;
           groupedHtml += `</div>`;
 
@@ -6150,40 +6195,29 @@ const HubEngine = (() => {
             const isLive = m.state === 'live';
             const isDone = m.state === 'completed' || m.state === 'forfeit';
 
-            const stateColors = {
-              live: '#FF2A55', ready: '#00FF66', check_in: '#00F0FF',
-              scheduled: '#FFB800', completed: '#4B5563', forfeit: '#4B5563'
-            };
-            const borderColor = isLive ? stateColors.live : isDone
-              ? (p1.is_winner || p2.is_winner ? '#00FF66' : '#4B5563')
-              : (stateColors[m.state] || '#4B5563');
-
-            const p1Avatar = _renderAvatarInner(p1.name || 'TBD', p1.logo_url || '', 'text-[9px] font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
-            const p2Avatar = _renderAvatarInner(p2.name || 'TBD', p2.logo_url || '', 'text-[9px] font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
+            const p1Avatar = _renderAvatarInner(p1.name || 'TBD', p1.logo_url || '', 'text-xs font-semibold text-white flex items-center justify-center', 'w-full h-full object-cover');
+            const p2Avatar = _renderAvatarInner(p2.name || 'TBD', p2.logo_url || '', 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
 
             const p1NameCls = p1.is_winner ? 'font-display font-bold text-sm text-white' : (isDone && !p1.is_winner ? 'font-display text-sm text-gray-500' : 'font-display text-sm text-white');
             const p2NameCls = p2.is_winner ? 'font-display font-bold text-sm text-white' : (isDone && !p2.is_winner ? 'font-display text-sm text-gray-500' : 'font-display text-sm text-white');
-            const p1ScoreCls = p1.is_winner ? 'font-mono font-black text-[#00FF66]' : 'font-mono text-gray-500';
-            const p2ScoreCls = p2.is_winner ? 'font-mono font-black text-[#00FF66]' : 'font-mono text-gray-500';
+            const p1ScoreCls = p1.is_winner ? 'font-black text-[#7fd3a0]' : 'text-gray-500';
+            const p2ScoreCls = p2.is_winner ? 'font-black text-[#7fd3a0]' : 'text-gray-500';
 
             let stateHtml = '';
             if (isLive) {
-              stateHtml = `<span class="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-[#FF2A55]"><span class="w-1.5 h-1.5 rounded-full bg-[#FF2A55] animate-pulse"></span> LIVE</span>`;
+              stateHtml = `<span class="flex items-center gap-1.5 text-xs font-black text-[#f0857b]"><span class="w-1.5 h-1.5 rounded-full bg-[#f0857b] animate-pulse"></span> LIVE</span>`;
             } else if (isDone) {
-              stateHtml = `<span class="text-[9px] font-bold uppercase tracking-widest text-gray-600">FT</span>`;
+              stateHtml = `<span class="text-xs font-bold text-gray-600">FT</span>`;
             } else {
               const upLabel = m.state === 'check_in' ? 'CI' : m.state === 'ready' ? 'RDY' : 'VS';
-              stateHtml = `<span class="text-[9px] font-bold uppercase tracking-widest px-1.5 py-0.5 rounded" style="color:rgba(255,184,0,0.7);background:rgba(255,184,0,0.08);">${upLabel}</span>`;
+              stateHtml = `<span class="text-xs font-semibold px-1.5 py-0.5 rounded bg-white/10 text-gray-300">${upLabel}</span>`;
             }
 
-            const cardOpacity = !isDone && !isLive ? 'opacity-60' : '';
-            const pendingCardStyle = !isDone && !isLive ? 'background:rgba(5,5,8,0.5);' : '';
-
             groupedHtml += `
-              <div class="premium-card p-4 border-l-4 hover:bg-white/5 transition ${cardOpacity}" style="border-left-color:${borderColor};${pendingCardStyle}">
+              <div class="rounded-xl bg-white/[0.04] p-4 transition hover:bg-white/[0.07]">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-3 flex-1 min-w-0">
-                    <div class="w-8 h-8 rounded bg-[#050508] overflow-hidden shrink-0">${p1Avatar}</div>
+                    <div class="w-8 h-8 rounded bg-white/10 overflow-hidden shrink-0">${p1Avatar}</div>
                     <span class="${p1NameCls} truncate">${_esc(p1.name)}</span>
                   </div>
                   <div class="flex items-center gap-3 shrink-0 mx-4">
@@ -6193,7 +6227,7 @@ const HubEngine = (() => {
                   </div>
                   <div class="flex items-center gap-3 flex-1 min-w-0 justify-end">
                     <span class="${p2NameCls} truncate text-right">${_esc(p2.name)}</span>
-                    <div class="w-8 h-8 rounded bg-[#050508] overflow-hidden shrink-0">${p2Avatar}</div>
+                    <div class="w-8 h-8 rounded bg-white/10 overflow-hidden shrink-0">${p2Avatar}</div>
                   </div>
                 </div>
               </div>`;
@@ -6362,7 +6396,7 @@ const HubEngine = (() => {
       if (rank === 1) return '#FFB800';
       if (rank === 2) return '#C0C0C0';
       if (rank <= 4) return '#CD7F32';
-      if (rank <= 8) return '#00F0FF';
+      if (rank <= 8) return '#E2B761';
       return '#4B5563';
     }
     function tierBg(rank) {
@@ -6382,16 +6416,19 @@ const HubEngine = (() => {
     if (data.standings_type === 'bracket' && Array.isArray(data.rows)) {
 
       // ── Champion banner (premium) ──
-      const champ = data.rows.find(r => r.rank === 1);
+      const champ = data.is_final === false ? null : data.rows.find(r => r.rank === 1);
+      if (data.is_final === false) {
+        html += `<p class="text-sm text-gray-400 mb-4">Results so far. The champion is named when the final is played and the organizer completes the tournament.</p>`;
+      }
       if (champ) {
         html += `<div class="premium-card p-8 mb-8 border-l-4 border-l-yellow-400 relative overflow-hidden">`;
         html += `<div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-yellow-400/10 to-transparent rounded-bl-full"></div>`;
         html += `<div class="flex items-center gap-6 relative z-10">`;
         html += `<div style="background:linear-gradient(135deg,#FFB800,#E08800);box-shadow:0 0 30px rgba(255,184,0,0.3);" class="w-16 h-16 rounded-xl flex items-center justify-center text-3xl">👑</div>`;
         html += `<div>`;
-        html += `<div class="font-mono text-[10px] uppercase tracking-widest text-yellow-400 mb-1">Tournament Champion</div>`;
+        html += `<div class="text-xs text-yellow-400 mb-1">Tournament Champion</div>`;
         html += `<div class="font-display font-black text-3xl text-white">${_esc(champ.name)}</div>`;
-        html += `<div class="font-mono text-xs text-gray-400 mt-1">${champ.wins}W – ${champ.losses}L · Maps ${champ.map_wins || 0}–${champ.map_losses || 0} · RD ${champ.round_diff > 0 ? '+' : ''}${champ.round_diff}</div>`;
+        html += `<div class="text-xs text-gray-400 mt-1">${champ.wins}W – ${champ.losses}L · Maps ${champ.map_wins || 0}–${champ.map_losses || 0} · RD ${champ.round_diff > 0 ? '+' : ''}${champ.round_diff}</div>`;
         html += `</div></div></div>`;
       }
 
@@ -6399,12 +6436,12 @@ const HubEngine = (() => {
       html += `<div class="premium-card overflow-x-auto p-1">`;
       html += `<table class="w-full text-left border-collapse">`;
       html += `<thead><tr class="bg-black/40 border-b border-white/10">`;
-      html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest w-16 text-center">Place</th>`;
-      html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest min-w-[200px]">Team</th>`;
-      html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center">Series</th>`;
-      html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center hidden md:table-cell">Maps</th>`;
-      html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center hidden md:table-cell">Rnd Diff</th>`;
-      html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-right pr-8">Win%</th>`;
+      html += `<th class="p-5 text-xs font-bold text-gray-500 w-16 text-center">Place</th>`;
+      html += `<th class="p-5 text-xs font-bold text-gray-500 min-w-[200px]">Team</th>`;
+      html += `<th class="p-5 text-xs font-bold text-gray-500 text-center">Series</th>`;
+      html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden md:table-cell">Maps</th>`;
+      html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden md:table-cell">Rnd Diff</th>`;
+      html += `<th class="p-5 text-xs font-bold text-gray-500 text-right pr-8">Win%</th>`;
       html += `</tr></thead><tbody class="divide-y divide-white/5">`;
 
       data.rows.forEach(row => {
@@ -6420,10 +6457,10 @@ const HubEngine = (() => {
           rankBadge = `<div class="w-8 h-8 rounded bg-gray-800 text-gray-400 font-black flex items-center justify-center mx-auto">${row.rank}</div>`;
         }
         const isYou = row.is_you;
-        const youRowCls = isYou ? 'bg-[#00F0FF]/5 hover:bg-[#00F0FF]/10 transition border-l-4 border-l-[#00F0FF] relative' : 'hover:bg-white/5 transition';
-        const nameCls = isYou ? 'font-display font-bold text-lg text-[#00F0FF]' : 'font-display font-bold text-lg text-white';
-        const avatarRing = isYou ? ' ring-2 ring-[#00F0FF]' : '';
-        const youLabel = isYou ? `<span class="font-mono text-[9px] uppercase tracking-widest text-[#00F0FF] font-bold">You</span>` : '';
+        const youRowCls = isYou ? 'bg-white/5 hover:bg-white/5 transition border-l-4 border-l-[#E2B761] relative' : 'hover:bg-white/5 transition';
+        const nameCls = isYou ? 'font-display font-bold text-lg text-[color:var(--ol-saffron)]' : 'font-display font-bold text-lg text-white';
+        const avatarRing = isYou ? ' ring-2 ring-[#E2B761]' : '';
+        const youLabel = isYou ? `<span class="text-xs text-[color:var(--ol-saffron)] font-bold">You</span>` : '';
         const totalGames = row.wins + row.losses;
         const winPct = totalGames > 0 ? Math.round((row.wins / totalGames) * 100) : 0;
         const mapW = row.map_wins || 0;
@@ -6434,10 +6471,10 @@ const HubEngine = (() => {
         html += `<tr class="${youRowCls}">`;
         html += `<td class="p-5 text-center">${rankBadge}</td>`;
         html += `<td class="p-5"><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-lg bg-[#050508] overflow-hidden${avatarRing}">${avatarInner}</div><div class="flex flex-col"><span class="${nameCls}">${_esc(row.name)}</span>${youLabel}</div></div></td>`;
-        html += `<td class="p-5 text-center"><span class="font-mono"><span style="color:#00FF66" class="font-bold">${row.wins}</span><span class="text-gray-600 mx-1">–</span><span style="color:#FF2A55">${row.losses}</span></span></td>`;
-        html += `<td class="p-5 text-center font-mono text-gray-300 hidden md:table-cell">${mapW}–${mapL}</td>`;
-        html += `<td class="p-5 text-center font-mono ${row.round_diff > 0 ? 'text-[#00FF66]' : row.round_diff < 0 ? 'text-[#FF2A55]' : 'text-gray-400'} hidden md:table-cell">${rdSign}${row.round_diff}</td>`;
-        html += `<td class="p-5 text-right pr-8"><div class="flex items-center gap-2 justify-end"><div class="w-16 h-1.5 bg-white/10 rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${winPct}%;background:${tc}"></div></div><span class="font-mono text-sm font-bold text-gray-300">${winPct}%</span></div></td>`;
+        html += `<td class="p-5 text-center"><span class=""><span style="color:#7fd3a0" class="font-bold">${row.wins}</span><span class="text-gray-600 mx-1">–</span><span style="color:#f0857b">${row.losses}</span></span></td>`;
+        html += `<td class="p-5 text-center text-gray-300 hidden md:table-cell">${mapW}–${mapL}</td>`;
+        html += `<td class="p-5 text-center ${row.round_diff > 0 ? 'text-[#7fd3a0]' : row.round_diff < 0 ? 'text-[#f0857b]' : 'text-gray-400'} hidden md:table-cell">${rdSign}${row.round_diff}</td>`;
+        html += `<td class="p-5 text-right pr-8"><div class="flex items-center gap-2 justify-end"><div class="w-16 h-1.5 bg-white/10 rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${winPct}%;background:${tc}"></div></div><span class="text-sm font-bold text-gray-300">${winPct}%</span></div></td>`;
         html += `</tr>`;
       });
 
@@ -6450,31 +6487,31 @@ const HubEngine = (() => {
       if (data.stage_label) {
         html += `<div class="flex items-center gap-3 mb-6">`;
         html += `<div class="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center border border-white/10"><i data-lucide="layers" class="w-4 h-4 text-gray-400"></i></div>`;
-        html += `<h2 class="font-display font-bold text-xl text-gray-400 uppercase tracking-widest">${_esc(data.stage_label)}</h2>`;
+        html += `<h2 class="font-display font-bold text-xl text-gray-400 ">${_esc(data.stage_label)}</h2>`;
         if (data.current_stage === 'knockout_stage') {
-          html += `<span class="ml-auto text-[10px] font-mono text-[#00FF66] bg-[#00FF66]/10 px-3 py-1 rounded-full border border-[#00FF66]/20">Group Stage Complete</span>`;
+          html += `<span class="ml-auto text-xs text-[#7fd3a0] bg-[#7fd3a0]/10 px-3 py-1 rounded-full border border-[#7fd3a0]/20">Group Stage Complete</span>`;
         }
         html += `</div>`;
       }
       data.groups.forEach(group => {
         html += `<div class="mb-10">`;
         html += `<div class="flex items-center gap-3 mb-6">`;
-        html += `<div class="w-8 h-8 rounded-lg bg-[#00F0FF]/20 flex items-center justify-center border border-[#00F0FF]/30"><i data-lucide="flag" class="w-4 h-4 text-[#00F0FF]"></i></div>`;
+        html += `<div class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center border border-white/15"><i data-lucide="flag" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i></div>`;
         html += `<h3 class="font-display font-bold text-2xl text-white">${_esc(group.name)}</h3>`;
         html += `</div>`;
 
         html += `<div class="premium-card overflow-x-auto p-1">`;
         html += `<table class="w-full text-left border-collapse">`;
         html += `<thead><tr class="bg-black/40 border-b border-white/10">`;
-        html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest w-16 text-center">Rank</th>`;
-        html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest min-w-[200px]">Participant</th>`;
-        html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center">PLD</th>`;
-        html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center">W</th>`;
-        html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center">D</th>`;
-        html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center">L</th>`;
-        html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center hidden md:table-cell">GD</th>`;
-        html += `<th class="p-5 font-mono text-[10px] font-bold text-gray-500 uppercase tracking-widest text-center hidden lg:table-cell">Form</th>`;
-        html += `<th class="p-5 font-mono text-sm font-black text-[#00F0FF] uppercase tracking-widest text-right pr-8">PTS</th>`;
+        html += `<th class="p-5 text-xs font-bold text-gray-500 w-16 text-center">Rank</th>`;
+        html += `<th class="p-5 text-xs font-bold text-gray-500 min-w-[200px]">Participant</th>`;
+        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center">PLD</th>`;
+        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center">W</th>`;
+        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center">D</th>`;
+        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center">L</th>`;
+        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden md:table-cell">GD</th>`;
+        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden lg:table-cell">Form</th>`;
+        html += `<th class="p-5 text-sm font-black text-[color:var(--ol-saffron)] text-right pr-8">PTS</th>`;
         html += `</tr></thead><tbody class="divide-y divide-white/5">`;
 
         (group.standings || []).forEach(row => {
@@ -6488,16 +6525,16 @@ const HubEngine = (() => {
             rankBadge = `<div class="w-8 h-8 rounded bg-gray-800 text-gray-400 font-black flex items-center justify-center mx-auto">${row.rank}</div>`;
           }
           const youRowCls = isYou
-            ? 'bg-[#00F0FF]/5 hover:bg-[#00F0FF]/10 transition border-l-4 border-l-[#00F0FF] relative'
+            ? 'bg-white/5 hover:bg-white/5 transition border-l-4 border-l-[#E2B761] relative'
             : (row.is_advancing ? 'hover:bg-white/5 transition' : 'hover:bg-white/5 transition opacity-60');
-          const nameCls = isYou ? 'font-display font-bold text-lg text-[#00F0FF]' : 'font-display font-bold text-lg text-white';
-          const avatarRing = isYou ? ' ring-2 ring-[#00F0FF]' : '';
-          const youLabel = isYou ? `<span class="font-mono text-[9px] uppercase tracking-widest text-[#00F0FF] font-bold">You</span>` : '';
-          const advancingBadge = (row.is_advancing && !isYou) ? `<span class="font-mono text-[9px] uppercase tracking-widest text-[#00FF66] font-bold">Qualified</span>` : '';
-          const eliminatedBadge = (row.is_eliminated && !isYou) ? `<span class="font-mono text-[9px] uppercase tracking-widest text-[#FF2A55]/60 font-bold">Eliminated</span>` : '';
+          const nameCls = isYou ? 'font-display font-bold text-lg text-[color:var(--ol-saffron)]' : 'font-display font-bold text-lg text-white';
+          const avatarRing = isYou ? ' ring-2 ring-[#E2B761]' : '';
+          const youLabel = isYou ? `<span class="text-xs text-[color:var(--ol-saffron)] font-bold">You</span>` : '';
+          const advancingBadge = (row.is_advancing && !isYou) ? `<span class="text-xs text-[#7fd3a0] font-bold">Qualified</span>` : '';
+          const eliminatedBadge = (row.is_eliminated && !isYou) ? `<span class="text-xs text-[#f0857b]/60 font-bold">Eliminated</span>` : '';
           const avatarInner = _renderAvatarInner(row.name || 'TBD', row.logo_url || '', '', 'w-10 h-10 rounded-lg object-cover');
 
-          const gdColor = row.goal_difference > 0 ? 'text-[#00FF66]' : row.goal_difference < 0 ? 'text-[#FF2A55]' : 'text-gray-300';
+          const gdColor = row.goal_difference > 0 ? 'text-[#7fd3a0]' : row.goal_difference < 0 ? 'text-[#f0857b]' : 'text-gray-300';
           const gdSign = row.goal_difference > 0 ? '+' : '';
 
           // Form indicators (W/L/D colored blocks)
@@ -6505,23 +6542,23 @@ const HubEngine = (() => {
           if (Array.isArray(row.form) && row.form.length > 0) {
             formHtml = row.form.map(r => {
               const u = String(r).toUpperCase();
-              const formStyle = u === 'W' ? 'background:#00FF66;color:#000;' : u === 'L' ? 'background:#FF2A55;color:#fff;' : 'background:#6b7280;color:#fff;';
+              const formStyle = u === 'W' ? 'background:#7fd3a0;color:#000;' : u === 'L' ? 'background:#f0857b;color:#fff;' : 'background:#6b7280;color:#fff;';
               return `<span style="${formStyle}" class="w-4 h-4 rounded text-[8px] font-black flex items-center justify-center">${u}</span>`;
             }).join('');
           }
 
           const ptsCls = isYou
-            ? 'p-5 text-right pr-8 font-mono font-black text-2xl text-[#00F0FF] glow-text-primary'
-            : 'p-5 text-right pr-8 font-mono font-black text-2xl text-white';
+            ? 'p-5 text-right pr-8 font-black text-2xl text-[color:var(--ol-saffron)] glow-text-primary'
+            : 'p-5 text-right pr-8 font-black text-2xl text-white';
 
           html += `<tr class="${youRowCls}">`;
           html += `<td class="p-5 text-center">${rankBadge}</td>`;
           html += `<td class="p-5"><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-lg bg-[#050508] overflow-hidden${avatarRing}">${avatarInner}</div><div class="flex flex-col"><span class="${nameCls}">${_esc(row.name)}</span>${youLabel}${advancingBadge}${eliminatedBadge}</div></div></td>`;
-          html += `<td class="p-5 text-center font-mono text-gray-300">${row.matches_played}</td>`;
-          html += `<td class="p-5 text-center font-mono font-bold" style="color:#00FF66">${row.won}</td>`;
-          html += `<td class="p-5 text-center font-mono text-gray-500">${row.drawn}</td>`;
-          html += `<td class="p-5 text-center font-mono ${row.lost > 0 ? 'font-bold' : 'text-gray-600'}" ${row.lost > 0 ? 'style="color:#FF2A55"' : ''}>${row.lost}</td>`;
-          html += `<td class="p-5 text-center font-mono ${gdColor} hidden md:table-cell">${gdSign}${row.goal_difference}</td>`;
+          html += `<td class="p-5 text-center text-gray-300">${row.matches_played}</td>`;
+          html += `<td class="p-5 text-center font-bold" style="color:#7fd3a0">${row.won}</td>`;
+          html += `<td class="p-5 text-center text-gray-500">${row.drawn}</td>`;
+          html += `<td class="p-5 text-center ${row.lost > 0 ? 'font-bold' : 'text-gray-600'}" ${row.lost > 0 ? 'style="color:#f0857b"' : ''}>${row.lost}</td>`;
+          html += `<td class="p-5 text-center ${gdColor} hidden md:table-cell">${gdSign}${row.goal_difference}</td>`;
           html += `<td class="p-5 text-center hidden lg:table-cell"><div class="flex items-center justify-center gap-1">${formHtml}</div></td>`;
           html += `<td class="${ptsCls}">${row.points}</td>`;
           html += `</tr>`;
@@ -6590,10 +6627,10 @@ const HubEngine = (() => {
 
     const borderCls = color === 'emerald' ? 'border-emerald-500/20 bg-emerald-500/[0.04]' :
                       color === 'gray' ? 'border-gray-500/20 bg-gray-500/[0.04]' :
-                      'border-cyan-500/20 bg-cyan-500/[0.04]';
+                      'border-transparent bg-cyan-500/[0.04]';
     const iconCls = color === 'emerald' ? 'text-emerald-400' :
                     color === 'gray' ? 'text-gray-400' :
-                    'text-cyan-400';
+                    'text-[color:var(--ol-saffron)]';
 
     el.innerHTML = `<div class="rounded-xl p-3.5 border ${borderCls} flex items-center gap-3">
       <i data-lucide="${icon}" class="w-4 h-4 ${iconCls} flex-shrink-0"></i>
@@ -6649,7 +6686,7 @@ const HubEngine = (() => {
       html += `<div class="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0" style="background:rgba(16,185,129,0.15);"><i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-400"></i></div>`;
       html += `<div>`;
       html += `<span class="text-xs font-bold text-emerald-400">Group Stage Complete</span>`;
-      html += `<span class="text-[10px] text-gray-500 ml-2">Knockout bracket is now live`;
+      html += `<span class="text-xs text-gray-500 ml-2">Knockout bracket is now live`;
       if (knockoutMatches) html += ` · ${knockoutMatches} match${knockoutMatches > 1 ? 'es' : ''} scheduled`;
       html += `</span></div></div>`;
     }
@@ -6756,12 +6793,12 @@ const HubEngine = (() => {
         const cFn = colorMap[evt.color] || colorMap.cyan;
         const border = cFn.replace('VAL', '0.2');
         const bg = cFn.replace('VAL', '0.04');
-        const iconColor = evt.color === 'emerald' ? 'text-emerald-400' : evt.color === 'amber' ? 'text-amber-400' : evt.color === 'red' ? 'text-red-400' : 'text-cyan-400';
+        const iconColor = evt.color === 'emerald' ? 'text-emerald-400' : evt.color === 'amber' ? 'text-amber-400' : evt.color === 'red' ? 'text-red-400' : 'text-[color:var(--ol-saffron)]';
         html += `<div class="flex items-start gap-2.5 p-2.5 rounded-lg" style="background:${bg};border:1px solid ${border};">`;
         html += `<i data-lucide="${_esc(evt.icon)}" class="w-3.5 h-3.5 ${iconColor} mt-0.5 flex-shrink-0"></i>`;
         html += `<div><span class="text-xs font-bold text-white">${_esc(evt.title)}</span>`;
-        html += `<span class="text-[10px] text-gray-500 ml-1.5">${_esc(evt.desc)}</span></div>`;
-        if (evt.urgent) html += `<span class="ml-auto text-[8px] font-black text-amber-400 uppercase tracking-wider flex-shrink-0 mt-0.5">Action</span>`;
+        html += `<span class="text-xs text-gray-500 ml-1.5">${_esc(evt.desc)}</span></div>`;
+        if (evt.urgent) html += `<span class="ml-auto text-[8px] font-black text-amber-400 flex-shrink-0 mt-0.5">Action</span>`;
         html += `</div>`;
       }
       html += `</div>`;
@@ -6769,7 +6806,7 @@ const HubEngine = (() => {
 
     // ── Your Status Section ──
     html += `<div class="flex items-center gap-2 mb-3">`;
-    html += `<span class="hub-badge bg-[#00F0FF]/10 text-[#00F0FF] border border-[#00F0FF]/30"><i data-lucide="compass" class="w-3 h-3"></i> Your Status</span>`;
+    html += `<span class="hub-badge bg-white/5 text-[color:var(--ol-saffron)] border border-white/15"><i data-lucide="compass" class="w-3 h-3"></i> Your Status</span>`;
     html += `</div>`;
 
     if (myNext) {
@@ -6809,7 +6846,7 @@ const HubEngine = (() => {
       html += phaseHint;
       html += `</p>`;
       if (myNext.state === 'scheduled') {
-        html += `<p class="text-[10px] text-gray-600 mt-2 italic">Lobby opens 30 minutes before match time.</p>`;
+        html += `<p class="text-xs text-gray-600 mt-2 italic">Lobby opens 30 minutes before match time.</p>`;
       }
     } else if (myPid) {
       // Participant with no upcoming match — check elimination
@@ -6954,6 +6991,66 @@ const HubEngine = (() => {
     });
   }
 
+  // What the player has to do next, in words. The server picks the code (views/hub.py match_next_step); this adds the
+  // local kick-off time and who the opponent is. `room` marks steps that continue in the match room.
+  function _nextStepCopy(match) {
+    const ns = match && match.next_step;
+    if (!ns || !ns.viewer_is_player) return null;
+    const opponent = match.opponent_name && match.opponent_name !== 'TBD' ? match.opponent_name : 'your opponent';
+    const when = match.scheduled_at
+      ? _formatDateTime(match.scheduled_at, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+      : '';
+    const lead = Number(match.lobby_window_minutes_before || 0);
+    const copy = {
+      opponent_pending: ['Opponent not decided yet', 'Waiting for the earlier match in this round to finish. You will be notified when it is set.'],
+      awaiting_schedule: ['Waiting for a kick-off time', 'The organizer has not set a time yet. It will appear here as soon as they do.'],
+      scheduled: [when ? `Kick-off ${when}` : 'Scheduled', lead ? `The match room opens ${lead} minutes before kick-off.` : 'The match room opens shortly before kick-off.'],
+      check_in: ['Check in now', 'Confirm you are ready so the match can start on time.', 'Open match room'],
+      enter_room: ['The room is open', `Join ${opponent}, play the match, then report the score in the room.`, 'Enter match room'],
+      in_progress: ['Match in progress', 'When it ends, report the final score in the match room.', 'Open match room'],
+      report_result: ['Report your result', ns.opponent_submitted
+        ? `${opponent} has already submitted. Enter your score in the match room; scores stay hidden until both sides are in.`
+        : `Enter the final score against ${opponent} in the match room. Scores stay hidden until both sides submit.`, 'Report result'],
+      awaiting_opponent_report: ['Your score is in', `Waiting for ${opponent} to submit theirs. Scores stay hidden until both sides are in.`],
+      disputed: ['Result under review', 'The organizer is reviewing this match. The outcome will appear here.', 'View match room'],
+    }[ns.code];
+    if (!copy) return null;
+    return { code: ns.code, tone: ns.tone, headline: copy[0], detail: copy[1], cta: copy[2] || '' };
+  }
+
+  function _renderNextStep(match) {
+    const step = _nextStepCopy(match);
+    if (!step) return '';
+    const tones = {
+      action: 'border-[color:var(--ol-saffron)]/40 bg-[color:var(--ol-saffron)]/[0.07]',
+      live: 'border-[#7fd3a0]/35 bg-[#7fd3a0]/[0.06]',
+      alert: 'border-[#f0857b]/35 bg-[#f0857b]/[0.06]',
+      wait: 'border-white/10 bg-white/[0.03]',
+    };
+    const icons = { action: 'arrow-right-circle', live: 'radio', alert: 'alert-triangle', wait: 'clock', done: 'check' };
+    const hasRoom = Boolean(match.match_room_url) && Boolean(step.cta);
+    const button = hasRoom
+      ? `<button type="button" data-click="HubEngine.openMatchRoom" data-click-args='[${JSON.stringify(String(match.id || ''))}]' class="hub-match-cta hub-match-cta-primary shrink-0">${_esc(step.cta)}</button>`
+      : '';
+    return `
+      <div class="mt-3 flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between ${tones[step.tone] || tones.wait}">
+        <div class="flex items-start gap-2.5 min-w-0">
+          <i data-lucide="${icons[step.tone] || 'clock'}" class="w-4 h-4 mt-0.5 shrink-0 text-[color:var(--ol-saffron)]" aria-hidden="true"></i>
+          <div class="min-w-0"><p class="text-sm font-bold text-white">${_esc(step.headline)}</p><p class="mt-0.5 text-xs leading-relaxed text-gray-400">${_esc(step.detail)}</p></div>
+        </div>
+        ${button}
+      </div>`;
+  }
+
+  function openMatchRoom(matchId) {
+    const match = _findMatchById(matchId);
+    if (!match || !match.match_room_url) {
+      _emitToast('warning', 'Match room is not available yet.');
+      return;
+    }
+    _openMatchRoom(match.match_room_url);
+  }
+
   function _matchUrgencyText(match, lobbyWindow, lobbyOpen) {
     const state = String(match?.state || '').toLowerCase();
     if (state === 'live') {
@@ -7000,7 +7097,7 @@ const HubEngine = (() => {
       const reasonText = closedReason === 'both_no_show'
         ? 'Both participants failed to check in within the allocated time.'
         : 'The lobby window has expired.';
-      notices.push(`<div class="flex items-start gap-2.5 p-3 rounded-lg border border-[#FF2A55]/25 bg-[#FF2A55]/8"><i data-lucide="alert-triangle" class="w-4 h-4 text-[#FF2A55] shrink-0 mt-0.5"></i><p class="text-xs text-[#FF8AA0] leading-relaxed">Lobby Closed — ${_esc(reasonText)}</p></div>`);
+      notices.push(`<div class="flex items-start gap-2.5 p-3 rounded-lg border border-[#f0857b]/25 bg-[#f0857b]/8"><i data-lucide="alert-triangle" class="w-4 h-4 text-[#f0857b] shrink-0 mt-0.5"></i><p class="text-xs text-[#FF8AA0] leading-relaxed">Lobby Closed — ${_esc(reasonText)}</p></div>`);
     }
 
     if (pendingRequest) {
@@ -7045,10 +7142,10 @@ const HubEngine = (() => {
       } else if (['forfeit','cancelled','disputed'].includes(stateRaw)) {
         buttons.push(makeButton('View Match Details', `HubEngine.openMatchReport(${matchId})`, 'neutral', { icon: 'file-text' }));
       }
-    } else if (lobbyClosed) {
+    } else if (lobbyClosed && !['live', 'pending_result'].includes(stateRaw)) {
       // Lobby window expired, match not terminal
       buttons.push(makeButton('Request Reschedule', `HubEngine.requestExpiredLobbyReschedule(${matchId})`, 'warning', { icon: 'calendar-x' }));
-    } else if (hasLobby) {
+    } else if (hasLobby && !(m.next_step && m.next_step.viewer_is_player)) {
       if (lobbyOpen) {
         buttons.push(makeButton('Enter Match Room', `HubEngine.openMatchLobby(${matchId})`, 'primary', { icon: 'log-in' }));
       } else {
@@ -7058,12 +7155,14 @@ const HubEngine = (() => {
         let openNotice = '';
         if (typeof startsIn === 'number' && startsIn > 0) {
           const mins = Math.ceil(startsIn / 60);
-          openNotice = `Room opens in ${mins}m`;
+          openNotice = mins >= 1440
+            ? `Room opens in ${Math.floor(mins / 1440)}d ${Math.floor((mins % 1440) / 60)}h`
+            : mins >= 60 ? `Room opens in ${Math.floor(mins / 60)}h ${mins % 60}m` : `Room opens in ${mins}m`;
         } else if (opensAt) {
           openNotice = `Opens at ${opensAt.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`;
         }
         if (openNotice) {
-          notices.push(`<div class="flex items-center gap-2 p-2.5 rounded-lg border border-white/10 bg-white/[0.03]"><i data-lucide="lock" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i><p class="text-[11px] text-slate-400">${_esc(openNotice)}</p></div>`);
+          notices.push(`<div class="flex items-center gap-2 p-2.5 rounded-lg border border-white/10 bg-white/[0.03]"><i data-lucide="lock" class="w-3.5 h-3.5 text-slate-500 shrink-0"></i><p class="text-xs text-slate-400">${_esc(openNotice)}</p></div>`);
         }
       }
     }
@@ -7096,8 +7195,64 @@ const HubEngine = (() => {
       </div>`;
   }
 
+  // Battle Royale: every squad plays every lobby session, so these are placement lobbies, never "A vs B".
+  function _renderBrLobbies(data) {
+    const el = document.getElementById('hub-match-cards');
+    const lobbies = data.br_lobbies || [];
+    if (!el) return;
+    if (!lobbies.length) {
+      el.innerHTML = '';
+      el.classList.add('hidden');
+      _renderMatchLobbyEmptyState();
+      _show('matches-empty');
+      return;
+    }
+    _hide('matches-empty');
+    const badge = (lobby) => lobby.completed
+      ? ['Completed', 'bg-white/5 text-gray-300 border-white/15']
+      : (String(lobby.state).toLowerCase() === 'live' ? ['Live', 'bg-[#7fd3a0]/10 text-[#7fd3a0] border-[#7fd3a0]/30'] : ['Upcoming', 'bg-[#FFB800]/10 text-[#FFB800] border-[#FFB800]/30']);
+    el.innerHTML = lobbies.map((lobby) => {
+      const [label, cls] = badge(lobby);
+      const when = lobby.scheduled_at
+        ? _formatDateTime(lobby.scheduled_at, { weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
+        : 'Time not set yet';
+      const mine = lobby.my_result;
+      const standings = (lobby.results || []).slice(0, 3).map((r) => `
+        <li class="flex items-center justify-between gap-3 py-1.5 ${r.is_mine ? 'text-[color:var(--ol-saffron)] font-bold' : 'text-gray-300'}">
+          <span class="flex min-w-0 items-center gap-2"><span class="w-5 text-xs tabular-nums text-gray-500">${r.placement}</span><span class="truncate">${_esc(r.name)}${r.is_mine ? ' (you)' : ''}</span></span>
+          <span class="shrink-0 text-xs tabular-nums text-gray-400">${r.kills} kills</span>
+        </li>`).join('');
+      let status;
+      if (lobby.completed && mine) {
+        status = `<p class="text-sm text-white"><span class="text-2xl font-black text-[color:var(--ol-saffron)]">#${mine.placement}</span> <span class="ml-1 text-gray-400">${mine.kills} kills</span></p>`;
+      } else if (lobby.completed) {
+        status = '<p class="text-sm text-gray-400">Your squad has no result in this lobby.</p>';
+      } else if (lobby.room_code) {
+        status = `<p class="text-sm text-white">Room code <span class="font-black text-[color:var(--ol-saffron)]">${_esc(lobby.room_code)}</span></p>`;
+      } else {
+        status = '<p class="text-sm text-gray-400">Room details appear here when the organizer opens the lobby. Results are posted after it ends.</p>';
+      }
+      return `
+        <article class="rounded-xl border border-white/10 bg-black/40 p-4 md:px-5">
+          <div class="flex items-center justify-between gap-3">
+            <div class="min-w-0"><h3 class="text-base font-bold text-white">${_esc(lobby.name)}</h3><p class="mt-0.5 text-xs text-gray-500">${_esc(when)}${lobby.map_name ? ` · ${_esc(lobby.map_name)}` : ''}</p></div>
+            <span class="hub-badge ${cls} shrink-0">${label}</span>
+          </div>
+          <div class="mt-3">${status}</div>
+          ${standings ? `<ul class="mt-3 divide-y divide-white/5 border-t border-white/5 pt-2 text-sm">${standings}</ul>` : ''}
+        </article>`;
+    }).join('');
+    el.classList.remove('hidden');
+  }
+
   function _renderMatches(data) {
     _hide('matches-skeleton');
+    if (Array.isArray(data?.br_lobbies)) {
+      _renderBrLobbies(data);
+      _renderMobileLobby(data);
+      _hide('match-history-empty');
+      return;
+    }
     _renderOverviewActionCard(data, _lastPolledState);
 
     const activeMatches = _sortMatchesByUrgency(data?.active_matches || []);
@@ -7116,7 +7271,7 @@ const HubEngine = (() => {
         const hasMultipleActiveStages = knockoutActive.length > 0 && groupActive.length > 0;
 
         if (hasMultipleActiveStages && knockoutActive.length > 0) {
-          html += `<div class="flex items-center gap-2 mb-3 mt-2"><i data-lucide="trophy" class="w-4 h-4 text-[#FFB800]"></i><span class="text-[10px] font-black uppercase tracking-widest text-[#FFB800]">Knockout Stage</span><div class="flex-1 h-px bg-white/5"></div></div>`;
+          html += `<div class="flex items-center gap-2 mb-3 mt-2"><i data-lucide="trophy" class="w-4 h-4 text-[#FFB800]"></i><span class="text-xs font-black text-[#FFB800]">Knockout Stage</span><div class="flex-1 h-px bg-white/5"></div></div>`;
         }
         const renderCard = (m) => {
           const stateRaw = String(m?.state || '').toLowerCase();
@@ -7127,8 +7282,8 @@ const HubEngine = (() => {
           const lobbyOpen = hasLobby && lobbyWindow.isOpen;
           const lobbyClosed = lobbyWindow.isClosed;
 
-          const stateColors = { live: '#FF2A55', ready: '#00FF66', check_in: '#00F0FF', scheduled: '#FFB800', pending_result: '#f97316' };
-          const borderColor = lobbyClosed ? '#FF2A55' : (stateColors[stateRaw] || '#4B5563');
+          const stateColors = { live: '#f0857b', ready: '#7fd3a0', check_in: '#E2B761', scheduled: '#FFB800', pending_result: '#f97316' };
+          const borderColor = lobbyClosed ? '#f0857b' : (stateColors[stateRaw] || '#4B5563');
 
           // Status label with lobby awareness
           let statusLabel;
@@ -7143,11 +7298,11 @@ const HubEngine = (() => {
           // Badge classes
           let badgeCls;
           if (lobbyClosed && !isLive) {
-            badgeCls = 'bg-[#FF2A55]/10 text-[#FF2A55] border-[#FF2A55]/30';
+            badgeCls = 'bg-[#f0857b]/10 text-[#f0857b] border-[#f0857b]/30';
           } else if (isLive) {
-            badgeCls = 'bg-[#FF2A55]/10 text-[#FF2A55] border-[#FF2A55]/30';
+            badgeCls = 'bg-[#f0857b]/10 text-[#f0857b] border-[#f0857b]/30';
           } else if (lobbyOpen || isReady) {
-            badgeCls = 'bg-[#00FF66]/10 text-[#00FF66] border-[#00FF66]/30';
+            badgeCls = 'bg-[#7fd3a0]/10 text-[#7fd3a0] border-[#7fd3a0]/30';
           } else if (stateRaw === 'pending_result') {
             badgeCls = 'bg-orange-500/10 text-orange-400 border-orange-500/30';
           } else {
@@ -7159,7 +7314,7 @@ const HubEngine = (() => {
           if (lobbyClosed && !isLive) {
             badgeIcon = '<i data-lucide="lock" class="w-3 h-3"></i>';
           } else if (isLive) {
-            badgeIcon = '<span class="w-1.5 h-1.5 rounded-full bg-[#FF2A55] animate-pulse"></span>';
+            badgeIcon = '<span class="w-1.5 h-1.5 rounded-full bg-[#f0857b] animate-pulse"></span>';
           } else {
             badgeIcon = '<i data-lucide="clock" class="w-3 h-3"></i>';
           }
@@ -7168,83 +7323,84 @@ const HubEngine = (() => {
           const p2Name = m?.p2_name || m?.opponent_name || 'TBD';
           const p1Logo = m?.p1_logo_url || '';
           const p2Logo = m?.p2_logo_url || m?.opponent_logo_url || '';
-          const p1AvatarHtml = _renderAvatarInner(p1Name, p1Logo, 'text-[10px] font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
-          const p2AvatarHtml = _renderAvatarInner(p2Name, p2Logo, 'text-[10px] font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
+          const p1AvatarHtml = _renderAvatarInner(p1Name, p1Logo, 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
+          const p2AvatarHtml = _renderAvatarInner(p2Name, p2Logo, 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
           const kickoffLabel = _matchKickoffLabel(m);
           const lobbyCode = m.lobby_info?.lobby_code || '';
-          const showScoreline = isLive || stateRaw === 'pending_result';
+          const showScoreline = isLive;
 
           // Presence indicator dots
           const p1OnlineDot = m.p1_online
-            ? '<span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0a0a0f]" style="background:#00FF66"></span>'
-            : '<span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0a0a0f]" style="background:#4B5563"></span>';
+            ? '<span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0b0c0c]" style="background:#7fd3a0"></span>'
+            : '<span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0b0c0c]" style="background:#4B5563"></span>';
           const p2OnlineDot = m.p2_online
-            ? '<span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0a0a0f]" style="background:#00FF66"></span>'
-            : '<span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0a0a0f]" style="background:#4B5563"></span>';
+            ? '<span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0b0c0c]" style="background:#7fd3a0"></span>'
+            : '<span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0b0c0c]" style="background:#4B5563"></span>';
 
           // Determine which side is "you"
           const isParticipantOwn = Boolean(m.is_my_match && !m.is_staff_view);
           const opponentName = String(m?.opponent_name || '').trim().toLowerCase();
           const isP1You = isParticipantOwn && String(m?.p1_name || '').trim().toLowerCase() !== opponentName;
-          const p1Border = isP1You ? 'ring-2 ring-[#00F0FF]/70' : '';
-          const p2Border = (!isP1You && isParticipantOwn) ? 'ring-2 ring-[#00F0FF]/70' : '';
-          const p1NameCls = isP1You ? 'text-[#00F0FF]' : 'text-white';
-          const p2NameCls = (!isP1You && isParticipantOwn) ? 'text-[#00F0FF]' : 'text-gray-300';
+          const p1Border = isP1You ? 'ring-2 ring-[#E2B761]/70' : '';
+          const p2Border = (!isP1You && isParticipantOwn) ? 'ring-2 ring-[#E2B761]/70' : '';
+          const p1NameCls = isP1You ? 'text-[color:var(--ol-saffron)]' : 'text-white';
+          const p2NameCls = (!isP1You && isParticipantOwn) ? 'text-[color:var(--ol-saffron)]' : 'text-gray-300';
 
           // Card styling — compact glassmorphism
           const closedDim = (lobbyClosed && !isLive) ? ' opacity-80' : '';
-          const glowShadow = isLive ? 'shadow-[0_0_24px_rgba(255,42,85,0.18)]' : '';
+          const glowShadow = isLive ? '' : '';
           const cardCls = `bg-black/40 backdrop-blur-md border border-white/10 rounded-xl overflow-hidden border-l-4 relative group hover:bg-white/[0.04] transition${closedDim} ${glowShadow}`;
 
           html += `
             <article class="${cardCls}" style="border-left-color:${borderColor}">
-              ${isLive ? '<div class="absolute inset-0 bg-gradient-to-r from-[#FF2A55]/5 to-transparent pointer-events-none"></div>' : ''}
+              ${isLive ? '<div class="absolute inset-0 bg-gradient-to-r from-[#f0857b]/5 to-transparent pointer-events-none"></div>' : ''}
               <div class="relative p-4 md:px-5 md:py-4">
                 <!-- Top row: Round info + Status Badge -->
                 <div class="flex items-center justify-between mb-3">
-                  <span class="font-mono text-[10px] text-gray-500 uppercase tracking-widest">${_esc(m.round_name || 'Round')} · #${_esc(String(m.match_number || ''))}</span>
+                  <span class="text-xs text-gray-500 ">${_esc(m.round_name || 'Round')} · #${_esc(String(m.match_number || ''))}</span>
                   <span class="hub-badge ${badgeCls} shrink-0">${badgeIcon} ${_esc(statusLabel)}</span>
                 </div>
 
                 <!-- Middle row: Team A → VS/Score → Team B -->
                 <div class="flex items-center justify-between gap-3 md:gap-6">
-                  <div class="flex items-center gap-3 flex-1 min-w-0 justify-end md:justify-start">
-                    <span class="font-bold text-base ${p1NameCls} text-right truncate" style="font-family:Outfit,sans-serif">${_esc(p1Name)}</span>
-                    <div class="relative w-12 h-12 rounded-lg bg-[#0a0a0f] overflow-visible shrink-0">
+                  <div class="flex flex-col-reverse items-center gap-2 flex-1 min-w-0 text-center md:flex-row md:gap-3 md:justify-start md:text-right">
+                    <span class="font-bold text-sm md:text-base ${p1NameCls} [overflow-wrap:anywhere] md:truncate">${_esc(p1Name)}</span>
+                    <div class="relative w-12 h-12 rounded-lg bg-[#0b0c0c] overflow-visible shrink-0">
                       <div class="w-full h-full rounded-lg overflow-hidden border border-white/10 ${p1Border}">${p1AvatarHtml}</div>
                       ${p1OnlineDot}
                     </div>
                   </div>
                   <div class="shrink-0 px-1">
                     ${showScoreline
-                      ? `<div class="flex items-center gap-2"><span class="font-mono font-black text-xl text-white">${Number(m.p1_score || 0)}</span><span class="text-[10px] font-black text-gray-600 bg-black/60 px-1.5 py-0.5 rounded">${isLive ? 'LIVE' : 'FT'}</span><span class="font-mono font-black text-xl text-white">${Number(m.p2_score || 0)}</span></div>`
-                      : `<span class="font-black text-xs text-gray-600 bg-black/50 px-3 py-1.5 rounded-lg border border-white/5" style="font-family:Outfit,sans-serif">VS</span>`
+                      ? `<div class="flex items-center gap-2"><span class="font-black text-xl text-white">${Number(m.p1_score || 0)}</span><span class="text-xs font-black text-gray-600 bg-black/60 px-1.5 py-0.5 rounded">${isLive ? 'LIVE' : 'FT'}</span><span class="font-black text-xl text-white">${Number(m.p2_score || 0)}</span></div>`
+                      : `<span class="font-black text-xs text-gray-600 bg-black/50 px-3 py-1.5 rounded-lg border border-white/5">VS</span>`
                     }
                   </div>
-                  <div class="flex items-center gap-3 flex-1 min-w-0">
-                    <div class="relative w-12 h-12 rounded-lg bg-[#0a0a0f] overflow-visible shrink-0">
+                  <div class="flex flex-col items-center gap-2 flex-1 min-w-0 text-center md:flex-row md:gap-3 md:text-left">
+                    <div class="relative w-12 h-12 rounded-lg bg-[#0b0c0c] overflow-visible shrink-0">
                       <div class="w-full h-full rounded-lg overflow-hidden border border-white/10 ${p2Border}">${p2AvatarHtml}</div>
                       ${p2OnlineDot}
                     </div>
-                    <span class="font-bold text-base ${p2NameCls} truncate" style="font-family:Outfit,sans-serif">${_esc(p2Name)}</span>
+                    <span class="font-bold text-sm md:text-base ${p2NameCls} [overflow-wrap:anywhere] md:truncate">${p2Name ? _esc(p2Name) : 'TBD'}</span>
                   </div>
                 </div>
 
                 <!-- Bottom row: Metadata + Action controls (P5.4 — BO/map/server chips) -->
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-3 pt-3 border-t border-white/5 text-[11px]">
+                <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-3 pt-3 border-t border-white/5 text-xs">
                   <div class="flex items-center gap-1.5 text-gray-400">
-                    <i data-lucide="calendar-clock" class="w-3 h-3 text-[#00F0FF]/70"></i>
-                    <span class="font-mono">${_esc(kickoffLabel)}</span>
+                    <i data-lucide="calendar-clock" class="w-3 h-3 text-[color:var(--ol-saffron)]"></i>
+                    <span class="">${_esc(kickoffLabel)}</span>
                   </div>
-                  ${m.best_of && m.best_of > 1 ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-black uppercase tracking-widest bg-white/5 border border-white/10 text-gray-500">BO${m.best_of}</span>` : ''}
-                  ${m.lobby_info?.map ? `<div class="flex items-center gap-1 text-gray-500"><i data-lucide="map-pin" class="w-3 h-3"></i><span class="font-mono text-[10px]">${_esc(m.lobby_info.map)}</span></div>` : ''}
-                  ${m.lobby_info?.server ? `<span class="px-1.5 py-0.5 rounded text-[9px] font-bold bg-white/4 border border-white/8 text-gray-600">${_esc(m.lobby_info.server)}</span>` : ''}
-                  ${lobbyCode ? `<div class="flex items-center gap-1.5 text-[#00F0FF]"><i data-lucide="key-round" class="w-3 h-3"></i><span class="font-mono">Room ${_esc(lobbyCode)}</span></div>` : ''}
-                  ${(lobbyClosed && !isLive) ? '<div class="flex items-center gap-1.5 text-[#FF2A55]"><i data-lucide="timer-off" class="w-3 h-3"></i><span class="font-mono">Expired</span></div>' : ''}
-                  ${m.result_state_label === 'Staff Review' ? '<span class="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-widest bg-orange-500/12 border border-orange-500/30 text-orange-400">Staff Review</span>' : ''}
-                  ${m.result_state_label === 'Awaiting Result' ? '<span class="px-2 py-0.5 rounded text-[9px] font-black uppercase tracking-widest bg-orange-500/8 border border-orange-500/20 text-orange-500/80">Awaiting Result</span>' : ''}
+                  ${m.best_of && m.best_of > 1 ? `<span class="px-1.5 py-0.5 rounded text-xs font-black bg-white/5 border border-white/10 text-gray-500">BO${m.best_of}</span>` : ''}
+                  ${m.lobby_info?.map ? `<div class="flex items-center gap-1 text-gray-500"><i data-lucide="map-pin" class="w-3 h-3"></i><span class="text-xs">${_esc(m.lobby_info.map)}</span></div>` : ''}
+                  ${m.lobby_info?.server ? `<span class="px-1.5 py-0.5 rounded text-xs font-bold bg-white/4 border border-white/8 text-gray-600">${_esc(m.lobby_info.server)}</span>` : ''}
+                  ${lobbyCode ? `<div class="flex items-center gap-1.5 text-[color:var(--ol-saffron)]"><i data-lucide="key-round" class="w-3 h-3"></i><span class="">Room ${_esc(lobbyCode)}</span></div>` : ''}
+                  ${(lobbyClosed && !isLive) ? '<div class="flex items-center gap-1.5 text-[#f0857b]"><i data-lucide="timer-off" class="w-3 h-3"></i><span class="">Expired</span></div>' : ''}
+                  ${m.result_state_label === 'Staff Review' ? '<span class="px-2 py-0.5 rounded text-xs font-black bg-orange-500/12 border border-orange-500/30 text-orange-400">Staff Review</span>' : ''}
+                  ${m.result_state_label === 'Awaiting Result' ? '<span class="px-2 py-0.5 rounded text-xs font-black bg-orange-500/8 border border-orange-500/20 text-orange-500/80">Awaiting Result</span>' : ''}
                 </div>
 
+                ${_renderNextStep(m)}
                 ${_renderMatchActionControls(m)}
               </div>
             </article>`;
@@ -7253,7 +7409,7 @@ const HubEngine = (() => {
         // Render knockout active matches first, then group stage
         knockoutActive.forEach(m => { renderCard(m); });
         if (hasMultipleActiveStages && groupActive.length > 0) {
-          html += `<div class="flex items-center gap-2 mb-3 mt-5"><i data-lucide="users" class="w-4 h-4 text-[#00F0FF]"></i><span class="text-[10px] font-black uppercase tracking-widest text-[#00F0FF]">Group Stage</span><div class="flex-1 h-px bg-white/5"></div></div>`;
+          html += `<div class="flex items-center gap-2 mb-3 mt-5"><i data-lucide="users" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i><span class="text-xs font-black text-[color:var(--ol-saffron)]">Group Stage</span><div class="flex-1 h-px bg-white/5"></div></div>`;
         }
         groupActive.forEach(m => { renderCard(m); });
 
@@ -7289,22 +7445,22 @@ const HubEngine = (() => {
         function renderHistoryCard(m, mi) {
           const isWin = m.is_winner === true;
           const isLoss = m.is_winner === false;
-          const borderColor = isWin ? '#00FF66' : isLoss ? '#FF2A55' : '#4B5563';
+          const borderColor = isWin ? '#7fd3a0' : isLoss ? '#f0857b' : '#4B5563';
           const resultBadge = isStaff
             ? (m.winner_name ? _esc(m.winner_name) : '—')
             : (isWin ? 'W' : isLoss ? 'L' : 'D');
-          const resultBgClass = isWin ? 'text-[#00FF66] bg-[#00FF66]/10' : isLoss ? 'text-[#FF2A55] bg-[#FF2A55]/10' : 'text-gray-400 bg-white/5';
+          const resultBgClass = isWin ? 'text-[#7fd3a0] bg-[#7fd3a0]/10' : isLoss ? 'text-[#f0857b] bg-[#f0857b]/10' : 'text-gray-400 bg-white/5';
           const p1Score = m.p1_score ?? 0;
           const p2Score = m.p2_score ?? 0;
-          const p1ScoreClass = isWin ? 'text-[#00FF66] glow-text-success' : 'text-gray-500';
+          const p1ScoreClass = isWin ? 'text-[#7fd3a0] glow-text-success' : 'text-gray-500';
           const p2ScoreClass = isLoss ? 'text-white' : 'text-gray-500';
 
           const p1Name = isStaff ? _esc(m.p1_name || 'TBD') : _esc(m.p1_name || 'You');
           const p2Name = isStaff ? _esc(m.p2_name || 'TBD') : _esc(m.opponent_name || 'TBD');
           const p1Logo = m.p1_logo_url || '';
           const p2Logo = isStaff ? (m.p2_logo_url || '') : (m.opponent_logo_url || m.p2_logo_url || '');
-          const p1AvatarHtml = _renderAvatarInner(p1Name, p1Logo, 'text-[10px] font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
-          const p2AvatarHtml = _renderAvatarInner(p2Name, p2Logo, 'text-[10px] font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
+          const p1AvatarHtml = _renderAvatarInner(p1Name, p1Logo, 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
+          const p2AvatarHtml = _renderAvatarInner(p2Name, p2Logo, 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
 
           const hasDetail = Array.isArray(m.game_scores) && m.game_scores.length > 0;
           const stateRaw = String(m.state || '').toLowerCase();
@@ -7320,7 +7476,7 @@ const HubEngine = (() => {
           html += `
             <div class="premium-card p-4 flex flex-col md:flex-row items-center justify-between gap-4 border-l-4 bg-black/40 hover:bg-black/60 transition ${cursorCls}" style="border-left-color:${borderColor}" ${clickAttr}>
               <div class="flex items-center gap-4 w-full md:w-1/3">
-                <span class="font-mono text-[10px] text-gray-500 w-16">${_esc(m.round_name || 'Round')}</span>
+                <span class="text-xs text-gray-500 w-16">${_esc(m.round_name || 'Round')}</span>
                 <div class="flex items-center gap-2">
                   <div class="w-8 h-8 rounded bg-[#050508] overflow-hidden">${p1AvatarHtml}</div>
                   <span class="font-display font-bold text-white">${p1Name}</span>
@@ -7328,9 +7484,9 @@ const HubEngine = (() => {
               </div>
 
               <div class="flex items-center justify-center gap-4 w-full md:w-1/3">
-                <span class="font-mono font-bold text-xl ${p1ScoreClass}">${p1Score}</span>
+                <span class="font-bold text-xl ${p1ScoreClass}">${p1Score}</span>
                 <span class="text-xs text-gray-600 bg-black/50 px-2 py-0.5 rounded">FT</span>
-                <span class="font-mono font-bold text-xl ${p2ScoreClass}">${p2Score}</span>
+                <span class="font-bold text-xl ${p2ScoreClass}">${p2Score}</span>
               </div>
 
               <div class="flex items-center justify-end gap-4 w-full md:w-1/3">
@@ -7345,11 +7501,11 @@ const HubEngine = (() => {
 
         // Render with stage section headers
         if (hasMultipleStages && knockoutHistory.length) {
-          html += `<div class="flex items-center gap-3 mb-3 mt-2"><span class="font-mono text-[10px] font-black text-[#00F0FF] uppercase tracking-widest">Knockout Stage</span><div class="h-px flex-1 bg-[#00F0FF]/20"></div></div>`;
+          html += `<div class="flex items-center gap-3 mb-3 mt-2"><span class="text-xs font-black text-[color:var(--ol-saffron)] ">Knockout Stage</span><div class="h-px flex-1 bg-white/10"></div></div>`;
           knockoutHistory.forEach((m) => { renderHistoryCard(m, globalIdx); globalIdx++; });
         }
         if (hasMultipleStages && groupHistory.length) {
-          html += `<div class="flex items-center gap-3 mb-3 mt-6"><span class="font-mono text-[10px] font-black text-gray-500 uppercase tracking-widest">Group Stage</span><div class="h-px flex-1 bg-white/10"></div></div>`;
+          html += `<div class="flex items-center gap-3 mb-3 mt-6"><span class="text-xs font-black text-gray-500 ">Group Stage</span><div class="h-px flex-1 bg-white/10"></div></div>`;
           groupHistory.forEach((m) => { renderHistoryCard(m, globalIdx); globalIdx++; });
         }
         if (!hasMultipleStages) {
@@ -7394,7 +7550,7 @@ const HubEngine = (() => {
           ? 'text-gray-400'
           : state === 'ready'
             ? 'text-[#88FFB7]'
-            : 'text-cyan-200';
+            : 'text-[color:var(--ol-saffron)]';
 
       const p1Name = m?.p1_name || (!m?.is_staff_view ? 'You' : 'TBD');
       const p2Name = m?.p2_name || m?.opponent_name || 'TBD';
@@ -7406,8 +7562,8 @@ const HubEngine = (() => {
       return `
         <div class="hub-mobile-schedule-card">
           <div class="hub-mobile-schedule-top">
-            <p class="text-[10px] text-gray-400 uppercase tracking-wider">${_esc(m.round_name || 'Round')} · Match ${m.match_number || ''}</p>
-            <span class="text-[10px] font-bold uppercase tracking-wider ${stateColor}">${_esc(m.state_display || m.state || 'scheduled')}</span>
+            <p class="text-xs text-gray-400 ">${_esc(m.round_name || 'Round')} · Match ${m.match_number || ''}</p>
+            <span class="text-xs font-bold ${stateColor}">${_esc(m.state_display || m.state || 'scheduled')}</span>
           </div>
 
           <div class="hub-mobile-schedule-versus">
@@ -7592,9 +7748,45 @@ const HubEngine = (() => {
       const lobbyWindow = _resolveLobbyWindow(m);
       return lobbyWindow.isOpen && Boolean(m?.match_room_url);
     });
-    const target = live || ready || warmup || allMatches[0] || null;
+    const needsYou = allMatches.find((m) => m.next_step && m.next_step.viewer_is_player && ['action', 'alert'].includes(m.next_step.tone));
+    const target = needsYou || live || ready || warmup || allMatches[0] || null;
 
     panel.classList.remove('hub-mobile-lobby-live', 'hub-mobile-lobby-ready', 'hub-mobile-lobby-waiting');
+
+    // Battle Royale: every squad plays every lobby session, so there is no opponent to show.
+    const teamGrid = panel.querySelector('.hub-mobile-lobby-team-grid');
+    const brLobbies = Array.isArray(data?.br_lobbies) ? data.br_lobbies : [];
+    if (teamGrid) teamGrid.classList.toggle('hidden', brLobbies.length > 0);
+    if (brLobbies.length) {
+      const next = brLobbies.find((l) => !l.completed) || brLobbies[brLobbies.length - 1];
+      const isLiveLobby = String(next.state || '').toLowerCase() === 'live';
+      panel.classList.add(isLiveLobby ? 'hub-mobile-lobby-live' : 'hub-mobile-lobby-waiting');
+      if (statusEl) {
+        statusEl.className = `hub-badge ${isLiveLobby ? 'hub-badge-danger' : 'hub-badge-info'}`;
+        statusEl.textContent = next.completed ? 'Completed' : (isLiveLobby ? 'Live' : 'Upcoming');
+      }
+      if (roundEl) roundEl.textContent = 'Battle Royale';
+      if (titleEl) titleEl.textContent = next.completed ? 'All lobbies are finished' : (next.name || 'Next lobby');
+      if (subtitleEl) {
+        subtitleEl.textContent = next.completed && next.my_result
+          ? `Your squad finished #${next.my_result.placement} with ${next.my_result.kills} kills.`
+          : 'Every squad plays every lobby. The room code appears here when the organizer opens it.';
+      }
+      const when = next.scheduled_at ? new Date(next.scheduled_at) : null;
+      if (countdownEl) {
+        if (next.completed) { countdownEl.textContent = 'Played'; _stopMobileLobbyCountdown(); }
+        else if (when) _startMobileLobbyCountdown(when, null, countdownEl, null, null, panel);
+        else { countdownEl.textContent = 'Not set'; _stopMobileLobbyCountdown(); }
+      }
+      if (roomEl) roomEl.textContent = next.room_code || 'Not assigned';
+      if (joinBtn) {
+        joinBtn.textContent = 'See my lobbies';
+        joinBtn.classList.remove('hub-mobile-lobby-primary-live');
+        joinBtn.onclick = () => switchTab('matches');
+      }
+      if (noteWrap) noteWrap.classList.add('hidden');
+      return;
+    }
 
     if (!target) {
       panel.classList.add('hub-mobile-lobby-waiting');
@@ -7602,11 +7794,11 @@ const HubEngine = (() => {
         statusEl.className = 'hub-badge hub-badge-neutral';
         statusEl.textContent = 'Waiting';
       }
-      if (roundEl) roundEl.textContent = 'No active round';
-      if (titleEl) titleEl.textContent = 'No active match yet';
-      if (subtitleEl) subtitleEl.textContent = 'No room assignment yet. This tab will auto-focus when your match opens.';
-      if (countdownEl) countdownEl.textContent = '--:--';
-      if (roomEl) roomEl.textContent = 'TBD';
+      if (roundEl) roundEl.textContent = 'No match yet';
+      if (titleEl) titleEl.textContent = 'Nothing to play right now';
+      if (subtitleEl) subtitleEl.textContent = 'Your next match appears here as soon as the draw or schedule includes you. This tab opens by itself when a room is ready.';
+      if (countdownEl) countdownEl.textContent = 'None';
+      if (roomEl) roomEl.textContent = 'Not assigned';
       if (sideAAvatarEl) {
         sideAAvatarEl.innerHTML = _renderAvatarInner('Team A', '', 'hub-mobile-lobby-team-initial', 'hub-mobile-lobby-team-image');
       }
@@ -7616,7 +7808,7 @@ const HubEngine = (() => {
       if (sideANameEl) sideANameEl.textContent = 'Team A';
       if (sideBNameEl) sideBNameEl.textContent = 'Team B';
       if (joinBtn) {
-        joinBtn.textContent = 'Open Match Queue';
+        joinBtn.textContent = 'See my matches';
         joinBtn.classList.remove('hub-mobile-lobby-primary-live');
         joinBtn.onclick = () => switchTab('matches');
       }
@@ -7640,7 +7832,12 @@ const HubEngine = (() => {
 
     if (statusEl) {
       statusEl.className = `hub-badge ${isLive ? 'hub-badge-danger' : (isReady || isWarmup) ? 'hub-badge-live' : 'hub-badge-info'}`;
-      statusEl.textContent = isLive ? 'Live' : (isWarmup ? 'Room Open' : (target.state_display || 'Ready'));
+      const stepBadge = {
+        opponent_pending: 'Opponent TBD', awaiting_schedule: 'No time yet', scheduled: 'Scheduled', check_in: 'Check-in open',
+        enter_room: 'Room open', in_progress: 'Live', report_result: 'Report result', awaiting_opponent_report: 'Score sent',
+        disputed: 'Under review',
+      }[target.next_step && target.next_step.code];
+      statusEl.textContent = stepBadge || (isLive ? 'Live' : (isWarmup ? 'Room Open' : (target.state_display || 'Ready')));
     }
     if (roundEl) roundEl.textContent = `${target.round_name || 'Round'} · Match ${target.match_number || ''}`;
     if (titleEl) {
@@ -7650,24 +7847,27 @@ const HubEngine = (() => {
 
       if (sideAAvatarEl) {
         const p1Online = Boolean(target.p1_online);
-        const dotColor = p1Online ? '#00FF66' : '#4B5563';
+        const dotColor = p1Online ? '#7fd3a0' : '#4B5563';
         sideAAvatarEl.innerHTML = _renderAvatarInner(p1, target.p1_logo_url || '', 'hub-mobile-lobby-team-initial', 'hub-mobile-lobby-team-image')
-          + `<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#0e1222]" style="background:${dotColor}"></span>`;
+          + `<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#17181a]" style="background:${dotColor}"></span>`;
         sideAAvatarEl.style.position = 'relative';
         sideAAvatarEl.style.overflow = 'visible';
       }
       if (sideBAvatarEl) {
         const p2Online = Boolean(target.p2_online);
-        const dotColor = p2Online ? '#00FF66' : '#4B5563';
+        const dotColor = p2Online ? '#7fd3a0' : '#4B5563';
         sideBAvatarEl.innerHTML = _renderAvatarInner(p2, target.p2_logo_url || target.opponent_logo_url || '', 'hub-mobile-lobby-team-initial', 'hub-mobile-lobby-team-image')
-          + `<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#0e1222]" style="background:${dotColor}"></span>`;
+          + `<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#17181a]" style="background:${dotColor}"></span>`;
         sideBAvatarEl.style.position = 'relative';
         sideBAvatarEl.style.overflow = 'visible';
       }
       if (sideANameEl) sideANameEl.textContent = p1;
       if (sideBNameEl) sideBNameEl.textContent = p2;
     }
-    if (subtitleEl) {
+    const step = _nextStepCopy(target);
+    if (subtitleEl && step) {
+      subtitleEl.textContent = `${step.headline}. ${step.detail}`;
+    } else if (subtitleEl) {
       subtitleEl.textContent = isLive
         ? 'Room is live. Finish strong and submit the result right away.'
         : (isWarmup
@@ -7682,6 +7882,10 @@ const HubEngine = (() => {
       if (isLive) {
         countdownEl.textContent = 'LIVE';
         _stopMobileLobbyCountdown();
+      } else if (step && ['report_result', 'awaiting_opponent_report', 'disputed'].includes(step.code)) {
+        countdownEl.textContent = 'Played';
+        countdownEl.style.color = '';
+        _stopMobileLobbyCountdown();
       } else if (lobbyWindow.isClosed) {
         countdownEl.textContent = 'CLOSED';
         countdownEl.style.color = '#ef4444';
@@ -7689,17 +7893,27 @@ const HubEngine = (() => {
       } else if (scheduled && !Number.isNaN(scheduled.getTime())) {
         _startMobileLobbyCountdown(scheduled, lobbyWindow.closesAt || null, countdownEl, joinBtn, statusEl, panel);
       } else {
-        countdownEl.textContent = '--:--';
+        countdownEl.textContent = 'Not set';
         _stopMobileLobbyCountdown();
       }
     }
 
-    const roomCode = target.lobby_info?.lobby_code || target.lobby_code || 'Pending';
+    const roomCode = target.lobby_info?.lobby_code || target.lobby_code || 'Not assigned';
     if (roomEl) roomEl.textContent = roomCode;
     const matchRoomUrl = target.match_room_url || '';
 
     if (joinBtn) {
-      if (lobbyWindow.isClosed && !isLive) {
+      if (step && step.cta && matchRoomUrl) {
+        joinBtn.textContent = step.cta;
+        joinBtn.disabled = false;
+        joinBtn.classList.toggle('hub-mobile-lobby-primary-live', step.tone === 'action' || step.tone === 'live');
+        joinBtn.onclick = () => { _openMatchRoom(matchRoomUrl); };
+      } else if (step && matchRoomUrl) {
+        joinBtn.textContent = 'Open match room';
+        joinBtn.disabled = false;
+        joinBtn.classList.remove('hub-mobile-lobby-primary-live');
+        joinBtn.onclick = () => { _openMatchRoom(matchRoomUrl); };
+      } else if (lobbyWindow.isClosed && !isLive && !step) {
         joinBtn.textContent = 'Lobby Closed';
         joinBtn.disabled = true;
         joinBtn.classList.remove('hub-mobile-lobby-primary-live');
@@ -7712,7 +7926,7 @@ const HubEngine = (() => {
           _openMatchRoom(matchRoomUrl);
         };
       } else {
-        joinBtn.textContent = 'Open Match Queue';
+        joinBtn.textContent = 'See my matches';
         joinBtn.disabled = false;
         joinBtn.classList.remove('hub-mobile-lobby-primary-live');
         joinBtn.onclick = () => {
@@ -7743,29 +7957,35 @@ const HubEngine = (() => {
     if (!emptyEl) return;
 
     const status = _shell?.dataset.tournamentStatus || '';
-    let title = 'No Active Matches';
-    let message = 'When the tournament goes live and matches are scheduled, your matchups will appear here with live lobby controls and result submission.';
+    const placement = _shell?.dataset.tournamentFormat === 'battle_royale';
+    const noun = placement ? 'lobbies' : 'matches';
+    const structure = placement ? 'lobby assignments' : 'bracket';
+    let title = placement ? 'No lobbies yet' : 'No matches yet';
+    let message = `When the tournament goes live and ${noun} are scheduled, they appear here with check-in and result reporting.`;
 
     if (status === 'registration' || status === 'registration_open' || status === 'registration_closed') {
-      title = 'Matches Will Unlock After Bracket Generation';
-      message = 'Registration is still in progress. After check-in closes and the organizer generates the bracket, your match lobby will activate automatically.';
+      title = `Your ${noun} appear after the draw`;
+      message = `The organizer publishes the ${structure} once registration and check-in close. This page updates by itself.`;
     } else if (status === 'check_in') {
-      title = 'Waiting for Check-In to Close';
-      message = 'Check-in is active now. Matchups will appear as soon as the organizer finalizes the bracket and publishes schedules.';
+      title = 'Check-in is open';
+      message = `Your ${noun} appear as soon as the organizer publishes the ${structure} and schedule.`;
+    } else if (status === 'live' || status === 'in_progress') {
+      title = placement ? 'No lobby to play right now' : 'Nothing to play right now';
+      message = `Your next ${placement ? 'lobby' : 'match'} appears here once it is drawn or scheduled. Finished ${noun} are listed below.`;
     }
 
     emptyEl.innerHTML = `
       <div class="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
         <i data-lucide="crosshair" class="w-8 h-8 text-gray-600"></i>
       </div>
-      <h3 class="text-lg font-bold text-white mb-2" style="font-family:Outfit,sans-serif;">${_esc(title)}</h3>
+      <h3 class="text-lg font-semibold text-white mb-2">${_esc(title)}</h3>
       <p class="text-sm text-gray-500 max-w-xl">${_esc(message)}</p>
       <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
         <button class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-gray-300 hover:text-white transition-colors" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>
-          View Schedule
+          View schedule
         </button>
-        <button class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-gray-300 hover:text-white transition-colors" data-click="HubEngine.switchTab" data-click-args='["bracket"]'>
-          Check Bracket Status
+        <button class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-gray-300 hover:text-white transition-colors" data-click="HubEngine.switchTab" data-click-args='["${placement ? 'announcements' : 'bracket'}"]'>
+          ${placement ? 'Read announcements' : 'Check bracket status'}
         </button>
       </div>
     `;
@@ -7888,9 +8108,9 @@ const HubEngine = (() => {
 
       // "All" chip
       const allActive = _scheduleSelectedDay === null;
-      tapeHtml += `<button data-click="HubEngine.scheduleSelectDay" data-click-args="[null]" class="shrink-0 px-4 py-3 rounded-xl border text-center transition-all ${allActive ? 'bg-[#00F0FF]/20 border-[#00F0FF]/40 shadow-[0_0_15px_rgba(0,240,255,0.3)]' : 'bg-black/40 border-white/10 hover:border-white/20'}">
-        <div class="font-mono text-[10px] uppercase tracking-widest ${allActive ? 'text-[#00F0FF]' : 'text-gray-500'}">All</div>
-        <div class="font-mono font-bold text-sm ${allActive ? 'text-[#00F0FF]' : 'text-gray-400'}">${filteredMatches.length}</div>
+      tapeHtml += `<button data-click="HubEngine.scheduleSelectDay" data-click-args="[null]" class="shrink-0 px-4 py-3 rounded-xl border text-center transition-all ${allActive ? 'bg-white/10 border-white/15 ' : 'bg-black/40 border-white/10 hover:border-white/20'}">
+        <div class="text-xs ${allActive ? 'text-[color:var(--ol-saffron)]' : 'text-gray-500'}">All</div>
+        <div class="font-bold text-sm ${allActive ? 'text-[color:var(--ol-saffron)]' : 'text-gray-400'}">${filteredMatches.length}</div>
       </button>`;
 
       let todayIdx = -1;
@@ -7907,8 +8127,8 @@ const HubEngine = (() => {
 
         let dayLabel, dateLabel;
         if (dayKey === 'Unscheduled') {
-          dayLabel = 'TBD';
-          dateLabel = 'Unsched.';
+          dayLabel = 'TIME';
+          dateLabel = 'TBD';
         } else {
           const d = info.date;
           dayLabel = isToday ? 'TODAY' : ['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()];
@@ -7916,18 +8136,18 @@ const HubEngine = (() => {
         }
 
         const activeCls = isActive
-          ? 'bg-[#00F0FF]/20 border-[#00F0FF]/40 shadow-[0_0_15px_rgba(0,240,255,0.3)]'
+          ? 'bg-white/10 border-white/15 '
           : isToday
-            ? 'bg-white/5 border-[#00F0FF]/20 hover:border-[#00F0FF]/40'
+            ? 'bg-white/5 border-white/15 hover:border-white/15'
             : 'bg-black/40 border-white/10 hover:border-white/20';
-        const textCls = isActive ? 'text-[#00F0FF]' : isToday ? 'text-white' : 'text-gray-400';
-        const subCls = isActive ? 'text-[#00F0FF]' : isToday ? 'text-[#00F0FF]' : 'text-gray-500';
+        const textCls = isActive ? 'text-[color:var(--ol-saffron)]' : isToday ? 'text-white' : 'text-gray-400';
+        const subCls = isActive ? 'text-[color:var(--ol-saffron)]' : isToday ? 'text-[color:var(--ol-saffron)]' : 'text-gray-500';
 
         tapeHtml += `<button data-click="HubEngine.scheduleSelectDay" data-click-args='["${_esc(dayKey)}"]' class="shrink-0 px-4 py-3 rounded-xl border text-center transition-all min-w-[72px] ${activeCls} relative" data-tape-day="${_esc(dayKey)}">
-          ${hasLive ? '<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#FF2A55] animate-pulse"></span>' : ''}
-          <div class="font-mono text-[10px] uppercase tracking-widest ${subCls}">${dayLabel}</div>
-          <div class="font-mono font-bold text-sm ${textCls}">${dateLabel}</div>
-          <div class="font-mono text-[9px] ${subCls} mt-0.5">${matchCount} match${matchCount !== 1 ? 'es' : ''}</div>
+          ${hasLive ? '<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#f0857b] animate-pulse"></span>' : ''}
+          <div class="text-xs ${subCls}">${dayLabel}</div>
+          <div class="font-bold text-sm ${textCls}">${dateLabel}</div>
+          <div class="text-xs ${subCls} mt-0.5">${matchCount} match${matchCount !== 1 ? 'es' : ''}</div>
         </button>`;
         chipIdx++;
       });
@@ -7988,31 +8208,31 @@ const HubEngine = (() => {
       html += `
         <div class="mb-8">
           <div class="flex items-center gap-4 mb-6">
-            <div class="px-3 py-1.5 ${isToday ? 'bg-[#00F0FF]/10 border-[#00F0FF]/30' : 'bg-white/5 border-white/10'} border rounded-lg flex items-center gap-2">
-              <i data-lucide="calendar" class="w-4 h-4 ${isToday ? 'text-[#00F0FF]' : 'text-gray-500'}"></i>
-              <span class="font-mono text-xs ${isToday ? 'text-[#00F0FF]' : 'text-white'} font-bold tracking-widest">${isToday ? 'TODAY' : _esc(day).toUpperCase()}</span>
+            <div class="px-3 py-1.5 ${isToday ? 'bg-white/5 border-white/15' : 'bg-white/5 border-white/10'} border rounded-lg flex items-center gap-2">
+              <i data-lucide="calendar" class="w-4 h-4 ${isToday ? 'text-[color:var(--ol-saffron)]' : 'text-gray-500'}"></i>
+              <span class="text-xs ${isToday ? 'text-[color:var(--ol-saffron)]' : 'text-white'} font-bold ">${isToday ? 'TODAY' : _esc(day).toUpperCase()}</span>
             </div>
             <div class="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent"></div>
           </div>`;
 
       matches.forEach(m => {
         const stateColors = {
-          live: '#FF2A55', ready: '#00FF66', check_in: '#00F0FF',
+          live: '#f0857b', ready: '#7fd3a0', check_in: '#E2B761',
           scheduled: '#FFB800', completed: '#6b7280', cancelled: '#4b5563',
           forfeit: '#4b5563', disputed: '#f97316'
         };
         const color = stateColors[m.state] || '#6b7280';
         const time = m.scheduled_at
           ? _formatTime(m.scheduled_at, { hour: '2-digit', minute: '2-digit' })
-          : '—';
+          : 'TBD';
         const isLive = m.state === 'live';
         const isCompleted = m.state === 'completed' || m.state === 'forfeit';
         const isParticipantOwnMatch = Boolean(m.is_my_match && !m.is_staff_view);
 
         // P4.5 — Prefer participant-friendly copy for review/pending states.
         const stateLabel = m.result_state_label || m.state_display || m.state || 'Scheduled';
-        const stateBadgeClass = isLive ? 'bg-[#FF2A55]/10 text-[#FF2A55] border-[#FF2A55]/30'
-                              : m.state === 'ready' ? 'bg-[#00FF66]/10 text-[#00FF66] border-[#00FF66]/30'
+        const stateBadgeClass = isLive ? 'bg-[#f0857b]/10 text-[#f0857b] border-[#f0857b]/30'
+                              : m.state === 'ready' ? 'bg-[#7fd3a0]/10 text-[#7fd3a0] border-[#7fd3a0]/30'
                               : m.state === 'disputed' ? 'bg-orange-500/10 text-orange-400 border-orange-500/30'
                               : m.state === 'pending_result' ? 'bg-orange-500/10 text-orange-400 border-orange-500/30'
                               : isCompleted ? 'bg-white/5 text-gray-400 border-white/10'
@@ -8028,12 +8248,12 @@ const HubEngine = (() => {
         const p1Logo = m.p1_logo_url || '';
         const p2Logo = m.is_staff_view ? (m.p2_logo_url || '') : (m.opponent_logo_url || m.p2_logo_url || '');
         const isP1You = isParticipantOwnMatch && p1Name === 'You';
-        const p1Border = isP1You ? 'border-[#00F0FF] shadow-[0_0_15px_rgba(0,240,255,0.2)]' : 'border-white/10';
-        const p2Border = (!isP1You && isParticipantOwnMatch) ? 'border-[#00F0FF] shadow-[0_0_15px_rgba(0,240,255,0.2)]' : 'border-white/10';
-        const p1NameClass = isP1You ? 'text-[#00F0FF]' : 'text-white';
-        const p2NameClass = (!isP1You && isParticipantOwnMatch) ? 'text-[#00F0FF]' : 'text-gray-400';
-        const p1AvatarHtml = _renderAvatarInner(p1Name, p1Logo, 'text-xs font-black text-white', 'w-full h-full object-cover');
-        const p2AvatarHtml = _renderAvatarInner(p2Name, p2Logo, 'text-xs font-black text-white', 'w-full h-full object-cover opacity-50');
+        const p1Border = isP1You ? 'border-white/15 ' : 'border-white/10';
+        const p2Border = (!isP1You && isParticipantOwnMatch) ? 'border-white/15 ' : 'border-white/10';
+        const p1NameClass = isP1You ? 'text-[color:var(--ol-saffron)]' : 'text-white';
+        const p2NameClass = (!isP1You && isParticipantOwnMatch) ? 'text-[color:var(--ol-saffron)]' : 'text-gray-400';
+        const p1AvatarHtml = _renderAvatarInner(m.p1_name || p1Name, p1Logo, 'text-xs font-black text-white', 'w-full h-full object-cover');
+        const p2AvatarHtml = _renderAvatarInner(isParticipantOwnMatch && !m.is_staff_view ? (m.opponent_name || p2Name) : (m.p2_name || p2Name), p2Logo, 'text-xs font-black text-white', 'w-full h-full object-cover');
 
         // Score display for completed matches
         let centerContent;
@@ -8043,13 +8263,13 @@ const HubEngine = (() => {
           const leftNum = Number(leftScore);
           const rightNum = Number(rightScore);
           const leftWon = leftNum > rightNum;
-          const leftClass = leftWon ? 'text-[#00FF66] glow-text-success' : 'text-gray-500';
-          const rightClass = !leftWon && rightNum > leftNum ? 'text-[#00FF66] glow-text-success' : 'text-gray-500';
+          const leftClass = leftWon ? 'text-[#7fd3a0] glow-text-success' : 'text-gray-500';
+          const rightClass = !leftWon && rightNum > leftNum ? 'text-[#7fd3a0] glow-text-success' : 'text-gray-500';
           centerContent = `
             <div class="flex items-center gap-4">
-              <span class="font-mono font-bold text-xl ${leftClass}">${leftScore}</span>
+              <span class="font-bold text-xl ${leftClass}">${leftScore}</span>
               <span class="text-xs text-gray-600 bg-black/50 px-2 py-0.5 rounded">${isCompleted ? 'FT' : 'LIVE'}</span>
-              <span class="font-mono font-bold text-xl ${rightClass}">${rightScore}</span>
+              <span class="font-bold text-xl ${rightClass}">${rightScore}</span>
             </div>`;
         } else {
           centerContent = `<span class="font-display font-black text-sm text-gray-600 shrink-0 bg-black/50 px-3 py-1.5 rounded-lg border border-white/5">VS</span>`;
@@ -8061,26 +8281,26 @@ const HubEngine = (() => {
         html += `
           <div class="premium-card p-5 border-l-4 mb-4 hover:bg-white/5 transition group${isCompleted ? ' cursor-pointer' : ''}" style="border-left-color:${color}" ${schedCardClick}>
             <div class="flex flex-col md:flex-row items-center gap-6 relative z-10">
-              <div class="w-full md:w-32 text-center border-b md:border-b-0 md:border-r border-white/10 pb-4 md:pb-0 md:pr-6 shrink-0">
-                <p class="font-mono font-bold text-3xl text-white">${_esc(time)}</p>
-                <p class="font-mono text-[10px] text-[#00F0FF] mt-1 tracking-widest uppercase">${_esc(m.round_name || 'Round')}</p>
+              <div class="w-full md:w-36 text-center border-b md:border-b-0 md:border-r border-white/10 pb-4 md:pb-0 md:pr-6 shrink-0">
+                <p class="font-bold text-2xl whitespace-nowrap text-white">${_esc(time)}</p>
+                <p class="text-xs text-[color:var(--ol-saffron)] mt-1 ">${_esc(m.round_name || 'Round')}</p>
               </div>
 
               <div class="flex-1 w-full flex items-center justify-between md:justify-center gap-4 md:gap-10">
-                <div class="flex items-center gap-4 w-[40%] md:w-auto justify-end">
-                  <span class="font-display font-bold text-lg ${p1NameClass} text-right truncate">${p1Name}</span>
-                  <div class="w-12 h-12 rounded-xl bg-[#050508] overflow-hidden shrink-0 border ${p1Border}">${p1AvatarHtml}</div>
+                <div class="flex flex-col-reverse md:flex-row items-center gap-2 md:gap-4 w-[40%] md:w-auto md:justify-end min-w-0">
+                  <span class="font-display font-bold text-sm md:text-lg ${p1NameClass} text-center md:text-right [overflow-wrap:anywhere] md:truncate">${p1Name}</span>
+                  <div class="w-12 h-12 rounded-xl bg-white/5 overflow-hidden shrink-0 border flex items-center justify-center ${p1Border}">${p1AvatarHtml}</div>
                 </div>
                 ${centerContent}
-                <div class="flex items-center gap-4 w-[40%] md:w-auto justify-start">
-                  <div class="w-12 h-12 rounded-xl bg-[#050508] overflow-hidden shrink-0 border ${p2Border}">${p2AvatarHtml}</div>
-                  <span class="font-display font-bold text-lg ${p2NameClass} truncate">${p2Name}</span>
+                <div class="flex flex-col md:flex-row items-center gap-2 md:gap-4 w-[40%] md:w-auto md:justify-start min-w-0">
+                  <div class="w-12 h-12 rounded-xl bg-white/5 overflow-hidden shrink-0 border flex items-center justify-center ${p2Border}">${p2AvatarHtml}</div>
+                  <span class="font-display font-bold text-sm md:text-lg ${p2NameClass} text-center md:text-left [overflow-wrap:anywhere] md:truncate">${p2Name}</span>
                 </div>
               </div>
 
               <div class="w-full md:w-auto mt-4 md:mt-0 shrink-0">
                 <span class="hub-badge ${stateBadgeClass}">
-                  ${isLive ? '<span class="w-1.5 h-1.5 rounded-full bg-[#FF2A55] animate-pulse"></span>' : '<i data-lucide="clock" class="w-3 h-3"></i>'}
+                  ${isLive ? '<span class="w-1.5 h-1.5 rounded-full bg-[#f0857b] animate-pulse"></span>' : '<i data-lucide="clock" class="w-3 h-3"></i>'}
                   ${_esc(stateLabel)}
                 </span>
               </div>
@@ -8219,7 +8439,7 @@ const HubEngine = (() => {
     const stateBadge = document.getElementById('hub-report-modal-state-badge');
     if (stateBadge) {
       stateBadge.textContent = state === 'completed' ? 'Verified' : (match.result_state_label || match.state_display || state);
-      stateBadge.className = 'text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded-full border ' +
+      stateBadge.className = 'text-xs font-black px-2.5 py-1 rounded-full border ' +
         (state === 'completed' ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
         : 'bg-white/5 border-white/10 text-gray-400');
     }
@@ -8231,10 +8451,10 @@ const HubEngine = (() => {
       if (p1Logo) {
         t1Logo.innerHTML = `<img src="${_esc(p1Logo)}" alt="${_esc(p1Name)}" class="w-full h-full object-cover">`;
       } else {
-        t1Logo.innerHTML = `<span class="text-xl font-black text-[#00f0ff]">${_esc(p1Name.charAt(0).toUpperCase())}</span>`;
+        t1Logo.innerHTML = `<span class="text-xl font-black text-[color:var(--ol-saffron)]">${_esc(p1Name.charAt(0).toUpperCase())}</span>`;
       }
-      t1Logo.style.borderColor = p1Wins ? 'rgba(0,240,255,0.6)' : 'rgba(255,255,255,0.08)';
-      t1Logo.style.boxShadow = p1Wins ? '0 0 20px rgba(0,240,255,0.2)' : '';
+      t1Logo.style.borderColor = p1Wins ? 'rgba(226,183,97,0.6)' : 'rgba(255,255,255,0.08)';
+      t1Logo.style.boxShadow = p1Wins ? '0 0 20px rgba(226,183,97,0.2)' : '';
     }
     _setEl('hub-report-t1-name', p1Name);
     const t1Badge = document.getElementById('hub-report-t1-badge');
@@ -8251,8 +8471,8 @@ const HubEngine = (() => {
       } else {
         t2Logo.innerHTML = `<span class="text-xl font-black text-gray-500">${_esc(p2Name.charAt(0).toUpperCase())}</span>`;
       }
-      t2Logo.style.borderColor = p2Wins ? 'rgba(0,240,255,0.6)' : 'rgba(255,255,255,0.08)';
-      t2Logo.style.boxShadow = p2Wins ? '0 0 20px rgba(0,240,255,0.2)' : '';
+      t2Logo.style.borderColor = p2Wins ? 'rgba(226,183,97,0.6)' : 'rgba(255,255,255,0.08)';
+      t2Logo.style.boxShadow = p2Wins ? '0 0 20px rgba(226,183,97,0.2)' : '';
     }
     _setEl('hub-report-t2-name', p2Name);
     const t2Badge = document.getElementById('hub-report-t2-badge');
@@ -8264,16 +8484,16 @@ const HubEngine = (() => {
     // Scores
     const sc1El = document.getElementById('hub-report-score-1');
     const sc2El = document.getElementById('hub-report-score-2');
-    if (sc1El) { sc1El.textContent = String(p1Score); sc1El.style.color = p1Wins ? 'var(--ac,#00f0ff)' : p2Wins ? 'rgba(255,255,255,0.25)' : '#aaa'; }
-    if (sc2El) { sc2El.textContent = String(p2Score); sc2El.style.color = p2Wins ? 'var(--ac,#00f0ff)' : p1Wins ? 'rgba(255,255,255,0.25)' : '#aaa'; }
+    if (sc1El) { sc1El.textContent = String(p1Score); sc1El.style.color = p1Wins ? 'var(--ac,#E2B761)' : p2Wins ? 'rgba(255,255,255,0.25)' : '#aaa'; }
+    if (sc2El) { sc2El.textContent = String(p2Score); sc2El.style.color = p2Wins ? 'var(--ac,#E2B761)' : p1Wins ? 'rgba(255,255,255,0.25)' : '#aaa'; }
     _setEl('hub-report-bo-label', bestOf > 1 ? `Best of ${bestOf}` : '');
 
     // Metadata chips
     const metaEl = document.getElementById('hub-report-meta');
     if (metaEl) {
-      const chipCls = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-[10px] font-bold text-gray-400';
+      const chipCls = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-gray-400';
       let chips = '';
-      if (bestOf > 1) chips += `<span class="${chipCls}" style="color:var(--ac,#00f0ff);border-color:rgba(0,240,255,0.2);background:rgba(0,240,255,0.06);">BO${bestOf}</span>`;
+      if (bestOf > 1) chips += `<span class="${chipCls}" style="color:var(--ac,#E2B761);border-color:rgba(226,183,97,0.2);background:rgba(226,183,97,0.06);">BO${bestOf}</span>`;
       if (mapName) chips += `<span class="${chipCls}"><i data-lucide="map" class="w-2.5 h-2.5"></i>${_esc(mapName)}</span>`;
       if (server) chips += `<span class="${chipCls}"><i data-lucide="server" class="w-2.5 h-2.5"></i>${_esc(server)}</span>`;
       if (gameMode) chips += `<span class="${chipCls}">${_esc(gameMode)}</span>`;
@@ -8441,7 +8661,7 @@ const HubEngine = (() => {
       tertiaryBtn.onclick = null;
     }
 
-    primaryBtn.className = 'px-4 py-2 rounded-lg bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/35 text-amber-100 text-xs font-black uppercase tracking-wider transition-colors';
+    primaryBtn.className = 'px-4 py-2 rounded-lg bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/35 text-amber-100 text-xs font-black transition-colors';
     primaryBtn.textContent = 'Send Proposal';
     primaryBtn.onclick = () => _submitRescheduleProposal();
 
@@ -8590,7 +8810,7 @@ const HubEngine = (() => {
       tertiaryBtn.onclick = null;
     }
 
-    primaryBtn.className = 'px-4 py-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/35 text-blue-100 text-xs font-black uppercase tracking-wider transition-colors';
+    primaryBtn.className = 'px-4 py-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/35 text-blue-100 text-xs font-black transition-colors';
     primaryBtn.textContent = 'Send Counter-Offer';
     primaryBtn.onclick = () => _submitRescheduleResponse('counter');
 
@@ -8669,10 +8889,10 @@ const HubEngine = (() => {
     const applyButtonStyle = (btn, btnAction) => {
       if (!btn) return;
       if (btnAction === 'accept') {
-        btn.className = 'px-4 py-2 rounded-lg bg-[#00FF66]/20 hover:bg-[#00FF66]/30 border border-[#00FF66]/35 text-[#66FFAE] text-xs font-black uppercase tracking-wider transition-colors';
+        btn.className = 'px-4 py-2 rounded-lg bg-[#7fd3a0]/20 hover:bg-[#7fd3a0]/30 border border-[#7fd3a0]/35 text-[#66FFAE] text-xs font-black transition-colors';
         btn.textContent = 'Accept Proposal';
       } else {
-        btn.className = 'px-4 py-2 rounded-lg bg-[#FF2A55]/18 hover:bg-[#FF2A55]/28 border border-[#FF2A55]/35 text-[#FF97AA] text-xs font-black uppercase tracking-wider transition-colors';
+        btn.className = 'px-4 py-2 rounded-lg bg-[#f0857b]/18 hover:bg-[#f0857b]/28 border border-[#f0857b]/35 text-[#FF97AA] text-xs font-black transition-colors';
         btn.textContent = 'Reject Proposal';
       }
     };
@@ -8906,13 +9126,11 @@ const HubEngine = (() => {
     if (platform) meta.push(String(platform));
     if (source.seed) meta.push(`Seed #${source.seed}`);
 
-    if (!meta.length) {
-      meta.push(source.type === 'team' ? 'Team' : 'Solo');
-    }
+    // Everyone listed here is confirmed, so only an unconfirmed entry (the viewer's own) gets a status.
+    if (source.verified === false && source.status_label) meta.push(String(source.status_label));
+    if (!meta.length) return '';
 
-    meta.push('Verified');
-
-    return `<span class="px-2 py-0.5 rounded border border-white/10 bg-white/5 text-[9px] font-bold text-gray-300 uppercase tracking-widest inline-flex items-center gap-1">${_esc(meta.join(' • '))}</span>`;
+    return `<span class="px-2 py-0.5 rounded border border-white/10 bg-white/5 text-xs font-bold text-gray-300 inline-flex items-center gap-1">${_esc(meta.join(' • '))}</span>`;
   }
 
   function _renderParticipants(list) {
@@ -8936,16 +9154,16 @@ const HubEngine = (() => {
     const isTeam = _participantsCache?.is_team;
     let html = '';
     list.forEach((p, i) => {
-      const youBorder = p.is_you ? ' border-[#00F0FF]/30' : ' border-white/5';
-      const youBadge = p.is_you ? `<span class="px-1.5 py-0.5 rounded bg-[#00F0FF]/20 text-[#00F0FF] text-[8px] font-black uppercase ml-1">You</span>` : '';
-      const checkedIn = p.checked_in ? '<span class="w-2 h-2 rounded-full bg-[#00FF66] shadow-[0_0_5px_#00FF66] ml-auto shrink-0"></span>' : '';
-      const memberCount = (isTeam && p.member_count) ? `<p class="text-[10px] text-gray-500 uppercase tracking-widest" style="font-family:'Space Grotesk',monospace;">${p.member_count} Member${p.member_count !== 1 ? 's' : ''}</p>` : '';
+      const youBorder = p.is_you ? ' border-white/15' : ' border-white/5';
+      const youBadge = p.is_you ? `<span class="px-1.5 py-0.5 rounded bg-white/10 text-[color:var(--ol-saffron)] text-[8px] font-black ml-1">You</span>` : '';
+      const checkedIn = p.checked_in ? '<span class="w-2 h-2 rounded-full bg-[#7fd3a0] ml-auto shrink-0"></span>' : '';
+      const memberCount = (isTeam && p.member_count) ? `<p class="text-xs text-gray-500 ">${p.member_count} Member${p.member_count !== 1 ? 's' : ''}</p>` : '';
       const metaPill = _participantMetaPill(p);
 
       // Seed badge (top-right of card)
       let seedBadge = '';
       if (p.seed) {
-        seedBadge = `<div class="absolute top-3 right-3 font-mono text-[10px] font-bold px-2 py-0.5 rounded-md border ${p.seed <= 4 ? 'bg-[#FFB800]/10 border-[#FFB800]/30 text-[#FFB800]' : 'bg-white/5 border-white/10 text-gray-500'}">#${p.seed}</div>`;
+        seedBadge = `<div class="absolute top-3 right-3 text-xs font-bold px-2 py-0.5 rounded-md border ${p.seed <= 4 ? 'bg-[#FFB800]/10 border-[#FFB800]/30 text-[#FFB800]' : 'bg-white/5 border-white/10 text-gray-500'}">#${p.seed}</div>`;
       }
 
       // P4-C.2 — Team lineup from lineup_snapshot (tournament-specific roster).
@@ -8966,9 +9184,9 @@ const HubEngine = (() => {
         }).join('<span class="text-gray-600">·</span>');
         if (overflow > 0) names += `<span class="text-gray-600">+${overflow}</span>`;
 
-        lineupSection = `<div class="mt-2 flex flex-wrap items-center gap-1 text-[10px] font-mono text-gray-400 min-w-0">${names}</div>`;
+        lineupSection = `<div class="mt-2 flex flex-wrap items-center gap-1 text-xs text-gray-400 min-w-0">${names}</div>`;
         if (subs.length > 0) {
-          lineupSection += `<div class="text-[9px] text-gray-600 mt-0.5 font-mono">${subs.length} substitute${subs.length !== 1 ? 's' : ''}</div>`;
+          lineupSection += `<div class="text-xs text-gray-600 mt-0.5 ">${subs.length} substitute${subs.length !== 1 ? 's' : ''}</div>`;
         }
       } else {
         // Fallback: stacked TeamMembership avatars (when lineup_snapshot absent).
@@ -8977,9 +9195,9 @@ const HubEngine = (() => {
           avatarStack = '<div class="flex -space-x-2 overflow-hidden mt-3">';
           p.member_avatars.slice(0, 3).forEach(ma => {
             if (ma.avatar_url) {
-              avatarStack += `<img class="inline-block h-8 w-8 rounded-full ring-2 ring-[#08080C] object-cover" src="${_esc(ma.avatar_url)}" alt="${_esc(ma.initial)}" loading="lazy" decoding="async">`;
+              avatarStack += `<img class="inline-block h-8 w-8 rounded-full ring-2 ring-[#0b0c0c] object-cover" src="${_esc(ma.avatar_url)}" alt="${_esc(ma.initial)}" loading="lazy" decoding="async">`;
             } else {
-              avatarStack += `<div class="inline-flex h-8 w-8 rounded-full ring-2 ring-[#08080C] bg-gray-800 items-center justify-center text-[10px] font-bold text-white">${_esc(ma.initial)}</div>`;
+              avatarStack += `<div class="inline-flex h-8 w-8 rounded-full ring-2 ring-[#0b0c0c] bg-gray-800 items-center justify-center text-xs font-bold text-white">${_esc(ma.initial)}</div>`;
             }
           });
           avatarStack += '</div>';
@@ -8991,8 +9209,8 @@ const HubEngine = (() => {
       const avatarSrc = p.logo_url || p.profile_avatar_url || '';
       const logo = avatarSrc
         ? `<img src="${_esc(avatarSrc)}" class="w-full h-full object-cover" alt="${_esc(p.name)}" loading="lazy" decoding="async" data-fallback="hide">`
-        : `<span class="font-black text-xl" style="font-family:Outfit,sans-serif;">${_esc(p.tag)}</span>`;
-      const logoColorClass = p.is_you ? 'bg-[#00F0FF]/20 text-[#00F0FF]' : 'bg-white/5 text-gray-400';
+        : `<span class="font-black text-xl">${_esc(p.tag)}</span>`;
+      const logoColorClass = p.is_you ? 'bg-white/10 text-[color:var(--ol-saffron)]' : 'bg-white/5 text-gray-400';
 
       // Wrap in link if detail_url exists
       const href = p.detail_url ? ` href="${_esc(p.detail_url)}"` : '';
@@ -9007,7 +9225,7 @@ const HubEngine = (() => {
             </div>
             <div class="flex-1 min-w-0">
               <div class="flex items-start gap-1 flex-wrap">
-                <h3 class="font-bold text-white text-lg group-hover:text-[#00F0FF] transition-colors break-words whitespace-normal leading-tight" style="font-family:Outfit,sans-serif;">${_esc(p.name)}</h3>
+                <h3 class="font-bold text-white text-lg group-hover:text-[color:var(--ol-saffron)] transition-colors break-words whitespace-normal leading-tight">${_esc(p.name)}</h3>
                 ${youBadge}
                 ${checkedIn}
               </div>
@@ -9041,14 +9259,14 @@ const HubEngine = (() => {
       const avatarSrc = p.logo_url || p.profile_avatar_url || '';
       const avatar = avatarSrc
         ? `<img src="${_esc(avatarSrc)}" class="w-full h-full object-cover" alt="${name}" loading="lazy" decoding="async" data-fallback="hide">`
-        : `<span class="font-black text-sm" style="font-family:Outfit,sans-serif;">${tag}</span>`;
+        : `<span class="font-black text-sm">${tag}</span>`;
       const metaPill = _participantMetaPill(p);
-      const seed = p.seed ? `<span class="text-[10px] text-slate-400 font-semibold">#${p.seed}</span>` : '';
+      const seed = p.seed ? `<span class="text-xs text-slate-400 font-semibold">#${p.seed}</span>` : '';
       return `
-        <div class="rounded-2xl border border-white/10 bg-[rgba(13,20,32,0.68)] p-3.5 shadow-[0_12px_24px_rgba(0,0,0,0.32)]">
+        <div class="rounded-2xl border border-white/10 bg-[rgba(13,20,32,0.68)] p-3.5 ">
           <div class="flex items-start justify-between gap-3">
             <div class="flex items-center gap-2.5 min-w-0">
-              <div class="w-10 h-10 rounded-full border border-cyan-200/25 bg-cyan-400/10 flex items-center justify-center overflow-hidden shrink-0">
+              <div class="w-10 h-10 rounded-full border border-transparent bg-[color:var(--ol-surface-raised)] flex items-center justify-center overflow-hidden shrink-0">
                 ${avatar}
               </div>
               <div class="min-w-0">
@@ -9165,7 +9383,7 @@ const HubEngine = (() => {
       _pollState({ force: true });
       // Add a visual connection indicator
       const ind = document.getElementById('hub-ws-indicator');
-      if (ind) { ind.classList.remove('disconnected'); ind.classList.add('connected'); }
+      if (ind) { ind.classList.remove('disconnected'); ind.classList.add('connected'); const l = ind.querySelector('.ws-label'); if (l) l.textContent = 'Live updates'; }
     };
 
     _ws.onmessage = (evt) => {
@@ -9182,7 +9400,7 @@ const HubEngine = (() => {
       _wsConnected = false;
       _restartPolling();
       const ind = document.getElementById('hub-ws-indicator');
-      if (ind) { ind.classList.remove('connected'); ind.classList.add('disconnected'); }
+      if (ind) { ind.classList.remove('connected'); ind.classList.add('disconnected'); const l = ind.querySelector('.ws-label'); if (l) l.textContent = 'Auto-refresh'; }
       if (evt.code === 4001 || evt.code === 4002 || evt.code === 4003) {
         console.info(`[Hub] WS auth unavailable (${evt.code}) — using poll fallback`);
         return;
@@ -9406,9 +9624,9 @@ const HubEngine = (() => {
     };
 
     const toneStyles = {
-      danger: { text: '#ff8aa0', border: 'rgba(255,42,85,.35)', bg: 'rgba(255,42,85,.16)', shell: 'rgba(255,42,85,.22)' },
+      danger: { text: '#ff8aa0', border: 'rgba(240,133,123,.35)', bg: 'rgba(240,133,123,.16)', shell: 'rgba(240,133,123,.22)' },
       warning: { text: '#ffd56e', border: 'rgba(255,184,0,.35)', bg: 'rgba(255,184,0,.16)', shell: 'rgba(255,184,0,.22)' },
-      success: { text: '#66ffae', border: 'rgba(0,255,102,.35)', bg: 'rgba(0,255,102,.16)', shell: 'rgba(0,255,102,.22)' },
+      success: { text: '#66ffae', border: 'rgba(127,211,160,.35)', bg: 'rgba(127,211,160,.16)', shell: 'rgba(127,211,160,.22)' },
       info: { text: '#a5f3fc', border: 'rgba(34,211,238,.35)', bg: 'rgba(34,211,238,.16)', shell: 'rgba(34,211,238,.22)' },
     };
 
@@ -9481,11 +9699,11 @@ const HubEngine = (() => {
     _removeUndoBar();
     const bar = document.createElement('div');
     bar.id = 'hub-alert-undo-bar';
-    bar.className = 'fixed bottom-4 right-4 z-[120] hub-glass rounded-xl border border-cyan-400/30 bg-[#0a1728]/95 px-4 py-3 shadow-[0_12px_40px_rgba(2,8,24,.55)]';
+    bar.className = 'fixed bottom-4 right-4 z-[120] hub-glass rounded-xl border border-transparent bg-[#17181a]/95 px-4 py-3 ';
     bar.innerHTML = `
       <div class="flex items-center gap-3">
         <p class="text-xs text-gray-100">${_esc(message || 'Alert cleared.')}</p>
-        <button type="button" id="hub-alert-undo-btn" class="px-2.5 py-1 rounded-md bg-cyan-500/20 hover:bg-cyan-500/30 border border-cyan-400/30 text-cyan-200 text-[10px] font-black uppercase tracking-wider">Undo</button>
+        <button type="button" id="hub-alert-undo-btn" class="px-2.5 py-1 rounded-md bg-[color:var(--ol-surface-raised)] bg-[color:var(--ol-surface-raised)] border border-transparent text-[color:var(--ol-saffron)] text-xs font-black ">Undo</button>
       </div>`;
     document.body.appendChild(bar);
 
@@ -9918,7 +10136,7 @@ const HubEngine = (() => {
           <div class="text-center py-8">
             <i data-lucide="triangle-alert" class="w-8 h-8 text-[#FFB800] mx-auto mb-2"></i>
             <p class="text-xs text-gray-400">Could not load ticket history</p>
-            <p class="text-[10px] text-gray-600 mt-1">New submissions will still be sent successfully.</p>
+            <p class="text-xs text-gray-600 mt-1">New submissions will still be sent successfully.</p>
           </div>`;
         if (typeof lucide !== 'undefined') lucide.createIcons();
       }
@@ -9936,7 +10154,7 @@ const HubEngine = (() => {
         <div class="text-center py-8">
           <i data-lucide="inbox" class="w-8 h-8 text-gray-700 mx-auto mb-2"></i>
           <p class="text-xs text-gray-500">No support tickets yet</p>
-          <p class="text-[10px] text-gray-600 mt-1">Tickets you submit will appear here</p>
+          <p class="text-xs text-gray-600 mt-1">Tickets you submit will appear here</p>
         </div>`;
       }
       _toggleSupportLoadMore(false);
@@ -9946,8 +10164,8 @@ const HubEngine = (() => {
 
     const statusClassMap = {
       open: 'bg-[#FFB800]/12 border-[#FFB800]/20 text-[#FFB800]',
-      in_review: 'bg-[#00F0FF]/12 border-[#00F0FF]/20 text-[#00F0FF]',
-      resolved: 'bg-[#00FF66]/12 border-[#00FF66]/20 text-[#00FF66]',
+      in_review: 'bg-white/10 border-white/15 text-[color:var(--ol-saffron)]',
+      resolved: 'bg-[#7fd3a0]/12 border-[#7fd3a0]/20 text-[#7fd3a0]',
       closed: 'bg-white/10 border-white/15 text-gray-300',
     };
 
@@ -9956,13 +10174,13 @@ const HubEngine = (() => {
       return `
         <div class="p-4 rounded-xl border border-white/8 bg-white/[0.02] mb-3">
           <div class="flex items-center justify-between gap-2 mb-2">
-            <span class="text-[10px] font-black uppercase tracking-widest text-[var(--game-primary)]">${_esc(ticket.category_display || 'Support')}</span>
-            <span class="text-[10px] text-gray-600">${_esc(ticket.time_ago || '')}</span>
+            <span class="text-xs font-black text-[var(--game-primary)]">${_esc(ticket.category_display || 'Support')}</span>
+            <span class="text-xs text-gray-600">${_esc(ticket.time_ago || '')}</span>
           </div>
           <p class="text-sm font-bold text-white">${_esc(ticket.subject || '')}</p>
-          ${ticket.match_ref ? `<p class="text-[10px] text-[#FFB800] mt-1">Match: ${_esc(ticket.match_ref)}</p>` : ''}
+          ${ticket.match_ref ? `<p class="text-xs text-[#FFB800] mt-1">Match: ${_esc(ticket.match_ref)}</p>` : ''}
           <p class="text-xs text-gray-400 mt-2 leading-relaxed">${_esc(ticket.message || '')}</p>
-          <div class="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[10px] font-bold uppercase tracking-wide ${badgeClass}">${_esc(ticket.status_display || 'Open')}</div>
+          <div class="mt-3 inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-xs font-bold ${badgeClass}">${_esc(ticket.status_display || 'Open')}</div>
         </div>`;
     }).join('');
 
@@ -10140,6 +10358,7 @@ const HubEngine = (() => {
     copyReminder,
     pingMissingIds,
     bracketZoom,
+    bracketFit,
     bracketReset,
     // Module 5: Bounty Board
     openPrizeModal,
@@ -10176,6 +10395,7 @@ const HubEngine = (() => {
     refreshScheduleMatches,
     scheduleSelectDay,
     openMatchLobby,
+    openMatchRoom,
     openMatchReport,
     closeReportModal,
     openRescheduleProposal,
@@ -10192,3 +10412,15 @@ const HubEngine = (() => {
 
 // Expose on window so csp-delegator can resolve "HubEngine.*" paths
 window.HubEngine = HubEngine;
+
+// Times in the hub are rendered in the viewer's local time; say so, with the offset.
+(function labelHubTimezone() {
+  const apply = () => {
+    const zone = Intl.DateTimeFormat().resolvedOptions().timeZone || '';
+    const offset = new Date().toLocaleTimeString([], { timeZoneName: 'short' }).split(' ').pop();
+    document.querySelectorAll('[data-hub-timezone]').forEach((el) => {
+      el.textContent = `Times are shown in your local time${zone ? ` (${zone}, ${offset})` : ''}.`;
+    });
+  };
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
+})();
