@@ -345,3 +345,97 @@ def test_final_standings_keep_the_runner_up_when_the_saved_result_has_none(organ
     rows = PlacementService.build_final_standings(t)
     assert [r['placement'] for r in rows][:2] == [1, 2]
     assert rows[0]['team_name'] == champion and rows[1]['team_name'] == final.participant1_name
+
+
+# ── Double elimination: finalization needs the grand final (and the reset only when it was activated) ──────────────
+
+def _double_elimination(organizer, game, slug, n=4):
+    from apps.tournaments.services import format_strategy as fs
+    t = _tournament(organizer, game, slug, fmt=Tournament.DOUBLE_ELIM)
+    for r in _solo_registrations(t, [f'{slug}{i}' for i in range(n)]):
+        assert r.tournament_id == t.id
+    fs.DoubleEliminationStrategy().generate_fixtures(t, {})
+    return t
+
+
+def _play_pending(t, *, lb_finalist_wins_final=False, limit=1, skip_reset=False):
+    """Play up to ``limit`` ready matches (first-listed side wins; in the grand final the lower-bracket side when asked)."""
+    from apps.brackets.models import BracketNode
+    from apps.tournaments.services.match_service import MatchService
+    played = 0
+    top = BracketNode.objects.filter(bracket__tournament=t, bracket_type='main').order_by('-round_number').first()
+    for m in Match.objects.filter(tournament=t, is_deleted=False).exclude(state__in=['completed', 'cancelled']).order_by('round_number', 'match_number'):
+        if not (m.participant1_id and m.participant2_id) or played >= limit:
+            continue
+        node = BracketNode.objects.filter(match=m).first()
+        if skip_reset and node is not None and node.id == top.id:
+            continue
+        is_final = node is not None and node.parent_node_id == top.id
+        MatchService.organizer_submit_score(m, *((0, 1) if is_final and lb_finalist_wins_final else (1, 0)))
+        BracketService.update_bracket_after_match(m)
+        played += 1
+    return played
+
+
+def _guard(t):
+    from apps.tournaments.services.lifecycle_service import _guard_complete
+    return _guard_complete(t)
+
+
+def test_double_elimination_cannot_finish_after_only_the_winners_first_round(organizer, game):
+    t = _double_elimination(organizer, game, 'de-early')
+    assert _play_pending(t, limit=10) >= 1          # every currently-created match is now completed
+    assert _guard(t)                                # grand final not played yet → refused
+
+
+def test_double_elimination_finishes_when_the_undefeated_finalist_wins_the_grand_final(organizer, game):
+    t = _double_elimination(organizer, game, 'de-clean')
+    for _ in range(20):
+        if not _play_pending(t, limit=1):
+            break
+    assert _guard(t) is None
+
+
+def test_double_elimination_needs_the_reset_when_the_lower_bracket_finalist_wins_the_grand_final(organizer, game):
+    t = _double_elimination(organizer, game, 'de-reset')
+    for _ in range(20):
+        if not _play_pending(t, lb_finalist_wins_final=True, limit=1, skip_reset=True):
+            break
+    from apps.brackets.models import BracketNode
+    reset = BracketNode.objects.filter(bracket__tournament=t, bracket_type='main').order_by('-round_number').first()
+    assert reset.is_bye is False and not reset.winner_id
+    assert _guard(t)                                # the reset match exists and is unplayed
+    assert _play_pending(t, limit=1) == 1
+    assert _guard(t) is None
+
+
+@pytest.mark.django_db
+def test_an_id_that_fits_two_entrants_is_refused_for_finalization_not_guessed(organizer, game):
+    """Registration ids and user ids that mirror each other, with a stored label naming neither: nothing says who won."""
+    from django.core.exceptions import ValidationError
+    from apps.tournaments.services.result_identity import AmbiguousParticipant, resolve_registration
+    t = _tournament(organizer, game, 'it-ambiguous')
+    ua = User.objects.create_user(id=3001, username='mirror_a', email='ma@t.test', password='x')
+    ub = User.objects.create_user(id=3000, username='mirror_b', email='mb@t.test', password='x')
+    Registration.objects.create(id=3000, tournament=t, user=ua, status=Registration.CONFIRMED, registration_data={})
+    Registration.objects.create(id=3001, tournament=t, user=ub, status=Registration.CONFIRMED, registration_data={})
+    Match.objects.create(tournament=t, round_number=1, match_number=1, participant1_id=3000, participant1_name='Alias',
+                         participant2_id=3001, participant2_name='Other', state=Match.SCHEDULED)
+    with pytest.raises(AmbiguousParticipant) as exc:
+        resolve_registration(t, 3000, 'Alias', strict=True)
+    assert isinstance(exc.value, ValidationError)
+    assert resolve_registration(t, 3000, 'mirror_a', strict=True).user_id == 3001  # a matching name still settles it
+    assert resolve_registration(t, 3000, 'Alias') is not None                       # display paths keep their fallback
+
+
+@pytest.mark.django_db
+def test_team_registration_status_change_logs_no_error_and_creates_no_personal_activity(settings, caplog):
+    """Team registrations have no user (registration_user_xor_team): the old call tried UserActivity(user_id=None) and logged an error."""
+    import logging
+    from apps.user_profile.integrations.tournaments import on_registration_status_change
+    from apps.user_profile.models import UserActivity
+    settings.USER_PROFILE_INTEGRATION_ENABLED = True
+    with caplog.at_level(logging.ERROR):
+        on_registration_status_change(user_id=None, tournament_id=1, registration_id=1, status='approved', actor_user_id=None)
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert not UserActivity.objects.exists()

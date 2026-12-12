@@ -9,6 +9,8 @@ from __future__ import annotations
 
 from typing import Optional
 
+from django.core.exceptions import ValidationError
+
 from apps.tournaments.models import Match, Registration, Tournament
 
 
@@ -33,18 +35,29 @@ def _names_of(reg: Registration) -> set[str]:
     return names
 
 
-def _convention(tournament: Tournament, pks: set, user_ids: set) -> str:
-    """'pk' or 'user' from what the tournament's matches already store; 'pk' when it cannot be told."""
+class AmbiguousParticipant(ValidationError):
+    """A stored participant id fits two different entrants and nothing in the data says which one it names."""
+
+
+def _convention(tournament: Tournament, pks: set, user_ids: set) -> Optional[str]:
+    """'pk' or 'user' from what the tournament's matches already store; None when the ids fit both (or neither)."""
     ids = set()
     for p1, p2 in Match.objects.filter(tournament=tournament, is_deleted=False).values_list('participant1_id', 'participant2_id'):
         ids.update(i for i in (p1, p2) if i)
     if ids and ids <= user_ids and not ids <= pks:
         return 'user'
-    return 'pk'
+    if ids and ids <= pks and not ids <= user_ids:
+        return 'pk'
+    return None
 
 
-def resolve_registration(tournament: Tournament, participant_id: Optional[int], name: str = '') -> Optional[Registration]:
-    """The Registration a match participant id (plus its stored display name) refers to, or None."""
+def resolve_registration(tournament: Tournament, participant_id: Optional[int], name: str = '', *, strict: bool = False) -> Optional[Registration]:
+    """The Registration a match participant id (plus its stored display name) refers to, or None.
+
+    When the id fits two entrants and neither the name nor the tournament's id convention decides, ``strict`` raises
+    AmbiguousParticipant (use it wherever a wrong pick would crown or reward the wrong player); otherwise the
+    registration-id reading is returned for display purposes.
+    """
     qs = Registration.objects.select_related('user').filter(tournament=tournament, is_deleted=False)
     if participant_id and (tournament.participation_type or '').lower() == Tournament.TEAM:
         reg = qs.filter(team_id=participant_id).first()
@@ -60,7 +73,12 @@ def resolve_registration(tournament: Tournament, participant_id: Optional[int], 
                 return matches[0]
         pks = set(qs.values_list('pk', flat=True))
         user_ids = set(qs.exclude(user_id__isnull=True).values_list('user_id', flat=True))
-        return by_user if _convention(tournament, pks, user_ids) == 'user' else by_pk
+        convention = _convention(tournament, pks, user_ids)
+        if convention is None and strict:
+            raise AmbiguousParticipant(
+                f"Participant id {participant_id} matches two different entrants ({by_pk.pk} and {by_user.pk}) and the stored "
+                "name does not settle which; resolve the result manually before finalizing.")
+        return by_user if convention == 'user' else by_pk
     reg = by_pk or by_user
     if reg or not wanted:
         return reg
