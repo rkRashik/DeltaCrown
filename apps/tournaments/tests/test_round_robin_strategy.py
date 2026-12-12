@@ -501,3 +501,21 @@ def test_generate_fixtures_with_2_players_creates_1_match(rr_tournament, strateg
     result = strategy.generate_fixtures(rr_tournament, {})
     assert result["fixtures"] == 1
     assert result["expected_fixtures"] == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('players, cycles, matchdays', [(3, 1, 3), (4, 1, 3), (5, 1, 5), (4, 2, 6)])
+def test_fixtures_are_split_into_matchdays_where_nobody_plays_twice(rr_tournament, strategy, players, cycles, matchdays):
+    for i in range(players):
+        _make_confirmed_player(None, username=f"md_player{i}", tournament=rr_tournament)
+
+    strategy.generate_fixtures(rr_tournament, {"rounds": cycles})
+
+    by_day = {}
+    pairs = []
+    for m in Match.objects.filter(tournament=rr_tournament, is_deleted=False):
+        by_day.setdefault(m.round_number, []).extend([m.participant1_id, m.participant2_id])
+        pairs.append(frozenset((m.participant1_id, m.participant2_id)))
+    assert sorted(by_day) == list(range(1, matchdays + 1))
+    assert all(len(ids) == len(set(ids)) for ids in by_day.values())
+    assert len(pairs) == cycles * players * (players - 1) // 2 and len(set(pairs)) * cycles == len(pairs)

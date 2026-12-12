@@ -63,7 +63,8 @@ def patched_read_model(monkeypatch):
             pk=1, id=1, format=format, is_deleted=False,
         )
         bracket = SimpleNamespace(id=bracket_id, tournament=tournament,
-                                   total_rounds=total_rounds)
+                                   total_rounds=total_rounds,
+                                   get_round_name=lambda rn: f'Knockout {rn}')
 
         class _MatchQS(list):
             def order_by(self, *a): return self
@@ -153,6 +154,11 @@ class TestCanonicalRoundAndStage:
         n = _fake_node(match_id=1, round_number=1)
         rm = patched_read_model(format='group_playoff', matches=[m], nodes=[n])
         assert rm.by_id(1)['stage'] == 'knockout'
+
+    def test_group_fixtures_do_not_borrow_knockout_round_names(self, patched_read_model):
+        m = _fake_match(id=1, round_number=2, bracket_id=None)
+        view = patched_read_model(format='group_playoff', matches=[m]).by_id(1)
+        assert view['round_label'] == 'Round 2'
 
     def test_group_playoff_without_node_is_group(self, patched_read_model):
         m = _fake_match(id=1, round_number=1, bracket_id=None)

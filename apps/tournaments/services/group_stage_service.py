@@ -868,6 +868,7 @@ class GroupStageService:
             # Double round-robin (4 players → 12 matches per group)
             count = GroupStageService.generate_group_matches(stage.id, rounds=2)
         """
+        from apps.tournament_ops.services.bracket_generators.base import generate_round_robin_pairings
         from apps.tournaments.models import GroupStage
 
         if rounds < 1:
@@ -902,15 +903,18 @@ class GroupStageService:
                     return standing.user_id, f"User #{standing.user_id}"
                 return None, "TBD"
 
-            # Generate all unique pairings (round-robin)
-            base_pairings = []
-            for i in range(len(participants)):
-                for j in range(i + 1, len(participants)):
-                    base_pairings.append((participants[i], participants[j]))
+            # Circle-method pairings, split into matchdays: a player already booked today starts the next day.
+            base_pairings, booked, matchday = [], set(), 1
+            for i, j in generate_round_robin_pairings(len(participants)):
+                if booked & {i, j}:
+                    matchday, booked = matchday + 1, set()
+                booked |= {i, j}
+                base_pairings.append((matchday, participants[i], participants[j]))
+            days_per_cycle = matchday
 
             match_counter = 0
             for rnd in range(1, rounds + 1):
-                for p1, p2 in base_pairings:
+                for day, p1, p2 in base_pairings:
                     match_counter += 1
                     # In even rounds, swap home/away to represent the reverse fixture
                     if rnd % 2 == 0:
@@ -929,7 +933,7 @@ class GroupStageService:
                         participant1_name=home_name,
                         participant2_id=away_id,
                         participant2_name=away_name,
-                        round_number=rnd,
+                        round_number=(rnd - 1) * days_per_cycle + day,
                         match_number=match_counter,
                         state=Match.SCHEDULED,
                         lobby_info={
