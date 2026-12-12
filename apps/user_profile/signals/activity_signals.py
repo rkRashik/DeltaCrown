@@ -38,7 +38,14 @@ def on_tournament_registration(sender, instance, created, **kwargs):
     # Only record if status is CONFIRMED
     if instance.status != 'confirmed':
         return
-    
+
+    # A team registration has no user (registration_user_xor_team). One join event per registration is all the activity
+    # table allows (unique on source_model, source_id, event_type), so per-player events for a lineup would need a schema
+    # change; until then team joins are not recorded here (they never were: this used to raise and log an error).
+    if instance.user_id is None:
+        logger.debug("Registration %s belongs to a team; no individual join activity recorded", instance.id)
+        return
+
     try:
         # Record tournament join event (idempotent)
         event = UserActivityService.record_tournament_join(

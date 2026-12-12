@@ -599,7 +599,7 @@ class WinnerDeterminationService:
             # Find which registration this winner_id belongs to
             third_place = resolve_registration(
                 self.tournament, third_place_match.winner_id,
-                participant_name(third_place_match, third_place_match.winner_id),
+                participant_name(third_place_match, third_place_match.winner_id), strict=True,
             )
             
             if third_place:
@@ -635,7 +635,7 @@ class WinnerDeterminationService:
             
             # Exclude winner and runner_up from losers list
             if loser_id and loser_id not in [winner_id, runner_up_id]:
-                loser_reg = resolve_registration(self.tournament, loser_id, participant_name(match, loser_id))
+                loser_reg = resolve_registration(self.tournament, loser_id, participant_name(match, loser_id), strict=True)
                 if loser_reg:
                     semi_final_losers.append(loser_reg)
         

@@ -37,6 +37,7 @@ from apps.tournaments.models import (
     Tournament,
     TournamentResult,
 )
+from apps.tournaments.services.result_identity import AmbiguousParticipant
 from apps.tournaments.services.winner_service import WinnerDeterminationService
 
 logger = logging.getLogger(__name__)
@@ -331,7 +332,7 @@ class PlacementService:
             lookup_order = ['team_id', 'user_id', 'pk']
         elif participation_type == Tournament.SOLO:
             from apps.tournaments.services.result_identity import resolve_registration
-            reg = resolve_registration(tournament, participant_id, participant_name)
+            reg = resolve_registration(tournament, participant_id, participant_name, strict=True)
             if reg or not participant_id:
                 return reg
             lookup_order = ['team_id']
@@ -596,6 +597,8 @@ class PlacementService:
             try:
                 service = WinnerDeterminationService(tournament, created_by=actor)
                 result = service.determine_winner()
+            except AmbiguousParticipant:
+                raise  # never fall back to a guess when the stored id could name two entrants
             except Exception as det_err:
                 # Determination can fail if bracket matches aren't all resolved
                 # (e.g. legacy tournaments with disputed/skipped matches). In

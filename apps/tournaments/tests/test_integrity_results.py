@@ -429,6 +429,28 @@ def test_an_id_that_fits_two_entrants_is_refused_for_finalization_not_guessed(or
 
 
 @pytest.mark.django_db
+def test_ambiguous_final_blocks_completion_instead_of_crowning_a_guess(organizer, game):
+    """Through the real finalize path: no champion, no result row, no error; the organizer gets the reason."""
+    from apps.brackets.models import Bracket
+    from apps.tournaments.models.result import TournamentResult
+    from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
+    t = _tournament(organizer, game, 'it-ambiguous-final')
+    ua = User.objects.create_user(id=3101, username='mirror_c', email='mc@t.test', password='x')
+    ub = User.objects.create_user(id=3100, username='mirror_d', email='md@t.test', password='x')
+    Registration.objects.create(id=3100, tournament=t, user=ua, status=Registration.CONFIRMED, registration_data={})
+    Registration.objects.create(id=3101, tournament=t, user=ub, status=Registration.CONFIRMED, registration_data={})
+    bracket = Bracket.objects.create(tournament=t, format=Bracket.SINGLE_ELIMINATION, total_rounds=1, total_matches=1)
+    Match.objects.create(tournament=t, bracket=bracket, round_number=1, match_number=1, participant1_id=3100, participant1_name='Alias',
+                         participant2_id=3101, participant2_name='Other', winner_id=3100, loser_id=3101,
+                         participant1_score=2, participant2_score=1, state=Match.COMPLETED)
+    ok, reason = TournamentLifecycleService.maybe_finalize_tournament(t.id)
+    t.refresh_from_db()
+    assert ok is False and 'Cannot tell which entrant won' in reason
+    assert t.status == Tournament.LIVE
+    assert not TournamentResult.objects.filter(tournament=t).exists()
+
+
+@pytest.mark.django_db
 def test_team_registration_status_change_logs_no_error_and_creates_no_personal_activity(settings, caplog):
     """Team registrations have no user (registration_user_xor_team): the old call tried UserActivity(user_id=None) and logged an error."""
     import logging
@@ -439,6 +461,20 @@ def test_team_registration_status_change_logs_no_error_and_creates_no_personal_a
         on_registration_status_change(user_id=None, tournament_id=1, registration_id=1, status='approved', actor_user_id=None)
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert not UserActivity.objects.exists()
+
+
+@pytest.mark.django_db
+def test_confirmed_team_registration_logs_no_error_from_the_join_signal(organizer, game, caplog):
+    """The join signal handed user_id=None to the activity table (NOT NULL) and logged an error for every confirmed team.
+    The table allows one join event per registration, so a team registration (no user) records none until that changes."""
+    import logging
+    from apps.user_profile.models import UserActivity
+    t = _tournament(organizer, game, 'it-team-join', ptype=Tournament.TEAM, status=Tournament.REGISTRATION_OPEN)
+    with caplog.at_level(logging.ERROR):
+        reg = Registration.objects.create(tournament=t, team_id=777, status=Registration.CONFIRMED, registration_data={})
+        reg.save()
+    assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
+    assert not UserActivity.objects.filter(source_id=reg.id).exists()
 
 
 @pytest.mark.django_db
