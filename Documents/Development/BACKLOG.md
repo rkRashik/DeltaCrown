@@ -216,6 +216,13 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 - Independent critique follow-ups beyond the acceptance fixes include keyboard search recovery, consistent phone navigation across task routes, action feedback and heading hierarchy. Additional game profiles and legacy formats require separate validation. Owner acceptance and actual in-game play gate the eFootball Solo 1v1 pilot.
 - Production changes require separate owner approval.
 
+## OL-15
+
+**Tournament integrity and experience — P0 / IN REVIEW (draft PRs #95, #94)**
+
+- Integrity (#95): OL-001..009 in [TOURNAMENT_INTEGRITY](TOURNAMENT_INTEGRITY.md), each with a regression test. Experience (#94): state-driven hub, premium bracket for every format, Prizes and Participants rebuild, neutral hub palette.
+- Open: double-elimination finalization guard, Edge and 125% re-run after the final changes, redesign of the remaining detail and hub tabs, 28 baseline test failures that also fail on master. Owner rehearsal and a full-bracket play-through gate the pilot.
+
 ## OL-DOC-01
 
 **Development management workspace — documentation / DONE (PR #38 merged)**

@@ -14,6 +14,11 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 * On 2026-12-11, the readiness pass covers the organizer's operational tabs, payment setup and authorized review, and both registration flows. Draft PR #92 records the current CI and baseline comparison.
 * Browser checks used synthetic fixtures and loopback PostgreSQL. The populated overview made one initial TOC API request compared with three on master. No schema migration is part of OL-14.
 
+## Tournament integrity and experience (2026-12-12)
+
+* OL-15 has two draft PRs, neither merged nor deployed: [#95](https://github.com/rkRashik/DeltaCrown/pull/95) integrity fixes (wrong champion across solo id conventions, Battle Royale lobby constraint, Configure Groups, group standings 500, Swiss early finalization, listing 500 with a prize pool, lost runner-up) and [#94](https://github.com/rkRashik/DeltaCrown/pull/94) experience work (shared bracket renderer with double-elimination lanes, Swiss boards, Battle Royale lobby results, mobile round chips, rebuilt Prizes and Participants tabs, neutral hub palette). **Merge #95 first.**
+* Evidence and the format coverage matrix are in [TOURNAMENT_INTEGRITY](TOURNAMENT_INTEGRITY.md). The eFootball public pilot remains NO-GO until the owner repeats the rehearsal on the review links and plays a full bracket.
+
 ## Production (historical snapshot, 2026-11-10)
 
 * LIVE on master `7afd6f68d37793a0ee376b3aaf4115c84230df88` (Render deploy `dep-dbpk6jbbc2fs73ae5m9g`, manual deploy, live 16:19 UTC 2026-11-10; verified read-only through the Render API). Auto-deploy is OFF.
