@@ -1685,6 +1685,33 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
     }
 
 
+def _battle_royale_lobbies_payload(tournament, registration):
+    """Battle Royale has no bracket: show each lobby with its persisted placements and kills (never TBD-vs-TBD cards)."""
+    from apps.organizations.models import Team
+
+    lobbies = [m for m in Match.objects.filter(tournament=tournament, is_deleted=False).order_by('match_number', 'id')
+               if (m.lobby_info or {}).get('br_session')]
+    rows_by_lobby = {m.id: sorted(((m.game_scores or {}).get('br_results') or []), key=lambda r: int(r.get('placement') or 99))
+                     for m in lobbies}
+    team_ids = {int(r['participant_id']) for rows in rows_by_lobby.values() for r in rows if r.get('participant_id')}
+    names = dict(Team.objects.filter(id__in=team_ids).values_list('id', 'name')) if team_ids else {}
+    my_id = getattr(registration, 'team_id', None) or getattr(registration, 'user_id', None)
+    return {
+        'generated': True, 'generated_mode': 'lobbies', 'format': tournament.format,
+        'format_display': tournament.get_format_display(), 'rounds': [], 'my_participant_id': my_id,
+        'lobbies': [{
+            'id': m.id, 'name': f"Lobby {(m.lobby_info or {}).get('session_number') or m.match_number}",
+            'map_name': (m.lobby_info or {}).get('map_name') or '', 'state': m.state, 'state_display': m.get_state_display(),
+            'completed': m.state in (Match.COMPLETED, Match.FORFEIT),
+            'scheduled_at': m.scheduled_time.isoformat() if m.scheduled_time else None,
+            'results': [{'placement': int(r.get('placement') or 0), 'kills': int(r.get('kills') or 0),
+                         'name': names.get(int(r['participant_id']), f"Squad {r['participant_id']}"),
+                         'is_mine': bool(my_id and int(r['participant_id']) == my_id)}
+                        for r in rows_by_lobby[m.id] if r.get('participant_id')],
+        } for m in lobbies],
+    }
+
+
 def _double_elimination_rounds(bracket, media_map):
     """Winners, losers and grand-final rounds as separate lanes (the same round number exists in several lanes)."""
     from apps.brackets.models import BracketNode
@@ -4090,6 +4117,9 @@ class HubBracketAPIView(LoginRequiredMixin, View):
         lock_resp = _forbidden_if_critical_locked(request, tournament, registration)
         if lock_resp:
             return lock_resp
+
+        if tournament.format == Tournament.BATTLE_ROYALE:
+            return _json_response(_battle_royale_lobbies_payload(tournament, registration), cache_control='private, max-age=15')
 
         try:
             bracket = Bracket.objects.get(tournament=tournament)

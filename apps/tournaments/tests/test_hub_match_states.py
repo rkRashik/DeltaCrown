@@ -268,3 +268,33 @@ def test_double_elimination_hub_bracket_keeps_winners_losers_and_grand_final_apa
     assert {'winners', 'losers', 'grand_final'} <= set(lanes)
     assert not any(r['round_name'].startswith('Round of') for r in data['rounds'])
     assert all(m.get('lane') == r['lane'] for r in data['rounds'] for m in r['matches'])
+
+
+def test_battle_royale_hub_shows_lobby_results_not_tbd_cards(arena, client):
+    from django.urls import reverse
+    from apps.organizations.models import Team
+    from apps.tournaments.services import format_strategy as fs
+    from apps.tournaments.services.br_scoring_service import BRScoringService
+    _, _, me, _ = arena
+    organizer = User.objects.get(username='hs-org')
+    game = Game.objects.get(slug='hub-state-game')
+    now = timezone.now()
+    t = Tournament.objects.create(
+        name='Hub BR Cup', slug='hub-br-cup', organizer=organizer, game=game, format=Tournament.BATTLE_ROYALE,
+        participation_type=Tournament.TEAM, max_participants=8, min_participants=2, status=Tournament.LIVE,
+        registration_start=now - timedelta(days=3), registration_end=now - timedelta(days=2), tournament_start=now - timedelta(days=1))
+    teams = [Team.objects.create(name=f'Squad {i}', slug=f'hub-squad-{i}', game_id=game.id) for i in range(3)]
+    regs = [Registration.objects.create(tournament=t, team_id=tm.id, status=Registration.CONFIRMED, registration_data={}) for tm in teams]
+    fs.BattleRoyaleStrategy().generate_fixtures(t, {'lobbies_per_match_day': 2})
+    lobby1 = Match.objects.filter(tournament=t).order_by('match_number').first()
+    BRScoringService.apply_lobby_results(lobby1, [
+        {'participant_id': teams[0].id, 'placement': 2, 'kills': 3},
+        {'participant_id': teams[1].id, 'placement': 1, 'kills': 7},
+        {'participant_id': teams[2].id, 'placement': 3, 'kills': 0}])
+    client.force_login(organizer)
+    data = client.get(reverse('tournaments:hub_bracket_api', kwargs={'slug': t.slug})).json()
+    assert data['generated_mode'] == 'lobbies' and data['rounds'] == []
+    done, waiting = data['lobbies'][0], data['lobbies'][1]
+    assert done['completed'] and [r['name'] for r in done['results']] == ['Squad 1', 'Squad 0', 'Squad 2']
+    assert [r['kills'] for r in done['results']] == [7, 3, 0]
+    assert not waiting['completed'] and waiting['results'] == []

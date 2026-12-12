@@ -6121,6 +6121,24 @@ const HubEngine = (() => {
       });
     }
 
+    if (data.generated_mode === 'lobbies') {
+      const lobbies = Array.isArray(data.lobbies) ? data.lobbies : [];
+      tree.innerHTML = lobbies.length ? `<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">${lobbies.map((lobby) => {
+        const rows = (lobby.results || []).map((r) => `
+          <li class="flex items-center gap-3 py-2 ${r.is_mine ? 'text-[color:var(--ol-saffron)]' : 'text-white'}">
+            <span class="w-8 text-sm tabular-nums text-gray-400">#${r.placement}</span>
+            <span class="flex-1 min-w-0 truncate text-sm ${r.is_mine ? 'font-semibold' : ''}">${_esc(r.name)}${r.is_mine ? ' (your squad)' : ''}</span>
+            <span class="text-sm tabular-nums text-gray-300">${r.kills} kills</span>
+          </li>`).join('');
+        const meta = [lobby.map_name, lobby.completed ? 'Completed' : (lobby.state_display || 'Scheduled')].filter(Boolean).join(' · ');
+        return `<section class="rounded-xl bg-white/[0.04] p-5" aria-label="${_esc(lobby.name)}">
+          <div class="flex items-baseline justify-between gap-3 mb-2"><h3 class="font-semibold text-lg text-white">${_esc(lobby.name)}</h3><span class="text-xs text-gray-400">${_esc(meta)}</span></div>
+          ${rows ? `<ol class="divide-y divide-white/5">${rows}</ol>` : '<p class="text-sm text-gray-400 py-2">Results appear here once the organizer submits this lobby.</p>'}
+        </section>`;
+      }).join('')}</div>` : '<p class="text-sm text-gray-400">No lobbies have been created yet.</p>';
+      return;
+    }
+
     const fmt = (data.format || '').toLowerCase();
     const isDE = fmt.includes('double');
 
@@ -6164,15 +6182,7 @@ const HubEngine = (() => {
             const isLive = m.state === 'live';
             const isDone = m.state === 'completed' || m.state === 'forfeit';
 
-            const stateColors = {
-              live: '#f0857b', ready: '#7fd3a0', check_in: '#E2B761',
-              scheduled: '#FFB800', completed: '#4B5563', forfeit: '#4B5563'
-            };
-            const borderColor = isLive ? stateColors.live : isDone
-              ? (p1.is_winner || p2.is_winner ? '#7fd3a0' : '#4B5563')
-              : (stateColors[m.state] || '#4B5563');
-
-            const p1Avatar = _renderAvatarInner(p1.name || 'TBD', p1.logo_url || '', 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
+            const p1Avatar = _renderAvatarInner(p1.name || 'TBD', p1.logo_url || '', 'text-xs font-semibold text-white flex items-center justify-center', 'w-full h-full object-cover');
             const p2Avatar = _renderAvatarInner(p2.name || 'TBD', p2.logo_url || '', 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
 
             const p1NameCls = p1.is_winner ? 'font-display font-bold text-sm text-white' : (isDone && !p1.is_winner ? 'font-display text-sm text-gray-500' : 'font-display text-sm text-white');
@@ -6187,17 +6197,14 @@ const HubEngine = (() => {
               stateHtml = `<span class="text-xs font-bold text-gray-600">FT</span>`;
             } else {
               const upLabel = m.state === 'check_in' ? 'CI' : m.state === 'ready' ? 'RDY' : 'VS';
-              stateHtml = `<span class="text-xs font-bold px-1.5 py-0.5 rounded" style="color:rgba(255,184,0,0.7);background:rgba(255,184,0,0.08);">${upLabel}</span>`;
+              stateHtml = `<span class="text-xs font-semibold px-1.5 py-0.5 rounded bg-white/10 text-gray-300">${upLabel}</span>`;
             }
 
-            const cardOpacity = !isDone && !isLive ? 'opacity-60' : '';
-            const pendingCardStyle = !isDone && !isLive ? 'background:rgba(5,5,8,0.5);' : '';
-
             groupedHtml += `
-              <div class="premium-card p-4 border-l-4 hover:bg-white/5 transition ${cardOpacity}" style="border-left-color:${borderColor};${pendingCardStyle}">
+              <div class="rounded-xl bg-white/[0.04] p-4 transition hover:bg-white/[0.07]">
                 <div class="flex items-center justify-between">
                   <div class="flex items-center gap-3 flex-1 min-w-0">
-                    <div class="w-8 h-8 rounded bg-[#050508] overflow-hidden shrink-0">${p1Avatar}</div>
+                    <div class="w-8 h-8 rounded bg-white/10 overflow-hidden shrink-0">${p1Avatar}</div>
                     <span class="${p1NameCls} truncate">${_esc(p1.name)}</span>
                   </div>
                   <div class="flex items-center gap-3 shrink-0 mx-4">
@@ -6207,7 +6214,7 @@ const HubEngine = (() => {
                   </div>
                   <div class="flex items-center gap-3 flex-1 min-w-0 justify-end">
                     <span class="${p2NameCls} truncate text-right">${_esc(p2.name)}</span>
-                    <div class="w-8 h-8 rounded bg-[#050508] overflow-hidden shrink-0">${p2Avatar}</div>
+                    <div class="w-8 h-8 rounded bg-white/10 overflow-hidden shrink-0">${p2Avatar}</div>
                   </div>
                 </div>
               </div>`;
