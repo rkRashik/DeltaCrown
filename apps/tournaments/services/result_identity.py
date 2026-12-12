@@ -10,6 +10,7 @@ from __future__ import annotations
 from typing import Optional
 
 from django.core.exceptions import ValidationError
+from django.db.models import Q
 
 from apps.tournaments.models import Match, Registration, Tournament
 
@@ -80,9 +81,31 @@ def resolve_registration(tournament: Tournament, participant_id: Optional[int], 
                 "name does not settle which; resolve the result manually before finalizing.")
         return by_user if convention == 'user' else by_pk
     reg = by_pk or by_user
+    if reg and wanted and wanted not in _names_of(reg):
+        # A removed (soft-deleted) entrant's number must not be read as whoever else holds it.
+        removed = Registration.objects.deleted_only().select_related('user').filter(
+            Q(pk=participant_id) | Q(user_id=participant_id), tournament=tournament)
+        if any(wanted in _names_of(r) for r in removed):
+            if strict:
+                raise AmbiguousParticipant(
+                    f"Participant id {participant_id} belongs to a removed entrant; resolve the result manually.")
+            return None
     if reg or not wanted:
         return reg
     return next((r for r in qs if wanted in _names_of(r)), None)
+
+
+def solo_result_user_ids(match: Match) -> Optional[tuple]:
+    """(winner, loser) user ids of a head-to-head Solo result; None for team, lobby or unresolvable results."""
+    tournament = match.tournament
+    if tournament.participation_type != Tournament.SOLO or tournament.format == Tournament.BATTLE_ROYALE:
+        return None
+    try:
+        regs = [resolve_registration(tournament, pid, participant_name(match, pid), strict=True)
+                for pid in (match.winner_id, match.loser_id)]
+    except AmbiguousParticipant:
+        return None
+    return tuple(r.user_id for r in regs) if all(r and r.user_id for r in regs) else None
 
 
 def participant_name(match: Match, participant_id: Optional[int]) -> str:
