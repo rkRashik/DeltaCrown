@@ -4874,8 +4874,11 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         'form': form,
                     })
 
+                # The group service owns ranking (the game's tiebreakers) and sets qualification from it: show that
+                # order. Only rows nobody has ranked yet (rank 0) fall back to a points-based order.
                 rows.sort(
                     key=lambda row: (
+                        int(row.get('rank') or 0) or 10 ** 6,
                         -float(row.get('points') or 0),
                         -int(row.get('won') or 0),
                         -int(row.get('goal_difference') or 0),
@@ -4883,8 +4886,9 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         str(row.get('name') or '').lower(),
                     )
                 )
-                for idx, row in enumerate(rows, 1):
-                    row['rank'] = idx
+                if not any(row.get('rank') for row in rows):
+                    for idx, row in enumerate(rows, 1):
+                        row['rank'] = idx
 
                 groups_data.append({
                     'name': group.name,

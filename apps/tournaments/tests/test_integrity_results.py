@@ -439,3 +439,26 @@ def test_team_registration_status_change_logs_no_error_and_creates_no_personal_a
         on_registration_status_change(user_id=None, tournament_id=1, registration_id=1, status='approved', actor_user_id=None)
     assert not [r for r in caplog.records if r.levelno >= logging.ERROR]
     assert not UserActivity.objects.exists()
+
+
+@pytest.mark.django_db
+def test_hub_group_standings_follow_the_persisted_rank_that_decides_qualification(client, organizer, game):
+    """The hub re-sorted rows by its own tiebreak (wins, name) and renumbered them, so a rank-3 row could show 'Qualified'
+    above a rank-2 row marked 'Eliminated'. Rank and qualification come from the group service's tiebreakers."""
+    from apps.tournaments.models import Group, GroupStanding
+    t = _group_tournament(organizer, game, 'it-hub-rank', players=4)
+    regs = list(Registration.objects.filter(tournament=t).order_by('id'))
+    group = Group.objects.create(tournament=t, name='Group A', display_order=1, max_participants=4, advancement_count=2)
+    # Equal on points; the persisted rank (head-to-head, goals scored...) says zed > amy, the name sort says the opposite.
+    rows = [(regs[0].user, 1, 9, True), (regs[1].user, 2, 3, True), (regs[2].user, 3, 3, False), (regs[3].user, 4, 0, False)]
+    for user, rank, pts, adv in rows:
+        GroupStanding.objects.create(group=group, user=user, rank=rank, points=pts, matches_played=3,
+                                     matches_won=1, goal_difference=0, is_advancing=adv, is_eliminated=not adv)
+    # make the alphabetical order disagree with the persisted order for the tied pair
+    User.objects.filter(pk=regs[1].user_id).update(username='zed')
+    User.objects.filter(pk=regs[2].user_id).update(username='amy')
+    client.force_login(regs[0].user)
+    data = client.get(reverse('tournaments:hub_standings_api', kwargs={'slug': t.slug})).json()
+    table = data['groups'][0]['standings']
+    assert [r['name'] for r in table][1:3] == ['zed', 'amy']
+    assert [(r['rank'], r['is_advancing']) for r in table] == [(1, True), (2, True), (3, False), (4, False)]
