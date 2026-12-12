@@ -930,6 +930,7 @@ class OrganizationService:
     @staticmethod
     def update_member_role(
         *,
+        organization_id: int,
         membership_id: int,
         new_role: str,
         updated_by_user_id: int
@@ -938,6 +939,7 @@ class OrganizationService:
         Update an organization member's role.
         
         Args:
+            organization_id: Organization the membership must belong to
             membership_id: OrganizationMembership primary key
             new_role: New role (MANAGER, SCOUT, ANALYST)
             updated_by_user_id: User performing the action (permission check)
@@ -958,6 +960,7 @@ class OrganizationService:
         
         Example:
             OrganizationService.update_member_role(
+                organization_id=42,
                 membership_id=123,
                 new_role='SCOUT',
                 updated_by_user_id=1  # CEO
@@ -978,7 +981,9 @@ class OrganizationService:
         with transaction.atomic():
             # Get membership being modified
             try:
-                membership = OrganizationMembership.objects.select_for_update().select_related('organization').get(id=membership_id)
+                membership = OrganizationMembership.objects.select_for_update().select_related('organization').get(
+                    id=membership_id, organization_id=organization_id,
+                )
             except OrganizationMembership.DoesNotExist:
                 raise NotFoundError(
                     message=f"Membership with ID {membership_id} not found",
@@ -1030,6 +1035,7 @@ class OrganizationService:
     @staticmethod
     def remove_organization_member(
         *,
+        organization_id: int,
         membership_id: int,
         removed_by_user_id: int
     ) -> None:
@@ -1037,6 +1043,7 @@ class OrganizationService:
         Remove a member from an organization.
         
         Args:
+            organization_id: Organization the membership must belong to
             membership_id: OrganizationMembership primary key
             removed_by_user_id: User performing the action (permission check)
         
@@ -1055,6 +1062,7 @@ class OrganizationService:
         
         Example:
             OrganizationService.remove_organization_member(
+                organization_id=42,
                 membership_id=123,
                 removed_by_user_id=1  # CEO
             )
@@ -1065,7 +1073,9 @@ class OrganizationService:
         with transaction.atomic():
             # Get membership being removed
             try:
-                membership = OrganizationMembership.objects.select_for_update().select_related('organization').get(id=membership_id)
+                membership = OrganizationMembership.objects.select_for_update().select_related('organization').get(
+                    id=membership_id, organization_id=organization_id,
+                )
             except OrganizationMembership.DoesNotExist:
                 raise NotFoundError(
                     message=f"Membership with ID {membership_id} not found",
