@@ -237,6 +237,9 @@ def test_a_registration_id_that_equals_another_entrants_user_id_does_not_claim_t
     Registration.objects.create(tournament=tournament, user=drawn[0], status=Registration.CONFIRMED, registration_data={})
     Registration.objects.create(tournament=tournament, user=drawn[1], status=Registration.CONFIRMED, registration_data={})
     assert resolve(tournament, registration, me, now)['show'] is False
+    from apps.tournaments.views.hub import _resolve_hub_participant_ids
+    steps = _build_hub_lifecycle_pipeline(tournament, participant_ids=_resolve_hub_participant_ids(tournament, registration, me))
+    assert steps['active_key'] == 'registered'
     client.force_login(me)
     data = client.get(reverse('tournaments:hub_matches_api', kwargs={'slug': tournament.slug})).json()
     assert data['active_matches'] == [] and not data.get('completed_matches')

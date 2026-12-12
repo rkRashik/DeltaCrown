@@ -1586,7 +1586,7 @@ def _resolve_hub_command_center(*args, **kwargs):
     return payload
 
 
-def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion_payload=None):
+def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion_payload=None, participant_ids=None):
     has_draw_signal = Bracket.objects.filter(tournament=tournament).exists() or GroupStanding.objects.filter(
         group__tournament=tournament,
         group__is_deleted=False,
@@ -1635,6 +1635,14 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
         elif has_draw_signal:
             active_key = 'drawn'
         else:
+            active_key = 'registered'
+
+    # A registrant who is in no drawn match has not been drawn yet, whatever the field looks like.
+    if participant_ids and has_matches and not is_completed and active_key in {'drawn', 'scheduled'}:
+        in_draw = Match.objects.filter(tournament=tournament, is_deleted=False).filter(
+            Q(participant1_id__in=participant_ids) | Q(participant2_id__in=participant_ids)
+        ).exists()
+        if not in_draw:
             active_key = 'registered'
 
     # A visible command only means "playing" once the event is live; a scheduled match is "scheduled".
@@ -2248,6 +2256,7 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         tournament,
         command_center=hub_command_center,
         completion_payload=hub_completion_payload,
+        participant_ids=_resolve_hub_participant_ids(tournament, registration, user),
     )
     hub_official_pass = _build_hub_official_pass(
         user,
