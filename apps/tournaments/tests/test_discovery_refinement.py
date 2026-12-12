@@ -114,3 +114,15 @@ def test_empty_listing_renders_a_compact_header_not_a_hero(client, make_tourname
 
     assert 'id="discovery-hero"' not in html
     assert 'ol-discovery-header' in html
+
+
+def test_listing_renders_recent_winner_with_a_prize_pool(client, make_tournament):
+    """The recent-winners rail used to pass a dict to a model-only filter: the listing returned HTTP 500."""
+    from apps.tournaments.models import Registration, TournamentResult
+    done = make_tournament('paid-done', Tournament.COMPLETED, start_in_days=-3, prize_pool=Decimal('500'), prize_currency='BDT')
+    winner = get_user_model().objects.create_user(username='paid-winner', email='paid-winner@example.test', password=None)
+    reg = Registration.objects.create(tournament=done, user=winner, status=Registration.CONFIRMED, registration_data={})
+    TournamentResult.objects.create(tournament=done, winner=reg, determination_method='normal', rules_applied={'rule': 'test'})
+    response = client.get(reverse('tournaments:list'))
+    assert response.status_code == 200
+    assert 'paid-winner' in response.content.decode() and '500' in response.content.decode()

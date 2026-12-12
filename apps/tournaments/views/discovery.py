@@ -373,12 +373,14 @@ class TournamentListView(ListView):
                     'game_icon': icon_url(result.tournament.game.icon) if result.tournament.game and result.tournament.game.icon else None,
                     'winner_name': winner_name,
                     'prize_pool': result.tournament.prize_pool,
+                    'prize_currency': result.tournament.prize_currency,
+                    'prize_deltacoin': result.tournament.prize_deltacoin,
                     'completed_at': result.created_at,
                 })
             return payload
 
         context['latest_winners'] = public_cache_get_or_set(
-            'discovery:latest_winners:v2', _latest_winners_payload, 600,
+            'discovery:latest_winners:v3', _latest_winners_payload, 600,
         )
 
         return context
