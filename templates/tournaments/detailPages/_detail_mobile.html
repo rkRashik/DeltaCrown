@@ -110,6 +110,9 @@
         {% if detail_cta_note and not is_live_phase and not is_completed_phase %}
         <div style="text-align:center;font-size:12px;color:var(--ol-text-muted);margin-top:8px;">{{ detail_cta_note }}</div>
         {% endif %}
+        {% if user_registration and not is_live_phase and not is_completed_phase and not is_cancelled %}
+        <div style="text-align:center;margin-top:12px;"><a href="{% url 'tournaments:withdraw_registration' tournament.slug %}" style="font-size:13px;text-decoration:underline;color:var(--ol-text-muted);">Withdraw my registration</a></div>
+        {% endif %}
       </div>
     </div>
 

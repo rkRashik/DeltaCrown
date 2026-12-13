@@ -5,6 +5,7 @@ from unittest.mock import AsyncMock
 import pytest
 from asgiref.sync import async_to_sync
 from django.contrib.auth import get_user_model
+from django.urls import reverse
 from django.utils import timezone
 
 from apps.brackets.models import Bracket
@@ -145,3 +146,16 @@ def test_a_finalized_live_draw_cannot_be_drawn_again(efootball, monkeypatch):
     async_to_sync(consumer._handle_init_draw)({'group_architecture': {'num_groups': 2, 'group_size': 4}})
     assert consumer.send_json.await_args.args[0]['type'] == 'error'
     assert GroupStanding.objects.filter(group__tournament=t, is_deleted=False).count() == 8
+
+
+@pytest.mark.django_db
+def test_a_player_can_find_and_use_withdraw_on_a_free_event(efootball, client):
+    _, t = _event(efootball, players=4, groups=2)
+    Tournament.objects.filter(pk=t.pk).update(  # back to before the event
+        status=Tournament.REGISTRATION_OPEN, tournament_start=timezone.now() + timedelta(days=3))
+    player = Registration.objects.filter(tournament=t).first().user
+    client.force_login(player)
+    url = reverse('tournaments:withdraw_registration', args=[t.slug])
+    assert url in client.get(reverse('tournaments:detail', args=[t.slug])).content.decode()
+    page = client.post(url, {'reason': 'busy'}, follow=True).content.decode()
+    assert 'withdrawn successfully' in page and 'refund' not in page.split('withdrawn successfully')[1][:120]
