@@ -237,3 +237,14 @@ def test_public_results_show_zero_scores_and_count_only_players(efootball, clien
     page = client.get(reverse('tournaments:results', args=[t.slug]))
     assert page.context['stats']['total_participants'] == 4
     assert '0 - 0' in ' '.join(page.content.decode().split())
+
+
+@pytest.mark.django_db
+def test_an_oversized_prize_is_refused_and_nothing_is_stored(efootball):
+    from django.core.exceptions import ValidationError
+    from apps.tournaments.services.prize_config_service import PrizeConfigService
+    _, t = _event(efootball, players=4, groups=2)
+    with pytest.raises(ValidationError, match='below'):
+        PrizeConfigService.save_config(t, {'currency': 'BDT', 'fiat_pool': 1500, 'coin_pool': 15001000500})
+    t.refresh_from_db()
+    assert 'prizes' not in (t.config or {})

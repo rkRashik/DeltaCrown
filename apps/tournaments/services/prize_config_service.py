@@ -47,6 +47,7 @@ import re
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional
 
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 
 from apps.tournaments.models import Tournament
@@ -118,6 +119,11 @@ class PrizeConfigService:
     ) -> Dict[str, Any]:
         """Validate + persist the prize configuration onto tournament.config."""
         normalized = cls._normalize_for_write(payload)
+        # Checked before anything is written: an oversized figure used to be stored and break this screen.
+        amounts = [normalized.get('fiat_pool'), normalized.get('coin_pool')] + [
+            row.get(key) for row in normalized.get('placements') or [] for key in ('fiat', 'coins')]
+        if any(_to_int(amount) > 99_999_999 for amount in amounts):
+            raise ValidationError('Prize amounts must be below 100,000,000.')
         config = tournament.config if isinstance(tournament.config, dict) else {}
         config['prizes'] = normalized
         tournament.config = config
