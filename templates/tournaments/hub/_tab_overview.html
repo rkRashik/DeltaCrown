@@ -214,7 +214,7 @@
   <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 md:gap-6 items-start">
     {% if not is_staff_view %}{# personal progress and next match: players only #}
     <div class="lg:col-span-8 flex flex-col gap-5 md:gap-6 min-w-0">
-    <div class="lg:col-span-8 hub-overview-mission-card hub-overview-system-card premium-glass-card">
+    <div class="lg:col-span-8 hub-overview-mission-card hub-overview-system-card premium-glass-card"{% if hub_participation.key == 'waitlisted' or hub_participation.key == 'unconfirmed' %} hidden{% endif %}>
       <div class="hub-overview-card-head">
         <div class="hub-overview-section-title">
 

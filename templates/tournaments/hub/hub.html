@@ -239,7 +239,7 @@
 
 {% comment %}Hub Shell — sits under the primary navigation{% endcomment %}
 <div class="hub-shell" id="hub-shell"
-     data-slug="{{ tournament.slug }}"
+     data-slug="{{ tournament.slug }}" data-groups-only="{% if tournament.format == 'group_playoff' and not hub_has_bracket %}1{% endif %}"
      data-tournament-id="{{ tournament.id }}"
   data-tournament-name="{{ tournament.name|default:''|escape }}"
   data-username="{{ request.user.username|default:''|escape }}"

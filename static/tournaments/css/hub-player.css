@@ -41,6 +41,8 @@
 .hub-shell #hub-mobile-lobby-panel[data-empty="true"] .hub-mobile-lobby-action-wrap,
 .hub-shell #hub-mobile-lobby-panel[data-empty="true"] #hub-mobile-lobby-status,
 .hub-shell #hub-mobile-lobby-panel[data-empty="true"] #hub-mobile-lobby-round { display: none; }
+.hub-shell #hub-mobile-lobby-room { word-break: normal; white-space: nowrap; font-size: clamp(11px, 3.4vw, 16px); }
+.hub-shell #hub-mobile-lobby-join:not(:disabled) { min-height: 48px; background: #e2b761 !important; color: #17140c !important; border: 0; border-radius: 12px; font-weight: 700; }
 .hub-shell .hub-mobile-lobby-grid-overlay, .hub-shell .hub-mobile-lobby-glow { display: none; }
 
 @media (max-width: 1023px) {
