@@ -72,6 +72,25 @@ REVIEWED_URL_TAGS = {
         "{% url 'toc:form_configuration' tournament.slug %}",
         "{% url 'tournaments:smart_registration' tournament.slug %}",
     ],
+    # Tournament rehearsal: registered players get a "Withdraw my registration" link.
+    "templates/tournaments/detailPages/_detail_mobile.html": [
+        "{% url 'tournaments:list' %}",
+        "{% url 'tournaments:withdraw_registration' tournament.slug %}",
+        "{% url 'tournaments:list' %}",
+    ],
+    "templates/tournaments/detailPages/detail.html": [
+        "{% url 'tournaments:hub_bracket_api' slug=tournament.slug %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:detail_prize_overview' slug=tournament.slug %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:withdraw_registration' tournament.slug %}",
+        "{% url 'tournaments:notify_captain' tournament.slug %}",
+    ],
 }
 
 
