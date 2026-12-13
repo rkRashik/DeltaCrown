@@ -1873,6 +1873,7 @@
 
   function handleMessage(msg) {
     console.log('[DrawDirector] ←', msg.type, msg);
+    document.dispatchEvent(new CustomEvent('draw:msg', { detail: msg }));
     switch (msg.type) {
       case 'draw_session_snapshot': onSessionSnapshot(msg.session); break;
       case 'draw_session_open':    onSessionOpen(msg); break;
@@ -1992,6 +1993,7 @@
       }
       drawInProgress = false;
       selectedPlayer = null;
+      document.dispatchEvent(new CustomEvent('draw:reveal', { detail: { name: winnerName, group: group, slot: slot } }));
     }
 
     if (isManual) {
@@ -3144,5 +3146,7 @@
   connect();
 })();
 </script>
+<link rel="stylesheet" href="{% static 'tournaments/draw/draw-audio.css' %}?v={{ STATIC_VERSION }}">
+<script src="{% static 'tournaments/draw/draw-audio.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'js/csp-delegator.js' %}"></script>
 {% endblock %}

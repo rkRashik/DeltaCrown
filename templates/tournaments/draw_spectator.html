@@ -780,6 +780,17 @@
     .spec-group-grid, .spec-group-grid[class*="cols-"] { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 8px 56px; }
     .spec-header { flex-wrap: wrap; gap: 8px; }
   }
+
+  /* ── Broadcast legibility: secondary text stays readable on a projector or a phone ── */
+  .spec-brand-sub, .spec-brand-desc, .spec-complete .spec-complete-sub, .spec-trust-explain,
+  .spec-complete-stat .stat-label { color: rgba(255,255,255,0.68); }
+  .spec-brand-msg { color: rgba(255,255,255,0.85); }
+  .spec-complete-stat .stat-label { font-size: 11px; }
+  #final-groups .spec-group-grid { display: flex; flex-wrap: wrap; justify-content: center; gap: 16px; }
+  #final-groups .spec-group-card { flex: 0 1 340px; min-width: 220px; }
+  #final-groups .spec-group-grid:has(> :nth-child(5)) { max-width: 1090px; margin-inline: auto; }   /* 5–6 groups: rows of three */
+  .spec-slot .player-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
+
 </style>
 {% endblock %}
 
@@ -1120,6 +1131,7 @@
 
   function handleMessage(msg) {
     console.log('[Spectator] ←', msg.type, msg);
+    document.dispatchEvent(new CustomEvent('draw:msg', { detail: msg }));
     switch (msg.type) {
       case 'draw_session_snapshot': onSnapshot(msg.session); break;
       case 'draw_session_open':    onSessionOpen(msg); break;
@@ -1245,6 +1257,7 @@
     // ── Lottery Spinner → Suspenseful Reveal ──
     showLotterySpinner(participantPool, winnerName, group, avatarUrl, function() {
       showSpotlight(winnerName, group);
+      document.dispatchEvent(new CustomEvent('draw:reveal', { detail: { name: winnerName, group: group, slot: slot } }));
 
       // Caster ticker: reveal
       setTickerText(winnerName + ' is slotted into Group ' + group + '!');
@@ -1800,5 +1813,7 @@
   };
 })();
 </script>
+<link rel="stylesheet" href="{% static 'tournaments/draw/draw-audio.css' %}?v={{ STATIC_VERSION }}">
+<script src="{% static 'tournaments/draw/draw-audio.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'js/csp-delegator.js' %}"></script>
 {% endblock %}
