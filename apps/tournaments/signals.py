@@ -433,6 +433,9 @@ def sync_match_completion_progression(sender, instance, created, **kwargs):
                 knockout_bracket.id,
             )
 
+        if (tournament.config or {}).get('playoffs_held') is True:
+            return  # reset to correct a result: the organizer draws the playoffs again
+
         logger.info(
             "All group matches complete — triggering knockout generation. tournament_id=%s",
             tournament.id,

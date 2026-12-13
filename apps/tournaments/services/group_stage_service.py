@@ -948,6 +948,70 @@ class GroupStageService:
         return total_matches
     
     @staticmethod
+    def _order_group(rows, matches, rules, points_system):
+        """Order one group by the configured rules, then a head-to-head mini-table.
+
+        Returns (ordered_rows, blocks_still_level). Nothing else decides a place:
+        rows that stay level are reported, never silently ordered.
+        """
+        head_to_head = ('head_to_head', 'h2h')
+        fields = {
+            'points': 'points', 'wins': 'wins',
+            'goal_difference': 'goal_diff', 'score_difference': 'goal_diff',
+            'goals_for': 'goals_for', 'goals_scored': 'goals_for', 'score_for': 'goals_for',
+        }
+        if not any(rule in head_to_head for rule in rules):
+            rules = [*rules, 'head_to_head']
+        tied = []
+
+        def mini_table(block):
+            table = {row['participant_id']: [0, 0, 0] for row in block}
+            for match in matches:
+                p1, p2 = match.participant1_id, match.participant2_id
+                if p1 not in table or p2 not in table:
+                    continue
+                scores = (match.participant1_score or 0, match.participant2_score or 0)
+                for pid, own, other in ((p1, scores[0], scores[1]), (p2, scores[1], scores[0])):
+                    outcome = 'draw' if match.winner_id is None else 'win' if match.winner_id == pid else 'loss'
+                    table[pid][0] += points_system[outcome]
+                    table[pid][1] += own - other
+                    table[pid][2] += own
+            return {pid: tuple(value) for pid, value in table.items()}
+
+        def split(block, remaining):
+            if len(block) < 2:
+                return block
+            if not remaining:
+                tied.append(block)
+                return block
+            rule, rest = remaining[0], remaining[1:]
+            if rule in head_to_head:
+                table = mini_table(block)
+                value = lambda row: table[row['participant_id']]
+            else:
+                value = lambda row: row.get(fields.get(rule), 0)
+            levels = sorted({value(row) for row in block}, reverse=True)
+            if len(levels) == 1:
+                return split(block, rest)
+            ordered = []
+            for level in levels:
+                # Head-to-head restarts on the smaller set of still-level players.
+                ordered += split(
+                    [row for row in block if value(row) == level],
+                    remaining if rule in head_to_head else rest,
+                )
+            return ordered
+
+        return split(rows, list(rules)), tied
+
+    @staticmethod
+    def _tie_signature(block):
+        return sorted(
+            [row['participant_id'], float(row['points']), row['goal_diff'], row['goals_for']]
+            for row in block
+        )
+
+    @staticmethod
     def calculate_group_standings(
         stage_id: int,
         group_ids: Optional[List[int]] = None,
@@ -1054,6 +1118,17 @@ class GroupStageService:
                     group_matches[match_group_id].append(match)
         
         result = {}
+        # Groups that still have a match to play: a level table there is not yet a tie to settle.
+        unfinished = set()
+        for lobby in Match.objects.filter(
+            tournament=stage.tournament, bracket__isnull=True, is_deleted=False,
+        ).exclude(
+            state__in=[Match.COMPLETED, Match.FORFEIT, Match.CANCELLED],
+        ).values_list('lobby_info', flat=True):
+            try:
+                unfinished.add(int((lobby or {}).get('group_id')))
+            except (TypeError, ValueError):
+                continue
         
         for group in groups:
             matches = group_matches.get(group.id, [])
@@ -1183,55 +1258,38 @@ class GroupStageService:
             for data in standings_data.values():
                 data["goal_diff"] = data["goals_for"] - data["goals_against"]
             
-            # Build head-to-head results map (Epic 3.5)
-            # h2h_results[(p1_id, p2_id)] = 1 if p1 won, -1 if p2 won, 0 if draw / no result
-            h2h_results: Dict = {}
-            for match in matches:
-                p1_id = match.participant1_id
-                p2_id = match.participant2_id
-                if match.winner_id == p1_id:
-                    h2h_results[(p1_id, p2_id)] = 1
-                    h2h_results[(p2_id, p1_id)] = -1
-                elif match.winner_id == p2_id:
-                    h2h_results[(p1_id, p2_id)] = -1
-                    h2h_results[(p2_id, p1_id)] = 1
-                else:
-                    h2h_results.setdefault((p1_id, p2_id), 0)
-                    h2h_results.setdefault((p2_id, p1_id), 0)
-            
-            # Sort by tiebreakers using comparator (supports head-to-head, from config)
-            def _cmp_standings(a, b):
-                for rule in tiebreaker_rules:
-                    if rule in ('head_to_head', 'h2h'):
-                        # Positive = a is ranked higher (better)
-                        h2h = h2h_results.get((a["participant_id"], b["participant_id"]))
-                        if h2h is not None and h2h != 0:
-                            return -h2h  # -1 means a beat b → a ranks first
-                    else:
-                        a_val = _tiebreaker_val(a, rule)
-                        b_val = _tiebreaker_val(b, rule)
-                        if a_val > b_val:
-                            return -1  # a ranks higher
-                        if a_val < b_val:
-                            return 1   # b ranks higher
-                return 0
-            
-            def _tiebreaker_val(data, rule):
-                """Return numeric value for a tiebreaker rule (higher = better)."""
-                if rule == 'points':
-                    return data["points"]
-                if rule == 'wins':
-                    return data["wins"]
-                if rule in ('goal_difference', 'score_difference'):
-                    return data["goal_diff"]
-                if rule in ('goals_for', 'goals_scored', 'score_for'):
-                    return data["goals_for"]
-                return 0
-            
-            sorted_standings = sorted(
-                standings_data.values(),
-                key=functools.cmp_to_key(_cmp_standings),
+            sorted_standings, tied_blocks = GroupStageService._order_group(
+                list(standings_data.values()), matches, tiebreaker_rules, points_system,
             )
+
+            # A recorded organizer decision settles a tie, but only for the exact
+            # figures it was made on: a corrected result makes it lapse.
+            unresolved = []
+            decisions = (group.config or {}).get('tie_resolutions') or []
+            for block in tied_blocks:
+                start_at = sorted_standings.index(block[0])
+                signature = GroupStageService._tie_signature(block)
+                decision = next((d for d in reversed(decisions) if d.get('signature') == signature), None)
+                if decision:
+                    order = decision['order']
+                    sorted_standings[start_at:start_at + len(block)] = sorted(
+                        block, key=lambda row: order.index(row['participant_id']),
+                    )
+                elif group.id not in unfinished and start_at < group.advancement_count:
+                    # Decides who qualifies or how qualifiers are seeded.
+                    crosses_cut = start_at + len(block) > group.advancement_count
+                    for row in block:
+                        row['tied_unresolved'] = True
+                        row['qualification_open'] = crosses_cut
+                    unresolved.append({
+                        'participants': [row['participant_id'] for row in block],
+                        'signature': signature,
+                    })
+            config = dict(group.config or {})
+            if (config.get('unresolved_ties') or []) != unresolved:
+                config['unresolved_ties'] = unresolved
+                group.config = config
+                group.save(update_fields=['config'])
             
             # Assign ranks and update database
             standings_to_update: List[GroupStanding] = []
@@ -1242,8 +1300,9 @@ class GroupStageService:
                 if not standing_obj:
                     continue
                 standing_obj.rank = rank
-                standing_obj.is_advancing = rank <= group.advancement_count
-                standing_obj.is_eliminated = rank > group.advancement_count
+                open_place = data.get('qualification_open', False)
+                standing_obj.is_advancing = not open_place and rank <= group.advancement_count
+                standing_obj.is_eliminated = not open_place and rank > group.advancement_count
                 standing_obj.matches_played = data["matches_played"]
                 standing_obj.points = data["points"]
                 standing_obj.matches_won = data["wins"]

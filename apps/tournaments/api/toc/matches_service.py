@@ -632,6 +632,9 @@ class TOCMatchesService:
         user_id: int,
     ) -> Dict[str, Any]:
         match = Match.objects.get(pk=match_id, tournament=tournament)
+        locked = MatchService.group_result_lock_reason(match)
+        if locked:
+            raise ValueError(locked)
         previous_state = match.state
         previous_winner_id = match.winner_id
         try:

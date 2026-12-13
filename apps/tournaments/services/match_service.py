@@ -846,6 +846,9 @@ class MatchService:
 
         original_status = dispute.status
         match = dispute.submission.match
+        locked = MatchService.group_result_lock_reason(match)
+        if locked:
+            raise ValidationError(locked)
 
         # Update dispute
         dispute.status = status or DisputeRecord.RESOLVED_CUSTOM
@@ -1251,6 +1254,10 @@ class MatchService:
         Returns:
             Updated Match instance
         """
+        locked = MatchService.group_result_lock_reason(match)
+        if locked:
+            raise ValidationError(locked)
+
         # Set winner (opposite of forfeiting participant)
         if forfeiting_participant == 1:
             match.winner_id = match.participant2_id
@@ -1359,12 +1366,30 @@ class MatchService:
         return format_default
     
     @staticmethod
+    def group_result_lock_reason(match: Match) -> Optional[str]:
+        """Why a group-stage result is frozen: the playoffs were drawn from it."""
+        if match.bracket_id or not (match.lobby_info or {}).get('group_id'):
+            return None
+        if not Match.objects.filter(
+            tournament_id=match.tournament_id, bracket__isnull=False, is_deleted=False,
+        ).exists():
+            return None
+        return (
+            'The playoffs were drawn from the group results. Before any playoff match starts, '
+            'reset the playoff bracket, correct this result, then generate the playoffs again. '
+            'After a playoff match starts, group results are final.'
+        )
+
+    @staticmethod
     def winner_correction_block_reason(match: Match, previous_winner_id: Optional[int], new_winner_id: Optional[int]) -> Optional[str]:
         """Why a completed match's winner may not change now, or None when the correction is safe.
 
         Correcting a feeder result after its next-round match (or the tournament) is already
         decided would rewrite that match's participants while keeping the old winner/champion.
         """
+        locked = MatchService.group_result_lock_reason(match)
+        if locked:
+            return locked
         if match.state not in (Match.COMPLETED, Match.FORFEIT) or not previous_winner_id or previous_winner_id == new_winner_id:
             return None
         if match.tournament.status in (Tournament.COMPLETED, Tournament.ARCHIVED):

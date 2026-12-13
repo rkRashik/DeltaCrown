@@ -10,9 +10,11 @@ from django.utils import timezone
 
 from apps.brackets.models import Bracket
 from apps.games.models import Game, GameTournamentConfig
+from apps.tournaments.api.toc.brackets_service import TOCBracketsService
 from apps.tournaments.api.toc.matches_service import TOCMatchesService
 from apps.tournaments.consumers.group_draw_consumer import GroupDrawConsumer
 from apps.tournaments.models import Group, GroupStage, GroupStanding, Match, Registration, Tournament
+from apps.tournaments.services.tournament_service import TournamentService
 from apps.tournaments.services.group_stage_service import GroupStageService
 
 pytestmark = pytest.mark.django_db
@@ -218,6 +220,14 @@ def test_a_playoff_match_cannot_end_level(efootball):
     GroupStageService.generate_group_matches(GroupStage.objects.get(tournament=t).id)
     for m in Match.objects.filter(tournament=t, bracket__isnull=True):
         _score(t, organizer, m, 1, 1)  # group matches may be drawn
+    # Every group is dead level, so nothing is drawn until the organizer decides.
+    assert not _knockout(t).exists()
+    for group in TOCBracketsService.get_groups(t)['groups']:
+        TOCBracketsService.resolve_group_tie(
+            t, organizer, group_id=group['id'], reason='Deciding matches played',
+            order=[row['participant_id'] for row in group['unresolved_ties'][0]],
+        )
+    TournamentService.transition_to_knockout_stage(t.id)
     match = _knockout(t).order_by('round_number', 'match_number').first()
     with pytest.raises(ValueError, match='Tied scores require'):
         _score(t, organizer, match, 1, 1)

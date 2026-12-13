@@ -730,6 +730,16 @@ class TournamentService:
                 f"are incomplete. Current states: {', '.join(states)}"
             )
         
+        from apps.tournaments.models import DisputeRecord
+        open_disputes = DisputeRecord.objects.filter(
+            submission__match__in=group_stage_matches,
+            status__in=[DisputeRecord.OPEN, DisputeRecord.UNDER_REVIEW, DisputeRecord.ESCALATED],
+        ).count()
+        if open_disputes:
+            raise ValidationError(
+                f"Cannot draw the playoffs while {open_disputes} group-stage dispute(s) are open."
+            )
+
         # Get all groups and recalculate standings
         groups = Group.objects.filter(
             tournament=tournament,
@@ -765,6 +775,16 @@ class TournamentService:
                         f"Failed to calculate standings for {group.name}: {str(e)}"
                     )
         
+        tied_groups = sorted(
+            group.name for group in Group.objects.filter(tournament=tournament, is_deleted=False)
+            if (group.config or {}).get('unresolved_ties')
+        )
+        if tied_groups:
+            raise ValidationError(
+                f"Cannot draw the playoffs: {', '.join(tied_groups)} has a tie that decides "
+                f"qualification or seeding. Resolve it under Brackets → Group standings."
+            )
+
         # Generate knockout bracket from group results
         logger.info(f"Generating knockout bracket for tournament '{tournament.name}'")
         
@@ -819,6 +839,7 @@ class TournamentService:
         # Ensure current_stage remains stamped after history updates.
         config = tournament.config or {}
         config["current_stage"] = Tournament.STAGE_KNOCKOUT
+        config.pop("playoffs_held", None)
         tournament.config = config
         tournament.save(update_fields=["config"])
         

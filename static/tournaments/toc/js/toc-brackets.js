@@ -638,7 +638,7 @@
     }
 
     return '<div class="glass-box rounded-xl overflow-hidden border border-dc-border hover:border-dc-borderLight transition-colors">'
-      + header + body + '</div>';
+      + header + body + renderTieNotices(group) + '</div>';
   }
 
   /* ================================================================
@@ -1661,6 +1661,52 @@
   /* ================================================================
    *  GROUP STAGE ACTIONS
    * ================================================================ */
+  function renderTieNotices(group) {
+    return (group.unresolved_ties || []).map(function (tie, tieIndex) {
+      var options = tie.map(function (_, i) { return '<option value="' + (i + 1) + '">' + (i + 1) + '</option>'; }).join('');
+      var rows = tie.map(function (p) {
+        return '<label class="flex items-center justify-between gap-3 py-1 text-xs text-dc-textBright"><span class="truncate">' + escapeTieText(p.name) + '</span>'
+          + '<select data-tie-player="' + p.participant_id + '" class="bg-dc-bg border border-dc-border rounded-md px-2 py-2 text-white text-xs"><option value="">Place</option>' + options + '</select></label>';
+      }).join('');
+      var key = group.id + '-' + tieIndex;
+      return '<div class="border-t border-amber-500/30 bg-amber-500/5 px-4 py-3" data-tie="' + key + '">'
+        + '<p class="text-xs font-bold text-amber-300">Tie to resolve before the playoffs</p>'
+        + '<p class="text-[11px] text-dc-text mt-1 mb-2">Level on points, goal difference, goals scored and head-to-head. Play a deciding match or apply your published rule, then record the order (1 = higher).</p>'
+        + rows
+        + '<input data-tie-reason maxlength="500" placeholder="How it was decided, e.g. deciding match 2-1" class="w-full mt-2 bg-dc-bg border border-dc-border rounded-md px-2 py-2 text-white text-xs">'
+        + '<button data-click="TOC.brackets.resolveTie" data-click-args="[&quot;' + key + '&quot;]" class="w-full mt-2 min-h-[44px] bg-theme text-dc-bg text-xs font-bold rounded-lg">Record decision</button></div>';
+    }).join('');
+  }
+
+  function escapeTieText(value) {
+    var node = document.createElement('div');
+    node.textContent = String(value == null ? '' : value);
+    return node.innerHTML;
+  }
+
+  async function resolveTie(key) {
+    var box = document.querySelector('[data-tie="' + key + '"]');
+    if (!box) return;
+    var picks = Array.prototype.map.call(box.querySelectorAll('[data-tie-player]'), function (el) {
+      return { id: Number(el.getAttribute('data-tie-player')), place: Number(el.value) };
+    });
+    var places = picks.map(function (p) { return p.place; });
+    if (places.some(function (place, i) { return !place || places.indexOf(place) !== i; })) {
+      toast('Give every tied player a different place.', 'error');
+      return;
+    }
+    picks.sort(function (a, b) { return a.place - b.place; });
+    try {
+      await API.post('groups/resolve-tie/', {
+        group_id: key.split('-')[0],
+        order: picks.map(function (p) { return p.id; }),
+        reason: box.querySelector('[data-tie-reason]').value,
+      });
+      toast('Tie resolved and recorded', 'success');
+      await refreshGroups();
+    } catch (e) { toast(parseError(e), 'error'); }
+  }
+
   async function refreshGroups() {
     try {
       var data = await API.get('groups/');
@@ -2719,7 +2765,7 @@
   window.TOC.brackets = {
     init: init, refresh: refresh, generate: generate, resetBracket: resetBracket, publish: publish,
     shareBracket: shareBracket,
-    saveSeedOrder: saveSeedOrder, refreshGroups: refreshGroups, recalcStandings: recalcStandings,
+    saveSeedOrder: saveSeedOrder, resolveTie: resolveTie, refreshGroups: refreshGroups, recalcStandings: recalcStandings,
     openGroupConfig: openGroupConfig, confirmGroupConfig: confirmGroupConfig,
     openFormatConfig: openFormatConfig,
     confirmFormatConfig: confirmFormatConfig,

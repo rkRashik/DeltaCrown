@@ -206,6 +206,9 @@ def reconcile_group_playoff_transitions(self):
         if incomplete > 0:
             continue
 
+        if (t.config or {}).get('playoffs_held') is True:
+            continue  # organizer reset the playoffs and draws them again
+
         # This tournament is stuck — attempt the transition.
         try:
             TournamentService.transition_to_knockout_stage(t.id)

@@ -1111,6 +1111,23 @@ class GroupStandingsView(TOCBaseView):
         return Response(data)
 
 
+class GroupTieResolveView(TOCBaseView):
+    """POST /api/toc/<slug>/groups/resolve-tie/"""
+
+    def post(self, request, slug):
+        try:
+            data = TOCBracketsService.resolve_group_tie(
+                self.tournament, request.user,
+                group_id=request.data.get('group_id'),
+                order=request.data.get('order') or [],
+                reason=request.data.get('reason'),
+            )
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        bump_toc_scopes(self.tournament.id, 'brackets', 'overview')
+        return Response(data)
+
+
 # ── Qualifier Pipeline endpoints ───────────────────────────────
 
 class PipelineListCreateView(TOCBaseView):
