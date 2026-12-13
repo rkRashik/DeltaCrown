@@ -281,6 +281,11 @@ Feature scope is frozen. Pick these up only after the pilot, unless one blocks i
 - Waitlist enable field (proposal above).
 - Baseline test-suite stabilization.
 - Non-tournament modernization and advanced visual refinements.
+- WhatsApp sign-in (investigation only; nothing built).
+- Mobile app: support solo events that do not require a Game Passport.
+- Custom music selection for the live draw.
+- Reward and payout architecture (the pilot has no paid entry, prizes or withdrawals).
+- Full test run hangs in `test_completion_certificates.py` (render-failure case); known legacy suite failures are listed under CL-01.
 - Other unsupported or incomplete features.
 - Operations: provider database backups and branch protection on `master`.
 - Dispute ruling ("submitter / opponent wins") closes the dispute only; the organizer then enters the final score under Matches.
