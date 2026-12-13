@@ -288,6 +288,7 @@
         syncFeeVisibility();
         syncNoShowVisibility();
         syncParticipationVisibility();
+        renderRoundRules();
     }
 
     function _captureSectionSnapshot (sectionId) {
@@ -402,6 +403,7 @@
     }
 
     async function _extractErrorPayload (e) {
+        if (e?.payload) return e.payload; // tocFetch has already consumed the response body
         if (!e || !e.response) return null;
         try {
             return await e.response.clone().json();
@@ -419,8 +421,9 @@
             el.dataset.dirtyBound = '1';
 
             ['input', 'change'].forEach(function (evt) {
-                el.addEventListener(evt, function () {
-                    if (_suspendDirtyTracking) return;
+                el.addEventListener(evt, function (event) {
+                    // File inputs upload on their own; round-rule controls report through their hidden field.
+                    if (_suspendDirtyTracking || event.target.type === 'file' || event.target.closest('#round-rules')) return;
                     _setSectionState(id, 'dirty');
                     _refreshGlobalDirtyFromSections();
                 });
@@ -478,6 +481,7 @@
     }
 
     function _associateSettingsLabels() {
+        document.querySelectorAll('#view-settings input[type="checkbox"][data-field]').forEach(el => el.setAttribute('role', 'switch'));
         document.querySelectorAll('#view-settings label:not([for])').forEach((label, index) => {
             if (label.control) return;
             const control = label.nextElementSibling;
@@ -634,22 +638,40 @@
     }
 
     function _finishSectionSave(sectionId, submitted) {
-        if (submitted && JSON.stringify(gatherFields(sectionId)) !== JSON.stringify(submitted)) {
+        const editedMeanwhile = submitted && JSON.stringify(gatherFields(sectionId)) !== JSON.stringify(submitted);
+        _captureSectionSnapshot(sectionId);
+        if (editedMeanwhile) {
+            _sectionSnapshots[sectionId] = submitted;
             _setSectionState(sectionId, 'dirty');
             return;
         }
-        _captureSectionSnapshot(sectionId);
         _setSectionState(sectionId, 'saved');
         setTimeout(function () {
             if (_sectionState[sectionId] === 'saved') _setSectionState(sectionId, 'clean');
         }, 1600);
     }
 
+    // The lifecycle can move on by itself, so the form follows the server's status.
+    function _syncStatus(status) {
+        const select = document.querySelector('#settings-basic [data-field="status"]');
+        if (!select || !status) return;
+        const snapshot = _sectionSnapshots['settings-basic'];
+        if (!snapshot || select.value === snapshot.status || select.value === status) select.value = status;
+        if (snapshot) snapshot.status = status;
+    }
+
     function _reportSettingsSaveError(payload, error) {
         const problem = payload?.error;
         if (problem?.type === 'validation') {
+            if (problem.current_status) {
+                const select = document.querySelector('#settings-basic [data-field="status"]');
+                if (select) select.value = problem.current_status;
+                _syncStatus(problem.current_status);
+            }
             _applyFieldErrors(problem.fields || {}, problem.sections || {});
-            toast(problem.message || 'Validation failed', 'error');
+            const first = Object.values(problem.fields || {})[0];
+            const detail = problem.code === 'invalid_lifecycle_transition' ? '' : (Array.isArray(first) ? first[0] : first);
+            toast(detail || problem.message || 'Validation failed', 'error');
         } else if (problem?.type === 'conflict') {
             toast('Settings changed elsewhere. Your edits are retained. Copy them before reloading to review the latest version.', 'warning');
         } else {
@@ -673,6 +695,7 @@
             const result = await API('settings/', { method: 'PUT', body: JSON.stringify(payload) });
             _updateSettingsVersionFromResponse(result);
             _finishSectionSave(sectionId, fields);
+            _syncStatus(result?.status);
             toast('Section saved', 'success');
         } catch (e) {
             _setSectionState(sectionId, 'error');
@@ -725,18 +748,8 @@
                 setVal(media, 'promo_video_url', s.media.promo_video_url);
                 setVal(media, 'stream_twitch_url', s.media.stream_twitch_url);
                 setVal(media, 'stream_youtube_url', s.media.stream_youtube_url);
-                if (s.media.banner_image) {
-                    const bStat = document.getElementById('banner-status');
-                    if (bStat) bStat.textContent = s.media.banner_image.split('/').pop();
-                    const bClr = document.getElementById('clear-banner-btn');
-                    if (bClr) bClr.classList.remove('hidden');
-                }
-                if (s.media.thumbnail_image) {
-                    const tStat = document.getElementById('thumbnail-status');
-                    if (tStat) tStat.textContent = s.media.thumbnail_image.split('/').pop();
-                    const tClr = document.getElementById('clear-thumbnail-btn');
-                    if (tClr) tClr.classList.remove('hidden');
-                }
+                _showSavedMedia('banner_image', s.media.banner_image);
+                _showSavedMedia('thumbnail_image', s.media.thumbnail_image);
             }
             // Format
             const fmt = document.getElementById('settings-format');
@@ -894,23 +907,30 @@
         saveBtn.disabled = true;
         saveBtn.textContent = 'Saving...';
         try {
-            if (core.length) {
-                const fields = Object.fromEntries(core.map(id => [id, gatherFields(id)]));
-                const payload = _normalizeSettingsPayload(Object.assign({}, ...core.map(id => _changedSettingsFields(id, fields[id]))));
-                if (Object.keys(payload).length) {
-                    if (_settingsVersion) payload.settings_version = _settingsVersion;
-                    core.forEach(id => _setSectionState(id, 'saving'));
+            let failure = null;
+            for (const id of core) {
+                const fields = gatherFields(id);
+                const payload = _normalizeSettingsPayload(_changedSettingsFields(id, fields));
+                if (!Object.keys(payload).length) { _finishSectionSave(id, fields); continue; }
+                if (_settingsVersion) payload.settings_version = _settingsVersion;
+                _setSectionState(id, 'saving');
+                try {
                     const result = await API('settings/', { method: 'PUT', body: JSON.stringify(payload) });
                     _updateSettingsVersionFromResponse(result);
-                }
-                core.forEach(id => _finishSectionSave(id, fields[id]));
-                _syncSidebarBadges(payload);
-                if (core.includes('settings-features')) {
-                    document.dispatchEvent(new CustomEvent('toc:checkin-config-updated', { detail: {
-                        checkin_required: payload.require_check_in ?? payload.enable_check_in,
-                        check_in_minutes_before: payload.check_in_minutes_before,
-                        check_in_closes_minutes_before: payload.check_in_closes_minutes_before,
-                    } }));
+                    _finishSectionSave(id, fields);
+                    _syncStatus(result?.status);
+                    _syncSidebarBadges(payload);
+                    if (id === 'settings-features') {
+                        document.dispatchEvent(new CustomEvent('toc:checkin-config-updated', { detail: {
+                            checkin_required: payload.require_check_in ?? payload.enable_check_in,
+                            check_in_minutes_before: payload.check_in_minutes_before,
+                            check_in_closes_minutes_before: payload.check_in_closes_minutes_before,
+                        } }));
+                    }
+                } catch (e) {
+                    _setSectionState(id, 'error');
+                    failure = failure || e;
+                    if (e.status === 409) break;
                 }
             }
             const custom = {
@@ -921,6 +941,8 @@
             for (const id of pending) {
                 if (custom[id] && !await custom[id]()) return;
             }
+            // Report after every section has been tried, so field messages are not cleared by later saves.
+            if (failure) throw failure;
             toast('Pending settings saved', 'success');
         } catch (e) {
             core.filter(id => _sectionState[id] === 'saving').forEach(id => _setSectionState(id, 'error'));
@@ -1042,6 +1064,7 @@
         inputEl.classList.toggle('opacity-50', !enabled);
         const label = inputEl.closest('label');
         if (label) {
+            label.hidden = !enabled;
             label.classList.toggle('opacity-60', !enabled);
             if (!enabled && disabledReason) {
                 label.setAttribute('title', disabledReason);
@@ -1059,10 +1082,8 @@
             ? capabilities
             : _fallbackLobbyCapabilitiesFromGameContext();
 
-        const phaseMode = String(cap.phase_mode || 'veto').toLowerCase();
         const supportsCoinToss = !!cap.supports_coin_toss;
         const supportsMapVeto = !!cap.supports_map_veto;
-        const reference = String(cap.reference || '').trim();
 
         const coinInput = feat.querySelector('[data-field="require_coin_toss"]');
         const mapInput = feat.querySelector('[data-field="require_map_veto"]');
@@ -1078,29 +1099,8 @@
             'Map veto is disabled for this game lobby flow.',
         );
 
-        const hintEl = document.getElementById('lobby-capability-hint');
-        if (hintEl) {
-            let baseMessage = 'This game uses map-veto lobby flow. Coin toss and map veto are available.';
-            if (phaseMode === 'draft') {
-                baseMessage = 'This game uses draft lobby flow. Map veto is disabled.';
-            } else if (phaseMode === 'direct') {
-                baseMessage = 'This game uses direct-ready lobby flow. Coin toss and map veto are disabled.';
-            }
-
-            hintEl.textContent = reference ? `${baseMessage} Source: ${reference}.` : baseMessage;
-            hintEl.classList.remove('hidden');
-        }
-
-        const overridesInput = document.getElementById('lobby-round-overrides-input');
-        if (overridesInput) {
-            if (phaseMode === 'direct') {
-                overridesInput.placeholder = '{"2": {"require_check_in": true}}';
-            } else if (phaseMode === 'draft') {
-                overridesInput.placeholder = '{"2": {"require_check_in": true, "require_coin_toss": false}}';
-            } else {
-                overridesInput.placeholder = '{"2": {"require_coin_toss": false, "require_map_veto": false}}';
-            }
-        }
+        _lobbyCaps = cap;
+        renderRoundRules();
     }
 
     /* ==================================================================
@@ -1845,52 +1845,196 @@
     /* ==================================================================
      * FILE UPLOAD (banner, thumbnail, rules_pdf, terms_pdf)
      * ================================================================== */
-    async function uploadFile (fieldName, inputEl) {
-        if (!inputEl.files || !inputEl.files[0]) return;
-        var file = inputEl.files[0];
-        var formData = new FormData();
-        formData.append('field', fieldName);
-        formData.append('file', file);
-        try {
-            var resp = await fetch(CFG().apiBase + '/settings/upload/', {
-                method: 'POST',
-                headers: { 'X-CSRFToken': CFG().csrfToken },
-                body: formData,
-            });
-            if (!resp.ok) throw new Error('Upload failed');
-            var statusMap = {
-                'banner_image': 'banner-status',
-                'thumbnail_image': 'thumbnail-status',
-                'rules_pdf': 'rules-pdf-status',
-                'terms_pdf': 'terms-pdf-status',
-            };
-            var statusEl = document.getElementById(statusMap[fieldName]);
-            if (statusEl) statusEl.textContent = file.name;
-            // Show the clear button now that an image is set
-            var clearBtnMap = {
-                'banner_image': 'clear-banner-btn',
-                'thumbnail_image': 'clear-thumbnail-btn',
-            };
-            var clrEl = document.getElementById(clearBtnMap[fieldName]);
-            if (clrEl) clrEl.classList.remove('hidden');
-            toast(fieldName.replace(/_/g, ' ') + ' uploaded', 'success');
-        } catch (e) { toast('Upload failed: ' + e.message, 'error'); }
+    const MEDIA = {
+        banner_image: { kind: 'banner', clear: 'clear_banner_image', label: 'Banner' },
+        thumbnail_image: { kind: 'thumbnail', clear: 'clear_thumbnail_image', label: 'Thumbnail' },
+    };
+    const _savedMedia = {};
+    const _failedUploads = {};
+
+    function _paintMedia (fieldName, url, message, state) {
+        const kind = MEDIA[fieldName]?.kind;
+        if (!kind) return;
+        const img = document.getElementById(kind + '-preview');
+        if (img) {
+            if (url) img.src = url; else img.removeAttribute('src');
+            img.hidden = !url;
+            img.parentElement.classList.toggle('is-empty', !url);
+        }
+        const status = document.getElementById(kind + '-status');
+        if (status) { status.textContent = message; status.dataset.state = state; }
+        document.getElementById('clear-' + kind + '-btn')?.classList.toggle('hidden', !_savedMedia[fieldName]);
+        const retry = document.getElementById('retry-' + kind + '-btn');
+        if (retry) retry.hidden = state !== 'failed';
     }
 
-    async function clearImage (fieldName, statusElId, clearBtnId) {
+    function _showSavedMedia (fieldName, url) {
+        _savedMedia[fieldName] = url || '';
+        _paintMedia(fieldName, _savedMedia[fieldName], url ? 'Saved' : 'No image yet', 'saved');
+    }
+
+    async function _sendFile (fieldName, file) {
+        const formData = new FormData();
+        formData.append('field', fieldName);
+        formData.append('file', file);
+        const resp = await fetch(CFG().apiBase + '/settings/upload/', {
+            method: 'POST',
+            headers: { 'X-CSRFToken': CFG().csrfToken },
+            body: formData,
+        });
+        const body = await resp.json().catch(() => null);
+        if (!resp.ok) throw new Error(typeof body?.error === 'string' ? body.error : 'Upload failed (' + resp.status + ')');
+        return body;
+    }
+
+    async function uploadFile (fieldName, inputEl) {
+        const file = inputEl.files && inputEl.files[0];
+        if (!file) return;
+        inputEl.value = ''; // choosing the same file again must fire change
+        await _upload(fieldName, file);
+    }
+
+    async function _upload (fieldName, file) {
+        const media = MEDIA[fieldName];
+        const local = media ? URL.createObjectURL(file) : '';
+        const docStatus = media ? null : document.getElementById(fieldName === 'rules_pdf' ? 'rules-pdf-status' : 'terms-pdf-status');
+        if (media) _paintMedia(fieldName, local, 'Uploading ' + file.name + '…', 'busy');
         try {
-            var clearKey = fieldName === 'banner_image' ? 'clear_banner_image' : 'clear_thumbnail_image';
-            var payload = {};
-            payload[clearKey] = true;
+            const result = await _sendFile(fieldName, file);
+            delete _failedUploads[fieldName];
+            if (media) _showSavedMedia(fieldName, result.url);
+            else if (docStatus) docStatus.textContent = file.name;
+            toast((media?.label || fieldName.replace(/_/g, ' ')) + ' uploaded and saved', 'success');
+        } catch (e) {
+            if (media) {
+                _failedUploads[fieldName] = file;
+                const kept = _savedMedia[fieldName];
+                _paintMedia(fieldName, kept, e.message + (kept ? ' The previous image is still in place.' : ''), 'failed');
+            }
+            toast('Upload failed: ' + e.message, 'error');
+        } finally {
+            if (local) URL.revokeObjectURL(local);
+        }
+    }
+
+    function retryUpload (fieldName) {
+        if (_failedUploads[fieldName]) _upload(fieldName, _failedUploads[fieldName]);
+    }
+
+    async function clearImage (fieldName) {
+        const media = MEDIA[fieldName];
+        if (!media || !confirm('Remove the saved ' + media.label.toLowerCase() + ' image? This cannot be undone.')) return;
+        try {
+            const payload = { [media.clear]: true };
             if (_settingsVersion) payload.settings_version = _settingsVersion;
-            var result = await API('settings/', { method: 'PUT', body: JSON.stringify(payload) });
+            const result = await API('settings/', { method: 'PUT', body: JSON.stringify(payload) });
             _updateSettingsVersionFromResponse(result);
-            var statusEl = document.getElementById(statusElId);
-            if (statusEl) statusEl.textContent = 'No file chosen';
-            var clrBtn = document.getElementById(clearBtnId);
-            if (clrBtn) clrBtn.classList.add('hidden');
-            toast(fieldName.replace(/_/g, ' ') + ' removed', 'success');
+            _showSavedMedia(fieldName, '');
+            toast(media.label + ' removed', 'success');
         } catch (e) { toast('Could not remove image', 'error'); }
+    }
+
+    /* ==================================================================
+     * ROUND RULES: visual editor over the lobby_round_overrides JSON
+     * ================================================================== */
+    let _lobbyCaps = {};
+    const ROUND_FLAGS = [
+        ['require_check_in', 'Check-in', () => true],
+        ['require_coin_toss', 'Coin toss', () => !!_lobbyCaps.supports_coin_toss],
+        ['require_map_veto', 'Map veto', () => !!_lobbyCaps.supports_map_veto],
+    ];
+
+    function _readRoundRules () {
+        try {
+            const value = JSON.parse(document.getElementById('lobby-round-overrides-input')?.value || '{}');
+            return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+        } catch (_err) { return {}; }
+    }
+
+    function _writeRoundRules (rules) {
+        const input = document.getElementById('lobby-round-overrides-input');
+        if (!input) return;
+        input.value = JSON.stringify(rules, null, 2);
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        renderRoundRules();
+    }
+
+    function renderRoundRules () {
+        const list = document.getElementById('round-rules-list');
+        if (!list) return;
+        const rules = _readRoundRules();
+        const flags = ROUND_FLAGS.filter(([, , supported]) => supported());
+        const keys = Object.keys(rules).sort((a, b) => (a === '*' ? -1 : b === '*' ? 1 : Number(a) - Number(b)));
+        document.getElementById('round-rules-empty').hidden = keys.length > 0;
+        list.replaceChildren(...keys.map(function (key) {
+            const row = document.createElement('div');
+            row.className = 'toc-round-rule';
+            const all = key === '*';
+            row.innerHTML = '<label><span>Applies to</span><select data-round-scope aria-label="Rounds">'
+                + '<option value="*">All rounds</option><option value="one">Round</option></select></label>'
+                + '<label data-round-number-wrap><span>Round number</span><input data-round-number type="number" min="1" step="1" inputmode="numeric"></label>'
+                + flags.map(([flag, label]) => '<label><span>' + label + '</span><select data-round-flag="' + flag + '">'
+                    + '<option value="">Inherit default</option><option value="true">Required</option><option value="false">Disabled</option></select></label>').join('')
+                + '<button type="button" data-round-remove>Remove</button>';
+            const scope = row.querySelector('[data-round-scope]');
+            const number = row.querySelector('[data-round-number]');
+            scope.value = all ? '*' : 'one';
+            number.value = all ? '' : key;
+            row.querySelector('[data-round-number-wrap]').hidden = all;
+
+            const rename = function (next) {
+                const current = _readRoundRules();
+                if (next === key) return;
+                if (current[next]) {
+                    toast((next === '*' ? 'All rounds' : 'Round ' + next) + ' already has a rule.', 'warning');
+                    renderRoundRules();
+                    return;
+                }
+                current[next] = current[key];
+                delete current[key];
+                _writeRoundRules(current);
+            };
+            scope.addEventListener('change', function () {
+                let next = '*';
+                if (scope.value === 'one') { let n = 1; while (rules[String(n)]) n += 1; next = String(n); }
+                rename(next);
+            });
+            number.addEventListener('change', function () {
+                const n = Number(number.value);
+                if (!Number.isInteger(n) || n < 1) {
+                    toast('Round number must be a whole number from 1.', 'warning');
+                    renderRoundRules();
+                    return;
+                }
+                rename(String(n));
+            });
+            row.querySelectorAll('[data-round-flag]').forEach(function (select) {
+                const flag = select.dataset.roundFlag;
+                select.value = rules[key] && flag in rules[key] ? String(!!rules[key][flag]) : '';
+                select.addEventListener('change', function () {
+                    const current = _readRoundRules();
+                    if (select.value === '') delete current[key][flag];
+                    else current[key][flag] = select.value === 'true';
+                    _writeRoundRules(current);
+                });
+            });
+            row.querySelector('[data-round-remove]').addEventListener('click', function () {
+                const current = _readRoundRules();
+                delete current[key];
+                _writeRoundRules(current);
+            });
+            return row;
+        }));
+    }
+
+    function addRoundRule () {
+        const rules = _readRoundRules();
+        let key = '*';
+        if (rules['*']) { let n = 1; while (rules[String(n)]) n += 1; key = String(n); }
+        // Start from the opposite of the event default, so a new rule changes something.
+        const defaultOn = !!document.querySelector('#settings-features [data-field="require_check_in"]')?.checked;
+        rules[key] = { require_check_in: !defaultOn };
+        _writeRoundRules(rules);
     }
 
     /* ==================================================================
@@ -2292,6 +2436,8 @@
         dismissPaymentOverlay,
         deletePaymentMethod,
         uploadFile,
+        retryUpload,
+        addRoundRule,
         clearImage,
         // S27: Scoring system
         saveScoringConfig,

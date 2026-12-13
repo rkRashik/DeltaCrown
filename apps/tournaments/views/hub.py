@@ -16,6 +16,8 @@ import logging
 from datetime import timedelta
 from urllib.parse import urlencode
 
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.cache import cache
 from django.db import models
@@ -1792,7 +1794,7 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
         active_key = 'rewards'
 
     steps = [
-        {'key': 'registered', 'label': 'Registered', 'icon': 'check'},
+        {'key': 'registered', 'label': 'Entry', 'icon': 'check'},
         {'key': 'drawn', 'label': 'Drawn', 'icon': 'shuffle'},
         {'key': 'scheduled', 'label': 'Scheduled', 'icon': 'calendar-check'},
         {'key': 'live_ops', 'label': 'Playing', 'icon': 'swords'},
@@ -2555,6 +2557,8 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         # Phase
         'phase_event': phase_event,
         'hub_command_center': hub_command_center,
+        'hub_has_bracket': Bracket.objects.filter(tournament=tournament).exists(),
+        'hub_participation': _build_hub_participation(tournament, registration, request.user) if registration else None,
         'hub_lifecycle_pipeline': hub_lifecycle_pipeline,
         'hub_official_pass': hub_official_pass,
         'hub_has_claimable_prize': hub_has_claimable_prize,
@@ -2806,14 +2810,76 @@ def _registration_status_label(registration, check_in):
     if not registration:
         return 'Staff / Organizer'
     status_map = {
-        'confirmed': 'Registered',
-        'auto_approved': 'Registered',
+        'confirmed': 'Confirmed',
+        'auto_approved': 'Confirmed',
         'pending': 'Pending Approval',
         'payment_submitted': 'Payment Under Review',
         'needs_review': 'Under Review',
         'waitlisted': 'Waitlisted',
     }
-    return status_map.get(registration.status, 'Registered')
+    return status_map.get(registration.status, 'Entry received')
+
+
+def _build_hub_participation(tournament, registration, user):
+    """Where the player's entry stands and what happens next, from persisted state only.
+
+    Shown on the Overview whenever there is no match to act on.
+    """
+    def when(value):
+        if not value:
+            return ''
+        try:
+            local = timezone.localtime(value, ZoneInfo(tournament.timezone_name or 'Asia/Dhaka'))
+        except (ZoneInfoNotFoundError, ValueError):
+            local = timezone.localtime(value)
+        return f"{local.day} {local:%b}, {local:%I:%M %p}".replace(', 0', ', ')
+
+    def state(key, tone, label, title, message, next_step, action=None):
+        return {'key': key, 'tone': tone, 'label': label, 'title': title, 'message': message, 'next_step': next_step,
+                'action_label': action[0] if action else '', 'action_tab': action[1] if action else ''}
+
+    status = getattr(registration, 'status', '')
+    has_groups = tournament.format == Tournament.GROUP_PLAYOFF
+    draw_word = 'group draw' if has_groups else 'draw'
+
+    if _is_tournament_post_completion(tournament):
+        return state('completed', 'info', 'Finished', 'Tournament complete', 'The final results are published.', '',
+                     ('See results', 'results-achievements'))
+    if status == Registration.WAITLISTED:
+        return state('waitlisted', 'warning', 'Waitlist', "You're on the waitlist",
+                     'You do not have a place in the draw yet.',
+                     'If a place opens, your status changes here.', ('Read the rules', 'rulebook'))
+    if status == Registration.PAYMENT_SUBMITTED:
+        return state('payment_review', 'warning', 'Payment review', 'Payment being checked',
+                     'Your entry is not confirmed until the organizer verifies the payment.',
+                     'Your status changes here once it is checked.', ('Get help', 'support'))
+    if status in (Registration.PENDING, Registration.NEEDS_REVIEW):
+        return state('pending', 'warning', 'Pending approval', 'Registration received',
+                     'The organizer is reviewing your entry. Your place is not confirmed yet.',
+                     'There is nothing else to send. Your status changes here once the organizer decides.',
+                     ('Read the rules', 'rulebook'))
+    if status not in (Registration.CONFIRMED, Registration.AUTO_APPROVED):
+        return state('unconfirmed', 'info', 'Entry', 'Your entry is not confirmed', 'Contact the organizer if this looks wrong.', '',
+                     ('Get help', 'support'))
+
+    standing = None
+    if has_groups:
+        mine = Q(team_id=registration.team_id) if registration.team_id else Q(user=user)
+        standing = (GroupStanding.objects.filter(mine, group__tournament=tournament, group__is_deleted=False, is_deleted=False)
+                    .select_related('group').first())
+    if standing:
+        return state('grouped', 'success', 'Confirmed', f"You're in {standing.group.name}",
+                     'Your place is confirmed and the groups are drawn.',
+                     'Your fixtures appear here when the organizer publishes them.', ('View your group', 'standings'))
+    if tournament.status == Tournament.REGISTRATION_OPEN:
+        closes = when(tournament.registration_end)
+        return state('confirmed', 'success', 'Confirmed', "You're in", 'Your place is confirmed.',
+                     (f'Registration closes {closes}. ' if closes else '') + f'The {draw_word} follows.',
+                     ('Read the rules', 'rulebook'))
+    starts = when(tournament.tournament_start)
+    return state('awaiting_draw', 'success', 'Confirmed', f'Waiting for the {draw_word}', 'Your place is confirmed.',
+                 (f'The event is scheduled to start {starts}. ' if starts else '') + 'Your first match appears here once it is set.',
+                 ('View schedule', 'schedule'))
 
 
 def _platform_display_text(tournament):
@@ -3214,6 +3280,7 @@ class HubStateAPIView(LoginRequiredMixin, View):
 
         data = {
             'tournament_status': getattr(tournament, 'get_effective_status', lambda: tournament.status)(),
+            'participation': _build_hub_participation(tournament, registration, request.user) if registration else None,
             'user_status': _registration_status_label(registration, check_in),
             'phase_event': phase_event,
             'command_center': command_center,
@@ -3379,6 +3446,7 @@ class HubUnifiedAPIView(LoginRequiredMixin, View):
         payload = {
             'state': {
                 'tournament_status': getattr(tournament, 'get_effective_status', lambda: tournament.status)(),
+                'participation': _build_hub_participation(tournament, registration, request.user) if registration else None,
                 'user_status': _registration_status_label(registration, check_in),
                 'phase_event': phase_event,
                 'command_center': command_center,
@@ -6118,6 +6186,7 @@ class HubParticipantsAPIView(LoginRequiredMixin, View):
         return _json_response({
             'participants': participants,
             'total': total_count,
+            'confirmed_total': confirmed_total,  # `total` also counts the viewer's own unconfirmed row
             'max_participants': tournament.max_participants,
             'is_team': is_team,
             'sort': sort,
