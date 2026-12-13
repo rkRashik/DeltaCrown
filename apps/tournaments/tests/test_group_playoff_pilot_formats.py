@@ -177,3 +177,11 @@ def test_the_public_draw_counts_only_confirmed_players(efootball, client):
     _, t = _event(efootball, players=4, groups=2)
     Registration.objects.filter(pk=Registration.objects.filter(tournament=t).first().pk).update(status=Registration.CANCELLED)
     assert client.get(reverse('tournaments:group_draw_live', args=[t.slug])).context['player_count'] == 3
+
+
+@pytest.mark.django_db
+def test_draw_pages_load_the_script_behind_their_buttons(efootball, client):
+    organizer, t = _event(efootball, players=4, groups=2)
+    client.force_login(organizer)
+    for name in ('group_draw_director', 'group_draw_live'):
+        assert 'js/csp-delegator' in client.get(reverse(f'tournaments:{name}', args=[t.slug])).content.decode()
