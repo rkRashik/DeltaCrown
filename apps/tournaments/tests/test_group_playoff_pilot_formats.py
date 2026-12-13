@@ -170,3 +170,10 @@ def test_open_check_in_is_the_next_step_before_any_match_exists(efootball):
     assert (card['show'], card['state_key'], card['cta_action']) == (True, 'check_in', 'check_in')
     closed = _resolve_hub_command_center(t, reg, reg.user, check_in_status='closed')
     assert closed['cta_action'] != 'check_in'
+
+
+@pytest.mark.django_db
+def test_the_public_draw_counts_only_confirmed_players(efootball, client):
+    _, t = _event(efootball, players=4, groups=2)
+    Registration.objects.filter(pk=Registration.objects.filter(tournament=t).first().pk).update(status=Registration.CANCELLED)
+    assert client.get(reverse('tournaments:group_draw_live', args=[t.slug])).context['player_count'] == 3

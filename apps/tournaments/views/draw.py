@@ -139,7 +139,7 @@ class GroupDrawDirectorView(LoginRequiredMixin, TemplateView):
         ctx["group_count"] = len(groups_data)
 
         # ── Tiebreaker info for config modal ──
-        tiebreaker_rules = ["Points", "Head-to-Head", "Goal Difference", "Goals For"]
+        tiebreaker_rules = ["Points", "Goal Difference", "Goals For"]
         try:
             gs = GroupStage.objects.filter(tournament=tournament).first()
             if gs and gs.config and gs.config.get("tiebreaker_rules"):
@@ -182,6 +182,8 @@ class GroupDrawPublicView(TemplateView):
         ctx["tournament"] = tournament
         ctx["tournament_id"] = tournament.id
         ctx["ws_url"] = f"/ws/tournament/{tournament.id}/group-draw/"
+        ctx["player_count"] = Registration.objects.filter(
+            tournament=tournament, status=Registration.CONFIRMED, is_deleted=False).count()
         return ctx
 
 
