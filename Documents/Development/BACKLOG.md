@@ -292,6 +292,14 @@ Feature scope is frozen. Pick these up only after the pilot, unless one blocks i
 - Conflicting score reports do not raise a dispute by themselves: the match waits in "Pending result" until a player disputes or the organizer enters the score.
 - Player check-in for team events without a lobby record (solo and Duo use the event check-in settings).
 - Check-in window length differs between the event page settings and the check-in service default (30 minutes).
+- Tournament creation wizard, deferred after the pilot (accepted, PR #103, live 2026-12-13):
+  - Shared rendering between creation previews and the public Tournament Detail page (current preview is representative only).
+  - Correct banner and logo aspect ratios and cropping.
+  - Premium game-adaptive visual identity (beyond the current per-game accent).
+  - More refined sidebar navigation and purposeful motion.
+  - Visual tournament-format diagrams.
+  - Removal of redundant summaries and progress indicators.
+  - Full native-app-quality mobile creation experience.
 
 ## OL-DOC-01
 
