@@ -122,6 +122,13 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             })
             return
 
+        if await self._draw_committed():
+            await self.send_json({
+                "type": "error",
+                "message": "Groups are already drawn. Reset the group stage before drawing again.",
+            })
+            return
+
         # Load confirmed participants
         participants = await self._get_confirmed_participants()
         if not participants:
@@ -867,6 +874,13 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             return False
 
     @database_sync_to_async
+    def _draw_committed(self):
+        from apps.tournaments.models.group import GroupStanding
+        return GroupStanding.objects.filter(
+            group__tournament_id=self.tournament_id, group__is_deleted=False, is_deleted=False,
+        ).exists()
+
+    @database_sync_to_async
     def _get_confirmed_participants(self):
         """Get all confirmed registrations as a list of dicts."""
         from apps.tournaments.models import Registration
@@ -1094,7 +1108,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                     "total_assigned": total_assigned,
                 }
                 gs.config = config
-                gs.save(update_fields=["config"])
+                gs.state = "active"  # the console draw refuses to reshuffle an active stage
+                gs.save(update_fields=["config", "state"])
         except Exception as e:
             logger.error("Failed to save draw audit: %s", e)
 

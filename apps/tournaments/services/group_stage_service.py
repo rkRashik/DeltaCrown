@@ -90,7 +90,7 @@ class GroupStageService:
         
         Args:
             tournament_id: Tournament ID
-            num_groups: Number of groups (2, 4, 8, 16)
+            num_groups: Number of groups (2 to 16)
             points_system: Points awarded {win: 3, draw: 1, loss: 0}
             advancement_count: How many from each group advance
             match_format: 'round_robin' or 'double_round_robin'
@@ -111,8 +111,8 @@ class GroupStageService:
             raise ValidationError("Tournament must be group stage format")
         
         # Validate num_groups
-        if num_groups not in [2, 4, 8, 16]:
-            raise ValidationError("Number of groups must be 2, 4, 8, or 16")
+        if not 2 <= num_groups <= 16:
+            raise ValidationError("Number of groups must be between 2 and 16")
         
         # Get confirmed registrations count
         total_participants = tournament.registrations.filter(
@@ -1007,6 +1007,9 @@ class GroupStageService:
             # Game or config not found, use defaults
             tiebreaker_rules = stage.config.get('tiebreaker_rules', ['points', 'wins', 'goal_difference', 'goals_for'])
         
+        # Match points always decide first; the game's configured list only breaks ties.
+        tiebreaker_rules = ['points', *(r for r in tiebreaker_rules if r != 'points')]
+
         rules_engine = GameRulesEngine()
         groups_qs = Group.objects.filter(tournament=stage.tournament, is_deleted=False)
         if group_ids:
@@ -1221,7 +1224,7 @@ class GroupStageService:
                     return data["wins"]
                 if rule in ('goal_difference', 'score_difference'):
                     return data["goal_diff"]
-                if rule in ('goals_for', 'score_for'):
+                if rule in ('goals_for', 'goals_scored', 'score_for'):
                     return data["goals_for"]
                 return 0
             

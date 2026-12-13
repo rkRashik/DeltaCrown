@@ -857,7 +857,7 @@ class BracketService:
                     scoring_type = tournament_config.default_scoring_type
                     if scoring_type == 'GOALS':
                         advancer["goal_difference"] = getattr(standing, 'goal_difference', 0)
-                        advancer["goals_for"] = getattr(standing, 'goals_for', 0)
+                        advancer["goals_for"] = advancer["goals_scored"] = getattr(standing, 'goals_for', 0)
                     elif scoring_type == 'ROUNDS':
                         advancer["round_difference"] = getattr(standing, 'round_difference', 0)
                         advancer["rounds_won"] = getattr(standing, 'rounds_won', 0)
@@ -1138,6 +1138,15 @@ class BracketService:
         return participants
     
     @staticmethod
+    def _bracket_order(size: int) -> List[int]:
+        """Seeds in slot order (1, 8, 4, 5, 2, 7, 3, 6 for 8): seeds 1 and 2 can only meet in the final."""
+        order = [1]
+        while len(order) < size:
+            total = len(order) * 2
+            order = [slot for seed in order for slot in (seed, total + 1 - seed)]
+        return order
+
+    @staticmethod
     @transaction.atomic
     def _generate_single_elimination(
         tournament: Tournament,
@@ -1218,15 +1227,12 @@ class BracketService:
         matches_in_round_1 = bracket_size // 2
         participants_with_byes = participants + [None] * (bracket_size - participant_count)
         
-        # Standard single elimination seeding: 1 vs n, 2 vs n-1, etc.
-        seeded_slots = []
-        for i in range(matches_in_round_1):
-            top_seed_idx = i
-            bottom_seed_idx = bracket_size - 1 - i
-            seeded_slots.append((
-                participants_with_byes[top_seed_idx],
-                participants_with_byes[bottom_seed_idx]
-            ))
+        # Standard bracket order, so byes go to the top seeds.
+        order = BracketService._bracket_order(bracket_size)
+        seeded_slots = [
+            (participants_with_byes[order[i] - 1], participants_with_byes[order[i + 1] - 1])
+            for i in range(0, 2 * matches_in_round_1, 2)
+        ]
         
         # Create Round 1 nodes
         for match_number, (participant1, participant2) in enumerate(seeded_slots, start=1):
@@ -1267,7 +1273,18 @@ class BracketService:
         
         # Link parent/child relationships
         BracketService._link_single_elimination_nodes(nodes_by_position, bracket_size, total_rounds)
-        
+
+        # A bye has no match to complete, so move that player into round 2 now.
+        for node in [n for n in nodes_by_position.values() if n.is_bye and n.parent_node_id]:
+            player = node.participant1_id or node.participant2_id
+            node.winner_id = player
+            node.save(update_fields=['winner_id'])
+            slot = node.parent_slot
+            setattr(node.parent_node, f'participant{slot}_id', player)
+            setattr(node.parent_node, f'participant{slot}_name',
+                    node.participant1_name or node.participant2_name)
+            node.parent_node.save(update_fields=[f'participant{slot}_id', f'participant{slot}_name'])
+
         return bracket
     
     @staticmethod
