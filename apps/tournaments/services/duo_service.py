@@ -90,8 +90,13 @@ def waiting_for_partner(tournament: Tournament) -> list[Registration]:
 
 # ---------------------------------------------------------------- invite
 
-def invite_token(captain) -> str:
-    return signing.dumps({'c': captain.pk}, salt=SALT)
+def invite_token(captain, *, waitlist: bool = False) -> str:
+    """``waitlist``: the captain made this link on a page that said the event was full, so the pair may queue."""
+    return signing.dumps({'c': captain.pk, 'w': bool(waitlist)}, salt=SALT)
+
+
+def _captain_accepts_waitlist(token: str) -> bool:
+    return bool(signing.loads(token, salt=SALT, max_age=INVITE_DAYS * 86400).get('w'))
 
 
 def read_invite(token: str):
@@ -104,7 +109,8 @@ def read_invite(token: str):
     return get_user_model().objects.filter(pk=data.get('c'), is_active=True).first()
 
 
-def accept_invite(link, token: str, partner, captain_values: dict, partner_values: dict, messenger_name: str = ''):
+def accept_invite(link, token: str, partner, captain_values: dict, partner_values: dict, messenger_name: str = '',
+                  waitlist: bool = False):
     """Create the pair's registration. The seat is taken only now, so an unanswered invite costs nobody a seat."""
     from apps.tournaments.services import quick_join_service as qj
     from apps.tournaments.services.registration_service import RegistrationService
@@ -140,12 +146,15 @@ def accept_invite(link, token: str, partner, captain_values: dict, partner_value
             if messenger_name:
                 data['partner_messenger_name'] = messenger_name.strip()[:80]
             registration = RegistrationService.register_participant(
-                tournament_id=tournament.id, user=captain, registration_data=data)
+                tournament_id=tournament.id, user=captain, registration_data=data,
+                waitlist=waitlist and _captain_accepts_waitlist(token))  # one click enters both: both must have agreed
             registration.partner = partner
             registration.save(update_fields=['partner'])
     except IntegrityError:
         raise DuoError('already_in')
     except ValidationError as exc:
+        if getattr(exc, 'code', None) == 'waitlist_confirmation_required':
+            raise DuoError('partner_waitlist' if waitlist else 'waitlist_confirm')
         raise DuoError('not_eligible', ' '.join(exc.messages))
     link.record_join()
     return registration

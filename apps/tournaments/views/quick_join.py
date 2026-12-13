@@ -13,6 +13,7 @@ from django.conf import settings
 from django.contrib.auth import logout
 from django.shortcuts import redirect, render
 from django.urls import reverse
+from django.utils import translation
 from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.cache import never_cache
@@ -23,33 +24,14 @@ from apps.common.display_time import to_site_time
 from apps.tournaments.models import Registration
 from apps.tournaments.services import duo_service as duo
 from apps.tournaments.services import quick_join_service as qj
+from apps.tournaments.services import passport_policy, quick_join_copy
 
 TEMPLATE = 'tournaments/quick_join/page.html'
 IN_APP_UA = re.compile(r'FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|MicroMessenger|Line/', re.I)
 PENDING_LIKE = {Registration.PENDING, Registration.SUBMITTED, Registration.AUTO_APPROVED, Registration.NEEDS_REVIEW}
 SEATED = [Registration.PENDING, Registration.PAYMENT_SUBMITTED, Registration.CONFIRMED]
 
-ERRORS = {
-    'email_invalid': 'Enter a valid email address.',
-    'email_failed': "We couldn't send the code. Try again in a minute.",
-    'account_blocked': "The account for this email can't sign in right now. Please contact support.",
-    'throttled': 'Too many attempts. Try again in {minutes} min.',
-    'too_soon': 'A code was just sent. Give it a moment, then ask again.',
-    'code_invalid': "That code isn't right. Check it and try again.",
-    'code_expired': 'That code has expired. Get a new one.',
-    'code_locked': 'Too many wrong tries. Get a new code.',
-    'identity_in_use': 'This game ID is linked to another account. Ask the organizer for help.',
-    'passport_cooldown': "You removed your game ID for this game recently, so it can't be added again yet. "
-                         "Ask the organizer for help.",
-    'field_required': 'Required',
-    'consent': 'Tick the box to agree to the rules.',
-    'invite_invalid': 'This partner link is not valid any more. Ask your partner for a new one.',
-    'invite_used': 'Your partner is already entered with someone else.',
-    'self_invite': "That's your own link. Send it to your partner.",
-    'already_in': "You're already entered in this tournament.",
-}
-# Icon + label per step; the icons carry the meaning for players who skim.
-STEPS = [('signin', 'key', 'Sign in'), ('join', 'gamepad', 'Game ID'), ('done', 'trophy', 'Joined')]
+STEPS = ['signin', 'join', 'done']
 TRACK = {'email': 'signin', 'code': 'signin', 'invite': 'join'}  # Google or email code: both are one "Sign in" step
 
 
@@ -89,6 +71,7 @@ def _facts(tournament):
     return {
         'taken': taken,
         'max': capacity,
+        'full': bool(capacity) and taken >= capacity,
         'percent': min(100, round(taken * 100 / capacity)) if capacity else 0,
         'start': to_site_time(tournament.tournament_start) if tournament.tournament_start else None,
         'game': tournament.game.display_name if tournament.game_id else '',
@@ -97,15 +80,25 @@ def _facts(tournament):
     }
 
 
-def _done_context(registration):
+def _done_context(registration, t):
     status = registration.status
     if status == Registration.CONFIRMED:
-        return 'confirmed', "You're in", 'Your spot is confirmed.'
+        return 'confirmed', t['done_confirmed'], t['done_confirmed_body']
     if status == Registration.WAITLISTED:
-        return 'waitlisted', f'Waitlist #{registration.waitlist_position or "?"}', 'All spots are full. If someone drops out, you move up automatically.'
+        return ('waitlisted', t['done_waitlisted'].format(n=registration.waitlist_position or '?'),
+                t['done_waitlisted_body'])
     if status in PENDING_LIKE:
-        return 'pending', 'Registered', 'The organizer will confirm your spot. Watch your hub for the draw and match times.'
-    return 'other', 'Your registration', f'Status: {registration.get_status_display()}'
+        return 'pending', t['done_pending'], t['done_pending_body']
+    return 'other', t['done_other'], t['done_other_body'].format(status=registration.get_status_display())
+
+
+def _say(request, key, **params):
+    return quick_join_copy.COPY[quick_join_copy.language(request)][key].format(**params)
+
+
+def _field_error(request, value):
+    t = quick_join_copy.COPY[quick_join_copy.language(request)]
+    return t['bad_choice'] if value == 'Pick one from the list.' else t.get(value, value)
 
 
 @method_decorator(never_cache, name='dispatch')
@@ -119,45 +112,68 @@ class QuickJoinView(View):
 
     def _render(self, request, step, *, status=200, **extra):
         link = self.link
-        ctx = {'step': step, 'link': link, 'in_app': _in_app(request), 'platform': _platform(request)}
+        lang = quick_join_copy.language(request)
+        t = dict(quick_join_copy.COPY[lang])
+        ctx = {'step': step, 'link': link, 'in_app': _in_app(request), 'platform': _platform(request),
+               'lang': lang, 'other_lang': 'en' if lang == 'bn' else 'bn', 't': t}
         if link:
             tournament = link.tournament
             here = reverse('quick_join', kwargs={'token': link.token})
             self_url = request.build_absolute_uri(here)
-            current = next((i for i, s in enumerate(STEPS) if s[0] == TRACK.get(step, step)), None)
+            current = STEPS.index(TRACK.get(step, step)) if TRACK.get(step, step) in STEPS else None
+            t['keep'] = t['keep'].format(days=settings.REMEMBER_DEVICE_DAYS)
+            t['invite_lead'] = t['invite_lead'].format(days=duo.INVITE_DAYS)
+            t['join_title'] = t['join_title'].format(game=tournament.game.display_name if tournament.game_id else '')
             ctx.update({
                 'tournament': tournament,
                 'facts': _facts(tournament),
                 'hero_image': _hero_image(tournament),
                 'self_url': self_url,
-                'steps': [{'key': k, 'icon': icon, 'label': label,
-                           'state': 'done' if current is not None and i < current else ('now' if i == current else 'next')}
-                          for i, (k, icon, label) in enumerate(STEPS)] if current is not None else [],
+                'steps': [{'label': t['s_' + k],
+                           'state': 'done' if i < current else ('now' if i == current else 'next')}
+                          for i, k in enumerate(STEPS)] if current is not None else [],
+                'step_number': (current or 0) + 1,
+                'step_label': t['s_' + STEPS[current or 0]],
+                'thumb': (tournament.thumbnail_image.url if tournament.thumbnail_image else ''),
                 'chrome_intent': 'intent://' + self_url.split('://', 1)[-1] + '#Intent;scheme=https;package=com.android.chrome;end',
                 'google_enabled': bool(getattr(settings, 'QUICK_JOIN_GOOGLE', False) and settings.GOOGLE_OAUTH_CLIENT_ID),
                 'google_url': reverse('account:google_login') + '?next=' + here,
-                'remember_days': settings.REMEMBER_DEVICE_DAYS,
                 'password_url': reverse('account:login') + '?next=' + here,
             })
         ctx.update(extra)
         if step == 'code':
             domain = (ctx.get('email') or '').rsplit('@', 1)[-1].lower()
             ctx.update(resend_in=email_code.resend_wait(request), mail_app=MAIL_APPS.get(domain))
-        return render(request, TEMPLATE, ctx, status=status)
+        with translation.override(lang):  # weekday and month names
+            response = render(request, TEMPLATE, ctx, status=status)
+        if request.GET.get('lang') == lang:
+            response.set_cookie('qj_lang', lang, max_age=31536000, samesite='Lax', secure=request.is_secure())
+        return response
 
     def _join_step(self, request, **extra):
         tournament = self.link.tournament
         passport = qj.existing_passport(request.user, tournament.game)
-        fields = qj.identity_fields(tournament.game, passport, tournament)
+        fields = passport_policy.open_fields(tournament, passport)
+        extra.setdefault('messenger_state', qj.messenger_state(tournament))
         posted = extra.pop('posted', None)
         if posted is not None:
             for f in fields:
                 if not f.locked:
                     f.value = posted.get(f.name, '')
+        lang = quick_join_copy.language(request)
+        for f in fields:
+            f.guide = quick_join_copy.field_help(tournament.game, f.name, lang)
+        asked = [f for f in fields if not f.locked]
+        errors = extra.get('field_errors') or {}
+        optional = [f for f in asked if not f.required]
+        extra.update(main_fields=[f for f in asked if f.required], optional_fields=optional,
+                     extras_open=bool(extra.get('messenger_value') or any(f.value or f.name in errors for f in optional)))
         is_duo = duo.is_duo(tournament)
         if is_duo:
             extra.setdefault('pair_captain', self._pair_captain(request))
-        return self._render(request, 'join', fields=fields, passport=passport, duo=is_duo, **extra)
+        return self._render(request, 'join', fields=fields, passport=passport, duo=is_duo,
+                            self_reported=not passport and not passport_policy.passport_required(tournament),
+                            locked_values=[f for f in fields if f.locked and f.value], **extra)
 
     def _pair_captain(self, request) -> str:
         """Name of the player whose partner link this visitor followed ('' when none or no longer valid)."""
@@ -178,7 +194,7 @@ class QuickJoinView(View):
             keep_fresh(request)
             registration = qj.existing_registration(tournament, request.user)
             if registration:
-                tone, title, body = _done_context(registration)
+                tone, title, body = _done_context(registration, quick_join_copy.COPY[quick_join_copy.language(request)])
                 return self._render(request, 'done', tone=tone, done_title=title, done_body=body,
                                     duo_pair=duo.pair_name(registration) if registration.partner_id else '',
                                     hub_url=reverse('tournaments:tournament_hub', kwargs={'slug': tournament.slug}))
@@ -214,12 +230,14 @@ class QuickJoinView(View):
                     return redirect(here)
                 if action == 'resend':
                     email_code.resend(request)
-                    return self._render(request, 'code', email=email_code.pending_email(request), notice='New code sent.')
+                    return self._render(request, 'code', email=email_code.pending_email(request),
+                                        notice=_say(request, 'code_sent'))
                 if action == 'code':
                     email_code.verify(request, request.POST.get('code', ''), keep=request.POST.get('keep') == '1')
                     return redirect(here)
             except email_code.EmailCodeError as exc:
-                error = ERRORS.get(exc.code, ERRORS['email_failed']).format(minutes=exc.minutes or 1)
+                key = exc.code if exc.code in quick_join_copy.COPY['en'] else 'email_failed'
+                error = _say(request, key, minutes=exc.minutes or 1)
                 email = email_code.pending_email(request)
                 if email and action in ('code', 'resend'):
                     return self._render(request, 'code', email=email, error=error)
@@ -238,21 +256,24 @@ class QuickJoinView(View):
             return redirect(here)
         keep = {'posted': request.POST, 'messenger_value': request.POST.get('messenger', '')}
         if request.POST.get('consent') != 'on':
-            return self._join_step(request, error=ERRORS['consent'], **keep)
+            return self._join_step(request, error=_say(request, 'consent'), **keep)
         passport = qj.existing_passport(request.user, tournament.game)
         try:
-            values = {} if passport else qj.clean_identity(qj.identity_fields(tournament.game, None, tournament), request.POST)
+            values = qj.clean_identity(passport_policy.open_fields(tournament, passport), request.POST)
             if duo.is_duo(tournament):
                 return self._post_duo(request, here, values, passport)
-            qj.join(self.link, request.user, values, request.POST.get('messenger', ''))
+            qj.join(self.link, request.user, values, request.POST.get('messenger', ''),
+                    waitlist=request.POST.get('waitlist_ack') == '1')
         except duo.DuoError as exc:
             if exc.code == 'already_in':
                 return redirect(here)
-            return self._join_step(request, error=exc.detail or ERRORS.get(exc.code, ERRORS['already_in']), **keep)
+            code = exc.code if exc.code in quick_join_copy.COPY['en'] else 'already_in'
+            return self._join_step(request, error=exc.detail or _say(request, code), **keep)
         except qj.QuickJoinError as exc:
-            field_errors = {k: ERRORS.get(v, v) for k, v in exc.field_errors.items()}
+            field_errors = {k: _field_error(request, v) for k, v in exc.field_errors.items()}
+            code = exc.code if exc.code in quick_join_copy.COPY['en'] else 'generic'
             message = '' if field_errors else (exc.detail if exc.code == 'not_eligible' and exc.detail
-                                               else ERRORS.get(exc.code, "We couldn't register you. Try again."))
+                                               else _say(request, code))
             return self._join_step(request, error=message, field_errors=field_errors, **keep)
         return redirect(here)
 
@@ -260,18 +281,19 @@ class QuickJoinView(View):
         """Duo entry: follow a partner link, ask the organizer for a partner, or make a link for one's own partner."""
         link, user = self.link, request.user
         messenger = request.POST.get('messenger', '')
+        waitlist = request.POST.get('waitlist_ack') == '1'
         token = request.session.get('qj_pair', '')
         if token and self._pair_captain(request):
-            duo.accept_invite(link, token, user, {}, values, messenger)
+            duo.accept_invite(link, token, user, {}, values, messenger, waitlist=waitlist)
             request.session.pop('qj_pair', None)
             return redirect(here)
         mode = request.POST.get('duo_mode', '')
         if mode == 'need':
-            qj.join(link, user, values, messenger, extra={'duo': duo.NEED_PARTNER})
+            qj.join(link, user, values, messenger, extra={'duo': duo.NEED_PARTNER}, waitlist=waitlist)
             return redirect(here)
         if mode != 'invite':
             raise duo.DuoError('mode', 'Choose: I have a partner, or I need a partner.')
         qj.ensure_passport(user, link.tournament.game, {**qj.fixed_values(link.tournament), **values})
-        url = request.build_absolute_uri(here) + '?pair=' + duo.invite_token(user)
+        url = request.build_absolute_uri(here) + '?pair=' + duo.invite_token(user, waitlist=waitlist)
         text = f'Join me as my duo partner in {link.tournament.name} on OwnLobby: {url}'
         return self._render(request, 'invite', invite_url=url, invite_text=text, invite_days=duo.INVITE_DAYS)

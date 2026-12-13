@@ -66,6 +66,10 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                 "type": "draw_session_snapshot",
                 "session": self._sanitize_session(session),
             })
+        elif not await self._is_organizer():
+            committed = await self._committed_snapshot()  # late viewers still see the result
+            if committed:
+                await self.send_json({"type": "draw_session_snapshot", "session": committed})
 
     async def disconnect(self, close_code):
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
@@ -122,12 +126,27 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             })
             return
 
+        if await self._draw_committed():
+            await self.send_json({
+                "type": "error",
+                "message": "Groups are already drawn. Reset the group stage before drawing again.",
+            })
+            return
+
         # Load confirmed participants
         participants = await self._get_confirmed_participants()
         if not participants:
             await self.send_json({
                 "type": "error",
                 "message": "No confirmed participants to draw.",
+            })
+            return
+
+        minimum = await self._minimum_participants()
+        if len(participants) < minimum:
+            await self.send_json({
+                "type": "error",
+                "message": f"{len(participants)} confirmed; this event needs at least {minimum} to start.",
             })
             return
 
@@ -867,6 +886,43 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             return False
 
     @database_sync_to_async
+    def _committed_snapshot(self):
+        from apps.organizations.models import Team
+        from apps.tournaments.models import Match
+        from apps.tournaments.models.group import GroupStage, GroupStanding
+        rows = list(GroupStanding.objects.filter(
+            group__tournament_id=self.tournament_id, group__is_deleted=False, is_deleted=False,
+        ).select_related("group", "user").order_by("group__display_order", "id"))
+        if not rows:
+            return None
+        teams = dict(Team.objects.filter(id__in=[r.team_id for r in rows if r.team_id]).values_list("id", "name"))
+        assignments = {}
+        for r in rows:
+            name = r.user.username if r.user_id else teams.get(r.team_id, f"Team {r.team_id}")
+            assignments.setdefault(r.group.name.split()[-1], []).append(
+                {"user_id": r.user_id or r.team_id, "name": name, "display_name": name})
+        stage = GroupStage.objects.filter(tournament_id=self.tournament_id).first()
+        audit = ((stage.config if stage else None) or {}).get("draw_audit", {})
+        return {"seed_hash": audit.get("seed_hash"),
+                "total_matches": Match.objects.filter(
+                    tournament_id=self.tournament_id, bracket__isnull=True, is_deleted=False).count(),
+                "groups": list(assignments), "group_size": max(map(len, assignments.values())),
+                "assignments": assignments, "queue": [], "drawn_count": len(rows), "total": len(rows),
+                "finalized": True}
+
+    @database_sync_to_async
+    def _minimum_participants(self):
+        from apps.tournaments.models import Tournament
+        return Tournament.objects.values_list("min_participants", flat=True).get(id=self.tournament_id)
+
+    @database_sync_to_async
+    def _draw_committed(self):
+        from apps.tournaments.models.group import GroupStanding
+        return GroupStanding.objects.filter(
+            group__tournament_id=self.tournament_id, group__is_deleted=False, is_deleted=False,
+        ).exists()
+
+    @database_sync_to_async
     def _get_confirmed_participants(self):
         """Get all confirmed registrations as a list of dicts."""
         from apps.tournaments.models import Registration
@@ -1066,17 +1122,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         # Try to generate matches via the service
         total_matches = 0
         try:
-            from apps.tournaments.services.group_stage_service import GroupStageService
-            # Find group stage
-            from apps.tournaments.models.stage import TournamentStage
-            stage = TournamentStage.objects.filter(
-                tournament_id=self.tournament_id,
-                group_stage__isnull=False,
-            ).first()
-            if stage and hasattr(stage, "group_stage"):
-                total_matches = GroupStageService.generate_group_matches(
-                    stage_id=stage.group_stage.id
-                )
+            from apps.tournaments.api.toc.brackets_service import TOCBracketsService  # same generator as the console
+            total_matches = TOCBracketsService.generate_group_matches(tournament, {}, self.user)["generated_matches"]
         except Exception as e:
             logger.error("Failed to generate group matches: %s", e)
 
@@ -1094,7 +1141,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                     "total_assigned": total_assigned,
                 }
                 gs.config = config
-                gs.save(update_fields=["config"])
+                gs.state = "active"  # the console draw refuses to reshuffle an active stage
+                gs.save(update_fields=["config", "state"])
         except Exception as e:
             logger.error("Failed to save draw audit: %s", e)
 

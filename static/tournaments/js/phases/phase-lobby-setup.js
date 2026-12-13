@@ -145,7 +145,7 @@
 
   window.MatchRoom.registerPhase('lobby_setup', {
     label: function () { return 'Lobby Setup'; },
-    narrative: function () { return 'Host publishes lobby credentials. Join the room, then mark match live.'; },
+    narrative: function () { return 'The host shares the room details. Join, then start the match.'; },
 
     render: function (c) {
       var workflow = c.asObject(c.state.room.workflow);
@@ -194,20 +194,20 @@
         var publishedBadge = hasCredentials
           ? '<div class="flex items-center gap-2 mb-5 px-3 py-2 rounded-xl bg-emerald-500/12 border border-emerald-400/25">' +
             '<span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]"></span>' +
-            '<span class="text-[11px] font-black text-emerald-300 uppercase tracking-wider">Credentials Published — Guests Can See Room Details</span>' +
+            '<span class="text-[11px] font-black text-emerald-300 uppercase tracking-wider">Shared with your opponent</span>' +
             '</div>'
           : '';
 
         // Policy-aware section header
         var policyBadge = credPolicy === 'organizer'
-          ? '<span class="text-[9px] px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/25 text-blue-300 font-black uppercase tracking-widest ml-2">Organizer Sets Credentials</span>'
+          ? '<span class="text-[9px] px-2 py-0.5 rounded-full bg-blue-500/15 border border-blue-400/25 text-blue-300 font-black uppercase tracking-widest ml-2">Organizer shares room</span>'
           : credPolicy === 'staff'
-          ? '<span class="text-[9px] px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/25 text-purple-300 font-black uppercase tracking-widest ml-2">Staff Sets Credentials</span>'
+          ? '<span class="text-[9px] px-2 py-0.5 rounded-full bg-purple-500/15 border border-purple-400/25 text-purple-300 font-black uppercase tracking-widest ml-2">Staff share room</span>'
           : '';
         var policyNote = credPolicy === 'organizer'
-          ? 'Organizer-managed room — you are entering credentials on behalf of participants.'
+          ? 'Organizer-managed room — you are entering the room details for both players.'
           : credPolicy === 'staff'
-          ? 'Staff-managed room — participants will see credentials once published here.'
+          ? 'Staff-managed room — players see the room details once shared here.'
           : 'You are Host (Side 1). Share room details so both players can join the same match instance.';
 
         return '<section class="glass-panel rounded-2xl p-5 md:p-7 border-t-4 border-ac">' +
@@ -215,7 +215,7 @@
           '<p class="text-[10px] font-black uppercase tracking-widest text-gray-500">Lobby Setup</p>' +
           policyBadge +
           '</div>' +
-          '<h3 class="text-xl md:text-2xl font-black text-white">Share Match Room Credentials</h3>' +
+          '<h3 class="text-xl md:text-2xl font-black text-white">Share the room details</h3>' +
           '<p class="text-xs text-gray-400 mt-1 mb-4">' + c.esc(policyNote) + '</p>' +
           publishedBadge +
           '<form id="credentials-form" class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-3">' + fieldsHtml +

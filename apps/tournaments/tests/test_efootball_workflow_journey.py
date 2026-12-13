@@ -89,7 +89,7 @@ def _to(tournament, status, actor):
 
 def _register(tournament, user):
     return RegistrationService.register_participant(
-        tournament.id, user, registration_data={'game_id': f'{user.username}-efootball'},
+        tournament.id, user, registration_data={'game_id': f'{user.username}-efootball'}, waitlist=True,
     )
 
 
@@ -483,6 +483,8 @@ def test_http_discovery_and_visibility(world):
 
 
 def test_http_registration_journey_free_entry(world):
+    from apps.tournaments.models.form_configuration import TournamentFormConfiguration
+
     organizer, players, outsider, tournament = world
     _open_registration(world)
     player = players[0]
@@ -494,7 +496,11 @@ def test_http_registration_journey_free_entry(world):
 
     client = _web(player)
     assert client.get(register_url, secure=True).status_code == 200  # form renders, no payment required
-    # Required-field validation: no consent / no game id / no contact creates nothing
+    # Required-field validation: no consent / no game id / a contact the organizer asked for creates nothing.
+    # (A free solo event with no configured channel asks for none: the account email is the contact.)
+    form_config = TournamentFormConfiguration.get_or_create_for_tournament(tournament)
+    form_config.communication_channels = list(TournamentFormConfiguration.DEFAULT_COMMUNICATION_CHANNELS[:1])
+    form_config.save()
     for bad in ({'game_id': 'x', 'phone': '01700000000'}, {'terms_agreed': 'on', 'phone': '01700000000'}, {'game_id': 'x', 'terms_agreed': 'on'}):
         client.post(register_url, bad, secure=True)
     assert not Registration.objects.filter(tournament=tournament, user=player).exists()
@@ -940,3 +946,45 @@ def test_reset_still_works_for_a_match_nothing_depends_on(world):
     # evidence retained (archived, not deleted)
     assert MatchResultSubmission.objects.filter(match=first, is_archived=True).count() == 1
     assert MatchResultSubmission.objects.filter(match=first, is_archived=False).count() == 0
+
+
+def test_http_hub_check_in_for_an_event_without_a_lobby_record(world):
+    """Nothing creates a TournamentLobby, so the Hub must work from the event's own check-in settings."""
+    organizer, players, _outsider, tournament = world
+    _open_registration(world)
+    reg = _confirm_entry(_register(tournament, players[0]), players[0], organizer, False)
+    Tournament.objects.filter(pk=tournament.pk).update(
+        enable_check_in=True, check_in_minutes_before=60, check_in_closes_minutes_before=10,
+        tournament_start=timezone.now() + timedelta(hours=3),
+    )
+    client = _web(players[0])
+    url = _url('hub_checkin_api', tournament.slug)
+
+    assert client.post(url, secure=True).status_code == 400  # window not open yet
+
+    Tournament.objects.filter(pk=tournament.pk).update(tournament_start=timezone.now() + timedelta(minutes=30))
+    hub = client.get(_url('tournament_hub', tournament.slug), secure=True).content.decode()
+    assert 'id="hub-checkin-btn-lobby"' in hub
+
+    assert client.post(url, secure=True).json()['success'] is True
+    reg.refresh_from_db()
+    assert reg.checked_in
+    assert 'id="hub-checkin-btn-lobby"' not in client.get(_url('tournament_hub', tournament.slug), secure=True).content.decode()
+
+
+def test_closing_registration_early_stays_closed(world):
+    """The console auto-advances on every request; a manual close must not be undone by it."""
+    organizer, _players, _outsider, tournament = world
+    _open_registration(world)
+    for n in (0, 1):
+        _confirm_entry(_register(tournament, world[1][n]), world[1][n], organizer, False)
+    closed = _to(tournament, Tournament.REGISTRATION_CLOSED, organizer)
+
+    assert TournamentLifecycleService.auto_advance(closed) is None
+    closed.refresh_from_db()
+    assert closed.status == Tournament.REGISTRATION_CLOSED
+
+    # Extending the deadline afterwards still reopens it.
+    closed.registration_end = timezone.now() + timedelta(hours=1)
+    closed.save(update_fields=['registration_end'])
+    assert TournamentLifecycleService.auto_advance(closed) == Tournament.REGISTRATION_OPEN

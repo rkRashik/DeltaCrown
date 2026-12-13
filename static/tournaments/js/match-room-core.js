@@ -47,7 +47,7 @@
 
   var THEME_PRESETS = {
     valorant: { accent: '#00f0ff', rgb: [0, 240, 255], bg: "url('https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2850')" },
-    efootball: { accent: '#00ff66', rgb: [0, 255, 102], bg: "url('https://images.unsplash.com/photo-1518605368461-1e1e38ce7058?q=80&w=2850')" },
+    efootball: { accent: '#dcb866', rgb: [220, 184, 102], bg: 'none' },
   };
 
   var timePrefs = { timezone: DEFAULT_TIMEZONE, timeFormat: DEFAULT_TIME_FORMAT };
@@ -444,7 +444,7 @@
     var mod = phaseRegistry[phase];
     if (mod && typeof mod.label === 'function') return mod.label();
     if (phase === 'coin_toss') return 'Coin Toss';
-    if (phase === 'phase1') return phase1Kind() === 'direct' ? 'Direct Ready' : 'Map Veto';
+    if (phase === 'phase1') return phase1Kind() === 'direct' ? 'Ready' : 'Map Veto';
     if (phase === 'lobby_setup') return 'Lobby Setup';
     if (phase === 'live') return 'Live Match';
     if (phase === 'results') return 'Results';
@@ -768,13 +768,12 @@
     // Hero VS section
     if (elements.heroTeamAName) elements.heroTeamAName.textContent = String(p1.name || 'TBD');
     if (elements.heroTeamBName) elements.heroTeamBName.textContent = String(p2.name || 'TBD');
+    var youTag = '<span class="text-ac font-black">YOU</span>';
     if (elements.heroTeamAMeta) {
-      var s1Meta = '<span class="host-badge">HOST</span>';
-      if (mySide() === 1) s1Meta += ' <span class="text-ac font-black">YOU</span> ·';
-      elements.heroTeamAMeta.innerHTML = s1Meta + ' Side 1';
+      elements.heroTeamAMeta.innerHTML = '<span class="host-badge">HOST</span>' + (mySide() === 1 ? ' ' + youTag : '');
     }
     if (elements.heroTeamBMeta) {
-      elements.heroTeamBMeta.innerHTML = mySide() === 2 ? '<span class="text-ac font-black">YOU</span> · Side 2' : 'Side 2';
+      elements.heroTeamBMeta.innerHTML = mySide() === 2 ? youTag : 'Away';
     }
     if (elements.heroFormatLabel) elements.heroFormatLabel.textContent = 'BO' + String(toInt(match.best_of, 1));
     renderLogo(elements.heroTeamALogo, p1, 1);
@@ -933,7 +932,7 @@
       var active = index === activeIndex;
       var dotClass = done ? 'phase-dot done' : (active ? 'phase-dot active' : 'phase-dot');
       var textClass = done ? 'text-[10px] font-bold text-green-300 uppercase tracking-wide' : (active ? 'text-[10px] font-bold text-white uppercase tracking-wide' : 'text-[10px] font-bold text-gray-500 uppercase tracking-wide');
-      html += '<div class="flex flex-col items-center gap-1 min-w-[58px]"><div class="' + dotClass + '">' + (done ? '<i data-lucide="check" class="w-4 h-4"></i>' : esc(String(index + 1))) + '</div><span class="' + textClass + '">' + esc(phaseLabel(phase)) + '</span></div>';
+      html += '<div class="phase-step' + (active ? ' is-active' : '') + ' flex flex-col items-center gap-1"' + (active ? ' aria-current="step"' : '') + '><div class="' + dotClass + '">' + (done ? '<i data-lucide="check" class="w-4 h-4"></i>' : esc(String(index + 1))) + '</div><span class="' + textClass + '">' + esc(phaseLabel(phase)) + '</span></div>';
       if (index < order.length - 1) {
         var lineClass = index < activeIndex ? 'phase-line done flex-1 max-w-[72px]' : (index === activeIndex ? 'phase-line active flex-1 max-w-[72px]' : 'phase-line flex-1 max-w-[72px]');
         html += '<div class="' + lineClass + '"><span></span></div>';
@@ -1023,7 +1022,7 @@
     var phase = currentPhase();
     // Only show once lobby is being set up or beyond. Hides during
     // pre-match phases (coin_toss, veto) to avoid empty fields confusion.
-    if (phase === 'coin_toss' || phase === 'phase1') return '';
+    if (phase !== 'results') return '';
     var map = String(series.current_map || creds.map || '').trim();
     var server = String(creds.server || '').trim();
     var gameMode = String(creds.game_mode || '').trim();
@@ -1043,10 +1042,10 @@
     }
 
     return '<section class="glass-panel rounded-xl px-3 py-2.5 flex flex-wrap gap-2 items-stretch">' +
-      _pill('map', 'Map', map) +
+      (canonicalGameKey() === 'efootball' ? '' : _pill('map', 'Map', map)) +
       _pill('globe', 'Server', server) +
       _pill('gamepad-2', 'Mode', gameMode) +
-      _pill('hash', 'Lobby Code', lobbyCode, true) +
+      _pill('hash', credentialLabelForKey('lobby_code'), lobbyCode, true) +
     '</section>';
   }
 
@@ -1061,22 +1060,11 @@
     // P2.E.5 — Match metadata strip for active play phases.
     var metaBlock = renderMetadataStrip();
     if (metaBlock) blocks.push(metaBlock);
-    var showCheckInGate = phase === 'coin_toss' || phase === 'phase1' || phase === 'lobby_setup';
+    // Direct-ready matches show readiness in the phase panel itself; no second check-in card.
+    var showCheckInGate = phase1Kind() !== 'direct' && (phase === 'coin_toss' || phase === 'phase1' || phase === 'lobby_setup');
     if (showCheckInGate) blocks.push(renderCheckInBlock());
 
-    var actionBody = renderPhaseBlock(phase);
-    var actionTitle = phaseLabel(phase);
-    var actionNarrative = phaseNarrative(phase);
-
-    blocks.push(
-      '<section class="phase-morph-shell glass-panel rounded-2xl p-4 md:p-5 border border-white/10" data-active-phase="' + esc(phase) + '">' +
-      '<div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3"><div>' +
-      '<p class="text-[10px] font-black uppercase tracking-widest text-gray-500">Dynamic Action Card</p>' +
-      '<h3 class="text-lg md:text-xl font-black text-white">' + esc(actionTitle) + '</h3>' +
-      '<p class="text-xs text-gray-400 mt-1">' + esc(actionNarrative) + '</p></div>' +
-      '<span class="phase-chip">' + (phase === 'live' ? '<span class="live-pulse"></span>' : '') + esc(actionTitle) + '</span></div>' +
-      '<div class="mt-4 md:mt-5">' + actionBody + '</div></section>'
-    );
+    blocks.push('<div data-active-phase="' + esc(phase) + '">' + renderPhaseBlock(phase) + '</div>');
 
     elements.engineContainer.innerHTML = blocks.join('');
     // Fade-in animation only on phase change (not every render)
@@ -1115,16 +1103,15 @@
 
   function renderCheckInBlock() {
     var checkIn = asObject(state.room.check_in);
-    var directReady = phase1Kind() === 'direct';
-    var required = directReady ? false : bool(checkIn.required, false);
-    var passive = directReady || bool(checkIn.passive, false);
+    var required = bool(checkIn.required, false);
+    var passive = bool(checkIn.passive, false);
     var side = mySide();
     var p1Ready = sideCheckedIn(1);
     var p2Ready = sideCheckedIn(2);
     var meReady = side === 1 ? p1Ready : (side === 2 ? p2Ready : false);
     var statusPara;
     if (passive) {
-      statusPara = '<p class="text-xs text-gray-400 mt-1">Direct Ready controls readiness for this match. Check-in is shown as status only.</p>';
+      statusPara = '<p class="text-xs text-gray-400 mt-1">Check-in is shown for information only.</p>';
     } else if (!required) {
       statusPara = '<p class="text-xs text-gray-400 mt-1">Check-in optional for this match.</p>';
     } else if (bool(checkIn.is_pending, false)) {
@@ -1139,8 +1126,8 @@
     }
     var canCheckIn = !passive && required && (side === 1 || side === 2) && !meReady && bool(checkIn.is_open, false) && !state.requestBusy;
     var buttonHtml = canCheckIn ? '<button type="button" data-action="check-in" class="px-4 py-2 rounded-lg bg-ac text-black text-xs font-black uppercase tracking-wider active:scale-95 transition-transform">Check In</button>' : '';
-    var title = passive ? 'Readiness Status' : 'Participant Check-In';
-    return '<section class="glass-card rounded-2xl p-4 md:p-5 border border-white/10"><div class="flex flex-col md:flex-row md:items-center justify-between gap-4"><div><p class="text-[10px] font-black uppercase tracking-widest text-gray-500 mb-1">Entry Gate</p><h3 class="text-sm md:text-base font-bold text-white">' + esc(title) + '</h3>' + statusPara + '</div>' + buttonHtml + '</div><div class="mt-4 grid grid-cols-2 gap-3">' + renderCheckInChip(1, p1Ready, sideOnline(1)) + renderCheckInChip(2, p2Ready, sideOnline(2)) + '</div></section>';
+    var title = passive ? 'Who is here' : 'Check in';
+    return '<section class="glass-card rounded-2xl p-4 md:p-5 border border-white/10"><div class="flex flex-col md:flex-row md:items-center justify-between gap-4"><div><h3 class="text-sm md:text-base font-bold text-white">' + esc(title) + '</h3>' + statusPara + '</div>' + buttonHtml + '</div><div class="mt-4 grid grid-cols-2 gap-3">' + renderCheckInChip(1, p1Ready, sideOnline(1)) + renderCheckInChip(2, p2Ready, sideOnline(2)) + '</div></section>';
   }
 
   function renderCheckInChip(side, checkedIn, online) {

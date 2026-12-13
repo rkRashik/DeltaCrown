@@ -73,8 +73,12 @@ def create_team_for_user(user, tournament, *, name="Test Team", slug="test-team"
 
 
 @pytest.fixture
-def tournament(db, game, organizer_user):
-    """Tournament fixture open for registration."""
+def tournament(db, game, organizer_user, user1, user2):
+    """Tournament fixture open for registration; both players hold the Game Passport it requires."""
+    from apps.user_profile.models import GameProfile
+    for player in (user1, user2):
+        GameProfile.objects.create(user=player, game=game, game_display_name=game.display_name,
+                                   ign=player.username, in_game_name=player.username, identity_key=player.username)
     now = timezone.now()
     return Tournament.objects.create(
         name="Test Tournament",
@@ -93,6 +97,10 @@ def tournament(db, game, organizer_user):
 class TestSoloRegistrationAPI:
     """Test solo registration endpoints."""
     
+    @pytest.fixture(autouse=True)
+    def _solo_event(self, tournament):
+        Tournament.objects.filter(pk=tournament.pk).update(participation_type="solo")
+
     def test_create_solo_registration_happy_path(self, api_client, user1, tournament):
         """Test creating solo registration returns 201 with PV fields."""
         api_client.force_authenticate(user=user1)
@@ -210,6 +218,10 @@ class TestSoloRegistrationAPI:
 class TestRegistrationCancellation:
     """Test registration cancellation."""
     
+    @pytest.fixture(autouse=True)
+    def _solo_event(self, tournament):
+        Tournament.objects.filter(pk=tournament.pk).update(participation_type="solo")
+
     def test_cancel_own_registration_returns_204(self, api_client, user1, tournament):
         """Test user can cancel their own registration."""
         api_client.force_authenticate(user=user1)

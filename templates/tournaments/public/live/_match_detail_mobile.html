@@ -38,9 +38,9 @@
       </div>
       <div style="display:flex;flex-direction:column;align-items:center;gap:5px;flex:none;min-width:88px;">
         <div style="display:flex;align-items:center;gap:9px;">
-          <span class="arm-mono" style="font-weight:700;font-size:44px;line-height:1;{% if match_core.winner_id and match_core.winner_id == match_core.participant1_id %}color:#30D158;{% elif match_core.state == 'live' %}color:#FF453A;{% else %}color:#F4F6FA;{% endif %}">{{ match_core.participant1_score|default:"—" }}</span>
+          <span class="arm-mono" style="font-weight:700;font-size:44px;line-height:1;{% if match_core.winner_id and match_core.winner_id == match_core.participant1_id %}color:#30D158;{% elif match_core.state == 'live' %}color:#FF453A;{% else %}color:#F4F6FA;{% endif %}">{% if match_core.state == "scheduled" %}—{% else %}{{ match_core.participant1_score|default_if_none:"—" }}{% endif %}</span>
           <span style="font-size:20px;color:rgba(255,255,255,0.2);font-weight:800;">:</span>
-          <span class="arm-mono" style="font-weight:700;font-size:44px;line-height:1;{% if match_core.winner_id and match_core.winner_id == match_core.participant2_id %}color:#30D158;{% elif match_core.state == 'live' %}color:#FF453A;{% else %}color:#F4F6FA;{% endif %}">{{ match_core.participant2_score|default:"—" }}</span>
+          <span class="arm-mono" style="font-weight:700;font-size:44px;line-height:1;{% if match_core.winner_id and match_core.winner_id == match_core.participant2_id %}color:#30D158;{% elif match_core.state == 'live' %}color:#FF453A;{% else %}color:#F4F6FA;{% endif %}">{% if match_core.state == "scheduled" %}—{% else %}{{ match_core.participant2_score|default_if_none:"—" }}{% endif %}</span>
         </div>
         {% if match_metadata.best_of > 1 %}<span style="font-size:10.5px;font-weight:600;color:rgba(255,255,255,0.45);">Best of {{ match_metadata.best_of }}</span>{% endif %}
         <span style="font-size:11px;font-weight:600;color:rgba(255,255,255,0.6);">

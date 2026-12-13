@@ -10,7 +10,7 @@
 {# ── Featured Carousel ── #}
 {% if featured_tournaments and not current_game and not current_status and not current_search and not current_format and not current_free_only %}
 <div class="tm-section-head" style="margin-top:16px;">
-  <h2>Featured</h2>
+  <h2>{% if featured_tournaments.0.is_featured %}Featured{% else %}Happening now{% endif %}</h2>
 </div>
 <div class="tm-hscroll" style="display:flex;gap:13px;overflow-x:auto;padding:0 16px 4px;scroll-snap-type:x mandatory;">
   {% for t in featured_tournaments %}
@@ -37,12 +37,12 @@
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;padding:12px 14px;">
       {% if t.prize_pool or t.prize_deltacoin %}
-      <span style="display:flex;align-items:center;gap:6px;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:15px;color:#CFA75A;">
+      <span style="display:flex;align-items:center;gap:6px;font-weight:700;font-size:15px;color:#CFA75A;">
         <svg width="15" height="15" fill="#CFA75A" viewBox="0 0 256 256"><path d="M232,64H208V48a8,8,0,0,0-8-8H56a8,8,0,0,0-8,8V64H24A16,16,0,0,0,8,80V128a40,40,0,0,0,40,40h3.65A80.13,80.13,0,0,0,120,207.6V232H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V207.6A80.13,80.13,0,0,0,204.35,168H208a40,40,0,0,0,40-40V80A16,16,0,0,0,232,64ZM48,152a24,24,0,0,1-24-24V80H48v72Zm184-24a24,24,0,0,1-24,24V80h24Z"/></svg>
         {{ t|tournament_rewards }}
       </span>
       {% else %}
-      <span style="font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13px;color:#A7A198;">No prize</span>
+      <span style="font-weight:700;font-size:13px;color:#A7A198;">No prize</span>
       {% endif %}
       <span style="display:flex;align-items:center;gap:6px;font-size:12px;color:#A9B1C2;">
         <svg width="15" height="15" fill="none" stroke="#A9B1C2" stroke-width="2"><path d="M7.5 1C4.5 1 2 3 2 5.5S4.5 9 7.5 8c3 1 5.5-1 5.5-3S10.5 1 7.5 1z"/><circle cx="5" cy="5" r="1.5" fill="#A9B1C2"/><circle cx="10" cy="5" r="1.5" fill="#A9B1C2"/><circle cx="7.5" cy="9" r="1.5" fill="#A9B1C2"/></svg>
@@ -84,7 +84,7 @@
         {% if mt.status == 'live' %}LIVE{% elif mt.reg_status == 'confirmed' %}CONFIRMED{% elif mt.reg_status == 'pending' or mt.reg_status == 'payment_submitted' %}PAYMENT DUE{% else %}REGISTERED{% endif %}
       </span>
       {% if mt.tournament_start %}
-      <span style="font-family:'JetBrains Mono',monospace;font-size:11.5px;font-weight:600;color:#A7A198;">{{ mt.tournament_start|date:"M j" }}</span>
+      <span style="font-size:11.5px;font-weight:600;color:#A7A198;">{{ mt.tournament_start|date:"M j" }}</span>
       {% endif %}
     </div>
     <div style="margin-top:11px;">
@@ -143,12 +143,12 @@
         </div>
         <div style="display:flex;align-items:center;gap:10px;margin-top:9px;">
           {% if t.prize_pool or t.prize_deltacoin %}
-          <span style="display:flex;align-items:center;gap:5px;font-family:'JetBrains Mono',monospace;font-weight:700;font-size:14px;color:#CFA75A;">
+          <span style="display:flex;align-items:center;gap:5px;font-weight:700;font-size:14px;color:#CFA75A;">
             <svg width="13" height="13" fill="#CFA75A" viewBox="0 0 256 256"><path d="M232,64H208V48a8,8,0,0,0-8-8H56a8,8,0,0,0-8,8V64H24A16,16,0,0,0,8,80V128a40,40,0,0,0,40,40h3.65A80.13,80.13,0,0,0,120,207.6V232H96a8,8,0,0,0,0,16h64a8,8,0,0,0,0-16H136V207.6A80.13,80.13,0,0,0,204.35,168H208a40,40,0,0,0,40-40V80A16,16,0,0,0,232,64ZM48,152a24,24,0,0,1-24-24V80H48v72Zm184-24a24,24,0,0,1-24,24V80h24Z"/></svg>
             {{ t|tournament_rewards }}
           </span>
           {% else %}
-          <span style="font-family:'JetBrains Mono',monospace;font-size:12px;font-weight:600;color:#A7A198;">No prize</span>
+          <span style="font-size:12px;font-weight:600;color:#A7A198;">No prize</span>
           {% endif %}
         </div>
       </div>
@@ -161,7 +161,7 @@
           <svg width="13" height="13" fill="none" stroke="#A7A198" stroke-width="2"><path d="M6.5 1C4 1 2 2.5 2 4.5S4 7.5 6.5 7c2.5.5 4.5-1 4.5-2.5S9 1 6.5 1z"/><circle cx="4.5" cy="4" r="1" fill="#A7A198"/><circle cx="8.5" cy="4" r="1" fill="#A7A198"/><circle cx="6.5" cy="7.5" r="1" fill="#A7A198"/></svg>
           {{ t.registration_count }} / {{ t.max_participants }} slots
         </span>
-        <span style="font-family:'JetBrains Mono',monospace;font-size:11px;font-weight:600;color:#A7A198;">{% widthratio t.registration_count t.max_participants 100 %}%</span>
+        <span style="font-size:11px;font-weight:600;color:#A7A198;">{% widthratio t.registration_count t.max_participants 100 %}%</span>
       </div>
       <div class="tm-slots-bar">
         <div class="tm-slots-fill" style="width:{% widthratio t.registration_count t.max_participants 100 %}%;background:#2ECC71;"></div>
@@ -278,7 +278,7 @@
     </div>
     <div style="text-align:right;flex:none;">
       {% if w.prize_pool or w.prize_deltacoin %}
-      <div style="font-family:'JetBrains Mono',monospace;font-weight:700;font-size:13.5px;color:#CFA75A;">{{ w|tournament_rewards }}</div>
+      <div style="font-weight:700;font-size:13.5px;color:#CFA75A;">{{ w|tournament_rewards }}</div>
       {% endif %}
       <div style="font-size:10px;color:#A7A198;margin-top:1px;">{{ w.game_name }}</div>
     </div>
@@ -306,5 +306,5 @@
 {# ── Footer mark ── #}
 <div style="text-align:center;padding:26px 0 8px;">
   <img src="{% static 'img/favicon/favicon-32x32.png' %}" alt="" style="height:18px;opacity:0.35;margin:0 auto;">
-  <div style="font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:.1em;color:#A7A198;margin-top:7px;">WHERE CHAMPIONS RISE</div>
+  <div style="font-size:10px;letter-spacing:.1em;color:#A7A198;margin-top:7px;">WHERE CHAMPIONS RISE</div>
 </div>

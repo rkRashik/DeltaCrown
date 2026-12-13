@@ -449,7 +449,12 @@ class Match(SoftDeleteModel, TimestampedModel):
 
     def clean(self):
         super().clean()
+        from django.core.exceptions import ValidationError
         self.validate_participants()
+        from apps.tournaments.services.match_service import MatchService
+        locked = MatchService.group_result_change_block_reason(self)
+        if locked:
+            raise ValidationError(locked)
 
 
 # Backwards-compatibility: some modules import `Dispute` from this module.

@@ -27,11 +27,11 @@
   }
 
   #match-room-shell[data-game="efootball"] {
-    --ac: #00ff66;
-    --ar: 0;
-    --ag: 255;
+    --ac: #dcb866;
+    --ar: 220;
+    --ag: 184;
     --ab: 102;
-    --bg-img: url('https://images.unsplash.com/photo-1518605368461-1e1e38ce7058?q=80&w=2850');
+    --bg-img: none;
   }
 
   .hidden-state {
@@ -274,27 +274,6 @@
   .phase-line.active > span {
     width: 60%;
     background: var(--ac);
-  }
-
-  .phase-morph-shell {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-    transition: transform 0.24s ease, border-color 0.24s ease, box-shadow 0.24s ease;
-  }
-
-  .phase-morph-shell::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    background: radial-gradient(circle at 100% 0%, rgba(var(--ar), var(--ag), var(--ab), 0.16) 0%, transparent 58%);
-    z-index: 0;
-  }
-
-  .phase-morph-shell > * {
-    position: relative;
-    z-index: 1;
   }
 
   .phase-chip {
@@ -608,6 +587,34 @@
       padding-bottom: 3.5rem;
     }
   }
+
+  /* Calm charcoal / cream / gold surfaces. */
+  #match-room-shell { background: #121113; color: #f1ebdf; }
+  #match-room-shell .tactical-grid { display: none; }
+  #match-room-shell .bg-overlay { background: radial-gradient(circle at 50% 0%, rgba(var(--ar), var(--ag), var(--ab), 0.07) 0%, transparent 55%), #121113; }
+  #match-room-shell .glass-panel {
+    background: #1b1a1d;
+    border: 1px solid rgba(241, 235, 223, 0.09);
+    box-shadow: none;
+  }
+  #match-room-shell #room-top-nav { border-width: 0 0 1px; }
+  #match-room-shell #engine-container .font-black { font-weight: 700; }
+  #match-room-shell #engine-container .text-white { color: #f7f2e8; }
+  #match-room-shell #engine-container .text-gray-500 { color: #a49e93; }
+  #match-room-shell #engine-container .text-gray-400 { color: #bcb6aa; }
+  #match-room-shell .phase-dot.done { color: #121113; background: #cfc8ba; border-color: #cfc8ba; }
+  #match-room-shell .phase-line.done > span { background: #cfc8ba; }
+  #match-room-shell .phase-step { min-width: 3.25rem; }
+  #match-room-shell .phase-step > span { white-space: nowrap; }
+  #match-room-shell [data-copy-value] { min-width: 44px; min-height: 44px; }
+  @media (max-width: 640px) {
+    /* Five labels do not fit a phone: name the current step only. */
+    #match-room-shell #phase-tracker { justify-content: center; }
+    #match-room-shell .phase-step { min-width: 0; }
+    #match-room-shell .phase-step:not(.is-active) > span { display: none; }
+    #match-room-shell .phase-step { align-self: flex-start; }
+    #match-room-shell #phase-tracker .phase-line { margin-top: 1.25rem; align-self: flex-start; }
+  }
 </style>
 {% endblock %}
 
@@ -722,7 +729,7 @@
           <div class="glass-card rounded-2xl p-4 md:p-6 flex items-center justify-between relative overflow-hidden">
             <div class="absolute inset-0 bg-gradient-to-r from-[rgba(var(--ar),var(--ag),var(--ab),0.1)] via-transparent to-[rgba(255,42,85,0.05)] pointer-events-none"></div>
 
-            <div class="flex items-center gap-2.5 md:gap-4 relative z-10 flex-1">
+            <div class="flex items-center gap-2.5 md:gap-4 relative z-10 flex-1 min-w-0">
               <div class="relative shrink-0">
                 <div id="hero-team-a-logo" class="w-11 h-11 md:w-16 md:h-16 rounded-xl md:rounded-2xl bg-ac-subtle border border-ac-subtle flex items-center justify-center font-display font-black text-base md:text-2xl text-ac shadow-ac overflow-hidden">A</div>
                 <span id="hero-presence-dot-1" class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#020203] bg-gray-600 transition-colors duration-300" title="Side 1 offline"></span>
@@ -738,7 +745,7 @@
               <div class="w-7 h-7 md:w-10 md:h-10 rounded-full border border-white/10 flex items-center justify-center font-black text-gray-600 italic text-[10px] md:text-sm bg-[#020203]">VS</div>
             </div>
 
-            <div class="flex items-center gap-2.5 md:gap-4 relative z-10 flex-1 justify-end text-right">
+            <div class="flex items-center gap-2.5 md:gap-4 relative z-10 flex-1 min-w-0 justify-end text-right">
               <div class="min-w-0">
                 <h2 id="hero-team-b-name" class="font-display font-black text-sm md:text-2xl text-white truncate">Participant B</h2>
                 <p id="hero-team-b-meta" class="text-[9px] md:text-[10px] text-gray-400 font-mono uppercase tracking-widest mt-0.5 truncate">Side 2</p>

@@ -48,7 +48,7 @@ AUTOMATION_CATEGORIES = [
     {"key": "match_live",             "label": "Match Now Live",         "group": "match",        "audience": "personal",    "trigger": "Match transitions to live state",     "default_message": "Your match is now live — good luck!",                              "wiring": "coming_soon",       "channel": "none"},
     # ── Completion / Broadcast ───────────────────────────────────
     {"key": "stream_live",            "label": "Stream is Live",         "group": "completion",   "audience": "public",      "trigger": "Organizer starts broadcast",          "default_message": "The tournament stream is now live — tune in!",                     "wiring": "coming_soon",       "channel": "none"},
-    {"key": "tournament_completed",   "label": "Tournament Completed",   "group": "completion",   "audience": "all",         "trigger": "Status → completed",                  "default_message": "All matches concluded. Final standings and prizes are available.", "wiring": "fully_wired",       "channel": "both"},
+    {"key": "tournament_completed",   "label": "Tournament Completed",   "group": "completion",   "audience": "all",         "trigger": "Status → completed",                  "default_message": "All matches concluded. Final standings are available.", "wiring": "fully_wired",       "channel": "both"},
 ]
 
 # Quick lookup for valid keys

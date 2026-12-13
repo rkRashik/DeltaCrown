@@ -405,7 +405,15 @@ class TournamentLifecycleService:
 
         # Apply
         tournament.status = to_status
-        tournament.save(update_fields=['status'])
+        fields = ['status']
+        # Closing early ends the window now; otherwise auto_advance reads the
+        # future deadline as an extension and reopens registration.
+        now = timezone.now()
+        if (to_status == Tournament.REGISTRATION_CLOSED
+                and tournament.registration_end and tournament.registration_end > now):
+            tournament.registration_end = now
+            fields.append('registration_end')
+        tournament.save(update_fields=fields)
 
         # On-enter side-effects
         if tr.on_enter:

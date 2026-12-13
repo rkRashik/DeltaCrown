@@ -125,6 +125,7 @@ def _make_result_with_winner(tournament, winner_reg, runner_up_reg=None):
         winner=winner_reg,
         runner_up=runner_up_reg,
         determination_method='normal',
+        rules_applied={'rules': ['normal']},
     )
 
 
@@ -600,14 +601,15 @@ class TestAutoConvergenceWhenStatusStillLive:
 
         # No prior step shows 'pending' once the tournament is over.
         for step in stepper['steps'][:-1]:
-            assert step['status'] in ('done', 'active'), (
+            # 'skipped' is a terminal state (check-in disabled or never opened), not an unfinished step.
+            assert step['status'] in ('done', 'active', 'skipped'), (
                 f"step {step['key']} unexpectedly pending after completion"
             )
 
         # Next-action label must NOT mention live knockout.
         next_action = stepper.get('next_action') or {}
         assert 'knockout stage is live' not in next_action.get('label', '').lower()
-        assert next_action.get('tab') == 'overview'
+        assert next_action.get('tab') == 'results-achievements'
 
     def test_toc_quick_actions_do_not_offer_live_only_buttons(
         self, organizer, game,
@@ -902,8 +904,9 @@ class TestHubOverviewTemplate:
 
         html = self._render_overview_tab(t, registration=w, user=player_one)
 
-        assert 'View Final Standings' in html
-        assert 'View Prizes' in html
+        # The completed card links to the results tab and the bracket (it no longer carries separate standings/prize buttons).
+        assert 'View Hall of Champions' in html
+        assert 'View Bracket' in html
 
     def test_pre_completion_overview_still_renders_target_intel(
         self, organizer, game, player_one, player_two,

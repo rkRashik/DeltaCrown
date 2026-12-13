@@ -44,6 +44,7 @@ from apps.tournaments.models.game_config import (
     ServerRegion,
 )
 from apps.tournaments.models.payment_config import TournamentPaymentMethod
+from apps.tournaments.services import passport_policy, quick_join_service
 from apps.tournaments.services.public_presentation import public_description
 from apps.tournaments.services.rich_text import RICH_TEXT_FIELDS, clean_rich_text_source, render_rich_text
 from apps.tournaments.services.lobby_policy_profile import (
@@ -335,12 +336,34 @@ class TOCSettingsService:
             "enable_preferred_communication": cfg.enable_preferred_communication,
             "communication_channels": cfg.get_communication_channels(),
             "game_context": game_context,
+            "player_fields": TOCSettingsService._player_fields(tournament),
+            "fields_locked": passport_policy.policy_locked(tournament),
+            "passport_required": passport_policy.passport_required(tournament),
+            "solo": tournament.participation_type == Tournament.SOLO,
+            "has_entry_fee": bool(tournament.has_entry_fee),
+            "quick_join": quick_join_service.quick_mode(tournament),
             "smart_recommendations": TOCSettingsService._build_form_config_recommendations(
                 tournament,
                 game_context,
             ),
             "updated_at": cfg.updated_at.isoformat() if getattr(cfg, "updated_at", None) else None,
         }
+
+    @staticmethod
+    def _player_fields(tournament: Tournament) -> list[dict]:
+        """The game detail fields a solo entrant can be asked for, with this event's setting for each."""
+        game = tournament.game
+        if tournament.participation_type != Tournament.SOLO or not game:
+            return []
+        decided = quick_join_service.fixed_values(tournament)  # e.g. platform, which the event already sets
+        rows = [
+            {"name": cfg.field_name, "label": cfg.display_name, "fixed": bool(cfg.is_required),
+             "state": quick_join_service.field_state(cfg, game, tournament)}
+            for cfg in game.identity_configs.order_by("order", "id") if cfg.field_name not in decided
+        ]
+        rows.append({"name": quick_join_service.MESSENGER, "label": "Messenger name", "fixed": False,
+                     "state": quick_join_service.messenger_state(tournament)})
+        return rows
 
     @staticmethod
     def _get_form_config_game_context(tournament: Tournament) -> dict:
@@ -482,6 +505,28 @@ class TOCSettingsService:
     def update_form_configuration(tournament: Tournament, data: dict) -> dict:
         cfg = TournamentFormConfiguration.get_or_create_for_tournament(tournament)
 
+        incoming = data.get("identity_field_states")
+        chosen = None
+        if incoming is not None:
+            if not isinstance(incoming, dict):
+                return {"error": "identity_field_states must be an object."}
+            rows = {row["name"]: row for row in TOCSettingsService._player_fields(tournament)}
+            changes = {}
+            for name, state in incoming.items():
+                row = rows.get(name)
+                if not row or state not in quick_join_service.STATES:
+                    return {"error": f"Unknown field setting: {name}."}
+                if row["fixed"] and state != "required":
+                    return {"error": f"{row['label']} is required by the game and cannot be changed."}
+                if state != row["state"]:
+                    changes[name] = state
+            if changes:
+                if passport_policy.policy_locked(tournament):
+                    return {"error": "Player details are locked once registration opens or anyone has registered."}
+                config = tournament.config if isinstance(tournament.config, dict) else {}
+                chosen = {**config, quick_join_service.STATES_KEY:
+                          {**(config.get(quick_join_service.STATES_KEY) or {}), **changes}}
+
         bool_fields = {
             "enable_age_field",
             "enable_country_field",
@@ -553,6 +598,10 @@ class TOCSettingsService:
 
         if changed:
             cfg.save(update_fields=sorted(set(changed + ["updated_at"])))
+        if chosen is not None:
+            tournament.config = chosen
+            tournament.save(update_fields=["config", "updated_at"])
+            changed.append("identity_field_states")
 
         return {
             "updated_fields": sorted(set(changed)),
@@ -631,6 +680,9 @@ class TOCSettingsService:
                 "min_participants": getattr(t, "min_participants", 0),
                 "max_guest_teams": getattr(t, "max_guest_teams", 0),
                 "allow_display_name_override": getattr(t, "allow_display_name_override", False),
+                "require_game_passport": passport_policy.passport_required(t),
+                "passport_optional_supported": passport_policy.optional_supported(t),
+                "passport_policy_locked": passport_policy.policy_locked(t),
             },
             "dates": {
                 "registration_start": (
@@ -841,12 +893,28 @@ class TOCSettingsService:
             lobby_policy = {}
 
         config_changed = False
+        entry_policy_changed = False
 
         # Backward/forward compatible aliases for check-in requirement.
         if "require_check_in" in data and "enable_check_in" not in data:
             data["enable_check_in"] = TOCSettingsService._coerce_bool(data.get("require_check_in"), default=False)
         elif "enable_check_in" in data and "require_check_in" not in data:
             data["require_check_in"] = TOCSettingsService._coerce_bool(data.get("enable_check_in"), default=False)
+
+        if "require_game_passport" in data:
+            required = TOCSettingsService._coerce_bool(data.get("require_game_passport"), default=True)
+            if required != passport_policy.passport_required(tournament):
+                problem = ""
+                if passport_policy.policy_locked(tournament):
+                    problem = "Entry rules are fixed once registration has opened."
+                elif not required and not passport_policy.optional_supported(tournament):
+                    problem = "Only solo events can make the Game Passport optional."
+                if problem:
+                    return {"error": {"type": "validation", "code": "settings_validation_failed", "message": problem,
+                                      "fields": {"require_game_passport": [problem]}, "sections": {}}}
+                config[passport_policy.KEY] = required
+                tournament.config = config
+                entry_policy_changed = True
 
         if "require_check_in" in data:
             lobby_policy["require_check_in"] = TOCSettingsService._coerce_bool(data.get("require_check_in"), default=False)
@@ -981,6 +1049,8 @@ class TOCSettingsService:
                             f"{current_status.capitalize()} tournaments cannot be re-opened. "
                             "Clone this tournament to create a new event."
                         )
+                    elif requested_status in next_states and rejection_reason:  # allowed step, not yet
+                        suggestion_parts.append(rejection_reason + ".")
                     elif next_states:
                         suggestion_parts.append(
                             "Valid next states: " + ", ".join(sorted(next_states)) + "."
@@ -1020,7 +1090,7 @@ class TOCSettingsService:
                 setattr(tournament, key, value)
                 changed.append(key)
 
-        if config_changed:
+        if config_changed or entry_policy_changed:
             changed.append("config")
 
         # Apply image clears (from clear_banner_image / clear_thumbnail_image flags)

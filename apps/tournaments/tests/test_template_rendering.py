@@ -96,10 +96,14 @@ class TestDetailTemplateRendering:
         from django.urls import reverse
         url = reverse('tournaments:detail', kwargs={'slug': t.slug})
         response = client.get(url)
-        # Detail view renders for all statuses (some may show restricted content)
-        assert response.status_code in (200, 403), (
+        # Unreleased tournaments (draft) are hidden from the public; see security.visibility.can_view_tournament.
+        expected = (404,) if status == Tournament.DRAFT else (200, 403)
+        assert response.status_code in expected, (
             f"Status {status} returned {response.status_code}"
         )
+        if status == Tournament.DRAFT:
+            client.force_login(organizer)
+            assert client.get(url).status_code == 200
 
     def test_detail_with_group_playoff_format(self, client, game, organizer):
         t = _make_tournament(

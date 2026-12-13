@@ -65,7 +65,8 @@ class MobileTournamentJoinView(MobileApiView):
             return error_response("not_found", "Tournament not found.", status=http_status.HTTP_404_NOT_FOUND)
         team_id = request.data.get("team_id")
         team_id = _positive_int(team_id, None) if team_id not in (None, "") else None
-        payload, status_code = join_tournament(tournament, request.user, team_id=team_id)
+        join_waitlist = str(request.data.get("join_waitlist", "")).lower() in ("1", "true", "yes")
+        payload, status_code = join_tournament(tournament, request.user, team_id=team_id, join_waitlist=join_waitlist)
         return success_response(payload, status=status_code)
 
 

@@ -225,8 +225,12 @@ class GamePassportValidator:
             if existing_value == new_value:
                 continue
             
-            # Skip if both are empty (None, "", etc.)
-            if not existing_value and not new_value:
+            # Filling a blank is completion, not replacement; an identifier still belongs to one account only.
+            if not existing_value:
+                if new_value and config.field_name in ('user_id', 'konami_id'):
+                    from apps.tournaments.services.quick_join_service import identity_taken
+                    if identity_taken(self.game, self.existing_passport.user, {config.field_name: new_value}):
+                        self.errors[config.field_name] = 'This ID is linked to another account.'
                 continue
             
             # Immutable field changed - error

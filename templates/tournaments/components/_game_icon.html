@@ -1,3 +1,4 @@
+{% load tournament_filters %}
 {% comment %}
 ─── Game Icon Partial ───
 Usage: include "tournaments/components/_game_icon.html" with game=game_dict
@@ -26,7 +27,7 @@ Context:
     {% elif slug == 'call-of-duty' or slug == 'cod-mobile' %}bg-zinc-700 text-white
     {% else %}bg-dc-surface text-white border border-white/10
     {% endif %}">
-    {{ game.name|truncatechars:3|upper }}
+    {{ game.name|initials:3 }}
   </div>
   {% endwith %}
 {% endif %}

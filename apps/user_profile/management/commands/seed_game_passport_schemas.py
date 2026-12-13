@@ -444,15 +444,21 @@ class Command(BaseCommand):
             },
             'efootball': {
                 'identity_fields': {
-                    'konami_id': {
-                        'label': 'Konami ID',
+                    'user_id': {
+                        'label': 'User ID',
                         'required': True,
+                        'max_length': 19,
+                        'help_text': 'Extras → User Information → User Details'
+                    },
+                    'konami_id': {
+                        'label': 'KONAMI ID',
+                        'required': False,
                         'max_length': 50,
-                        'help_text': 'Your Konami ID'
+                        'help_text': 'Optional account-linking ID'
                     }
                 },
-                'identity_format': '{konami_id}',
-                'identity_key_format': '{konami_id_lower}',
+                'identity_format': '{user_id}',
+                'identity_key_format': '{user_id_lower}',
                 'region_choices': [],
                 'region_required': False,
                 'role_choices': [
@@ -467,6 +473,7 @@ class Command(BaseCommand):
                 'rank_choices': [],
                 'rank_system': 'efootball_rating',
                 'normalization_rules': {
+                    'user_id': {'strip': True},
                     'konami_id': {'strip': True, 'lowercase': True},
                 },
             },

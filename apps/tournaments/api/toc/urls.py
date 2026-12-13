@@ -148,6 +148,7 @@ urlpatterns = [
     path('<slug:slug>/groups/generate-matches/', brackets.GroupGenerateMatchesView.as_view(), name='groups-generate-matches'),
     path('<slug:slug>/groups/reset/', brackets.GroupResetView.as_view(), name='groups-reset'),
     path('<slug:slug>/groups/standings/', brackets.GroupStandingsView.as_view(), name='groups-standings'),
+    path('<slug:slug>/groups/resolve-tie/', brackets.GroupTieResolveView.as_view(), name='groups-resolve-tie'),
 
     # ── Qualifier Pipelines (S5-B11) ──
     path('<slug:slug>/pipelines/', brackets.PipelineListCreateView.as_view(), name='pipelines'),

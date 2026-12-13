@@ -1,0 +1,17 @@
+/* Draw sound controls: quiet until used, so they do not sit on the broadcast picture. */
+.ol-audio { position: fixed; left: 12px; bottom: 12px; z-index: 10000; font: 500 .8125rem/1.4 Inter, system-ui, sans-serif; color: #f4efe6; }
+.ol-audio button, .ol-audio select { font: inherit; color: inherit; background: #17181a; border: 1px solid #4a4438; border-radius: 8px; min-height: 2.25rem; padding: 0 .75rem; cursor: pointer; }
+.ol-audio button:focus-visible, .ol-audio input:focus-visible, .ol-audio select:focus-visible { outline: 2px solid #e2b761; outline-offset: 2px; }
+.ol-audio__toggle { opacity: .65; }
+.ol-audio__toggle:hover, .ol-audio__toggle:focus-visible, .ol-audio__toggle[aria-expanded="true"] { opacity: 1; }
+.ol-audio__panel { position: absolute; left: 0; bottom: calc(100% + 8px); width: min(18rem, calc(100vw - 24px)); max-height: 70vh; overflow: auto; display: grid; gap: .5rem; padding: .875rem; background: #101112; border: 1px solid #3a362e; border-radius: 12px; box-shadow: 0 16px 40px rgb(0 0 0 / .6); }
+.ol-audio__panel[hidden] { display: none; }
+.ol-audio__enable { border-color: #e2b761 !important; font-weight: 700 !important; }
+.ol-audio__row { display: flex; align-items: center; justify-content: space-between; gap: .75rem; min-height: 2.25rem; }
+.ol-audio__row input[type="checkbox"] { width: 1.1rem; height: 1.1rem; accent-color: #e2b761; order: -1; }
+.ol-audio__row:has(input[type="checkbox"]) { justify-content: flex-start; }
+.ol-audio__row input[type="range"] { flex: 0 1 9rem; accent-color: #e2b761; }
+.ol-audio__row select { max-width: 11rem; min-width: 0; }
+.ol-audio__note { margin: 0; color: #b9b2a4; }
+.ol-audio__note:empty { display: none; }
+.ol-audio__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }

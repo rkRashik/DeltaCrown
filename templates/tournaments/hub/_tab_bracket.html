@@ -10,23 +10,26 @@
   {% comment %}── Header — exactly matches demo ────────────────────────{% endcomment %}
   <div class="flex justify-between items-end mb-12">
     <div>
-      <h2 class="font-display font-black text-4xl text-white tracking-wide">Championship Bracket</h2>
-      <p class="font-mono text-xs text-gray-400 mt-2">
+      <h2 class="font-semibold text-3xl text-white">{% if tournament.format == 'swiss' %}Swiss rounds{% elif tournament.format == 'round_robin' %}League fixtures{% elif tournament.format == 'group_playoff' %}Groups and playoffs{% elif tournament.format == 'battle_royale' %}Lobbies{% else %}Championship bracket{% endif %}</h2>
+      <p class="text-xs text-gray-400 mt-2">
         <span id="bracket-format-label">{{ tournament.get_format_display|default:tournament.format|default:"Single Elimination" }}</span>
       </p>
     </div>
-    <div id="bracket-zoom-controls" class="flex gap-2">
-      <button data-click="HubEngine.bracketZoom" data-click-args='[-1]' class="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center hover:bg-white/10 transition" title="Zoom Out">
-        <i data-lucide="zoom-out" class="w-5 h-5 text-gray-400"></i>
+    <div id="bracket-zoom-controls" class="flex gap-2" role="group" aria-label="Bracket view controls">
+      <button type="button" data-click="HubEngine.bracketZoom" data-click-args='[-1]' class="flex h-11 w-11 items-center justify-center rounded-xl bg-white/5 transition hover:bg-white/10" title="Zoom out" aria-label="Zoom out">
+        <i data-lucide="zoom-out" class="h-5 w-5 text-gray-300" aria-hidden="true"></i>
       </button>
-      <button data-click="HubEngine.bracketZoom" data-click-args='[1]' class="w-10 h-10 rounded-xl bg-white/5 flex items-center justify-center hover:bg-white/10 transition" title="Zoom In">
-        <i data-lucide="zoom-in" class="w-5 h-5 text-gray-400"></i>
+      <button type="button" data-click="HubEngine.bracketZoom" data-click-args='[1]' class="flex h-11 w-11 items-center justify-center rounded-xl bg-white/5 transition hover:bg-white/10" title="Zoom in" aria-label="Zoom in">
+        <i data-lucide="zoom-in" class="h-5 w-5 text-gray-300" aria-hidden="true"></i>
+      </button>
+      <button type="button" data-click="HubEngine.bracketFit" class="flex h-11 items-center gap-2 rounded-xl bg-white/5 px-4 text-sm text-gray-200 transition hover:bg-white/10" title="Fit the whole bracket in view">
+        <i data-lucide="maximize" class="h-4 w-4" aria-hidden="true"></i> Fit
       </button>
     </div>
   </div>
 
   {% comment %}── Bracket Content ────────────────────────────────────────{% endcomment %}
-  <div class="overflow-x-auto pb-16">
+  <div class="pb-16">
 
     {% comment %}Loading skeleton{% endcomment %}
     <div id="bracket-skeleton" class="flex gap-16 items-start justify-center min-h-[400px] py-8">
@@ -48,7 +51,7 @@
       <div class="text-center">
         <div class="premium-card bg-transparent border-2 border-dashed border-white/10 rounded-xl overflow-hidden flex flex-col items-center justify-center p-10 h-[150px] mx-auto max-w-xs">
           <i data-lucide="trophy" class="w-8 h-8 text-gray-600 mb-3"></i>
-          <span id="bracket-empty-title" class="font-mono text-xs text-gray-500 uppercase tracking-widest">Awaiting Bracket Generation</span>
+          <span id="bracket-empty-title" class="text-xs text-gray-500">Awaiting Bracket Generation</span>
         </div>
         <p id="bracket-empty-message" class="text-sm text-gray-500 max-w-md mt-6">
           The tournament bracket will appear here once the organizer generates matchups.

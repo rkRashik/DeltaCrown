@@ -531,6 +531,7 @@ class TestWaitlistAutoAssign:
             tournament_id=tournament.id,
             user=user3,
             registration_data={'game_id': f'wl#{_uid()}'},
+            waitlist=True,
         )
         assert reg3.status == Registration.WAITLISTED
         assert reg3.waitlist_position == 1
@@ -561,6 +562,7 @@ class TestWaitlistAutoAssign:
                 tournament_id=tournament.id,
                 user=u,
                 registration_data={'game_id': f'w{i}#{_uid()}'},
+                waitlist=True,
             )
             positions.append(r.waitlist_position)
 
@@ -636,6 +638,7 @@ class TestWaitlistPromotion:
             tournament_id=tournament.id,
             user=user2,
             registration_data={'game_id': f'b#{_uid()}'},
+            waitlist=True,
         )
         assert reg2.status == Registration.WAITLISTED
 
@@ -681,6 +684,7 @@ class TestWaitlistPromotion:
             tournament_id=tournament.id,
             user=user2,
             registration_data={'game_id': f'b#{_uid()}'},
+            waitlist=True,
         )
 
         user3 = _make_user()
@@ -688,6 +692,7 @@ class TestWaitlistPromotion:
             tournament_id=tournament.id,
             user=user3,
             registration_data={'game_id': f'c#{_uid()}'},
+            waitlist=True,
         )
 
         assert reg2.waitlist_position == 1
@@ -734,6 +739,7 @@ class TestWaitlistPromotion:
             tournament_id=tournament.id,
             user=user2,
             registration_data={'game_id': f'b#{_uid()}'},
+            waitlist=True,
         )
         assert reg2.status == Registration.WAITLISTED
 
@@ -785,6 +791,7 @@ class TestWaitlistPromotion:
                 tournament_id=tournament.id,
                 user=u,
                 registration_data={'game_id': f'w{i}#{_uid()}'},
+                waitlist=True,
             )
             waitlisted.append(r)
 
@@ -824,6 +831,7 @@ class TestWaitlistPromotion:
             RegistrationService.register_participant(
                 tournament_id=tournament.id, user=_make_user(),
                 registration_data={'game_id': f'w{i}#{_uid()}'},
+                waitlist=True,
             )
             for i in range(2)
         ]

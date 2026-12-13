@@ -1,3 +1,4 @@
+{% load tournament_filters %}
 {# Reusable roster card for a member — included by _step_roster.html #}
 {# Expects: member, slot_type (starter|sub|coach) #}
 <div class="player-slot slot-{{ slot_type }} p-3 md:p-4 rounded-xl cursor-pointer transition-all hover:shadow-lg hover:shadow-black/50 group"
@@ -37,7 +38,7 @@
             {% if member.user.profile.avatar %}
             <img src="{{ member.user.profile.avatar.url }}" class="w-full h-full object-cover" alt="{{ member.user.username }}">
             {% else %}
-            <div class="w-full h-full bg-dc-card flex items-center justify-center text-sm font-bold text-white/40">{{ member.user.username|truncatechars:2 }}</div>
+            <div class="w-full h-full bg-dc-card flex items-center justify-center text-sm font-bold text-white/40">{{ member.user.username|initials }}</div>
             {% endif %}
             {% if member.is_captain or member.role == 'OWNER' %}
             <div class="absolute -top-0.5 -right-0.5 w-4 h-4 bg-dc-gold rounded-full flex items-center justify-center shadow">

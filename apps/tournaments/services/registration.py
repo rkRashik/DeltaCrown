@@ -183,6 +183,12 @@ def register_valorant_team(data: TeamRegistrationInput):
         team = LegacyTeam.objects.filter(pk=data.team_id).first()
     if team is None:
         raise ValidationError("Team not found.")
+    # The same gates as the registration form: status and window, the caller's authority over the team, seats.
+    from apps.tournaments.services.registration_service import RegistrationService
+    user = _get_model("accounts", "User").objects.get(pk=data.created_by_user_id)
+    RegistrationService.check_eligibility(tournament=tournament, user=user, team_id=team.id)
+    if tournament.is_full():
+        raise ValidationError("This tournament is full.")
     # Registration model uses team_id (IntegerField) not team (ForeignKey)
     reg = Registration.objects.create(tournament=tournament, team_id=team.id)
 
@@ -229,7 +235,22 @@ def register_efootball_player(data: SoloRegistrationInput):
     _check_slot_availability(tournament)
 
     user = User.objects.get(pk=data.user_id)
-    reg = Registration.objects.create(tournament=tournament, user=user)
+    # The same gates as the registration form: status and window, seats, bans and the event's Passport rule.
+    from apps.tournaments.services import passport_policy
+    from apps.tournaments.services import quick_join_service as qj
+    from apps.tournaments.services.registration_service import RegistrationService
+    RegistrationService.check_eligibility(tournament=tournament, user=user)
+    if tournament.is_full():
+        raise ValidationError("This tournament is full.")
+    passport_policy.require_passport(tournament, user)
+    identity = {}
+    if tournament.game and qj.existing_passport(user, tournament.game):  # recorded so duplicate checks see it
+        try:
+            identity = passport_policy.entry_identity(tournament, user, {})
+        except qj.QuickJoinError:
+            raise ValidationError("Complete your game details on the tournament page to register.")
+        RegistrationService._check_duplicate_game_id(tournament, identity['game_id'], exclude_user=user)
+    reg = Registration.objects.create(tournament=tournament, user=user, registration_data=identity)
 
     payment = _maybe_create_payment(data.payment_method, data.payment_reference, data.amount_bdt)
     if payment and hasattr(reg, "payment_id"):

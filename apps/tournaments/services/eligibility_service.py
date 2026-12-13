@@ -48,6 +48,14 @@ class RegistrationEligibilityService:
         return active_count >= tournament.max_participants
     
     @staticmethod
+    def _waitlist_is_full(tournament: Tournament) -> bool:
+        """``max_waitlist_size`` above zero caps the waitlist (zero keeps it unlimited, as the field's help text says)."""
+        cap = int(getattr(tournament, 'max_waitlist_size', 0) or 0)
+        if cap <= 0:
+            return False
+        return Registration.objects.filter(tournament=tournament, status=Registration.WAITLISTED, is_deleted=False).count() >= cap
+
+    @staticmethod
     def check_eligibility(tournament: Tournament, user: Optional[User]) -> Dict:
         """
         Check if a user can register for a tournament.
@@ -185,6 +193,14 @@ class RegistrationEligibilityService:
 
         # Check capacity using live registrations so CTA state matches rendered slots.
         is_full_capacity = RegistrationEligibilityService._is_full_capacity(tournament)
+        if is_full_capacity and RegistrationEligibilityService._waitlist_is_full(tournament):
+            result.update({
+                'reason': 'This tournament is full and its waitlist is full too.',
+                'status': 'waitlist_full',
+                'action_url': f'/tournaments/{tournament.slug}/',
+                'action_label': 'View Details',
+            })
+            return result
         if is_full_capacity:
             # Allow waitlist registration ΓÇö don't block, just hint
             result.update({

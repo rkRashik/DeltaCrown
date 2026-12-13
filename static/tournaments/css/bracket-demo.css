@@ -26,17 +26,7 @@ svg.bracket-connectors {
   overflow: visible;
 }
 
-.match-card {
-  z-index: 10;
-  position: relative;
-  transition: transform 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease, filter 0.2s ease;
-}
-
-.match-card:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 18px 35px -12px rgba(245, 158, 11, 0.24), 0 8px 20px -14px rgba(255, 255, 255, 0.18);
-  border-color: rgba(245, 158, 11, 0.34);
-}
+.match-card { z-index: 10; position: relative; }
 
 .dc-bracket-container {
   isolation: isolate;
@@ -56,9 +46,7 @@ svg.bracket-connectors {
   overscroll-behavior: contain;
   scrollbar-gutter: stable both-edges;
   touch-action: pan-x pan-y;
-  background:
-    radial-gradient(circle at 50% 12%, rgba(245, 158, 11, 0.08), transparent 32%),
-    linear-gradient(180deg, rgba(9, 9, 11, 0.08), rgba(9, 9, 11, 0.02));
+  background: transparent;
 }
 
 .dc-bracket-render-root,
@@ -79,7 +67,7 @@ svg.bracket-connectors {
   left: 0;
   min-width: max-content;
   min-height: 620px;
-  padding: 24px 32px 40px;
+  padding: 56px 32px 40px;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -92,68 +80,55 @@ svg.bracket-connectors {
   user-select: none;
 }
 
+.dc-bracket-col { display: flex; flex-direction: column; justify-content: center; gap: 8px; position: relative; min-width: 15rem; }
+.dc-bracket-round { position: absolute; top: -32px; left: 0; white-space: nowrap; font-size: 0.875rem; font-weight: 600; color: var(--ol-text-muted, #9aa0aa); }
+.dc-bracket-round.right-0 { left: auto; right: 0; }
+.match-wrapper { width: 17rem; min-width: 17rem; margin: 12px 0; position: relative; }
+
 .dc-match-card {
-  border: 1px solid rgba(212, 212, 216, 0.14);
-  border-radius: 16px;
-  background:
-    linear-gradient(145deg, rgba(39, 39, 42, 0.82), rgba(9, 9, 11, 0.94)),
-    radial-gradient(circle at top left, rgba(245, 158, 11, 0.1), transparent 45%);
-  box-shadow: 0 18px 38px -24px rgba(0, 0, 0, 0.9);
-  backdrop-filter: blur(16px);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border-radius: 12px;
+  background: var(--ol-surface-raised, #1b1d22);
+  border: 1px solid rgba(255, 255, 255, 0.07);
 }
+.dc-match-card:focus { outline: none; }
+.dc-match-card:focus-visible { outline: 2px solid var(--ol-saffron, #E2B761); outline-offset: 2px; }
+.dc-match-card:hover { background: #20232a; }
+.dc-match-card.is-mine { box-shadow: inset 3px 0 0 var(--ol-saffron, #E2B761); }
+.dc-final-card { border-color: var(--ol-saffron, #E2B761); }
+.dc-third-card { border-style: dashed; }
 
-.dc-final-card {
-  border-color: rgba(251, 191, 36, 0.48);
-  background:
-    radial-gradient(circle at 50% 0%, rgba(251, 191, 36, 0.2), transparent 44%),
-    linear-gradient(145deg, rgba(30, 23, 8, 0.94), rgba(3, 7, 18, 0.96));
-  box-shadow: 0 0 0 1px rgba(251, 191, 36, 0.1), 0 20px 48px -22px rgba(251, 191, 36, 0.55);
-}
+.dc-bracket-match-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 8px 14px; font-size: 0.75rem; color: var(--ol-text-muted, #9aa0aa); }
+.dc-match-label { font-weight: 600; }
 
-.dc-third-card {
-  border-color: rgba(251, 191, 36, 0.24);
-}
+.dc-team-row { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.dc-team-row + .dc-team-row { border-top: 1px solid rgba(255, 255, 255, 0.05); }
+.dc-av { display: inline-flex; width: 28px; height: 28px; flex: none; align-items: center; justify-content: center; border-radius: 8px; background: rgba(255, 255, 255, 0.07); color: #d4d4d8; font-size: 0.6875rem; font-weight: 600; letter-spacing: -0.01em; }
+.dc-av-img { object-fit: cover; }
+.dc-av-empty { background: rgba(255, 255, 255, 0.03); }
+.dc-bracket-participant { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.875rem; color: var(--ol-text, #f2efe6); }
+.dc-bracket-score { min-width: 1.25rem; text-align: right; font-size: 0.875rem; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--ol-text-muted, #9aa0aa); }
+.dc-team-row.is-tbd .dc-bracket-participant { color: #7b808a; font-style: italic; }
+.dc-team-row.is-winner .dc-bracket-participant { font-weight: 600; }
+.dc-team-row.is-winner .dc-bracket-score { color: var(--ol-saffron, #E2B761); }
+.dc-team-row.is-loser .dc-bracket-participant { color: #8b8f98; }
+.dc-win-mark { width: 16px; height: 16px; flex: none; color: var(--ol-saffron, #E2B761); }
 
-.dc-team-row.is-winner {
-  background: linear-gradient(90deg, rgba(245, 158, 11, 0.14), rgba(245, 158, 11, 0.03));
-}
+.dc-state-badge { display: inline-flex; align-items: center; gap: 6px; font-size: 0.75rem; color: var(--ol-text-muted, #9aa0aa); }
+.dc-state-badge.live { color: var(--ol-danger, #f08a7c); font-weight: 600; }
+.dc-dot { width: 6px; height: 6px; border-radius: 50%; background: currentColor; }
+.dc-bracket-roundnav{display:flex;gap:8px;overflow-x:auto;padding:0 0 12px;margin:0 0 8px;scrollbar-width:thin}
+.dc-bracket-roundnav button{flex:none;min-height:44px;padding:0 16px;border:0;border-radius:999px;background:rgba(255,255,255,.06);color:#f6f1e7;font:500 14px/1 inherit;cursor:pointer}
+.dc-bracket-roundnav button:hover{background:rgba(255,255,255,.1)}
+.dc-bracket-roundnav button:focus-visible{outline:2px solid #E2B761;outline-offset:2px}
+.dc-bracket-lane{padding:16px 0 24px}
+.dc-bracket-lane + .dc-bracket-lane{border-top:1px solid rgba(255,255,255,.08);margin-top:8px}
+.dc-bracket-lane-title{margin:0 0 56px;font-size:13px;font-weight:600;color:rgba(246,241,231,.7)}
+.dc-bracket-empty { padding: 48px 16px; text-align: center; font-size: 0.875rem; color: var(--ol-text-muted, #9aa0aa); }
 
-.dc-team-row.is-loser {
-  opacity: 0.54;
-  filter: saturate(0.7);
-}
-
-.dc-state-badge {
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid rgba(148, 163, 184, 0.18);
-  border-radius: 999px;
-  padding: 2px 7px;
-  color: #94a3b8;
-  background: rgba(15, 23, 42, 0.55);
-  font-size: 9px;
-  line-height: 1;
-  font-weight: 900;
-  letter-spacing: 0;
-}
-
-.dc-state-badge.done {
-  color: #fbbf24;
-  border-color: rgba(251, 191, 36, 0.32);
-  background: rgba(120, 53, 15, 0.18);
-}
-
-.dc-state-badge.live {
-  color: #fca5a5;
-  border-color: rgba(248, 113, 113, 0.35);
-  background: rgba(127, 29, 29, 0.28);
-}
-
-.dc-state-badge.pending {
-  color: #fcd34d;
-  border-color: rgba(252, 211, 77, 0.28);
-  background: rgba(120, 53, 15, 0.18);
-}
+@media (prefers-reduced-motion: reduce) { .dc-match-card { transition: none; } }
 
 .dc-placement-strip .match-wrapper {
   margin-top: 0;
@@ -170,5 +145,5 @@ svg.bracket-connectors {
   left: 50%;
   width: 1px;
   height: 22px;
-  background: linear-gradient(to bottom, rgba(251, 191, 36, 0.04), rgba(251, 191, 36, 0.35));
+  background: rgba(255, 255, 255, 0.18);
 }

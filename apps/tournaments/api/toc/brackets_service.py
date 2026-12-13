@@ -9,6 +9,7 @@ import logging
 from typing import Any, Dict, List, Optional
 
 from django.core.exceptions import ValidationError
+from django.db import transaction
 from django.db.models import Q
 from django.utils import timezone
 
@@ -64,7 +65,7 @@ class FixtureResetBlockedError(ValueError):
         self.details = details or {}
 
 
-def _classify_fixture_state(tournament) -> Dict[str, Any]:
+def _classify_fixture_state(tournament, *, bracket_only: bool = False) -> Dict[str, Any]:
     """
     Classify the current state of a tournament's fixtures for reset-safety checks.
 
@@ -92,6 +93,8 @@ def _classify_fixture_state(tournament) -> Dict[str, Any]:
         tournament=tournament,
         is_deleted=False,
     ).only("state")
+    if bracket_only:
+        matches = matches.filter(bracket__isnull=False)
     total_matches = matches.count()
 
     dirty_qs = matches.exclude(state__in=PRE_GAME)
@@ -112,7 +115,7 @@ def _classify_fixture_state(tournament) -> Dict[str, Any]:
     }
 
 
-def _ensure_reset_allowed(tournament, *, force: bool = False, actor=None) -> None:
+def _ensure_reset_allowed(tournament, *, force: bool = False, actor=None, bracket_only: bool = False) -> None:
     """
     Gate-keeper for fixture/bracket reset operations.
 
@@ -127,7 +130,7 @@ def _ensure_reset_allowed(tournament, *, force: bool = False, actor=None) -> Non
 
     Raises ``FixtureResetBlockedError`` on violation.
     """
-    state = _classify_fixture_state(tournament)
+    state = _classify_fixture_state(tournament, bracket_only=bracket_only)
 
     if state["is_finalized"]:
         raise FixtureResetBlockedError(
@@ -618,7 +621,11 @@ class TOCBracketsService:
 
         # All other formats: enforce safety gate at the service layer too,
         # then delete Bracket + bracket-linked Matches.
-        _ensure_reset_allowed(tournament, force=force, actor=user)
+        # A playoff reset leaves group results alone, so only playoff matches block it.
+        _ensure_reset_allowed(
+            tournament, force=force, actor=user,
+            bracket_only=tournament.format == Tournament.GROUP_PLAYOFF,
+        )
         Bracket.objects.filter(tournament=tournament).delete()
         Match.objects.filter(
             tournament=tournament, bracket__isnull=False
@@ -631,6 +638,9 @@ class TOCBracketsService:
             current_stage = tournament.get_current_stage()
             if current_stage == Tournament.STAGE_KNOCKOUT:
                 tournament.set_current_stage(Tournament.STAGE_GROUP, save=True)
+                # Stop the automatic draw until the organizer generates playoffs again.
+                tournament.config = {**(tournament.config or {}), 'playoffs_held': True}
+                tournament.save(update_fields=['config'])
                 logger.info(
                     f"Reset tournament '{tournament.name}' stage from knockout back to group."
                 )
@@ -822,6 +832,12 @@ class TOCBracketsService:
         if not stage:
             return {"exists": False, "stage": None, "groups": []}
 
+        # Ranks and unresolved ties must reflect the latest results.
+        if Match.objects.filter(
+            tournament=tournament, bracket__isnull=True, state=Match.COMPLETED, is_deleted=False,
+        ).exists():
+            GroupStageService.calculate_group_standings(stage.id, include_scored_data=False)
+
         groups = list(Group.objects.filter(
             tournament=tournament, is_deleted=False
         ).order_by("display_order"))
@@ -925,6 +941,20 @@ class TOCBracketsService:
                 "matches_total": g_total,
                 "matches_completed": g_completed,
                 "standings": group_standings,
+                "unresolved_ties": [
+                    [
+                        {
+                            "participant_id": pid,
+                            "name": next((
+                                row["team_name"] for row in group_standings
+                                if (row["team_id"] or row["user_id"]) == pid
+                            ), str(pid)),
+                        }
+                        for pid in tie["participants"]
+                    ]
+                    for tie in (g.config or {}).get("unresolved_ties", [])
+                ],
+                "tie_resolutions": (g.config or {}).get("tie_resolutions", []),
             })
 
         stage_state = stage.state
@@ -1146,6 +1176,45 @@ class TOCBracketsService:
             "status": "reset",
             "message": "Group draw reset. You can now re-draw.",
         }
+
+    @staticmethod
+    @transaction.atomic
+    def resolve_group_tie(tournament, user, *, group_id, order, reason: str) -> Dict[str, Any]:
+        """Record the organizer's documented decision for a level group table."""
+        reason = str(reason or "").strip()
+        if len(reason) < 10:
+            raise ValueError("Say how the tie was decided (for example the deciding-match score).")
+        if Match.objects.filter(tournament=tournament, bracket__isnull=False, is_deleted=False).exists():
+            raise ValueError("The playoffs are already drawn. Reset the playoff bracket first.")
+        # A refused playoff draw rolls its recalculation back, so work from fresh figures.
+        stage = GroupStage.objects.filter(tournament=tournament).first()
+        if stage:
+            GroupStageService.calculate_group_standings(stage.id, include_scored_data=False)
+        try:
+            group = Group.objects.select_for_update().get(
+                pk=int(group_id), tournament=tournament, is_deleted=False,
+            )
+            order = [int(pid) for pid in order]
+        except (Group.DoesNotExist, TypeError, ValueError):
+            raise ValueError("Unknown group or finishing order.")
+        config = dict(group.config or {})
+        tie = next((
+            tie for tie in config.get("unresolved_ties", [])
+            if len(order) == len(set(order)) and set(order) == set(tie["participants"])
+        ), None)
+        if not tie:
+            raise ValueError("That order does not match an unresolved tie. Refresh the standings.")
+        config["tie_resolutions"] = [*config.get("tie_resolutions", []), {
+            "order": order,
+            "signature": tie["signature"],
+            "reason": reason[:500],
+            "decided_by": user.get_username(),
+            "decided_at": timezone.now().isoformat(),
+        }]
+        group.config = config
+        group.save(update_fields=["config"])
+        GroupStageService.calculate_group_standings(stage.id, include_scored_data=False)
+        return {"status": "resolved", "message": "Tie resolved and recorded."}
 
     @staticmethod
     def get_group_standings(tournament) -> Dict[str, Any]:

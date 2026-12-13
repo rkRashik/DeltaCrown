@@ -8,7 +8,7 @@
   {% comment %}── Header ──────────────────────────────────────────────────{% endcomment %}
   <div class="flex items-center justify-between border-b border-white/5 pb-6">
     <div>
-      <h2 class="font-black text-2xl lg:text-3xl text-white" style="font-family:Outfit,sans-serif;">
+      <h2 class="font-black text-2xl lg:text-3xl text-white">
         {% if is_team %}Squad Management{% else %}Participant Info{% endif %}
       </h2>
       <p class="text-sm text-gray-400 mt-1">
@@ -19,7 +19,7 @@
     {% if is_team %}
     <div class="flex items-center gap-2 text-xs">
       <span class="text-gray-500">Roster:</span>
-      <span id="squad-starters-count" class="font-bold {% if starters|length >= min_roster %}text-[#00FF66]{% else %}text-[#FF2A55]{% endif %}" data-min-roster="{{ min_roster }}">
+      <span id="squad-starters-count" class=" font-bold {% if starters|length >= min_roster %} text-[#7fd3a0] {% else %} text-[#f0857b] {% endif %}" data-min-roster="{{ min_roster }}">
         {{ starters|length }}/{{ min_roster }} min
       </span>
       <span class="text-gray-600">&middot;</span>
@@ -50,18 +50,18 @@
           <i data-lucide="user-check" class="w-4 h-4 text-[#7000FF]"></i>
         </div>
         <div>
-          <p class="text-[10px] text-gray-500 uppercase tracking-widest font-bold">Registered By</p>
+          <p class="text-xs text-gray-500 font-bold">Registered the team</p>
           <p class="text-sm text-white font-medium">{{ registered_by_name }}</p>
         </div>
       </div>
       {% endif %}
       {% if igl_info %}
       <div class="flex items-center gap-3">
-        <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-[#FFB800]/15 to-[#FF2A55]/15 flex items-center justify-center border border-[#FFB800]/20">
+        <div class="w-8 h-8 rounded-lg from-[#FFB800]/15 to-[#f0857b]/15 flex items-center justify-center border border-[#FFB800]/20">
           <i data-lucide="crown" class="w-4 h-4 text-[#FFB800]"></i>
         </div>
         <div>
-          <p class="text-[10px] text-gray-500 uppercase tracking-widest font-bold">Captain / IGL</p>
+          <p class="text-xs text-gray-500 font-bold">In-game leader (IGL)</p>
           <p class="text-sm text-white font-medium">{{ igl_info.name }}</p>
         </div>
       </div>
@@ -71,7 +71,7 @@
           <i data-lucide="crown" class="w-4 h-4 text-[#FFB800]"></i>
         </div>
         <div>
-          <p class="text-[10px] text-gray-500 uppercase tracking-widest font-bold">Captain / IGL</p>
+          <p class="text-xs text-gray-500 font-bold">{{ coordinator_info.role|default:"Coordinator" }}</p>
           <p class="text-sm text-white font-medium">{{ coordinator_info.name }}</p>
         </div>
       </div>
@@ -89,25 +89,31 @@
   <div class="hub-glass rounded-2xl p-5 border border-white/5">
     <div class="flex items-center justify-between gap-3 flex-wrap">
       <div>
-        <p class="text-[10px] text-gray-500 uppercase tracking-widest font-bold">Roster Readiness</p>
+        <p class="text-xs text-gray-500 font-bold">Roster Readiness</p>
         <h4 class="text-sm font-bold text-white">Checklist</h4>
       </div>
       {% if squad_ready %}
-        <span class="hub-badge bg-[#00FF66]/15 text-[#00FF66] border border-[#00FF66]/30">Ready</span>
+        <span class="hub-badge bg-[#7fd3a0]/15 text-[#7fd3a0] border border-[#7fd3a0]/30">Ready</span>
       {% else %}
         <span class="hub-badge bg-[#FFB800]/15 text-[#FFB800] border border-[#FFB800]/30">Needs Attention</span>
       {% endif %}
     </div>
+    <p class="mt-3 text-sm text-gray-300" id="squad-next-step">
+      {% if squad_slots_needed %}<strong class="text-white">Next:</strong> add {{ squad_slots_needed }} more starter{{ squad_slots_needed|pluralize }} &mdash; the minimum to play is {{ min_roster }}.
+      {% elif squad_missing_members %}<strong class="text-white">Next:</strong> {{ squad_missing_members|length }} player{{ squad_missing_members|length|pluralize }} still need{{ squad_missing_members|length|pluralize:"s," }} a Game ID before you can be placed in a lobby.
+      {% elif squad_ready %}Your squad is ready to play.
+      {% else %}Resolve the items below to be ready.{% endif %}
+    </p>
     <div class="mt-4 grid grid-cols-1 md:grid-cols-2 gap-3">
       <div class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
         <div class="flex items-center gap-2 text-xs text-gray-400">
-          <i data-lucide="users" class="w-4 h-4 text-[#00F0FF]"></i>
+          <i data-lucide="users" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i>
           Starters ready
         </div>
         {% if starters|length >= min_roster %}
-          <span class="text-xs font-bold text-[#00FF66]">{{ starters|length }}/{{ min_roster }}</span>
+          <span class="text-xs font-bold text-[#7fd3a0]">{{ starters|length }}/{{ min_roster }}</span>
         {% else %}
-          <span class="text-xs font-bold text-[#FF2A55]">{{ starters|length }}/{{ min_roster }}</span>
+          <span class="text-xs font-bold text-[#f0857b]">{{ starters|length }}/{{ min_roster }}</span>
         {% endif %}
       </div>
       <div class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
@@ -116,22 +122,22 @@
           Missing Game IDs
         </div>
         {% if squad_missing_members %}
-          <span class="text-xs font-bold text-[#FF2A55]">{{ squad_missing_members|length }}</span>
+          <span class="text-xs font-bold text-[#f0857b]">{{ squad_missing_members|length }}</span>
         {% else %}
-          <span class="text-xs font-bold text-[#00FF66]">0</span>
+          <span class="text-xs font-bold text-[#7fd3a0]">0</span>
         {% endif %}
       </div>
       <div class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
         <div class="flex items-center gap-2 text-xs text-gray-400">
           <i data-lucide="crown" class="w-4 h-4 text-[#FFB800]"></i>
-          Captain / IGL
+          In-game leader (IGL)
         </div>
         {% if igl_info %}
           <span class="text-xs font-bold text-white">{{ igl_info.name }}</span>
         {% elif coordinator_info.name %}
           <span class="text-xs font-bold text-white">{{ coordinator_info.name }}</span>
         {% else %}
-          <span class="text-xs font-bold text-[#FF2A55]">Not set</span>
+          <span class="text-xs font-bold text-[#f0857b]">Not set</span>
         {% endif %}
       </div>
       <div class="flex items-center justify-between gap-3 rounded-xl border border-white/5 bg-white/[0.02] px-4 py-3">
@@ -140,7 +146,7 @@
           Comms link
         </div>
         {% if squad_comms_link %}
-          <a href="{{ squad_comms_link }}" target="_blank" rel="noopener" class="text-xs font-bold text-[#00F0FF] hover:text-white transition">
+          <a href="{{ squad_comms_link }}" target="_blank" rel="noopener" class="text-xs font-bold text-[color:var(--ol-saffron)] hover:text-white transition">
             {{ squad_comms_label|default:"Open" }}
           </a>
         {% else %}
@@ -154,9 +160,9 @@
   <div class="hub-glass rounded-2xl p-5 border border-white/5">
     <div class="flex items-start justify-between gap-4 flex-wrap">
       <div>
-        <p class="text-[10px] text-gray-500 uppercase tracking-widest font-bold">Roster Issues</p>
+        <p class="text-xs text-gray-500 font-bold">Roster Issues</p>
         <h4 class="text-sm font-bold text-white">Missing Game IDs</h4>
-        <p class="text-xs text-gray-500 mt-1">Send alerts or adjust roster slots to clear readiness.</p>
+        <p class="text-xs text-gray-400 mt-1">{% if is_captain or is_staff_or_organizer %}Send a reminder, or move the player to a substitute slot, to clear readiness.{% else %}Add your Game ID so you can be placed in a lobby.{% endif %}</p>
       </div>
       {% if is_captain or is_staff_or_organizer %}
       {% if not roster_locked %}
@@ -174,17 +180,17 @@
         <div class="min-w-0">
           <div class="flex items-center gap-2">
             <p class="text-sm font-bold text-white truncate">{{ warning.display_name }}</p>
-            <span class="text-[9px] font-bold text-gray-500 uppercase tracking-widest">
+            <span class="text-xs font-bold text-gray-500">
               {% if warning.roster_slot == 'STARTER' %}Starter{% else %}Sub{% endif %}
             </span>
           </div>
-          <p class="text-[11px] text-gray-500">{{ warning.message }}</p>
+          <p class="text-xs text-gray-500">{{ warning.message }}</p>
         </div>
         <div class="flex items-center gap-2 shrink-0 flex-wrap justify-end">
           {% comment %}Send Alert: shown to captain (for any member) or organizer/staff (for any member){% endcomment %}
           {% if is_captain or is_staff_or_organizer %}
           {% if not roster_locked %}
-          <button class="px-2 py-1 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-[10px] text-gray-300"
+          <button class="px-2 py-1 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-xs text-gray-300"
                   {% if hub_critical_locked %}disabled title="Locked until verification"{% endif %}
                   data-click="HubEngine.pingMissingIds" data-click-args='[{{ warning.user_id }}]'>
             <i data-lucide="bell" class="w-2.5 h-2.5 inline"></i> Send Alert
@@ -194,14 +200,14 @@
           {% comment %}Passport: only shown to the member whose passport is missing (self-service fix){% endcomment %}
           {% if warning.passport_url and warning.user_id == request.user.id %}
           <a href="{{ warning.passport_url }}" target="_blank" rel="noopener"
-             class="px-2 py-1 rounded bg-[#00F0FF]/10 hover:bg-[#00F0FF]/20 border border-[#00F0FF]/20 text-[10px] text-[#00F0FF]">
+             class="px-2 py-1 rounded bg-white/5 hover:bg-white/10 border border-white/15 text-xs text-[color:var(--ol-saffron)]">
             <i data-lucide="fingerprint" class="w-2.5 h-2.5 inline"></i> Add Game ID
           </a>
           {% elif is_staff_or_organizer and warning.username %}
-          <span class="text-[10px] text-gray-500 px-2 py-1 rounded border border-white/5">Needs Game ID</span>
+          <span class="text-xs text-gray-500 px-2 py-1 rounded border border-white/5">Needs Game ID</span>
           {% endif %}
           {% if is_captain and not roster_locked and warning.membership_id and warning.roster_slot %}
-          <button class="text-[10px] px-2 py-1 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300"
+          <button class="text-xs px-2 py-1 rounded bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300"
                   {% if hub_critical_locked %}disabled title="Locked until verification"{% endif %}
                   data-click="{% if warning.roster_slot == 'STARTER' %}HubEngine.swapToSub{% else %}HubEngine.swapToStarter{% endif %}"
                   data-click-args='[{{ warning.membership_id }}]'>
@@ -215,8 +221,8 @@
   </div>
   {% endif %}
   <div>
-    <h3 class="text-xs font-black text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
-      <i data-lucide="crosshair" class="w-4 h-4 text-[#00F0FF]"></i>
+    <h3 class="text-xs font-black text-gray-400 mb-4 flex items-center gap-2">
+      <i data-lucide="crosshair" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i>
       Starting Lineup
       <span id="squad-starters-badge" class="text-gray-600">({{ starters|length }})</span>
     </h3>
@@ -225,7 +231,7 @@
       {% for member in starters %}
       <div class="hub-glass rounded-xl p-4 flex items-center gap-4 roster-starter hub-glass-hover" data-member-id="{{ member.id }}">
         {% comment %}Avatar{% endcomment %}
-        <div class="w-12 h-12 rounded-lg bg-[#08080C] overflow-hidden border border-white/10 shrink-0">
+        <div class="w-12 h-12 rounded-lg bg-[#0b0c0c] overflow-hidden border border-white/10 shrink-0">
           <img src="{{ member.avatar_url }}" class="w-full h-full object-cover" alt="{{ member.display_name }}">
         </div>
 
@@ -234,17 +240,17 @@
           <div class="flex items-center gap-2 mb-0.5">
             <span class="text-sm font-bold text-white truncate">{{ member.display_name }}</span>
             {% if member.is_captain_igl %}
-              <span class="px-1.5 py-0.5 rounded bg-gradient-to-r from-[#FFB800]/20 to-[#FF2A55]/20 text-[#FFB800] text-[8px] font-black uppercase border border-[#FFB800]/30">IGL</span>
+              <span class="px-1.5 py-0.5 rounded from-[#FFB800]/20 to-[#f0857b]/20 text-[#FFB800] text-[8px] font-black border border-[#FFB800]/30">IGL</span>
             {% endif %}
           </div>
 
           {% comment %}Game ID / Passport{% endcomment %}
           {% if member.game_id %}
-            <p class="text-xs text-[#00F0FF] truncate" style="font-family:'Space Grotesk',monospace;">
+            <p class="text-xs text-[color:var(--ol-saffron)] truncate">
               {{ member.game_id }}
             </p>
           {% else %}
-            <p class="text-xs text-[#FF2A55] flex items-center gap-1">
+            <p class="text-xs text-[#f0857b] flex items-center gap-1">
               <i data-lucide="alert-circle" class="w-3 h-3"></i> Missing Game ID
             </p>
           {% endif %}
@@ -252,22 +258,22 @@
 
         {% comment %}Role badge + swap / set-IGL buttons + self-add-passport CTA{% endcomment %}
         <div class="shrink-0 text-right flex flex-col items-end gap-1.5">
-          <span class="text-[9px] font-bold text-gray-500 uppercase tracking-widest block">
+          <span class="text-xs font-bold text-gray-500 block">
             {{ member.player_role|default:"Player" }}
           </span>
           {% if member.has_passport %}
-            <span class="w-2 h-2 bg-[#00FF66] rounded-full inline-block shadow-[0_0_5px_#00FF66]"></span>
+            <span class="w-2 h-2 bg-[#7fd3a0] rounded-full inline-block"></span>
           {% else %}
-            <span class="w-2 h-2 bg-[#FF2A55] rounded-full inline-block shadow-[0_0_5px_#FF2A55]"></span>
+            <span class="w-2 h-2 bg-[#f0857b] rounded-full inline-block"></span>
           {% endif %}
           {% if is_captain and not member.is_captain_igl and not roster_locked %}
-            <button class="squad-set-captain-btn text-[9px] px-2 py-1 rounded bg-white/5 hover:bg-[#FFB800]/20 text-gray-400 hover:text-[#FFB800] border border-white/10 hover:border-[#FFB800]/30 transition-all"
+            <button class="squad-set-captain-btn text-xs px-2 py-1 rounded bg-white/5 hover:bg-[#FFB800]/20 text-gray-400 hover:text-[#FFB800] border border-white/10 hover:border-[#FFB800]/30 transition-all"
                     {% if hub_critical_locked %}disabled title="Locked until verification"{% endif %}
                     data-click="HubEngine.setCaptain" data-click-args='[{{ member.id }}]'
                     title="Make this player the Captain / IGL">
               <i data-lucide="crown" class="w-3 h-3 inline"></i> Set IGL
             </button>
-            <button class="squad-swap-btn text-[9px] px-2 py-1 rounded bg-white/5 hover:bg-[#FFB800]/20 text-gray-400 hover:text-[#FFB800] border border-white/10 hover:border-[#FFB800]/30 transition-all"
+            <button class="squad-swap-btn text-xs px-2 py-1 rounded bg-white/5 hover:bg-[#FFB800]/20 text-gray-400 hover:text-[#FFB800] border border-white/10 hover:border-[#FFB800]/30 transition-all"
                     {% if hub_critical_locked %}disabled title="Locked until verification"{% endif %}
                     data-click="HubEngine.swapToSub" data-click-args='[{{ member.id }}]'>
               <i data-lucide="arrow-down" class="w-3 h-3 inline"></i> To Sub
@@ -275,7 +281,7 @@
           {% endif %}
           {% if member.user_id == request.user.id and not member.has_passport %}
             <a href="/@{{ request.user.username }}/#passports"
-               class="text-[9px] px-2 py-1 rounded bg-[#00F0FF]/10 hover:bg-[#00F0FF]/20 text-[#00F0FF] border border-[#00F0FF]/30 transition-all">
+               class="text-xs px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-[color:var(--ol-saffron)] border border-white/15 transition-all">
               <i data-lucide="plus" class="w-3 h-3 inline"></i> Add Game ID
             </a>
           {% endif %}
@@ -290,7 +296,7 @@
   </div>
   {% if subs %}
   <div>
-    <h3 class="text-xs font-black text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+    <h3 class="text-xs font-black text-gray-400 mb-4 flex items-center gap-2">
       <i data-lucide="refresh-cw" class="w-4 h-4 text-[#FFB800]"></i>
       Substitutes
       <span id="squad-subs-badge" class="text-gray-600">({{ subs|length }})</span>
@@ -299,26 +305,26 @@
     <div id="squad-subs-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
       {% for member in subs %}
       <div class="hub-glass rounded-xl p-4 flex items-center gap-4 roster-sub hub-glass-hover opacity-80" data-member-id="{{ member.id }}">
-        <div class="w-10 h-10 rounded-lg bg-[#08080C] overflow-hidden border border-white/10 shrink-0">
+        <div class="w-10 h-10 rounded-lg bg-[#0b0c0c] overflow-hidden border border-white/10 shrink-0">
           <img src="{{ member.avatar_url }}" class="w-full h-full object-cover" alt="{{ member.display_name }}">
         </div>
         <div class="flex-1 min-w-0">
           <span class="text-sm font-medium text-gray-300 truncate block">{{ member.display_name }}</span>
           {% if member.game_id %}
-            <span class="text-xs text-gray-500" style="font-family:'Space Grotesk',monospace;">{{ member.game_id }}</span>
+            <span class="text-xs text-gray-500">{{ member.game_id }}</span>
           {% else %}
-            <span class="text-xs text-[#FF2A55]">No Game ID</span>
+            <span class="text-xs text-[#f0857b]">No Game ID</span>
           {% endif %}
         </div>
         <div class="shrink-0 flex items-center gap-2">
           {% if is_captain and not roster_locked %}
-            <button class="squad-swap-btn text-[9px] px-2 py-1 rounded bg-white/5 hover:bg-[#00F0FF]/20 text-gray-400 hover:text-[#00F0FF] border border-white/10 hover:border-[#00F0FF]/30 transition-all"
+            <button class="squad-swap-btn text-xs px-2 py-1 rounded bg-white/5 hover:bg-white/10 text-gray-400 hover:text-[color:var(--ol-saffron)] border border-white/10 hover:border-white/15 transition-all"
                     {% if hub_critical_locked %}disabled title="Locked until verification"{% endif %}
                     data-click="HubEngine.swapToStarter" data-click-args='[{{ member.id }}]'>
               <i data-lucide="arrow-up" class="w-3 h-3 inline"></i> To Starter
             </button>
           {% endif %}
-          <span class="text-[9px] font-bold text-[#FFB800] uppercase tracking-widest">SUB</span>
+          <span class="text-xs font-bold text-[#FFB800]">SUB</span>
         </div>
       </div>
       {% endfor %}
@@ -327,7 +333,7 @@
   {% endif %}
   {% if coaches %}
   <div>
-    <h3 class="text-xs font-black text-gray-400 uppercase tracking-widest mb-4 flex items-center gap-2">
+    <h3 class="text-xs font-black text-gray-400 mb-4 flex items-center gap-2">
       <i data-lucide="graduation-cap" class="w-4 h-4 text-[#7000FF]"></i>
       Coaching Staff
       <span class="text-gray-600">({{ coaches|length }})</span>
@@ -336,13 +342,13 @@
     <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
       {% for member in coaches %}
       <div class="hub-glass rounded-xl p-4 flex items-center gap-4 roster-coach hub-glass-hover opacity-80">
-        <div class="w-10 h-10 rounded-lg bg-[#08080C] overflow-hidden border border-white/10 shrink-0">
+        <div class="w-10 h-10 rounded-lg bg-[#0b0c0c] overflow-hidden border border-white/10 shrink-0">
           <img src="{{ member.avatar_url }}" class="w-full h-full object-cover" alt="{{ member.display_name }}">
         </div>
         <div class="flex-1 min-w-0">
           <span class="text-sm font-medium text-gray-300 truncate block">{{ member.display_name }}</span>
         </div>
-        <span class="text-[9px] font-bold text-[#7000FF] uppercase tracking-widest">COACH</span>
+        <span class="text-xs font-bold text-[#7000FF]">COACH</span>
       </div>
       {% endfor %}
     </div>
@@ -355,7 +361,7 @@
     <div class="w-16 h-16 rounded-2xl bg-[#7000FF]/10 border border-[#7000FF]/20 flex items-center justify-center mx-auto mb-4">
       <i data-lucide="user" class="w-8 h-8 text-[#7000FF]"></i>
     </div>
-    <h3 class="text-lg font-bold text-white mb-2" style="font-family:Outfit,sans-serif;">Solo Participant</h3>
+    <h3 class="text-lg font-bold text-white mb-2">Solo Participant</h3>
     <p class="text-sm text-gray-400 max-w-md mx-auto">
       You're competing as an individual in this tournament.
       Your registration status is <strong class="text-white">{{ user_status }}</strong>.
@@ -365,8 +371,8 @@
 
   {% comment %}Squad Toast Notification{% endcomment %}
   <div id="squad-toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 z-50 hidden">
-    <div class="px-6 py-3 rounded-xl bg-[#00FF66]/10 border border-[#00FF66]/20 backdrop-blur-xl shadow-2xl flex items-center gap-3">
-      <i data-lucide="check-circle" class="w-4 h-4 text-[#00FF66]"></i>
+    <div class="px-6 py-3 rounded-xl bg-[#7fd3a0]/10 border border-[#7fd3a0]/20 backdrop-blur-xl shadow-2xl flex items-center gap-3">
+      <i data-lucide="check-circle" class="w-4 h-4 text-[#7fd3a0]"></i>
       <span id="squad-toast-msg" class="text-sm text-white font-medium"></span>
     </div>
   </div>

@@ -61,12 +61,14 @@ def withdraw_registration_view(request, slug: str):
                     f"Registration withdrawn successfully. You are eligible for a {result['refund_percentage']}% "
                     f"refund (৳{result['refund_amount']:.2f}). Refund will be processed within 7-10 business days."
                 )
-            else:
+            elif tournament.has_entry_fee:
                 messages.success(
                     request,
                     "Registration withdrawn successfully. Unfortunately, you are not eligible for a refund "
                     "due to the withdrawal timing policy."
                 )
+            else:
+                messages.success(request, "Registration withdrawn successfully.")
             
             if result['roster_unlocked']:
                 messages.info(request, "Your team roster has been unlocked.")

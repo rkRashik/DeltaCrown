@@ -1,0 +1,23 @@
+<div class="qj-field">
+  <label class="qj-label" for="qj-f-{{ f.name }}">{% if f.is_name %}{{ t.in_game_name }}{% else %}{{ f.label }}{% endif %}{% if not f.required %} <span class="qj-optional">{{ t.optional }}</span>{% endif %}</label>
+  {% if f.choices %}
+    <select class="qj-input qj-input--plain qj-select" id="qj-f-{{ f.name }}" name="{{ f.name }}"{% if f.required %} required{% endif %}{% for k, v in field_errors.items %}{% if k == f.name %} aria-invalid="true" aria-describedby="qj-e-{{ f.name }}"{% endif %}{% endfor %}>
+      <option value="">{{ t.choose }}</option>
+      {% for c in f.choices %}<option value="{{ c.value }}"{% if c.value == f.value %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
+    </select>
+  {% else %}
+    <input class="qj-input qj-input--plain" id="qj-f-{{ f.name }}" name="{{ f.name }}" value="{{ f.value }}"{% if f.required %} required{% endif %}
+           {% if f.max_length %}maxlength="{{ f.max_length }}"{% endif %} placeholder="{{ f.placeholder }}"
+           autocapitalize="{% if f.name == 'user_id' %}characters{% else %}none{% endif %}" autocomplete="off" spellcheck="false" enterkeyhint="next"
+           {% if f.help_text and not f.guide and not f.is_name %}aria-describedby="qj-h-{{ f.name }}"{% endif %}
+           {% for k, v in field_errors.items %}{% if k == f.name %}aria-invalid="true" aria-errormessage="qj-e-{{ f.name }}"{% endif %}{% endfor %}>
+  {% endif %}
+  {% if f.guide %}
+    <details class="qj-guide">
+      <summary>{% include "tournaments/quick_join/_icon.html" with name="info" %} {{ t.find_it }}</summary>
+      <p>{{ f.guide }}</p>
+      <p class="qj-guide__note">{{ t.menu_note }}</p>
+    </details>
+  {% elif f.help_text and not f.is_name %}<p class="qj-help" id="qj-h-{{ f.name }}">{{ f.help_text }}</p>{% endif %}
+  {% for k, v in field_errors.items %}{% if k == f.name %}<p class="qj-field-error" id="qj-e-{{ f.name }}">{{ v }}</p>{% endif %}{% endfor %}
+</div>

@@ -106,7 +106,8 @@
                 dot.style.cssText = idx === 0
                     ? 'background: rgba(var(--accent-rgb), 0.15); color: var(--accent); border: 1px solid rgba(var(--accent-rgb), 0.3);'
                     : 'background: rgba(255,255,255,0.05); color: rgba(255,255,255,0.4); border: 1px solid rgba(255,255,255,0.08);';
-                dot.innerHTML = `<span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black" style="${idx === 0 ? 'background: var(--accent); color: black;' : 'background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.5);'}">${idx + 1}</span> ${step.label}`;
+                dot.setAttribute('aria-label', step.label);
+                dot.innerHTML = `<span class="w-5 h-5 rounded-full flex items-center justify-center text-[10px] font-black" style="${idx === 0 ? 'background: var(--accent); color: black;' : 'background: rgba(255,255,255,0.1); color: rgba(255,255,255,0.5);'}">${idx + 1}</span> <span data-step-label class="${idx === 0 ? '' : 'hidden sm:inline'}">${step.label}</span>`;
                 dot.addEventListener('click', function() {
                     goToStep(idx);
                 });
@@ -726,6 +727,9 @@
         }
         document.querySelectorAll('[data-mobile-step]').forEach((dot, idx) => {
             const numSpan = dot.querySelector('span');
+            // phones have room for one label: the current step's
+            const label = dot.querySelector('[data-step-label]');
+            if (label) label.className = idx === currentStep ? '' : 'hidden sm:inline';
             if (idx === currentStep) {
                 dot.style.cssText = 'background: rgba(var(--accent-rgb), 0.15); color: var(--accent); border: 1px solid rgba(var(--accent-rgb), 0.3);';
                 if (numSpan) numSpan.style.cssText = 'background: var(--accent); color: black;';
@@ -764,6 +768,25 @@
             btnNext.classList.toggle('pointer-events-none', !currentStepValid);
         }
 
+        // Say why the primary action is unavailable instead of leaving a dead button.
+        const hint = document.getElementById('step-hint');
+        if (hint) {
+            let message = '';
+            if (!currentStepValid) {
+                const stepEl = document.querySelector('[data-wizard-step]:not(.step-hidden)');
+                const missing = [];
+                if (stepEl) {
+                    stepEl.querySelectorAll('input[required],select[required],textarea[required]').forEach(function (el) {
+                        if (el.type === 'hidden' || el.offsetParent === null || (el.value || '').trim()) return;
+                        const label = el.id && stepEl.querySelector('label[for="' + el.id + '"]');
+                        missing.push(label ? label.textContent.replace(/[*]/g, '').trim() : (el.getAttribute('placeholder') || el.name));
+                    });
+                }
+                message = missing.length ? 'Still needed: ' + missing.slice(0, 3).join(', ') : 'Complete this step to continue.';
+            }
+            hint.textContent = message;
+        }
+
         if (btnSubmit) {
             btnSubmit.style.display = isLastStep ? 'flex' : 'none';
             btnSubmit.disabled = !currentStepValid;
@@ -781,6 +804,8 @@
         const bar = document.getElementById('readiness-bar');
         const pctEl = document.getElementById('readiness-pct');
         if (bar) bar.style.width = pct + '%';
+        const track = document.getElementById('readiness-track');
+        if (track) track.setAttribute('aria-valuenow', pct);
         if (pctEl) pctEl.textContent = pct + '%';
 
         // SVG Progress Ring
@@ -795,9 +820,9 @@
         const statusText = document.getElementById('progress-status-text');
         if (statusText) {
             if (completedSteps >= TOTAL_STEPS) {
-                statusText.textContent = 'Ready to submit!';
+                statusText.textContent = 'Ready to submit';
             } else {
-                statusText.textContent = `Step ${currentStep + 1} of ${TOTAL_STEPS} - ${completedSteps} complete`;
+                statusText.textContent = `Step ${currentStep + 1} of ${TOTAL_STEPS}`;
             }
         }
     }

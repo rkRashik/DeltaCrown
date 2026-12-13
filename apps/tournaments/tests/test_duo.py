@@ -5,10 +5,10 @@ from django.db import IntegrityError, transaction
 from django.test import Client
 
 from apps.leaderboards.models import UserMatchHistory, UserStats
-from apps.tournaments.models import Match, Registration
+from apps.tournaments.models import Match, Registration, Tournament
 from apps.tournaments.models.join_link import TournamentJoinLink
 from apps.tournaments.services import competition_service as cs
-from apps.tournaments.services import duo_service as duo
+from apps.tournaments.services import duo_service as duo, quick_join_copy
 from apps.tournaments.tests.test_competition_ops import _import_all, _match, _win
 from apps.tournaments.tests.test_quick_join import PW, _game, _join, _tournament, _url
 
@@ -39,7 +39,7 @@ def cup():
 def _invite(link, captain, gid='ABCD-100-000-001'):
     """The captain joins as 'I have a partner' and gets the partner link."""
     response = _join(_client(captain), link, gid, f'{captain.username}-ign', duo_mode='invite')
-    assert response.status_code == 200 and b'Send this to your partner' in response.content
+    assert response.status_code == 200 and response.context['t']['invite_title'].encode() in response.content
     return response.context['invite_url']
 
 
@@ -213,3 +213,27 @@ def test_results_name_the_pair_not_just_the_captain(cup):
     assert reg.entry_label == 'cap9-ign & par9-ign'
     from apps.tournaments.services.placement_service import _registration_label
     assert _registration_label(reg) == 'cap9-ign & par9-ign'
+
+
+def test_a_pair_is_queued_only_when_both_partners_saw_the_waitlist(cup):
+    _, tournament, link = cup
+    Tournament.objects.filter(pk=tournament.pk).update(max_participants=2)
+    captain, partner = _player('capw'), _player('parw')
+    old_url = _invite(link, captain)  # made while there was still room
+    for i in range(2):
+        Registration.objects.create(tournament=tournament, user=_player(f'seat{i}'), status=Registration.CONFIRMED,
+                                    registration_data={})
+
+    client = _client(partner)
+    client.get(old_url)
+    response = _join(client, link, 'ABCD-600-000-002', 'parw-ign', waitlist_ack='1')
+    assert response.context['error'] == quick_join_copy.COPY['bn']['partner_waitlist']
+    assert not Registration.objects.filter(tournament=tournament, user=captain).exists()
+
+    again = _join(_client(captain), link, 'ABCD-600-000-001', 'capw-ign', duo_mode='invite', waitlist_ack='1')
+    client.get(again.context['invite_url'])
+    unasked = _join(client, link, 'ABCD-600-000-002', 'parw-ign')  # the partner's page predates the event filling
+    assert unasked.context['error'] == quick_join_copy.COPY['bn']['waitlist_confirm']
+    _join(client, link, 'ABCD-600-000-002', 'parw-ign', waitlist_ack='1')
+    registration = Registration.objects.get(tournament=tournament, user=captain)
+    assert (registration.status, registration.partner) == (Registration.WAITLISTED, partner)

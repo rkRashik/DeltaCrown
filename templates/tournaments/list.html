@@ -109,7 +109,7 @@
         letter-spacing: -0.01em; color: #F4F6FA; margin: 0;
     }
     .tm-section-head .count {
-        font-family: 'JetBrains Mono', monospace; font-size: 13px;
+         font-size: 13px;
         font-weight: 600; color: #A7A198; margin-left: 8px;
     }
 
@@ -219,20 +219,12 @@
 <style>
     /* --- GLOBAL ESPORTS BACKGROUND --- */
     .esports-bg {
-        background-color: #030406;
-        background-image: 
-            radial-gradient(circle at 15% 0%, rgba(6, 182, 212, 0.08) 0%, transparent 40%),
-            radial-gradient(circle at 85% 100%, rgba(139, 92, 246, 0.08) 0%, transparent 40%);
-        background-attachment: fixed;
+        background-color: var(--ol-canvas, #0b0c0c);
     }
 
     /* --- PREMIUM GLASSMORPHISM --- */
     .glass-panel {
-        background: rgba(17, 19, 24, 0.65);
-        backdrop-filter: blur(16px);
-        -webkit-backdrop-filter: blur(16px);
-        border: 1px solid rgba(255, 255, 255, 0.04);
-        box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
+        background: var(--ol-surface, #17181a);
     }
 
     /* --- HERO CAROUSEL --- */
@@ -256,8 +248,9 @@
     .hero-slide.active .bg-zoom { transform: scale(1); }
 
     .hero-overlay {
-        background: linear-gradient(180deg, rgba(3,4,6,0.2) 0%, rgba(3,4,6,0.8) 70%, rgba(3,4,6,1) 100%),
-                    linear-gradient(90deg, rgba(3,4,6,0.95) 0%, rgba(3,4,6,0.4) 50%, rgba(3,4,6,0.8) 100%);
+        /* Shade only the text side so the banner art stays visible on the right. */
+        background: linear-gradient(90deg, rgba(11,12,12,.94) 0%, rgba(11,12,12,.72) 38%, rgba(11,12,12,0) 72%),
+                    linear-gradient(180deg, rgba(11,12,12,0) 65%, var(--ol-canvas, #0b0c0c) 100%);
         position: absolute; inset: 0;
     }
 
@@ -275,26 +268,16 @@
 
     /* --- CYBER CARDS --- */
     .cyber-card {
-        background: linear-gradient(145deg, #111318 0%, #0a0c10 100%);
-        border: 1px solid rgba(255,255,255,0.06); border-radius: 16px; overflow: hidden;
-        transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+        background: var(--ol-surface, #17181a); border-radius: 16px; overflow: hidden;
+        transition: background-color .15s;
     }
-    .cyber-card:hover {
-        transform: translateY(-6px); border-color: rgba(6, 182, 212, 0.5);
-        box-shadow: 0 12px 40px -10px rgba(6, 182, 212, 0.25), 0 0 15px rgba(6, 182, 212, 0.05) inset;
-    }
-    .cyber-card-img {
-        height: 180px; position: relative; overflow: hidden;
-        mask-image: linear-gradient(to bottom, black 80%, transparent 100%);
-        -webkit-mask-image: linear-gradient(to bottom, black 80%, transparent 100%);
-    }
-    .cyber-card-img img { transition: transform 0.7s ease; width: 100%; height: 100%; object-fit: cover; }
-    .cyber-card:hover .cyber-card-img img { transform: scale(1.1); }
-    
-    .cyber-card.card-live { border-color: rgba(239, 68, 68, 0.3); }
-    .cyber-card.card-live:hover { border-color: rgba(239, 68, 68, 0.6); box-shadow: 0 12px 40px -10px rgba(239, 68, 68, 0.3), 0 0 15px rgba(239, 68, 68, 0.1) inset; }
-    .card-ended { filter: grayscale(0.6) brightness(0.8); }
-    .card-ended:hover { filter: grayscale(0) brightness(1); border-color: rgba(255,255,255,0.2); box-shadow: 0 10px 30px rgba(0,0,0,0.5); }
+    .cyber-card:hover { background: var(--ol-surface-raised, #232427); }
+    .cyber-card:focus-visible { outline: 2px solid var(--ol-focus, #e2b761); outline-offset: 2px; }
+    .cyber-card-img { aspect-ratio: 16 / 9; position: relative; overflow: hidden; }
+    .cyber-card-img img { transition: transform .4s ease; width: 100%; height: 100%; object-fit: cover; }
+    .cyber-card:hover .cyber-card-img img { transform: scale(1.03); }
+    .card-ended .cyber-card-img img { filter: grayscale(.5) brightness(.85); }
+    @media (prefers-reduced-motion: reduce) { .cyber-card-img img { transition: none; } .cyber-card:hover .cyber-card-img img { transform: none; } }
 
     /* --- SCROLLBARS --- */
     .no-scrollbar::-webkit-scrollbar { display: none; }
@@ -352,6 +335,20 @@
 <div class="dc-tourn-desktop esports-bg min-h-screen select-none">
 
     {# ── Standardized Swipable Hero Carousel ── #}
+    {% if not featured_tournaments %}
+    {# Nothing live, open or upcoming: a compact header instead of an empty hero. #}
+    <header class="ol-discovery-header">
+      <div class="max-w-[1600px] mx-auto px-4 lg:px-6 py-8 flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1>Tournaments</h1>
+          <p>No events are live or open for registration right now. Browse past events below, or host your own.</p>
+        </div>
+        <a href="{% url 'tournaments:create' %}" class="ol-btn ol-btn--secondary">
+          <i data-lucide="plus-circle" class="w-4 h-4" aria-hidden="true"></i> Create tournament
+        </a>
+      </div>
+    </header>
+    {% else %}
     <div id="discovery-hero" tabindex="0" class="hero-container w-full h-[360px] md:h-[420px] bg-black focus:outline-none">
       
       {% for t in featured_tournaments %}
@@ -370,19 +367,19 @@
                 <span class="ol-badge ol-badge--live">Live now</span>
                 {% elif t.effective_status == 'registration_open' %}
                 <span class="ol-badge ol-badge--success">Registration open</span>
+                {% elif t.effective_status == 'registration_closed' %}
+                <span class="ol-badge ol-badge--neutral">Registration closed</span>
                 {% else %}
-                <span class="ol-badge ol-badge--accent">Upcoming</span>
+                <span class="ol-badge ol-badge--neutral">Upcoming</span>
                 {% endif %}
-                <span class="text-[11px] font-bold text-dc-cyan tracking-wider flex items-center gap-1.5 backdrop-blur-md bg-black/40 px-2.5 py-1 rounded border border-white/10">
-                  <i data-lucide="monitor" class="w-3 h-3"></i> {{ t.game.display_name }}
-                </span>
+                <span class="text-sm text-[color:var(--ol-text-muted)]">{{ t.game.display_name }} · {{ t.tournament_start|date:"M j, g:i A" }}</span>
               </div>
 
-              <h1 class="font-display font-black text-4xl md:text-5xl lg:text-6xl text-white leading-none drop-shadow-2xl uppercase tracking-tight">
+              <h1 class="text-4xl md:text-5xl font-semibold text-white leading-tight tracking-tight">
                 {{ t.name }}
               </h1>
               
-              <p class="text-gray-300 text-sm md:text-base max-w-xl line-clamp-2 leading-snug text-shadow-sm">
+              <p class="text-[color:var(--ol-text-muted)] text-base max-w-[60ch] line-clamp-2 leading-relaxed">
                 {{ t.description|public_event_description|striptags|truncatewords:20 }}
               </p>
 
@@ -390,18 +387,13 @@
                 <a href="{% if t.id in organizer_tournaments %}{% url 'toc:hub' t.slug %}{% elif t.id in user_registered_tournaments and t.effective_status == 'live' %}{% url 'tournaments:tournament_hub' t.slug %}{% elif t.effective_status == 'registration_open' %}{{ t.discovery_eligibility.action_url|default:'#' }}{% else %}{% url 'tournaments:detail' t.slug %}{% endif %}"
                    class="ol-btn ol-btn--primary ol-btn--lg">
                   <i data-lucide="{% if t.effective_status == 'live' %}play{% elif t.effective_status == 'registration_open' %}swords{% else %}arrow-right{% endif %}" class="w-4 h-4 fill-current"></i>
-                  {% if t.id in organizer_tournaments %}Manage Event{% elif t.id in user_registered_tournaments and t.effective_status == 'live' %}Enter Hub{% elif t.effective_status == 'live' %}Watch Live{% elif t.effective_status == 'registration_open' %}{% if t.discovery_eligibility.action_label == 'View Details' %}View Tournament{% else %}{{ t.discovery_eligibility.action_label|default:'Join Tournament' }}{% endif %}{% else %}View Tournament{% endif %}
+                  {% if t.id in organizer_tournaments %}Manage Event{% elif t.id in user_registered_tournaments and t.effective_status == 'live' %}Enter Hub{% elif t.effective_status == 'live' %}View live event{% elif t.effective_status == 'registration_open' %}{% if t.discovery_eligibility.action_label == 'View Details' %}View Tournament{% else %}{{ t.discovery_eligibility.action_label|default:'Join Tournament' }}{% endif %}{% else %}View Tournament{% endif %}
                 </a>
                 
                 {% if t.prize_pool or t.prize_deltacoin %}
-                <div class="flex items-center gap-2.5 bg-black/60 backdrop-blur-xl px-4 py-2.5 rounded-xl border border-white/10">
-                  <div class="w-7 h-7 rounded-full bg-dc-gold/20 flex items-center justify-center">
-                    <i data-lucide="trophy" class="w-3.5 h-3.5 text-dc-gold"></i>
-                  </div>
-                  <div>
-                    <div class="text-[9px] font-bold text-gray-400 uppercase tracking-widest leading-none mb-1">Prize Pool</div>
-                    <div class="text-base font-black text-dc-gold leading-none">{{ t|tournament_rewards }}</div>
-                  </div>
+                <div>
+                  <div class="text-xs text-[color:var(--ol-text-muted)] mb-1">Prize pool</div>
+                  <div class="text-base font-semibold text-[color:var(--ol-saffron)]">{{ t|tournament_rewards }}</div>
                 </div>
                 {% endif %}
               </div>
@@ -411,22 +403,6 @@
         </div>
       </div>
       
-      {% empty %}
-
-      <div class="hero-slide active ol-discovery-intro">
-        <div class="max-w-[1600px] mx-auto px-6 w-full">
-          <h1>Find your next tournament</h1>
-          <p>Join a competition, follow live matches, or catch up on results.</p>
-          <div class="flex flex-wrap gap-3">
-            <a href="?status=registration_open" class="ol-btn ol-btn--primary">
-              <i data-lucide="swords" class="w-4 h-4" aria-hidden="true"></i> Browse open tournaments
-            </a>
-            <a href="{% url 'tournaments:create' %}" class="ol-btn ol-btn--secondary">
-              <i data-lucide="plus-circle" class="w-4 h-4" aria-hidden="true"></i> Create tournament
-            </a>
-          </div>
-        </div>
-      </div>
       {% endfor %}
 
       {% if featured_tournaments|length > 1 %}
@@ -435,7 +411,7 @@
         <div class="max-w-[1600px] mx-auto px-6 py-4 flex items-center gap-2">
             {% for t in featured_tournaments %}
             <button type="button" data-hero-dot="{{ forloop.counter0 }}" aria-label="Slide {{ forloop.counter }}"
-              class="hero-dot relative h-1 transition-all duration-300 rounded-full overflow-hidden {% if forloop.first %}w-12 bg-white shadow-[0_0_10px_rgba(255,255,255,0.8)]{% else %}w-3 bg-white/20 hover:bg-white/40{% endif %}">
+              class="hero-dot relative h-6 px-[6px] py-[10px] bg-clip-content transition-all duration-300 rounded-full {% if forloop.first %}w-14 bg-white{% else %}w-6 bg-white/20 hover:bg-white/40{% endif %}">
             </button>
             {% endfor %}
         </div>
@@ -443,34 +419,23 @@
       {% endif %}
     </div>
 
+    {% endif %}
+
     {# ── Main Layout ── #}
-    <div class="max-w-[1600px] mx-auto px-4 lg:px-6 py-8 relative z-20 -mt-6">
+    <div class="max-w-[1600px] mx-auto px-4 lg:px-6 py-8 relative z-20{% if featured_tournaments %} -mt-6{% endif %}">
       <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
 
         {# ── Left Sidebar (Sticky Filters) ── #}
         <div class="hidden lg:block lg:col-span-2 space-y-8 sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto scrollbar-cyber pr-2 pb-10">
           
-          {# Cyber Search #}
-          <form method="get" class="relative group">
-            {% for key, val in request.GET.items %}{% if key != 'search' and key != 'page' %}
-            <input type="hidden" name="{{ key }}" value="{{ val }}">
-            {% endif %}{% endfor %}
-            <div class="absolute inset-0 bg-gradient-to-r from-dc-cyan/20 to-dc-purple/20 rounded-xl blur opacity-0 group-focus-within:opacity-100 transition-opacity duration-500"></div>
-            <div class="relative bg-[#111318] border border-white/10 rounded-xl flex items-center focus-within:border-dc-cyan/50 transition-colors">
-              <i data-lucide="search" class="w-4 h-4 text-gray-500 ml-4 group-focus-within:text-dc-cyan transition-colors"></i>
-              <input type="text" name="search" value="{{ current_search }}" placeholder="Search events..."
-                     class="w-full h-12 bg-transparent pl-3 pr-4 text-sm text-white placeholder-gray-600 outline-none">
-            </div>
-          </form>
-
           {# Game Navigation #}
           <div>
-            <h2 class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4 px-2">Esports Titles</h2>
+            <h2 class="text-xs font-semibold text-[color:var(--ol-text-muted)] mb-2 px-2">Games</h2>
             <div class="space-y-1.5">
               <a href="?{% if current_status %}status={{ current_status }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}"
                  class="nav-pill{% if not current_game %} active{% endif %}">
                 <div class="w-6 h-6 rounded flex items-center justify-center bg-white/5 border border-white/10 text-gray-400 group-hover:text-white"><i data-lucide="layout-grid" class="w-3.5 h-3.5"></i></div>
-                <span class="text-sm font-bold">All Titles</span>
+                <span class="text-sm font-semibold">All games</span>
               </a>
               {% for game in games %}
               <a href="?game={{ game.slug }}{% if current_status %}&status={{ current_status }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}"
@@ -478,9 +443,9 @@
                 {% if game.icon %}
                 <img src="{{ game.icon }}" class="w-6 h-6 rounded object-cover border border-white/10" alt="{{ game.name }}" width="24" height="24" loading="lazy" decoding="async">
                 {% else %}
-                <div class="w-6 h-6 rounded bg-dc-cyan/20 text-dc-cyan flex items-center justify-center text-[10px] font-bold">{{ game.name|truncatechars:2 }}</div>
+                <div class="w-6 h-6 rounded bg-dc-cyan/20 text-dc-cyan flex items-center justify-center text-[10px] font-bold">{{ game.name|initials }}</div>
                 {% endif %}
-                <span class="text-sm font-bold group-hover:text-white">{{ game.name }}</span>
+                <span class="text-sm font-semibold group-hover:text-white">{{ game.name }}</span>
               </a>
               {% endfor %}
             </div>
@@ -488,12 +453,12 @@
 
           {# Status Filters #}
           <div>
-            <h2 class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4 px-2">Event Status</h2>
+            <h2 class="text-xs font-semibold text-[color:var(--ol-text-muted)] mb-2 px-2">Status</h2>
             <div class="flex flex-col gap-2">
               {% for opt in status_options %}
               <a href="?status={{ opt.value }}{% if current_game %}&game={{ current_game }}{% endif %}{% if current_search %}&search={{ current_search }}{% endif %}"
-                 class="flex items-center justify-between px-4 py-2.5 rounded-lg border text-xs font-bold transition-all
-                  {% if current_status == opt.value %}bg-dc-cyan/10 border-dc-cyan/50 text-dc-cyan shadow-[0_0_15px_rgba(6,182,212,0.15)]{% else %}border-white/5 bg-white/5 text-gray-400 hover:border-white/20 hover:text-white hover:bg-white/10{% endif %}">
+                 class="flex items-center justify-between px-3 py-2 rounded-lg text-sm font-semibold transition-colors
+                  {% if current_status == opt.value %}bg-[color:var(--ol-surface-raised)] text-[color:var(--ol-saffron)]{% else %}text-[color:var(--ol-text-muted)] hover:text-white hover:bg-white/5{% endif %}">
                 {{ opt.label }}
                 {% if current_status == opt.value %}<i data-lucide="check" class="w-3 h-3"></i>{% endif %}
               </a>
@@ -520,18 +485,26 @@
           </div>
 
           {# Header & Sorting #}
-          <div class="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-2 border-b border-white/10">
-            <div>
-              <h2 class="font-display font-black text-2xl text-white uppercase tracking-tight flex items-center gap-2">
-                Tournaments
-              </h2>
-              <p class="text-sm text-gray-400 mt-1">Find a tournament to join, watch or follow.</p>
+          <div id="tournament-results" class="space-y-4 scroll-mt-24">
+            <div class="flex items-baseline gap-2">
+              <h2 class="text-2xl font-semibold text-white">Tournaments</h2>
+              <span class="text-sm text-[color:var(--ol-text-muted)]">{{ paginator.count }} event{{ paginator.count|pluralize }}</span>
             </div>
-            <select data-change-search="?sort={value}" aria-label="Sort tournaments" class="appearance-none bg-[#111318] border border-white/10 text-xs font-bold text-gray-300 rounded-lg px-4 py-2.5 outline-none focus:border-dc-cyan/50 focus:ring-1 focus:ring-dc-cyan/50 cursor-pointer w-full sm:w-auto">
-              <option value="trending">Sort: Most popular</option>
-              <option value="soonest">Sort: Starting Soonest</option>
-              <option value="prize">Sort: Highest Prize Pool</option>
-            </select>
+            <form method="get" role="search" class="ol-discovery-toolbar">
+              {% if current_game %}<input type="hidden" name="game" value="{{ current_game }}">{% endif %}
+              {% if current_status %}<input type="hidden" name="status" value="{{ current_status }}">{% endif %}
+              {% if current_sort %}<input type="hidden" name="sort" value="{{ current_sort }}">{% endif %}
+              <label class="ol-discovery-search">
+                <i data-lucide="search" class="w-4 h-4" aria-hidden="true"></i>
+                <span class="sr-only">Search tournaments</span>
+                <input type="search" name="search" value="{{ current_search }}" placeholder="Search by tournament name" autocomplete="off">
+              </label>
+              <select data-change-search="?sort={value}{% if current_game %}&game={{ current_game|urlencode }}{% endif %}{% if current_status %}&status={{ current_status|urlencode }}{% endif %}{% if current_search %}&search={{ current_search|urlencode }}{% endif %}" aria-label="Sort tournaments" class="ol-discovery-sort">
+                <option value="">Latest</option>
+                <option value="soonest"{% if current_sort == 'soonest' %} selected{% endif %}>Starting soonest</option>
+                <option value="prize"{% if current_sort == 'prize' %} selected{% endif %}>Highest prize</option>
+              </select>
+            </form>
           </div>
 
           {# Cyber Cards Grid #}
@@ -542,13 +515,6 @@
               <div class="cyber-card-img">
                 <img {% if t.banner_image %}{% image_attrs t.banner_image "thumb,card,large,hero" "(min-width: 768px) 50vw, 100vw" %}{% elif t.game.banner %}{% image_attrs t.game.banner "thumb,card,large,hero" "(min-width: 768px) 50vw, 100vw" %}{% elif t.game.card_image %}{% image_attrs t.game.card_image "thumb,card,large,hero" "(min-width: 768px) 50vw, 100vw" %}{% else %}src="{{ t|tournament_fallback_art }}"{% endif %} alt="{{ t.name }}" loading="{% if forloop.counter <= 2 %}eager{% else %}lazy{% endif %}" decoding="async">
                 
-                <div class="absolute top-3 left-3 flex flex-col gap-2 z-10">
-                  <span class="bg-black/70 backdrop-blur-md border border-white/10 text-white text-[9px] font-black uppercase tracking-widest px-2.5 py-1 rounded shadow-lg flex items-center gap-1.5 w-max">
-                    <i data-lucide="{% if t.participation_type == 'team' %}users{% else %}user{% endif %}" class="w-3 h-3 text-dc-cyan"></i> 
-                    {{ t|tournament_entry_type }}
-                  </span>
-                </div>
-                
                 <div class="absolute top-3 right-3 z-10">
                   {% if t.effective_status == 'live' %}
                   <span class="ol-badge ol-badge--live"><span class="w-1.5 h-1.5 rounded-full bg-current" aria-hidden="true"></span>Live</span>
@@ -556,79 +522,50 @@
                   <span class="ol-badge ol-badge--success">Open</span>
                   {% elif t.effective_status == 'completed' %}
                   <span class="ol-badge ol-badge--neutral">Ended</span>
+                  {% elif t.effective_status == 'registration_closed' %}
+                  <span class="ol-badge ol-badge--neutral">Closed</span>
                   {% else %}
-                  <span class="ol-badge ol-badge--accent">{{ t.tournament_start|date:"M j" }}</span>
+                  <span class="ol-badge ol-badge--neutral">Upcoming</span>
                   {% endif %}
                 </div>
               </div>
 
-              <div class="p-5 flex-1 flex flex-col relative z-20 -mt-8 bg-gradient-to-t from-[#0a0c10] via-[#0a0c10] to-transparent">
-                
-                <div class="flex items-end justify-between mb-2">
-                  <div class="w-10 h-10 rounded-lg bg-[#111318] border border-white/10 flex items-center justify-center overflow-hidden shadow-lg p-1 group-hover:border-dc-cyan/40 transition-colors">
-                    {% if t.game.icon %}
-                    <img {% image_attrs t.game.icon "icon" %} alt="" class="w-full h-full object-contain" loading="lazy" decoding="async"
-                         onerror="this.onerror=null;this.style.display='none';this.nextElementSibling.style.display='block'">
-                    <i data-lucide="gamepad-2" class="w-5 h-5 text-gray-400" style="display:none"></i>
-                    {% else %}
-                    <i data-lucide="gamepad-2" class="w-5 h-5 text-gray-400"></i>
-                    {% endif %}
+              <div class="p-4 flex-1 flex flex-col gap-4">
+                <div>
+                  <div class="flex items-center gap-2 text-sm text-[color:var(--ol-text-muted)] mb-1">
+                    {% if t.game.icon %}<img {% image_attrs t.game.icon "icon" %} alt="" class="w-4 h-4 rounded object-contain" loading="lazy" decoding="async">{% endif %}
+                    <span class="truncate">{{ t.game.display_name|default:t.game.name }} · {{ t|tournament_entry_type }}</span>
+                    <span class="ml-auto shrink-0">{% if t.effective_status == 'completed' %}Ended{% else %}{{ t.tournament_start|date:"M j, g:i A" }}{% endif %}</span>
                   </div>
-                  <span class="text-[10px] font-bold text-gray-400 uppercase tracking-wider mb-1">
-                    {% if t.effective_status == 'completed' %}Finalized{% else %}{{ t.tournament_start|date:"M j, g:i A" }}{% endif %}
-                  </span>
+                  <h3 class="text-xl font-semibold text-white leading-snug line-clamp-2">{{ t.name }}</h3>
                 </div>
-
-                <h3 class="font-display font-black text-xl text-white mb-4 line-clamp-1 group-hover:text-dc-cyan transition-colors">
-                  {{ t.name }}
-                </h3>
-
-                <div class="grid grid-cols-3 gap-2 p-3 bg-black/40 border border-white/5 rounded-xl mb-5 backdrop-blur-sm mt-auto">
-                  <div class="text-center">
-                    <div class="text-[9px] text-gray-500 uppercase font-black tracking-widest mb-1">Prize</div>
-                    <div class="text-dc-gold font-black text-sm">{% if t.prize_pool or t.prize_deltacoin %}{{ t|tournament_rewards }}{% else %}None{% endif %}</div>
-                  </div>
-                  <div class="text-center border-l border-r border-white/5">
-                    <div class="text-[9px] text-gray-500 uppercase font-black tracking-widest mb-1">Entry</div>
-                    <div class="text-white font-black text-sm">{{ t|tournament_entry_fee }}</div>
-                  </div>
-                  <div class="text-center">
-                    <div class="text-[9px] text-gray-500 uppercase font-black tracking-widest mb-1">Slots</div>
-                    <div class="text-white font-black text-sm">{{ t.registration_count }}/{{ t.max_participants }}</div>
-                  </div>
-                </div>
-
+                <dl class="ol-card-stats mt-auto">
+                  <div><dt>Prize</dt><dd class="text-[color:var(--ol-saffron)]">{% if t.prize_pool or t.prize_deltacoin %}{{ t|tournament_rewards }}{% else %}None{% endif %}</dd></div>
+                  <div><dt>Entry</dt><dd>{{ t|tournament_entry_fee }}</dd></div>
+                  <div><dt>Players</dt><dd>{{ t.registration_count }}/{{ t.max_participants }}</dd></div>
+                </dl>
+                {% if t.max_participants and t.effective_status == 'registration_open' %}
+                <div class="ol-fill" aria-hidden="true"><span style="width: {% widthratio t.registration_count t.max_participants 100 %}%"></span></div>
+                {% endif %}
                 {% if t.id in organizer_tournaments %}
-                  <span class="ol-btn ol-btn--secondary ol-btn--block"><i data-lucide="settings" class="w-4 h-4"></i> Manage event</span>
+                  <span class="ol-card-action"><i data-lucide="settings" class="w-4 h-4" aria-hidden="true"></i> You manage this event</span>
                 {% elif t.id in user_registered_tournaments %}
-                  {% if t.effective_status == 'live' %}
-                  <span class="ol-btn ol-btn--primary ol-btn--block"><i data-lucide="swords" class="w-4 h-4"></i> Open match hub</span>
-                  {% elif t.effective_status == 'completed' %}
-                  <span class="ol-btn ol-btn--secondary ol-btn--block"><i data-lucide="trophy" class="w-4 h-4"></i> View results</span>
-                  {% else %}
-                  <span class="ol-btn ol-btn--secondary ol-btn--block"><i data-lucide="check-circle" class="w-4 h-4"></i> Registered</span>
-                  {% endif %}
-                {% else %}
-                  {% if t.effective_status == 'live' %}
-                  <span class="ol-btn ol-btn--secondary ol-btn--block"><i data-lucide="tv" class="w-4 h-4"></i> Watch live</span>
-                  {% elif t.effective_status == 'registration_open' %}
-                  <span class="ol-btn ol-btn--primary ol-btn--block"><i data-lucide="user-plus" class="w-4 h-4"></i> Join Tournament</span>
-                  {% elif t.effective_status == 'completed' %}
-                  <span class="ol-btn ol-btn--secondary ol-btn--block"><i data-lucide="history" class="w-4 h-4"></i> View Tournament</span>
-                  {% else %}
-                  <span class="ol-btn ol-btn--secondary ol-btn--block"><i data-lucide="info" class="w-4 h-4"></i> View Tournament</span>
-                  {% endif %}
+                  <span class="ol-card-action ol-card-action--done"><i data-lucide="check" class="w-4 h-4" aria-hidden="true"></i> {% if t.effective_status == 'live' %}Registered · open your match hub{% elif t.effective_status == 'completed' %}You played · see results{% else %}You're registered{% endif %}</span>
+                {% elif t.effective_status == 'registration_open' %}
+                  <span class="ol-card-action ol-card-action--go">Join tournament <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></span>
+                {% elif t.effective_status == 'live' %}
+                  <span class="ol-card-action">Watch live <i data-lucide="arrow-right" class="w-4 h-4" aria-hidden="true"></i></span>
                 {% endif %}
               </div>
             </a>
             {% empty %}
             <div class="col-span-full py-20 glass-panel rounded-2xl flex flex-col items-center justify-center text-center">
               <div class="w-16 h-16 rounded-full bg-white/5 flex items-center justify-center mb-4">
-                <i data-lucide="radar" class="w-8 h-8 text-dc-cyan opacity-50"></i>
+                <i data-lucide="search-x" class="w-8 h-8 text-[color:var(--ol-text-muted)]" aria-hidden="true"></i>
               </div>
-              <h3 class="font-display font-black text-2xl text-white mb-2">No tournaments found</h3>
+              <h3 class="text-xl font-semibold text-white mb-2">No tournaments found</h3>
               <p class="text-sm text-gray-400 max-w-sm mb-6">No tournaments match these filters. Try another game or status.</p>
-              <a href="{% url 'tournaments:list' %}" class="px-6 py-3 bg-dc-cyan/10 border border-dc-cyan/30 text-dc-cyan font-black text-xs uppercase tracking-widest rounded-lg hover:bg-dc-cyan hover:text-black transition-colors">Clear filters</a>
+              <a href="{% url 'tournaments:list' %}" class="ol-btn ol-btn--secondary">Clear filters</a>
             </div>
             {% endfor %}
           </div>
@@ -650,11 +587,8 @@
           {# User Roster HUD #}
           {% if user.is_authenticated and my_tournaments_sidebar %}
           <div class="glass-panel rounded-2xl p-5 relative overflow-hidden group">
-            <div class="absolute top-0 right-0 w-32 h-32 bg-dc-cyan/5 rounded-full blur-3xl -z-10 group-hover:bg-dc-cyan/10 transition-colors"></div>
             <div class="flex items-center justify-between mb-5 border-b border-white/5 pb-3">
-              <h3 class="text-[10px] font-black text-dc-cyan uppercase tracking-widest flex items-center gap-2">
-                <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> Active Deployments
-              </h3>
+              <h3 class="text-sm font-semibold text-white">Your tournaments</h3>
               <span class="text-[9px] font-black bg-white/10 px-2 py-0.5 rounded text-white">{{ my_tournaments_sidebar|length }}</span>
             </div>
             
@@ -663,9 +597,9 @@
               <a href="{% if mt.status == 'live' %}{% url 'tournaments:tournament_hub' mt.slug %}{% else %}{% url 'tournaments:detail' mt.slug %}{% endif %}"
                  class="block p-3 rounded-xl border border-white/5 bg-black/40 hover:bg-[#151820] hover:border-white/10 transition-colors relative overflow-hidden">
                 {% if mt.status == 'live' %}
-                <div class="absolute left-0 top-0 bottom-0 w-1 bg-red-600 shadow-[0_0_10px_red]"></div>
+                <div class="absolute left-0 top-0 bottom-0 w-1 bg-[color:var(--ol-danger)]"></div>
                 {% else %}
-                <div class="absolute left-0 top-0 bottom-0 w-1 bg-dc-cyan/50"></div>
+                <div class="absolute left-0 top-0 bottom-0 w-1 bg-white/10"></div>
                 {% endif %}
                 
                 <div class="pl-2">
@@ -710,22 +644,22 @@
 
           {# Host / Organizer Module #}
           <a href="{% if user.is_authenticated %}{% url 'tournaments:create' %}{% else %}/account/login/?next=/tournaments/create/{% endif %}" class="block relative overflow-hidden rounded-2xl p-6 group cursor-pointer ol-surface hover:border-[var(--ol-border-strong)] transition-colors">
-            <div class="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,_var(--tw-gradient-stops))] from-dc-purple/10 via-transparent to-transparent opacity-50 group-hover:opacity-100 transition-opacity"></div>
             <div class="relative z-10 text-center">
               <div class="w-12 h-12 mx-auto ol-surface ol-surface--raised rounded-xl flex items-center justify-center mb-4">
                 <i data-lucide="plus-circle" class="w-6 h-6" style="color:var(--ol-saffron)"></i>
               </div>
-              <h3 class="font-display font-black text-white text-lg mb-2">Host a tournament</h3>
-              <p class="text-[10px] text-gray-400 mb-5 leading-relaxed">Create an event, set the prize pool and open registration.</p>
+              <h3 class="text-base font-semibold text-white mb-2">Host a tournament</h3>
+              <p class="text-sm text-[color:var(--ol-text-muted)] mb-4 leading-relaxed">Create an event, set the prize pool and open registration.</p>
               <span class="ol-btn ol-btn--secondary ol-btn--block">Create tournament</span>
             </div>
           </a>
 
           {# Hall of Fame / Latest Winners #}
+          {% if latest_winners %}
           <div class="glass-panel rounded-2xl p-5">
             <div class="flex items-center gap-2 mb-5 border-b border-white/5 pb-3">
-              <i data-lucide="crown" class="w-4 h-4 text-dc-gold"></i>
-              <h3 class="text-[10px] font-black text-dc-gold uppercase tracking-widest">Hall of Fame</h3>
+              <i data-lucide="crown" class="w-4 h-4 text-[color:var(--ol-saffron)]" aria-hidden="true"></i>
+              <h3 class="text-sm font-semibold text-white">Recent champions</h3>
             </div>
             
             <div class="space-y-4">
@@ -755,16 +689,10 @@
                 </div>
                 {% endif %}
               </a>
-              {% empty %}
-              <div class="text-center py-6">
-                <div class="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center mx-auto mb-3">
-                  <i data-lucide="award" class="w-5 h-5 text-gray-600"></i>
-                </div>
-                <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest">Awaiting Champions</p>
-              </div>
               {% endfor %}
             </div>
           </div>
+          {% endif %}
 
         </div>
       </div>
@@ -802,10 +730,9 @@
     function updateDots(idx) {
       if (!dots.length) return;
       dots.forEach((d, i) => {
-        d.classList.toggle('w-12', i === idx);
+        d.classList.toggle('w-14', i === idx);
         d.classList.toggle('bg-white', i === idx);
-        d.classList.toggle('shadow-[0_0_10px_rgba(255,255,255,0.8)]', i === idx);
-        d.classList.toggle('w-3', i !== idx);
+        d.classList.toggle('w-6', i !== idx);
         d.classList.toggle('bg-white/20', i !== idx);
       });
     }

@@ -62,7 +62,7 @@ def columns_for(tournament) -> list[dict]:
     """What the organizer maps: email, the game's ID fields, optional Messenger name."""
     fields = qj.identity_fields(tournament.game, None, tournament)
     cols = [{'key': EMAIL, 'label': 'Email', 'required': True}]
-    cols += [{'key': f.name, 'label': f.label, 'required': True} for f in fields]
+    cols += [{'key': f.name, 'label': f.label, 'required': f.required} for f in fields]
     cols.append({'key': MESSENGER, 'label': 'Messenger name', 'required': False})
     return cols
 

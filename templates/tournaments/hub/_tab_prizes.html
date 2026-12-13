@@ -16,11 +16,10 @@
   {% comment %}── Section Header ─────────────────────────────{% endcomment %}
   <div class="flex items-center justify-between flex-wrap gap-4">
     <div>
-      <h2 class="text-2xl font-black text-white tracking-tight" style="font-family:Outfit,sans-serif;">
-        <i data-lucide="trophy" class="w-6 h-6 inline-block text-[#FFB800] mr-2 align-text-bottom"></i>
-        Results &amp; Rewards
+      <h2 class="text-2xl font-semibold text-white">
+        Results &amp; rewards
       </h2>
-      <p class="text-xs text-gray-500 mt-1" style="font-family:'Space Grotesk',monospace;">Final placements, achievements, certificates, and claim status</p>
+      <p class="text-xs text-gray-500 mt-1">Prize pool, final placements and how to claim rewards.</p>
     </div>
     <span class="hub-badge hub-badge-warning" id="prize-tournament-status"></span>
   </div>
@@ -48,37 +47,32 @@
     </div>
 
     {# ── Hero: total pool + finalized badge ──────────── #}
-    <div id="prize-engine-pool" class="hidden relative overflow-hidden rounded-3xl hub-glass border border-[#FFB800]/15 p-8 lg:p-10">
-      <div class="absolute -right-24 -top-24 w-96 h-96 bg-[#FFB800]/15 rounded-full blur-[120px] pointer-events-none"></div>
-      <div class="absolute -left-32 -bottom-32 w-96 h-96 bg-[#7000FF]/10 rounded-full blur-[120px] pointer-events-none"></div>
+    <div id="prize-engine-pool" class="hidden relative rounded-2xl hub-glass p-6 lg:p-8">
       <div class="relative z-10 flex flex-col md:flex-row md:items-end md:justify-between gap-6">
         <div class="space-y-3">
           <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-full bg-white/5 border border-white/10 flex items-center justify-center backdrop-blur">
-              <i data-lucide="trophy" class="w-5 h-5 text-[#FFB800]"></i>
+            <div class="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center">
+              <i data-lucide="trophy" class="w-5 h-5 text-[color:var(--ol-saffron)]"></i>
             </div>
             <div>
-              <p class="text-[10px] font-black text-gray-400 uppercase tracking-[0.3em]">Official Prize Pool</p>
-              <p class="text-[10px] font-mono text-[#00F0FF] mt-0.5">Guaranteed Escrow</p>
+              <p class="text-sm font-semibold text-white">Prize pool</p>
             </div>
           </div>
           <div class="flex flex-col md:flex-row md:items-end gap-4 md:gap-10">
             <div>
-              <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Fiat Distribution</p>
+              <p class="text-xs text-gray-400 mb-1">Cash prizes</p>
               <h1 id="prize-engine-fiat"
-                  class="font-black text-6xl md:text-8xl text-white tracking-tighter leading-none"
-                  style="font-family:Outfit,sans-serif; text-shadow:0 0 40px rgba(255,215,0,0.25);">—</h1>
-              <p id="prize-engine-currency" class="text-xs font-mono text-gray-400 mt-2 uppercase tracking-widest">BDT</p>
+                  class="font-semibold text-3xl md:text-4xl text-white leading-none">—</h1>
+              <p id="prize-engine-currency" class="text-xs text-gray-400 mt-2">BDT</p>
             </div>
-            <div class="hidden md:block w-px h-24 bg-gradient-to-b from-transparent via-white/10 to-transparent"></div>
+            <div class="hidden md:block w-px h-24 from-transparent via-white/10 to-transparent"></div>
             <div class="pb-2">
-              <p class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-1">Ecosystem Bonus</p>
+              <p class="text-xs text-gray-400 mb-1">Bonus</p>
               <div class="flex items-center gap-2">
-                <div class="w-8 h-8 rounded bg-[#00F0FF]/10 border border-[#00F0FF]/20 flex items-center justify-center">
-                  <i data-lucide="coins" class="w-4 h-4 text-[#00F0FF]"></i>
+                <div class="w-8 h-8 rounded bg-white/5 flex items-center justify-center">
+                  <i data-lucide="coins" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i>
                 </div>
-                <h2 class="text-3xl md:text-4xl font-black text-[#00F0FF] tracking-tight"
-                    style="font-family:Outfit,sans-serif; text-shadow:0 0 30px rgba(0,229,255,0.35);">
+                <h2 class="text-2xl md:text-3xl font-semibold text-white">
                   <span id="prize-engine-coins">0</span> {{ brand.features.coins }}
                 </h2>
               </div>
@@ -86,11 +80,11 @@
           </div>
         </div>
         <div class="flex flex-col items-end gap-2">
-          <span id="prize-engine-finalized" class="hidden inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 border border-emerald-500/30 text-emerald-300 text-[10px] font-mono uppercase tracking-widest">
-            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span> Finalized
+          <span id="prize-engine-finalized" class="hidden inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-500/10 text-emerald-300 text-xs">
+            Results finalized
           </span>
-          <span id="prize-engine-certs" class="hidden inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#7000FF]/10 border border-[#7000FF]/30 text-[#C99CFF] text-[10px] font-mono uppercase tracking-widest">
-            <i data-lucide="award" class="w-3 h-3"></i> Certificates Issued
+          <span id="prize-engine-certs" class="hidden inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-white/5 text-gray-300 text-xs">
+            <i data-lucide="award" class="w-3 h-3"></i> Certificates included
           </span>
         </div>
       </div>
@@ -98,15 +92,15 @@
 
     {# ── Champion podium: top 3 with elevated champion card ─── #}
     <div id="prize-engine-podium-wrap" class="hidden">
-      <p class="text-[10px] font-black text-gray-500 uppercase tracking-[0.3em] mb-4">Podium</p>
+      <p class="text-sm font-semibold text-gray-300 mb-4">Podium</p>
       <div id="prize-engine-podium" class="grid grid-cols-1 md:grid-cols-3 gap-4 md:gap-6 items-end"></div>
     </div>
 
     {# ── Extended placement rows (4..N) ───────────────── #}
     <div id="prize-engine-tiers-wrap" class="hidden">
       <div class="flex items-center gap-3 mb-4">
-        <p class="text-[10px] font-black text-gray-500 uppercase tracking-[0.3em]">All Placements</p>
-        <div class="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent"></div>
+        <p class="text-sm font-semibold text-gray-300">All placements</p>
+        <div class="h-px flex-1 from-white/10 to-transparent"></div>
       </div>
       <div id="prize-engine-tiers" class="rounded-2xl hub-glass border border-white/5 divide-y divide-white/5"></div>
     </div>
@@ -114,26 +108,26 @@
     {# ── Special Awards ────────────────────────────────── #}
     <div id="prize-engine-achievements-wrap" class="hidden">
       <div class="flex items-center gap-3 mb-4">
-        <h3 class="text-base font-black text-white tracking-tight" style="font-family:Outfit,sans-serif;">Result Achievements</h3>
-        <div class="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent"></div>
+        <h3 class="text-base font-black text-white tracking-tight">Result Achievements</h3>
+        <div class="h-px flex-1 from-white/10 to-transparent"></div>
       </div>
       <div id="prize-engine-achievements" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4"></div>
     </div>
 
     <div id="prize-engine-awards-wrap" class="hidden">
       <div class="flex items-center gap-3 mb-4">
-        <h3 class="text-base font-black text-white tracking-tight" style="font-family:Outfit,sans-serif;">Special Accolades</h3>
-        <div class="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent"></div>
+        <h3 class="text-base font-black text-white tracking-tight">Special Accolades</h3>
+        <div class="h-px flex-1 from-white/10 to-transparent"></div>
       </div>
       <div id="prize-engine-awards" class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4"></div>
     </div>
 
     {# â”€â”€ Current participant result â”€â”€ #}
-    <div id="your-result-section" class="hidden rounded-2xl hub-glass border border-[#00F0FF]/20 p-5">
+    <div id="your-result-section" class="hidden rounded-2xl hub-glass border border-white/15 p-5">
       <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
         <div>
-          <p class="text-[10px] font-black text-[#00F0FF] uppercase tracking-[0.3em] mb-1">Your Result</p>
-          <h3 id="your-result-title" class="text-xl font-black text-white" style="font-family:Outfit,sans-serif;"></h3>
+          <p class="text-xs font-black text-[color:var(--ol-saffron)] mb-1">Your Result</p>
+          <h3 id="your-result-title" class="text-xl font-black text-white"></h3>
           <p id="your-result-detail" class="text-xs text-gray-400 mt-1"></p>
         </div>
         <div id="your-result-status" class="flex flex-wrap items-center gap-2"></div>
@@ -150,7 +144,7 @@
 
   {% comment %}── Your Prizes (if any) ─────────────────────────{% endcomment %}
   <div id="your-prizes-section" class="hidden">
-    <p class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4">
+    <p class="text-xs font-black text-gray-500 mb-4">
       <i data-lucide="star" class="w-3 h-3 inline-block text-[#FFB800] mr-1 align-text-bottom"></i>
       Your Prizes
     </p>
@@ -163,7 +157,7 @@
   <div id="prize-claim-modal" class="hidden fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm">
     <div class="w-full max-w-md mx-4 rounded-2xl hub-glass border border-white/10 p-6 space-y-5 shadow-2xl">
       <div class="flex items-center justify-between">
-        <h3 class="text-lg font-black text-white" style="font-family:Outfit,sans-serif;">Claim Prize</h3>
+        <h3 class="text-lg font-black text-white">Claim Prize</h3>
         <button data-click="HubEngine.closePrizeModal" class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition">
           <i data-lucide="x" class="w-5 h-5"></i>
         </button>
@@ -171,25 +165,25 @@
 
       <div id="claim-modal-prize-info" class="p-4 rounded-xl bg-[#FFB800]/5 border border-[#FFB800]/20">
         <p class="text-xs text-gray-400">Prize Amount</p>
-        <p id="claim-modal-amount" class="text-2xl font-black text-[#FFB800]" style="font-family:Outfit,sans-serif;">—</p>
+        <p id="claim-modal-amount" class="text-2xl font-black text-[#FFB800]">—</p>
         <p id="claim-modal-placement" class="text-xs text-gray-500 mt-1"></p>
       </div>
 
       <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10 space-y-2">
         <div class="flex items-start gap-3">
-          <i data-lucide="info" class="w-4 h-4 text-[#00F0FF] mt-0.5 flex-shrink-0"></i>
+          <i data-lucide="info" class="w-4 h-4 text-[color:var(--ol-saffron)] mt-0.5 flex-shrink-0"></i>
           <div>
             <p class="text-xs font-bold text-white">Manual payout required</p>
             <p class="text-xs text-gray-400 mt-1">Submit your preferred payout details. The organizer will review the claim and complete payout manually.</p>
           </div>
         </div>
-        <p id="claim-modal-organizer-note" class="text-[11px] text-gray-500">Use Contact Organizer if you need to update payout details after submitting.</p>
+        <p id="claim-modal-organizer-note" class="text-xs text-gray-500">Use Contact Organizer if you need to update payout details after submitting.</p>
       </div>
 
       <div>
         <label for="claim-payout-method" class="block text-xs font-bold text-gray-400 mb-2">Payout Method</label>
         <select id="claim-payout-method"
-                class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-[#00F0FF]/50 focus:outline-none transition">
+                class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-white/15 focus:outline-none transition">
           <option value="deltacoin">{{ brand.features.coins }} Wallet</option>
           <option value="bkash">bKash</option>
           <option value="nagad">Nagad</option>
@@ -201,23 +195,23 @@
       <div id="claim-destination-wrap" class="hidden">
         <label for="claim-payout-destination" class="block text-xs font-bold text-gray-400 mb-2">Account / Phone Number</label>
         <input id="claim-payout-destination" type="text" placeholder="e.g. 017XXXXXXXX"
-               class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-[#00F0FF]/50 focus:outline-none transition">
+               class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
       </div>
 
       <input type="hidden" id="claim-transaction-id" value="">
 
       <button id="claim-submit-btn" data-click="HubEngine.submitPrizeClaim"
-              class="w-full py-3 rounded-xl bg-[#FFB800] hover:bg-[#FFC933] text-black font-black text-sm uppercase tracking-wider transition-all shadow-[0_0_20px_rgba(255,184,0,0.3)]">
+              class="w-full py-3 rounded-xl bg-[#FFB800] hover:bg-[#FFC933] text-black font-black text-sm transition-all">
         Submit Claim
       </button>
 
       <button type="button" data-click="HubEngine.showContactModal"
-              class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 font-bold text-xs uppercase tracking-wider transition">
+              class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 font-bold text-xs transition">
         Contact Organizer
       </button>
 
-      <p id="claim-error" class="hidden text-xs text-[#FF2A55] text-center"></p>
-      <p id="claim-success" class="hidden text-xs text-[#00FF66] text-center"></p>
+      <p id="claim-error" class="hidden text-xs text-[#f0857b] text-center"></p>
+      <p id="claim-success" class="hidden text-xs text-[#7fd3a0] text-center"></p>
     </div>
   </div>
 

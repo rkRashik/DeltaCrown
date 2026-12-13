@@ -231,6 +231,7 @@ class PublicDetailPresentationTests(CompletedTournamentFixtureMixin, TestCase):
         tournament, _ = self.make_completed(slug="batch-c-featured")
         Tournament.objects.filter(pk=tournament.pk).update(
             status=Tournament.REGISTRATION_OPEN, is_featured=True,
-            registration_start=timezone.now() - timedelta(days=1), registration_end=timezone.now() + timedelta(days=2))
+            registration_start=timezone.now() - timedelta(days=1), registration_end=timezone.now() + timedelta(days=2),
+            tournament_start=timezone.now() + timedelta(days=3))  # a stale start is (rightly) not spotlighted
         html = self.client.get("/tournaments/").content.decode()
         self.assertIn("Registration open", html)

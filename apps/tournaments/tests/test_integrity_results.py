@@ -122,7 +122,7 @@ class TestOL003ConfigureGroups:
         c.force_authenticate(organizer)
         r = c.post(f'/api/toc/{t.slug}/groups/configure/', {'num_groups': 2, 'group_size': 4, 'advancement_count': 2}, format='json')
         assert r.status_code == 200, r.content
-        bad = c.post(f'/api/toc/{t.slug}/groups/configure/', {'num_groups': 3, 'group_size': 4, 'advancement_count': 2}, format='json')
+        bad = c.post(f'/api/toc/{t.slug}/groups/configure/', {'num_groups': 17, 'group_size': 4, 'advancement_count': 2}, format='json')
         assert bad.status_code == 400
 
     def test_unsupported_format_is_refused_cleanly(self, organizer, game):

@@ -292,9 +292,10 @@ def build_bracket(tournament: Tournament, draw: PoolDraw):
     pairs = [pair for block in draw.pools for pair in draw.pairings[block]]
     total = 2 * len(pairs)
     slots = [None] * total
-    # The generator pairs seed i with seed (N + 1 - i), so place each pair at those two seeds.
-    for m, (a, b) in enumerate(pairs, start=1):
-        slots[m - 1], slots[total - m] = a, b
+    # Give pair m the two seeds the generator puts in round-1 match m.
+    order = BracketService._bracket_order(total)
+    for m, (a, b) in enumerate(pairs):
+        slots[order[2 * m] - 1], slots[order[2 * m + 1] - 1] = a, b
     participants = [{'id': pid, 'name': by_id[pid]['name'], 'seed': i, 'registration_id': by_id[pid]['registration_id']}
                     for i, pid in enumerate(slots, start=1)]
     try:

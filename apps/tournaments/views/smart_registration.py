@@ -27,7 +27,7 @@ from django.urls import reverse
 from django.utils.crypto import salted_hmac
 from django.utils import timezone
 from django.db import IntegrityError, models as db_models, transaction
-from django.http import JsonResponse
+from django.http import Http404, JsonResponse
 
 from apps.tournaments.models import Tournament, Registration, Payment
 from apps.tournaments.models.smart_registration import (
@@ -38,12 +38,23 @@ from apps.tournaments.services.registration_service import RegistrationService
 from apps.tournaments.services.payment_service import PaymentService
 from apps.tournaments.services.registration_autofill import RegistrationAutoFillService
 from apps.tournaments.services.eligibility_service import RegistrationEligibilityService
+from apps.tournaments.services import passport_policy, quick_join_copy, quick_join_service
 from apps.games.services import game_service
 from apps.organizations.models import Team, TeamMembership
 
 logger = logging.getLogger(__name__)
 
 OFFICIAL_DISCORD_URL = "https://discord.gg/UaHRC8Cd"
+
+
+def _visible_tournament(request, slug, select_game=False):
+    """The tournament, or 404 when this person may not see it (a draft's registration wizard must not confirm it exists)."""
+    from apps.tournaments.security.visibility import can_view_tournament
+    qs = Tournament.objects.select_related('game') if select_game else Tournament.objects
+    tournament = get_object_or_404(qs, slug=slug)
+    if not can_view_tournament(request.user, tournament):
+        raise Http404
+    return tournament
 
 
 class SmartRegistrationView(LoginRequiredMixin, View):
@@ -67,10 +78,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
 
     def get(self, request, slug=None, tournament_slug=None):
         actual_slug = slug or tournament_slug
-        tournament = get_object_or_404(
-            Tournament.objects.select_related('game'),
-            slug=actual_slug
-        )
+        tournament = _visible_tournament(request, actual_slug, select_game=True)
 
         # Eligibility check
         eligibility = RegistrationEligibilityService.check_eligibility(tournament, request.user)
@@ -82,16 +90,18 @@ class SmartRegistrationView(LoginRequiredMixin, View):
 
     def post(self, request, slug=None, tournament_slug=None):
         actual_slug = slug or tournament_slug
-        tournament = get_object_or_404(
-            Tournament.objects.select_related('game'),
-            slug=actual_slug
-        )
+        tournament = _visible_tournament(request, actual_slug, select_game=True)
 
         # Re-check eligibility
         eligibility = RegistrationEligibilityService.check_eligibility(tournament, request.user)
         if not eligibility['can_register']:
             messages.error(request, eligibility['reason'])
             return redirect('tournaments:detail', slug=actual_slug)
+
+        # The event filled while this person was registering: never turn a "Register" into a waitlist place unasked.
+        if eligibility.get('status') == 'full_waitlist' and request.POST.get('waitlist_ack') != '1':
+            messages.warning(request, "This tournament just filled up. Nothing was submitted - review the form and choose Join Waitlist if you want a waitlist place.")
+            return render(request, self.template_name, self._build_context(request, tournament, eligibility))
 
         try:
             # One transaction: a late lineup/roster failure must not leave an orphan registration row.
@@ -425,7 +435,24 @@ class SmartRegistrationView(LoginRequiredMixin, View):
         if not is_team:
             custom_questions = [q for q in custom_questions if q.scope != RegistrationQuestion.TEAM_LEVEL]
 
+        passport_optional = not is_team and not passport_policy.passport_required(tournament)
+        identity_fields = []
+        messenger_state = 'hidden'
+        if not is_team and tournament.game:
+            passport = quick_join_service.existing_passport(user, tournament.game)
+            messenger_state = quick_join_service.messenger_state(tournament)
+            if passport or passport_optional:  # ask only for what the Passport does not already hold
+                identity_fields = [f for f in passport_policy.open_fields(tournament, passport) if not f.locked]
+                for f in identity_fields:  # keep what was typed when the form comes back with an error
+                    f.value = request.POST.get(f.name, '')
+                    f.guide = quick_join_copy.field_help(tournament.game, f.name, 'en')
+                    f.guide_bn = quick_join_copy.field_help(tournament.game, f.name, 'bn')
+
         return {
+            'passport_optional': passport_optional,
+            'identity_fields': identity_fields,
+            'messenger_state': messenger_state,
+            'messenger_value': request.POST.get('messenger', ''),
             'tournament': tournament,
             'game_spec': game_spec,
             'game_color': game_color,
@@ -531,7 +558,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                     user=effective_user,
                     game=tournament.game,
                 )
-                .only('platform', 'region', 'rank_name')
+                .only('platform', 'region', 'rank_name', 'verification_status', 'locked_until')
                 .order_by('-updated_at')
                 .first()
             )
@@ -713,6 +740,9 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                 'value': game_id_val,
                 'locked': game_id_locked,
                 'source': 'game_passport',
+                # Locked means "saved on your passport"; only a provider check makes it verified.
+                'verified': bool(passport and getattr(passport, 'verification_status', '') == 'VERIFIED'),
+                'locked_until': getattr(passport, 'locked_until', None),
             },
             'platform_server': {
                 'value': platform_val,
@@ -979,6 +1009,26 @@ class SmartRegistrationView(LoginRequiredMixin, View):
             except Exception:
                 pass  # fall through to the validation below
 
+        # A solo entrant needs a Passport unless the organizer made it optional for this event; then the game ID
+        # typed here belongs to this registration only. The event's field rules apply either way.
+        if not is_team and not is_guest_team and tournament.game:
+            required = passport_policy.passport_required(tournament)
+            if required:
+                passport_policy.require_passport_exists(tournament, user)
+            # Nothing to collect for a game without Passports where the organizer left the requirement on.
+            if not required or quick_join_service.existing_passport(user, tournament.game):
+                try:
+                    registration_data.update(passport_policy.entry_identity(tournament, user, form_data))
+                except quick_join_service.QuickJoinError as exc:
+                    fields = quick_join_service.identity_fields(tournament.game, None, tournament)
+                    raise ValidationError(passport_policy.identity_error_text(exc, fields))
+            state = quick_join_service.messenger_state(tournament)
+            messenger = form_data.get('messenger', '').strip()[:80]
+            if state == 'required' and not messenger:
+                raise ValidationError('Messenger name is required.')
+            if state != 'hidden' and messenger:
+                registration_data['messenger_name'] = messenger
+
         # Validate required fields
         if not registration_data['game_id']:
             raise ValidationError("Game ID is required for registration.")
@@ -1101,6 +1151,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
             registration_data=registration_data,
             is_guest_team=is_guest_team,
             guest_team_data=guest_team_data,
+            waitlist=request.POST.get('waitlist_ack') == '1',
         )
 
         # Note: Game passport is created upfront via the registration-page modal
@@ -1645,7 +1696,7 @@ class SmartDraftSaveAPIView(LoginRequiredMixin, View):
     def post(self, request, slug=None, tournament_slug=None):
         import json as _json
         actual_slug = slug or tournament_slug
-        tournament = get_object_or_404(Tournament, slug=actual_slug)
+        tournament = _visible_tournament(request, actual_slug)
 
         try:
             body = _json.loads(request.body)
@@ -1683,7 +1734,7 @@ class SmartDraftGetAPIView(LoginRequiredMixin, View):
 
     def get(self, request, slug=None, tournament_slug=None):
         actual_slug = slug or tournament_slug
-        tournament = get_object_or_404(Tournament, slug=actual_slug)
+        tournament = _visible_tournament(request, actual_slug)
 
         try:
             draft = RegistrationDraft.objects.get(

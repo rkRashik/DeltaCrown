@@ -409,6 +409,9 @@ button.toc-text-button { background: transparent; border: 0; padding: 4px 0; cur
 .toc-workspace :is(button, a).bg-theme:hover { background-color: var(--ws-primary-hover); }
 .toc-workspace :is(.bg-black\/20, .bg-black\/30, .bg-black\/40):not(.fixed) { background-color: var(--ws-raised); }
 .toc-workspace :is(.text-dc-text\/40, .text-dc-text\/50, .text-dc-text\/60, .text-dc-text\/70) { color: var(--ws-muted); }
+.toc-workspace :is(.text-zinc-500, .text-zinc-600, .text-zinc-700) { color: var(--ws-muted); }
+/* Translucent dark panels turn into unreadable grey slabs on the light theme. */
+.toc-workspace :is(.bg-dc-bg\/30,.bg-dc-bg\/40,.bg-dc-bg\/50,.bg-dc-bg\/60,.bg-dc-bg\/70,.bg-dc-bg\/80,.bg-dc-panel\/10,.bg-dc-panel\/20,.bg-dc-panel\/30,.bg-dc-panel\/45,.bg-dc-panel\/50,.bg-dc-panel\/60,.bg-dc-panel\/80,.bg-dc-surface\/20,.bg-dc-surface\/30,.bg-dc-surface\/40,.bg-dc-surface\/45,.bg-dc-surface\/50,.bg-dc-surface\/60,.bg-dc-surface\/70,.bg-dc-surface\/80):not(.fixed) { background-color: var(--ws-raised); }
 .toc-workspace :is(input, textarea)::placeholder { color: var(--ws-muted); opacity: 1; }
 
 .toc-workspace .toc-section-header { padding-block-end: 12px; border-block-end: 1px solid var(--ws-border); }
@@ -488,6 +491,11 @@ button.toc-text-button { background: transparent; border: 0; padding: 4px 0; cur
 .toc-workspace #bracket-content .dc-team-row.is-winner { background: var(--ws-green-bg); }
 .toc-workspace #bracket-content .dc-team-row.is-loser { opacity: 1; filter: none; }
 .toc-workspace #bracket-content .dc-team-row.is-loser .dc-bracket-participant { color: var(--ws-muted); }
+/* the shared bracket renderer is dark by default: round jumps, lane titles and initials need workspace ink */
+.toc-workspace #bracket-content .dc-bracket-roundnav button { background: var(--ws-raised); border: 1px solid var(--ws-border); color: var(--ws-ink); }
+.toc-workspace #bracket-content .dc-bracket-lane-title { color: var(--ws-muted); }
+.toc-workspace #bracket-content .dc-bracket-lane + .dc-bracket-lane { border-top-color: var(--ws-border); }
+.toc-workspace #bracket-content .dc-av { color: var(--ws-muted); }
 .toc-workspace #bracket-content .dc-state-badge { background: var(--ws-blue-bg); color: var(--ws-blue); border-color: transparent; }
 .toc-workspace #bracket-content .dc-state-badge.done { background: var(--ws-green-bg); color: var(--ws-green); }
 .toc-workspace #bracket-content .dc-state-badge.live, .toc-workspace #bracket-content .dc-state-badge.pending { background: var(--ws-amber-bg); color: var(--ws-warning); }

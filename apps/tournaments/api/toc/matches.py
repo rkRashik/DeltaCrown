@@ -174,7 +174,10 @@ class MatchForceCompleteView(TOCBaseView):
     """S6-B6: Force-complete match."""
 
     def post(self, request, slug, pk):
-        data = TOCMatchesService.force_complete(pk, self.tournament, user_id=request.user.id)
+        try:
+            data = TOCMatchesService.force_complete(pk, self.tournament, user_id=request.user.id)
+        except ValueError as exc:
+            return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)
         bump_toc_scopes(self.tournament.id, 'matches', 'brackets', 'overview', 'analytics')
         return Response(data)
 
@@ -229,13 +232,16 @@ class MatchRescheduleView(TOCBaseView):
     """S6-B7: Request reschedule."""
 
     def post(self, request, slug, pk):
-        data = TOCMatchesService.request_reschedule(
-            match_id=pk,
-            tournament=self.tournament,
-            new_time=request.data.get('new_time'),
-            reason=request.data.get('reason', ''),
-            user_id=request.user.id,
-        )
+        try:
+            data = TOCMatchesService.request_reschedule(
+                match_id=pk,
+                tournament=self.tournament,
+                new_time=request.data.get('new_time'),
+                reason=request.data.get('reason', ''),
+                user_id=request.user.id,
+            )
+        except ValueError as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
         bump_toc_scopes(self.tournament.id, 'matches', 'overview', 'analytics')
         return Response(data, status=status.HTTP_201_CREATED)
 

@@ -207,7 +207,7 @@
                     {{ match.participant2_name|default:"TBD" }}
                   </span>
                   <span class="text-sm font-mono text-gray-400">
-                    {{ match.participant1_score|default:"—" }} - {{ match.participant2_score|default:"—" }}
+                    {% if match.state == "scheduled" %}—{% else %}{{ match.participant1_score|default_if_none:"—" }}{% endif %} - {% if match.state == "scheduled" %}—{% else %}{{ match.participant2_score|default_if_none:"—" }}{% endif %}
                   </span>
                 </div>
               </div>

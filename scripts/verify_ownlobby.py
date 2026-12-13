@@ -43,11 +43,12 @@ REVIEWED_URL_TAGS = {
         "{% url 'account:password_reset' %}",
     ],
     # OL-14: discovery links to the organizer workspace and creation wizard.
+    # Tournament UX refinement: the compact no-spotlight header links the creation wizard first.
     "templates/tournaments/list.html": [
+        "{% url 'tournaments:create' %}",
         "{% url 'toc:hub' t.slug %}",
         "{% url 'tournaments:tournament_hub' t.slug %}",
         "{% url 'tournaments:detail' t.slug %}",
-        "{% url 'tournaments:create' %}",
         "{% url 'tournaments:detail' t.slug %}",
         "{% url 'tournaments:list' %}",
         "{% url 'tournaments:tournament_hub' mt.slug %}",
@@ -55,6 +56,10 @@ REVIEWED_URL_TAGS = {
         "{% url 'dashboard:index' %}",
         "{% url 'tournaments:create' %}",
         "{% url 'tournaments:detail' w.tournament_slug %}",
+    ],
+    # Tournament UX refinement: battle royale hubs link the public leaderboard instead of a bracket.
+    "templates/tournaments/hub/_sidebar.html": [
+        "{% url 'tournaments:leaderboard' slug=tournament.slug %}",
     ],
     # CL-02: the Registration Command Center links the new "How players join" page.
     # CL-03: the brackets view links the in-game pools (competition) page.
@@ -66,6 +71,25 @@ REVIEWED_URL_TAGS = {
         "{% url 'toc:registration_method' tournament.slug %}",
         "{% url 'toc:form_configuration' tournament.slug %}",
         "{% url 'tournaments:smart_registration' tournament.slug %}",
+    ],
+    # Tournament rehearsal: registered players get a "Withdraw my registration" link.
+    "templates/tournaments/detailPages/_detail_mobile.html": [
+        "{% url 'tournaments:list' %}",
+        "{% url 'tournaments:withdraw_registration' tournament.slug %}",
+        "{% url 'tournaments:list' %}",
+    ],
+    "templates/tournaments/detailPages/detail.html": [
+        "{% url 'tournaments:hub_bracket_api' slug=tournament.slug %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:detail_prize_overview' slug=tournament.slug %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
+        "{% url 'tournaments:withdraw_registration' tournament.slug %}",
+        "{% url 'tournaments:notify_captain' tournament.slug %}",
     ],
 }
 
@@ -195,6 +219,7 @@ def run(*, collect_static=False):
         "apps/tournaments/migrations/0066_tournament_join_link.py",  # CL-02: additive TournamentJoinLink table
         "apps/tournaments/migrations/0067_pool_draw_external_room.py",  # CL-03: additive PoolDraw/ExternalRoom tables
         "apps/tournaments/migrations/0068_registration_duo_partner.py",  # CL-04: nullable Registration.partner plus a partial unique constraint
+        "apps/games/migrations/0015_efootball_casual_identity_defaults.py",  # OL-15: data only, eFootball identity field defaults
     }
     report["new_failures"] += [f"Unexpected migration: {name}" for name in migrations if name not in approved]
     if collect_static:

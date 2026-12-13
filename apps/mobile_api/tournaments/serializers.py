@@ -96,6 +96,7 @@ def registration_summary(registration: Registration | None) -> dict | None:
         "registered_at": registration.registered_at.isoformat() if registration.registered_at else None,
         "checked_in": registration.checked_in,
         "registration_number": registration.registration_number,
+        "waitlist_position": registration.waitlist_position,
     }
 
 

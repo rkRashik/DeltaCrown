@@ -291,7 +291,7 @@
               ? (row.coordinator
                   ? `<div class="flex flex-col"><span class="text-theme text-[10px] not-italic">${esc(row.coordinator)}</span>${row.coordinator_game_id ? `<span class="text-zinc-500 text-[9px] font-mono">${esc(row.coordinator_game_id)}</span>` : ''}</div>`
                   : '<span class="text-zinc-600">—</span>')
-              : esc(row.game_id || '—')}
+              : `${esc(row.game_id || '—')}${row.game_id_self_reported ? '<span class="block text-[9px] font-sans text-zinc-500">Self-reported</span>' : ''}`}
           </td>
           <td class="px-3 py-2.5 text-right" data-click="event.stopPropagation">
             <div class="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100 transition-opacity">
@@ -915,7 +915,10 @@
 
       // ━━ Card 4: Registration Answers ━━
       let regAnswersCard = '';
-      const regDataFiltered = Object.entries(d.registration_data || {}).filter(([k]) => k !== 'communication_channels');
+      // Game details are stored as one object; show each as its own row.
+      const identityLabels = { user_id: 'User ID', username: 'In-game username', team_name: 'Dream Team name', konami_id: 'KONAMI ID', messenger_name: 'Messenger name' };
+      const regData = { ...(d.registration_data || {}), ...((d.registration_data || {}).identity || {}) };
+      const regDataFiltered = Object.entries(regData).filter(([k, v]) => !['communication_channels', 'identity'].includes(k) && v !== '');
       if (regDataFiltered.length > 0) {
         regAnswersCard = `
           <div class="toc-participant-details-section">
@@ -925,7 +928,7 @@
             <div class="toc-participant-details-body space-y-2 ">
               ${regDataFiltered.map(([k, v]) => `
                 <div class="flex justify-between gap-3">
-                  <span class="toc-participant-muted shrink-0">${esc(k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()))}</span>
+                  <span class="toc-participant-muted shrink-0">${esc(identityLabels[k] || k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()))}</span>
                   <span class="text-white text-right font-mono text-[10px] break-all">${esc(typeof v === 'object' ? JSON.stringify(v) : String(v))}</span>
                 </div>
               `).join('')}
