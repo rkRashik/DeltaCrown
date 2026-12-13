@@ -680,3 +680,13 @@ def test_passwordless_account_is_renamed_from_the_email_to_the_in_game_name(worl
     _join(other, link, 'ABCD-777-000-002', 'SomethingElse')
     keeper.refresh_from_db()
     assert keeper.username == 'keeper.name'
+
+
+@pytest.mark.django_db
+def test_a_required_field_is_never_described_as_optional(world):
+    game = world[1]
+    GamePlayerIdentityConfig.objects.update_or_create(game=game, field_name='username', defaults={
+        'display_name': 'Username', 'field_type': 'TEXT', 'is_required': False,
+        'help_text': 'Your in-game username (optional)'})
+    field = next(f for f in qj.identity_fields(game) if f.name == 'username')
+    assert field.help_text == 'Your in-game username'

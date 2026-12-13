@@ -136,7 +136,7 @@ def identity_fields(game, passport=None, tournament: Tournament | None = None) -
         fields.append(IdentityField(
             name=cfg.field_name,
             label=cfg.display_name,
-            help_text=cfg.help_text or '',
+            help_text=(cfg.help_text or '').replace(' (optional)', ''),  # every field shown here is required
             placeholder=cfg.placeholder or '',
             regex=cfg.validation_regex or '',
             regex_message=cfg.validation_error_message or '',
