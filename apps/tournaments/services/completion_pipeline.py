@@ -188,8 +188,14 @@ class CompletionPipeline:
 
     @classmethod
     def _step_certificates(cls, tournament: Tournament, report: CompletionReport) -> None:
-        """Queue certificate generation for all participants."""
+        """Participation certificates for confirmed entrants, unless the organizer turned certificates off."""
         try:
+            from apps.tournaments.services.prize_config_service import PrizeConfigService
+
+            if not (tournament.enable_certificates
+                    and PrizeConfigService.get_config(tournament).get('certificates_enabled', True)):
+                return
+
             # ``certificate_service`` is the bound singleton — ``generate_certificate``
             # is an instance method, so calling it on the class itself (the old code)
             # blew up with a positional-arg / kwarg mismatch.
@@ -206,7 +212,7 @@ class CompletionPipeline:
                 status='confirmed',
                 is_deleted=False,
             )
-            count = 0
+            count = failed = 0
             for reg in participants.iterator():
                 try:
                     certificate_service.generate_certificate(
@@ -215,12 +221,15 @@ class CompletionPipeline:
                     )
                     count += 1
                 except Exception as cert_err:
+                    failed += 1
                     logger.warning(
                         "[completion] Certificate failed for reg %s: %s",
                         reg.id, cert_err,
                     )
 
             report.certificates_queued = count
+            if failed:
+                report.errors.append(f"certificates: {failed} could not be generated")
             logger.info("[completion] %d certificates queued for %s", count, tournament.name)
         except Exception as e:
             report.errors.append(f"certificates: {e}")

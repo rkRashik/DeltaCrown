@@ -175,6 +175,7 @@ class CertificateService:
             return False
     
     @transaction.atomic
+    @transaction.atomic  # a failed file save must not leave a record that later runs treat as issued
     def generate_certificate(
         self,
         registration_id: int,

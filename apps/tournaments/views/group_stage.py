@@ -256,10 +256,7 @@ class GroupStandingsView(View):
         groups = Group.objects.filter(
             tournament=tournament,
             is_deleted=False
-        ).order_by('display_order').prefetch_related(
-            'standings__user',
-            'standings__team'
-        )
+        ).order_by('display_order').prefetch_related('standings__user')  # team is a plain team_id, not a relation
         
         if not groups.exists():
             messages.info(request, "Groups have not been configured yet")
@@ -287,6 +284,16 @@ class GroupStandingsView(View):
                 'standings': standings,
             })
         
+        # Team names for team events (GroupStanding stores only team_id)
+        team_ids = {st.team_id for entry in groups_with_standings for st in entry['standings'] if st.team_id}
+        team_names = {}
+        if team_ids:
+            from apps.organizations.models import Team
+            team_names = dict(Team.objects.filter(id__in=team_ids).values_list('id', 'name'))
+        for entry in groups_with_standings:
+            for st in entry['standings']:
+                st.team_name = team_names.get(st.team_id, f'Team #{st.team_id}') if st.team_id else ''
+
         # Determine which stat columns to show based on game
         from apps.games.services import game_service
         game_slug = tournament.game.slug

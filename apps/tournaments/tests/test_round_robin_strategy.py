@@ -288,6 +288,7 @@ def test_standings_update_after_match_result(rr_tournament, three_players, strat
     # Alice wins
     match.state = Match.COMPLETED
     match.winner_id = alice.id
+    match.loser_id = bob.id  # a completed match names both sides (chk_match_completed_has_winner)
     match.participant1_score = 2
     match.participant2_score = 0
     match.completed_at = timezone.now()
@@ -331,6 +332,7 @@ def test_can_finalize_true_after_all_matches_complete(rr_tournament, three_playe
     for match in matches:
         match.state = Match.COMPLETED
         match.winner_id = match.participant1_id
+        match.loser_id = match.participant2_id
         match.completed_at = timezone.now()
         match.save()
 
@@ -370,6 +372,7 @@ def test_champion_identified_by_points(rr_tournament, three_players, strategy):
             winner = match.participant1_id  # Bob
         match.state = Match.COMPLETED
         match.winner_id = winner
+        match.loser_id = (match.participant2_id if winner == match.participant1_id else match.participant1_id)
         match.completed_at = timezone.now()
         match.save()
 
@@ -498,3 +501,21 @@ def test_generate_fixtures_with_2_players_creates_1_match(rr_tournament, strateg
     result = strategy.generate_fixtures(rr_tournament, {})
     assert result["fixtures"] == 1
     assert result["expected_fixtures"] == 1
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize('players, cycles, matchdays', [(3, 1, 3), (4, 1, 3), (5, 1, 5), (4, 2, 6)])
+def test_fixtures_are_split_into_matchdays_where_nobody_plays_twice(rr_tournament, strategy, players, cycles, matchdays):
+    for i in range(players):
+        _make_confirmed_player(None, username=f"md_player{i}", tournament=rr_tournament)
+
+    strategy.generate_fixtures(rr_tournament, {"rounds": cycles})
+
+    by_day = {}
+    pairs = []
+    for m in Match.objects.filter(tournament=rr_tournament, is_deleted=False):
+        by_day.setdefault(m.round_number, []).extend([m.participant1_id, m.participant2_id])
+        pairs.append(frozenset((m.participant1_id, m.participant2_id)))
+    assert sorted(by_day) == list(range(1, matchdays + 1))
+    assert all(len(ids) == len(set(ids)) for ids in by_day.values())
+    assert len(pairs) == cycles * players * (players - 1) // 2 and len(set(pairs)) * cycles == len(pairs)
