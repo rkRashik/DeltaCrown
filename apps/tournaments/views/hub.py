@@ -1798,6 +1798,8 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
         {'key': 'live_ops', 'label': 'Playing', 'icon': 'swords'},
         {'key': 'rewards', 'label': 'Rewards', 'icon': 'trophy'},
     ]
+    if command_center and command_center.get('state_key') == 'awaiting_schedule' and not is_completed:
+        steps[2]['label'] = 'Scheduling'  # nothing is scheduled yet
     step_index = {step['key']: idx for idx, step in enumerate(steps)}
     active_idx = step_index.get(active_key, 0)
 
