@@ -339,6 +339,8 @@
                                 || ''
                             );
                         }
+                        // Services may return a structured error object; show its text, not "[object Object]".
+                        if (userMessage && typeof userMessage === 'object') userMessage = userMessage.message || '';
                     } else {
                         const text = await res.text().catch(() => '');
                         userMessage = text ? String(text).slice(0, 240) : '';

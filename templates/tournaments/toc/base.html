@@ -2106,34 +2106,31 @@
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
                     </header>
                     <div class="px-5 pb-5 space-y-4" id="settings-media">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs text-dc-text mb-1">Banner Image</label>
+                        <div class="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-5">
+                            <div class="toc-media-field">
+                                <p class="block text-xs text-dc-text mb-1">Banner <span class="text-dc-text/60">wide, 16:9</span></p>
+                                <div class="toc-media-preview is-banner is-empty"><img id="banner-preview" alt="Current banner" hidden></div>
+                                <p id="banner-status" class="toc-media-status" role="status" aria-live="polite">Loading…</p>
                                 <div class="flex items-center gap-2 flex-wrap">
-                                    <input id="upload-banner" type="file" accept="image/*" class="hidden" data-change="TOC.settings.uploadFile" data-change-args='["banner_image"]' data-change-pass="el">
-                                    <button data-click-trigger="upload-banner" class="px-4 py-2 border border-dc-border rounded-lg text-xs text-dc-textBright hover:bg-dc-surface transition-colors flex items-center gap-2">
-                                        <i data-lucide="upload" class="w-3.5 h-3.5"></i> Choose Banner
-                                    </button>
-                                    <button id="clear-banner-btn" data-click="TOC.settings.clearImage" data-click-args='["banner_image","banner-status","clear-banner-btn"]' class="hidden px-3 py-2 border border-red-500/30 rounded-lg text-xs text-red-400 hover:bg-red-500/10 transition-colors flex items-center gap-1.5">
-                                        <i data-lucide="x" class="w-3 h-3"></i> Remove
-                                    </button>
-                                    <span id="banner-status" class="text-xs text-dc-text truncate max-w-[180px]">No file chosen</span>
+                                    <input id="upload-banner" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" data-change="TOC.settings.uploadFile" data-change-args='["banner_image"]' data-change-pass="el">
+                                    <button type="button" data-click-trigger="upload-banner" class="toc-workspace-button"><i data-lucide="upload" class="w-3.5 h-3.5"></i> Replace</button>
+                                    <button type="button" id="retry-banner-btn" data-click="TOC.settings.retryUpload" data-click-args='["banner_image"]' class="toc-workspace-button" hidden>Retry</button>
+                                    <button type="button" id="clear-banner-btn" data-click="TOC.settings.clearImage" data-click-args='["banner_image"]' class="toc-workspace-button hidden">Remove</button>
                                 </div>
                             </div>
-                            <div>
-                                <label class="block text-xs text-dc-text mb-1">Thumbnail Image</label>
+                            <div class="toc-media-field">
+                                <p class="block text-xs text-dc-text mb-1">Thumbnail <span class="text-dc-text/60">square</span></p>
+                                <div class="toc-media-preview is-square is-empty"><img id="thumbnail-preview" alt="Current thumbnail" hidden></div>
+                                <p id="thumbnail-status" class="toc-media-status" role="status" aria-live="polite">Loading…</p>
                                 <div class="flex items-center gap-2 flex-wrap">
-                                    <input id="upload-thumbnail" type="file" accept="image/*" class="hidden" data-change="TOC.settings.uploadFile" data-change-args='["thumbnail_image"]' data-change-pass="el">
-                                    <button data-click-trigger="upload-thumbnail" class="px-4 py-2 border border-dc-border rounded-lg text-xs text-dc-textBright hover:bg-dc-surface transition-colors flex items-center gap-2">
-                                        <i data-lucide="upload" class="w-3.5 h-3.5"></i> Choose Thumbnail
-                                    </button>
-                                    <button id="clear-thumbnail-btn" data-click="TOC.settings.clearImage" data-click-args='["thumbnail_image","thumbnail-status","clear-thumbnail-btn"]' class="hidden px-3 py-2 border border-red-500/30 rounded-lg text-xs text-red-400 hover:bg-red-500/10 transition-colors flex items-center gap-1.5">
-                                        <i data-lucide="x" class="w-3 h-3"></i> Remove
-                                    </button>
-                                    <span id="thumbnail-status" class="text-xs text-dc-text truncate max-w-[180px]">No file chosen</span>
+                                    <input id="upload-thumbnail" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" data-change="TOC.settings.uploadFile" data-change-args='["thumbnail_image"]' data-change-pass="el">
+                                    <button type="button" data-click-trigger="upload-thumbnail" class="toc-workspace-button"><i data-lucide="upload" class="w-3.5 h-3.5"></i> Replace</button>
+                                    <button type="button" id="retry-thumbnail-btn" data-click="TOC.settings.retryUpload" data-click-args='["thumbnail_image"]' class="toc-workspace-button" hidden>Retry</button>
+                                    <button type="button" id="clear-thumbnail-btn" data-click="TOC.settings.clearImage" data-click-args='["thumbnail_image"]' class="toc-workspace-button hidden">Remove</button>
                                 </div>
                             </div>
                         </div>
+                        <p class="text-[11px] text-dc-text/60">Images are saved as soon as they upload.</p>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div>
                                 <label class="block text-xs text-dc-text mb-1">Promo Video URL</label>
@@ -2475,17 +2472,13 @@
                                 <input data-field="check_in_closes_minutes_before" type="number" min="0" value="10" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                             </div>
                         </div>
-                        <div class="mt-4 pt-3 border-t border-dc-border">
-                            <label class="block text-xs text-dc-text mb-1">Lobby Per-Round Overrides (JSON)</label>
-                            <textarea
-                                id="lobby-round-overrides-input"
-                                data-field="lobby_round_overrides"
-                                rows="4"
-                                class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-xs text-dc-textBright focus:outline-none focus:border-theme/50 font-mono"
-                                placeholder='{"2": {"require_coin_toss": false, "require_map_veto": false}}'></textarea>
-                            <p class="text-[10px] text-dc-text/60 mt-1.5">
-                                Use round numbers (or "*") as keys. Supported override fields: require_check_in, require_coin_toss, require_map_veto.
-                            </p>
+                        <div id="round-rules" class="mt-4 pt-3 border-t border-dc-border">
+                            <p class="text-xs text-dc-textBright font-semibold">Round rules</p>
+                            <p class="text-[11px] text-dc-text/70 mt-1">Change the match rules for particular rounds.</p>
+                            <p id="round-rules-empty" class="text-sm text-dc-text mt-3">Using default match rules.</p>
+                            <div id="round-rules-list" class="mt-3 space-y-2"></div>
+                            <button type="button" data-click="TOC.settings.addRoundRule" class="toc-workspace-button mt-3">Add round override</button>
+                            <textarea id="lobby-round-overrides-input" data-field="lobby_round_overrides" hidden aria-hidden="true"></textarea>
                         </div>
                     </div>
                 </section>
@@ -2527,7 +2520,7 @@
                         </div>
                         <div>
                             <label class="block text-xs text-dc-text mb-1">Twitter / X</label>
-                            <input data-field="social_twitter" type="text" placeholder="@handle or URL" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
+                            <input data-field="social_twitter" type="url" placeholder="@handle or URL" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                         </div>
                         <div>
                             <label class="block text-xs text-dc-text mb-1">Instagram</label>
