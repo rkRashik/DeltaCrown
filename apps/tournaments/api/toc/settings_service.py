@@ -981,6 +981,8 @@ class TOCSettingsService:
                             f"{current_status.capitalize()} tournaments cannot be re-opened. "
                             "Clone this tournament to create a new event."
                         )
+                    elif requested_status in next_states and rejection_reason:  # allowed step, not yet
+                        suggestion_parts.append(rejection_reason + ".")
                     elif next_states:
                         suggestion_parts.append(
                             "Valid next states: " + ", ".join(sorted(next_states)) + "."
