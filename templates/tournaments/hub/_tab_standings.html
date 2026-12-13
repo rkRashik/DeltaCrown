@@ -12,8 +12,8 @@
       <h2 class="font-semibold text-3xl text-white">Standings</h2>
       <p class="text-xs text-gray-400 mt-2">
         {% if current_stage == 'knockout_stage' and tournament.format == 'group_playoff' %}Final group rankings.
-        {% elif current_stage == 'group_stage' %}Live group stage leaderboard. Data updates strictly post-match.
-        {% else %}Tournament standings. Data updates strictly post-match.{% endif %}
+        {% elif current_stage == 'group_stage' %}Group tables update as results are confirmed.
+        {% else %}Standings update as results are confirmed.{% endif %}
       </p>
     </div>
     <div class="flex items-center gap-2">
@@ -73,8 +73,8 @@
     <div class="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
       <i data-lucide="bar-chart-2" class="w-8 h-8 text-gray-600"></i>
     </div>
-    <h3 class="text-lg font-bold text-white mb-2">Standings Unavailable</h3>
-    <p class="text-sm text-gray-500 max-w-md">Standings will be populated once matches have been played and results have been submitted.</p>
+    <h3 class="text-lg font-bold text-white mb-2">No standings yet</h3>
+    <p class="text-sm text-gray-500 max-w-md">They appear here once the draw is made and results are confirmed.</p>
   </div>
 
   {% comment %}Hidden JS binding elements{% endcomment %}

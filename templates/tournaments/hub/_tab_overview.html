@@ -200,24 +200,15 @@
     </div>
   </section>
 
-  <section id="hub-overview-standby-card" class=" hub-overview-standby-card hub-overview-system-card premium-glass-card {% if hub_command_center.show %} hidden {% endif %}">
-    <div class="hub-overview-card-head">
-      <div class="hub-overview-section-title">
-
-        <h3 class="hub-overview-card-title">
-          <span class="hub-overview-title-icon is-cyan" aria-hidden="true">
-            <i data-lucide="sparkles" class="w-4 h-4"></i>
-          </span>
-          <span class="hub-overview-title-text">Nothing to do right now</span>
-        </h3>
-      </div>
-
+  <section id="hub-overview-standby-card" class="hub-status-card {% if hub_command_center.show %}hidden{% endif %}" data-tone="{{ hub_participation.tone|default:'info' }}">
+    <p id="hub-participation-label" class="hub-status-card-label">{{ hub_participation.label|default:effective_status_display }}</p>
+    <h2 id="hub-participation-title" class="hub-status-card-title">{{ hub_participation.title|default:tournament.name }}</h2>
+    <p id="hub-participation-message" class="hub-status-card-message">{{ hub_participation.message }}</p>
+    <div id="hub-participation-next-wrap" class="hub-status-card-next" {% if not hub_participation.next_step %}hidden{% endif %}>
+      <p class="hub-status-card-next-label">What happens next</p>
+      <p id="hub-participation-next">{{ hub_participation.next_step }}</p>
     </div>
-    <p class="hub-overview-standby-copy">The tournament is at the {{ effective_status_display|default:tournament.get_status_display|lower }} stage. Your next match appears here as soon as it is set.</p>
-    <div class="mt-4 flex flex-wrap gap-2">
-      <button type="button" data-click="HubEngine.switchTab" data-click-args='["schedule"]' class="hub-overview-btn secondary">View schedule</button>
-      <button type="button" data-click="HubEngine.switchTab" data-click-args='["announcements"]' class="hub-overview-btn tertiary">Announcements</button>
-    </div>
+    <button type="button" id="hub-participation-action" class="hub-status-card-action" data-click="HubEngine.switchTab" data-click-args='["{{ hub_participation.action_tab|default:'schedule' }}"]'>{{ hub_participation.action_label|default:'View schedule' }}</button>
   </section>
 
   <section class="grid grid-cols-1 lg:grid-cols-12 gap-5 md:gap-6 items-start">
@@ -332,7 +323,7 @@
       </div>
     </div>
     {% else %}
-    <div id="hub-overview-intel-card" class="lg:col-span-7 hub-overview-intel-card hub-overview-system-card premium-glass-card">
+    <div id="hub-overview-intel-card" class="{% if not hub_command_center.match_id %}hidden {% endif %}lg:col-span-7 hub-overview-intel-card hub-overview-system-card premium-glass-card">
       <div class="hub-overview-card-head hub-overview-card-head--compact">
         <div class="hub-overview-section-title">
           <h3 class="hub-overview-card-title">
@@ -436,11 +427,7 @@
           <span class="text-xs md:text-xs font-bold text-white">{{ hub_official_pass.fee_text }}</span>
         </div>
         <div class="hub-overview-pass-row">
-          <span class="text-xs md:text-xs text-zinc-500">Status</span>
-          <span id="hub-overview-status-label" class="text-xs md:text-xs font-bold text-zinc-200">{{ user_status }}</span>
-        </div>
-        <div class="hub-overview-pass-row">
-          <span class="text-xs md:text-xs text-zinc-500">Participants</span>
+          <span class="text-xs md:text-xs text-zinc-500">Confirmed players</span>
           <span id="hub-reg-count" class="text-xs md:text-xs font-bold text-white">{{ reg_count }}</span>
         </div>
         <button id="openTicketModal" type="button" data-click="HubEngine.openTicketModal" class="hub-overview-btn tertiary w-full mt-2 justify-center">
@@ -489,60 +476,10 @@
     </div>
   </section>
 
-  <section class="grid grid-cols-1 {% if not is_staff_view %}lg:grid-cols-2{% endif %} gap-5 md:gap-6">
-    {% if not is_staff_view %}
+  <section class="grid grid-cols-1 gap-5">
     <div class="hub-overview-lower-card hub-overview-system-card premium-glass-card">
       <div class="hub-overview-card-head hub-overview-card-head--compact">
         <div class="hub-overview-section-title">
-          <p class="hub-overview-title-eyebrow">Getting started</p>
-          <h3 class="hub-overview-card-title">
-            <span class="hub-overview-title-icon hub-overview-title-icon--ghost is-emerald" aria-hidden="true">
-              <i data-lucide="help-circle" class="w-4 h-4"></i>
-            </span>
-            <span class="hub-overview-title-text">Quick Start Guide</span>
-          </h3>
-        </div>
-      </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-        <div class="hub-overview-guide-item">
-          <div class="hub-overview-guide-index">1</div>
-          <div>
-            <p class="font-bold text-white text-sm mb-0.5">Check In</p>
-            <p class="text-xs md:text-xs text-gray-400 leading-snug">Confirm your attendance before the window closes.</p>
-          </div>
-        </div>
-
-        <div class=" hub-overview-guide-item {% if hub_command_center.lobby_state == 'lobby_closed' or hub_command_center.lobby_state == 'forfeit_review' %} opacity-55 {% endif %}">
-          <div class="hub-overview-guide-index">2</div>
-          <div>
-            <p class="font-bold text-white text-sm mb-0.5">{% if hub_command_center.lobby_state == 'lobby_closed' or hub_command_center.lobby_state == 'forfeit_review' %}Lobby Expired{% else %}Enter Lobby{% endif %}</p>
-            <p class="text-xs md:text-xs text-gray-400 leading-snug">{% if hub_command_center.lobby_state == 'lobby_closed' or hub_command_center.lobby_state == 'forfeit_review' %}The lobby window has closed. Request a reschedule if needed.{% else %}Coordinate with your opponent and complete pre-match setup.{% endif %}</p>
-          </div>
-        </div>
-
-        <div class="hub-overview-guide-item">
-          <div class="hub-overview-guide-index">3</div>
-          <div>
-            <p class="font-bold text-white text-sm mb-0.5">Play Match</p>
-            <p class="text-xs md:text-xs text-gray-400 leading-snug">Complete the match under the configured tournament rules.</p>
-          </div>
-        </div>
-
-        <div class="hub-overview-guide-item">
-          <div class="hub-overview-guide-index">4</div>
-          <div>
-            <p class="font-bold text-white text-sm mb-0.5">Report Score</p>
-            <p class="text-xs md:text-xs text-gray-400 leading-snug">Submit score evidence and finalize your result flow.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-    {% endif %}
-
-    <div class="hub-overview-lower-card hub-overview-system-card premium-glass-card">
-      <div class="hub-overview-card-head hub-overview-card-head--compact">
-        <div class="hub-overview-section-title">
-          <p class="hub-overview-title-eyebrow">Mission Resources</p>
           <h3 class="hub-overview-card-title">
             <span class="hub-overview-title-icon hub-overview-title-icon--ghost is-amber" aria-hidden="true">
               <i data-lucide="book-open" class="w-4 h-4"></i>
@@ -559,7 +496,7 @@
           </div>
           <div class="hub-overview-resource-copy">
             <p class="text-xs font-bold text-white">Rulebook</p>
-            <p class="text-xs md:text-xs text-gray-500">Review anti-cheat and submission rules.</p>
+            <p class="text-xs md:text-xs text-gray-500">How matches are played and reported.</p>
           </div>
           <span class="hub-overview-resource-arrow" aria-hidden="true">
             <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
@@ -571,8 +508,8 @@
             <i data-lucide="clock" class="w-4 h-4"></i>
           </div>
           <div class="hub-overview-resource-copy">
-            <p class="text-xs font-bold text-white">Timeline and Schedule</p>
-            <p class="text-xs md:text-xs text-gray-500">Track all windows and round timings.</p>
+            <p class="text-xs font-bold text-white">Schedule</p>
+            <p class="text-xs md:text-xs text-gray-500">Dates and match times.</p>
           </div>
           <span class="hub-overview-resource-arrow" aria-hidden="true">
             <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
@@ -585,7 +522,7 @@
           </div>
           <div class="hub-overview-resource-copy">
             <p class="text-xs font-bold text-white">Support and Disputes</p>
-            <p class="text-xs md:text-xs text-gray-500">Open support ticket for urgent match issues.</p>
+            <p class="text-xs md:text-xs text-gray-500">Ask the organizer or report a problem.</p>
           </div>
           <span class="hub-overview-resource-arrow" aria-hidden="true">
             <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
@@ -593,10 +530,6 @@
         </button>
       </div>
 
-      <div class="mt-4 flex gap-2">
-        <button type="button" data-click="HubEngine.switchTab" data-click-args='["resources"]' class="hub-overview-btn secondary flex-1 justify-center">Resources</button>
-        <button type="button" data-click="HubEngine.switchTab" data-click-args='["support"]' class="hub-overview-btn tertiary flex-1 justify-center">Support</button>
-      </div>
     </div>
   </section>
 </div>

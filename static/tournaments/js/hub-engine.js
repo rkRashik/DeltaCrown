@@ -653,7 +653,6 @@ const HubEngine = (() => {
         closeStatusModal();
         closeTicketModal();
         _dismissOutcomeSpotlight();
-        dismissGuide();
       }
     };
     document.addEventListener('keydown', _onKeyDown);
@@ -661,9 +660,6 @@ const HubEngine = (() => {
     // Retry actions for async error states.
     document.removeEventListener('click', _handleRetryButtonClick);
     document.addEventListener('click', _handleRetryButtonClick);
-
-    // First-visit welcome guide
-    setTimeout(_checkWelcomeGuide, 500);
 
     // Redraw bracket connector lines on window resize
     _onWindowResize = () => {
@@ -797,10 +793,6 @@ const HubEngine = (() => {
     const normalizedTab = _normalizeTab(tabId) || 'overview';
 
     const shouldLockTab = _isTabLocked(normalizedTab);
-    if (normalizedTab !== 'overview') {
-      _closeModal('hub-welcome-guide', false);
-    }
-
     if (normalizedTab === _currentTab) {
       _applyTabLockState(normalizedTab, { announce: false });
       if (syncUrl) _syncUrlForTab(normalizedTab, historyMode);
@@ -5001,6 +4993,24 @@ const HubEngine = (() => {
     );
   }
 
+  function _renderParticipation(info) {
+    const card = document.getElementById('hub-overview-standby-card');
+    if (!card || !info) return;
+    const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text || ''; };
+    card.dataset.tone = info.tone || 'info';
+    set('hub-participation-label', info.label);
+    set('hub-participation-title', info.title);
+    set('hub-participation-message', info.message);
+    set('hub-participation-next', info.next_step);
+    const next = document.getElementById('hub-participation-next-wrap');
+    if (next) next.hidden = !info.next_step;
+    const action = document.getElementById('hub-participation-action');
+    if (action && info.action_tab) {
+      action.textContent = info.action_label;
+      action.dataset.clickArgs = JSON.stringify([info.action_tab]);
+    }
+  }
+
   function _renderOverviewActionCard(matchPayload, stateData = null) {
     const card = document.getElementById('hub-overview-action-card');
     if (!card) return;
@@ -5029,6 +5039,8 @@ const HubEngine = (() => {
       _renderOverviewHeroTitle(title, text, state || card.dataset.outcomeState || '');
     };
 
+    _renderParticipation(stateData?.participation);
+    document.getElementById('hub-overview-intel-card')?.classList.toggle('hidden', !backendCommand?.match_id);
     _renderOutcomeExperience(backendCommand || null, { source, target });
     _applyOverviewGameBranding();
     _renderOverviewIntelligence(target, source, stateData);
@@ -7767,6 +7779,7 @@ const HubEngine = (() => {
     const brLobbies = Array.isArray(data?.br_lobbies) ? data.br_lobbies : [];
     if (teamGrid) teamGrid.classList.toggle('hidden', brLobbies.length > 0);
     if (brLobbies.length) {
+      panel.dataset.empty = 'false';
       const next = brLobbies.find((l) => !l.completed) || brLobbies[brLobbies.length - 1];
       const isLiveLobby = String(next.state || '').toLowerCase() === 'live';
       panel.classList.add(isLiveLobby ? 'hub-mobile-lobby-live' : 'hub-mobile-lobby-waiting');
@@ -7797,6 +7810,7 @@ const HubEngine = (() => {
       return;
     }
 
+    panel.dataset.empty = target ? 'false' : 'true';
     if (!target) {
       panel.classList.add('hub-mobile-lobby-waiting');
       if (statusEl) {
@@ -7806,16 +7820,8 @@ const HubEngine = (() => {
       if (roundEl) roundEl.textContent = 'No match yet';
       if (titleEl) titleEl.textContent = 'Nothing to play right now';
       if (subtitleEl) subtitleEl.textContent = 'Your next match appears here as soon as the draw or schedule includes you. This tab opens by itself when a room is ready.';
-      if (countdownEl) countdownEl.textContent = 'None';
-      if (roomEl) roomEl.textContent = 'Not assigned';
-      if (sideAAvatarEl) {
-        sideAAvatarEl.innerHTML = _renderAvatarInner('Team A', '', 'hub-mobile-lobby-team-initial', 'hub-mobile-lobby-team-image');
-      }
-      if (sideBAvatarEl) {
-        sideBAvatarEl.innerHTML = _renderAvatarInner('Team B', '', 'hub-mobile-lobby-team-initial', 'hub-mobile-lobby-team-image');
-      }
-      if (sideANameEl) sideANameEl.textContent = 'Team A';
-      if (sideBNameEl) sideBNameEl.textContent = 'Team B';
+      if (countdownEl) countdownEl.textContent = '';
+      if (roomEl) roomEl.textContent = '';
       if (joinBtn) {
         joinBtn.textContent = 'See my matches';
         joinBtn.classList.remove('hub-mobile-lobby-primary-live');
@@ -9158,7 +9164,7 @@ const HubEngine = (() => {
 
     // Update count
     const countEl = document.getElementById('participants-count');
-    if (countEl && _participantsCache) countEl.textContent = _participantsCache.total;
+    if (countEl && _participantsCache) countEl.textContent = _participantsCache.confirmed_total ?? _participantsCache.total;
 
     const isTeam = _participantsCache?.is_team;
     let html = '';
@@ -10005,27 +10011,6 @@ const HubEngine = (() => {
   }
 
   // ──────────────────────────────────────────────────────────
-  // Welcome Guide (first-visit)
-  // ──────────────────────────────────────────────────────────
-  function _checkWelcomeGuide() {
-    if (_currentTab && _currentTab !== 'overview') return;
-    const hashTab = _normalizeTab((window.location.hash || '').replace('#', ''));
-    if (hashTab && hashTab !== 'overview') return;
-    const slug = _shell?.dataset.slug || 'default';
-    const key = `hub_guide_seen_${slug}`;
-    if (!localStorage.getItem(key)) {
-      _openModal('hub-welcome-guide', 'hub-welcome-modal-title');
-    }
-  }
-
-  function dismissGuide() {
-    const slug = _shell?.dataset.slug || 'default';
-    const key = `hub_guide_seen_${slug}`;
-    localStorage.setItem(key, '1');
-    _closeModal('hub-welcome-guide');
-  }
-
-  // ──────────────────────────────────────────────────────────
   // Support Tab — Category Selection & Form Submission
   // ──────────────────────────────────────────────────────────
   let _supportCategory = 'general';
@@ -10392,7 +10377,6 @@ const HubEngine = (() => {
     openTicketModal,
     closeTicketModal,
     downloadTicketPass,
-    dismissGuide,
     openOutcomeSpotlight,
     setOverviewIntelView,
     // Module 12: Support & Disputes
