@@ -189,3 +189,24 @@ def test_draw_pages_load_the_script_behind_their_buttons(efootball, client):
     client.force_login(organizer)
     for name in ('group_draw_director', 'group_draw_live'):
         assert 'js/csp-delegator' in client.get(reverse(f'tournaments:{name}', args=[t.slug])).content.decode()
+
+
+@pytest.mark.django_db
+def test_conflicting_reports_reach_the_dispute_queue(efootball, client):
+    from apps.tournaments.models.dispute import DisputeRecord
+    _, t = _event(efootball, players=4, groups=2)
+    a, b = [r.user for r in Registration.objects.filter(tournament=t)[:2]]
+    match = Match.objects.create(tournament=t, round_number=1, match_number=1, state=Match.LIVE,
+                                 participant1_id=a.id, participant2_id=b.id, scheduled_time=timezone.now())
+    url = reverse('tournaments:match_room_workflow', args=[t.slug, match.id])
+
+    def report(user, mine, theirs):
+        client.force_login(user)
+        r = client.post(url, {'action': 'submit_result', 'score_for': mine, 'score_against': theirs},
+                        content_type='application/json')
+        assert r.status_code == 200, r.content
+
+    report(a, 2, 0)
+    report(b, 3, 1)  # both claim the win
+    queue = DisputeRecord.objects.filter(submission__match=match)
+    assert [d.status for d in queue] == [DisputeRecord.OPEN]

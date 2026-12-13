@@ -35,6 +35,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.generic import DetailView
 
 from apps.tournaments.models import Match, MatchResultSubmission
+from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.services.match_lobby_service import (
     LOBBY_OPENS_BEFORE_MINUTES,
     issue_match_room_admin_token,
@@ -3308,6 +3309,14 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                         side_sub.confirmed_at = timezone.now()
                         side_sub.confirmed_by_user_id = access.get("user_id")
                         side_sub.save(update_fields=["status", "confirmed_at", "confirmed_by_user"])
+
+                    # Put it in the organizer's dispute queue: players cannot resubmit, only staff can settle it.
+                    if not DisputeRecord.objects.filter(submission__match=match, status__in=[
+                            DisputeRecord.OPEN, DisputeRecord.UNDER_REVIEW, DisputeRecord.ESCALATED]).exists():
+                        DisputeRecord.objects.create(
+                            submission=sub_2 or sub_1, opened_by_user_id=access.get("user_id"),
+                            reason_code=DisputeRecord.REASON_SCORE_MISMATCH,
+                            description="The two players reported different scores.")
 
                     workflow["result_status"] = "mismatch"
                     workflow["phase"] = "results"
