@@ -119,6 +119,75 @@ body #createApp::after { display: none; }
     outline-offset: 3px;
 }
 
+/* Layout: sidebar and navigation stay in flow, so nothing is ever covered. */
+/* overflow-x:hidden on the wizard root makes a scroll box that disables sticky; clip does not. */
+body #createApp { overflow: clip visible; }
+@media (max-width: 1023px) { #createApp .mobile-shell { position: static; } }
+@media (max-width: 767px) {
+    body #createApp .sticky-bottom-nav { inset-block-end: calc(56px + env(safe-area-inset-bottom, 0px)); }
+}
+#createApp input[type="checkbox"]:not(.switch input, .sr-only) { appearance: auto; accent-color: #e9bf74; width: 1.05rem; height: 1.05rem; flex: 0 0 auto; }
+#createApp #checkInMinutes { width: 6rem; }
+#createApp #nextBtn { background: #e9bf74; color: #17130c; }
+#createApp #mainScroll { display: flex; flex-direction: column; min-width: 0; min-height: calc(100vh - 4rem); scroll-margin-top: 4rem; }
+#createApp #tournamentForm { width: 100%; flex: 1 0 auto; }
+#createApp .sticky-bottom-nav { position: sticky; inset-block-end: 0; z-index: 30; padding: .75rem 0; background: var(--ws-canvas); border-block-start: 1px solid var(--ws-border); }
+#createApp .wizard-actions { border: 0; background: transparent; }
+#createApp .wizard-actions button { min-height: 44px; font-size: .875rem; }
+#createApp #bottomStepLabel { color: var(--ws-muted); }
+#createApp :is(input, button, select, textarea, [contenteditable]) { scroll-margin-bottom: 6rem; }
+@media (min-width: 1024px) {
+    #createApp .desktop-shell { position: sticky; top: 4rem; height: calc(100vh - 4rem); display: flex; flex-direction: column; flex: 0 0 232px; align-self: flex-start; overflow-y: auto; }
+    #createApp .main-with-sidebar { margin-inline-start: 0; flex: 1; }
+}
+
+/* Calmer hierarchy: sections separated by rules and space instead of boxes. */
+#createApp [data-panel]:not(#step-1) > div:first-child { margin-block-end: 1.25rem; }
+#createApp [data-panel]:not(#step-1) > div:first-child > .inline-flex:first-child { display: none; }
+#createApp [data-panel] h2:first-of-type { font-size: 1.875rem; }
+#createApp [data-panel] .wizard-card:not(aside, aside *) { background: transparent; border: 0; border-block-start: 1px solid var(--ws-border); border-radius: 0; padding: 1.25rem 0 .5rem; }
+#createApp [data-panel] .wizard-card h3 { font-size: 1rem; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ws-ink); }
+
+/* Selection is shown by a tick and border, not by colour alone. */
+#createApp .choice-card.selected { border: 2px solid var(--accent); }
+#createApp .choice-card.selected::after { content: "\2713" / ""; margin-inline-start: .4rem; font-weight: 800; color: var(--accent); }
+#createApp #formatGrid .choice-card { position: relative; }
+#createApp #formatGrid .choice-card.selected::after { position: absolute; inset: .75rem .9rem auto auto; }
+@media (min-width: 768px) { #createApp #formatGrid { grid-template-columns: 1fr 1fr; } }
+#createApp input[name="venueMode"]:checked + span { background: var(--ws-raised); color: var(--ws-ink); box-shadow: inset 0 0 0 2px var(--accent); }
+#createApp input[name="venueMode"]:checked + span::before { content: "\2713  " / ""; }
+#createApp input[name="venueMode"]:focus-visible + span { outline: 2px solid var(--ws-focus); outline-offset: 2px; }
+#createApp #advancedPanel label:has(input:checked) { border-color: var(--accent); }
+
+#createApp .tw-primary { min-height: 48px; border-radius: 10px; background: #e9bf74; color: #17130c; font-weight: 750; padding: .75rem 1.25rem; }
+#createApp .tw-primary:disabled { cursor: not-allowed; }
+
+#createApp .tw-review section { border-block-start: 1px solid var(--ws-border); padding-block: 1rem; }
+#createApp .tw-review header { display: flex; align-items: center; justify-content: space-between; }
+#createApp .tw-review h3 { font-size: 1rem; font-weight: 650; }
+#createApp .tw-review button { min-height: 36px; padding-inline: .75rem; color: var(--accent); font-weight: 650; font-size: .875rem; }
+#createApp .tw-review dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .75rem 1.5rem; margin-block-start: .5rem; }
+#createApp .tw-review dt { font-size: .75rem; color: var(--ws-muted); }
+#createApp .tw-review dd { font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+
+#createApp .tw-preview-label { font-size: .75rem; color: var(--ws-muted); margin-block: 0 .4rem; }
+#createApp .tw-card, #createApp .tw-event { background: var(--ws-surface); border: 1px solid var(--ws-border); border-radius: 12px; overflow: hidden; margin-block-end: 1rem; overflow-wrap: anywhere; }
+#createApp .tw-card-art { position: relative; aspect-ratio: 16 / 9; background: var(--ws-raised); display: grid; place-items: center; color: var(--ws-muted); font-size: .8rem; }
+#createApp .tw-card-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#createApp .tw-card-art b { position: absolute; top: .6rem; left: .6rem; background: #000b; color: #fff; border-radius: 4px; padding: .15rem .45rem; font-size: .65rem; }
+#createApp .tw-card-art b:last-child { left: auto; right: .6rem; }
+#createApp .tw-card-body { padding: 1rem; }
+#createApp .tw-card-body p { display: flex; justify-content: space-between; gap: .5rem; font-size: .7rem; color: var(--ws-muted); text-transform: uppercase; }
+#createApp .tw-card-body h4 { font-size: 1.1rem; font-weight: 750; margin-block: .4rem .75rem; }
+#createApp .tw-card dl { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+#createApp .tw-card dt { font-size: .65rem; color: var(--ws-muted); text-transform: uppercase; }
+#createApp .tw-card dd { font-size: .85rem; font-weight: 700; }
+#createApp .tw-event-banner { width: 100%; aspect-ratio: 4 / 1; object-fit: cover; }
+#createApp .tw-event > div { display: flex; gap: .75rem; align-items: center; padding: .75rem; }
+#createApp .tw-event-logo { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 8px; object-fit: cover; }
+#createApp .tw-event strong, #createApp .tw-event small { display: block; }
+#createApp .tw-event small { color: var(--ws-muted); }
+
 html:not(.dark) #createApp {
     color-scheme: light;
     --ws-canvas: #f8f9fb;

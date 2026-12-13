@@ -628,7 +628,7 @@
     var nextBtn = byId("nextBtn");
     if (nextBtn) {
       nextBtn.classList.toggle("hidden", currentStep === steps.length);
-      nextBtn.textContent = currentStep === steps.length - 1 ? "Review draft creation" : "Continue";
+      nextBtn.textContent = currentStep === steps.length - 1 ? "Continue to create draft" : "Continue";
     }
   }
 
@@ -652,7 +652,7 @@
       field.setAttribute("aria-errormessage", "wizardError");
       requestAnimationFrame(function () { field.focus(); });
     } else {
-      byId("mainScroll").scrollTo({ top: 0 });
+      byId("mainScroll").scrollIntoView({ block: "start" });
     }
     return false;
   }
@@ -760,7 +760,7 @@
 
     var mainScroll = byId("mainScroll");
     if (mainScroll) {
-      mainScroll.scrollTo({ top: 0, behavior: "smooth" });
+      mainScroll.scrollIntoView({ block: "start", behavior: "smooth" });
     }
   }
 
@@ -933,7 +933,7 @@
             : "";
 
           return (
-            '<button type="button" class="' + classes + '" data-format-value="' + escapeHtml(choice.value) + '" ' + (supported ? "" : "disabled") + '>' +
+            '<button type="button" class="' + classes + '" data-format-value="' + escapeHtml(choice.value) + '" aria-pressed="' + selected + '" ' + (supported ? "" : "disabled") + '>' +
               '<div class="flex items-start justify-between gap-3">' +
                 '<div>' +
                   '<strong class="block text-sm font-bold">' + escapeHtml(choice.label) + "</strong>" +
@@ -1045,6 +1045,10 @@
     if (squadBtn) {
       squadBtn.classList.toggle("selected", value === "squad");
     }
+
+    [teamBtn, soloBtn, squadBtn].forEach(function (button) {
+      if (button) button.setAttribute("aria-pressed", String(button.classList.contains("selected")));
+    });
 
     if (value === "solo") {
       state.rosterMin = 1;
@@ -1167,32 +1171,80 @@
       ? String(Math.max(0, toInt(state.prizePool, 0))) + " DC"
       : toMoney(state.prizePool) + " " + state.prizeCurrency;
 
-    var rows = [
-      ["Game", gameDisplayName(selectedGame)],
-      ["Tournament", state.name || "-"],
-      ["Brief", state.tournamentBrief || "-"],
-      ["Description", byId("description-editor")?.textContent.trim().slice(0, 120) || "-"],
-      ["Format", formatLabel(state.format)],
-      ["Capacity", String(state.maxParticipants)],
-      ["Participation", state.participationUi === "solo" ? "Solo" : (state.participationUi === "squad" ? "Squad" : "Team")],
-      ["Platform", platformLabel(state.platform)],
-      ["Registration", safeDateLabel(state.registrationStart) + " -> " + safeDateLabel(state.registrationEnd)],
-      ["Tournament Start", safeDateLabel(state.tournamentStart)],
-      ["Entry Fee", entrySummary],
-      ["Payment Methods", paymentMethods],
-      ["Prize Pool", prizeSummary],
-      ["Venue", formatLabel(state.venueMode || "online")],
-      ["Official", state.isOfficial ? "Yes" : "No"]
+    var shortDate = function (value) { return value ? safeDateLabel(value) : "Not set"; };
+    var participation = state.participationUi === "solo" ? "Solo" : (state.participationUi === "squad" ? "Squad" : "Team");
+    var plainText = function (id) {
+      return Array.from(byId(id)?.childNodes || []).map(function (node) { return node.textContent.trim(); }).filter(Boolean).join(" ");
+    };
+    var excerpt = function (text) { return text.length > 160 ? text.slice(0, 160) + "…" : text; };
+    var checked = function (id) { return Boolean(byId(id)?.checked); };
+    var extras = [["enableDynamicSeeding", "Dynamic seeding"], ["enableLiveUpdates", "Live updates"], ["enableCertificates", "Certificates"],
+      ["enableChallenges", "Challenges"], ["enableFanVoting", "Fan voting"]]
+      .filter(function (item) { return checked(item[0]); }).map(function (item) { return item[1]; }).join(", ");
+    var links = collectCommunityLinks();
+    var linkText = (Array.isArray(links) ? links : Object.values(links || {}))
+      .map(function (link) { return typeof link === "string" ? link : link.url; }).filter(Boolean).join(", ");
+
+    var groups = [
+      ["Tournament identity", 2, [["Tournament", state.name || "Not set"], ["Game", gameDisplayName(selectedGame)],
+        ["Brief", state.tournamentBrief || "None"], ["Description", excerpt(plainText("description-editor")) || "Not set"],
+        ["Community links", linkText || "None"], ["Support", state.supportContact || "None"]]],
+      ["Competition structure", 3, [["Format", formatLabel(state.format)], ["Capacity", String(state.maxParticipants)],
+        ["Participation", participation], ["Roster", state.rosterMin + "-" + state.rosterMax + " (+" + state.rosterSubs + " subs)"],
+        ["Platform", platformLabel(state.platform)], ["Server", state.serverRegion || "Global"],
+        ["Result proof", formatLabel(elValue("resultProof", "screenshot"))], ["Extras", extras || "None"]]],
+      ["Schedule", 4, [["Registration opens", shortDate(state.registrationStart)], ["Registration closes", shortDate(state.registrationEnd)],
+        ["Starts", shortDate(state.tournamentStart)], ["Ends", shortDate(state.tournamentEnd)],
+        ["Check-in", checked("enableCheckIn") ? elValue("checkInMinutes", "") + " minutes before start" : "Off"],
+        ["Timezone", state.timezone], ["Venue", formatLabel(state.venueMode || "online")], ["Official", state.isOfficial ? "Yes" : "No"]]],
+      ["Eligibility and rules", 5, [["Minimum age", elValue("minAge", "none") === "none" ? "No limit" : elValue("minAge", "")],
+        ["Country", elValue("countryRestriction", "") || "Open"], ["Rank", elValue("rankRestriction", "") || "Open"],
+        ["Rulebook", excerpt(plainText("rulesText-editor")) || "None"]]],
+      ["Entry and rewards", 4, [["Entry fee", entrySummary], ["Payment methods", state.hasEntryFee ? paymentMethods : "Not needed"],
+        ["Prize pool", prizeSummary], ["Prize split", Number(state.prizePool) > 0
+          ? elValue("prizeFirst", "0") + "% / " + elValue("prizeSecond", "0") + "% / " + elValue("prizeThird", "0") + "%" : "None"]]],
+      ["Branding", 2, [["Banner", previewImage("bannerPreview") ? "Added" : "Not added"], ["Logo", previewImage("logoPreview") ? "Added" : "Not added"]]]
     ];
 
     setHtml(
       "reviewContent",
-      rows
-        .map(function (row) {
-          return '<div class="flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-4 py-3"><span class="text-sm text-white/55">' + escapeHtml(row[0]) + '</span><span class="text-right text-sm font-semibold text-white">' + escapeHtml(row[1]) + "</span></div>";
-        })
-        .join("")
+      groups.map(function (group) {
+        return '<section><header><h3>' + group[0] + '</h3><button type="button" data-edit-step="' + group[1] +
+          '" aria-label="Edit ' + group[0].toLowerCase() + '">Edit</button></header><dl>' +
+          group[2].map(function (row) {
+            return "<div><dt>" + escapeHtml(row[0]) + "</dt><dd>" + escapeHtml(row[1]) + "</dd></div>";
+          }).join("") + "</dl></section>";
+      }).join("")
     );
+    renderPreview(entrySummary, prizeSummary, participation);
+  }
+
+  function previewImage(id) {
+    return byId(id)?.querySelector("img")?.src || "";
+  }
+
+  // Representative of the public tournament card (banner, else logo) and event header.
+  // Images are the local data URLs; nothing is uploaded before submission.
+  function renderPreview(entry, prize, participation) {
+    var banner = previewImage("bannerPreview");
+    var logo = previewImage("logoPreview");
+    var art = banner || logo;
+    var name = escapeHtml(state.name || "Untitled Tournament");
+    var game = escapeHtml(gameDisplayName(selectedGame));
+    var start = state.tournamentStart
+      ? new Date(state.tournamentStart).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Date not set";
+    var image = function (src, cls) { return src ? '<img class="' + cls + '" src="' + escapeHtml(src) + '" alt="">' : ""; };
+    var card = '<p class="tw-preview-label">Tournament card preview</p><article class="tw-card">' +
+      '<div class="tw-card-art">' + (image(art, "") || "<span>No artwork yet</span>") + "<b>" + participation + "</b><b>Draft</b></div>" +
+      '<div class="tw-card-body"><p><span>' + game + "</span><span>" + escapeHtml(start) + "</span></p><h4>" + name + "</h4>" +
+      "<dl><div><dt>Prize</dt><dd>" + escapeHtml(Number(state.prizePool) > 0 ? prize : "—") + "</dd></div><div><dt>Entry</dt><dd>" +
+      escapeHtml(entry) + "</dd></div><div><dt>Slots</dt><dd>0/" + escapeHtml(String(state.maxParticipants)) + "</dd></div></dl></div></article>";
+    var header = '<p class="tw-preview-label">Event page header (representative)</p><div class="tw-event">' + image(banner, "tw-event-banner") +
+      "<div>" + image(logo, "tw-event-logo") + "<span><strong>" + name + "</strong><small>" + game + " · " +
+      escapeHtml(formatLabel(state.format)) + " · " + escapeHtml(platformLabel(state.platform)) + "</small></span></div></div>";
+    toArray(document.querySelectorAll("[data-card-preview]")).forEach(function (node) {
+      node.innerHTML = card + header;
+    });
   }
 
   function applyGameDefaults(game) {
@@ -1634,6 +1686,7 @@
         if (clearBtn) clearBtn.classList.add("hidden");
         empty.classList.remove("hidden");
         if (errorEl) errorEl.classList.add("hidden");
+        updateReviewSummary();
       }
 
       input.addEventListener("change", function () {
@@ -1661,6 +1714,7 @@
           preview.classList.remove("hidden");
           if (clearBtn) clearBtn.classList.remove("hidden");
           empty.classList.add("hidden");
+          updateReviewSummary();
         };
         reader.readAsDataURL(file);
       });
@@ -1926,6 +1980,14 @@
 
     seedScheduleDefaults();
     bindInputs();
+    // Any choice on any step refreshes the review and previews.
+    ["input", "change", "click"].forEach(function (type) {
+      byId("tournamentForm").addEventListener(type, function () { updateReviewSummary(); });
+    });
+    byId("reviewContent").addEventListener("click", function (event) {
+      var edit = event.target.closest("[data-edit-step]");
+      if (edit) goToStep(edit.dataset.editStep);
+    });
 
     if (selectedGame) {
       applyGameDefaults(selectedGame);
