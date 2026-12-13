@@ -483,6 +483,8 @@ def test_http_discovery_and_visibility(world):
 
 
 def test_http_registration_journey_free_entry(world):
+    from apps.tournaments.models.form_configuration import TournamentFormConfiguration
+
     organizer, players, outsider, tournament = world
     _open_registration(world)
     player = players[0]
@@ -494,7 +496,11 @@ def test_http_registration_journey_free_entry(world):
 
     client = _web(player)
     assert client.get(register_url, secure=True).status_code == 200  # form renders, no payment required
-    # Required-field validation: no consent / no game id / no contact creates nothing
+    # Required-field validation: no consent / no game id / a contact the organizer asked for creates nothing.
+    # (A free solo event with no configured channel asks for none: the account email is the contact.)
+    form_config = TournamentFormConfiguration.get_or_create_for_tournament(tournament)
+    form_config.communication_channels = list(TournamentFormConfiguration.DEFAULT_COMMUNICATION_CHANNELS[:1])
+    form_config.save()
     for bad in ({'game_id': 'x', 'phone': '01700000000'}, {'terms_agreed': 'on', 'phone': '01700000000'}, {'game_id': 'x', 'terms_agreed': 'on'}):
         client.post(register_url, bad, secure=True)
     assert not Registration.objects.filter(tournament=tournament, user=player).exists()

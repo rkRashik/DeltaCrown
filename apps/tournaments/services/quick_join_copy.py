@@ -8,7 +8,7 @@ _EN = {
     'free': 'Free', 'solo': 'Solo', 'duo_kind': 'Duo (2 players)', 'teams': 'Teams', 'date_soon': 'Date soon',
     'spots': 'spots', 'pairs': 'pairs', 'progress': 'Progress', 'step': 'Step', 'of': 'of',
     's_signin': 'Sign in', 's_join': 'Game ID', 's_done': 'Joined',
-    'email_title': 'Join in 1 minute',
+    'email_title': 'Join the tournament',
     'email_lead': 'We email you a 6-digit code. No password. New here? Your account is made for you.',
     'google_lead': 'No password. New here? Your account is made for you.', 'google': 'Continue with Google',
     'keep': 'Keep me signed in on this device for {days} days', 'or_code': 'or get an email code', 'email': 'Email',
@@ -51,6 +51,8 @@ _EN = {
     'dead_body': 'It was turned off or has expired. Ask the organizer for a new one.', 'browse': 'Browse tournaments',
     'details': 'Details & rules', 'password': 'Sign in with password',
     'offline': 'You are offline. Check your connection, then try again.',
+    'add_details': 'Add optional details', 'find_it': 'Where to find it',
+    'menu_note': 'Menu names can differ by game version and language.',
     # errors
     'email_invalid': 'Enter a valid email address.', 'email_failed': "We couldn't send the code. Try again in a minute.",
     'account_blocked': "The account for this email can't sign in right now. Please contact support.",
@@ -78,7 +80,7 @@ _BN = {
     'free': 'ফ্রি', 'solo': 'সিঙ্গেল', 'duo_kind': 'ডুও (২ জন)', 'teams': 'টিম', 'date_soon': 'তারিখ শিগগিরই',
     'spots': 'জায়গা', 'pairs': 'জুটি', 'progress': 'অগ্রগতি', 'step': 'ধাপ', 'of': '/',
     's_signin': 'সাইন ইন', 's_join': 'গেম আইডি', 's_done': 'সম্পন্ন',
-    'email_title': '১ মিনিটে যোগ দিন',
+    'email_title': 'টুর্নামেন্টে যোগ দিন',
     'email_lead': 'ইমেইলে ৬ সংখ্যার কোড পাঠাব। পাসওয়ার্ড লাগবে না। নতুন হলে অ্যাকাউন্ট নিজে থেকেই তৈরি হবে।',
     'google_lead': 'পাসওয়ার্ড লাগবে না। নতুন হলে অ্যাকাউন্ট নিজে থেকেই তৈরি হবে।', 'google': 'Google দিয়ে চালিয়ে যান',
     'keep': 'এই ডিভাইসে {days} দিন সাইন ইন রাখুন', 'or_code': 'অথবা ইমেইলে কোড নিন', 'email': 'ইমেইল',
@@ -123,6 +125,8 @@ _BN = {
     'dead_body': 'লিংকটি বন্ধ করা হয়েছে বা মেয়াদ শেষ। আয়োজকের কাছে নতুন লিংক চান।', 'browse': 'টুর্নামেন্ট দেখুন',
     'details': 'বিস্তারিত ও নিয়ম', 'password': 'পাসওয়ার্ড দিয়ে সাইন ইন',
     'offline': 'ইন্টারনেট সংযোগ নেই। সংযোগ দেখে আবার চেষ্টা করুন।',
+    'add_details': 'আরও তথ্য যোগ করুন', 'find_it': 'কোথায় পাবেন',
+    'menu_note': 'গেমের ভার্সন ও ভাষাভেদে মেনুর নাম আলাদা হতে পারে।',
     'email_invalid': 'সঠিক ইমেইল ঠিকানা দিন।', 'email_failed': 'কোড পাঠানো যায়নি। এক মিনিট পরে আবার চেষ্টা করুন।',
     'account_blocked': 'এই ইমেইলের অ্যাকাউন্টে এখন সাইন ইন করা যাচ্ছে না। সাপোর্টে যোগাযোগ করুন।',
     'throttled': 'অনেকবার চেষ্টা হয়েছে। {minutes} মিনিট পরে আবার চেষ্টা করুন।',
@@ -144,6 +148,34 @@ _BN = {
 }
 
 COPY = {'en': _EN, 'bn': _BN}
+
+# Where each eFootball detail is found in the game. Menu words stay as the game shows them.
+EFOOTBALL_HELP = {
+    'user_id': {
+        'en': 'Open eFootball → Extras → User Information → User Personal Information (or User Details). Your User ID '
+              'is listed there.',
+        'bn': 'eFootball গেমটি খুলুন। Extras থেকে User Information-এ যান। User Personal Information বা User Details '
+              'মেনুতে আপনার User ID পাবেন।',
+    },
+    'username': {
+        'en': 'Extras → User Information → User Details → Username. Type it exactly as the game shows it.',
+        'bn': 'User Details থেকে আপনার Username দেখুন। গেমে নামটি যেভাবে আছে, ঠিক সেভাবেই লিখুন।',
+    },
+    'team_name': {
+        'en': 'Game Plan → tap your team icon → Base Team Settings → Team Name.',
+        'bn': 'Game Plan থেকে আপনার দলের আইকনে চাপ দিন। Base Team Settings-এ আপনার Team Name দেখতে পাবেন।',
+    },
+    'konami_id': {
+        'en': 'Your KONAMI account ID, not your User ID. Never share your KONAMI password or login codes.',
+        'bn': 'এটি আপনার KONAMI অ্যাকাউন্টের আইডি, User ID নয়। KONAMI পাসওয়ার্ড বা লগইন কোড কাউকে দেবেন না।',
+    },
+}
+
+
+def field_help(game, name: str, lang: str) -> str:
+    if not str(getattr(game, 'slug', '')).startswith('efootball'):
+        return ''
+    return EFOOTBALL_HELP.get(name, {}).get(lang, '')
 
 
 def language(request) -> str:

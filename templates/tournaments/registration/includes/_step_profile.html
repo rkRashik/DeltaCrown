@@ -67,27 +67,11 @@
             </div>
         </div>
         <input type="hidden" name="game_id" value="{{ fields.game_id.value }}">
-        {% elif identity_fields %}
-        {# ── Passport optional for this event: these answers belong to this registration only ── #}
-        <p class="text-sm text-gray-400 mb-3">Used only for this tournament. No Game Passport is needed, and these details are not verified.</p>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            {% for f in identity_fields %}
-            <div class="space-y-1.5">
-                <label class="text-xs font-bold text-gray-300 ml-1" for="reg-id-{{ f.name }}">{{ f.label }} <span class="text-red-400">*</span></label>
-                {% if f.choices %}
-                <select class="input-premium" id="reg-id-{{ f.name }}" name="{{ f.name }}" required>
-                    <option value="">Choose…</option>
-                    {% for c in f.choices %}<option value="{{ c.value }}"{% if c.value == f.value %} selected{% endif %}>{{ c.label }}</option>{% endfor %}
-                </select>
-                {% else %}
-                <input type="text" class="input-premium" id="reg-id-{{ f.name }}" name="{{ f.name }}" value="{{ f.value }}" required
-                       placeholder="{{ f.placeholder }}"{% if f.max_length %} maxlength="{{ f.max_length }}"{% endif %} autocomplete="off" spellcheck="false">
-                {% endif %}
-                {% if f.help_text %}<p class="text-xs text-gray-500 ml-1">{{ f.help_text }}</p>{% endif %}
-            </div>
-            {% endfor %}
-        </div>
-        {% else %}
+        {% endif %}
+        {% if identity_fields or messenger_state != 'hidden' %}
+        {% include "tournaments/registration/includes/_identity_fields.html" %}
+        {% endif %}
+        {% if not fields.game_id.value and not identity_fields %}
         {# ── No passport found — "Set Up Game Passport" CTA (modal opens) ─ #}
         <div class="rounded-2xl border border-yellow-500/25 bg-yellow-500/[0.04] overflow-hidden" id="passport-cta-section">
 

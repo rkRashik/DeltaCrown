@@ -38,7 +38,7 @@ from apps.tournaments.services.registration_service import RegistrationService
 from apps.tournaments.services.payment_service import PaymentService
 from apps.tournaments.services.registration_autofill import RegistrationAutoFillService
 from apps.tournaments.services.eligibility_service import RegistrationEligibilityService
-from apps.tournaments.services import passport_policy, quick_join_service
+from apps.tournaments.services import passport_policy, quick_join_copy, quick_join_service
 from apps.games.services import game_service
 from apps.organizations.models import Team, TeamMembership
 
@@ -437,14 +437,22 @@ class SmartRegistrationView(LoginRequiredMixin, View):
 
         passport_optional = not is_team and not passport_policy.passport_required(tournament)
         identity_fields = []
-        if passport_optional and not quick_join_service.existing_passport(user, tournament.game):
-            identity_fields = quick_join_service.identity_fields(tournament.game, None, tournament)
-            for f in identity_fields:  # keep what was typed when the form comes back with an error
-                f.value = request.POST.get(f.name, '')
+        messenger_state = 'hidden'
+        if not is_team and tournament.game:
+            passport = quick_join_service.existing_passport(user, tournament.game)
+            messenger_state = quick_join_service.messenger_state(tournament)
+            if passport or passport_optional:  # ask only for what the Passport does not already hold
+                identity_fields = [f for f in passport_policy.open_fields(tournament, passport) if not f.locked]
+                for f in identity_fields:  # keep what was typed when the form comes back with an error
+                    f.value = request.POST.get(f.name, '')
+                    f.guide = quick_join_copy.field_help(tournament.game, f.name, 'en')
+                    f.guide_bn = quick_join_copy.field_help(tournament.game, f.name, 'bn')
 
         return {
             'passport_optional': passport_optional,
             'identity_fields': identity_fields,
+            'messenger_state': messenger_state,
+            'messenger_value': request.POST.get('messenger', ''),
             'tournament': tournament,
             'game_spec': game_spec,
             'game_color': game_color,
@@ -1002,17 +1010,24 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                 pass  # fall through to the validation below
 
         # A solo entrant needs a Passport unless the organizer made it optional for this event; then the game ID
-        # typed here belongs to this registration only.
-        if not is_team and not is_guest_team:
-            if (passport_policy.passport_required(tournament)
-                    or quick_join_service.existing_passport(user, tournament.game)):
-                passport_policy.require_passport(tournament, user)
-            else:
+        # typed here belongs to this registration only. The event's field rules apply either way.
+        if not is_team and not is_guest_team and tournament.game:
+            required = passport_policy.passport_required(tournament)
+            if required:
+                passport_policy.require_passport_exists(tournament, user)
+            # Nothing to collect for a game without Passports where the organizer left the requirement on.
+            if not required or quick_join_service.existing_passport(user, tournament.game):
                 try:
-                    registration_data.update(passport_policy.self_reported_identity(tournament, user, form_data))
+                    registration_data.update(passport_policy.entry_identity(tournament, user, form_data))
                 except quick_join_service.QuickJoinError as exc:
                     fields = quick_join_service.identity_fields(tournament.game, None, tournament)
                     raise ValidationError(passport_policy.identity_error_text(exc, fields))
+            state = quick_join_service.messenger_state(tournament)
+            messenger = form_data.get('messenger', '').strip()[:80]
+            if state == 'required' and not messenger:
+                raise ValidationError('Messenger name is required.')
+            if state != 'hidden' and messenger:
+                registration_data['messenger_name'] = messenger
 
         # Validate required fields
         if not registration_data['game_id']:

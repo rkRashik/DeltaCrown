@@ -1381,6 +1381,19 @@ class MatchService:
         )
 
     @staticmethod
+    def group_result_change_block_reason(match: Match) -> Optional[str]:
+        """Like ``group_result_lock_reason``, but only when ``match`` carries a different result than the stored one.
+
+        Guards every writer of the row (admin, dispute tools, adapters), not just the organizer console."""
+        if not match.pk or match.bracket_id or not (match.lobby_info or {}).get('group_id'):
+            return None
+        fields = ('participant1_score', 'participant2_score', 'winner_id', 'loser_id')
+        stored = Match.objects.filter(pk=match.pk).values(*fields).first()
+        if not stored or all(stored[f] == getattr(match, f) for f in fields):
+            return None
+        return MatchService.group_result_lock_reason(match)
+
+    @staticmethod
     def winner_correction_block_reason(match: Match, previous_winner_id: Optional[int], new_winner_id: Optional[int]) -> Optional[str]:
         """Why a completed match's winner may not change now, or None when the correction is safe.
 

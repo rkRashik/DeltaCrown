@@ -153,12 +153,21 @@ class QuickJoinView(View):
     def _join_step(self, request, **extra):
         tournament = self.link.tournament
         passport = qj.existing_passport(request.user, tournament.game)
-        fields = qj.identity_fields(tournament.game, passport, tournament)
+        fields = passport_policy.open_fields(tournament, passport)
+        extra.setdefault('messenger_state', qj.messenger_state(tournament))
         posted = extra.pop('posted', None)
         if posted is not None:
             for f in fields:
                 if not f.locked:
                     f.value = posted.get(f.name, '')
+        lang = quick_join_copy.language(request)
+        for f in fields:
+            f.guide = quick_join_copy.field_help(tournament.game, f.name, lang)
+        asked = [f for f in fields if not f.locked]
+        errors = extra.get('field_errors') or {}
+        optional = [f for f in asked if not f.required]
+        extra.update(main_fields=[f for f in asked if f.required], optional_fields=optional,
+                     extras_open=bool(extra.get('messenger_value') or any(f.value or f.name in errors for f in optional)))
         is_duo = duo.is_duo(tournament)
         if is_duo:
             extra.setdefault('pair_captain', self._pair_captain(request))
@@ -250,7 +259,7 @@ class QuickJoinView(View):
             return self._join_step(request, error=_say(request, 'consent'), **keep)
         passport = qj.existing_passport(request.user, tournament.game)
         try:
-            values = {} if passport else qj.clean_identity(qj.identity_fields(tournament.game, None, tournament), request.POST)
+            values = qj.clean_identity(passport_policy.open_fields(tournament, passport), request.POST)
             if duo.is_duo(tournament):
                 return self._post_duo(request, here, values, passport)
             qj.join(self.link, request.user, values, request.POST.get('messenger', ''),

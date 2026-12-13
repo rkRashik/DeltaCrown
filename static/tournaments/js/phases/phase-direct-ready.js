@@ -14,12 +14,12 @@
     return '<div class="p-3 rounded-xl border border-white/10 bg-black/40">' +
       '<p class="text-xs text-white font-semibold truncate">' + c.esc(name) + '</p>' +
       '<p class="mt-2 inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ' + cls + '">' +
-      (isReady ? 'Ready' : 'Pending') + '</p></div>';
+      (isReady ? 'Ready' : 'Not yet') + '</p></div>';
   }
 
   window.MatchRoom.registerPhase('direct_ready', {
-    label: function () { return 'Direct Ready'; },
-    narrative: function () { return 'Both sides confirm ready status before host credentials unlock.'; },
+    label: function () { return 'Ready'; },
+    narrative: function () { return 'Both players confirm before the room details open.'; },
 
     render: function (c) {
       var workflow = c.asObject(c.state.room.workflow);
@@ -30,19 +30,18 @@
       var meReady = side === 1 ? ready1 : (side === 2 ? ready2 : false);
       var canReady = (side === 1 || side === 2) && !meReady && !c.state.requestBusy && !c.waitingLocked();
       var statusText = ready1 && ready2
-        ? 'Both sides ready. Advancing to lobby setup.'
-        : 'Waiting for both sides to confirm.';
+        ? 'Both ready. Opening the room details.'
+        : (meReady ? 'Waiting for your opponent.' : 'The room details open when both players are ready.');
+      var button = canReady
+        ? '<button type="button" data-action="direct-ready" class="mt-5 w-full py-4 rounded-2xl bg-ac text-black text-sm font-bold active:scale-95 transition-transform">I\'m ready</button>'
+        : (meReady ? '<p class="mt-5 w-full py-4 rounded-2xl text-center text-sm font-bold text-ac border border-ac-subtle">You\'re ready</p>' : '');
 
-      return '<section class="glass-panel rounded-2xl p-6 md:p-8 border-t-4 border-ac">' +
-        '<p class="text-[10px] font-black uppercase tracking-widest text-gray-500">eFootball Pipeline</p>' +
-        '<h3 class="text-xl md:text-2xl font-black text-white">Direct Ready Check</h3>' +
-        '<p class="text-xs text-gray-400 mt-2">Both sides must confirm readiness before lobby credentials open.</p>' +
-        '<div class="mt-5 grid grid-cols-1 sm:grid-cols-2 gap-3">' +
+      return '<section class="glass-panel rounded-3xl p-5 md:p-7">' +
+        '<h3 class="text-xl md:text-2xl font-bold text-white">Ready to play?</h3>' +
+        '<p class="text-sm text-gray-400 mt-1">' + c.esc(statusText) + '</p>' +
+        '<div class="mt-4 grid grid-cols-2 gap-3">' +
         renderReadyChip(c, 1, ready1) + renderReadyChip(c, 2, ready2) + '</div>' +
-        '<div class="mt-5 flex items-center justify-between gap-3 flex-wrap">' +
-        '<p class="text-xs text-gray-400">' + c.esc(statusText) + '</p>' +
-        '<button type="button" data-action="direct-ready" class="px-5 py-3 rounded-xl bg-ac text-black text-xs font-black uppercase tracking-widest active:scale-95 transition-transform ' +
-        (canReady ? '' : 'opacity-50 cursor-not-allowed') + '" ' + (canReady ? '' : 'disabled') + '>Mark Ready</button></div></section>';
+        button + '</section>';
     },
 
     onAction: async function (action, trigger, c) {

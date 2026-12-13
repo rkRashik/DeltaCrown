@@ -363,6 +363,7 @@ class TOCMatchesService:
         )
         if football_stats is not None:
             cls._persist_football_stats(updated, football_stats, user_id=user_id)
+        cls._record_organizer_action(updated, 'organizer_result', f'Result {p1_score}-{p2_score} recorded.', user_id)
         return cls._serialize_match(updated)
 
     @staticmethod
@@ -454,14 +455,24 @@ class TOCMatchesService:
     # ── S6-B6: Force-complete ─────────────────────────────────
 
     @classmethod
+    def _record_organizer_action(cls, match, action: str, detail: str, user_id: int) -> None:
+        """Match history entry: who did it, and that it came from the organizer rather than the players."""
+        from apps.tournaments.services.evidence_flagging import _write_audit_entry
+        _write_audit_entry(match=match, action=action, user_id=user_id,
+                           detail=f'{detail} Entered by organizer {cls._resolve_username(user_id)}.')
+
+    @classmethod
     def force_complete(cls, match_id: int, tournament: Tournament, *, user_id: int) -> Dict[str, Any]:
         match = Match.objects.get(pk=match_id, tournament=tournament)
+        if not (match.winner_id or match.participant1_score or match.participant2_score):
+            raise ValueError('This match has no result yet. Save the score or record a forfeit first.')
         previous_state = match.state
         previous_winner_id = match.winner_id
         match.state = Match.COMPLETED
         match.completed_at = timezone.now()
         match.lobby_info['force_completed_by'] = user_id
         match.save(update_fields=['state', 'completed_at', 'lobby_info'])
+        cls._record_organizer_action(match, 'organizer_completed', 'Match marked complete.', user_id)
         cls._sync_bracket_progression_if_needed(
             match,
             previous_state=previous_state,
@@ -675,6 +686,7 @@ class TOCMatchesService:
             previous_state=previous_state,
             previous_winner_id=previous_winner_id,
         )
+        cls._record_organizer_action(updated, 'organizer_forfeit', 'Forfeit recorded.', user_id)
         return cls._serialize_match(updated)
 
     # ── S6-B9: Match notes ───────────────────────────────────

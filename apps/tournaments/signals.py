@@ -750,3 +750,15 @@ def convert_form_response_to_registration(sender, instance, created, **kwargs):
             f"Failed to convert FormResponse to Registration: form_response_id={instance.id}, "
             f"error='{str(e)}'"
         )
+
+
+@receiver(pre_save, sender='tournaments.Match', dispatch_uid='tournaments_group_result_lock')
+def refuse_group_result_change_after_playoff_draw(sender, instance, raw=False, **kwargs):
+    """The playoffs were drawn from these results, whichever tool is writing them."""
+    if raw:
+        return
+    from django.core.exceptions import ValidationError
+    from apps.tournaments.services.match_service import MatchService
+    locked = MatchService.group_result_change_block_reason(instance)
+    if locked:
+        raise ValidationError(locked)

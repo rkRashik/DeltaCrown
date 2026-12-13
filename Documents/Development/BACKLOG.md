@@ -255,7 +255,16 @@ Add `waitlist_enabled` (boolean) beside `max_waitlist_size`, where 0 keeps meani
 - Live draw: optional per-device music and spoken reveals (browser voices; text only where no voice exists).
 - Verification is targeted tests plus one Passport-free journey on a synthetic database. There is no full-suite result for the final revision: the whole-repository run hangs at `test_completion_certificates.py::test_a_render_failure_is_reported_and_leaves_no_half_made_certificate`, which hangs the same way on `0167487e`.
 - Release: no migration; run `collectstatic` (new `static/tournaments/draw/`). Rollback is the previous revision; the only new data are optional JSON keys that older code ignores.
-- Open: the mobile app still requires a Passport; draw does not disclose byes beforehand; playoff-drawn lock is not enforced on Django admin or `tournament_ops` dispute paths.
+- Open: the mobile app still requires a Passport; draw does not disclose byes beforehand.
+
+### Registration and match polish (2026-12-13, #94)
+
+- eFootball entry asks for the User ID; in-game username, Dream Team name and Messenger name are optional, KONAMI ID is hidden. Organizers set Required/Optional/Hidden per field on TOC > Registration form (locked once registration opens). Help text in Bangla and English; menu names are not device-verified.
+- Free solo events with no configured contact channel no longer require a phone number (the account email is the contact).
+- Registration routes apply the same eligibility and field rules; drawn group results stay locked on every save path; organizer results are written to the match history; "force complete" needs a recorded result.
+- Match lobby restyled (charcoal, cream, gold); TOC light theme contrast fixed and a light/dark button added.
+- Release: run `migrate` (data-only `games.0015`, identity field defaults and placeholders for eFootball; no reverse) then `collectstatic`.
+- Open: mobile app still requires a Passport; required custom contact channels send Quick Join players to the full form; custom registration questions have no TOC editor; no WhatsApp sign-in exists.
 
 ### Deferred until after the eFootball pilot (owner decision, 2026-12-12)
 

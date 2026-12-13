@@ -702,8 +702,8 @@ def test_quick_join_is_bangla_first_with_an_english_choice_that_sticks(world, se
     settings.QUICK_JOIN_LANG = 'bn'
     client = Client()
     assert '<html lang="bn"' in client.get(_url(link)).content.decode()
-    assert 'Join in 1 minute' in client.get(_url(link) + '?lang=en').content.decode()
-    assert 'Join in 1 minute' in client.get(_url(link)).content.decode()  # remembered in a cookie
+    assert 'Join the tournament' in client.get(_url(link) + '?lang=en').content.decode()
+    assert 'Join the tournament' in client.get(_url(link)).content.decode()  # remembered in a cookie
 
 
 def test_both_languages_cover_the_same_keys():

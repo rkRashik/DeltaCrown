@@ -14,4 +14,10 @@
     }
     apply();
     if (preference === 'system') system.addEventListener('change', apply);
+    document.addEventListener('click', (event) => {
+        if (!event.target.closest('[data-theme-toggle]')) return;
+        preference = root.dataset.workspaceTheme === 'dark' ? 'light' : 'dark';
+        try { localStorage.setItem('deltacrown:theme', preference); } catch { /* private mode: this page only */ }
+        apply();
+    });
 })();

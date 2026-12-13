@@ -89,10 +89,9 @@
 
       var html = '<section class="glass-panel rounded-2xl p-6 md:p-8 border-t-4 border-green-500">' +
         '<div class="flex flex-col md:flex-row md:items-center justify-between gap-3"><div>' +
-        '<p class="text-[10px] font-black uppercase tracking-widest text-gray-500">Match Runtime</p>' +
         '<h3 class="text-2xl md:text-3xl font-black text-white">Live Match In Progress</h3>' +
         '<div class="flex items-center gap-4 mt-2">' +
-        '<p class="text-xs text-gray-400">Play the match now — Result Desk unlocks when you click the button below.</p>' +
+        '<p class="text-xs text-gray-400">Play the match, then submit the result below.</p>' +
         '</div></div>' +
         '<div class="flex items-center gap-3 shrink-0">' +
         (startedAt ? '<div class="text-center"><p class="text-[9px] font-black text-gray-500 uppercase tracking-widest">Elapsed</p><p id="live-elapsed-timer" class="font-mono font-black text-lg text-white tabular-nums">00:00</p></div>' : '') +

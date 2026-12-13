@@ -33,42 +33,71 @@ def policy_locked(tournament: Tournament) -> bool:
             or Registration.objects.filter(tournament=tournament, is_deleted=False).exists())
 
 
-def require_passport(tournament: Tournament, user) -> None:
-    """Refuse a self-registration that has no Passport where the tournament requires one."""
+def require_passport_exists(tournament: Tournament, user) -> None:
     game = tournament.game
     if (game and game.is_passport_supported and passport_required(tournament)
             and not qj.existing_passport(user, game)):
         raise ValidationError(f'A Game Passport for {game.display_name or game.name} is required to register.')
 
 
-def self_reported_identity(tournament: Tournament, user, data) -> dict:
-    """Registration data for an entrant without a Passport. Creates no Passport and claims no verification.
+def open_fields(tournament: Tournament, passport) -> list:
+    """Fields still to ask an entrant. A Passport holder is only held to what the organizer marked required."""
+    fields = qj.identity_fields(tournament.game, passport, tournament)
+    if passport:
+        chosen = (tournament.config or {}).get(qj.STATES_KEY) or {}
+        for f in fields:
+            f.required = chosen.get(f.name) == 'required'
+    return fields
 
-    ``data`` holds the game's identity fields by name. Raises ``QuickJoinError`` like Quick Join does."""
-    from apps.user_profile.models import GameProfile
+
+def require_passport(tournament: Tournament, user) -> None:
+    """For self-registration routes that collect no fields: refuse when this event still needs something."""
+    require_passport_exists(tournament, user)
+    game = tournament.game
+    passport = qj.existing_passport(user, game) if game else None
+    if not passport or tournament.participation_type != Tournament.SOLO:
+        return
+    missing = [f.label for f in open_fields(tournament, passport) if f.required and not f.locked]
+    if qj.messenger_state(tournament) == 'required':
+        missing.append('Messenger name')
+    if missing:
+        raise ValidationError(f"This event also needs: {', '.join(missing)}. Register on the tournament page.")
+
+
+def entry_identity(tournament: Tournament, user, data) -> dict:
+    """Registration data for a solo entrant: Passport values where they exist, this event's answers otherwise.
+
+    Never creates or edits a Passport and claims no verification. Raises ``QuickJoinError`` like Quick Join does."""
     from apps.user_profile.services.passport_validator import validate_passport_payload
     from apps.user_profile.views.game_passports_api import derive_identity_key
 
     game = tournament.game
-    values = qj.clean_identity(qj.identity_fields(game, None, tournament), data)
-    values = {**values, **qj.fixed_values(tournament)}
-    ok, errors = validate_passport_payload(game, dict(values), is_update=False)
-    if not ok:
-        raise qj.QuickJoinError('invalid', field_errors={k: str(v) for k, v in (errors or {}).items()})
-    try:
-        identity_key, _source = derive_identity_key(game, dict(values))
-    except ValidationError as exc:
-        raise qj.QuickJoinError('invalid', detail=str(exc))
-    if identity_key and GameProfile.objects.filter(game=game, identity_key__iexact=identity_key).exclude(user=user).exists():
+    passport = qj.existing_passport(user, game)
+    fields = open_fields(tournament, passport)
+    values = qj.clean_identity(fields, data)
+    typed = {f.name: values[f.name] for f in fields if not f.locked and f.name in values}
+    identity_key = ''
+    if not passport:
+        values.update(qj.fixed_values(tournament))
+        ok, errors = validate_passport_payload(game, dict(values), is_update=False)
+        if not ok:
+            raise qj.QuickJoinError('invalid', field_errors={k: str(v) for k, v in (errors or {}).items()})
+        try:
+            identity_key, _source = derive_identity_key(game, dict(values))
+        except ValidationError:
+            identity_key = ''  # no identity field for this game: nothing to collide with
+    if qj.identity_taken(game, user, typed, identity_key):
         raise qj.QuickJoinError('identity_in_use')  # someone else's protected identity stays theirs
-    name = next((str(values[f]).strip() for f in qj.IGN_FIELDS if values.get(f)), '') or str(values.get('ign', ''))
-    qj._adopt_game_name(user, name)  # a passwordless account must not show its email-derived name to opponents
-    return {
-        'game_id': str(values.get('user_id') or identity_key or name),
-        'ign': name,
-        'identity_source': SELF_REPORTED,
-        'identity': values,
-    }
+    if not passport:
+        qj._adopt_game_name(user, qj.public_name(values))
+    name = qj._display_name(values) or (passport.in_game_name if passport else '') or user.username
+    meta = (passport.metadata or {}) if passport else {}
+    game_id = values.get('user_id') or meta.get('user_id') or identity_key or (
+        passport.identity_key or passport.ign if passport else name)
+    result = {'game_id': str(game_id), 'ign': str(name), 'identity': values}
+    if not passport:
+        result['identity_source'] = SELF_REPORTED
+    return result
 
 
 def identity_error_text(exc: 'qj.QuickJoinError', fields=()) -> str:

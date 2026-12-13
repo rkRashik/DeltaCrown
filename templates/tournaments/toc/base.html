@@ -2053,7 +2053,7 @@
                     </header>
                     <ul class="toc-settings-links">
                         <li><a href="{% url 'toc:registration_method' tournament.slug %}">Registration channels</a><span>Quick Join, OwnLobby form and Google Form</span></li>
-                        <li><a href="{% url 'toc:form_configuration' tournament.slug %}">Form configuration</a><span>Fields, required inputs and contact options</span></li>
+                        <li><a href="{% url 'toc:form_configuration' tournament.slug %}">Registration form</a><span>What players are asked: required, optional or hidden</span></li>
                         {% if request.user.is_staff %}
                         <li><a href="/admin/tournaments/registrationquestion/?tournament__id__exact={{ tournament.id }}">Custom questions</a><span>Staff-only Django admin</span></li>
                         {% endif %}

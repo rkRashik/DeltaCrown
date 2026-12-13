@@ -454,9 +454,13 @@ class TournamentFormConfiguration(models.Model):
     ]
 
     def get_communication_channels(self):
-        """Return resolved communication channels (custom or defaults)."""
+        """Return resolved communication channels (custom or defaults).
+
+        A free solo event has no default: the verified account email is the contact, as in Quick Join."""
         if self.communication_channels:
             return self.communication_channels
+        if self.tournament.participation_type == 'solo' and not self.tournament.has_entry_fee:
+            return []
         return list(self.DEFAULT_COMMUNICATION_CHANNELS)
 
     def get_coordinator_roles(self):

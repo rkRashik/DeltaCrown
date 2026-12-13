@@ -133,6 +133,8 @@ def join_tournament(tournament: Tournament, user, team_id: int | None = None, jo
             return {"joined": False, "eligibility": eligibility}, 400
 
     try:
+        from apps.tournaments.services import passport_policy
+        passport_policy.require_passport(tournament, user)  # organizer-required details the app does not collect
         registration = RegistrationService.register_participant(
             tournament_id=tournament.id,
             user=user,

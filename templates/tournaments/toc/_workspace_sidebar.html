@@ -38,6 +38,7 @@
         {% endfor %}
     </nav>
     <div class="toc-sidebar-tools">
+        <button type="button" data-theme-toggle><i data-lucide="sun-moon" aria-hidden="true"></i><span class="sidebar-label">Light / dark</span></button>
         <button type="button" data-open-onboarding><i data-lucide="circle-help" aria-hidden="true"></i><span class="sidebar-label">Organizer guide</span></button>
         <button type="button" id="sidebar-collapse-btn" aria-label="Toggle sidebar"><i data-lucide="panel-left-close" aria-hidden="true"></i></button>
         <span class="toc-sidebar-account sidebar-label">{{ request.user.username }}</span>

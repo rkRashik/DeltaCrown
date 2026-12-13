@@ -147,17 +147,17 @@
         const select = $('#matchcenter-match-select');
         if (!select) return;
 
-        const options = ['<option value="">Select a match...</option>'];
+        const options = [new Option('Select a match...', '')];
         state.matches.forEach((match) => {
             const label = 'R' + (match.round_number || '-')
                 + ' · M' + (match.match_number || '-')
                 + ' · ' + (match.participant1_name || 'Team A')
                 + ' vs '
                 + (match.participant2_name || 'Team B');
-            options.push('<option value="' + String(match.id) + '">' + label + '</option>');
+            options.push(new Option(label, String(match.id)));  // text only: names are typed by players
         });
 
-        select.innerHTML = options.join('');
+        select.replaceChildren(...options);
         if (!state.selectedMatchId && state.matches.length) {
             state.selectedMatchId = String(state.matches[0].id);
         }

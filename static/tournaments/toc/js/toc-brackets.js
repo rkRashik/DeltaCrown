@@ -499,7 +499,7 @@
       var totalPlayers = data.groups.reduce(function(sum, g) { return sum + (g.member_count || (g.members ? g.members.length : 0) || 0); }, 0);
       var poolChips = data.groups.map(function(g) {
         return '<span class="px-3 py-1.5 bg-dc-bg border border-dc-border rounded-lg text-xs text-dc-textBright font-semibold">'
-          + g.name + ' <span class="text-dc-text/50 font-mono ml-1">' + (g.member_count || (g.members ? g.members.length : 0) || 0) + '</span></span>';
+          + esc(g.name) + ' <span class="text-dc-text/50 font-mono ml-1">' + (g.member_count || (g.members ? g.members.length : 0) || 0) + '</span></span>';
       }).join('');
       container.innerHTML = '<div class="glass-box rounded-2xl border border-dc-border overflow-hidden">'
         + '<div class="px-8 py-14 text-center bg-gradient-to-b from-dc-panel/40 to-transparent">'
@@ -602,7 +602,7 @@
     var header = '<div class="flex items-center justify-between px-4 py-3 bg-dc-panel/30 border-b border-dc-border/50">'
       + '<div class="flex items-center gap-2.5">'
       + '<div class="w-2 h-2 rounded-full ' + (group.is_finalized ? 'bg-emerald-400' : 'bg-amber-400') + '"></div>'
-      + '<h4 class="text-sm font-bold text-white tracking-wide">' + group.name + '</h4></div>'
+      + '<h4 class="text-sm font-bold text-white tracking-wide">' + esc(group.name) + '</h4></div>'
       + '<span class="text-[9px] font-mono text-dc-text">' + standings.length + ' ' + pLabel
       + (group.is_finalized ? ' &middot; <span class="text-emerald-400 font-bold">Final</span>' : '') + '</span></div>';
 
@@ -615,7 +615,7 @@
           + '<td class="py-2 px-3"><div class="flex items-center gap-1.5">'
           + '<div class="w-0.5 h-4 rounded-full ' + (inAdv ? 'bg-amber-400' : 'bg-transparent') + '"></div>'
           + '<span class="font-mono font-bold text-dc-text/70">' + (s.rank || idx + 1) + '</span></div></td>'
-          + '<td class="py-2 px-3 text-dc-textBright font-medium truncate max-w-[120px]">' + (s.team_name || s.player_name || s.user_id || '\u2014') + '</td>'
+          + '<td class="py-2 px-3 text-dc-textBright font-medium truncate max-w-[120px]">' + esc(s.team_name || s.player_name || s.user_id || '\u2014') + '</td>'
           + '<td class="py-2 px-1 text-center font-mono text-dc-text">' + (s.wins != null ? s.wins : 0) + '</td>'
           + '<td class="py-2 px-1 text-center font-mono text-dc-text">' + (s.draws != null ? s.draws : 0) + '</td>'
           + '<td class="py-2 px-1 text-center font-mono text-dc-text">' + (s.losses != null ? s.losses : 0) + '</td>'
@@ -1230,8 +1230,8 @@
       if (!node.participant2_id) p2Name = '🔴 LB Winner';
     }
     if (isGfr) {
-      p1Name = node.participant1_name || 'TBD';
-      p2Name = node.participant2_name || 'TBD';
+      p1Name = esc(node.participant1_name || 'TBD');
+      p2Name = esc(node.participant2_name || 'TBD');
     }
     var gfBanner  = isGf  ? '<div class="text-[8px] font-bold text-amber-400 uppercase tracking-widest text-center py-1 bg-amber-500/5 border-b border-amber-500/20">\uD83D\uDC51 Grand Finals</div>' : '';
     var gfrBanner = isGfr ? '<div class="text-[8px] font-bold text-amber-300/80 uppercase tracking-widest text-center py-1 bg-amber-500/[0.04] border-b border-amber-500/20">\u26A1 GF Reset \u00B7 If Needed</div>' : '';
@@ -1337,16 +1337,16 @@
           logoHtml = '<img src="' + p.logo + '" alt="" class="w-6 h-6 rounded-full object-cover border border-dc-border/30 flex-shrink-0"'
             + ' data-fallback="hide-show-next">'
             + '<div class="w-6 h-6 rounded-full bg-theme-surface border border-theme-border items-center justify-center flex-shrink-0" style="display:none">'
-            + '<span class="text-[9px] font-bold text-theme">' + (p.name || '?')[0].toUpperCase() + '</span></div>';
+            + '<span class="text-[9px] font-bold text-theme">' + esc((p.name || '?')[0].toUpperCase()) + '</span></div>';
         } else {
           logoHtml = '<div class="w-6 h-6 rounded-full bg-theme-surface border border-theme-border flex items-center justify-center flex-shrink-0">'
-            + '<span class="text-[9px] font-bold text-theme">' + (p.name || '?')[0].toUpperCase() + '</span></div>';
+            + '<span class="text-[9px] font-bold text-theme">' + esc((p.name || '?')[0].toUpperCase()) + '</span></div>';
         }
       }
       return '<div class="flex items-center gap-3 bg-dc-bg border border-dc-border rounded-lg px-3 py-2 hover:border-dc-borderLight transition-colors cursor-move" data-reg-id="' + p.id + '" draggable="true">'
         + '<span class="w-6 h-6 rounded bg-dc-panel border border-dc-border flex items-center justify-center text-[10px] font-mono font-bold text-theme">' + (i + 1) + '</span>'
         + logoHtml
-        + '<span class="text-xs text-white/80 font-semibold flex-1">' + (p.name || 'Unknown') + '</span>'
+        + '<span class="text-xs text-white/80 font-semibold flex-1">' + esc(p.name || 'Unknown') + '</span>'
         + '<i data-lucide="grip-vertical" class="w-3 h-3 text-dc-text/20"></i></div>';
     }).join('');
 
@@ -1676,6 +1676,11 @@
         + '<input data-tie-reason maxlength="500" placeholder="How it was decided, e.g. deciding match 2-1" class="w-full mt-2 bg-dc-bg border border-dc-border rounded-md px-2 py-2 text-white text-xs">'
         + '<button data-click="TOC.brackets.resolveTie" data-click-args="[&quot;' + key + '&quot;]" class="w-full mt-2 min-h-[44px] bg-theme text-dc-bg text-xs font-bold rounded-lg">Record decision</button></div>';
     }).join('');
+  }
+
+  // Names are typed by players: never place one into markup unescaped.
+  function esc(value) {
+    return escapeTieText(value).replace(/"/g, '&quot;').replace(/'/g, '&#39;');
   }
 
   function escapeTieText(value) {
@@ -2373,9 +2378,9 @@
           return '<tr class="border-b border-dc-border/10 hover:bg-white/[0.02] transition-colors' + (isHistorical ? ' opacity-50' : '') + '">'
             + '<td class="py-2.5 px-3 text-[10px] font-mono text-dc-text/60">' + time + '</td>'
             + '<td class="py-2.5 px-3 text-[10px] font-mono text-dc-text/40">' + roundLabel + ' M' + (m.match_number || '\u2014') + '</td>'
-            + '<td class="py-2.5 px-3 text-xs text-white/80 font-medium">' + (m.participant1_name || 'TBD') + '</td>'
+            + '<td class="py-2.5 px-3 text-xs text-white/80 font-medium">' + esc(m.participant1_name || 'TBD') + '</td>'
             + '<td class="py-2.5 px-1 text-center text-dc-text/20 text-[10px]">vs</td>'
-            + '<td class="py-2.5 px-3 text-xs text-white/80 font-medium">' + (m.participant2_name || 'TBD') + '</td>'
+            + '<td class="py-2.5 px-3 text-xs text-white/80 font-medium">' + esc(m.participant2_name || 'TBD') + '</td>'
             + '<td class="py-2.5 px-3 text-center"><span class="text-[9px] font-bold uppercase px-2 py-0.5 rounded-full border ' + sc + '">' + (m.state || 'scheduled') + '</span></td>'
             + '<td class="py-2.5 px-3 text-center font-mono text-xs text-white/60">'
             + (m.participant1_score != null ? m.participant1_score + ' - ' + m.participant2_score : '\u2014') + '</td></tr>';
@@ -2416,12 +2421,12 @@
 
     container.innerHTML = list.map(function(p) {
       var stages = (p.stages || []).map(function(s, i) {
-        return '<span class="text-[10px] bg-dc-bg border border-dc-border rounded-lg px-2.5 py-1 text-white/70 font-medium">' + s.name + '</span>'
+        return '<span class="text-[10px] bg-dc-bg border border-dc-border rounded-lg px-2.5 py-1 text-white/70 font-medium">' + esc(s.name) + '</span>'
           + (i < (p.stages || []).length - 1 ? '<i data-lucide="arrow-right" class="w-3 h-3 text-dc-text/20"></i>' : '');
       }).join('');
       return '<div class="glass-box rounded-xl p-5 border border-dc-border hover:border-dc-borderLight transition-colors group">'
         + '<div class="flex items-start justify-between mb-3"><div>'
-        + '<h4 class="text-sm font-bold text-white">' + p.name + '</h4>'
+        + '<h4 class="text-sm font-bold text-white">' + esc(p.name) + '</h4>'
         + '<span class="text-[9px] font-bold uppercase text-dc-text tracking-wider">' + p.status + '</span></div>'
         + '<button data-click="TOC.brackets.deletePipeline" data-click-args="[&quot;' + p.id + '&quot;]" class="opacity-0 group-hover:opacity-100 transition-opacity w-7 h-7 rounded-lg bg-red-500/10 text-red-400 flex items-center justify-center hover:bg-red-500/20">'
         + '<i data-lucide="trash-2" class="w-3.5 h-3.5"></i></button></div>'
@@ -2517,11 +2522,11 @@
       + '<div class="bg-dc-bg rounded-xl border border-dc-border p-5">'
       + '<div class="flex items-center justify-between">'
       + '<div class="flex-1 text-center">'
-      + '<p class="text-sm font-bold ' + (node.winner_id === node.participant1_id ? 'text-emerald-400' : 'text-white') + '">' + p1Name + '</p>'
+      + '<p class="text-sm font-bold ' + (node.winner_id === node.participant1_id ? 'text-emerald-400' : 'text-white') + '">' + esc(p1Name) + '</p>'
       + '<p class="text-2xl font-mono font-black mt-1 ' + (node.winner_id === node.participant1_id ? 'text-emerald-400' : 'text-dc-text') + '">' + (m && m.participant1_score != null ? m.participant1_score : '\u2014') + '</p></div>'
       + '<div class="mx-4 text-dc-text/20 font-bold text-sm uppercase tracking-widest">vs</div>'
       + '<div class="flex-1 text-center">'
-      + '<p class="text-sm font-bold ' + (node.winner_id === node.participant2_id ? 'text-emerald-400' : 'text-white') + '">' + p2Name + '</p>'
+      + '<p class="text-sm font-bold ' + (node.winner_id === node.participant2_id ? 'text-emerald-400' : 'text-white') + '">' + esc(p2Name) + '</p>'
       + '<p class="text-2xl font-mono font-black mt-1 ' + (node.winner_id === node.participant2_id ? 'text-emerald-400' : 'text-dc-text') + '">' + (m && m.participant2_score != null ? m.participant2_score : '\u2014') + '</p></div></div></div>'
       + '<div class="grid grid-cols-2 gap-2 text-[10px]">'
       + '<div class="bg-dc-bg rounded-lg p-2.5 border border-dc-border/50"><span class="text-dc-text/60">Round</span>'
@@ -2540,7 +2545,7 @@
           + '<i data-lucide="play" class="w-3 h-3 inline mr-1"></i>Start</button>';
       }
       if (state === 'live') {
-        html += '<button data-click="TOC.matches.openScoreDrawer" data-click-args="[' + m.id + ',&quot;' + p1Name.replace(/"/g, '\\&quot;') + '&quot;,&quot;' + p2Name.replace(/"/g, '\\&quot;') + '&quot;]"  class="flex-1 py-2.5 bg-theme/15 text-theme text-xs font-bold rounded-lg hover:bg-theme/25 transition-colors">'
+        html += '<button data-click="TOC.matches.openScoreDrawer" data-click-args="' + esc(JSON.stringify([m.id, p1Name, p2Name])) + '"  class="flex-1 py-2.5 bg-theme/15 text-theme text-xs font-bold rounded-lg hover:bg-theme/25 transition-colors">'
           + '<i data-lucide="edit-3" class="w-3 h-3 inline mr-1"></i>Score</button>';
       }
       if (state !== 'completed' && state !== 'forfeit' && state !== 'cancelled') {

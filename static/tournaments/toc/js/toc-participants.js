@@ -915,7 +915,10 @@
 
       // ━━ Card 4: Registration Answers ━━
       let regAnswersCard = '';
-      const regDataFiltered = Object.entries(d.registration_data || {}).filter(([k]) => k !== 'communication_channels');
+      // Game details are stored as one object; show each as its own row.
+      const identityLabels = { user_id: 'User ID', username: 'In-game username', team_name: 'Dream Team name', konami_id: 'KONAMI ID', messenger_name: 'Messenger name' };
+      const regData = { ...(d.registration_data || {}), ...((d.registration_data || {}).identity || {}) };
+      const regDataFiltered = Object.entries(regData).filter(([k, v]) => !['communication_channels', 'identity'].includes(k) && v !== '');
       if (regDataFiltered.length > 0) {
         regAnswersCard = `
           <div class="toc-participant-details-section">
@@ -925,7 +928,7 @@
             <div class="toc-participant-details-body space-y-2 ">
               ${regDataFiltered.map(([k, v]) => `
                 <div class="flex justify-between gap-3">
-                  <span class="toc-participant-muted shrink-0">${esc(k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()))}</span>
+                  <span class="toc-participant-muted shrink-0">${esc(identityLabels[k] || k.replace(/_/g, ' ').replace(/\b\w/g, c => c.toUpperCase()))}</span>
                   <span class="text-white text-right font-mono text-[10px] break-all">${esc(typeof v === 'object' ? JSON.stringify(v) : String(v))}</span>
                 </div>
               `).join('')}
