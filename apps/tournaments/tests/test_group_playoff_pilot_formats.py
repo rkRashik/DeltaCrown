@@ -159,3 +159,14 @@ def test_a_player_can_find_and_use_withdraw_on_a_free_event(efootball, client):
     assert url in client.get(reverse('tournaments:detail', args=[t.slug])).content.decode()
     page = client.post(url, {'reason': 'busy'}, follow=True).content.decode()
     assert 'withdrawn successfully' in page and 'refund' not in page.split('withdrawn successfully')[1][:120]
+
+
+@pytest.mark.django_db
+def test_open_check_in_is_the_next_step_before_any_match_exists(efootball):
+    from apps.tournaments.views.hub import _resolve_hub_command_center
+    _, t = _event(efootball, players=4, groups=2)
+    reg = Registration.objects.filter(tournament=t).first()
+    card = _resolve_hub_command_center(t, reg, reg.user, check_in_status='open')
+    assert (card['show'], card['state_key'], card['cta_action']) == (True, 'check_in', 'check_in')
+    closed = _resolve_hub_command_center(t, reg, reg.user, check_in_status='closed')
+    assert closed['cta_action'] != 'check_in'

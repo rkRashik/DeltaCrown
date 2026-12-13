@@ -1703,6 +1703,19 @@ def _resolve_hub_command_center(*args, **kwargs):
         else:
             payload['state_key'] = 'no_match'
     payload.setdefault('opponent_known', False)
+
+    # Attendance check-in usually opens before any match exists; it is then the player's next step.
+    registration = args[1] if len(args) > 1 else kwargs.get('registration')
+    record = kwargs.get('check_in')
+    if (payload['state_key'] == 'no_match' and kwargs.get('check_in_status') == 'open'
+            and not kwargs.get('is_staff_view') and getattr(registration, 'status', '') == 'confirmed'
+            and not (record and record.is_checked_in)):
+        payload.update(
+            show=True, state_key='check_in', badge_label='Check-in open', badge_tone='warning',
+            title='Check in now', subtitle='Confirm that you are playing before check-in closes.',
+            cta_label='Check in now', cta_action='check_in', cta_url='',
+            cta_disabled=bool(kwargs.get('hub_critical_locked')),
+        )
     return payload
 
 
