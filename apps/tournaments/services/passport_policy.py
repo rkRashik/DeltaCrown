@@ -41,12 +41,15 @@ def require_passport_exists(tournament: Tournament, user) -> None:
 
 
 def open_fields(tournament: Tournament, passport) -> list:
-    """Fields still to ask an entrant. A Passport holder is only held to what the organizer marked required."""
+    """Fields still to ask an entrant.
+
+    A Passport holder is held to what the organizer marked required, plus a User ID the game requires and the
+    Passport does not yet hold."""
     fields = qj.identity_fields(tournament.game, passport, tournament)
     if passport:
         chosen = (tournament.config or {}).get(qj.STATES_KEY) or {}
         for f in fields:
-            f.required = chosen.get(f.name) == 'required'
+            f.required = chosen.get(f.name) == 'required' or (f.name == 'user_id' and f.required)
     return fields
 
 

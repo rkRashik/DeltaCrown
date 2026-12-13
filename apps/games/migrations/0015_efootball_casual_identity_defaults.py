@@ -15,8 +15,9 @@ def apply(apps, schema_editor):
         help_text='Optional account-linking ID. Never share your KONAMI password or codes.')
     # Placeholders are neutral: a stored example must not look like a real person's handle or team.
     fields.filter(field_name='user_id').update(placeholder='ABCD-123-456-789')
-    fields.filter(field_name='username').update(is_required=False, placeholder='')
-    fields.filter(field_name='team_name').update(is_required=False, display_name='Dream Team name', placeholder='')
+    fields.filter(field_name='username').update(placeholder='')
+    fields.filter(field_name='team_name').update(display_name='Dream Team name', placeholder='')
+    fields.filter(game_id__in=with_user_id, field_name__in=('username', 'team_name')).update(is_required=False)
 
 
 class Migration(migrations.Migration):

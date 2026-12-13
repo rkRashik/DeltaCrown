@@ -197,3 +197,36 @@ def test_organizer_results_are_recorded_and_need_a_result():
     match.refresh_from_db()
     entry = match.lobby_info["evidence_timeline"][-1]
     assert (entry["action"], entry["user_id"], entry["automated"]) == ("organizer_result", organizer.id, False)
+
+
+@pytest.mark.django_db
+def test_defaults_migration_never_leaves_a_game_without_a_required_identifier():
+    from importlib import import_module
+
+    from django.apps import apps as django_apps
+    from django.core import serializers
+
+    from apps.games.models import GamePlayerIdentityConfig
+    from apps.tournaments.tests.test_adapter_integration import create_game
+
+    from apps.games.models import Game
+
+    modern, legacy = create_game(slug="ids-game"), create_game(slug="old-game")  # short codes must differ
+    Game.objects.filter(pk=modern.pk).update(slug="efootball-ids")
+    Game.objects.filter(pk=legacy.pk).update(slug="efootball-old")
+    for game, name, required in ((modern, "user_id", False), (modern, "konami_id", True), (modern, "username", True),
+                                 (legacy, "username", True)):
+        GamePlayerIdentityConfig.objects.create(game=game, field_name=name, display_name=name, is_required=required)
+    rows = lambda: list(GamePlayerIdentityConfig.objects.order_by("pk").values())  # noqa: E731
+    before = rows()
+    backup = serializers.serialize("json", GamePlayerIdentityConfig.objects.all())
+
+    import_module("apps.games.migrations.0015_efootball_casual_identity_defaults").apply(django_apps, None)
+
+    required = set(GamePlayerIdentityConfig.objects.filter(is_required=True).values_list("game__slug", "field_name"))
+    assert required == {("efootball-ids", "user_id"), ("efootball-old", "username")}
+    for row in serializers.deserialize("json", backup):  # what `loaddata` does with the pre-migration dump
+        row.save()
+    stamps = ("created_at", "updated_at")  # Django JSON keeps milliseconds only
+    assert [{k: v for k, v in r.items() if k not in stamps} for r in rows()] == [
+        {k: v for k, v in r.items() if k not in stamps} for r in before]

@@ -263,7 +263,11 @@ Add `waitlist_enabled` (boolean) beside `max_waitlist_size`, where 0 keeps meani
 - Free solo events with no configured contact channel no longer require a phone number (the account email is the contact).
 - Registration routes apply the same eligibility and field rules; drawn group results stay locked on every save path; organizer results are written to the match history; "force complete" needs a recorded result.
 - Match lobby restyled (charcoal, cream, gold); TOC light theme contrast fixed and a light/dark button added.
-- Release: run `migrate` (data-only `games.0015`, identity field defaults and placeholders for eFootball; no reverse) then `collectstatic`.
+- Release: run `migrate` (data-only `games.0015`, identity field defaults and placeholders for eFootball) by hand; the build does not migrate.
+- `games.0015` cannot restore old values when reversed. Keep a copy first, on the production shell:
+  1. Before `migrate`: `python manage.py dumpdata games.GamePlayerIdentityConfig --indent 1 -o identity_before_0015.json` (use `-o`; redirecting stdout mixes in startup messages). Copy the file off the server: the server disk does not persist.
+  2. Restore: put the file back and run `python manage.py loaddata identity_before_0015.json`. It overwrites every identity field row with the saved values (timestamps to the millisecond); rows added later stay.
+  3. To run the migration again afterwards: `migrate games 0014`, then `migrate games`.
 - Open: mobile app still requires a Passport; required custom contact channels send Quick Join players to the full form; custom registration questions have no TOC editor; no WhatsApp sign-in exists.
 
 ### Deferred until after the eFootball pilot (owner decision, 2026-12-12)
