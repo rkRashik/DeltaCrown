@@ -6511,15 +6511,15 @@ const HubEngine = (() => {
         html += `<div class="premium-card overflow-x-auto p-1">`;
         html += `<table class="w-full text-left border-collapse">`;
         html += `<thead><tr class="bg-black/40 border-b border-white/10">`;
-        html += `<th class="p-5 text-xs font-bold text-gray-500 w-16 text-center">Rank</th>`;
-        html += `<th class="p-5 text-xs font-bold text-gray-500 min-w-[200px]">Participant</th>`;
-        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center">PLD</th>`;
-        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center">W</th>`;
-        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center">D</th>`;
-        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center">L</th>`;
+        html += `<th class="px-2 py-4 sm:p-5 text-xs font-bold text-gray-500 sm:w-16 text-center">Rank</th>`;
+        html += `<th class="px-2 py-4 sm:p-5 text-xs font-bold text-gray-500 sm:min-w-[200px]">Participant</th>`;
+        html += `<th class="px-2 py-4 sm:p-5 text-xs font-bold text-gray-500 text-center">PLD</th>`;
+        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden sm:table-cell">W</th>`;
+        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden sm:table-cell">D</th>`;
+        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden sm:table-cell">L</th>`;
         html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden md:table-cell">GD</th>`;
         html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden lg:table-cell">Form</th>`;
-        html += `<th class="p-5 text-sm font-black text-[color:var(--ol-saffron)] text-right pr-8">PTS</th>`;
+        html += `<th class="px-3 py-4 sm:p-5 text-sm font-black text-[color:var(--ol-saffron)] text-right sm:pr-8">PTS</th>`;
         html += `</tr></thead><tbody class="divide-y divide-white/5">`;
 
         (group.standings || []).forEach(row => {
@@ -6557,16 +6557,16 @@ const HubEngine = (() => {
           }
 
           const ptsCls = isYou
-            ? 'p-5 text-right pr-8 font-black text-2xl text-[color:var(--ol-saffron)] glow-text-primary'
-            : 'p-5 text-right pr-8 font-black text-2xl text-white';
+            ? 'px-3 py-4 sm:p-5 text-right sm:pr-8 font-black text-2xl text-[color:var(--ol-saffron)] glow-text-primary'
+            : 'px-3 py-4 sm:p-5 text-right sm:pr-8 font-black text-2xl text-white';
 
           html += `<tr class="${youRowCls}">`;
-          html += `<td class="p-5 text-center">${rankBadge}</td>`;
-          html += `<td class="p-5"><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-lg bg-[#050508] overflow-hidden${avatarRing}">${avatarInner}</div><div class="flex flex-col"><span class="${nameCls}">${_esc(row.name)}</span>${youLabel}${advancingBadge}${eliminatedBadge}${provisionalBadge}</div></div></td>`;
-          html += `<td class="p-5 text-center text-gray-300">${row.matches_played}</td>`;
-          html += `<td class="p-5 text-center font-bold" style="color:#7fd3a0">${row.won}</td>`;
-          html += `<td class="p-5 text-center text-gray-500">${row.drawn}</td>`;
-          html += `<td class="p-5 text-center ${row.lost > 0 ? 'font-bold' : 'text-gray-600'}" ${row.lost > 0 ? 'style="color:#f0857b"' : ''}>${row.lost}</td>`;
+          html += `<td class="px-2 py-4 sm:p-5 text-center">${rankBadge}</td>`;
+          html += `<td class="px-2 py-4 sm:p-5"><div class="flex items-center gap-2 sm:gap-4"><div class="hidden sm:block w-10 h-10 rounded-lg bg-[#050508] overflow-hidden${avatarRing}">${avatarInner}</div><div class="flex flex-col"><span class="${nameCls}">${_esc(row.name)}</span>${youLabel}${advancingBadge}${eliminatedBadge}${provisionalBadge}</div></div></td>`;
+          html += `<td class="px-2 py-4 sm:p-5 text-center text-gray-300">${row.matches_played}</td>`;
+          html += `<td class="p-5 text-center font-bold hidden sm:table-cell" style="color:#7fd3a0">${row.won}</td>`;
+          html += `<td class="p-5 text-center text-gray-500 hidden sm:table-cell">${row.drawn}</td>`;
+          html += `<td class="p-5 text-center hidden sm:table-cell ${row.lost > 0 ? 'font-bold' : 'text-gray-600'}" ${row.lost > 0 ? 'style="color:#f0857b"' : ''}>${row.lost}</td>`;
           html += `<td class="p-5 text-center ${gdColor} hidden md:table-cell">${gdSign}${row.goal_difference}</td>`;
           html += `<td class="p-5 text-center hidden lg:table-cell"><div class="flex items-center justify-center gap-1">${formHtml}</div></td>`;
           html += `<td class="${ptsCls}">${row.points}</td>`;

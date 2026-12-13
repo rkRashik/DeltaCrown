@@ -552,6 +552,9 @@ class TOCNotificationsService:
             context: Optional dict with template placeholders (round_number, result, etc.)
         """
         try:
+            # The caller's instance may predate the event (e.g. the playoff draw stamps the
+            # current stage); this method saves the whole config, so start from the stored one.
+            tournament.refresh_from_db(fields=["config"])
             config = tournament.config or {}
             notif_config = config.get("notifications", {})
 

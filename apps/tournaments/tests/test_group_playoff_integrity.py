@@ -211,3 +211,14 @@ def test_reschedule_request_accepts_the_console_time_and_refuses_junk(setup):
     assert data['new_time'].startswith('2030-01-01T10:00')
     with pytest.raises(ValueError, match='valid'):
         TOCMatchesService.request_reschedule(match.id, tournament, new_time='soon', user_id=organizer.id)
+
+
+def test_the_playoff_notification_keeps_the_stage_it_was_sent_for(setup):
+    tournament, _, groups, members, organizer = setup
+    play(tournament, groups[0], members[0], CLEAR)
+    play(tournament, groups[1], members[1], CLEAR)
+    stale = Tournament.objects.get(pk=tournament.pk)
+    TOCBracketsService.generate_bracket(stale, organizer)
+    tournament.refresh_from_db()
+    assert tournament.config['current_stage'] == 'knockout_stage'
+    assert [s['name'] for s in tournament.config['stages']] == ['group_stage', 'knockout_stage']
