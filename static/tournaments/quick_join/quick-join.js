@@ -4,6 +4,14 @@
     var form = event.target;
     if (!form.matches('[data-qj-form]')) return;
     if (form.dataset.sent === '1') { event.preventDefault(); return; }
+    var offline = document.querySelector('[data-offline]');
+    if (offline && !navigator.onLine) { // the browser error page would lose what they typed
+      event.preventDefault();
+      var note = form.querySelector('[data-offline-note]') || form.appendChild(document.createElement('p'));
+      note.setAttribute('data-offline-note', ''); note.setAttribute('role', 'alert');
+      note.className = 'qj-alert qj-alert--error'; note.textContent = offline.dataset.offline;
+      return;
+    }
     form.dataset.sent = '1';
     var button = form.querySelector('[type="submit"]');
     if (button && button.dataset.busy) {
@@ -18,6 +26,10 @@
       }, 15000);
     }
   });
+
+  // Server-side field errors: put the player on the first one.
+  var invalid = document.querySelector('.qj-join [aria-invalid="true"]');
+  if (invalid) invalid.focus({ preventScroll: false });
 
   // A back/forward cache restore must not leave a form stuck in its busy state.
   window.addEventListener('pageshow', function () {

@@ -27,6 +27,11 @@ MESSENGER_UA = 'Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 [FB_IAB/MESSE
 
 
 @pytest.fixture(autouse=True)
+def _english_copy(settings):
+    settings.QUICK_JOIN_LANG = 'en'  # the assertions read English; Bangla-first has its own test
+
+
+@pytest.fixture(autouse=True)
 def _clear_rate_limits():
     cache.clear()
     yield
@@ -690,3 +695,17 @@ def test_a_required_field_is_never_described_as_optional(world):
         'help_text': 'Your in-game username (optional)'})
     field = next(f for f in qj.identity_fields(game) if f.name == 'username')
     assert field.help_text == 'Your in-game username'
+
+
+def test_quick_join_is_bangla_first_with_an_english_choice_that_sticks(world, settings):
+    _, _, _, link = world
+    settings.QUICK_JOIN_LANG = 'bn'
+    client = Client()
+    assert '<html lang="bn"' in client.get(_url(link)).content.decode()
+    assert 'Join in 1 minute' in client.get(_url(link) + '?lang=en').content.decode()
+    assert 'Join in 1 minute' in client.get(_url(link)).content.decode()  # remembered in a cookie
+
+
+def test_both_languages_cover_the_same_keys():
+    from apps.tournaments.services.quick_join_copy import COPY
+    assert set(COPY['bn']) == set(COPY['en'])

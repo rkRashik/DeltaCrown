@@ -8,7 +8,7 @@ from apps.tournaments.api.toc.settings_service import TOCSettingsService
 from apps.tournaments.models import Match, Registration, Tournament
 from apps.tournaments.services import passport_policy, quick_join_service as qj
 from apps.tournaments.tests.test_quick_join import (
-    User, _game, _join, _signed_in, _tournament, _url, world,  # noqa: F401
+    User, _english_copy, _game, _join, _signed_in, _tournament, _url, world,  # noqa: F401
 )
 from apps.user_profile.models import GameProfile
 
