@@ -121,6 +121,17 @@ def test_circular_tie_blocks_playoffs_until_the_organizer_records_a_decision(set
     assert set(order[:2]) <= seeded and order[2] not in seeded
 
 
+def test_playoffs_show_the_same_names_as_the_group_stage(setup):
+    from apps.user_profile.models import UserProfile
+    tournament, _, groups, members, _ = setup
+    UserProfile.objects.filter(user_id__in=members[0] + members[1]).update(display_name="Old Account Name")
+    play(tournament, groups[0], members[0], CLEAR)
+    play(tournament, groups[1], members[1], CLEAR)
+    TournamentService.transition_to_knockout_stage(tournament.id)
+    names = {n for m in playoff_matches(tournament) for n in (m.participant1_name, m.participant2_name) if n}
+    assert names and all(n.startswith("tie") for n in names)
+
+
 def test_open_dispute_blocks_playoffs(setup):
     tournament, _, groups, members, organizer = setup
     play(tournament, groups[0], members[0], CLEAR)

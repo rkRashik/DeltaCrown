@@ -833,11 +833,8 @@ class BracketService:
                 if standing.team:
                     advancer["name"] = standing.team.name
                 elif standing.user:
-                    advancer["name"] = (
-                        standing.user.profile.display_name 
-                        if hasattr(standing.user, 'profile') and standing.user.profile.display_name
-                        else standing.user.username
-                    )
+                    # Same public name as the draw, group matches and standings.
+                    advancer["name"] = standing.user.username
                 else:
                     advancer["name"] = "Unknown Participant"
                 
