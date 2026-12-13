@@ -615,12 +615,12 @@
           + '<td class="py-2 px-3"><div class="flex items-center gap-1.5">'
           + '<div class="w-0.5 h-4 rounded-full ' + (inAdv ? 'bg-amber-400' : 'bg-transparent') + '"></div>'
           + '<span class="font-mono font-bold text-dc-text/70">' + (s.rank || idx + 1) + '</span></div></td>'
-          + '<td class="py-2 px-3 text-white/90 font-medium truncate max-w-[120px]">' + (s.team_name || s.player_name || s.user_id || '\u2014') + '</td>'
-          + '<td class="py-2 px-1 text-center font-mono text-white/70">' + (s.wins != null ? s.wins : 0) + '</td>'
-          + '<td class="py-2 px-1 text-center font-mono text-white/40">' + (s.draws != null ? s.draws : 0) + '</td>'
-          + '<td class="py-2 px-1 text-center font-mono text-white/40">' + (s.losses != null ? s.losses : 0) + '</td>'
+          + '<td class="py-2 px-3 text-dc-textBright font-medium truncate max-w-[120px]">' + (s.team_name || s.player_name || s.user_id || '\u2014') + '</td>'
+          + '<td class="py-2 px-1 text-center font-mono text-dc-text">' + (s.wins != null ? s.wins : 0) + '</td>'
+          + '<td class="py-2 px-1 text-center font-mono text-dc-text">' + (s.draws != null ? s.draws : 0) + '</td>'
+          + '<td class="py-2 px-1 text-center font-mono text-dc-text">' + (s.losses != null ? s.losses : 0) + '</td>'
           + '<td class="py-2 px-1 text-center font-mono text-dc-text/40">' + (s.goal_difference != null ? (s.goal_difference > 0 ? '+' : '') + s.goal_difference : '\u2014') + '</td>'
-          + '<td class="py-2 px-1 text-center font-mono font-black ' + (inAdv ? 'text-white' : 'text-white/70') + '">' + (s.points != null ? s.points : 0) + '</td></tr>';
+          + '<td class="py-2 px-1 text-center font-mono font-black ' + (inAdv ? 'text-dc-textBright' : 'text-dc-text') + '">' + (s.points != null ? s.points : 0) + '</td></tr>';
       }).join('');
       body = '<table class="w-full text-[10px]"><thead><tr class="text-dc-text/70 border-b border-dc-border/20 bg-dc-panel/10">'
         + '<th class="text-left py-2 px-3 w-8">#</th><th class="text-left py-2 px-3">Team</th>'
@@ -2538,7 +2538,7 @@
     var advPerGroup = stage.advancement_count_per_group || 2;
     var config = stage.config || {};
     var pointsSys = config.points_system || {};
-    var tiebreakers = config.tiebreaker_rules || ['head_to_head', 'goal_difference', 'goals_for'];
+    var tiebreakers = config.tiebreaker_rules || ['goal_difference', 'goals_for'];
     var tiebreakerLabels = {
       head_to_head: 'Head-to-Head', goal_difference: 'Goal Difference',
       goals_for: 'Goals For', goals_against: 'Goals Against',
