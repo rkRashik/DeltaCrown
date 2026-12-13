@@ -119,6 +119,135 @@ body #createApp::after { display: none; }
     outline-offset: 3px;
 }
 
+/* Layout: sidebar and navigation stay in flow, so nothing is ever covered. */
+/* overflow-x:hidden on the wizard root makes a scroll box that disables sticky; clip does not. */
+body #createApp { overflow: clip visible; }
+@media (max-width: 767px) {
+    body #createApp .sticky-bottom-nav { inset-block-end: calc(56px + env(safe-area-inset-bottom, 0px)); }
+}
+#createApp input[type="checkbox"]:not(.switch input, .sr-only) { appearance: auto; accent-color: #e9bf74; width: 1.05rem; height: 1.05rem; flex: 0 0 auto; }
+#createApp #checkInMinutes { width: 6rem; }
+#createApp #nextBtn { background: #e9bf74; color: #17130c; }
+#createApp #mainScroll { display: flex; flex-direction: column; min-width: 0; min-height: calc(100vh - 4rem); scroll-margin-top: 4rem; }
+#createApp #tournamentForm { width: 100%; flex: 1 0 auto; }
+#createApp .sticky-bottom-nav { position: sticky; inset-block-end: 0; z-index: 30; padding: .75rem 0; background: var(--ws-canvas); border-block-start: 1px solid var(--ws-border); }
+#createApp .wizard-actions { border: 0; background: transparent; }
+#createApp .wizard-actions button { min-height: 44px; font-size: .875rem; }
+#createApp #bottomStepLabel { color: var(--ws-muted); }
+#createApp :is(input, button, select, textarea, [contenteditable]) { scroll-margin-bottom: 6rem; }
+@media (min-width: 1024px) {
+    #createApp .desktop-shell { position: sticky; top: 4rem; height: calc(100vh - 4rem); display: flex; flex-direction: column; flex: 0 0 232px; align-self: flex-start; overflow: hidden; }
+    #createApp .main-with-sidebar { margin-inline-start: 0; flex: 1; }
+}
+
+/* Calmer hierarchy: sections separated by rules and space instead of boxes. */
+#createApp [data-panel]:not(#step-1) > div:first-child { margin-block-end: 1.25rem; }
+#createApp [data-panel]:not(#step-1) > div:first-child > .inline-flex:first-child { display: none; }
+#createApp [data-panel] h2:first-of-type { font-size: 1.875rem; }
+#createApp [data-panel] .wizard-card:not(aside, aside *) { background: transparent; border: 0; border-block-start: 1px solid var(--ws-border); border-radius: 0; padding: 1.25rem 0 .5rem; }
+#createApp [data-panel] .wizard-card h3 { font-size: 1rem; font-weight: 650; letter-spacing: 0; text-transform: none; color: var(--ws-ink); }
+
+/* Selection is shown by a tick and border, not by colour alone. */
+#createApp .choice-card.selected { border: 2px solid var(--accent); }
+#createApp .choice-card.selected::after { content: "\2713" / ""; margin-inline-start: .4rem; font-weight: 800; color: var(--accent); }
+#createApp #formatGrid .choice-card { position: relative; }
+#createApp #formatGrid .choice-card.selected::after { position: absolute; inset: .75rem .9rem auto auto; }
+@media (min-width: 768px) { #createApp #formatGrid { grid-template-columns: 1fr 1fr; } }
+#createApp input[name="venueMode"]:checked + span { background: var(--ws-raised); color: var(--ws-ink); box-shadow: inset 0 0 0 2px var(--accent); }
+#createApp input[name="venueMode"]:checked + span::before { content: "\2713  " / ""; }
+#createApp input[name="venueMode"]:focus-visible + span { outline: 2px solid var(--ws-focus); outline-offset: 2px; }
+#createApp #advancedPanel label:has(input:checked) { border-color: var(--accent); }
+
+#createApp .tw-primary { min-height: 48px; border-radius: 10px; background: #e9bf74; color: #17130c; font-weight: 750; padding: .75rem 1.25rem; }
+#createApp .tw-primary:disabled { cursor: not-allowed; }
+
+#createApp .tw-review section { border-block-start: 1px solid var(--ws-border); padding-block: 1rem; }
+#createApp .tw-review header { display: flex; align-items: center; justify-content: space-between; }
+#createApp .tw-review h3 { font-size: 1rem; font-weight: 650; }
+#createApp .tw-review button { min-height: 36px; padding-inline: .75rem; color: var(--accent); font-weight: 650; font-size: .875rem; }
+#createApp .tw-review dl { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: .75rem 1.5rem; margin-block-start: .5rem; }
+#createApp .tw-review dt { font-size: .75rem; color: var(--ws-muted); }
+#createApp .tw-review dd { font-size: .9rem; font-weight: 600; overflow-wrap: anywhere; }
+
+#createApp .tw-preview-label { font-size: .75rem; color: var(--ws-muted); margin-block: 0 .4rem; }
+#createApp .tw-card, #createApp .tw-event { background: var(--ws-surface); border: 1px solid var(--ws-border); border-radius: 12px; overflow: hidden; margin-block-end: 1rem; overflow-wrap: anywhere; }
+#createApp .tw-card-art { position: relative; aspect-ratio: 16 / 9; background: var(--ws-raised); display: grid; place-items: center; color: var(--ws-muted); font-size: .8rem; }
+#createApp .tw-card-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#createApp .tw-card-art b { position: absolute; top: .6rem; left: .6rem; background: #000b; color: #fff; border-radius: 4px; padding: .15rem .45rem; font-size: .65rem; }
+#createApp .tw-card-art b:last-child { left: auto; right: .6rem; }
+#createApp .tw-card-body { padding: 1rem; }
+#createApp .tw-card-body p { display: flex; justify-content: space-between; gap: .5rem; font-size: .7rem; color: var(--ws-muted); text-transform: uppercase; }
+#createApp .tw-card-body h4 { font-size: 1.1rem; font-weight: 750; margin-block: .4rem .75rem; }
+#createApp .tw-card dl { display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+#createApp .tw-card dt { font-size: .65rem; color: var(--ws-muted); text-transform: uppercase; }
+#createApp .tw-card dd { font-size: .85rem; font-weight: 700; }
+#createApp .tw-event-banner { width: 100%; aspect-ratio: 4 / 1; object-fit: cover; }
+#createApp .tw-event > div { display: flex; gap: .75rem; align-items: center; padding: .75rem; }
+#createApp .tw-event-logo { width: 44px; height: 44px; flex: 0 0 44px; border-radius: 8px; object-fit: cover; }
+#createApp .tw-event strong, #createApp .tw-event small { display: block; }
+#createApp .tw-event small { color: var(--ws-muted); }
+
+/* Game accent: used only for progress, current step, selections and preview. */
+body #createApp { --game: var(--game-on-dark, #e9bf74); }
+html:not(.dark) body #createApp { --game: var(--game-on-light, #805112); }
+#createApp :is(.choice-card.selected, #formatGrid .choice-card.selected) { border-color: var(--game); background: color-mix(in srgb, var(--game) 12%, var(--ws-surface)); }
+#createApp .choice-card.selected::after { color: var(--game); }
+#createApp .game-card-portrait[aria-pressed="true"] { border-color: var(--game); outline-color: var(--game); }
+#createApp :is(#bottomProgress, .tw-progress i) { background: var(--game); box-shadow: none; }
+#createApp #capacityLabel { color: var(--game); }
+#createApp .tw-card { border-block-start: 3px solid var(--game); }
+#createApp .tw-card dd:first-of-type, #createApp .tw-card-body p span:first-child { color: var(--game-mark, var(--game)); }
+html:not(.dark) #createApp .tw-card dd:first-of-type, html:not(.dark) #createApp .tw-card-body p span:first-child { color: var(--game); }
+
+/* Stepper */
+#createApp .tw-progress { height: 3px; border-radius: 3px; background: var(--ws-raised); overflow: hidden; }
+#createApp .tw-progress i { display: block; height: 100%; width: 0; transition: width .25s; }
+#createApp .desktop-shell > .tw-side-head { padding: 1.25rem 1.25rem .75rem; }
+#createApp .tw-side-head h2 { font-size: 1rem; font-weight: 700; }
+#createApp .tw-side-head p { font-size: .75rem; color: var(--ws-muted); margin-block: .15rem .6rem; }
+#createApp .tw-steps { flex: 1 1 0; min-height: 0; overflow-y: auto; padding: 0 .75rem .75rem; }
+#createApp .tw-step { display: flex; align-items: center; gap: .7rem; width: 100%; min-height: 44px; padding: .35rem .6rem; border-radius: 8px; text-align: left; color: var(--ws-muted); }
+#createApp .tw-step:hover { background: var(--ws-raised); }
+#createApp .tw-step strong { display: block; font-size: .85rem; font-weight: 550; line-height: 1.25; }
+#createApp .tw-step small { display: none; font-size: .7rem; }
+#createApp .tw-step.done { color: var(--ws-ink); }
+#createApp .tw-step.active { background: color-mix(in srgb, var(--game) 14%, transparent); color: var(--ws-ink); }
+#createApp .tw-step.active strong { font-weight: 700; }
+#createApp .tw-step.active small { display: block; color: var(--ws-muted); }
+#createApp .tw-step-icon { display: grid; place-items: center; flex: 0 0 1.5rem; height: 1.5rem; font-size: .75rem; }
+#createApp .tw-step:is(.active, .done) .tw-step-icon { color: var(--game); }
+#createApp .wizard-account { flex: 0 0 auto; padding: .75rem 1rem; }
+
+/* Plain information instead of outlined boxes */
+#createApp [data-panel] aside.wizard-card, #createApp [data-panel] aside .wizard-card { background: transparent; border: 0; box-shadow: none; padding-inline: 0; }
+#createApp .tw-list li { display: flex; gap: .85rem; padding-block: .8rem; }
+#createApp .tw-list li + li { border-block-start: 1px solid color-mix(in srgb, var(--ws-border) 50%, transparent); }
+#createApp .tw-list svg { width: 1.1rem; height: 1.1rem; flex: 0 0 auto; margin-block-start: .15rem; color: var(--game); }
+#createApp .tw-list strong { font-size: .9rem; font-weight: 650; }
+#createApp .tw-list p { font-size: .8rem; color: var(--ws-muted); }
+#createApp #advancedPanel label { background: transparent; border-width: 0 0 1px; border-radius: 0; padding-inline: 0; }
+#createApp #step-4 .flex.flex-wrap.gap-2.rounded-2xl { border: 0; background: transparent; padding: 0; }
+
+#createApp #categoryFilters button { flex: 0 0 auto; white-space: nowrap; min-height: 40px; }
+#createApp .tw-preview > summary { display: none; }
+
+/* Small screens: one column, one compact header, one compact action row. */
+@media (max-width: 1023px) {
+    #createApp .tw-mobile { position: sticky; top: 4rem; z-index: 30; padding: .5rem 1rem .6rem; background: var(--ws-surface); border-block-end: 1px solid var(--ws-border); }
+    #createApp .tw-mobile-row { display: flex; align-items: center; gap: .75rem; margin-block-end: .4rem; }
+    #createApp .tw-mobile p { font-size: .7rem; color: var(--ws-muted); }
+    #createApp .tw-mobile select { width: 100%; min-height: 32px; background: var(--ws-surface); color: var(--ws-ink); border: 0; padding: 0 1.75rem 0 0; font-size: 1rem; font-weight: 700; }
+    #createApp .tw-mobile button { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 8px; color: var(--ws-muted); }
+    #createApp .tw-mobile button svg { width: 20px; height: 20px; }
+    #createApp #mainScroll { padding-inline: 1rem; padding-block-start: 1rem; }
+    #createApp :is(.dc-input, select, textarea) { font-size: 1rem; }
+    #createApp [data-panel] h2:first-of-type { font-size: 1.5rem; }
+    #createApp #bottomStepLabel, #createApp .wizard-actions .overflow-hidden { visibility: hidden; }
+    #createApp .wizard-actions { padding-inline: 0; }
+    #createApp .sticky-bottom-nav { padding-block: .4rem; }
+    #createApp .tw-preview > summary { display: list-item; min-height: 44px; padding-block: .6rem; cursor: pointer; font-weight: 650; color: var(--game); }
+}
+
 html:not(.dark) #createApp {
     color-scheme: light;
     --ws-canvas: #f8f9fb;

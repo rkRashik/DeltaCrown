@@ -226,13 +226,13 @@
   var csrfToken = createApp.dataset.csrfToken || getCookie("csrftoken");
 
   var steps = [
-    { id: 1, title: "Game", sub: "Select game" },
-    { id: 2, title: "Details", sub: "Name & info" },
-    { id: 3, title: "Format", sub: "Bracket & roster" },
-    { id: 4, title: "Schedule & Payment", sub: "Dates & fees" },
-    { id: 5, title: "Rules", sub: "Eligibility & rulebook" },
-    { id: 6, title: "Review", sub: "Summary" },
-    { id: 7, title: "Create draft", sub: "Review hosting costs" }
+    { id: 1, title: "Game", sub: "Select game", icon: "Gamepad2" },
+    { id: 2, title: "Details", sub: "Name & info", icon: "FileText" },
+    { id: 3, title: "Format", sub: "Bracket & roster", icon: "Swords" },
+    { id: 4, title: "Schedule & Payment", sub: "Dates & fees", icon: "CalendarDays" },
+    { id: 5, title: "Rules", sub: "Eligibility & rulebook", icon: "ScrollText" },
+    { id: 6, title: "Review", sub: "Summary", icon: "ListChecks" },
+    { id: 7, title: "Create draft", sub: "Review hosting costs", icon: "Rocket" }
   ];
 
   var currentStep = 1;
@@ -516,41 +516,36 @@
     return "team";
   }
 
+  function stepIcon(name) {
+    var icon = window.lucide?.icons?.[name];
+    return icon ? window.lucide.createElement(icon, { width: 16, height: 16, "aria-hidden": "true" }) : null;
+  }
+
   function renderSteppers() {
     var desktop = byId("desktopStepper");
-    var mobile = byId("mobileStepper");
+    var select = byId("mobileStepSelect");
 
     if (desktop) {
       desktop.innerHTML = steps
         .map(function (step) {
           return (
-            '<button type="button" data-step-jump="' + step.id + '" class="group flex w-full items-center gap-4 rounded-2xl p-3 text-left transition hover:bg-white/5">' +
-              '<span data-step-dot="' + step.id + '" class="step-dot relative z-10 flex h-9 w-9 items-center justify-center rounded-2xl border border-white/15 bg-black/45 text-xs font-extrabold text-white/50">' +
-                step.id +
-              "</span>" +
-              '<span class="min-w-0">' +
-                '<span data-step-title="' + step.id + '" class="block font-space text-sm font-bold text-white/55">' + escapeHtml(step.title) + "</span>" +
-                '<span class="mt-1 block text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">' + escapeHtml(step.sub) + "</span>" +
-              "</span>" +
+            '<button type="button" class="tw-step" data-step-jump="' + step.id + '">' +
+              '<span class="tw-step-icon" data-step-dot="' + step.id + '"></span>' +
+              "<span><strong>" + escapeHtml(step.title) + "</strong><small>" + escapeHtml(step.sub) + "</small></span>" +
             "</button>"
           );
         })
         .join("");
     }
 
-    if (mobile) {
-      mobile.innerHTML = steps
-        .map(function (step) {
-          return (
-            '<button type="button" data-step-jump="' + step.id + '" class="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-bold text-white/55">' +
-              '<span data-mobile-step-dot="' + step.id + '" class="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/45 text-[10px]">' +
-                step.id +
-              "</span>" +
-              escapeHtml(step.title) +
-            "</button>"
-          );
-        })
-        .join("");
+    if (select) {
+      select.innerHTML = steps.map(function (step) {
+        return '<option value="' + step.id + '">' + escapeHtml(step.title) + "</option>";
+      }).join("");
+      select.addEventListener("change", function () {
+        goToStep(toInt(select.value, 1));
+        select.value = String(currentStep);
+      });
     }
 
     toArray(document.querySelectorAll("[data-step-jump]")).forEach(function (button) {
@@ -562,13 +557,13 @@
   }
 
   function updateStepperUi() {
-    var ratio = ((currentStep - 1) / (steps.length - 1)) * 100;
-    setText("desktopStepCount", String(currentStep).padStart(2, "0") + " / " + String(steps.length).padStart(2, "0"));
-
-    var timelineBar = byId("timelineBar");
-    if (timelineBar) {
-      timelineBar.style.height = "calc(" + ratio + "% - 6px)";
-    }
+    var percent = ((currentStep / steps.length) * 100) + "%";
+    setText("desktopStepCount", "Step " + currentStep + " of " + steps.length);
+    setText("mobileStepCount", "Step " + currentStep + " of " + steps.length);
+    ["timelineBar", "mobileProgress"].forEach(function (id) {
+      if (byId(id)) byId(id).style.width = percent;
+    });
+    if (byId("mobileStepSelect")) byId("mobileStepSelect").value = String(currentStep);
 
     var bottomProgress = byId("bottomProgress");
     if (bottomProgress) {
@@ -581,36 +576,16 @@
     }
 
     steps.forEach(function (step) {
-      var done = step.id < currentStep;
-      var active = step.id === currentStep;
-
       var dot = document.querySelector('[data-step-dot="' + step.id + '"]');
-      if (dot) {
-        dot.classList.remove("active", "done");
-        if (done) {
-          dot.classList.add("done");
-          dot.textContent = "OK";
-        } else if (active) {
-          dot.classList.add("active");
-          dot.textContent = String(step.id);
-        } else {
-          dot.textContent = String(step.id);
-        }
-      }
-
-      var mobileDot = document.querySelector('[data-mobile-step-dot="' + step.id + '"]');
-      if (mobileDot) {
-        mobileDot.classList.remove("active", "done");
-        if (done) {
-          mobileDot.classList.add("done");
-          mobileDot.textContent = "OK";
-        } else if (active) {
-          mobileDot.classList.add("active");
-          mobileDot.textContent = String(step.id);
-        } else {
-          mobileDot.textContent = String(step.id);
-        }
-      }
+      if (!dot) return;
+      var done = step.id < currentStep;
+      var button = dot.parentElement;
+      button.classList.toggle("done", done);
+      button.classList.toggle("active", step.id === currentStep);
+      if (step.id === currentStep) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
+      button.setAttribute("aria-label", step.title + (done ? ", completed" : ""));
+      dot.replaceChildren(stepIcon(done ? "Check" : step.icon) || String(step.id));
     });
 
     toArray(document.querySelectorAll("[data-panel]")).forEach(function (panel) {
@@ -628,7 +603,7 @@
     var nextBtn = byId("nextBtn");
     if (nextBtn) {
       nextBtn.classList.toggle("hidden", currentStep === steps.length);
-      nextBtn.textContent = currentStep === steps.length - 1 ? "Review draft creation" : "Continue";
+      nextBtn.textContent = currentStep === steps.length - 1 ? "Continue to create draft" : "Continue";
     }
   }
 
@@ -652,7 +627,7 @@
       field.setAttribute("aria-errormessage", "wizardError");
       requestAnimationFrame(function () { field.focus(); });
     } else {
-      byId("mainScroll").scrollTo({ top: 0 });
+      byId("mainScroll").scrollIntoView({ block: "start" });
     }
     return false;
   }
@@ -760,7 +735,7 @@
 
     var mainScroll = byId("mainScroll");
     if (mainScroll) {
-      mainScroll.scrollTo({ top: 0, behavior: "smooth" });
+      mainScroll.scrollIntoView({ block: "start", behavior: "smooth" });
     }
   }
 
@@ -933,7 +908,7 @@
             : "";
 
           return (
-            '<button type="button" class="' + classes + '" data-format-value="' + escapeHtml(choice.value) + '" ' + (supported ? "" : "disabled") + '>' +
+            '<button type="button" class="' + classes + '" data-format-value="' + escapeHtml(choice.value) + '" aria-pressed="' + selected + '" ' + (supported ? "" : "disabled") + '>' +
               '<div class="flex items-start justify-between gap-3">' +
                 '<div>' +
                   '<strong class="block text-sm font-bold">' + escapeHtml(choice.label) + "</strong>" +
@@ -1045,6 +1020,10 @@
     if (squadBtn) {
       squadBtn.classList.toggle("selected", value === "squad");
     }
+
+    [teamBtn, soloBtn, squadBtn].forEach(function (button) {
+      if (button) button.setAttribute("aria-pressed", String(button.classList.contains("selected")));
+    });
 
     if (value === "solo") {
       state.rosterMin = 1;
@@ -1167,38 +1146,118 @@
       ? String(Math.max(0, toInt(state.prizePool, 0))) + " DC"
       : toMoney(state.prizePool) + " " + state.prizeCurrency;
 
-    var rows = [
-      ["Game", gameDisplayName(selectedGame)],
-      ["Tournament", state.name || "-"],
-      ["Brief", state.tournamentBrief || "-"],
-      ["Description", byId("description-editor")?.textContent.trim().slice(0, 120) || "-"],
-      ["Format", formatLabel(state.format)],
-      ["Capacity", String(state.maxParticipants)],
-      ["Participation", state.participationUi === "solo" ? "Solo" : (state.participationUi === "squad" ? "Squad" : "Team")],
-      ["Platform", platformLabel(state.platform)],
-      ["Registration", safeDateLabel(state.registrationStart) + " -> " + safeDateLabel(state.registrationEnd)],
-      ["Tournament Start", safeDateLabel(state.tournamentStart)],
-      ["Entry Fee", entrySummary],
-      ["Payment Methods", paymentMethods],
-      ["Prize Pool", prizeSummary],
-      ["Venue", formatLabel(state.venueMode || "online")],
-      ["Official", state.isOfficial ? "Yes" : "No"]
+    var shortDate = function (value) { return value ? safeDateLabel(value) : "Not set"; };
+    var participation = state.participationUi === "solo" ? "Solo" : (state.participationUi === "squad" ? "Squad" : "Team");
+    var plainText = function (id) {
+      return Array.from(byId(id)?.childNodes || []).map(function (node) { return node.textContent.trim(); }).filter(Boolean).join(" ");
+    };
+    var excerpt = function (text) { return text.length > 160 ? text.slice(0, 160) + "…" : text; };
+    var checked = function (id) { return Boolean(byId(id)?.checked); };
+    var extras = [["enableDynamicSeeding", "Dynamic seeding"], ["enableLiveUpdates", "Live updates"], ["enableCertificates", "Certificates"],
+      ["enableChallenges", "Challenges"], ["enableFanVoting", "Fan voting"]]
+      .filter(function (item) { return checked(item[0]); }).map(function (item) { return item[1]; }).join(", ");
+    var links = collectCommunityLinks();
+    var linkText = (Array.isArray(links) ? links : Object.values(links || {}))
+      .map(function (link) { return typeof link === "string" ? link : link.url; }).filter(Boolean).join(", ");
+
+    var groups = [
+      ["Tournament identity", 2, [["Tournament", state.name || "Not set"], ["Game", gameDisplayName(selectedGame)],
+        ["Brief", state.tournamentBrief || "None"], ["Description", excerpt(plainText("description-editor")) || "Not set"],
+        ["Community links", linkText || "None"], ["Support", state.supportContact || "None"]]],
+      ["Competition structure", 3, [["Format", formatLabel(state.format)], ["Capacity", String(state.maxParticipants)],
+        ["Participation", participation], ["Roster", state.rosterMin + "-" + state.rosterMax + " (+" + state.rosterSubs + " subs)"],
+        ["Platform", platformLabel(state.platform)], ["Server", state.serverRegion || "Global"],
+        ["Result proof", formatLabel(elValue("resultProof", "screenshot"))], ["Extras", extras || "None"]]],
+      ["Schedule", 4, [["Registration opens", shortDate(state.registrationStart)], ["Registration closes", shortDate(state.registrationEnd)],
+        ["Starts", shortDate(state.tournamentStart)], ["Ends", shortDate(state.tournamentEnd)],
+        ["Check-in", checked("enableCheckIn") ? elValue("checkInMinutes", "") + " minutes before start" : "Off"],
+        ["Timezone", state.timezone], ["Venue", formatLabel(state.venueMode || "online")], ["Official", state.isOfficial ? "Yes" : "No"]]],
+      ["Eligibility and rules", 5, [["Minimum age", elValue("minAge", "none") === "none" ? "No limit" : elValue("minAge", "")],
+        ["Country", elValue("countryRestriction", "") || "Open"], ["Rank", elValue("rankRestriction", "") || "Open"],
+        ["Rulebook", excerpt(plainText("rulesText-editor")) || "None"]]],
+      ["Entry and rewards", 4, [["Entry fee", entrySummary], ["Payment methods", state.hasEntryFee ? paymentMethods : "Not needed"],
+        ["Prize pool", prizeSummary], ["Prize split", Number(state.prizePool) > 0
+          ? elValue("prizeFirst", "0") + "% / " + elValue("prizeSecond", "0") + "% / " + elValue("prizeThird", "0") + "%" : "None"]]],
+      ["Branding", 2, [["Banner", previewImage("bannerPreview") ? "Added" : "Not added"], ["Logo", previewImage("logoPreview") ? "Added" : "Not added"]]]
     ];
 
     setHtml(
       "reviewContent",
-      rows
-        .map(function (row) {
-          return '<div class="flex items-start justify-between gap-3 rounded-xl border border-white/10 bg-black/20 px-4 py-3"><span class="text-sm text-white/55">' + escapeHtml(row[0]) + '</span><span class="text-right text-sm font-semibold text-white">' + escapeHtml(row[1]) + "</span></div>";
-        })
-        .join("")
+      groups.map(function (group) {
+        return '<section><header><h3>' + group[0] + '</h3><button type="button" data-edit-step="' + group[1] +
+          '" aria-label="Edit ' + group[0].toLowerCase() + '">Edit</button></header><dl>' +
+          group[2].map(function (row) {
+            return "<div><dt>" + escapeHtml(row[0]) + "</dt><dd>" + escapeHtml(row[1]) + "</dd></div>";
+          }).join("") + "</dl></section>";
+      }).join("")
     );
+    renderPreview(entrySummary, prizeSummary, participation);
+  }
+
+  function previewImage(id) {
+    return byId(id)?.querySelector("img")?.src || "";
+  }
+
+  // Representative of the public tournament card (banner, else logo) and event header.
+  // Images are the local data URLs; nothing is uploaded before submission.
+  function renderPreview(entry, prize, participation) {
+    var banner = previewImage("bannerPreview");
+    var logo = previewImage("logoPreview");
+    var art = banner || logo;
+    var name = escapeHtml(state.name || "Untitled Tournament");
+    var game = escapeHtml(gameDisplayName(selectedGame));
+    var start = state.tournamentStart
+      ? new Date(state.tournamentStart).toLocaleDateString("en-US", { month: "short", day: "numeric" }) : "Date not set";
+    var image = function (src, cls) { return src ? '<img class="' + cls + '" src="' + escapeHtml(src) + '" alt="">' : ""; };
+    var card = '<p class="tw-preview-label">Tournament card preview</p><article class="tw-card">' +
+      '<div class="tw-card-art">' + (image(art, "") || "<span>No artwork yet</span>") + "<b>" + participation + "</b><b>Draft</b></div>" +
+      '<div class="tw-card-body"><p><span>' + game + "</span><span>" + escapeHtml(start) + "</span></p><h4>" + name + "</h4>" +
+      "<dl><div><dt>Prize</dt><dd>" + escapeHtml(Number(state.prizePool) > 0 ? prize : "—") + "</dd></div><div><dt>Entry</dt><dd>" +
+      escapeHtml(entry) + "</dd></div><div><dt>Slots</dt><dd>0/" + escapeHtml(String(state.maxParticipants)) + "</dd></div></dl></div></article>";
+    var header = '<p class="tw-preview-label">Event page header (representative)</p><div class="tw-event">' + image(banner, "tw-event-banner") +
+      "<div>" + image(logo, "tw-event-logo") + "<span><strong>" + name + "</strong><small>" + game + " · " +
+      escapeHtml(formatLabel(state.format)) + " · " + escapeHtml(platformLabel(state.platform)) + "</small></span></div></div>";
+    toArray(document.querySelectorAll("[data-card-preview]")).forEach(function (node) {
+      node.innerHTML = card + header;
+    });
+  }
+
+  // Mix a game colour toward white or black until it reads on the theme background.
+  function readableColor(hex, toward, isReadable) {
+    var match = /^#([0-9a-f]{6})$/i.exec(hex || "");
+    if (!match) return "";
+    var rgb = [0, 2, 4].map(function (i) { return parseInt(match[1].substr(i, 2), 16); });
+    var luminance = function (c) {
+      return c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+        .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+    };
+    for (var step = 0; step < 20 && !isReadable(luminance(rgb)); step += 1) {
+      rgb = rgb.map(function (v) { return Math.round(v + (toward - v) * 0.12); });
+    }
+    return "rgb(" + rgb.join(",") + ")";
+  }
+
+  function applyGameTheme(game) {
+    var efootball = /efootball/i.test(game.slug || "");
+    var base = efootball ? "#3d9bff" : game.primary_color;
+    // The payload's placeholder purple means no colour was configured.
+    if (base === "#7c3aed") base = "";
+    var values = {
+      "--game-on-dark": readableColor(base, 255, function (l) { return l >= 0.28; }),
+      "--game-on-light": readableColor(base, 0, function (l) { return l <= 0.16; }),
+      "--game-mark": efootball ? "#ffd60a" : ""
+    };
+    Object.keys(values).forEach(function (name) {
+      if (values[name]) createApp.style.setProperty(name, values[name]);
+      else createApp.style.removeProperty(name);
+    });
   }
 
   function applyGameDefaults(game) {
     if (!game) {
       return;
     }
+    applyGameTheme(game);
 
     state.format = ensureSupportedFormat(game.recommended_format || state.format || "single_elimination");
     var platforms = gamePlatforms(game);
@@ -1634,6 +1693,7 @@
         if (clearBtn) clearBtn.classList.add("hidden");
         empty.classList.remove("hidden");
         if (errorEl) errorEl.classList.add("hidden");
+        updateReviewSummary();
       }
 
       input.addEventListener("change", function () {
@@ -1661,6 +1721,7 @@
           preview.classList.remove("hidden");
           if (clearBtn) clearBtn.classList.remove("hidden");
           empty.classList.add("hidden");
+          updateReviewSummary();
         };
         reader.readAsDataURL(file);
       });
@@ -1926,6 +1987,22 @@
 
     seedScheduleDefaults();
     bindInputs();
+    window.lucide?.createIcons?.();
+    // Previews are open beside the form on desktop and folded away on small screens.
+    var wide = window.matchMedia("(min-width: 1024px)");
+    var syncPreviews = function () {
+      toArray(document.querySelectorAll(".tw-preview")).forEach(function (node) { node.open = wide.matches; });
+    };
+    syncPreviews();
+    wide.addEventListener("change", syncPreviews);
+    // Any choice on any step refreshes the review and previews.
+    ["input", "change", "click"].forEach(function (type) {
+      byId("tournamentForm").addEventListener(type, function () { updateReviewSummary(); });
+    });
+    byId("reviewContent").addEventListener("click", function (event) {
+      var edit = event.target.closest("[data-edit-step]");
+      if (edit) goToStep(edit.dataset.editStep);
+    });
 
     if (selectedGame) {
       applyGameDefaults(selectedGame);

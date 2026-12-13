@@ -268,43 +268,8 @@
 
   [data-rt-editor]:focus-within { border-color: rgba(var(--accent-rgb),0.5) !important; }
 
-  /* Minimal rich-text toolbar */
-  .dc-rt-toolbar {
-    display: flex; gap: 4px; flex-wrap: wrap;
-    padding: 6px 10px; border-radius: 14px 14px 0 0;
-    background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.1);
-    border-bottom: none;
-  }
-  .dc-rt-toolbar button {
-    width: 28px; height: 28px; border-radius: 7px; border: none;
-    background: transparent; color: rgba(255,255,255,0.7);
-    font-size: 13px; font-weight: 700; cursor: pointer;
-    display: grid; place-items: center;
-    transition: background 120ms, color 120ms;
-  }
-  .dc-rt-toolbar button:hover { background: rgba(255,255,255,0.12); color: #fff; }
   .dc-rt-area {
     border-radius: 0 0 14px 14px !important;
-  }
-
-  .sticky-bottom-nav {
-    position: fixed;
-    left: 16px;
-    right: 16px;
-    bottom: 16px;
-    z-index: 40;
-  }
-
-  @media (min-width: 1024px) {
-    .sticky-bottom-nav {
-      left: 384px;
-    }
-  }
-
-  @media (min-width: 1280px) {
-    .sticky-bottom-nav {
-      left: 424px;
-    }
   }
 
   @media (max-width: 1023px) {
@@ -316,29 +281,6 @@
   @media (min-width: 1024px) {
     .mobile-shell {
       display: none;
-    }
-    .desktop-shell {
-      position: fixed;
-      top: 0;
-      left: 0;
-      height: 100vh;
-      width: 360px;
-      display: flex;
-      flex-direction: column;
-      overflow: hidden;
-      z-index: 50;
-    }
-    .main-with-sidebar {
-      margin-left: 360px;
-    }
-  }
-
-  @media (min-width: 1280px) {
-    .desktop-shell {
-      width: 400px;
-    }
-    .main-with-sidebar {
-      margin-left: 400px;
     }
   }
 
@@ -434,9 +376,10 @@
 <link rel="stylesheet" href="{% static 'tournaments/public/css/tournament-wizard.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
+{% block footer %}{% endblock %}
+
 {% block content %}
 <div id="createApp"
-     class="pb-36"
      data-api-create-url="{{ api_create_url }}"
      data-csrf-token="{{ csrf_token }}"
      data-is-staff="{{ is_staff|yesno:'true,false' }}"
@@ -446,38 +389,25 @@
      data-after-balance="{{ after_balance }}">
 
   <div class="app-layer flex min-h-screen w-full flex-col lg:flex-row">
-    <header class="mobile-shell sticky top-0 z-40 border-b border-white/10 bg-black/45 px-4 py-3 backdrop-blur-2xl">
-      <div class="flex items-center justify-between gap-3">
-        <div class="flex min-w-0 items-center gap-3">
-          <div class="flex h-10 w-10 items-center justify-center rounded-2xl border border-white/15 bg-white/5 shadow-[0_0_22px_rgba(var(--accent-rgb),0.28)]">
-            <span class="font-space text-lg font-extrabold">{{ brand.features.coins }}</span>
-          </div>
-          <div class="min-w-0">
-            <h1 class="font-space text-base font-bold tracking-tight">{{ brand.name }}</h1>
-            <p class="text-[10px] font-bold uppercase tracking-[0.22em] text-white/40">Organizer</p>
-          </div>
+    <header class="mobile-shell tw-mobile">
+      <div class="tw-mobile-row">
+        <div class="min-w-0 flex-1">
+          <p id="mobileStepCount">Step 1 of 7</p>
+          <select id="mobileStepSelect" aria-label="Current step. Choose to move to another step"></select>
         </div>
-        <button type="button" id="mobileGuideBtn" class="rounded-2xl border border-white/10 bg-white/5 p-3 text-white/70 transition hover:bg-white/10">?</button>
+        <button type="button" id="mobileGuideBtn" aria-label="Open Organizer Guide"><i data-lucide="book-open" aria-hidden="true"></i></button>
       </div>
-      <div id="mobileStepper" class="mt-4 flex items-center gap-2 overflow-x-auto pb-1"></div>
+      <div class="tw-progress" aria-hidden="true"><i id="mobileProgress"></i></div>
     </header>
 
     <aside class="desktop-shell border-r border-white/10 bg-black/30 backdrop-blur-3xl shadow-[18px_0_70px_rgba(0,0,0,0.42)]">
-      <div class="px-8 pt-8 pb-4 xl:px-10 xl:pt-10">
-        <h2 class="font-space text-lg font-extrabold tracking-tight text-white/80">Create Tournament</h2>
+      <div class="tw-side-head">
+        <h2>Create Tournament</h2>
+        <p id="desktopStepCount">Step 1 of 7</p>
+        <div class="tw-progress" aria-hidden="true"><i id="timelineBar"></i></div>
       </div>
 
-      <div class="flex-1 overflow-hidden px-10 pb-6">
-        <div class="mb-7 flex items-center justify-between">
-          <p class="text-[10px] font-extrabold uppercase tracking-[0.28em] text-white/35">Setup Progress</p>
-          <span id="desktopStepCount" class="text-[10px] font-bold text-white/45">01 / 05</span>
-        </div>
-        <div class="relative pl-1">
-          <div class="absolute bottom-5 left-[18px] top-5 w-px bg-white/10"></div>
-          <div id="timelineBar" class="absolute left-[18px] top-5 w-px bg-[var(--accent)] shadow-[0_0_18px_rgba(var(--accent-rgb),0.75)] transition-all duration-500" style="height:0px"></div>
-          <nav id="desktopStepper" class="relative space-y-4"></nav>
-        </div>
-      </div>
+      <nav id="desktopStepper" class="tw-steps" aria-label="Creation steps"></nav>
 
       <div class="wizard-account border-t border-white/10 p-7">
         <div class="flex items-center justify-between gap-4">
@@ -502,13 +432,13 @@
       </div>
     </aside>
 
-    <main id="mainScroll" class="main-with-sidebar relative flex-1 overflow-y-auto scroll-smooth pb-40">
+    <main id="mainScroll" class="main-with-sidebar relative flex-1 scroll-smooth">
       <p id="wizardError" class="tournament-wizard-error" role="alert" hidden></p>
       <form id="tournamentForm" class="mx-auto w-full max-w-[1320px] px-4 py-8 sm:px-6 lg:px-10 xl:px-14 lg:py-12" novalidate>
 
         <section id="step-1" data-panel class="slide-panel">
           {% if not can_afford and hosting_fee > 0 %}
-          <div class="mb-6 rounded-2xl border border-amber-500/30 bg-amber-500/8 px-4 py-4">
+          <div class="mb-6 rounded-xl bg-amber-500/8 px-4 py-4">
             <div class="flex items-start gap-3">
               <span class="mt-0.5 text-amber-400 text-base shrink-0">⚠</span>
               <div class="flex-1 min-w-0">
@@ -556,7 +486,7 @@
               <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 2 — Details</span>
             </div>
             <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Tournament details.</h2>
-            <p class="mt-3 text-sm text-white/50">Public name, slug, brief, full description, communication links, and visual placeholders.</p>
+            <p class="mt-3 text-sm text-white/50">Name, description, contact details and artwork.</p>
           </div>
 
           <div class="grid gap-5 xl:grid-cols-[1fr_360px]">
@@ -658,18 +588,8 @@
               </div>
             </div>
 
-            <aside class="h-max overflow-hidden rounded-[2rem] border border-white/10 bg-white/5 shadow-2xl backdrop-blur-2xl xl:sticky xl:top-8">
-              <div class="relative h-28 bg-[linear-gradient(135deg,rgba(var(--accent-rgb),0.45),rgba(255,255,255,0.08),rgba(0,0,0,0.15))]"></div>
-              <div class="relative -mt-9 p-6">
-                <div class="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl border border-white/15 bg-black/70 text-sm font-bold text-[var(--accent)]">TOC</div>
-                <p class="text-[10px] font-extrabold uppercase tracking-[0.24em] text-white/40">Live Preview</p>
-                <h3 id="previewName" class="mt-2 break-words font-space text-2xl font-extrabold tracking-tight">Untitled Tournament</h3>
-                <p class="mt-2 text-xs font-bold text-[var(--accent)]">/t/<span id="previewSlug">untitled</span></p>
-                <div class="mt-6 flex flex-wrap gap-2">
-                  <span id="previewGame" class="rounded-full border border-[var(--accent)]/25 bg-[rgba(var(--accent-rgb),0.12)] px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em]">Game</span>
-                  <span id="previewRegion" class="rounded-full border border-white/10 bg-white/6 px-3 py-1.5 text-[10px] font-extrabold uppercase tracking-[0.16em] text-white/65">Event timezone</span>
-                </div>
-              </div>
+            <aside class="h-max xl:sticky xl:top-20" aria-label="Preview">
+              <details class="tw-preview" open><summary>Preview</summary><div data-card-preview></div></details>
             </aside>
           </div>
         </section>
@@ -681,7 +601,7 @@
               <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 3 — Format</span>
             </div>
             <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Format & capacity.</h2>
-            <p class="mt-3 text-sm text-white/50">Configure format support, capacity, participation model, platform and validation profile.</p>
+            <p class="mt-3 text-sm text-white/50">Choose how the competition runs and how many can enter.</p>
           </div>
 
           <div class="grid gap-5 xl:grid-cols-[1fr_360px]">
@@ -767,7 +687,7 @@
                         <input id="enableDynamicSeeding" type="checkbox" class="h-4 w-4 accent-[var(--accent)]">
                       </label>
                       <label class="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-black/25 p-4">
-                        <span><strong class="block text-sm">Live Updates</strong><span class="text-xs text-white/42">Realtime TOC refresh</span></span>
+                        <span><strong class="block text-sm">Live Updates</strong><span class="text-xs text-white/42">Scores refresh automatically</span></span>
                         <input id="enableLiveUpdates" type="checkbox" class="h-4 w-4 accent-[var(--accent)]" checked>
                       </label>
                       <label class="flex items-center justify-between gap-4 rounded-2xl border border-white/10 bg-black/25 p-4">
@@ -790,7 +710,7 @@
 
             <aside class="space-y-5 xl:sticky xl:top-8 xl:h-max">
               <div class="wizard-card rounded-[2rem] p-6">
-                <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Architecture Pulse</h3>
+                <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Summary</h3>
                 <div class="space-y-4 text-sm">
                   <div class="flex justify-between border-b border-white/10 pb-3"><span class="text-white/45">Slots</span><strong id="sumSlots" class="text-[var(--accent)]">16</strong></div>
                   <div class="flex justify-between border-b border-white/10 pb-3"><span class="text-white/45">Roster</span><strong id="sumRoster">5-7</strong></div>
@@ -800,7 +720,7 @@
               </div>
 
               <div class="wizard-card rounded-[2rem] border-[var(--accent)]/25 bg-[rgba(var(--accent-rgb),0.1)] p-5">
-                <p class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[var(--accent)]">Setup Insight</p>
+                <p class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[var(--accent)]">Tip for this game</p>
                 <p id="advisorTip" class="mt-3 text-xs leading-relaxed text-white/70">Select a game to load game-specific advice.</p>
                 <div id="configPreview" class="mt-4 space-y-2 text-xs text-white/65"></div>
               </div>
@@ -869,7 +789,7 @@
                 <p class="mb-4 text-xs text-white/45">Official tournament toggle and Online/LAN/Hybrid venue modes are available for staff and superusers.</p>
                 {% else %}
                 <input id="officialToggle" type="checkbox" class="hidden" disabled>
-                <p class="mb-4 rounded-xl border border-yellow-500/35 bg-yellow-500/10 px-3 py-2 text-xs text-yellow-200">Official, LAN, and Hybrid creation modes are staff-only. Your venue mode is locked to Online.</p>
+                <p class="mb-4 text-xs text-white/55">Official, LAN, and Hybrid creation modes are staff-only. Your venue mode is locked to Online.</p>
                 {% endif %}
 
                 <div class="flex flex-wrap gap-2 rounded-2xl border border-white/10 bg-black/35 p-2">
@@ -916,8 +836,8 @@
               <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
                 <div class="flex items-center justify-between gap-4">
                   <div>
-                    <h3 class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Entry Economy</h3>
-                    <p class="mt-2 text-xs text-white/45">Free by default. Enable paid flow when needed.</p>
+                    <h3 class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Entry fee</h3>
+                    <p class="mt-2 text-xs text-white/45">Free unless you turn this on.</p>
                   </div>
                   <label class="switch">
                     <input id="entryFeeToggle" type="checkbox" aria-label="Charge an entry fee">
@@ -993,7 +913,7 @@
                 </div>
 
 
-                <div class="mt-5 rounded-xl border border-[var(--accent)]/20 bg-[rgba(var(--accent-rgb),0.06)] p-4">
+                <div class="mt-5">
                   <p class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[var(--accent)] mb-2">Advanced Prize Setup</p>
                   <p class="text-xs leading-relaxed text-white/55">Need custom split ratios, {{ brand.features.coins }} prizes, or per-round payouts? The <strong class="text-white/80">Tournament Operations Center (TOC)</strong> offers full prize management after creation — including multi-tier distributions, conditional bonuses, and live payout tracking.</p>
                 </div>
@@ -1001,7 +921,7 @@
             </div>
 
             <aside class="wizard-card h-max rounded-[2rem] p-6 xl:sticky xl:top-8">
-              <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Economy Pulse</h3>
+              <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Entry and prize</h3>
               <div class="space-y-4 text-sm">
                 <div class="flex justify-between border-b border-white/10 pb-3"><span class="text-white/45">Entry</span><strong id="sumEntry" class="text-[var(--accent)]">Free</strong></div>
                 <div class="flex justify-between border-b border-white/10 pb-3"><span class="text-white/45">Currency</span><strong id="sumCurrency">BDT</strong></div>
@@ -1076,7 +996,7 @@
                   <div class="flex gap-2.5"><span class="mt-0.5 text-[var(--accent)] shrink-0">▸</span><span><strong class="text-white/85">No-show policy.</strong> Define and clearly state the waiting period (recommended: 10 min) before a no-show forfeit.</span></div>
                 </div>
               </div>
-              <div class="rounded-xl border border-violet-500/20 bg-violet-500/6 p-4">
+              <div>
                 <p class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-violet-300 mb-1.5">Tip</p>
                 <p class="text-xs text-white/50 leading-relaxed">Use "Generate guide" to auto-fill a starter rulebook, then customise it. Use "Load game template" to get game-specific rules.</p>
               </div>
@@ -1091,40 +1011,14 @@
               <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 6 — Review</span>
             </div>
             <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Review everything.</h2>
-            <p class="mt-3 text-sm text-white/50">Confirm your tournament configuration before proceeding to launch.</p>
+            <p class="mt-3 text-sm text-white/50">Check each section. Nothing is published or opened for registration.</p>
           </div>
 
-          <div class="grid gap-5 xl:grid-cols-[1fr_380px]">
-            <div class="space-y-5">
-              <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
-                <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Tournament Summary</h3>
-                <div id="reviewContent" class="space-y-2 text-sm"></div>
-              </div>
-
-              <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
-                <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Smart Organizer Guide</h3>
-                <div class="space-y-3 text-sm text-white/65">
-                  <p><strong class="text-white">TOC onboarding:</strong> after successful creation you are redirected to the Tournament Operations Center with a guided onboarding flow.</p>
-                  <p><strong class="text-white">Participant Hub:</strong> use the TOC participant and support panels to monitor registrations and verify payment.</p>
-                  <p><strong class="text-white">Bracket lock & check-in:</strong> confirm registration close time and check-in strategy before publishing match progression.</p>
-                  <p><strong class="text-white">Payment verification:</strong> if using manual methods, ensure receiver details and instructions are clearly stated in your rulebook.</p>
-                </div>
-              </div>
-            </div>
-
-            <aside class="relative h-max overflow-hidden rounded-[2rem] border border-[var(--accent)]/25 bg-[linear-gradient(180deg,rgba(var(--accent-rgb),0.18),rgba(255,255,255,0.045),rgba(0,0,0,0.28))] p-6 shadow-[0_0_70px_rgba(var(--accent-rgb),0.16)] backdrop-blur-2xl xl:sticky xl:top-8">
-              <div class="absolute -right-16 -top-16 h-48 w-48 rounded-full bg-[var(--accent)]/25 blur-3xl"></div>
-              <div class="relative">
-                <div class="mx-auto mb-5 flex h-16 w-16 items-center justify-center rounded-full border border-white/20 bg-white/10 text-xs font-extrabold text-white/80">PREVIEW</div>
-                <p class="text-center text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/48">Ready to launch</p>
-                <h3 id="launchName" class="mt-3 text-center font-space text-2xl font-extrabold tracking-tight">Untitled Tournament</h3>
-                <p id="launchGame" class="mt-2 text-center text-xs font-extrabold uppercase tracking-[0.24em] text-[var(--accent)]">Game</p>
-                <div class="mt-6 grid grid-cols-2 gap-3 text-center">
-                  <div class="rounded-2xl border border-white/10 bg-black/25 p-3"><span class="text-[10px] text-white/42">Slots</span><strong id="launchSlots" class="mt-1 block font-space text-lg">16</strong></div>
-                  <div class="rounded-2xl border border-white/10 bg-black/25 p-3"><span class="text-[10px] text-white/42">Entry</span><strong id="launchEntry" class="mt-1 block font-space text-lg">Free</strong></div>
-                </div>
-                <button type="button" data-proceed-launch class="mt-6 w-full rounded-2xl border border-white/15 bg-white/8 px-6 py-3 font-space text-sm font-bold text-white/80 transition hover:bg-white/15">Review draft creation</button>
-              </div>
+          <div class="grid gap-6 xl:grid-cols-[1fr_360px]">
+            <div id="reviewContent" class="tw-review"></div>
+            <aside class="h-max space-y-4 xl:sticky xl:top-20" aria-label="Preview">
+              <details class="tw-preview" open><summary>Preview</summary><div data-card-preview></div></details>
+              <button type="button" data-proceed-launch class="tw-primary w-full">Continue to create draft</button>
             </aside>
           </div>
         </section>
@@ -1135,8 +1029,8 @@
               <span class="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_16px_rgba(52,211,153,1)]"></span>
               <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 7 · Create draft</span>
             </div>
-            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Ready to deploy.</h2>
-            <p class="mt-3 text-sm text-white/50">Review the hosting fee and launch your tournament to the {{ brand.name }} network.</p>
+            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Create your draft.</h2>
+            <p class="mt-3 text-sm text-white/50">Confirm the hosting cost. The draft stays private until you publish it.</p>
           </div>
 
           <div class="grid gap-5 xl:grid-cols-[1fr_400px]">
@@ -1150,7 +1044,7 @@
                   <div class="flex items-center justify-between py-4"><span class="text-white/65">Balance After Creation</span><strong class="font-space text-base {% if can_afford %}text-emerald-400{% else %}text-red-400{% endif %}">{% if can_afford %}{{ after_balance }} {{ brand.features.coins }}{% else %}Insufficient{% endif %}</strong></div>
                 </div>
                 {% if not can_afford %}
-                <div class="mt-4 rounded-xl border border-red-500/35 bg-red-500/10 p-4">
+                <div class="mt-4 rounded-xl bg-red-500/10 p-4">
                   <p class="text-sm font-bold text-red-300 mb-1">Insufficient {{ brand.features.coins }}</p>
                   <p class="text-xs text-red-200/70">You need at least {{ hosting_fee }} {{ brand.features.coins }} to host a tournament. Top up your wallet to continue.</p>
                 </div>
@@ -1161,7 +1055,7 @@
                 {% endif %}
               </div>
               {% else %}
-              <div class="wizard-card rounded-[2rem] border-emerald-500/25 bg-emerald-500/5 p-5 sm:p-7">
+              <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
                 <div class="flex items-center gap-3">
                   <span class="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400 text-lg">✓</span>
                   <div>
@@ -1174,66 +1068,34 @@
 
               <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
                 <h3 class="mb-4 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">What happens next?</h3>
-                <div class="space-y-2">
-                  <div class="flex items-start gap-3 rounded-xl border border-white/8 bg-black/20 px-4 py-3">
-                    <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-emerald-500/20 text-[10px] font-bold text-emerald-400">✓</span>
-                    <div>
-                      <p class="text-sm font-semibold text-white/85">Tournament created as Draft</p>
-                      <p class="mt-0.5 text-xs text-white/45">Your tournament page is ready but not yet visible to participants.</p>
-                    </div>
-                  </div>
-                  <div class="flex items-start gap-3 rounded-xl border border-[var(--accent)]/20 bg-[rgba(var(--accent-rgb),0.06)] px-4 py-3">
-                    <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[rgba(var(--accent-rgb),0.2)] text-[10px] font-bold text-[var(--accent)]">→</span>
-                    <div>
-                      <p class="text-sm font-semibold text-white/85">Next: Publish to open registration</p>
-                      <p class="mt-0.5 text-xs text-white/45">You'll land in the Tournament Control Center. The <strong class="text-white/70">Launch Guide</strong> walks you through every step.</p>
-                    </div>
-                  </div>
-                  <div class="flex items-start gap-3 rounded-xl border border-white/8 bg-black/20 px-4 py-3">
-                    <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-white/60">+</span>
-                    <div>
-                      <p class="text-sm font-semibold text-white/85">Optional: upload logo &amp; banner</p>
-                      <p class="mt-0.5 text-xs text-white/45">Upload now above, or later from TOC → Settings → Branding. Both work.</p>
-                    </div>
-                  </div>
-                  <div class="flex items-start gap-3 rounded-xl border border-white/8 bg-black/20 px-4 py-3">
-                    <span class="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-white/10 text-[10px] font-bold text-white/60">{% if is_staff %}0{% else %}{{ hosting_fee }}{% endif %}</span>
-                    <div>
-                      <p class="text-sm font-semibold text-white/85">{% if is_staff %}Free hosting (staff exempt){% else %}{{ hosting_fee }} {{ brand.features.coins }} hosting fee deducted{% endif %}</p>
-                      <p class="mt-0.5 text-xs text-white/45">Charged on successful creation only. No partial charges on failure.</p>
-                    </div>
-                  </div>
-                </div>
+                <ul class="tw-list">
+                  <li><i data-lucide="lock" aria-hidden="true"></i><div><strong>Saved as a private draft</strong><p>Creating it does not publish it or open registration.</p></div></li>
+                  <li><i data-lucide="send" aria-hidden="true"></i><div><strong>Publish when you are ready</strong><p>You land in the Control Center, where the Launch Guide walks you through it.</p></div></li>
+                  <li><i data-lucide="image" aria-hidden="true"></i><div><strong>Logo and banner are optional</strong><p>Add them now or later in Settings → Branding.</p></div></li>
+                  <li><i data-lucide="coins" aria-hidden="true"></i><div><strong>{% if is_staff %}Free hosting (staff exempt){% else %}{{ hosting_fee }} {{ brand.features.coins }} hosting fee{% endif %}</strong><p>Charged on successful creation only. No partial charges on failure.</p></div></li>
+                </ul>
               </div>
             </div>
 
-            <aside class="relative h-max overflow-hidden rounded-[2rem] border border-emerald-500/30 bg-[linear-gradient(180deg,rgba(52,211,153,0.1),rgba(0,0,0,0.35))] p-6 shadow-[0_0_70px_rgba(52,211,153,0.1)] backdrop-blur-2xl xl:sticky xl:top-8">
-              <div class="absolute -right-12 -top-12 h-40 w-40 rounded-full bg-emerald-500/15 blur-3xl"></div>
-              <div class="relative">
-                <div class="mx-auto mb-5 flex h-20 w-20 items-center justify-center rounded-full border border-white/20 bg-white text-sm font-extrabold text-black">TOC</div>
-                <p class="text-center text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/48">Deployment Contract</p>
-                <h3 id="launchNameFinal" class="mt-3 text-center font-space text-2xl font-extrabold tracking-tight">Untitled Tournament</h3>
-                <p id="launchGameFinal" class="mt-2 text-center text-xs font-extrabold uppercase tracking-[0.24em] text-emerald-400">Game</p>
-                <div class="mt-6 grid grid-cols-2 gap-3 text-center">
-                  <div class="rounded-2xl border border-white/10 bg-black/25 p-3"><span class="text-[10px] text-white/42">Slots</span><strong id="launchSlotsFinal" class="mt-1 block font-space text-lg">16</strong></div>
-                  <div class="rounded-2xl border border-white/10 bg-black/25 p-3"><span class="text-[10px] text-white/42">Entry</span><strong id="launchEntryFinal" class="mt-1 block font-space text-lg">Free</strong></div>
-                </div>
-                <button id="btnSubmit" type="button" class="mt-7 w-full rounded-2xl bg-white px-6 py-4 font-space text-base font-extrabold text-black transition hover:-translate-y-0.5 hover:shadow-[0_18px_60px_rgba(255,255,255,0.26)] {% if not can_afford and not is_staff %}opacity-50 cursor-not-allowed{% endif %}" {% if not can_afford and not is_staff %}disabled{% endif %}>
-                  {% if hosting_fee %}Pay {{ hosting_fee }} {{ brand.features.coins }} &amp; create draft{% else %}Create tournament draft{% endif %}
-                </button>
-                {% if not is_staff %}
-                <p class="mt-3 text-center text-[10px] text-white/35">{{ hosting_fee }} {{ brand.features.coins }} will be deducted from your balance</p>
-                {% endif %}
-              </div>
+            <aside class="wizard-card tw-create h-max p-6 xl:sticky xl:top-20">
+              <h3 id="launchNameFinal" class="break-words text-xl font-bold">Untitled Tournament</h3>
+              <p id="launchGameFinal" class="mt-1 text-sm text-[var(--accent)]">Game</p>
+              <dl class="mt-4 grid grid-cols-2 gap-3 text-sm">
+                <div><dt class="text-white/55">Slots</dt><dd id="launchSlotsFinal" class="font-bold">16</dd></div>
+                <div><dt class="text-white/55">Entry</dt><dd id="launchEntryFinal" class="font-bold">Free</dd></div>
+              </dl>
+              <button id="btnSubmit" type="button" class="tw-primary mt-6 w-full {% if not can_afford and not is_staff %}opacity-50 cursor-not-allowed{% endif %}" {% if not can_afford and not is_staff %}disabled{% endif %}>
+                {% if hosting_fee %}Pay {{ hosting_fee }} {{ brand.features.coins }} &amp; create draft{% else %}Create tournament draft{% endif %}
+              </button>
+              {% if not is_staff %}
+              <p class="mt-3 text-center text-xs text-white/55">{{ hosting_fee }} {{ brand.features.coins }} will be deducted from your balance</p>
+              {% endif %}
             </aside>
 
 
           </div>
         </section>
       </form>
-    </main>
-  </div>
-
   <div class="sticky-bottom-nav">
     <div class="wizard-actions mx-auto flex max-w-[1320px] items-center gap-3 rounded-xl border px-3 py-1.5">
       <button id="prevBtn" type="button" class="hidden items-center gap-1 rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-xs font-bold text-white/70 transition hover:bg-white/10 sm:px-4">Back</button>
@@ -1245,6 +1107,8 @@
       <span id="bottomStepLabel" class="text-[10px] font-bold uppercase tracking-wider text-white/40">1 / 7</span>
       <button id="nextBtn" type="button" class="inline-flex items-center gap-1 rounded-xl bg-white px-4 py-2 font-space text-xs font-extrabold text-black transition hover:-translate-y-0.5 hover:shadow-[0_12px_30px_rgba(255,255,255,0.18)] sm:px-6">Continue</button>
     </div>
+  </div>
+    </main>
   </div>
 
   <div role="status" id="toast" class="pointer-events-none fixed left-1/2 top-5 z-[70] hidden -translate-x-1/2 max-w-sm w-[90vw] rounded-2xl border border-white/10 bg-black/85 px-5 py-3 text-sm font-semibold text-white shadow-2xl backdrop-blur-2xl text-center"></div>
@@ -1267,7 +1131,7 @@
       </div>
       <div class="max-h-[70vh] overflow-y-auto p-6 space-y-5">
 
-        <div class="rounded-xl border border-[var(--accent)]/20 bg-[var(--accent)]/6 px-4 py-3">
+        <div>
           <p class="text-[10px] font-extrabold uppercase tracking-[0.2em] text-[var(--accent)] mb-1">Wizard Steps</p>
           <p class="text-xs text-white/60">Game → Details → Format → Schedule &amp; Payment → Rules → Review → Create draft</p>
         </div>
@@ -1320,7 +1184,7 @@
             </div>
           </div>
 
-          <div class="rounded-xl border border-emerald-500/20 bg-emerald-500/6 px-4 py-3 mt-2">
+          <div class="border-t border-white/8 pt-4">
             <p class="text-[10px] font-extrabold uppercase tracking-[0.18em] text-emerald-400 mb-1">Pro Tip</p>
             <p class="text-xs text-white/55">Run a test tournament with friends first. Use it to find gaps in your rulebook, test payment flow, and practice the TOC tools before going public.</p>
           </div>
@@ -1354,6 +1218,7 @@
 {% endblock %}
 
 {% block extra_js %}
+<script src="https://unpkg.com/lucide@0.468.0/dist/umd/lucide.min.js"></script>
 <script src="{% static 'tournaments/js/rich-text-editor.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'js/tournament_create.js' %}?v={{ STATIC_VERSION }}"></script>
 {% endblock %}
