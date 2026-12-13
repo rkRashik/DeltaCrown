@@ -1584,6 +1584,7 @@ class TournamentDetailView(DetailView):
 
                 group_summaries.append({
                     'name': group.name,
+                    'provisional': not any(s.is_advancing or s.is_eliminated for s in group_standings),
                     'advancers': advancers,
                     'others': others
                 })

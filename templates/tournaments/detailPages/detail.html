@@ -1600,7 +1600,7 @@
                         <div class="glass-panel rounded-2xl p-5 border border-white/10">
                             <div class="flex items-center justify-between mb-3">
                                 <h4 class="font-display font-bold text-lg text-white">{{ group.name }}</h4>
-                                <span class="text-[10px] uppercase tracking-widest text-gray-500">Advancers</span>
+                                <span class="text-[10px] uppercase tracking-widest text-gray-500">{% if group.provisional %}Currently in qualifying position{% else %}Advancers{% endif %}</span>
                             </div>
                             <div class="space-y-2">
                                 {% for entry in group.advancers %}
@@ -1950,7 +1950,7 @@
                                 <article class="glass-panel rounded-2xl border border-white/10 p-5">
                                     <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
                                         <h4 class="font-display font-bold text-lg text-white">{{ group.name }}</h4>
-                                        <span class="text-[9px] uppercase tracking-widest text-gray-500">{{ group.advancers|length }} Advancer{{ group.advancers|length|pluralize }}</span>
+                                        <span class="text-[9px] uppercase tracking-widest text-gray-500">{% if group.provisional %}Currently in qualifying position{% else %}{{ group.advancers|length }} Advancer{{ group.advancers|length|pluralize }}{% endif %}</span>
                                     </div>
                                     <div class="space-y-2">
                                         {% for entry in group.advancers %}

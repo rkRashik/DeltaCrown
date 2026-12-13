@@ -142,6 +142,14 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             })
             return
 
+        minimum = await self._minimum_participants()
+        if len(participants) < minimum:
+            await self.send_json({
+                "type": "error",
+                "message": f"{len(participants)} confirmed; this event needs at least {minimum} to start.",
+            })
+            return
+
         # ── Group Architecture: Create/update groups if config provided ──
         arch = content.get("group_architecture")
         if arch:
@@ -901,6 +909,11 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                 "groups": list(assignments), "group_size": max(map(len, assignments.values())),
                 "assignments": assignments, "queue": [], "drawn_count": len(rows), "total": len(rows),
                 "finalized": True}
+
+    @database_sync_to_async
+    def _minimum_participants(self):
+        from apps.tournaments.models import Tournament
+        return Tournament.objects.values_list("min_participants", flat=True).get(id=self.tournament_id)
 
     @database_sync_to_async
     def _draw_committed(self):

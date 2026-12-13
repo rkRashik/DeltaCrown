@@ -1152,8 +1152,15 @@ class GroupStageService:
                 for rank, standing in enumerate(sorted_standings, start=1):
                     needs_update = (standing.rank != rank)
                     standing.rank = rank
-                    standing.is_advancing = rank <= group.advancement_count
-                    standing.is_eliminated = rank > group.advancement_count
+                    # Nobody has qualified or gone out while the group is unplayed.
+                    conclusive = group.id not in unfinished and bool(standing.points or standing.matches_played)
+                    advancing = conclusive and rank <= group.advancement_count
+                    eliminated = conclusive and rank > group.advancement_count
+                    needs_update = needs_update or (
+                        (standing.is_advancing, standing.is_eliminated) != (advancing, eliminated)
+                    )
+                    standing.is_advancing = advancing
+                    standing.is_eliminated = eliminated
                     if needs_update:
                         standings_to_fix.append(standing)
                     participant_id = standing.team_id if standing.team_id else standing.user_id
@@ -1300,9 +1307,10 @@ class GroupStageService:
                 if not standing_obj:
                     continue
                 standing_obj.rank = rank
-                open_place = data.get('qualification_open', False)
-                standing_obj.is_advancing = not open_place and rank <= group.advancement_count
-                standing_obj.is_eliminated = not open_place and rank > group.advancement_count
+                # Qualified or eliminated is final wording: only for a finished group and a settled place.
+                settled = group.id not in unfinished and not data.get('qualification_open', False)
+                standing_obj.is_advancing = settled and rank <= group.advancement_count
+                standing_obj.is_eliminated = settled and rank > group.advancement_count
                 standing_obj.matches_played = data["matches_played"]
                 standing_obj.points = data["points"]
                 standing_obj.matches_won = data["wins"]

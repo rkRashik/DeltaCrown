@@ -258,3 +258,21 @@ def test_an_oversized_prize_is_refused_and_nothing_is_stored(efootball):
         PrizeConfigService.save_config(t, {'currency': 'BDT', 'fiat_pool': 1500, 'coin_pool': 15001000500})
     t.refresh_from_db()
     assert 'prizes' not in (t.config or {})
+
+
+def test_the_event_cannot_be_drawn_or_go_live_below_its_minimum(efootball, monkeypatch):
+    from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
+    monkeypatch.setattr('channels.db.close_old_connections', lambda: None)
+    organizer, t = _event(efootball, 8, 2)
+    GroupStanding.objects.filter(group__tournament=t).delete()
+    Registration.objects.filter(pk=Registration.objects.filter(tournament=t).first().pk).update(
+        status=Registration.CANCELLED)
+    Tournament.objects.filter(pk=t.pk).update(status=Tournament.REGISTRATION_CLOSED)
+    t.refresh_from_db()
+    allowed, why = TournamentLifecycleService.can_transition(t, Tournament.LIVE)
+    assert not allowed and 'minimum is 8' in why
+    consumer = GroupDrawConsumer()
+    consumer.tournament_id, consumer.user = t.id, organizer
+    consumer.send_json = AsyncMock()
+    async_to_sync(consumer._handle_init_draw)({'group_architecture': {'num_groups': 2, 'group_size': 4}})
+    assert 'at least 8' in consumer.send_json.await_args.args[0]['message']

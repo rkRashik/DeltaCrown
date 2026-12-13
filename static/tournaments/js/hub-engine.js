@@ -6366,6 +6366,14 @@ const HubEngine = (() => {
     }
   }
 
+  // Until a group is finished (and any tie settled) a place is only the current one.
+  function _provisionalPlace(row, advancing) {
+    if (row.is_advancing || row.is_eliminated || !advancing || !row.matches_played) return '';
+    const text = row.tie_pending ? 'Level — organizer to decide'
+      : row.rank <= advancing ? 'Currently in qualifying position' : 'Currently outside qualifying positions';
+    return `<span class="text-xs text-gray-400">${text}</span>`;
+  }
+
   function _renderStandings(data) {
     _hide('standings-skeleton');
 
@@ -6532,6 +6540,7 @@ const HubEngine = (() => {
           const youLabel = isYou ? `<span class="text-xs text-[color:var(--ol-saffron)] font-bold">You</span>` : '';
           const advancingBadge = (row.is_advancing && !isYou) ? `<span class="text-xs text-[#7fd3a0] font-bold">Qualified</span>` : '';
           const eliminatedBadge = (row.is_eliminated && !isYou) ? `<span class="text-xs text-[#f0857b]/60 font-bold">Eliminated</span>` : '';
+          const provisionalBadge = _provisionalPlace(row, data.advancing_per_group);
           const avatarInner = _renderAvatarInner(row.name || 'TBD', row.logo_url || '', '', 'w-10 h-10 rounded-lg object-cover');
 
           const gdColor = row.goal_difference > 0 ? 'text-[#7fd3a0]' : row.goal_difference < 0 ? 'text-[#f0857b]' : 'text-gray-300';
@@ -6553,7 +6562,7 @@ const HubEngine = (() => {
 
           html += `<tr class="${youRowCls}">`;
           html += `<td class="p-5 text-center">${rankBadge}</td>`;
-          html += `<td class="p-5"><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-lg bg-[#050508] overflow-hidden${avatarRing}">${avatarInner}</div><div class="flex flex-col"><span class="${nameCls}">${_esc(row.name)}</span>${youLabel}${advancingBadge}${eliminatedBadge}</div></div></td>`;
+          html += `<td class="p-5"><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-lg bg-[#050508] overflow-hidden${avatarRing}">${avatarInner}</div><div class="flex flex-col"><span class="${nameCls}">${_esc(row.name)}</span>${youLabel}${advancingBadge}${eliminatedBadge}${provisionalBadge}</div></div></td>`;
           html += `<td class="p-5 text-center text-gray-300">${row.matches_played}</td>`;
           html += `<td class="p-5 text-center font-bold" style="color:#7fd3a0">${row.won}</td>`;
           html += `<td class="p-5 text-center text-gray-500">${row.drawn}</td>`;

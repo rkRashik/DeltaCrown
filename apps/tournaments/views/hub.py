@@ -4963,6 +4963,10 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         'is_you': is_you,
                         'is_advancing': s.is_advancing,
                         'is_eliminated': s.is_eliminated,
+                        'tie_pending': any(
+                            pid in tie['participants']
+                            for tie in (group.config or {}).get('unresolved_ties', [])
+                        ),
                         'matches_played': s.matches_played,
                         'won': s.matches_won,
                         'drawn': s.matches_drawn,
@@ -5002,6 +5006,7 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                 'has_standings': True,
                 'standings_type': 'groups',
                 'groups': groups_data,
+                'advancing_per_group': next((g.advancement_count for g in groups), None),
                 'current_stage': current_stage,
                 'effective_status': effective_status,
                 'stage_label': 'Group Stage Standings',
