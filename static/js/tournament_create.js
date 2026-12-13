@@ -226,13 +226,13 @@
   var csrfToken = createApp.dataset.csrfToken || getCookie("csrftoken");
 
   var steps = [
-    { id: 1, title: "Game", sub: "Select game" },
-    { id: 2, title: "Details", sub: "Name & info" },
-    { id: 3, title: "Format", sub: "Bracket & roster" },
-    { id: 4, title: "Schedule & Payment", sub: "Dates & fees" },
-    { id: 5, title: "Rules", sub: "Eligibility & rulebook" },
-    { id: 6, title: "Review", sub: "Summary" },
-    { id: 7, title: "Create draft", sub: "Review hosting costs" }
+    { id: 1, title: "Game", sub: "Select game", icon: "Gamepad2" },
+    { id: 2, title: "Details", sub: "Name & info", icon: "FileText" },
+    { id: 3, title: "Format", sub: "Bracket & roster", icon: "Swords" },
+    { id: 4, title: "Schedule & Payment", sub: "Dates & fees", icon: "CalendarDays" },
+    { id: 5, title: "Rules", sub: "Eligibility & rulebook", icon: "ScrollText" },
+    { id: 6, title: "Review", sub: "Summary", icon: "ListChecks" },
+    { id: 7, title: "Create draft", sub: "Review hosting costs", icon: "Rocket" }
   ];
 
   var currentStep = 1;
@@ -516,41 +516,36 @@
     return "team";
   }
 
+  function stepIcon(name) {
+    var icon = window.lucide?.icons?.[name];
+    return icon ? window.lucide.createElement(icon, { width: 16, height: 16, "aria-hidden": "true" }) : null;
+  }
+
   function renderSteppers() {
     var desktop = byId("desktopStepper");
-    var mobile = byId("mobileStepper");
+    var select = byId("mobileStepSelect");
 
     if (desktop) {
       desktop.innerHTML = steps
         .map(function (step) {
           return (
-            '<button type="button" data-step-jump="' + step.id + '" class="group flex w-full items-center gap-4 rounded-2xl p-3 text-left transition hover:bg-white/5">' +
-              '<span data-step-dot="' + step.id + '" class="step-dot relative z-10 flex h-9 w-9 items-center justify-center rounded-2xl border border-white/15 bg-black/45 text-xs font-extrabold text-white/50">' +
-                step.id +
-              "</span>" +
-              '<span class="min-w-0">' +
-                '<span data-step-title="' + step.id + '" class="block font-space text-sm font-bold text-white/55">' + escapeHtml(step.title) + "</span>" +
-                '<span class="mt-1 block text-[10px] font-bold uppercase tracking-[0.18em] text-white/30">' + escapeHtml(step.sub) + "</span>" +
-              "</span>" +
+            '<button type="button" class="tw-step" data-step-jump="' + step.id + '">' +
+              '<span class="tw-step-icon" data-step-dot="' + step.id + '"></span>' +
+              "<span><strong>" + escapeHtml(step.title) + "</strong><small>" + escapeHtml(step.sub) + "</small></span>" +
             "</button>"
           );
         })
         .join("");
     }
 
-    if (mobile) {
-      mobile.innerHTML = steps
-        .map(function (step) {
-          return (
-            '<button type="button" data-step-jump="' + step.id + '" class="rounded-full border border-white/10 bg-white/5 px-3 py-2 text-[11px] font-bold text-white/55">' +
-              '<span data-mobile-step-dot="' + step.id + '" class="mr-2 inline-flex h-5 w-5 items-center justify-center rounded-full bg-black/45 text-[10px]">' +
-                step.id +
-              "</span>" +
-              escapeHtml(step.title) +
-            "</button>"
-          );
-        })
-        .join("");
+    if (select) {
+      select.innerHTML = steps.map(function (step) {
+        return '<option value="' + step.id + '">' + escapeHtml(step.title) + "</option>";
+      }).join("");
+      select.addEventListener("change", function () {
+        goToStep(toInt(select.value, 1));
+        select.value = String(currentStep);
+      });
     }
 
     toArray(document.querySelectorAll("[data-step-jump]")).forEach(function (button) {
@@ -562,13 +557,13 @@
   }
 
   function updateStepperUi() {
-    var ratio = ((currentStep - 1) / (steps.length - 1)) * 100;
-    setText("desktopStepCount", String(currentStep).padStart(2, "0") + " / " + String(steps.length).padStart(2, "0"));
-
-    var timelineBar = byId("timelineBar");
-    if (timelineBar) {
-      timelineBar.style.height = "calc(" + ratio + "% - 6px)";
-    }
+    var percent = ((currentStep / steps.length) * 100) + "%";
+    setText("desktopStepCount", "Step " + currentStep + " of " + steps.length);
+    setText("mobileStepCount", "Step " + currentStep + " of " + steps.length);
+    ["timelineBar", "mobileProgress"].forEach(function (id) {
+      if (byId(id)) byId(id).style.width = percent;
+    });
+    if (byId("mobileStepSelect")) byId("mobileStepSelect").value = String(currentStep);
 
     var bottomProgress = byId("bottomProgress");
     if (bottomProgress) {
@@ -581,36 +576,16 @@
     }
 
     steps.forEach(function (step) {
-      var done = step.id < currentStep;
-      var active = step.id === currentStep;
-
       var dot = document.querySelector('[data-step-dot="' + step.id + '"]');
-      if (dot) {
-        dot.classList.remove("active", "done");
-        if (done) {
-          dot.classList.add("done");
-          dot.textContent = "OK";
-        } else if (active) {
-          dot.classList.add("active");
-          dot.textContent = String(step.id);
-        } else {
-          dot.textContent = String(step.id);
-        }
-      }
-
-      var mobileDot = document.querySelector('[data-mobile-step-dot="' + step.id + '"]');
-      if (mobileDot) {
-        mobileDot.classList.remove("active", "done");
-        if (done) {
-          mobileDot.classList.add("done");
-          mobileDot.textContent = "OK";
-        } else if (active) {
-          mobileDot.classList.add("active");
-          mobileDot.textContent = String(step.id);
-        } else {
-          mobileDot.textContent = String(step.id);
-        }
-      }
+      if (!dot) return;
+      var done = step.id < currentStep;
+      var button = dot.parentElement;
+      button.classList.toggle("done", done);
+      button.classList.toggle("active", step.id === currentStep);
+      if (step.id === currentStep) button.setAttribute("aria-current", "step");
+      else button.removeAttribute("aria-current");
+      button.setAttribute("aria-label", step.title + (done ? ", completed" : ""));
+      dot.replaceChildren(stepIcon(done ? "Check" : step.icon) || String(step.id));
     });
 
     toArray(document.querySelectorAll("[data-panel]")).forEach(function (panel) {
@@ -1247,10 +1222,42 @@
     });
   }
 
+  // Mix a game colour toward white or black until it reads on the theme background.
+  function readableColor(hex, toward, isReadable) {
+    var match = /^#([0-9a-f]{6})$/i.exec(hex || "");
+    if (!match) return "";
+    var rgb = [0, 2, 4].map(function (i) { return parseInt(match[1].substr(i, 2), 16); });
+    var luminance = function (c) {
+      return c.map(function (v) { v /= 255; return v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); })
+        .reduce(function (sum, v, i) { return sum + v * [0.2126, 0.7152, 0.0722][i]; }, 0);
+    };
+    for (var step = 0; step < 20 && !isReadable(luminance(rgb)); step += 1) {
+      rgb = rgb.map(function (v) { return Math.round(v + (toward - v) * 0.12); });
+    }
+    return "rgb(" + rgb.join(",") + ")";
+  }
+
+  function applyGameTheme(game) {
+    var efootball = /efootball/i.test(game.slug || "");
+    var base = efootball ? "#3d9bff" : game.primary_color;
+    // The payload's placeholder purple means no colour was configured.
+    if (base === "#7c3aed") base = "";
+    var values = {
+      "--game-on-dark": readableColor(base, 255, function (l) { return l >= 0.28; }),
+      "--game-on-light": readableColor(base, 0, function (l) { return l <= 0.16; }),
+      "--game-mark": efootball ? "#ffd60a" : ""
+    };
+    Object.keys(values).forEach(function (name) {
+      if (values[name]) createApp.style.setProperty(name, values[name]);
+      else createApp.style.removeProperty(name);
+    });
+  }
+
   function applyGameDefaults(game) {
     if (!game) {
       return;
     }
+    applyGameTheme(game);
 
     state.format = ensureSupportedFormat(game.recommended_format || state.format || "single_elimination");
     var platforms = gamePlatforms(game);
@@ -1980,6 +1987,14 @@
 
     seedScheduleDefaults();
     bindInputs();
+    window.lucide?.createIcons?.();
+    // Previews are open beside the form on desktop and folded away on small screens.
+    var wide = window.matchMedia("(min-width: 1024px)");
+    var syncPreviews = function () {
+      toArray(document.querySelectorAll(".tw-preview")).forEach(function (node) { node.open = wide.matches; });
+    };
+    syncPreviews();
+    wide.addEventListener("change", syncPreviews);
     // Any choice on any step refreshes the review and previews.
     ["input", "change", "click"].forEach(function (type) {
       byId("tournamentForm").addEventListener(type, function () { updateReviewSummary(); });
