@@ -255,7 +255,7 @@ Add `waitlist_enabled` (boolean) beside `max_waitlist_size`, where 0 keeps meani
 - Live draw: optional per-device music and spoken reveals (browser voices; text only where no voice exists).
 - Verification is targeted tests plus one Passport-free journey on a synthetic database. There is no full-suite result for the final revision: the whole-repository run hangs at `test_completion_certificates.py::test_a_render_failure_is_reported_and_leaves_no_half_made_certificate`, which hangs the same way on `0167487e`.
 - Release: no migration; run `collectstatic` (new `static/tournaments/draw/`). Rollback is the previous revision; the only new data are optional JSON keys that older code ignores.
-- Open: the mobile app still requires a Passport; draw does not disclose byes beforehand; playoff-drawn lock is not enforced on Django admin or `tournament_ops` dispute paths; legacy team registration endpoint has not had the same eligibility hardening as solo.
+- Open: the mobile app still requires a Passport; draw does not disclose byes beforehand; playoff-drawn lock is not enforced on Django admin or `tournament_ops` dispute paths.
 
 ### Deferred until after the eFootball pilot (owner decision, 2026-12-12)
 
