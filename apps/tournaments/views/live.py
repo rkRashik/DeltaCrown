@@ -1948,7 +1948,8 @@ class TournamentResultsView(DetailView):
     def _calculate_tournament_stats(self, tournament):
         """Calculate tournament statistics."""
         stats = {
-            'total_participants': tournament.registrations.count(),
+            'total_participants': tournament.registrations.filter(
+                status__in=(Registration.CONFIRMED, Registration.AUTO_APPROVED), is_deleted=False).count(),
             'total_matches': tournament.matches.count(),
             'completed_matches': tournament.matches.filter(state=Match.COMPLETED).count(),
         }

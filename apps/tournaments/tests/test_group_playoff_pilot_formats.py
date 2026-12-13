@@ -224,3 +224,16 @@ def test_a_playoff_match_cannot_end_level(efootball):
     TOCMatchesService.submit_score(match.id, t, p1_score=1, p2_score=1, user_id=organizer.id, winner_side=2)
     match.refresh_from_db()
     assert match.winner_id == match.participant2_id
+
+
+@pytest.mark.django_db
+def test_public_results_show_zero_scores_and_count_only_players(efootball, client):
+    organizer, t = _event(efootball, players=4, groups=2)
+    GroupStageService.generate_group_matches(GroupStage.objects.get(tournament=t).id)
+    for m in Match.objects.filter(tournament=t):
+        _score(t, organizer, m, 0, 0)
+    Registration.objects.create(tournament=t, user=organizer, status=Registration.CANCELLED, registration_data={})
+    Tournament.objects.filter(pk=t.pk).update(status=Tournament.COMPLETED)
+    page = client.get(reverse('tournaments:results', args=[t.slug]))
+    assert page.context['stats']['total_participants'] == 4
+    assert '0 - 0' in ' '.join(page.content.decode().split())

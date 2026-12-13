@@ -147,7 +147,7 @@
                 </span>
               </div>
               <span class="text-sm font-mono text-gray-400 flex-shrink-0 ml-2">
-                {{ match.participant1_score|default:"—" }} - {{ match.participant2_score|default:"—" }}
+                {% if match.state == "scheduled" %}—{% else %}{{ match.participant1_score|default_if_none:"—" }}{% endif %} - {% if match.state == "scheduled" %}—{% else %}{{ match.participant2_score|default_if_none:"—" }}{% endif %}
               </span>
             </a>
           {% endfor %}
