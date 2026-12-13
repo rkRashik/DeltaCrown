@@ -189,3 +189,14 @@ def test_recorded_decision_lapses_when_a_result_changes(setup):
     play(tournament, groups[0], members[0], {**CYCLE, (0, 3): (3, 0), (1, 3): (2, 0)})
 
     assert table(stage, groups[0])[:3] == [members[0][i] for i in (0, 1, 2)]
+
+
+def test_reschedule_request_accepts_the_console_time_and_refuses_junk(setup):
+    from apps.tournaments.api.toc.matches_service import TOCMatchesService
+    tournament, _, groups, _, organizer = setup
+    match = a_match(tournament, groups[0])
+    data = TOCMatchesService.request_reschedule(
+        match.id, tournament, new_time='2030-01-01T10:00:00.000Z', user_id=organizer.id)
+    assert data['new_time'].startswith('2030-01-01T10:00')
+    with pytest.raises(ValueError, match='valid'):
+        TOCMatchesService.request_reschedule(match.id, tournament, new_time='soon', user_id=organizer.id)

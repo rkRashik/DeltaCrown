@@ -20,6 +20,7 @@ from django.db import transaction
 from django.db.models import Q, Count
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 
 from apps.tournaments.models.match import Match
 from apps.tournaments.models.match_operations import (
@@ -604,6 +605,11 @@ class TOCMatchesService:
         user_id: int,
     ) -> Dict[str, Any]:
         match = Match.objects.get(pk=match_id, tournament=tournament)
+        new_time = parse_datetime(str(new_time or ''))
+        if not new_time:
+            raise ValueError('Choose a valid new date and time.')
+        if timezone.is_naive(new_time):
+            new_time = timezone.make_aware(new_time)
         req = RescheduleRequest.objects.create(
             match=match,
             requested_by_id=user_id,

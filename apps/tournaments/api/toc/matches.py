@@ -229,13 +229,16 @@ class MatchRescheduleView(TOCBaseView):
     """S6-B7: Request reschedule."""
 
     def post(self, request, slug, pk):
-        data = TOCMatchesService.request_reschedule(
-            match_id=pk,
-            tournament=self.tournament,
-            new_time=request.data.get('new_time'),
-            reason=request.data.get('reason', ''),
-            user_id=request.user.id,
-        )
+        try:
+            data = TOCMatchesService.request_reschedule(
+                match_id=pk,
+                tournament=self.tournament,
+                new_time=request.data.get('new_time'),
+                reason=request.data.get('reason', ''),
+                user_id=request.user.id,
+            )
+        except ValueError as e:
+            return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
         bump_toc_scopes(self.tournament.id, 'matches', 'overview', 'analytics')
         return Response(data, status=status.HTTP_201_CREATED)
 
