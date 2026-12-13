@@ -2213,6 +2213,11 @@
                                 <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input data-field="allow_display_name_override" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme"> Allow Display Name Override</label>
                             </div>
                         </div>
+                        <div class="pt-2 border-t border-dc-border">
+                            <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer"><input data-field="require_game_passport" type="checkbox" class="rounded border-dc-border bg-dc-surface text-theme" aria-describedby="require-passport-help"> Require Game Passport</label>
+                            <p id="require-passport-help" class="text-xs text-dc-text mt-1">On: players need a saved Game Passport for this game. Off: players type their game ID for this event only; nothing is saved to their profile or marked verified. Sign-in and every other entry rule still apply.</p>
+                            <p data-passport-lock class="text-xs text-dc-textBright mt-1" hidden></p>
+                        </div>
                     </div>
                 </section>
 

@@ -38,6 +38,7 @@ from apps.tournaments.services.registration_service import RegistrationService
 from apps.tournaments.services.payment_service import PaymentService
 from apps.tournaments.services.registration_autofill import RegistrationAutoFillService
 from apps.tournaments.services.eligibility_service import RegistrationEligibilityService
+from apps.tournaments.services import passport_policy, quick_join_service
 from apps.games.services import game_service
 from apps.organizations.models import Team, TeamMembership
 
@@ -434,7 +435,16 @@ class SmartRegistrationView(LoginRequiredMixin, View):
         if not is_team:
             custom_questions = [q for q in custom_questions if q.scope != RegistrationQuestion.TEAM_LEVEL]
 
+        passport_optional = not is_team and not passport_policy.passport_required(tournament)
+        identity_fields = []
+        if passport_optional and not quick_join_service.existing_passport(user, tournament.game):
+            identity_fields = quick_join_service.identity_fields(tournament.game, None, tournament)
+            for f in identity_fields:  # keep what was typed when the form comes back with an error
+                f.value = request.POST.get(f.name, '')
+
         return {
+            'passport_optional': passport_optional,
+            'identity_fields': identity_fields,
             'tournament': tournament,
             'game_spec': game_spec,
             'game_color': game_color,
@@ -990,6 +1000,19 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                     registration_data['game_id'] = gid
             except Exception:
                 pass  # fall through to the validation below
+
+        # A solo entrant needs a Passport unless the organizer made it optional for this event; then the game ID
+        # typed here belongs to this registration only.
+        if not is_team and not is_guest_team:
+            if (passport_policy.passport_required(tournament)
+                    or quick_join_service.existing_passport(user, tournament.game)):
+                passport_policy.require_passport(tournament, user)
+            else:
+                try:
+                    registration_data.update(passport_policy.self_reported_identity(tournament, user, form_data))
+                except quick_join_service.QuickJoinError as exc:
+                    fields = quick_join_service.identity_fields(tournament.game, None, tournament)
+                    raise ValidationError(passport_policy.identity_error_text(exc, fields))
 
         # Validate required fields
         if not registration_data['game_id']:

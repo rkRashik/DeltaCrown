@@ -44,6 +44,7 @@ from apps.tournaments.models.game_config import (
     ServerRegion,
 )
 from apps.tournaments.models.payment_config import TournamentPaymentMethod
+from apps.tournaments.services import passport_policy
 from apps.tournaments.services.public_presentation import public_description
 from apps.tournaments.services.rich_text import RICH_TEXT_FIELDS, clean_rich_text_source, render_rich_text
 from apps.tournaments.services.lobby_policy_profile import (
@@ -631,6 +632,9 @@ class TOCSettingsService:
                 "min_participants": getattr(t, "min_participants", 0),
                 "max_guest_teams": getattr(t, "max_guest_teams", 0),
                 "allow_display_name_override": getattr(t, "allow_display_name_override", False),
+                "require_game_passport": passport_policy.passport_required(t),
+                "passport_optional_supported": passport_policy.optional_supported(t),
+                "passport_policy_locked": passport_policy.policy_locked(t),
             },
             "dates": {
                 "registration_start": (
@@ -841,12 +845,28 @@ class TOCSettingsService:
             lobby_policy = {}
 
         config_changed = False
+        entry_policy_changed = False
 
         # Backward/forward compatible aliases for check-in requirement.
         if "require_check_in" in data and "enable_check_in" not in data:
             data["enable_check_in"] = TOCSettingsService._coerce_bool(data.get("require_check_in"), default=False)
         elif "enable_check_in" in data and "require_check_in" not in data:
             data["require_check_in"] = TOCSettingsService._coerce_bool(data.get("enable_check_in"), default=False)
+
+        if "require_game_passport" in data:
+            required = TOCSettingsService._coerce_bool(data.get("require_game_passport"), default=True)
+            if required != passport_policy.passport_required(tournament):
+                problem = ""
+                if passport_policy.policy_locked(tournament):
+                    problem = "Entry rules are fixed once registration has opened."
+                elif not required and not passport_policy.optional_supported(tournament):
+                    problem = "Only solo events can make the Game Passport optional."
+                if problem:
+                    return {"error": {"type": "validation", "code": "settings_validation_failed", "message": problem,
+                                      "fields": {"require_game_passport": [problem]}, "sections": {}}}
+                config[passport_policy.KEY] = required
+                tournament.config = config
+                entry_policy_changed = True
 
         if "require_check_in" in data:
             lobby_policy["require_check_in"] = TOCSettingsService._coerce_bool(data.get("require_check_in"), default=False)
@@ -1022,7 +1042,7 @@ class TOCSettingsService:
                 setattr(tournament, key, value)
                 changed.append(key)
 
-        if config_changed:
+        if config_changed or entry_policy_changed:
             changed.append("config")
 
         # Apply image clears (from clear_banner_image / clear_thumbnail_image flags)

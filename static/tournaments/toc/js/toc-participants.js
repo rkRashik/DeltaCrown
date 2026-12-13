@@ -291,7 +291,7 @@
               ? (row.coordinator
                   ? `<div class="flex flex-col"><span class="text-theme text-[10px] not-italic">${esc(row.coordinator)}</span>${row.coordinator_game_id ? `<span class="text-zinc-500 text-[9px] font-mono">${esc(row.coordinator_game_id)}</span>` : ''}</div>`
                   : '<span class="text-zinc-600">—</span>')
-              : esc(row.game_id || '—')}
+              : `${esc(row.game_id || '—')}${row.game_id_self_reported ? '<span class="block text-[9px] font-sans text-zinc-500">Self-reported</span>' : ''}`}
           </td>
           <td class="px-3 py-2.5 text-right" data-click="event.stopPropagation">
             <div class="flex items-center justify-end gap-1 opacity-80 group-hover:opacity-100 transition-opacity">

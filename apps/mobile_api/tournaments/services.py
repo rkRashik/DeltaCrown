@@ -81,6 +81,7 @@ def build_eligibility(tournament: Tournament, user) -> dict:
     if not UserProfile.objects.filter(user=user).exists():
         return _state(False, "profile_required", "Complete your profile before joining.", "complete_profile")
 
+    # The app collects no game identity of its own, so it needs a Passport even where the event makes it optional.
     if not GameProfile.objects.filter(user=user, game=tournament.game).exists():
         return _state(
             False,

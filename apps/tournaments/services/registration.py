@@ -229,6 +229,13 @@ def register_efootball_player(data: SoloRegistrationInput):
     _check_slot_availability(tournament)
 
     user = User.objects.get(pk=data.user_id)
+    # The same gates as the registration form: status and window, seats, bans and the event's Passport rule.
+    from apps.tournaments.services import passport_policy
+    from apps.tournaments.services.registration_service import RegistrationService
+    RegistrationService.check_eligibility(tournament=tournament, user=user)
+    if tournament.is_full():
+        raise ValidationError("This tournament is full.")
+    passport_policy.require_passport(tournament, user)
     reg = Registration.objects.create(tournament=tournament, user=user)
 
     payment = _maybe_create_payment(data.payment_method, data.payment_reference, data.amount_bdt)

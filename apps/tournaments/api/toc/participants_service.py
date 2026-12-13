@@ -939,6 +939,7 @@ class TOCParticipantService:
             'waitlist_position': reg.waitlist_position,
             'is_guest_team': reg.is_guest_team,
             'game_id': game_id,
+            'game_id_self_reported': (reg.registration_data or {}).get('identity_source') == 'self_reported',
             'registered_at': reg.registered_at.isoformat() if reg.registered_at else None,
             'quick_payment': qr_payment,
         }

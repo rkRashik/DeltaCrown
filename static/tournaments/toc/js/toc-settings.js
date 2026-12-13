@@ -749,6 +749,17 @@
                 setVal(fmt, 'min_participants', s.format.min_participants);
                 setVal(fmt, 'max_guest_teams', s.format.max_guest_teams);
                 setVal(fmt, 'allow_display_name_override', s.format.allow_display_name_override);
+                setVal(fmt, 'require_game_passport', s.format.require_game_passport);
+                const passportBox = fmt.querySelector('[data-field="require_game_passport"]');
+                const passportLock = fmt.querySelector('[data-passport-lock]');
+                if (passportBox && passportLock) {
+                    const reason = s.format.passport_policy_locked
+                        ? 'Fixed: registration has opened or players are already entered.'
+                        : (s.format.passport_optional_supported ? '' : 'Always on for team, Duo and API-verified events.');
+                    passportBox.disabled = !!reason;
+                    passportLock.textContent = reason;
+                    passportLock.hidden = !reason;
+                }
                 // Sync the mode select trigger
                 const modeSel = document.getElementById('setting-mode');
                 if (modeSel) modeSel.value = s.format.mode || 'online';

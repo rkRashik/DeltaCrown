@@ -261,14 +261,16 @@ def join(link: TournamentJoinLink, user, values: dict, messenger_name: str = '',
         return current, False
     if quick_mode(tournament) != 'quick':
         raise QuickJoinError('full_form')
-    passport = ensure_passport(user, tournament.game, {**fixed_values(tournament), **values})
-    registration_data = {
-        'source': 'quick_join',
-        'join_link_id': link.id,
-        'game_id': _registration_game_id(passport, values),
-        'ign': _display_name(passport.metadata or {}) or passport.in_game_name or passport.ign,
-        'terms_agreed': True,
-    }
+    from apps.tournaments.services import passport_policy
+    if existing_passport(user, tournament.game) or passport_policy.passport_required(tournament):
+        passport = ensure_passport(user, tournament.game, {**fixed_values(tournament), **values})
+        identity = {
+            'game_id': _registration_game_id(passport, values),
+            'ign': _display_name(passport.metadata or {}) or passport.in_game_name or passport.ign,
+        }
+    else:
+        identity = passport_policy.self_reported_identity(tournament, user, values)
+    registration_data = {'source': 'quick_join', 'join_link_id': link.id, 'terms_agreed': True, **identity}
     if messenger_name:
         registration_data['messenger_name'] = messenger_name.strip()[:80]
     registration_data.update(extra or {})
