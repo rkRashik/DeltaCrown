@@ -771,6 +771,15 @@
     60% { transform: scale(1.1); }
     100% { transform: scale(1); opacity: 1; }
   }
+  /* Phones held upright: no 16:9 box; the page scrolls and groups sit two abreast. */
+  @media (orientation: portrait) and (max-width: 820px) {
+    html, body { height: auto; overflow: auto !important; }
+    body { display: block; width: auto; }
+    .spec-draw { width: 100%; height: auto; min-height: 100vh; max-width: none; max-height: none; overflow: visible; }
+    .spec-live, .spec-group-grid-wrap { overflow: visible; flex: none; }
+    .spec-group-grid, .spec-group-grid[class*="cols-"] { grid-template-columns: repeat(2, minmax(0, 1fr)); padding: 0 8px 56px; }
+    .spec-header { flex-wrap: wrap; gap: 8px; }
+  }
 </style>
 {% endblock %}
 
@@ -1157,7 +1166,7 @@
     // Update viewer badge from initial count
     if (s.viewer_count != null) onViewerCount({ count: s.viewer_count });
 
-    if (s.finalized) { setBadge('complete'); showCompleteScreen(null); }
+    if (s.finalized) { setBadge('complete'); showCompleteScreen(s.seed_hash || null, s.total_matches); }
     else if (s.drawn_count > 0) {
       setBadge('live');
       setTickerText(s.drawn_count + ' of ' + s.total + ' drawn — draw in progress…');

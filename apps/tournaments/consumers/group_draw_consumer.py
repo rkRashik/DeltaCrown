@@ -880,7 +880,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
     @database_sync_to_async
     def _committed_snapshot(self):
         from apps.organizations.models import Team
-        from apps.tournaments.models.group import GroupStanding
+        from apps.tournaments.models import Match
+        from apps.tournaments.models.group import GroupStage, GroupStanding
         rows = list(GroupStanding.objects.filter(
             group__tournament_id=self.tournament_id, group__is_deleted=False, is_deleted=False,
         ).select_related("group", "user").order_by("group__display_order", "id"))
@@ -892,7 +893,12 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             name = r.user.username if r.user_id else teams.get(r.team_id, f"Team {r.team_id}")
             assignments.setdefault(r.group.name.split()[-1], []).append(
                 {"user_id": r.user_id or r.team_id, "name": name, "display_name": name})
-        return {"groups": list(assignments), "group_size": max(map(len, assignments.values())),
+        stage = GroupStage.objects.filter(tournament_id=self.tournament_id).first()
+        audit = ((stage.config if stage else None) or {}).get("draw_audit", {})
+        return {"seed_hash": audit.get("seed_hash"),
+                "total_matches": Match.objects.filter(
+                    tournament_id=self.tournament_id, bracket__isnull=True, is_deleted=False).count(),
+                "groups": list(assignments), "group_size": max(map(len, assignments.values())),
                 "assignments": assignments, "queue": [], "drawn_count": len(rows), "total": len(rows),
                 "finalized": True}
 
