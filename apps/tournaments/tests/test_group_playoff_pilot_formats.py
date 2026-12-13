@@ -140,7 +140,10 @@ def test_a_finalized_live_draw_cannot_be_drawn_again(efootball, monkeypatch):
     consumer.send_json = AsyncMock()
     assignments = {letter: [{'user_id': u, 'registration_id': None} for u in users[i::2]]
                    for i, letter in enumerate('AB')}
-    async_to_sync(consumer._commit_assignments)(assignments, [])
+    result = async_to_sync(consumer._commit_assignments)(assignments, [])
+    assert result['total_matches'] == Match.objects.filter(tournament=t).count() == 12  # 2 groups of 4
+    late = async_to_sync(consumer._committed_snapshot)()
+    assert late['finalized'] and sorted(map(len, late['assignments'].values())) == [4, 4]
     assert GroupStage.objects.get(tournament=t).state == 'active'  # blocks the console's re-draw too
 
     async_to_sync(consumer._handle_init_draw)({'group_architecture': {'num_groups': 2, 'group_size': 4}})

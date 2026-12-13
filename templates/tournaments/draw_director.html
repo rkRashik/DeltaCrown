@@ -448,6 +448,7 @@
     display: none;
   }
   .dd-slot.filled .slot-avatar { display: block; }
+  .dd-slot.filled .slot-avatar[src=""] { display: none; }  /* no avatar: not a broken image */
   .dd-slot .slot-avatar-ph {
     width: 22px; height: 22px; border-radius: 50%; flex-shrink: 0;
     background: rgba(255,255,255,0.03); border: 1px dashed rgba(255,255,255,0.06);
