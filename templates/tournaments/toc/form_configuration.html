@@ -51,7 +51,7 @@
         <div id="status" role="status" aria-live="polite">Loading…</div>
       </div>
       <div>
-        <a href="{% url 'toc:hub' tournament.slug %}#settings">Back to console</a>
+        <a id="back-link" href="{% url 'toc:hub' tournament.slug %}#settings">Back to console</a>
         <button type="button" id="save" class="primary" disabled>Save changes</button>
       </div>
     </div>
@@ -97,7 +97,7 @@
   <script nonce="{{ request.csp_nonce }}">
   (function () {
     const API = '/api/toc/{{ tournament.slug|escapejs }}/settings/form-configuration/';
-    const settingsUrl = '{% url "toc:hub" tournament.slug %}#settings';
+    const settingsUrl = document.getElementById('back-link').href;
     const TOGGLES = {
       solo: [['enable_age_field', 'Age'], ['enable_country_field', 'Country or region'], ['enable_platform_field', 'Platform and server'],
              ['enable_rank_field', 'Rank'], ['enable_phone_field', 'Phone'], ['enable_discord_field', 'Discord'],
