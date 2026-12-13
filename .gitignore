@@ -97,6 +97,7 @@ Documents/
 !/docs/operations/deployment.md
 !/docs/operations/integrations.md
 !/docs/operations/security.md
+!/docs/operations/tournament-operations.md
 !/docs/reference/
 /docs/reference/*
 !/docs/reference/api.md

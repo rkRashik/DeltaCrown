@@ -35,6 +35,7 @@ OwnLobby is a Bangladesh-first competitive gaming platform (tournaments, teams, 
 | Operations | [deployment](operations/deployment.md) | Build, release, rollback, domain/SEO |
 | | [integrations](operations/integrations.md) | Supabase, Redis, email, OAuth, media |
 | | [security](operations/security.md) | Browser protections, wallet safety, dependencies, incident constraints |
+| | [tournament operations](operations/tournament-operations.md) | Setup, matches, disputes, backups, device checks |
 | Runbooks | [runbooks](runbooks/README.md) | Signing-key rotation, image derivatives, CDN delivery, origin governor |
 
 Current status, open tasks and decisions: [Documents/Development](../Documents/Development/README.md). Contributor and agent rules: [AGENTS.md](../AGENTS.md).
