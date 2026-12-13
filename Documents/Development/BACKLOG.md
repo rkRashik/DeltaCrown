@@ -247,6 +247,16 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 
 Add `waitlist_enabled` (boolean) beside `max_waitlist_size`, where 0 keeps meaning unlimited. Migration: add the column with default `True`, so every existing event behaves as today; organizers then turn it off per event. A later change may set the default for new events. Entry points to update together: `register_participant`, wizard, Quick Join, Duo invite, mobile eligibility, organizer settings. Mobile contract stays additive: a disabled waitlist reads as `full`. Rollback: drop the check, keep the column.
 
+### Final acceptance additions (2026-12-13, #94)
+
+- Game Passport: organizer setting `config['require_game_passport']` (absent = required, so existing events are unchanged; solo events only; locked once registration opens). No migration.
+- Quick Join is Bangla by default with an English switch; `QUICK_JOIN_LANG` overrides the default.
+- Group ties: the game's rules, then a head-to-head mini-table, then a recorded organizer decision. Open group disputes and unresolved qualifying ties block the playoffs. Group results lock while a playoff bracket exists (reset it first; refused once a playoff match is played).
+- Live draw: optional per-device music and spoken reveals (browser voices; text only where no voice exists).
+- Verification is targeted tests plus one Passport-free journey on a synthetic database. There is no full-suite result for the final revision: the whole-repository run hangs at `test_completion_certificates.py::test_a_render_failure_is_reported_and_leaves_no_half_made_certificate`, which hangs the same way on `0167487e`.
+- Release: no migration; run `collectstatic` (new `static/tournaments/draw/`). Rollback is the previous revision; the only new data are optional JSON keys that older code ignores.
+- Open: the mobile app still requires a Passport; draw does not disclose byes beforehand; playoff-drawn lock is not enforced on Django admin or `tournament_ops` dispute paths; legacy team registration endpoint has not had the same eligibility hardening as solo.
+
 ### Deferred until after the eFootball pilot (owner decision, 2026-12-12)
 
 Feature scope is frozen. Pick these up only after the pilot, unless one blocks it. The pilot is free entry: no wallet charges, cash payouts, withdrawals or KYC-dependent prizes.
