@@ -93,7 +93,7 @@ class TOCNotificationsService:
                 "id": "tournament_completed",
                 "name": "Tournament Completed",
                 "subject": "Tournament Complete",
-                "body": "All matches in {tournament_name} have concluded. Final standings and prizes are available.",
+                "body": "All matches in {tournament_name} have concluded. Final standings are available.",
                 "trigger": "tournament_completed",
                 "enabled": True,
             },

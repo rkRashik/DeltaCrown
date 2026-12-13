@@ -413,7 +413,7 @@ class PostFinalizationService:
         if third_label:
             lines.append(f'🥉 Third place: {third_label}')
         lines.append('')
-        lines.append('All matches concluded. Final standings and prizes are now available on the Hub.')
+        lines.append('All matches concluded. Final standings are now available on the Hub.')
         message = '\n'.join(lines)
 
         try:

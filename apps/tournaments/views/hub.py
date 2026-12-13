@@ -1001,13 +1001,13 @@ def _build_hub_completed_command_center(
         badge_label = 'Champion'
         badge_tone = 'success'
         title = '🏆 Tournament Champion'
-        subtitle = f'You won {tournament.name}. Final standings and prizes are now available.'
+        subtitle = f'You won {tournament.name}. Final standings are now available.'
         outcome_state = 'champion'
     elif is_runner_up:
         badge_label = 'Runner-Up'
         badge_tone = 'success'
         title = '🥈 Runner-Up Finish'
-        subtitle = f'Top-2 finish in {tournament.name}. Strong run — review final standings and prizes below.'
+        subtitle = f'Top-2 finish in {tournament.name}. Strong run — review the final standings below.'
         outcome_state = 'runner_up'
     elif is_third:
         badge_label = 'Third Place'

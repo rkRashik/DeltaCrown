@@ -309,7 +309,7 @@ def derive_tournament_events(tournament, *, now=None) -> List[Dict[str, Any]]:
         events.append(_evt(
             EVENT_TOURNAMENT_COMPLETED,
             'Tournament Completed',
-            'All matches concluded. Final standings and prizes are available.',
+            'All matches concluded. Final standings are available.',
             timestamp=_first_non_null(
                 getattr(tournament, 'cancelled_at', None),
                 getattr(tournament, 'tournament_end', None),
