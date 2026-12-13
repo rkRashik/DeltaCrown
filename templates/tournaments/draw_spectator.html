@@ -1067,6 +1067,12 @@
     }
   }
 
+  // The panel is measured while still hidden or collapsed, so measure again whenever it changes size.
+  if (window.ResizeObserver) {
+    const observer = new ResizeObserver(autoScaleGrid);
+    ['grid-wrap', 'spec-group-grid'].forEach(id => { const el = document.getElementById(id); if (el) observer.observe(el); });
+  }
+
   // Debounced resize handler
   var _scaleTimer;
   window.addEventListener('resize', function() {
