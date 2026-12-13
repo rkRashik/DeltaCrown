@@ -210,3 +210,17 @@ def test_conflicting_reports_reach_the_dispute_queue(efootball, client):
     report(b, 3, 1)  # both claim the win
     queue = DisputeRecord.objects.filter(submission__match=match)
     assert [d.status for d in queue] == [DisputeRecord.OPEN]
+
+
+@pytest.mark.django_db
+def test_a_playoff_match_cannot_end_level(efootball):
+    organizer, t = _event(efootball, players=8, groups=2)
+    GroupStageService.generate_group_matches(GroupStage.objects.get(tournament=t).id)
+    for m in Match.objects.filter(tournament=t, bracket__isnull=True):
+        _score(t, organizer, m, 1, 1)  # group matches may be drawn
+    match = _knockout(t).order_by('round_number', 'match_number').first()
+    with pytest.raises(ValueError, match='Tied scores require'):
+        _score(t, organizer, match, 1, 1)
+    TOCMatchesService.submit_score(match.id, t, p1_score=1, p2_score=1, user_id=organizer.id, winner_side=2)
+    match.refresh_from_db()
+    assert match.winner_id == match.participant2_id

@@ -1315,6 +1315,8 @@ class MatchService:
             return False
 
         format_token = str(getattr(tournament, 'format', '') or '').strip().lower()
+        if match.bracket_id and format_token == str(Tournament.GROUP_PLAYOFF).lower():
+            return False  # a playoff tie needs a winner; only the group matches can be drawn
         format_default = format_token in {
             str(Tournament.ROUND_ROBIN).lower(),
             str(Tournament.GROUP_PLAYOFF).lower(),
