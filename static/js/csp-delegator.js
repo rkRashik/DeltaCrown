@@ -70,7 +70,15 @@
   function parseArgs(raw) {
     if (!raw) return [];
     try { return JSON.parse(raw); }
-    catch (e) { return [raw]; }
+    catch (e) {
+      // Many templates write string arguments as ['id']; read those as strings, not as one literal.
+      if (raw.charAt(0) === '[') {
+        try {
+          return JSON.parse(raw.replace(/'((?:[^'\\]|\\.)*)'/g, function (m, s) { return JSON.stringify(s.replace(/\\'/g, "'")); }));
+        } catch (e2) { /* fall through */ }
+      }
+      return [raw];
+    }
   }
 
   /**
