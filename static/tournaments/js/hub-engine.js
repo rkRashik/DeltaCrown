@@ -4074,6 +4074,7 @@ const HubEngine = (() => {
   }
 
   function _setOverviewPrimaryAction(buttonEl, config = {}, backendCommand = null) {
+    config = _withoutEmptyBracket(config);
     if (!buttonEl) return;
     const action = String(config.action || 'view_schedule').toLowerCase();
     const label = String(config.label || 'View Schedule');
@@ -4110,7 +4111,14 @@ const HubEngine = (() => {
     };
   }
 
+  // Before the playoffs are drawn there is no bracket to open: send the player to their group.
+  function _withoutEmptyBracket(config = {}) {
+    if (String(config.action || '').toLowerCase() !== 'open_bracket' || !_shell?.dataset.groupsOnly) return config;
+    return { ...config, action: 'open_standings', label: 'View groups', icon: 'list-ordered', onClick: () => switchTab('standings') };
+  }
+
   function _setOverviewSecondaryAction(buttonEl, config = {}, backendCommand = null) {
+    config = _withoutEmptyBracket(config);
     if (!buttonEl) return;
     const show = config.show !== false;
     const variantClass = config.variant === 'tertiary' ? OVERVIEW_TERTIARY_BTN_CLASS : OVERVIEW_SECONDARY_BTN_CLASS;
