@@ -669,15 +669,16 @@ def test_join_form_keeps_a_local_draft_and_clears_it_when_done(world, mailoutbox
     assert f'data-draft-clear="qj-draft-{tournament.id}"' in client.get(_url(link)).content.decode()
 
 
-def test_passwordless_account_is_renamed_from_the_email_to_the_in_game_name(world, mailoutbox):
+def test_quick_join_never_renames_the_account(world, mailoutbox):
     _, _, tournament, link = world
     client = Client()
     _sign_up_by_code(client, link, 'rakib.hossain77@example.com', mailoutbox)
     user = User.objects.get(email='rakib.hossain77@example.com')
-    assert 'hossain' in user.username  # first named after the email
+    named = user.username
+    assert 'hossain' in named  # the email local-part
     assert _join(client, link, 'ABCD-777-000-001', 'RkTiger10').status_code == 302
     user.refresh_from_db()
-    assert 'hossain' not in user.username.lower() and user.username.lower().startswith('rktiger')  # public name is the game name
+    assert user.username == named
     # an established account with a password keeps the name it chose
     keeper = User.objects.create_user(username='keeper.name', email='keeper.name@example.com', password=PW)
     other = Client()

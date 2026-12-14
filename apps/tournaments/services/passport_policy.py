@@ -91,8 +91,6 @@ def entry_identity(tournament: Tournament, user, data) -> dict:
             identity_key = ''  # no identity field for this game: nothing to collide with
     if qj.identity_taken(game, user, typed, identity_key):
         raise qj.QuickJoinError('identity_in_use')  # someone else's protected identity stays theirs
-    if not passport:
-        qj._adopt_game_name(user, qj.public_name(values))
     name = qj._display_name(values) or (passport.in_game_name if passport else '') or user.username
     meta = (passport.metadata or {}) if passport else {}
     game_id = values.get('user_id') or meta.get('user_id') or identity_key or (

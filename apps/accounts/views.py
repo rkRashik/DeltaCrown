@@ -674,12 +674,7 @@ def _resolve_google_user(*, request, sub, email, email_verified, name):
 
     # 3) No existing user — create a fresh account + identity.
     try:
-        new_user = User.objects.create_user(
-            username=_unique_username_from(name or email.split("@")[0]),
-            email=email,
-            password=None,
-            is_active=True,
-        )
+        new_user = create_user_from_email(email, is_active=True)
     except IntegrityError:
         # Race: another request just created this user. Re-resolve.
         logger.warning(
@@ -746,17 +741,30 @@ def _build_google_redirect_uri(request):
     return base + path if base else f"http://{host}{path}"
 
 
-def _unique_username_from(base: str) -> str:
-    base = slugify(base) or "user"
-    i, candidate = 0, base
-    while User.objects.filter(username__iexact=candidate).exists():
+def unique_username_from(email: str) -> str:
+    """Public username for an automatic account: the email local-part only, never the whole address."""
+    base = slugify(email.split("@")[0]).strip("-_") or "user"
+    limit = 64  # the username is copied into shorter profile columns (display name 80, slug 64)
+    # Names held by someone else's unfinished signup are taken too.
+    pending = PendingSignup.objects.exclude(email__iexact=email)
+    i, candidate = 0, base[:limit]
+    while (User.objects.filter(username__iexact=candidate).exists()
+           or pending.filter(username__iexact=candidate).exists()):
         i += 1
-        candidate = f"{base}{i}"
+        candidate = f"{base[:limit - len(str(i))]}{i}"
     return candidate
 
 
-def unique_username_from(base: str) -> str:
-    return _unique_username_from(base)
+def create_user_from_email(email: str, **fields):
+    """Passwordless account with an automatic username; retries when another request takes the name first."""
+    for attempt in range(5):
+        username = unique_username_from(email)
+        try:
+            with transaction.atomic():
+                return User.objects.create_user(username=username, email=email, password=None, **fields)
+        except IntegrityError:
+            if attempt == 4 or User.objects.filter(email__iexact=email).exists():
+                raise
 
 
 # ---------------------------------------------------------------------------
