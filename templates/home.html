@@ -15,7 +15,7 @@
 <link rel="preload" href="{% static 'siteui/css/home.css' %}?v=20261018a" as="style">
 <link rel="stylesheet" href="{% static 'siteui/css/home.css' %}?v=20261018a">
 <link rel="stylesheet" href="{% static 'siteui/css/home-mobile.css' %}?v=20261018a">
-<link rel="stylesheet" href="{% static 'siteui/css/home-refinements.css' %}?v=20261018a">
+<link rel="stylesheet" href="{% static 'siteui/css/home-refinements.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block body_class %}home-page dc-home-page{% endblock %}
@@ -87,38 +87,7 @@
       <div style="flex:1 1 420px;min-width:0;display:flex;justify-content:flex-end;">
         {% with f=v3.featured_tournament %}
         {% if f %}
-        <div style="position:relative;width:100%;max-width:500px;border:1px solid var(--stroke);border-radius:22px;background:rgba(16,20,29,.72);overflow:hidden;">
-          <div aria-hidden="true" style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(226,183,97,.5) 30%,rgba(226,183,97,.5) 50%,rgba(226,197,136,.5) 70%,transparent);z-index:2;"></div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--hair);">
-            <span style="display:inline-flex;align-items:center;gap:8px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--az4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span class="m" style="font-size:12px;letter-spacing:.04em;color:var(--mut);">Featured · Competition Hub</span></span>
-            <span class="m" style="font-size:12px;letter-spacing:.06em;color:var(--soft);">{{ f.status_label }}</span>
-          </div>
-          <div style="position:relative;height:138px;background:{% if f.poster_url %}url('{{ f.poster_url }}') center 30%/cover no-repeat{% else %}linear-gradient(135deg,var(--s2),var(--s1)){% endif %};">
-            <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,20,.2) 28%,rgba(16,20,29,.92));"></div>
-            <span style="position:absolute;top:12px;left:13px;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:var(--tAz);border:1px solid rgba(226,183,97,.4);"><span class="m" style="font-size:12px;letter-spacing:.12em;color:var(--az4);">{{ f.status_label }}</span></span>
-            {% if f.game_name %}<span class="m" style="position:absolute;bottom:11px;left:14px;font-size:12px;letter-spacing:.04em;color:rgba(255,255,255,.88);">{{ f.game_name }}</span>{% endif %}
-            {% if f.prize_pool_label %}<span class="m" style="position:absolute;bottom:11px;right:14px;font-size:12px;color:var(--go4);">{{ f.prize_pool_label }}</span>{% endif %}
-          </div>
-          <div style="padding:15px 16px 16px;">
-            <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
-              <div style="font-family:var(--disp);font-weight:700;font-size:19px;letter-spacing:-.01em;">{{ f.name }}</div>
-              {% if f.format_label %}<span class="m" style="flex-shrink:0;padding:4px 9px;border-radius:8px;font-size:12px;letter-spacing:.04em;color:var(--mut);background:var(--s3);">{{ f.format_label }}</span>{% endif %}
-            </div>
-            {% if f.slot_max %}
-            <div style="margin-top:13px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px;">
-                <span class="m" style="font-size:12px;letter-spacing:.06em;color:var(--soft);">Slots filling</span>
-                <span class="m" style="font-size:12px;color:var(--fg);">{{ f.slot_count }} <span style="color:var(--soft);">/ {{ f.slot_max }} teams</span></span>
-              </div>
-              <div style="height:6px;border-radius:999px;background:var(--s3);overflow:hidden;"><div data-anim style="height:100%;width:{{ f.slot_fill_pct }}%;border-radius:999px;background:var(--brand);transform-origin:left;animation:dch-grow 1.1s .5s var(--eo) both;"></div></div>
-            </div>
-            {% endif %}
-            <div style="margin-top:15px;display:flex;align-items:center;gap:13px;">
-              <div style="flex-shrink:0;"><div class="m" style="font-size:12px;letter-spacing:.07em;color:var(--soft);">{{ f.deadline_label|default:"Reg closes" }}</div><div class="m" style="font-size:18px;color:var(--fg);margin-top:2px;"{% if f.deadline_iso %} data-countdown="{{ f.deadline_iso }}" data-countdown-done="Closed"{% endif %}>{% if f.deadline_iso %}··:··:··{% else %}—{% endif %}</div></div>
-              <a href="{{ f.register_url|default:f.view_url }}" class="cta press" style="flex:1;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:13px 16px;border-radius:12px;background:var(--az);color:#fff;font-weight:700;font-size:14px;text-decoration:none;white-space:nowrap;">{{ f.cta_label }}<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-            </div>
-          </div>
-        </div>
+        {% include "partials/home_featured_tournament.html" %}
         {% else %}
         <!-- empty-state module: no open tournaments -->
         <div style="position:relative;width:100%;max-width:500px;border:1px solid var(--stroke);border-radius:22px;background:rgba(16,20,29,.72);overflow:hidden;">
@@ -575,6 +544,15 @@
       <a href="{{ home_ui.secondary_url }}" class="tap" style="padding:15px 18px;border-radius:14px;border:1px solid var(--stroke);background:rgba(20,24,34,.5);color:var(--mut);font-weight:600;font-size:14.5px;text-decoration:none;white-space:nowrap;">{{ home_ui.secondary_label }}</a>
     </div>
 
+    <!-- Mobile featured tournament -->
+    {% with f=v3.featured_tournament %}
+    {% if f %}
+    <div class="home-featured-mobile">
+      {% include "partials/home_featured_tournament.html" %}
+    </div>
+    {% endif %}
+    {% endwith %}
+    <!-- End mobile featured tournament -->
     <div style="display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:22px;padding-bottom:8px;color:var(--soft);">
       <span class="m" style="font-size:12px;letter-spacing:.04em;">SEE HOW IT WORKS</span>
       <span data-anim style="font-size:13px;animation:dcm-floatCue 1.8s ease-in-out infinite;">⌄</span>

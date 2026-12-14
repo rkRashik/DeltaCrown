@@ -1,0 +1,10 @@
+<div class="ol-rewards" data-rewards-url="{{ rewards_url }}"
+     data-coins-label="{{ brand.name }} {{ brand.features.coins }}"{% if rewards_viewer %} data-rewards-viewer{% endif %}>
+  <div class="ol-rewards-loading" data-rewards-loading role="status">Loading rewards…</div>
+  <div class="ol-rewards-loading" data-rewards-error hidden>
+    <p role="alert">Rewards couldn't load. Try again in a moment.</p>
+    <button class="ol-rewards-button" type="button" data-rewards-retry>Retry</button>
+  </div>
+  <div data-rewards-content></div>
+  <noscript><p>Enable JavaScript to see tournament rewards.</p></noscript>
+</div>

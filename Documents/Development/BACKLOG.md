@@ -23,6 +23,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 | [OL-12](#ol-12) | Technical SEO and Google indexing | P1 | TODO | OL-11/public-page readiness and owner Search Console access |
 | [OL-13](#ol-13) | Production/public launch acceptance | P1 | BLOCKED | Required OL-01 through OL-12 gates; optional R2 is not mandatory |
 | [OL-14](#ol-14) | Tournament experience and organizer workspace | P1 | IN PROGRESS | Complete refinement and rehearse the pilot before owner acceptance |
+| [OL-16](#ol-16) | Tournament Experience 2.0, Phases 1–2 | P1 | IN REVIEW | Owner review of featured entry actions and the shared rewards board |
 
 ## OL-INC-01
 
@@ -215,6 +216,16 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 - Acceptance follows the local [tournament rehearsal](../../ops/uat/UAT_GUIDE.md). Review both organizer themes and the rich-text round trip before rehearsing eFootball Solo 1v1. Draft PR #92 tracks final-commit checks. The existing group-stage progression, round-robin finalization and awards failures remain open for their affected formats and configurations.
 - Independent critique follow-ups beyond the acceptance fixes include keyboard search recovery, consistent phone navigation across task routes, action feedback and heading hierarchy. Additional game profiles and legacy formats require separate validation. Owner acceptance and actual in-game play gate the eFootball Solo 1v1 pilot.
 - Production changes require separate owner approval.
+
+## OL-16
+
+**Tournament Experience 2.0, Phases 1–2**
+
+- Featured tournament cards link to the public event. The separate action follows the viewer's registration or organizer status. Solo capacity is labeled Players.
+- Detail and Hub share configured placement rewards and special awards. Published results and participant claims display from existing result and claim records.
+- Review branch `feature/tournament-experience-v2` started from fetched master `c04b15a0`, including CL-08 and the merged OL-15 tournament work.
+- Phase 3 proposal is to validate the organizer's prize-plan and publication workflow, including reconciliation of declared pools and allocations. Phase 4 proposal is to rehearse claim and payout operations end to end with the owner. Both are deferred.
+- Owner approval gates merge and production release.
 
 ## OL-15
 

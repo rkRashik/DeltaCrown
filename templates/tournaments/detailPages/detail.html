@@ -8,6 +8,7 @@
 {% block og_description %}{% if event_summary %}{{ event_summary }}{% else %}{{ tournament.name }} - {{ game_spec.display_name }} {{ tournament_format_label }} tournament on {{ brand.name }}.{% endif %}{% endblock %}
 
 {% block tournament_css %}
+<link rel="stylesheet" href="{% static 'tournaments/css/rewards-board.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/public/css/event-presentation.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/bracket-demo.css' %}?v=20261212d">
@@ -821,8 +822,8 @@
                 </p>
 
                 <dl class="ol-event-keyfacts ol-event-facts mb-6">
-                    {% if tournament.prize_pool or tournament.prize_deltacoin %}
-                    <div><dt>Prize pool</dt><dd class="text-[color:var(--ol-saffron)]">{{ tournament|tournament_rewards }}</dd></div>
+                    {% if tournament|configured_placement_rewards %}
+                    <div><dt>Prize pool</dt><dd class="text-[color:var(--ol-saffron)]">{{ tournament|configured_placement_rewards }}</dd></div>
                     {% endif %}
                     <div><dt>Format</dt><dd>{{ tournament_format_label }}</dd></div>
                     <div><dt>Players</dt><dd><span data-slots-filled>{{ slots_filled }}</span>/<span data-slots-total>{{ slots_total }}</span></dd></div>
@@ -1339,95 +1340,8 @@
 
                 {% if show_prizes %}
                 <div x-show="activeTab === 'prizes'" x-transition.opacity class="space-y-8" x-cloak>
-                    <div data-results-achievements-engine
-                         data-results-mode="public"
-                         data-results-url="{% url 'tournaments:detail_prize_overview' slug=tournament.slug %}"
-                         id="ra-engine-root"></div>
-
-                    <div id="ra-static-fallback" class="space-y-8">
-                    <div class="relative rounded-[2rem] p-[1px] overflow-hidden group">
-                        <div class="absolute inset-0 bg-gradient-to-r from-dc-gold via-transparent to-dc-gold opacity-30 group-hover:opacity-50 transition-opacity duration-700"></div>
-                        <div class="relative glass-extreme rounded-[calc(2rem-1px)] p-8 md:p-12 overflow-hidden flex flex-col items-center text-center">
-                            <div class="absolute top-0 right-0 w-96 h-96 bg-dc-gold/10 rounded-full blur-[100px] pointer-events-none"></div>
-                            <p class="font-gaming text-dc-gold font-bold uppercase tracking-[0.3em] mb-4 flex items-center gap-2"><i data-lucide="trophy" class="w-4 h-4"></i> Prize pool</p>
-                            <h1 class="ol-event-title font-bold text-white mb-4">{% if tournament.prize_pool or tournament.prize_deltacoin %}{{ tournament|tournament_rewards }}{% else %}No prize pool listed{% endif %}</h1>
-                        </div>
-                    </div>
-
-                    {% if is_completed_phase and podium %}
-                    <div class="glass-panel rounded-[2rem] overflow-hidden">
-                        <div class="px-8 py-5 border-b border-white/5 bg-white/[0.02] flex items-center gap-3">
-                            <i data-lucide="trophy" class="w-4 h-4 text-dc-gold"></i>
-                            <h3 class="text-sm font-bold text-white uppercase tracking-widest">Final Podium</h3>
-                        </div>
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-4 p-6">
-                            {% for winner in podium|slice:":3" %}
-                            <div class="glass-panel rounded-2xl p-6 text-center {% if forloop.first %}border border-dc-gold/20 bg-dc-gold/5{% endif %}">
-                                <div class="w-14 h-14 rounded-xl mx-auto mb-3 flex items-center justify-center font-display font-bold text-2xl {% if forloop.first %}bg-dc-gold/20 border border-dc-gold/30 text-dc-gold{% elif forloop.counter == 2 %}bg-gray-400/10 border border-gray-400/20 text-gray-300{% else %}bg-amber-700/10 border border-amber-700/20 text-amber-600{% endif %}">
-                                    {% if forloop.first %}&#9813;{% elif forloop.counter == 2 %}2nd{% else %}3rd{% endif %}
-                                </div>
-                                {% if winner.team and winner.team.logo %}
-                                <img src="{% image_url winner.team.logo 'thumb' %}" alt="" class="w-12 h-12 rounded-xl mx-auto mb-2 object-cover border border-white/10">
-                                {% endif %}
-                                <p class="font-bold text-white text-base">{% if winner.team %}{{ winner.team.name }}{% elif winner.player %}{{ winner.player.username }}{% else %}Not recorded{% endif %}</p>
-                                <p class="font-mono font-bold text-lg mt-1 {% if forloop.first %}text-dc-gold{% else %}text-gray-300{% endif %}">{% if winner.prize_amount %}{{ winner.prize_amount|reward_amount:tournament.prize_currency }}{% else %}—{% endif %}</p>
-                            </div>
-                            {% endfor %}
-                        </div>
-                    </div>
-                    {% endif %}
-
-                    <div class="glass-panel rounded-[2rem] overflow-hidden">
-                        <div class="px-8 py-5 border-b border-white/5 bg-white/[0.02] flex items-center justify-between">
-                            <h3 class="text-sm font-bold text-white uppercase tracking-widest">Placement Distribution</h3>
-                            {% if is_completed_phase %}<span class="text-[10px] font-mono text-dc-gold uppercase tracking-widest">Finalized</span>{% endif %}
-                        </div>
-                        <div class="divide-y divide-white/5">
-                            {% if is_completed_phase and podium %}
-                            {% for winner in podium|slice:":3" %}
-                            <div class="flex items-center justify-between p-6 hover:bg-white/[0.02] transition-colors group">
-                                <div class="flex items-center gap-6">
-                                    <div class="w-12 h-12 rounded-xl bg-black/50 border border-white/5 flex items-center justify-center font-display font-bold text-gray-400 text-lg group-hover:border-dc-cyan/30 transition-colors">{{ forloop.counter }}{% if forloop.counter == 1 %}st{% elif forloop.counter == 2 %}nd{% else %}rd{% endif %}</div>
-                                    <span class="font-bold text-white text-base">{% if winner.team %}{{ winner.team.name }}{% elif winner.player %}{{ winner.player.username }}{% else %}Not recorded{% endif %}</span>
-                                </div>
-                                <span class="font-display font-bold text-2xl text-white">{% if winner.prize_amount %}{{ winner.prize_amount|reward_amount:tournament.prize_currency }}{% else %}—{% endif %}</span>
-                            </div>
-                            {% endfor %}
-                            {% else %}
-                            <div class="flex items-center justify-between p-6 hover:bg-white/[0.02] transition-colors group">
-                                <div class="flex items-center gap-6">
-                                    <div class="w-12 h-12 rounded-xl bg-dc-gold/10 border border-dc-gold/30 flex items-center justify-center text-2xl">&#9813;</div>
-                                    <div>
-                                        <span class="font-bold text-white text-base">1st Place</span>
-                                        <p class="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">Champion</p>
-                                    </div>
-                                </div>
-                                <span class="font-display font-bold text-2xl text-white">{{ tournament.prize_distribution.1|default:'Not set' }}</span>
-                            </div>
-                            <div class="flex items-center justify-between p-6 hover:bg-white/[0.02] transition-colors group">
-                                <div class="flex items-center gap-6">
-                                    <div class="w-12 h-12 rounded-xl bg-gray-400/10 border border-gray-400/30 flex items-center justify-center font-display font-bold text-gray-300 text-xl">2nd</div>
-                                    <div>
-                                        <span class="font-bold text-white text-base">2nd Place</span>
-                                        <p class="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">Runner Up</p>
-                                    </div>
-                                </div>
-                                <span class="font-display font-bold text-2xl text-white">{{ tournament.prize_distribution.2|default:'Not set' }}</span>
-                            </div>
-                            <div class="flex items-center justify-between p-6 hover:bg-white/[0.02] transition-colors group">
-                                <div class="flex items-center gap-6">
-                                    <div class="w-12 h-12 rounded-xl bg-amber-700/10 border border-amber-700/30 flex items-center justify-center font-display font-bold text-amber-600 text-xl">3rd</div>
-                                    <div>
-                                        <span class="font-bold text-white text-base">3rd Place</span>
-                                        <p class="text-[10px] text-gray-500 uppercase tracking-widest mt-0.5">Third Place</p>
-                                    </div>
-                                </div>
-                                <span class="font-display font-bold text-2xl text-white">{{ tournament.prize_distribution.3|default:'Not set' }}</span>
-                            </div>
-                            {% endif %}
-                        </div>
-                    </div>
-                    </div>
+                    {% url 'tournaments:detail_prize_overview' slug=tournament.slug as rewards_url %}
+                    {% include "tournaments/rewards/_board.html" with rewards_url=rewards_url %}
                 </div>
                 {% endif %}
 
@@ -3245,7 +3159,7 @@ document.addEventListener('DOMContentLoaded', function () {
     }
 });
 </script>
-<script src="{% static 'tournaments/js/results-achievements-engine.js' %}?v=20261109a"></script>
+<script src="{% static 'tournaments/js/rewards-board.js' %}?v={{ STATIC_VERSION }}" defer></script>
 <script nonce="{{ request.csp_nonce }}">
 (function(){
   var root=document.getElementById('ra-engine-root');

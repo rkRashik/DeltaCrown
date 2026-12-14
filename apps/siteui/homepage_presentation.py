@@ -45,22 +45,65 @@ def get_homepage_presentation(stats, hero):
     }
 
 
-def tournament_presentation(status, registration_end, now, full=False):
-    can_register = status == 'registration_open' and not full and (
-        registration_end is None or registration_end > now
+def tournament_presentation(status, registration_end, now, full=False, registration_start=None):
+    entry_window_open = status in ('registration_open', 'published') and (
+        (registration_start is None or registration_start <= now) and
+        (registration_end is None or registration_end > now)
     )
+    entry_window_open = entry_window_open and (status != 'published' or registration_start is not None)
+    can_register = entry_window_open and not full
     if status == 'live':
         label = 'Live now'
     elif can_register:
         label = 'Registration open'
-    elif full and status == 'registration_open':
+    elif entry_window_open:
         label = 'Entries full'
-    elif status == 'published':
+    elif status == 'published' or (status == 'registration_open' and registration_start and registration_start > now):
         label = 'Upcoming'
+    elif status == 'completed':
+        label = 'Completed'
     else:
         label = 'Registration closed'
     return {
         'can_register': can_register,
+        'entry_window_open': entry_window_open,
         'status_label': label,
         'cta_label': 'Join tournament' if can_register else 'View tournament',
     }
+
+
+def featured_tournament_action(featured, user):
+    """Resolve viewer actions after the shared homepage data has been read from cache."""
+    from django.conf import settings
+    from django.contrib.auth.views import redirect_to_login
+    from django.urls import reverse
+
+    from apps.tournaments.models import Registration, Tournament
+    from apps.tournaments.services.eligibility_service import RegistrationEligibilityService
+
+    detail_url = featured['view_url']
+    if not user.is_authenticated:
+        if featured['entry_window_open']:
+            return 'Sign in to register', redirect_to_login(detail_url, settings.LOGIN_URL).url
+        return 'View tournament', detail_url
+
+    tournament = Tournament.objects.filter(pk=featured['id']).first()
+    if tournament is None:
+        return 'View tournament', detail_url
+    eligibility = RegistrationEligibilityService.check_eligibility(tournament, user)
+    registration = eligibility['registration']
+    labels = {
+        Registration.CONFIRMED: 'Open Tournament Hub',
+        Registration.AUTO_APPROVED: 'Open Tournament Hub',
+        Registration.WAITLISTED: 'View waitlist status',
+        Registration.PENDING: 'View registration status',
+        Registration.PAYMENT_SUBMITTED: 'View registration status',
+        Registration.NEEDS_REVIEW: 'View registration status',
+    }
+    if registration and registration.status in labels:
+        return labels[registration.status], reverse('tournaments:tournament_hub', kwargs={'slug': tournament.slug})
+    if tournament.organizer_id == user.pk:
+        return 'Manage tournament', reverse('toc:hub', kwargs={'slug': tournament.slug})
+    if eligibility['can_register'] or eligibility['status'] == 'completed':
+        return eligibility['action_label'], eligibility['action_url']
+    return 'View tournament', detail_url

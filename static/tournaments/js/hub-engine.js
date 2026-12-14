@@ -147,7 +147,6 @@ const HubEngine = (() => {
   let _timePrefsPromise = null;
 
   // Lazy-load caches (fetched once per session)
-  let _prizesCache       = null;
   let _resourcesCache    = null;
   let _bracketCache      = null;
   let _standingsCache    = null;
@@ -850,9 +849,6 @@ const HubEngine = (() => {
     closeMobileSidebar();
 
     // Async data fetch for lazy tabs
-    if (normalizedTab === 'prizes' && !_prizesCache) {
-      _fetchPrizes();
-    }
     if (normalizedTab === 'resources' && !_resourcesCache) {
       _fetchResources();
     }
@@ -2005,148 +2001,6 @@ const HubEngine = (() => {
     _redrawBracketLines();
   }
 
-  // ──────────────────────────────────────────────────────────
-  // Prizes Tab — Async Fetch & Render
-  // ──────────────────────────────────────────────────────────
-  async function _fetchPrizes() {
-    const url = _shell?.dataset.apiPrizeClaim;
-    if (!url) return;
-
-    try {
-      const resp = await fetch(url, { credentials: 'same-origin' });
-      if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-      const data = await resp.json();
-      _prizesCache = data;
-      _renderPrizes(data);
-    } catch (err) {
-      console.warn('[HubEngine] Prizes fetch failed:', err.message);
-      // Show empty state
-      _hide('prize-pool-skeleton');
-      _hide('prize-dist-skeleton');
-      _show('prize-empty-state');
-    }
-  }
-
-  function _renderPrizes(data) {
-    // ── Prize Pool ──
-    _hide('prize-pool-skeleton');
-    const poolContent = document.getElementById('prize-pool-content');
-    if (poolContent) {
-      const amt = parseFloat(data.prize_pool?.total || 0);
-      document.getElementById('prize-pool-amount').textContent = amt > 0 ? _formatNumber(amt) : '—';
-      document.getElementById('prize-pool-currency').textContent = data.prize_pool?.currency || 'BDT';
-      document.getElementById('prize-deltacoin').textContent = _formatNumber(data.prize_pool?.deltacoin || 0);
-      poolContent.classList.remove('hidden');
-    }
-
-    // Tournament status badge
-    const statusEl = document.getElementById('prize-tournament-status');
-    if (statusEl && data.tournament_status) {
-      const s = data.tournament_status;
-      const cls = s === 'live' ? 'live' : s === 'completed' ? 'neutral' : 'info';
-      statusEl.className = `hub-badge hub-badge-${cls}`;
-      const t = String(s).replace(/_/g, ' ');
-      statusEl.textContent = t.charAt(0).toUpperCase() + t.slice(1);
-    }
-
-    // ── Distribution Breakdown ──
-    _hide('prize-dist-skeleton');
-    const distContent = document.getElementById('prize-dist-content');
-    if (distContent) {
-      const dist = data.prize_pool?.distribution || {};
-      const entries = Object.entries(dist);
-
-      if (entries.length > 0) {
-        let html = '';
-        entries.forEach(([place, share]) => {
-          const cardClass = place === '1' ? 'gold' : place === '2' ? 'silver' : place === '3' ? 'bronze' : '';
-          const label = _ordinal(place) + ' Place';
-
-          // Tier-specific visual treatment
-          let tierIcon, tierGlow;
-          if (place === '1') {
-            tierIcon = `<div style="background:linear-gradient(135deg,#FFB800,#E08800);box-shadow:0 0 25px rgba(255,184,0,0.35);" class="w-12 h-12 rounded-xl flex items-center justify-center mb-3 mx-auto"><i data-lucide="trophy" class="w-6 h-6 text-white"></i></div>`;
-            tierGlow = '';
-          } else if (place === '2') {
-            tierIcon = `<div style="background:linear-gradient(135deg,#D0D0D0,#909090);box-shadow:0 0 20px rgba(192,192,192,0.2);" class="w-12 h-12 rounded-xl flex items-center justify-center mb-3 mx-auto"><i data-lucide="medal" class="w-6 h-6 text-gray-900"></i></div>`;
-            tierGlow = '';
-          } else if (place === '3') {
-            tierIcon = `<div style="background:linear-gradient(135deg,#CD7F32,#7B4A1A);box-shadow:0 0 20px rgba(205,127,50,0.2);" class="w-12 h-12 rounded-xl flex items-center justify-center mb-3 mx-auto"><i data-lucide="award" class="w-6 h-6 text-white"></i></div>`;
-            tierGlow = '';
-          } else {
-            tierIcon = `<div class="w-12 h-12 rounded-xl bg-white/5 flex items-center justify-center mb-3 mx-auto border border-white/10"><i data-lucide="gift" class="w-6 h-6 text-gray-400"></i></div>`;
-            tierGlow = '';
-          }
-
-          html += `
-            <div class="prize-placement-card ${cardClass} text-center ${tierGlow}">
-              ${tierIcon}
-              <p class="text-xs font-bold text-gray-400 mb-2">${_esc(label)}</p>
-              <p class="text-2xl font-black text-[#FFB800]">${_esc(String(share))}</p>
-            </div>`;
-        });
-        distContent.innerHTML = html;
-        distContent.classList.remove('hidden');
-      }
-
-      // Also render from overview aggregates if available
-      if (data.overview && data.overview.length > 0 && entries.length === 0) {
-        let html = '';
-        data.overview.forEach(row => {
-          html += `
-            <div class="prize-placement-card">
-              <p class="text-xs font-bold text-white">${_esc(row.placement)}</p>
-              <p class="text-lg font-black text-[#FFB800]">${_formatNumber(parseFloat(row.total))}</p>
-              <p class="text-xs text-gray-500">${row.count} recipient${row.count !== 1 ? 's' : ''}</p>
-            </div>`;
-        });
-        distContent.innerHTML = html;
-        distContent.classList.remove('hidden');
-      }
-    }
-
-    // ── Your Prizes ──
-    if (data.your_prizes && data.your_prizes.length > 0) {
-      const section = document.getElementById('your-prizes-section');
-      const list = document.getElementById('your-prizes-list');
-      if (section && list) {
-        let html = '';
-        data.your_prizes.forEach(p => {
-          const claimedBadge = p.claimed
-            ? `<span class="hub-badge hub-badge-${p.claim_status === 'paid' ? 'live' : p.claim_status === 'rejected' ? 'danger' : 'warning'}">${_esc(p.claim_status)}</span>`
-            : '';
-          const claimBtn = !p.claimed
-            ? `<button class="prize-claim-btn" data-click="HubEngine.openPrizeModal" data-click-args='["${p.id}&quot;,&quot;${_esc(p.amount)}&quot;,&quot;${_esc(p.placement_display)}"]'>Claim Prize</button>`
-            : '';
-
-          html += `
-            <div class="prize-your-card">
-              <div>
-                <p class="text-sm font-bold text-white">${_esc(p.placement_display)}</p>
-                <p class="text-xs text-gray-400 mt-0.5">Amount: <span class="text-[#FFB800] font-bold">${_formatNumber(parseFloat(p.amount))}</span></p>
-              </div>
-              <div class="flex items-center gap-3">
-                ${claimedBadge}
-                ${claimBtn}
-              </div>
-            </div>`;
-        });
-        list.innerHTML = html;
-        section.classList.remove('hidden');
-      }
-    }
-
-    // ── Empty check ──
-    const hasPool = parseFloat(data.prize_pool?.total || 0) > 0 || (data.prize_pool?.deltacoin || 0) > 0;
-    const hasPrizes = data.your_prizes && data.your_prizes.length > 0;
-    const hasOverview = data.overview && data.overview.length > 0;
-    if (!hasPool && !hasPrizes && !hasOverview) {
-      _show('prize-empty-state');
-    }
-
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-  }
-
   // ── Prize Claim Modal ──
   function _claimModalHtml() {
     return `
@@ -2154,7 +2008,7 @@ const HubEngine = (() => {
         <div class="flex items-center justify-between">
           <div>
             <p class="text-xs font-black text-[color:var(--ol-saffron)]">Manual payout required</p>
-            <h3 class="text-lg font-black text-white">Claim Prize</h3>
+            <h3 id="prize-claim-title" class="text-lg font-black text-white">Claim Prize</h3>
           </div>
           <button type="button" data-claim-close class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition" aria-label="Close prize claim"><i data-lucide="x" class="w-5 h-5"></i></button>
         </div>
@@ -2347,7 +2201,7 @@ const HubEngine = (() => {
       select.addEventListener('change', _onPayoutMethodChange);
     }
 
-    _openModal('prize-claim-modal');
+    _openModal('prize-claim-modal', 'prize-claim-title');
   }
 
   function closePrizeModal() {
@@ -2449,14 +2303,11 @@ const HubEngine = (() => {
         okEl.textContent = data.message || 'Prize claim submitted. Organizer review and manual payout are required.';
         okEl.classList.remove('hidden');
         btn.textContent = 'Claim submitted';
-        // Refresh cache
-        _prizesCache = null;
-        document.dispatchEvent(new CustomEvent('hub:prize-claim-updated', {
-          detail: { transactionId: txId, status: data.status || 'pending' },
-        }));
         setTimeout(() => {
           closePrizeModal();
-          _fetchPrizes();
+          document.dispatchEvent(new CustomEvent('hub:prize-claim-updated', {
+            detail: { transactionId: txId, status: data.status || 'pending' },
+          }));
         }, 1500);
       } else {
         errEl.textContent = data.error || 'Failed to claim prize.';

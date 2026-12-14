@@ -2,6 +2,7 @@
 
 ## Change log (2026-12-14)
 
+* [OL-16](BACKLOG.md#ol-16) updates the homepage featured action and introduces the shared Detail and Hub rewards board. Local owner review is pending.
 * [CL-08](BACKLOG.md#cl-08) adds Google photo fallback and name/language defaults on Google sign-in. The candidate based on `ac564d56` passed 130 focused tests on local PostgreSQL. The owner approved production rollout after release checks. Render deploy `dep-dcfekcetlv9c73dalhhg` at `ac564d56` was live before rollout and is the rollback target.
 
 Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification matrix, OL-04-B, OL-12, OL-13 sprints) were removed from this file in the documentation cleanup; they remain in Git history of `Documents/Development/STATUS.md` at master `7afd6f68` and earlier.

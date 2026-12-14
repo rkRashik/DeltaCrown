@@ -7,6 +7,7 @@ from deltacrown.branding import BRAND
 from apps.common.game_poster_preview import static_poster
 from apps.tournaments.services.duo_service import is_duo
 from apps.tournaments.services.public_presentation import public_description
+from apps.tournaments.services.prize_config_service import PrizeConfigService
 from apps.tournaments.services.rich_text import render_rich_text
 
 register = template.Library()
@@ -47,6 +48,17 @@ def tournament_rewards(tournament):
     if get('prize_deltacoin'):
         rewards.append(reward_amount(get('prize_deltacoin'), 'DC'))
     return ' + '.join(rewards)
+
+
+@register.filter
+def configured_placement_rewards(tournament):
+    pool = PrizeConfigService.placement_pool(tournament)
+    amounts = []
+    if pool['fiat']:
+        amounts.append(reward_amount(pool['fiat'], pool['currency']))
+    if pool['coins']:
+        amounts.append(f"{intcomma(pool['coins'])} {BRAND['name']} {BRAND['features']['coins']}")
+    return ' + '.join(amounts)
 
 
 @register.filter

@@ -3,7 +3,7 @@ Hub Prizes template CSP guards.
 
 Make sure the Hub Prizes tab partial doesn't reintroduce a raw inline
 `<script>` block. The renderer logic must live in
-`static/tournaments/js/hub-prize-engine.js` so the strict CSP doesn't
+`static/tournaments/js/rewards-board.js` so the strict CSP doesn't
 refuse it.
 
 These tests don't need the database — they just read the template file.
@@ -18,11 +18,12 @@ HUB_PRIZES_PARTIAL = os.path.join(
     'templates', 'tournaments', 'hub', '_tab_prizes.html',
 )
 STATIC_HUB_PRIZE_JS = os.path.join(
-    'static', 'tournaments', 'js', 'hub-prize-engine.js',
+    'static', 'tournaments', 'js', 'rewards-board.js',
 )
 HUB_BASE_TEMPLATE = os.path.join(
     'templates', 'tournaments', 'hub', 'hub.html',
 )
+SHARED_BOARD = os.path.join('templates', 'tournaments', 'rewards', '_board.html')
 
 
 def _read(path):
@@ -33,6 +34,7 @@ def _read(path):
 class TestHubPrizesPartialIsCSPSafe:
     def test_no_inline_script_block(self):
         body = _read(HUB_PRIZES_PARTIAL)
+        body += _read(SHARED_BOARD)
         import re
         # Strip Django comments ({# ... #} and {% comment %}...{% endcomment %})
         # so the test can't be tripped by references to "<script>" in docs.
@@ -53,15 +55,15 @@ class TestHubPrizesPartialIsCSPSafe:
 
     def test_root_element_present(self):
         body = _read(HUB_PRIZES_PARTIAL)
-        assert 'id="hub-prize-engine"' in body
-        assert 'data-prize-overview-url=' in body
+        assert 'tournaments/rewards/_board.html' in body
+        assert 'data-rewards-url=' in _read(SHARED_BOARD)
 
     def test_renderer_static_file_exists(self):
         assert os.path.exists(STATIC_HUB_PRIZE_JS), (
-            'hub-prize-engine.js must exist as a static file'
+            'rewards-board.js must exist as a static file'
         )
         body = _read(STATIC_HUB_PRIZE_JS)
-        assert 'hub-prize-engine' in body
+        assert 'data-rewards-url' in body
         assert 'fetch(' in body
 
     def test_renderer_uses_es5_compatible_syntax(self):
@@ -91,10 +93,10 @@ class TestHubPrizesPartialIsCSPSafe:
         try:
             esprima.parseScript(body, tolerant=False)
         except esprima.Error as e:
-            pytest.fail(f'hub-prize-engine.js failed ES5 parse: {e}')
+            pytest.fail(f'rewards-board.js failed ES5 parse: {e}')
 
     def test_hub_html_includes_prize_engine_static(self):
         body = _read(HUB_BASE_TEMPLATE)
-        assert 'hub-prize-engine.js' in body, (
-            'hub.html must load the static hub-prize-engine.js'
+        assert 'rewards-board.js' in body, (
+            'hub.html must load the shared rewards renderer'
         )
