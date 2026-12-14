@@ -83,23 +83,6 @@ const HubEngine = (() => {
   };
   const DEFAULT_TIMEZONE = 'Asia/Dhaka';
   const DEFAULT_TIME_FORMAT = '12h';
-  const OVERVIEW_PHASE_STYLES = {
-    danger: {
-      wrap: 'hub-overview-phase-pill danger',
-      label: 'hub-overview-phase-label',
-      dot: 'hub-overview-phase-dot',
-    },
-    success: {
-      wrap: 'hub-overview-phase-pill success',
-      label: 'hub-overview-phase-label',
-      dot: 'hub-overview-phase-dot',
-    },
-    info: {
-      wrap: 'hub-overview-phase-pill info',
-      label: 'hub-overview-phase-label',
-      dot: 'hub-overview-phase-dot',
-    },
-  };
   const OVERVIEW_BADGE_BASE_CLASS = 'hub-overview-action-badge';
   const OVERVIEW_BADGE_TONE_CLASS = {
     danger: 'danger',
@@ -568,6 +551,7 @@ const HubEngine = (() => {
     _shell = document.getElementById('hub-shell');
     if (!_shell) return;
 
+    _bindEventSharing();
     _loadBrokenAvatarUrlCache();
     _loadOutcomeDismissState();
     _mountOutcomeSpotlightToBody();
@@ -817,8 +801,10 @@ const HubEngine = (() => {
       const btnTab = btn.getAttribute('data-hub-tab');
       if (btnTab === normalizedTab) {
         btn.classList.add('active');
+        btn.setAttribute('aria-current', 'page');
       } else {
         btn.classList.remove('active');
+        btn.removeAttribute('aria-current');
       }
     });
 
@@ -912,6 +898,7 @@ const HubEngine = (() => {
     if (overlay) overlay.classList.add('open');
     if (sidebar) sidebar.classList.add('open');
     if (sidebar) sidebar.setAttribute('aria-hidden', 'false');
+    document.getElementById('hub-mobile-more')?.setAttribute('aria-expanded', 'true');
     document.body.classList.add('hub-mobile-nav-open');
 
     if (sidebar) {
@@ -1028,6 +1015,7 @@ const HubEngine = (() => {
     if (overlay) overlay.classList.remove('open');
     if (sidebar) sidebar.classList.remove('open');
     if (sidebar) sidebar.setAttribute('aria-hidden', 'true');
+    document.getElementById('hub-mobile-more')?.setAttribute('aria-expanded', 'false');
     document.body.classList.remove('hub-mobile-nav-open');
 
     if (sidebar) _detachModalFocusTrap(sidebar);
@@ -1040,9 +1028,42 @@ const HubEngine = (() => {
   // ──────────────────────────────────────────────────────────
   // Countdown Timer
   // ──────────────────────────────────────────────────────────
+  function _bindEventSharing() {
+    const controls = _shell.querySelector('[data-hub-sharing]');
+    if (!controls) return;
+    const feedback = controls.querySelector('[data-hub-share-feedback]');
+    const fallback = controls.querySelector('[data-hub-share-link]');
+    controls.addEventListener('click', async (event) => {
+      const button = event.target.closest('[data-hub-share]');
+      if (!button || button.hidden) return;
+      const url = button.dataset.hubShare;
+      const title = _shell.dataset.tournamentName;
+      feedback.textContent = '';
+      fallback.hidden = true;
+      try {
+        if (navigator.share && (!navigator.canShare || navigator.canShare({ title, url }))) {
+          await navigator.share({ title, url });
+          return;
+        }
+      } catch (error) {
+        if (error.name === 'AbortError') return;
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        feedback.textContent = button.hasAttribute('data-hub-invite') ? 'Registration link copied' : 'Tournament link copied';
+      } catch {
+        fallback.value = url;
+        fallback.hidden = false;
+        fallback.focus();
+        fallback.select();
+        feedback.textContent = 'Copy the selected link to share it.';
+      }
+    });
+  }
+
   function _startCountdown() {
     const el = document.getElementById('hub-countdown');
-    if (!el) return;
+    if (!el || el.hidden) return;
 
     const targetISO = el.getAttribute('data-target');
     if (!targetISO) return;
@@ -1056,6 +1077,7 @@ const HubEngine = (() => {
       if (diff <= 0) {
         _setCountdown('00', '00', '00');
         clearInterval(_countdownId);
+        _countdownId = null;
         // Trigger state refresh
         _pollState();
         return;
@@ -1068,8 +1090,8 @@ const HubEngine = (() => {
       _setCountdown(h, m, s);
     }
 
-    tick(); // immediate first tick
     _countdownId = setInterval(tick, COUNTDOWN_TICK);
+    tick();
   }
 
   function _setCountdown(h, m, s) {
@@ -1141,8 +1163,8 @@ const HubEngine = (() => {
         // Re-init icons
         if (typeof lucide !== 'undefined') lucide.createIcons();
 
-        // Refresh state
-        _pollState();
+        // Read the saved check-in even if the regular poll just ran.
+        _pollState({ force: true });
       } else {
         const errMsg = data.error || 'Check-in failed. Please try again.';
         _emitToast('error', errMsg);
@@ -1237,6 +1259,18 @@ const HubEngine = (() => {
       _lastPolledState = data;
       _statePollFailCount = 0;
 
+      const command = data.command_center;
+      if (_shell && command?.state_key) {
+        const nextState = command.state_key;
+        const nextMatch = String(command.match_id || '');
+        if ((nextState !== _shell.dataset.commandState || nextMatch !== _shell.dataset.commandMatch)
+            && command.show && ['check_in', 'ready', 'live', 'result_pending', 'reschedule_response', 'disputed'].includes(nextState)) {
+          _announceLiveMessage(command.title);
+        }
+        _shell.dataset.commandState = nextState;
+        _shell.dataset.commandMatch = nextMatch;
+      }
+
       if (data.tournament_status) {
         _syncTournamentStatusUi(data.tournament_status);
       }
@@ -1253,6 +1287,24 @@ const HubEngine = (() => {
       const regEl = document.getElementById('hub-reg-count');
       if (regEl && data.reg_count !== undefined) {
         regEl.textContent = data.reg_count;
+      }
+      const progress = document.getElementById('hub-registration-progress');
+      const capacity = document.getElementById('hub-capacity-label');
+      const hasCapacity = ['registration_open', 'published'].includes(data.tournament_status) && data.capacity > 0;
+      if (progress && data.capacity !== undefined) {
+        progress.hidden = !hasCapacity;
+        if (hasCapacity) {
+          progress.max = data.capacity;
+          progress.value = data.reg_count;
+        }
+      }
+      if (capacity && data.capacity !== undefined) {
+        capacity.hidden = !hasCapacity;
+        capacity.textContent = hasCapacity ? ' / ' + data.capacity : '';
+      }
+      const invite = _shell?.querySelector('[data-hub-invite]');
+      if (invite && typeof data.registration_open === 'boolean') {
+        invite.hidden = !data.registration_open || data.tournament_status !== 'registration_open';
       }
 
       // Update user status label
@@ -1277,18 +1329,20 @@ const HubEngine = (() => {
       // Update countdown target if phase changed
       const cdEl = document.getElementById('hub-countdown');
       if (cdEl) {
-        if (data.phase_event && data.phase_event.target) {
+        const eventTarget = data.phase_event?.target;
+        const matchTarget = data.command_center?.show && data.command_center.countdown_target;
+        if (eventTarget && eventTarget !== matchTarget) {
           const current = cdEl.getAttribute('data-target');
-          cdEl.classList.remove('hidden');
-          if (current !== data.phase_event.target) {
-            cdEl.setAttribute('data-target', data.phase_event.target);
+          cdEl.hidden = false;
+          if (current !== eventTarget) {
+            cdEl.setAttribute('data-target', eventTarget);
             // Restart countdown
             if (_countdownId) clearInterval(_countdownId);
             _startCountdown();
           }
         } else {
           cdEl.setAttribute('data-target', '');
-          cdEl.classList.add('hidden');
+          cdEl.hidden = true;
           _setCountdown('--', '--', '--');
           if (_countdownId) {
             clearInterval(_countdownId);
@@ -3145,15 +3199,6 @@ const HubEngine = (() => {
     return 'hub-badge-info';
   }
 
-  function _overviewTitleFromStatus(rawStatus) {
-    const status = String(rawStatus || '').toLowerCase();
-    if (status === 'live') return 'LIVE / IN PROGRESS';
-    if (status === 'registration_open') return 'REGISTRATION OPEN';
-    if (status === 'registration_closed' || status === 'check_in') return 'AWAITING START';
-    if (status === 'completed') return 'TOURNAMENT COMPLETE';
-    return '';
-  }
-
   function _syncTournamentStatusUi(rawStatus) {
     const status = String(rawStatus || '').toLowerCase();
     if (!status) return;
@@ -3179,40 +3224,26 @@ const HubEngine = (() => {
       dot.className = `w-1.5 h-1.5 rounded-full ${isLive ? 'bg-[#7fd3a0] animate-pulse' : 'bg-transparent hidden'}`;
     }
 
-    const overviewTitle = document.getElementById('hub-overview-title');
-    const nextTitle = _overviewTitleFromStatus(status);
-    if (overviewTitle && nextTitle) {
-      overviewTitle.textContent = nextTitle;
-    }
   }
 
   function _updateOverviewPhaseEvent(phaseEvent) {
-    const labelEl = document.getElementById('hub-overview-phase-label');
-    if (labelEl && phaseEvent?.label) {
-      labelEl.textContent = phaseEvent.label;
-    }
-
-    const timeLabel = document.getElementById('hub-overview-action-time-label');
-    if (timeLabel && phaseEvent?.label) {
-      if (!document.getElementById('hub-overview-action-time')?.dataset.matchTime) {
-        timeLabel.textContent = `${phaseEvent.label} In`;
+    const milestone = document.getElementById('hub-next-event-label');
+    if (milestone) milestone.textContent = phaseEvent?.label || 'Event schedule';
+    const later = document.getElementById('hub-later-milestones');
+    if (later && Array.isArray(phaseEvent?.upcoming)) {
+      later.closest('details').hidden = phaseEvent.upcoming.length === 0;
+      const signature = JSON.stringify(phaseEvent.upcoming);
+      if (later.dataset.signature !== signature) {
+        later.dataset.signature = signature;
+        later.replaceChildren(...phaseEvent.upcoming.map((item) => {
+          const row = document.createElement('li');
+          const date = document.createElement('time');
+          date.dateTime = item.target;
+          date.textContent = item.display;
+          row.append(item.label, date);
+          return row;
+        }));
       }
-    }
-
-    const pill = document.getElementById('hub-overview-phase-pill');
-    if (!pill) return;
-
-    const type = String(phaseEvent?.type || 'info').toLowerCase();
-    const current = OVERVIEW_PHASE_STYLES[type] || OVERVIEW_PHASE_STYLES.info;
-    pill.className = current.wrap;
-
-    const dotEl = pill.querySelector('span');
-    if (dotEl) {
-      dotEl.className = current.dot;
-    }
-
-    if (labelEl) {
-      labelEl.className = current.label;
     }
   }
 
@@ -3506,6 +3537,14 @@ const HubEngine = (() => {
       switchTab('matches');
       return;
     }
+    if (action === 'open_prizes') {
+      switchTab('prizes');
+      return;
+    }
+    if (action === 'open_results') {
+      switchTab('results-achievements');
+      return;
+    }
     if (action === 'open_bracket') {
       switchTab('bracket');
       return;
@@ -3788,18 +3827,6 @@ const HubEngine = (() => {
     }
     _applyOverviewGameBranding();
 
-    const shouldAutoShow = Boolean(
-      _currentTab === 'overview'
-      && key
-      && !_isOutcomeDismissed(key)
-    );
-
-    if (shouldAutoShow) {
-      _openOutcomeSpotlight();
-    } else {
-      _dismissOutcomeSpotlight({ persist: false });
-    }
-
     if (typeof lucide !== 'undefined') {
       lucide.createIcons();
     }
@@ -3879,6 +3906,7 @@ const HubEngine = (() => {
       check_in: 'shield-alert',
       enter_lobby: 'swords',
       open_matches: 'crosshair',
+      open_results: 'trophy',
       open_bracket: 'git-branch',
       open_standings: 'list-ordered',
       open_support: 'life-buoy',
@@ -3894,6 +3922,7 @@ const HubEngine = (() => {
     buttonEl.className = OVERVIEW_PRIMARY_BTN_BASE_CLASS;
     buttonEl.dataset.tone = tone;
     buttonEl.dataset.hubAction = action;
+    ['data-click', 'data-click-args', 'data-click-href'].forEach((name) => buttonEl.removeAttribute(name));
     buttonEl.disabled = disabled;
     buttonEl.innerHTML = `<i data-lucide="${icon}" class="w-4 h-4"></i><span>${_esc(label)}</span>`;
     buttonEl.onclick = () => {
@@ -4808,15 +4837,24 @@ const HubEngine = (() => {
     const next = document.getElementById('hub-participation-next-wrap');
     if (next) next.hidden = !info.next_step;
     const action = document.getElementById('hub-participation-action');
-    if (action && info.action_tab) {
+    if (action) {
+      action.hidden = !info.action_tab;
       action.textContent = info.action_label;
       action.dataset.clickArgs = JSON.stringify([info.action_tab]);
+    }
+    const link = document.getElementById('hub-participation-link');
+    if (link) {
+      link.hidden = !info.action_url;
+      link.textContent = info.action_label;
+      if (info.action_url) link.href = info.action_url;
+      else link.removeAttribute('href');
     }
   }
 
   function _renderOverviewActionCard(matchPayload, stateData = null) {
     const card = document.getElementById('hub-overview-action-card');
-    if (!card) return;
+    // The user-specific server-rendered state remains authoritative until the first poll.
+    if (!card || !stateData) return;
     const standbyCard = document.getElementById('hub-overview-standby-card');
 
     const status = String(stateData?.tournament_status || _shell?.dataset.tournamentStatus || '').toLowerCase();
@@ -4912,12 +4950,11 @@ const HubEngine = (() => {
         resolvedSubtitle = 'Nothing to do right now. Your next match appears here as soon as it is set.';
       }
 
-      // The server resolves the player's real match state; its copy is authoritative so the hero never contradicts the card below.
       const serverStateKey = String(backendCommand.state_key || '').toLowerCase();
-      if (serverStateKey && backendCommand.title) {
-        resolvedTitle = backendCommand.title;
-        if (backendCommand.subtitle) resolvedSubtitle = backendCommand.subtitle;
-      }
+      resolvedTitle = backendCommand.title || resolvedTitle;
+      resolvedSubtitle = backendCommand.subtitle || resolvedSubtitle;
+      const hint = document.getElementById('hub-overview-action-hint');
+      if (hint) hint.textContent = backendCommand.hint || '';
 
       const scenarioState = heroScenario === 'advanced'
         ? 'advanced'
@@ -4999,10 +5036,12 @@ const HubEngine = (() => {
           icon: 'crosshair',
         }, backendCommand);
       } else {
+        const review = seasonComplete ? 'open_prizes' : 'open_matches';
         _setOverviewSecondaryAction(secondaryBtn, {
-          action: 'open_bracket',
-          label: 'Open Bracket',
-          icon: 'git-branch',
+          action: review,
+          label: seasonComplete ? 'View prizes' : 'My matches',
+          icon: seasonComplete ? 'trophy' : 'swords',
+          show: backendCommand.cta_action !== review && backendCommand.cta_action !== 'open_organizer',
         }, backendCommand);
       }
 

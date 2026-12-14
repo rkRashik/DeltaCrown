@@ -9,7 +9,11 @@ from django.contrib.auth import get_user_model
 from django.utils import timezone
 
 from apps.tournaments.models import Bracket, Game, Match, Registration, Tournament
-from apps.tournaments.views.hub import _build_hub_lifecycle_pipeline, _resolve_hub_command_center
+from apps.tournaments.views.hub import (
+    _build_hub_lifecycle_pipeline,
+    _get_next_phase_event,
+    _resolve_hub_command_center,
+)
 
 User = get_user_model()
 pytestmark = pytest.mark.django_db
@@ -144,6 +148,58 @@ def test_lost_match_is_eliminated(arena):
     payload = resolve(tournament, registration, me, now)
 
     assert payload['state_key'] == 'eliminated'
+
+
+@pytest.mark.parametrize('format', [Tournament.ROUND_ROBIN, Tournament.SWISS, Tournament.DOUBLE_ELIM])
+def test_fixture_loss_without_a_drawn_next_fixture_is_not_elimination(arena, format):
+    build, match, me, now = arena
+    tournament, registration, bracket = build()
+    Tournament.objects.filter(pk=tournament.pk).update(format=format)
+    tournament.format = format
+    rival_id = User.objects.get(username='hs-rival').id
+    match(tournament, bracket, state=Match.COMPLETED, winner_id=rival_id, loser_id=me.id, completed_at=now)
+
+    payload = resolve(tournament, registration, me, now)
+    assert payload['state_key'] != 'eliminated'
+
+
+def test_closed_and_completed_events_ignore_stale_registration_deadline(arena):
+    build, _, _, now = arena
+    tournament, _, _ = build(Tournament.REGISTRATION_CLOSED)
+    tournament.registration_end = now + timedelta(minutes=10)
+    assert _get_next_phase_event(tournament, None, now)['label'] == 'Tournament Starts'
+    tournament.status = Tournament.COMPLETED
+    assert _get_next_phase_event(tournament, None, now)['target'] is None
+
+
+def test_waitlist_does_not_resolve_an_existing_match_as_a_player_action(arena):
+    build, match, me, now = arena
+    tournament, registration, bracket = build()
+    match(tournament, bracket, state=Match.READY)
+    registration.status = Registration.WAITLISTED
+
+    payload = resolve(tournament, registration, me, now)
+    assert payload['show'] is False
+    assert payload['match_id'] is None
+
+
+def test_auto_approved_entry_can_check_in_before_the_draw(arena, client):
+    from django.urls import reverse
+
+    build, _, me, now = arena
+    tournament, registration, _ = build(Tournament.REGISTRATION_CLOSED)
+    Tournament.objects.filter(pk=tournament.pk).update(
+        tournament_start=now + timedelta(minutes=20),
+        enable_check_in=True,
+        check_in_minutes_before=60,
+    )
+    Registration.objects.filter(pk=registration.pk).update(status=Registration.AUTO_APPROVED)
+    client.force_login(me)
+    action = reverse('tournaments:hub_checkin_api', kwargs={'slug': tournament.slug})
+
+    assert client.post(action).json()['success']
+    registration.refresh_from_db()
+    assert registration.checked_in
 
 
 def test_progress_does_not_say_playing_before_the_event_is_live(arena):

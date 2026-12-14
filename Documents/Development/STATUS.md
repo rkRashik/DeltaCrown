@@ -1,5 +1,9 @@
 # Current status
 
+## Change log (2026-12-15)
+
+* [OL-16](BACKLOG.md#ol-16) brings the state-aware Hub and mobile Hub redesign into [draft PR #107](https://github.com/rkRashik/DeltaCrown/pull/107). A consolidated local review covers the earlier entry and rewards changes alongside lifecycle, match and format fixtures. The release awaits final owner acceptance.
+
 ## Change log (2026-12-14)
 
 * [OL-16](BACKLOG.md#ol-16) updates the homepage featured action and introduces the shared Detail and Hub rewards board. Local owner review is pending.

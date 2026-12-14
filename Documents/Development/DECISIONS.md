@@ -6,6 +6,8 @@ Decision state is independent of implementation status. Accepted constraints are
 
 **2026-12-14 / Local candidate for OL-16.** Extend the existing tournament rewards read model and use a shared browser renderer for Detail and Hub. The displayed placement pool covers the larger of the declared pool and explicit placement allocations in each currency. Special awards appear once, outside the placement pool. The Hub keeps its authenticated reward and claim records. Publication controls displayed recipients. The homepage keeps cached public event content and resolves viewer actions per request. This design adds no migration and awaits owner visual review.
 
+**2026-12-15 / Hub continuation for OL-16.** The server renders the viewer’s next action from the existing Hub resolver and uses the same contract after polling. Milestones are scheduled timestamps and registration totals count confirmed entries. Room entry, attendance, registration and claims keep their existing endpoints and authorization. Personal match notices use the tournament’s participant identity resolver. No migration is required.
+
 ### ADR-023
 
 **2026-12-14 / Accepted for CL-08.** Sync Google profile claims during the existing sign-in. Store the Google image URL as a fallback behind the uploaded avatar. Fill an empty display name or language and use valid Google values for newly created profiles. Retain existing user choices. The sign-in callback supplies the data, so returning linked users receive it on their next Google sign-in without stored provider tokens.

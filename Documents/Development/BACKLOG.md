@@ -23,7 +23,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 | [OL-12](#ol-12) | Technical SEO and Google indexing | P1 | TODO | OL-11/public-page readiness and owner Search Console access |
 | [OL-13](#ol-13) | Production/public launch acceptance | P1 | BLOCKED | Required OL-01 through OL-12 gates; optional R2 is not mandatory |
 | [OL-14](#ol-14) | Tournament experience and organizer workspace | P1 | IN PROGRESS | Complete refinement and rehearse the pilot before owner acceptance |
-| [OL-16](#ol-16) | Tournament Experience 2.0, Phases 1–2 | P1 | IN REVIEW | Owner review of featured entry actions and the shared rewards board |
+| [OL-16](#ol-16) | Tournament Experience 2.0, Phases 1–5 | P1 | IN REVIEW | Consolidated owner review of entry, rewards and the player Hub |
 
 ## OL-INC-01
 
@@ -219,13 +219,15 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 
 ## OL-16
 
-**Tournament Experience 2.0, Phases 1–2**
+**Tournament Experience 2.0, Phases 1–5**
 
 - Featured tournament cards link to the public event. The separate action follows the viewer's registration or organizer status. Solo capacity is labeled Players.
 - Detail and Hub share configured placement rewards and special awards. Published results and participant claims display from existing result and claim records.
 - Review branch `feature/tournament-experience-v2` started from fetched master `c04b15a0`, including CL-08 and the merged OL-15 tournament work.
 - [Draft PR #107](https://github.com/rkRashik/DeltaCrown/pull/107) tracks owner review. Local PostgreSQL verification passed 140 tests with one optional parser check skipped. Chromium covered the seven requested widths and a synthetic prize claim. Opening Hub Prizes used one rewards request in the candidate and four in the baseline fixture.
-- Phase 3 proposal is to validate the organizer's prize-plan and publication workflow, including reconciliation of declared pools and allocations. Phase 4 proposal is to rehearse claim and payout operations end to end with the owner. Both are deferred.
+- The owner provisionally accepted Phases 1–2 and authorized the state-aware Hub, mobile-first Hub redesign and consolidated local QA. The Hub now shows the viewer's next action, confirmed entries, published milestones and existing announcement and match updates. Sharing uses public tournament and registration routes.
+- The local review page groups entry and reward previews, signup and check-in, match and completion states, the organizer view and all supported competition formats. Synthetic fixtures and screenshot comparisons are kept in local artifacts.
+- Final local QA passed 182 PostgreSQL tests with one optional parser test skipped. Chromium covered seven widths, 19 additional lifecycle and format cases, and live local check-in, match access and rewards consistency. Real Google provider sign-in and physical devices remain for owner review.
 - Owner approval gates merge and production release.
 
 ## OL-15

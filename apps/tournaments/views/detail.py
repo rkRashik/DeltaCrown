@@ -3131,7 +3131,7 @@ def participant_checkin(request, slug):
     except Registration.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Registration not found'}, status=404)
 
-    if registration.status != 'confirmed':
+    if registration.status not in (Registration.CONFIRMED, Registration.AUTO_APPROVED):
         return JsonResponse({'success': False, 'error': 'Registration must be confirmed before check-in'}, status=400)
 
     if registration.checked_in:
