@@ -15,7 +15,7 @@ from django.contrib.auth.decorators import login_required
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.contrib.auth import get_user_model
 from django.contrib.auth.views import LoginView, LogoutView, PasswordResetView
-from django.db import IntegrityError
+from django.db import DatabaseError, IntegrityError, transaction
 from django.http import HttpRequest, HttpResponse, HttpResponseRedirect, JsonResponse
 from django.urls import reverse, reverse_lazy
 from django.utils import timezone
@@ -542,6 +542,11 @@ class GoogleCallback(View):
         identity.email = email
         identity.save(update_fields=["last_login_at", "email"])
 
+        try:
+            _sync_google_profile(user, info, created=created)
+        except (DatabaseError, RuntimeError):
+            logger.exception("Google profile sync failed for user_id=%s", user.pk)
+
         if created:
             messages.success(request, f"Welcome to {brand_copy('[[brand]]')}, {user.username}! Your account has been created.")
         else:
@@ -697,6 +702,37 @@ def _resolve_google_user(*, request, sub, email, email_verified, name):
         new_user.save(update_fields=["is_verified", "email_verified_at"])
     identity = GoogleIdentity.objects.create(user=new_user, google_sub=sub, email=email)
     return (new_user, identity, True)
+
+
+def _sync_google_profile(user, info, *, created):
+    from apps.user_profile.models import UserProfile
+    from apps.user_profile.services.platform_prefs_service import validate_language
+    from apps.user_profile.services.profile_context import invalidate_public_profile_cache
+    from apps.user_profile.utils import get_or_create_user_profile
+
+    picture = oauth.profile_picture_url(info.get("picture"))
+    name = info.get("name")
+    name = name.strip() if isinstance(name, str) else ""
+    locale = info.get("locale")
+    language = locale.lower().split("-", 1)[0] if isinstance(locale, str) else ""
+
+    with transaction.atomic():
+        profile, profile_created = get_or_create_user_profile(user)
+        initial_profile = created or profile_created
+
+        changes = {}
+        if picture and picture != profile.google_avatar_url:
+            changes["google_avatar_url"] = picture
+        can_set_name = not profile.display_name.strip() or (initial_profile and profile.display_name == user.username)
+        if can_set_name and name != profile.display_name and 0 < len(name) <= 80 and "\x00" not in name:
+            changes["display_name"] = name
+        can_set_language = not profile.preferred_language.strip() or initial_profile
+        if can_set_language and language != profile.preferred_language and validate_language(language):
+            changes["preferred_language"] = language
+
+        if changes:
+            UserProfile.objects.filter(pk=profile.pk).update(**changes)
+            transaction.on_commit(lambda: invalidate_public_profile_cache(user.username), robust=True)
 
 
 def _build_google_redirect_uri(request):

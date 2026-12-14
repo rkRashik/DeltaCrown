@@ -11,8 +11,8 @@
     <div class="bg-white/5 border border-white/10 rounded-2xl p-5 mb-6 flex flex-col sm:flex-row items-center sm:items-start gap-5 relative overflow-hidden group hover:border-[color:var(--accent)]/30 transition-colors">
         <div class="absolute right-0 top-0 w-32 h-32 rounded-full blur-3xl opacity-50" style="background: rgba(var(--accent-rgb), 0.1);"></div>
         <div class="w-20 h-20 rounded-2xl bg-black overflow-hidden border-2 border-white/10 shadow-lg shrink-0">
-            {% if request.user.profile.avatar %}
-            <img src="{{ request.user.profile.avatar.url }}" class="w-full h-full object-cover" alt="{{ request.user.username }}">
+            {% if request.user.profile.get_avatar_url %}
+            <img src="{{ request.user.profile.get_avatar_url }}" class="w-full h-full object-cover" alt="{{ request.user.username }}">
             {% else %}
             <div class="w-full h-full bg-dc-card flex items-center justify-center text-xl font-bold text-white/40">{{ request.user.username|initials }}</div>
             {% endif %}

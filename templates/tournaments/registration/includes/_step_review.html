@@ -80,8 +80,8 @@
                             <div class="flex items-center justify-between py-1.5 border-b border-white/5 last:border-0">
                                 <div class="flex items-center gap-2">
                                     <div class="w-6 h-6 rounded-full overflow-hidden border border-white/10 shrink-0">
-                                        {% if member.user.profile.avatar %}
-                                        <img src="{{ member.user.profile.avatar.url }}" class="w-full h-full object-cover" alt="">
+                                        {% if member.user.profile.get_avatar_url %}
+                                        <img src="{{ member.user.profile.get_avatar_url }}" class="w-full h-full object-cover" alt="">
                                         {% else %}
                                         <div class="w-full h-full bg-dc-card flex items-center justify-center text-[8px] font-bold text-white/40">{{ member.user.username|initials }}</div>
                                         {% endif %}
@@ -114,8 +114,8 @@
                             <div class="flex items-center justify-between py-1.5 border-b border-white/5 last:border-0">
                                 <div class="flex items-center gap-2">
                                     <div class="w-6 h-6 rounded-full overflow-hidden border border-white/10 shrink-0">
-                                        {% if member.user.profile.avatar %}
-                                        <img src="{{ member.user.profile.avatar.url }}" class="w-full h-full object-cover" alt="">
+                                        {% if member.user.profile.get_avatar_url %}
+                                        <img src="{{ member.user.profile.get_avatar_url }}" class="w-full h-full object-cover" alt="">
                                         {% else %}
                                         <div class="w-full h-full bg-dc-card flex items-center justify-center text-[8px] font-bold text-white/40">{{ member.user.username|initials }}</div>
                                         {% endif %}
@@ -144,8 +144,8 @@
                             <div class="flex items-center justify-between py-1.5 border-b border-white/5 last:border-0">
                                 <div class="flex items-center gap-2">
                                     <div class="w-6 h-6 rounded-full overflow-hidden border border-white/10 shrink-0">
-                                        {% if member.user.profile.avatar %}
-                                        <img src="{{ member.user.profile.avatar.url }}" class="w-full h-full object-cover" alt="">
+                                        {% if member.user.profile.get_avatar_url %}
+                                        <img src="{{ member.user.profile.get_avatar_url }}" class="w-full h-full object-cover" alt="">
                                         {% else %}
                                         <div class="w-full h-full bg-dc-card flex items-center justify-center text-[8px] font-bold text-white/40">{{ member.user.username|initials }}</div>
                                         {% endif %}

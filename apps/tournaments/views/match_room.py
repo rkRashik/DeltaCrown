@@ -1769,8 +1769,8 @@ def _participant_media_map(match: Match) -> Dict[int, str]:
                     avatar_url = ""
                     try:
                         profile = getattr(reg.user, "profile", None)
-                        if profile and profile.avatar:
-                            avatar_url = _normalize_media_url(str(profile.avatar.url or ""))
+                        if profile:
+                            avatar_url = _normalize_media_url(profile.get_avatar_url() or "")
                     except Exception:
                         pass
                     media_map[reg.team_id] = avatar_url or _fallback_avatar_url(getattr(reg.user, "username", ""))
@@ -1784,8 +1784,8 @@ def _participant_media_map(match: Match) -> Dict[int, str]:
         avatar_url = ""
         try:
             profile = getattr(user, "profile", None)
-            if profile and profile.avatar:
-                avatar_url = _normalize_media_url(str(profile.avatar.url or ""))
+            if profile:
+                avatar_url = _normalize_media_url(profile.get_avatar_url() or "")
         except Exception:
             avatar_url = ""
         media_map[user.id] = avatar_url or _fallback_avatar_url(getattr(user, "username", ""))

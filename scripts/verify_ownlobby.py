@@ -220,6 +220,7 @@ def run(*, collect_static=False):
         "apps/tournaments/migrations/0067_pool_draw_external_room.py",  # CL-03: additive PoolDraw/ExternalRoom tables
         "apps/tournaments/migrations/0068_registration_duo_partner.py",  # CL-04: nullable Registration.partner plus a partial unique constraint
         "apps/games/migrations/0015_efootball_casual_identity_defaults.py",  # OL-15: data only, eFootball identity field defaults
+        "apps/user_profile/migrations/0049_userprofile_google_avatar_url.py",  # CL-08: optional Google avatar URL
     }
     report["new_failures"] += [f"Unexpected migration: {name}" for name in migrations if name not in approved]
     if collect_static:

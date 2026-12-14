@@ -217,6 +217,19 @@ def community_guidelines(request):
     })
 
 
+def _profile_thumbnail_url(profile):
+    if profile is None:
+        return None
+    if profile.avatar:
+        try:
+            url = _img_url(profile.avatar, 'thumb')
+            if url:
+                return url
+        except (ValueError, AttributeError):
+            pass
+    return profile.get_avatar_url()
+
+
 def community(request):
     """
     Community Hub — initial page load.
@@ -229,11 +242,7 @@ def community(request):
     if request.user.is_authenticated:
         profile = getattr(request.user, 'profile', None)
         if profile:
-            if getattr(profile, 'avatar', None):
-                try:
-                    avatar_url = _img_url(profile.avatar, 'thumb')
-                except (ValueError, AttributeError):
-                    pass
+            avatar_url = _profile_thumbnail_url(profile) or ''
             # Signature game — UserProfile.primary_game FK → games.Game
             try:
                 pg = getattr(profile, 'primary_game', None)
@@ -267,12 +276,7 @@ def community(request):
 def _serialize_post(post, request_user=None):
     """Serialize a CommunityPost to a JSON-safe dict."""
     author = post.author
-    avatar_url = None
-    if author and getattr(author, 'avatar', None):
-        try:
-            avatar_url = _img_url(author.avatar, 'thumb')
-        except (ValueError, AttributeError):
-            pass
+    avatar_url = _profile_thumbnail_url(author)
 
     display_name = ''
     username = ''
@@ -368,12 +372,7 @@ def _serialize_post(post, request_user=None):
 def _serialize_comment(comment):
     """Serialize a CommunityPostComment."""
     author = comment.author
-    avatar_url = None
-    if author and getattr(author, 'avatar', None):
-        try:
-            avatar_url = _img_url(author.avatar, 'thumb')
-        except (ValueError, AttributeError):
-            pass
+    avatar_url = _profile_thumbnail_url(author)
     display_name = ''
     username = ''
     if author and author.user:
@@ -2576,7 +2575,7 @@ def search_suggest(request):
                 is_active=True,
             )
             .select_related("profile")
-            .only("username", "profile__display_name", "profile__avatar")
+            .only("username", "profile__display_name", "profile__avatar", "profile__google_avatar_url")
             .order_by("-id")[:LIMIT]
         )
         for u in u_qs:
@@ -2586,8 +2585,7 @@ def search_suggest(request):
                 if hasattr(u, "profile"):
                     if u.profile.display_name:
                         display = u.profile.display_name
-                    if u.profile.avatar:
-                        avatar = _img_url(u.profile.avatar, 'thumb')
+                    avatar = _profile_thumbnail_url(u.profile) or avatar
             except (ValueError, AttributeError):
                 pass
             results.append({

@@ -103,6 +103,7 @@ class UserProfile(models.Model):
         help_text="Custom URL slug (e.g., deltacrown.com/u/legend)"
     )
     avatar = MediaImageField(upload_to=user_avatar_path, blank=True, null=True, validators=[validate_image_upload])
+    google_avatar_url = models.URLField(max_length=2048, blank=True, default="", db_default="", editable=False)
     banner = MediaImageField(upload_to=user_banner_path, blank=True, null=True, help_text="Profile banner image", validators=[validate_image_upload])
     bio = models.TextField(
         blank=True,
@@ -530,10 +531,10 @@ class UserProfile(models.Model):
     # ===== MEDIA HELPER METHODS =====
     
     def get_avatar_url(self):
-        """Get avatar URL or return None if no avatar set."""
-        if self.avatar:
-            return self.avatar.url
-        return None
+        """Resolve the uploaded avatar before the Google sign-in fallback."""
+        from apps.common.media_urls import safe_game_image_url
+
+        return safe_game_image_url(self.avatar) or self.google_avatar_url or None
     
     def get_banner_url(self):
         """Get banner URL or return None if no banner set."""

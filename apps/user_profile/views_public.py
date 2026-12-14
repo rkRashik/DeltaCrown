@@ -579,7 +579,7 @@ def profile_api(request: HttpRequest, profile_id: str) -> HttpResponse:
             'display_name': profile.display_name or profile.user.username,
             'username': profile.user.username,
             'bio': profile.bio or f'Professional {", ".join([t["game"] for t in team_info if t["game"]]) or "Esports"} Player',
-            'avatar_url': profile.avatar.url if profile.avatar else None,
+            'avatar_url': profile.get_avatar_url() or None,
             'matches_played': matches_played,
             'wins': wins,
             'rating': rating,

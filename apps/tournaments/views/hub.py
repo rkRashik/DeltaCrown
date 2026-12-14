@@ -2977,8 +2977,9 @@ def _get_avatar_url(user):
     if not user:
         return "https://ui-avatars.com/api/?name=%3F%3F&background=0A0A0E&color=fff&size=64"
     try:
-        if user.profile and user.profile.avatar:
-            return _normalize_media_url(user.profile.avatar.url)
+        avatar = user.profile.get_avatar_url()
+        if avatar:
+            return _normalize_media_url(avatar)
     except Exception:
         pass
     initials = (getattr(user, 'username', '') or '??')[:2]
@@ -6145,8 +6146,8 @@ class HubParticipantsAPIView(LoginRequiredMixin, View):
                         if len(slots) >= 5:
                             continue
                         avatar = ''
-                        if hasattr(member.user, 'profile') and hasattr(member.user.profile, 'avatar') and member.user.profile.avatar:
-                            avatar = _normalize_media_url(member.user.profile.avatar.url)
+                        if hasattr(member.user, 'profile'):
+                            avatar = _normalize_media_url(member.user.profile.get_avatar_url())
                         slots.append({
                             'initial': (member.user.get_full_name() or member.user.username)[:1].upper(),
                             'avatar_url': avatar,

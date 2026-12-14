@@ -1,5 +1,7 @@
 # Continuation brief
 
+* 2026-12-14, [CL-08](BACKLOG.md#cl-08). Local PostgreSQL QA passed 130 tests across Google OAuth, signup recovery, Quick Join, registration and Player Hub. The owner approved release after verification. The rollback target is Render deploy `dep-dcfekcetlv9c73dalhhg` at `ac564d56`. Keep migration `user_profile.0049` applied if rolling back application code. Its database default supports profile inserts from the previous revision.
+
 Updated 2026-12-12. Read [STATUS](STATUS.md), and [OL-15](BACKLOG.md#ol-15) first. Merge draft PR #95 (integrity) before #94 (experience); neither is deployed.
 
 * Local review: `Artifacts/tournament-ux-review/start_preview.ps1` serves `http://127.0.0.1:8890` (loopback only, synthetic database) and `review_links.html` lists every persona and format link. Rebuild fixtures with `seed_review.py`. Section 12 of the links covers registration entry and Game Passport; sections 13 to 15 cover every My matches state, the phone Match Lobby, Schedule, Participants, Standings, Rulebook, Support and Squad. Owner decisions still open: an explicit waitlist enable field (0 stays "unlimited") and the production passport placeholder text (see OL-15).

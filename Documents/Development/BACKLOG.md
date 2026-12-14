@@ -321,6 +321,7 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 | CL-02 | Quick Join for every game, registration methods, response import, Admin Add player | P0 | REVIEW | Owner review of PR #87 (stacked on #86) |
 | CL-03 | Competition operations: pools, external rooms, pairing import, results, stats | P0 | REVIEW | Owner review of PR #88 (stacked on #87) |
 | CL-07 | Mobile sign-in UX (Android and iOS) | P0 | REVIEW | Owner review; real-device check on Android Chrome, iOS Safari and the Messenger in-app browser |
+| [CL-08](#cl-08) | Google profile sync | P1 | REVIEW | Staging Google sign-in with a new account and an existing linked account |
 | CL-04 | Duo pair registration | P1 | REVIEW | Owner UAT of the Duo rehearsal; release gated on a device check of Co-op Friend Match |
 | CL-05 | Organizer Quick Ops and pilot UI polish | P0 | REVIEW | Owner UAT of Quick Ops on a phone |
 | CL-06 | Launch readiness and owner acceptance environment | P0 | REVIEW | Owner runs the UAT rehearsal (ops/uat); then release checklist and owner approvals |
@@ -344,6 +345,13 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 - Test repairs (no assertion weakened): dispute tests follow the current model (`reason_code`, `opened_by_user`, a submitted result); the team handler test builds its event and fixture correctly.
 - Wide regression (apps/tournaments/tests + tests/integration, 2026-12-09): 1084 passed, 107 failed, 17 errors, and the identical 124 fail on the previous commit (checked in a separate worktree): websocket and realtime, security-hardening, read-model, post-finalization, audit-log, round-robin and similar legacy suites. None touch the approved Solo/Duo journeys; none were introduced here.
 - Known, not fixed (legacy, outside the approved journeys): `templates/unfold_crispy/layout/table_inline_formset.html` needs `crispy_forms` (unused admin template); team ELO is not published from organizer-entered results (team tournaments only).
+
+### CL-08
+
+**Google profile sync — P1 / REVIEW**
+
+- At successful Google sign-in, use the Google photo as the fallback for an empty uploaded avatar and fill eligible display name and language fields. Existing linked users receive the fallback on their next Google sign-in. See [ADR-023](DECISIONS.md#adr-023).
+- Release approved. Apply `user_profile.0049` after focused checks and a confirmed backup, then deploy the verified merge to Render. The database default preserves profile inserts during the rollout and a code rollback.
 
 ### CL-07
 

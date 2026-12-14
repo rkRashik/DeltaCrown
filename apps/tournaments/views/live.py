@@ -774,9 +774,9 @@ class TournamentBracketView(DetailView):
                         teams_map[t.id] = {'name': t.name, 'logo': logo, 'tag': t.tag}
                 elif pids and tournament.participation_type == 'solo':
                     from apps.accounts.models import User
-                    for u in User.objects.filter(id__in=pids).select_related('profile').only('id', 'username', 'profile__avatar'):
+                    for u in User.objects.filter(id__in=pids).select_related('profile').only('id', 'username', 'profile__avatar', 'profile__google_avatar_url'):
                         try:
-                            logo = u.profile.avatar.url if u.profile.avatar else ''
+                            logo = u.profile.get_avatar_url() or ''
                         except Exception:
                             logo = ''
                         teams_map[u.id] = {'name': u.username, 'logo': logo, 'tag': ''}
@@ -818,9 +818,9 @@ class TournamentBracketView(DetailView):
             elif missing_slot_ids and tournament.participation_type == 'solo':
                 from apps.accounts.models import User
 
-                for u in User.objects.filter(id__in=missing_slot_ids).select_related('profile').only('id', 'username', 'profile__avatar'):
+                for u in User.objects.filter(id__in=missing_slot_ids).select_related('profile').only('id', 'username', 'profile__avatar', 'profile__google_avatar_url'):
                     try:
-                        logo = u.profile.avatar.url if u.profile.avatar else ''
+                        logo = u.profile.get_avatar_url() or ''
                     except Exception:
                         logo = ''
                     teams_map[u.id] = {'name': u.username, 'logo': logo, 'tag': ''}
@@ -1291,9 +1291,8 @@ class MatchDetailView(DetailView):
                 avatar_url = ''
                 try:
                     profile = getattr(user, 'profile', None)
-                    av = getattr(profile, 'avatar', None)
-                    if av:
-                        avatar_url = av.url
+                    if profile:
+                        avatar_url = profile.get_avatar_url() or ''
                 except (AttributeError, ValueError):
                     pass
                 return username or 'unknown', display, avatar_url
@@ -1488,12 +1487,12 @@ class MatchDetailView(DetailView):
         participant2 = context.get('participant2')
         if not team1_logo and participant1 is not None:
             try:
-                team1_logo = participant1.profile.avatar.url if participant1.profile.avatar else ''
+                team1_logo = participant1.profile.get_avatar_url() or ''
             except (AttributeError, ValueError):
                 team1_logo = ''
         if not team2_logo and participant2 is not None:
             try:
-                team2_logo = participant2.profile.avatar.url if participant2.profile.avatar else ''
+                team2_logo = participant2.profile.get_avatar_url() or ''
             except (AttributeError, ValueError):
                 team2_logo = ''
 

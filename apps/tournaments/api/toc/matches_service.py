@@ -1503,9 +1503,9 @@ class TOCMatchesService:
             return ''
         try:
             profile = getattr(user, 'profile', None)
-            avatar = getattr(profile, 'avatar', None)
+            avatar = profile.get_avatar_url() if profile else None
             if avatar:
-                return TOCMatchesService._normalize_media_url(avatar.url)
+                return TOCMatchesService._normalize_media_url(avatar)
         except Exception:
             pass
         username = str(getattr(user, 'username', '') or '').strip() or 'User'

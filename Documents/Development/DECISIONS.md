@@ -2,6 +2,10 @@
 
 Decision state is independent of implementation status. Accepted constraints are binding; proposals authorize no infrastructure changes. Revisit through a new dated entry instead of rewriting history. Current task state: [BACKLOG](BACKLOG.md).
 
+### ADR-023
+
+**2026-12-14 / Accepted for CL-08.** Sync Google profile claims during the existing sign-in. Store the Google image URL as a fallback behind the uploaded avatar. Fill an empty display name or language and use valid Google values for newly created profiles. Retain existing user choices. The sign-in callback supplies the data, so returning linked users receive it on their next Google sign-in without stored provider tokens.
+
 | ID / date | State | Decision and rationale | Alternatives / consequences | Evidence |
 |---|---|---|---|---|
 | ADR-001 / 2026-10-27 | Accepted owner selection; historical implementation evidence | Use existing Cloudinary for explicitly approved public artwork and private Supabase-compatible S3 delivery for confidential/conditional media. Reuse existing services and keep record authorization | Broad public CDN delivery and R2 cutover are not selected. Hybrid mode does not make every image public; private-origin failure must not fall back to public legacy media | [media integration notes](../../docs/operations/integrations.md#media-storage); later operational history in [Issue #37](https://github.com/rkRashik/DeltaCrown/issues/37) |

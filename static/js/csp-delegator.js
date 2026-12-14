@@ -334,6 +334,9 @@
         ? img.getAttribute('data-fallback-class')
         : img.className;
       img.replaceWith(span);
+    } else if (/^https:\/\/lh\d+\.googleusercontent\.com\//i.test(img.src)) {
+      img.removeAttribute('srcset');
+      img.src = '/static/img/user_avatar/default-avatar.png';
     }
   }, true);
 

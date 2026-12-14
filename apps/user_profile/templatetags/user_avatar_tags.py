@@ -9,6 +9,8 @@ from django import template
 from django.conf import settings
 from django.utils.safestring import mark_safe
 
+from apps.siteui.templatetags.dc_avatar import user_default_avatar_url
+
 import os
 
 register = template.Library()
@@ -29,14 +31,9 @@ def user_avatar_url(user):
     Returns:
         str: URL to user's avatar image
     """
-    try:
-        if hasattr(user, 'profile') and user.profile and hasattr(user.profile, 'avatar') and user.profile.avatar:
-            # Remote storage does not expose a local filesystem path.
-            return user.profile.avatar.url
-    except Exception:
-        pass
-    
-    return DEFAULT_AVATAR
+    profile = getattr(user, 'profile', None)
+    avatar_url = profile.get_avatar_url() if profile is not None else None
+    return avatar_url or user_default_avatar_url(user)
 
 
 @register.simple_tag

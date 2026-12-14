@@ -362,7 +362,7 @@ def team_manage(request, team_slug, org_slug=None):
                     'username': sm.user.username,
                     'role': sm.role,
                     'role_display': sm.get_role_display(),
-                    'avatar_url': sm.user.profile.avatar.url if hasattr(sm.user, 'profile') and sm.user.profile.avatar else '',
+                    'avatar_url': (sm.user.profile.get_avatar_url() or '') if hasattr(sm.user, 'profile') else '',
                 })
             # Also include CEO from org.ceo if not already in staff memberships
             ceo_user = org.ceo
@@ -372,7 +372,7 @@ def team_manage(request, team_slug, org_slug=None):
                     'username': ceo_user.username,
                     'role': 'CEO',
                     'role_display': 'CEO (Owner)',
-                    'avatar_url': ceo_user.profile.avatar.url if hasattr(ceo_user, 'profile') and ceo_user.profile.avatar else '',
+                    'avatar_url': (ceo_user.profile.get_avatar_url() or '') if hasattr(ceo_user, 'profile') else '',
                 })
 
         # ── Economy context (Phase 4) ──
