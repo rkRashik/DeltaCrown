@@ -63,7 +63,7 @@ def test_the_user_id_alone_registers_without_publishing_it(cup, django_user_mode
     user.refresh_from_db()
     assert registration.registration_data['game_id'] == USER_ID
     assert USER_ID not in (user.username, registration.registration_data['ign'])
-    assert user.username.startswith('player')  # not the email-derived name either
+    assert user.username == 'someone_9'  # joining never renames the account
     passport = GameProfile.objects.filter(user=user).first()
     assert (passport is None) == passport_optional
     if passport:

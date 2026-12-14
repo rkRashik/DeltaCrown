@@ -154,15 +154,14 @@ def preview(tournament, rows: list[list[str]], mapping: dict) -> list[dict]:
 
 def run_import(actor, tournament, entries: list[dict], selected_rows: set[int], *, confirm: bool) -> dict:
     """Enroll the selected importable rows. Returns counts and per-row problems."""
-    from apps.accounts.views import unique_username_from
     added, skipped, problems = 0, 0, []
     for entry in entries:
         if entry['row'] not in selected_rows or entry['status'] not in IMPORTABLE:
             continue
         try:
             with transaction.atomic():
-                # Email match wins; a new account is named after the player, never after the email.
-                user, _ = pe.find_or_create_player(unique_username_from(_name(entry) or 'player'), entry['email'])
+                # Email match wins; a new account is named after the email local-part.
+                user, _ = pe.find_or_create_player('', entry['email'])
                 passport = qj.ensure_passport(user, tournament.game, {**qj.fixed_values(tournament), **entry['values']})
                 extra = {'messenger_name': entry['messenger']} if entry['messenger'] else {}
                 registration = pe.register(
@@ -179,7 +178,3 @@ def run_import(actor, tournament, entries: list[dict], selected_rows: set[int], 
         else:
             added += 1
     return {'added': added, 'skipped': skipped, 'problems': problems}
-
-
-def _name(entry) -> str:
-    return next((v for k, v in entry['values'].items() if k in qj.IGN_FIELDS and v), '')

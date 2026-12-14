@@ -260,7 +260,6 @@ def ensure_passport(user, game, values: dict):
     display_name = _display_name(metadata)
     try:
         with transaction.atomic():
-            _adopt_game_name(user, public_name(metadata))
             # The name column is public: never fill it with an account identifier.
             ign = metadata.get('ign') or display_name or derive_ign_from_metadata(
                 {k: v for k, v in metadata.items() if k not in IDENTITY_KEYS}) or user.username
@@ -281,29 +280,8 @@ def ensure_passport(user, game, values: dict):
         raise QuickJoinError('identity_in_use')
 
 
-def _squash(text: str) -> str:
-    return re.sub(r'[^a-z0-9]', '', (text or '').lower())
-
-
-def _adopt_game_name(user, ign: str) -> None:
-    """A passwordless account is first named after its email; the username is public (profile URL), so once we
-    know the in-game name, use that instead. Only touches accounts still carrying the email-derived name."""
-    from apps.accounts.views import unique_username_from
-    local = _squash((user.email or '').split('@')[0])
-    if user.has_usable_password() or not local or not _squash(ign) or not _squash(user.username).startswith(local):
-        return
-    user.username = unique_username_from(ign)
-    user.save(update_fields=['username'])
-
-
 def _display_name(metadata: dict) -> str:
     return next((str(metadata[f]).strip() for f in IGN_FIELDS if metadata.get(f)), '')
-
-
-def public_name(metadata: dict) -> str:
-    """A name safe to show others, for accounts still named after their email."""
-    name = _display_name(metadata) or str(metadata.get('team_name') or '')
-    return name if _squash(name) else 'player'
 
 
 def _registration_game_id(passport, values: dict) -> str:
