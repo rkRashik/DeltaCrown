@@ -1,3 +1,4 @@
 <div class="ol-rewards-hub">
-  {% include "tournaments/rewards/_board.html" with rewards_url=api_prize_claim_url rewards_viewer=True %}
+  {% url 'tournaments:hub_prize_claim_api' slug=tournament.slug as rewards_url %}
+  {% include "tournaments/rewards/_board.html" with rewards_url=rewards_url rewards_viewer=True %}
 </div>

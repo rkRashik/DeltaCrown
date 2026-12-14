@@ -61,6 +61,10 @@ REVIEWED_URL_TAGS = {
     "templates/tournaments/hub/_sidebar.html": [
         "{% url 'tournaments:leaderboard' slug=tournament.slug %}",
     ],
+    # OL-16: the shared Hub rewards board only reads the authenticated endpoint.
+    "templates/tournaments/hub/_tab_prizes.html": [
+        "{% url 'tournaments:hub_prize_claim_api' slug=tournament.slug %}",
+    ],
     # CL-02: the Registration Command Center links the new "How players join" page.
     # CL-03: the brackets view links the in-game pools (competition) page.
     "templates/tournaments/toc/base.html": [
@@ -76,6 +80,7 @@ REVIEWED_URL_TAGS = {
     "templates/tournaments/detailPages/_detail_mobile.html": [
         "{% url 'tournaments:list' %}",
         "{% url 'tournaments:withdraw_registration' tournament.slug %}",
+        "{% url 'tournaments:detail_prize_overview' slug=tournament.slug %}",
         "{% url 'tournaments:list' %}",
     ],
     "templates/tournaments/detailPages/detail.html": [
