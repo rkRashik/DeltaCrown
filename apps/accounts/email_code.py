@@ -9,7 +9,6 @@ its password on first code sign-in, because whoever set that password never prov
 from __future__ import annotations
 
 import logging
-import secrets
 
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.hashers import make_password
@@ -50,14 +49,11 @@ def _throttled(request, scope: str, limit: int, window: int) -> None:
 def _new_pending(email: str) -> PendingSignup:
     from apps.accounts.views import unique_username_from
     PendingSignup.objects.filter(email__iexact=email).delete()  # never reuse a stranger's half-finished signup
-    base = unique_username_from(email.split('@')[0])
-    for attempt in range(3):
-        username = base if attempt == 0 else f"{base}{secrets.randbelow(9000) + 1000}"
-        if User.objects.filter(username__iexact=username).exists():
-            continue
+    for _ in range(5):
         try:
             with transaction.atomic():
-                return PendingSignup.objects.create(email=email, username=username, password_hash=make_password(None))
+                return PendingSignup.objects.create(
+                    email=email, username=unique_username_from(email), password_hash=make_password(None))
         except IntegrityError:
             continue
     raise EmailCodeError('email_failed')

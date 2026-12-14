@@ -80,7 +80,7 @@ def test_import_enrolls_selected_rows_once(setup):
     result = ri.run_import(organizer, tournament, entries, {2}, confirm=True)
     assert result == {'added': 1, 'skipped': 0, 'problems': []}
     user = User.objects.get(email='fresh@example.com')
-    assert user.username.lower().startswith('freshace')  # named after the player, never after the email
+    assert user.username == 'fresh'  # email local-part; the in-game name stays in the passport
     assert not user.has_usable_password() and not user.is_verified  # claimed later by email code or Google
     reg = Registration.objects.get(tournament=tournament, user=user)
     assert reg.status == Registration.CONFIRMED
