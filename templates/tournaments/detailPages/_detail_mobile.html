@@ -119,19 +119,19 @@
     <div class="ol-rewards-mobile-facts">
       <div style="padding:11px 8px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);text-align:center;">
         <div class="tdm-mono ol-rewards-mobile-pool" style="font-weight:700;color:#E2B761;">{% if tournament|configured_placement_rewards %}{{ tournament|configured_placement_rewards }}{% else %}None{% endif %}</div>
-        <div style="font-size:9.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ol-text-muted);margin-top:3px;">Prize</div>
+        <div class="ol-rewards-mobile-fact-label">Prize</div>
       </div>
       <div style="padding:11px 8px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);text-align:center;">
         <div class="tdm-mono" style="font-weight:700;font-size:17px;color:#F6F1E7;letter-spacing:-0.02em;">{{ slots_total }}</div>
-        <div style="font-size:9.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ol-text-muted);margin-top:3px;">Slots</div>
+        <div class="ol-rewards-mobile-fact-label">Slots</div>
       </div>
       <div style="padding:11px 8px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);text-align:center;">
         <div class="tdm-mono" style="font-weight:700;font-size:17px;{% if tournament.has_entry_fee %}color:#A7A198{% else %}color:#2ECC71{% endif %};letter-spacing:-0.02em;">{% if tournament.has_entry_fee %}{{ tournament|tournament_entry_fee }}{% else %}Free{% endif %}</div>
-        <div style="font-size:9.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ol-text-muted);margin-top:3px;">Entry</div>
+        <div class="ol-rewards-mobile-fact-label">Entry</div>
       </div>
       <div style="padding:11px 8px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);text-align:center;">
         <div class="tdm-mono" style="font-weight:700;font-size:17px;color:#E2B761;letter-spacing:-0.02em;">{% if tournament.participation_type == 'solo' %}Solo{% elif tournament.participation_type == 'team' %}Team{% else %}{{ tournament_participation_label|default:"Team" }}{% endif %}</div>
-        <div style="font-size:9.5px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:var(--ol-text-muted);margin-top:3px;">Type</div>
+        <div class="ol-rewards-mobile-fact-label">Type</div>
       </div>
     </div>
 

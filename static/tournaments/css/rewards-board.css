@@ -60,6 +60,7 @@
 .ol-rewards-podium[data-count="3"] { --podium-columns: 3; }
 .ol-rewards-mobile-pool { font-size: .875rem; line-height: 1.2; overflow-wrap: anywhere; }
 .ol-rewards-mobile-facts { display: grid; grid-template-columns: minmax(0, 1.7fr) repeat(3, minmax(0, 1fr)); gap: 8px; padding: 16px 16px 0; }
+.ol-rewards-mobile-fact-label { margin-top: 3px; color: #bcb4a7; font-size: .75rem; font-weight: 600; }
 .ol-rewards-mobile-jump {
   display: flex;
   align-items: center;
