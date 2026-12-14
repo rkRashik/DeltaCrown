@@ -412,8 +412,8 @@
       <div class="wizard-account border-t border-white/10 p-7">
         <div class="flex items-center justify-between gap-4">
           <div class="flex min-w-0 items-center gap-3">
-            {% if user_profile and user_profile.avatar %}
-            <img src="{{ user_profile.avatar.url }}" alt="{{ username }}" class="h-11 w-11 rounded-2xl border border-white/10 object-cover">
+            {% if user_profile and user_profile.get_avatar_url %}
+            <img src="{{ user_profile.get_avatar_url }}" alt="{{ username }}" class="h-11 w-11 rounded-2xl border border-white/10 object-cover">
             {% else %}
             <div class="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/10 bg-white/6 text-xs font-bold">{{ username|slice:":2"|upper }}</div>
             {% endif %}

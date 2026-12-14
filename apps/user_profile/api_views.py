@@ -224,7 +224,7 @@ def profile_api(request, profile_id):
             'id': profile.id,
             'username': profile.user.username,
             'display_name': profile.display_name or profile.user.username,
-            'avatar_url': profile.avatar.url if profile.avatar else None,
+            'avatar_url': profile.get_avatar_url() or None,
             'bio': profile.bio or '',
             'is_captain': False,  # This will be overridden by roster data
             'role': 'Player',  # This will be overridden by roster data

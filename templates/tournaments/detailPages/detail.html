@@ -810,6 +810,8 @@
                             <img src="{% static brand.symbol_dark %}" alt="" class="w-full h-full object-cover">
                             {% elif tournament.organizer.profile.avatar %}
                             <img src="{% image_url tournament.organizer.profile.avatar 'icon' %}" alt="" class="w-full h-full object-cover">
+                            {% elif tournament.organizer.profile.get_avatar_url %}
+                            <img src="{{ tournament.organizer.profile.get_avatar_url }}" alt="" class="w-full h-full object-cover">
                             {% else %}
                             <span class="flex h-full items-center justify-center text-[11px] font-semibold text-black" aria-hidden="true">{{ tournament.organizer.username|slice:":2"|upper }}</span>
                             {% endif %}

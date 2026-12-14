@@ -266,7 +266,7 @@ def get_follow_requests_api(request):
                 'requester': {
                     'username': requester_profile.user.username,
                     'display_name': requester_profile.display_name,
-                    'avatar_url': requester_profile.avatar.url if requester_profile.avatar else None,
+                    'avatar_url': requester_profile.get_avatar_url() or None,
                     'public_id': requester_profile.public_id
                 },
                 'status': fr.status,

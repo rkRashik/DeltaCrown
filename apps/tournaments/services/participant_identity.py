@@ -56,8 +56,7 @@ def _user_avatar(user) -> str:
         return ''
     try:
         profile = getattr(user, 'profile', None)
-        avatar = getattr(profile, 'avatar', None)
-        return _media_url(avatar)
+        return _media_url(profile.get_avatar_url()) if profile else ''
     except Exception:
         return ''
 

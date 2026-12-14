@@ -1274,7 +1274,7 @@ class SmartRegistrationView(LoginRequiredMixin, View):
                     try:
                         if hasattr(member.user, 'profile') and member.user.profile:
                             profile = member.user.profile
-                            member_entry['avatar'] = (profile.avatar.url if getattr(profile, 'avatar', None) else '')
+                            member_entry['avatar'] = profile.get_avatar_url() or ''
                     except Exception:
                         member_entry['avatar'] = ''
 

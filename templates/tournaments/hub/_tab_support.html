@@ -75,8 +75,8 @@
         </p>
         <div class="flex items-center gap-4 mb-4">
           <div class="w-12 h-12 rounded-xl from-[var(--game-primary)]/20 to-[#7000FF]/20 border border-white/10 flex items-center justify-center">
-            {% if tournament.organizer.profile.avatar %}
-              <img src="{{ tournament.organizer.profile.avatar.url }}" class="w-full h-full rounded-xl object-cover" alt="{{ organizer_name }}">
+            {% if tournament.organizer.profile.get_avatar_url %}
+              <img src="{{ tournament.organizer.profile.get_avatar_url }}" class="w-full h-full rounded-xl object-cover" alt="{{ organizer_name }}">
             {% else %}
               <i data-lucide="user" class="w-6 h-6 text-[var(--game-primary)]"></i>
             {% endif %}

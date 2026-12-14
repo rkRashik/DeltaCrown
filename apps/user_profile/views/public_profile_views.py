@@ -261,7 +261,7 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     profile_description = user_profile.bio or user_profile.about_bio or (
         f"View {display_name}'s public {BRAND['name']} Game Passport, teams, tournaments, {BRAND['features']['ranking_points']} activity, and esports identity."
     )
-    profile_image = user_profile.banner.url if user_profile.banner else (user_profile.avatar.url if user_profile.avatar else None)
+    profile_image = user_profile.banner.url if user_profile.banner else (user_profile.get_avatar_url() or None)
     profile_schema = []
     if profile_has_meaningful_public_copy:
         affiliations = [

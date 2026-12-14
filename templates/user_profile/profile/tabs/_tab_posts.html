@@ -81,8 +81,8 @@
     <div class="glass-panel rounded-2xl border-l-4 border-z-cyan shadow-lg overflow-hidden">
         <div class="p-5 pb-3 flex items-center gap-4">
             <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-z-cyan to-z-purple p-0.5 flex-shrink-0">
-                {% if profile.avatar %}
-                <img src="{{ profile.avatar.url }}" class="w-full h-full object-cover rounded-xl bg-black" alt="">
+                {% if profile.get_avatar_url %}
+                <img src="{{ profile.get_avatar_url }}" class="w-full h-full object-cover rounded-xl bg-black" alt="">
                 {% else %}
                 <div class="w-full h-full rounded-xl bg-gradient-to-br from-gray-700 to-gray-900 flex items-center justify-center text-white font-bold">
                     {{ profile_user.username|slice:":1"|upper }}
@@ -284,8 +284,8 @@
                 <div class="comment-section hidden mt-4 pt-4 border-t border-white/5 relative z-10" data-post-id="{{ post.id }}">
                     {% if request.user.is_authenticated %}
                     <div class="flex gap-3 mb-4">
-                        {% if request.user.profile.avatar %}
-                        <img src="{{ request.user.profile.avatar.url }}" class="w-8 h-8 rounded-lg object-cover flex-shrink-0" alt="">
+                        {% if request.user.profile.get_avatar_url %}
+                        <img src="{{ request.user.profile.get_avatar_url }}" class="w-8 h-8 rounded-lg object-cover flex-shrink-0" alt="">
                         {% else %}
                         <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-gray-700 to-gray-900 flex items-center justify-center text-white font-bold text-xs flex-shrink-0">
                             {{ request.user.username|slice:":1"|upper }}

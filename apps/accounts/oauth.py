@@ -1,5 +1,9 @@
 import urllib.parse, json, urllib.request, urllib.error
 import logging
+import re
+
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
 
 logger = logging.getLogger(__name__)
 
@@ -7,6 +11,25 @@ AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 USERINFO_ENDPOINT = "https://openidconnect.googleapis.com/v1/userinfo"
 SCOPE = "openid email profile"
+_GOOGLE_PHOTO_HOST = re.compile(r"lh\d+\.googleusercontent\.com")
+_UNSAFE_IMAGE_URL_CHARACTERS = re.compile(r"""[\x00-\x20\x7f"'<>\\]""")
+_validate_https_url = URLValidator(schemes=["https"])
+
+
+def profile_picture_url(value):
+    """Accept the HTTPS image URL returned by Google's userinfo endpoint."""
+    if not isinstance(value, str) or len(value) > 2048:
+        return ""
+    if _UNSAFE_IMAGE_URL_CHARACTERS.search(value):
+        return ""
+    try:
+        _validate_https_url(value)
+        parsed = urllib.parse.urlsplit(value)
+    except (ValidationError, ValueError):
+        return ""
+    if not _GOOGLE_PHOTO_HOST.fullmatch(parsed.netloc.lower()) or not parsed.path:
+        return ""
+    return value
 
 def build_auth_url(client_id: str, redirect_uri: str, state: str) -> str:
     params = {
