@@ -2064,8 +2064,6 @@ const HubEngine = (() => {
   }
 
   function _bindPrizeClaimModal(modal) {
-    if (!modal || modal.__claimModalBound) return;
-    modal.__claimModalBound = true;
     modal.addEventListener('click', (event) => {
       if (event.target === modal || event.target.closest('[data-claim-close]')) closePrizeModal();
       if (event.target.closest('[data-claim-submit]')) submitPrizeClaim();
@@ -2075,79 +2073,25 @@ const HubEngine = (() => {
       if (event.target && event.target.id === 'claim-needs-courier') _onCourierToggle();
       if (event.target && event.target.id === 'claim-payout-method') _onPayoutMethodChange();
     });
-  }
-
-  function _upgradePrizeClaimModal(modal) {
-    if (!modal) return null;
-    if (modal.parentElement !== document.body) {
-      document.body.appendChild(modal);
-    }
-    modal.className = 'hidden fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4';
-    if (modal.getAttribute('data-claim-modal-version') !== 'bd-v1') {
-      modal.innerHTML = _claimModalHtml();
-      modal.setAttribute('data-claim-modal-version', 'bd-v1');
-      modal.__claimModalBound = false;
-    }
-    _bindPrizeClaimModal(modal);
-    return modal;
+    modal.addEventListener('keydown', (event) => {
+      if (event.key === 'Escape') {
+        event.stopPropagation();
+        closePrizeModal();
+      }
+    });
   }
 
   function _ensurePrizeClaimModal() {
-    let modal = document.getElementById('prize-claim-modal');
-    if (modal) return _upgradePrizeClaimModal(modal);
+    const existing = document.getElementById('prize-claim-modal');
+    if (existing) return existing;
 
-    modal = document.createElement('div');
+    const modal = document.createElement('div');
     modal.id = 'prize-claim-modal';
-    modal.className = 'hidden fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm';
-    modal.innerHTML = `
-      <div class="w-full max-w-md mx-4 rounded-2xl hub-glass border border-white/10 p-6 space-y-5 shadow-2xl">
-        <div class="flex items-center justify-between">
-          <h3 class="text-lg font-black text-white">Claim Prize</h3>
-          <button type="button" data-click="HubEngine.closePrizeModal" class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition" aria-label="Close prize claim">
-            <i data-lucide="x" class="w-5 h-5"></i>
-          </button>
-        </div>
-        <div id="claim-modal-prize-info" class="p-4 rounded-xl bg-[#FFB800]/5 border border-[#FFB800]/20">
-          <p class="text-xs text-gray-400">Prize Amount</p>
-          <p id="claim-modal-amount" class="text-2xl font-black text-[#FFB800]">-</p>
-          <p id="claim-modal-placement" class="text-xs text-gray-500 mt-1"></p>
-        </div>
-        <div class="p-4 rounded-xl bg-white/[0.03] border border-white/10 space-y-2">
-          <div class="flex items-start gap-3">
-            <i data-lucide="info" class="w-4 h-4 text-[color:var(--ol-saffron)] mt-0.5 flex-shrink-0"></i>
-            <div>
-              <p class="text-xs font-bold text-white">Manual payout required</p>
-              <p class="text-xs text-gray-400 mt-1">Submit your preferred payout details. The organizer will review the claim and complete payout manually.</p>
-            </div>
-          </div>
-          <p id="claim-modal-organizer-note" class="text-xs text-gray-500">Use Contact Organizer if you need to update payout details after submitting.</p>
-        </div>
-        <div>
-          <label for="claim-payout-method" class="block text-xs font-bold text-gray-400 mb-2">Payout Method</label>
-          <select id="claim-payout-method" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white focus:border-white/15 focus:outline-none transition">
-            <option value="deltacoin">Coins Wallet</option>
-            <option value="bkash">bKash</option>
-            <option value="nagad">Nagad</option>
-            <option value="rocket">Rocket</option>
-            <option value="bank">Bank Transfer</option>
-          </select>
-        </div>
-        <div id="claim-destination-wrap" class="hidden">
-          <label for="claim-payout-destination" class="block text-xs font-bold text-gray-400 mb-2">Account / Phone Number</label>
-          <input id="claim-payout-destination" type="text" placeholder="e.g. 017XXXXXXXX" class="w-full bg-black/50 border border-white/10 rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:border-white/15 focus:outline-none transition">
-        </div>
-        <input type="hidden" id="claim-transaction-id" value="">
-        <button id="claim-submit-btn" type="button" data-click="HubEngine.submitPrizeClaim" class="w-full py-3 rounded-xl bg-[#FFB800] hover:bg-[#FFC933] text-black font-black text-sm transition-all ">
-          Submit Claim
-        </button>
-        <button type="button" data-click="HubEngine.showContactModal" class="w-full py-2.5 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-gray-300 font-bold text-xs transition">
-          Contact Organizer
-        </button>
-        <p id="claim-error" class="hidden text-xs text-[#f0857b] text-center"></p>
-        <p id="claim-success" class="hidden text-xs text-[#7fd3a0] text-center"></p>
-      </div>`;
+    modal.className = 'hidden fixed inset-0 z-[200] flex items-center justify-center bg-black/70 backdrop-blur-sm p-4';
+    modal.innerHTML = _claimModalHtml();
     document.body.appendChild(modal);
-    return _upgradePrizeClaimModal(modal);
+    _bindPrizeClaimModal(modal);
+    return modal;
   }
 
   function openPrizeModal(txId, amount, placement) {
