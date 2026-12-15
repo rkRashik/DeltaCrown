@@ -619,6 +619,34 @@
   @media (prefers-reduced-motion: reduce) {
     #match-room-shell *, #match-room-shell *::before, #match-room-shell *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
+
+  .room-fixture[hidden], #help-signal-btn[hidden] { display: none; }
+  .room-result-board {
+    max-inline-size: 680px;
+    padding-block: 12px;
+    color: var(--olc-ink, #f2f1ed);
+  }
+  .room-result-board header { padding: 8px 0 24px; }
+  .room-result-board header p { color: var(--olc-muted, #b2b7c0); font-size: .875rem; }
+  .room-result-board h2 { font-size: clamp(1.6rem, 6vw, 2.5rem); font-weight: 650; line-height: 1.15; margin-block-start: 8px; }
+  .room-result-team {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr) auto;
+    align-items: center;
+    gap: 16px;
+    min-height: 68px;
+    padding: 8px;
+    border-block: 1px solid rgb(255 255 255 / .1);
+  }
+  .room-result-team + .room-result-team { border-block-start: 0; }
+  .room-result-team strong { font-size: 1.75rem; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .room-result-team[data-winner] { background: var(--olc-raised, #17191d); }
+  .room-result-team[data-winner] strong { color: var(--ac); }
+  .room-result-avatar { position: relative; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 50%; overflow: hidden; background: rgb(255 255 255 / .08); }
+  .room-result-avatar img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
+  .room-result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-block-start: 24px; }
+  .room-result-actions a { display: inline-flex; min-height: 44px; align-items: center; }
+  .room-result-actions a:not(.room-primary-action) { text-decoration: underline; }
 </style>
 <link rel="stylesheet" href="{% static 'tournaments/css/match-fixture.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
@@ -862,7 +890,7 @@
   "this is a moderation action" identity: amber accent, severity stripe,
   participant-name labelling, BO context hint. Wiring is unchanged — same
   IDs the existing match-room-core.js handlers listen on.{% endcomment %}
-  <div id="override-modal" class="fixed inset-0 z-[110] bg-black/80 backdrop-blur-md hidden-state items-center justify-center p-4">
+  <div id="override-modal" role="dialog" aria-modal="true" aria-labelledby="override-title" class="fixed inset-0 z-[110] bg-black/80 backdrop-blur-md hidden-state items-center justify-center p-4">
     <div class="w-full max-w-lg glass-panel rounded-2xl overflow-hidden border border-yellow-500/30 shadow-2xl">
       <div class="px-5 py-3.5 flex items-center justify-between border-b border-white/5"
            style="background:linear-gradient(90deg, rgba(250,204,21,0.12) 0%, transparent 100%)">
@@ -872,8 +900,8 @@
             <i data-lucide="shield-alert" class="w-4 h-4 text-yellow-300"></i>
           </div>
           <div>
-            <h3 class="text-sm font-black uppercase tracking-widest text-yellow-300">Admin Score Override</h3>
-            <p class="text-[10px] text-gray-400 mt-0.5">This action is final and audit-logged.</p>
+            <h3 id="override-title" class="text-lg font-semibold text-white">Official result</h3>
+            <p class="text-[10px] text-gray-400 mt-0.5">Both participants will see the recorded result.</p>
           </div>
         </div>
         <button id="override-close" type="button" class="text-gray-400 hover:text-white"><i data-lucide="x" class="w-4 h-4"></i></button>
@@ -892,8 +920,8 @@
             <input id="override-p2" class="lobby-input mt-1 text-lg font-bold tabular-nums" type="number" min="0" value="0">
           </label>
         </div>
-        <label class="block text-xs text-gray-400 mt-3">Note <span class="text-gray-500">(recommended)</span>
-          <textarea id="override-note" class="lobby-input mt-1 min-h-[90px]" placeholder="Why is the score being overridden? e.g. opponent forfeit, dispute resolved in side 1's favor, OCR mismatch resolved manually."></textarea>
+        <label class="block text-sm text-gray-300 mt-4">Reason for the audit record
+          <textarea id="override-note" class="lobby-input mt-1 min-h-[90px]" required maxlength="1000"></textarea>
         </label>
         <div class="mt-4 flex items-center justify-between gap-2">
           <p class="text-[10px] text-gray-500 flex items-center gap-1.5">
@@ -903,7 +931,7 @@
           <div class="flex items-center gap-2">
             <button id="override-cancel" type="button" class="px-4 py-2 rounded-lg border border-white/20 text-xs font-bold uppercase tracking-wider text-gray-200 hover:bg-white/5 transition-colors">Cancel</button>
             <button id="override-apply" type="button" class="px-5 py-2.5 rounded-lg bg-yellow-400 text-black text-xs font-black uppercase tracking-wider hover:bg-yellow-300 active:scale-95 transition-all flex items-center gap-1.5">
-              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>Apply Override
+              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>Record result
             </button>
           </div>
         </div>

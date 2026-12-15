@@ -1916,6 +1916,7 @@ def _build_room_payload(
             "report_dispute": reverse("tournaments:report_dispute", kwargs={"slug": match.tournament.slug, "match_id": match.id}),
             "match_detail": reverse("tournaments:match_detail", kwargs={"slug": match.tournament.slug, "match_id": match.id}),
             "hub": reverse("tournaments:tournament_hub", kwargs={"slug": match.tournament.slug}),
+            "match_manager": reverse("toc:hub", kwargs={"slug": match.tournament.slug}) + "#matches" if access.get("admin_mode") else "",
             "bracket": reverse("tournaments:bracket", kwargs={"slug": match.tournament.slug}),
             "support": reverse("tournaments:hub_support_api", kwargs={"slug": match.tournament.slug}),
         },
@@ -3197,6 +3198,31 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
 
             p1_score = self._parse_int(payload.get("participant1_score"), "participant1_score")
             p2_score = self._parse_int(payload.get("participant2_score"), "participant2_score")
+            if not match.participant1_id or not match.participant2_id:
+                raise ValueError("Both participants must be assigned before recording a result.")
+            if match.state == Match.CANCELLED:
+                raise ValueError("A cancelled match cannot receive an official result.")
+            reason = str(payload.get("note") or "").strip()
+            if not reason:
+                raise ValueError("Enter an audit reason for recording the official result.")
+            if len(reason) > 1000:
+                raise ValueError("The audit reason must be 1000 characters or fewer.")
+            from apps.tournaments.services.dispute_service import DisputeService
+            if match.state == Match.COMPLETED and (p1_score, p2_score) == (
+                match.participant1_score, match.participant2_score,
+            ):
+                DisputeService.close_score_mismatch(match, access["user_id"], reason)
+                return False, "The official result is already recorded."
+            if p1_score == p2_score and not _draws_allowed_for_match(match):
+                raise ValueError("This fixture requires a winner. Record the deciding score or use Match Manager.")
+            from apps.tournaments.services.match_service import MatchService
+            proposed_winner = (
+                match.participant1_id if p1_score > p2_score
+                else match.participant2_id if p2_score > p1_score else None
+            )
+            blocked = MatchService.winner_correction_block_reason(match, match.winner_id, proposed_winner)
+            if blocked:
+                raise ValueError(blocked)
 
             # ─── P2.C — Series-aware admin override ───────────────────────
             # For BO3/BO5 the override takes ``p1_score`` / ``p2_score`` as
@@ -3273,7 +3299,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                         "best_of": best_of_for_override,
                         "resolved_at": timezone.now().isoformat(),
                     },
-                    submitter_notes=str(payload.get("note") or "Series admin override."),
+                    submitter_notes=reason,
                     status=MatchResultSubmission.STATUS_FINALIZED,
                     source=MatchResultSubmission.SOURCE_ADMIN_OVERRIDE,
                     confirmed_at=timezone.now(),
@@ -3368,7 +3394,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                         "admin_override": True,
                         "resolved_at": timezone.now().isoformat(),
                     },
-                    submitter_notes=str(payload.get("note") or "Admin override from match room."),
+                    submitter_notes=reason,
                     status=submission_status,
                     source=MatchResultSubmission.SOURCE_ADMIN_OVERRIDE,
                     confirmed_at=timezone.now(),
@@ -3377,6 +3403,9 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 )
 
                 changed = True
+
+            if match.state == Match.COMPLETED:
+                DisputeService.close_score_mismatch(match, access["user_id"], reason)
 
         elif action == "advance_phase":
             if not is_staff or not access.get("admin_mode"):

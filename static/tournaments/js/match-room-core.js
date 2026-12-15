@@ -765,13 +765,21 @@
     if (elements.navP2Score) elements.navP2Score.textContent = String(toInt(p2.score, 0));
     if (elements.navBestOf) elements.navBestOf.textContent = 'BO' + String(toInt(match.best_of, 1));
     if (elements.navGameBadge) elements.navGameBadge.textContent = String(asObject(state.room.game).name || canonicalGameKey()).toUpperCase();
-    if (elements.navBackLink) elements.navBackLink.setAttribute('href', String(asObject(state.room.urls).hub || '#'));
-    renderLogo(elements.navP1Logo, p1, 1);
-    renderLogo(elements.navP2Logo, p2, 2);
+    if (elements.navBackLink) elements.navBackLink.setAttribute('href', String(asObject(state.room.urls).match_manager || asObject(state.room.urls).hub || '#'));
+    renderLogo(elements.navP1Logo, p1);
+    renderLogo(elements.navP2Logo, p2);
     // Hero VS section
     if (elements.heroTeamAName) elements.heroTeamAName.textContent = String(p1.name || 'TBD');
     if (elements.heroTeamBName) elements.heroTeamBName.textContent = String(p2.name || 'TBD');
     var adminMode = bool(asObject(state.room.me).admin_mode, false);
+    var fixture = elements.heroTeamAName?.closest('.room-fixture');
+    if (fixture) fixture.hidden = !adminMode && currentPhase() === 'completed';
+    if (elements.helpSignalBtn) elements.helpSignalBtn.hidden = adminMode;
+    if (adminMode && elements.navBackLink) {
+      elements.navBackLink.setAttribute('aria-label', 'Back to Match Manager');
+      var backLabel = elements.navBackLink.querySelector('span');
+      if (backLabel) backLabel.textContent = 'Match Manager';
+    }
     var youTag = '<span class="text-ac font-black">YOU</span>';
     if (elements.heroTeamAMeta) {
       elements.heroTeamAMeta.innerHTML = adminMode ? 'Side 1' : '<span class="host-badge">HOST</span>' + (mySide() === 1 ? ' ' + youTag : '');
@@ -780,8 +788,8 @@
       elements.heroTeamBMeta.innerHTML = adminMode ? 'Side 2' : (mySide() === 2 ? youTag : 'Away');
     }
     if (elements.heroFormatLabel) elements.heroFormatLabel.textContent = 'BO' + String(toInt(match.best_of, 1));
-    renderLogo(elements.heroTeamALogo, p1, 1);
-    renderLogo(elements.heroTeamBLogo, p2, 2);
+    renderLogo(elements.heroTeamALogo, p1);
+    renderLogo(elements.heroTeamBLogo, p2);
     renderHeaderCommandBadges();
     renderHeaderPresenceMeta();
   }
@@ -891,15 +899,19 @@
     if (heroDot2) { heroDot2.className = p2On ? heroOnCls : heroOffCls; heroDot2.setAttribute('title', p2On ? 'Side 2 online' : 'Side 2 offline'); }
   }
 
-  function renderLogo(node, participant, side) {
+  function renderLogo(node, participant) {
     if (!node) return;
     var url = String(participant.logo_url || '').trim();
-    if (url) {
-      node.innerHTML = '<img src="' + esc(url) + '" alt="' + esc(String(participant.name || '')) + '" class="w-full h-full object-cover" loading="lazy" />';
-    } else {
-      var tone = side === 1 ? 'bg-cyan-500/20 text-cyan-200' : 'bg-rose-500/20 text-rose-200';
-      node.innerHTML = '<span class="text-xs font-bold ' + tone + '">' + esc(initials(participant.name)) + '</span>';
-    }
+    var fallback = initials(participant.name);
+    if (!url) { node.textContent = fallback; return; }
+    var avatar = document.createElement('img');
+    avatar.alt = '';
+    avatar.className = 'w-full h-full object-cover';
+    avatar.addEventListener('error', function () {
+      if (node.contains(avatar)) node.textContent = fallback;
+    }, { once: true });
+    avatar.src = url;
+    node.replaceChildren(avatar);
   }
 
   // =====================================================================
@@ -1091,18 +1103,24 @@
 
   function renderOrganizerMatch() {
     var match = asObject(state.room.match);
+    var reports = asObject(asObject(state.room.workflow).result_submissions);
     var players = [match.participant1, match.participant2].map(function (player, index) {
       var side = index + 1;
       var item = asObject(player);
+      var report = asObject(reports[String(side)]);
+      var reported = report.score_p1 != null && report.score_p2 != null
+        ? esc(report.score_p1) + '–' + esc(report.score_p2) : 'No score report';
       return '<li class="flex flex-wrap items-center justify-between gap-2 py-3">' +
         '<strong>' + esc(item.name || 'Side ' + side) + '</strong>' +
         '<span class="text-sm text-gray-300">' + (sideOnline(side) ? 'Connected' : 'Offline') +
-        ' · ' + (sideCheckedIn(side) ? 'Checked in' : 'Awaiting check-in') + '</span></li>';
+        ' · ' + (sideCheckedIn(side) ? 'Checked in' : 'Awaiting check-in') + ' · ' + reported + '</span></li>';
     }).join('');
     return '<section class="glass-panel rounded-xl p-5 md:p-6"><div class="text-sm text-gray-300">Organizer view</div>' +
       '<h2 class="mt-2 text-xl font-semibold">' + esc(match.state_display || 'Match operations') + '</h2>' +
       '<ul class="mt-3 divide-y divide-white/10">' + players + '</ul>' +
-      '<button type="button" data-action="open-official-result" class="mt-4 min-h-11 rounded-lg bg-ac px-4 font-semibold text-black">Record official result</button></section>';
+      '<div class="mt-4 flex flex-wrap items-center gap-4">' +
+      '<button type="button" data-action="open-official-result" class="min-h-11 rounded-lg bg-ac px-4 font-semibold text-black">Record official result</button>' +
+      '<a class="inline-flex min-h-11 items-center underline" href="' + esc(asObject(state.room.urls).match_manager || '#') + '">Walkovers and disputes</a></div></section>';
   }
 
   function renderPhaseBlock(phase) {
@@ -2308,6 +2326,7 @@
     var p2 = toInt(elements.overrideP2 ? elements.overrideP2.value : '', -1);
     if (p1 < 0 || p2 < 0) { showToast('Override scores must be >= 0.', 'error'); return; }
     var note = elements.overrideNote ? String(elements.overrideNote.value || '').trim() : '';
+    if (!note) { showToast('Enter a reason for the audit record.', 'error'); elements.overrideNote?.focus(); return; }
     if (await sendWorkflowAction('admin_override_result', { participant1_score: p1, participant2_score: p2, note: note })) {
       closeOverrideModal();
     }
