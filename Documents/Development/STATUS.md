@@ -1,5 +1,9 @@
 # Current status
 
+## Change log (2026-12-15)
+
+* CL-07 Quick Join browser handoff and Google retry candidate: Android gets a user-triggered Chrome action before email sign-in with a copyable fallback. OAuth starts on its callback origin; missing or invalid session state still refuses authentication, but a signed Quick Join routing hint permits a safe restart. Local isolated PostgreSQL: 89 focused tests passed. Actual Messenger-to-Chrome and Google provider callback on physical phones remain owner checks. Prior live rollback commit: 4f81a8a5.
+
 ## Change log (2026-12-14)
 
 * [CL-08](BACKLOG.md#cl-08) adds Google photo fallback and name/language defaults on Google sign-in. The candidate based on `ac564d56` passed 130 focused tests on local PostgreSQL. The owner approved production rollout after release checks. Render deploy `dep-dcfekcetlv9c73dalhhg` at `ac564d56` was live before rollout and is the rollback target.

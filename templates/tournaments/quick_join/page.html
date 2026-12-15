@@ -65,6 +65,19 @@
         {% else %}
           <p class="qj-lead">{{ t.email_lead }}</p>
         {% endif %}
+        {% if google_enabled and in_app %}
+          <div class="qj-handoff">
+            <p>{% include "tournaments/quick_join/_google.html" %} {{ t.google_browser }}</p>
+            <p class="qj-help">{% include "tournaments/quick_join/_icon.html" with name="external" %}<span>{% if platform == 'ios' %}{{ t.ios_help }}{% else %}{{ t.android_help }}{% endif %}</span></p>
+            <div class="qj-row">
+              {% if platform == 'android' %}<a class="qj-btn qj-btn--primary qj-btn--small" href="{{ chrome_intent }}">{% include "tournaments/quick_join/_icon.html" with name="external" %} {{ t.open_chrome }}</a>{% endif %}
+              <button class="qj-btn qj-btn--quiet qj-btn--small" type="button" data-copy="{{ handoff_url }}" data-copied="{{ t.copied }}" aria-label="{{ t.copy_link }}">{% include "tournaments/quick_join/_icon.html" with name="copy" %} {{ t.copy }}</button>
+            </div>
+            <p class="qj-help">{{ t.browser_fallback }}</p>
+            <input class="qj-input" type="text" readonly value="{{ handoff_url }}" aria-label="{{ t.copy_link }}">
+          </div>
+          <div class="qj-or"><span>{{ t.or_code }}</span></div>
+        {% endif %}
         <form method="post" class="qj-form" data-qj-form>
           {% csrf_token %}<input type="hidden" name="action" value="email">
           <div class="qj-field">
@@ -73,18 +86,8 @@
               <input class="qj-input" id="qj-email" type="email" name="email" required autocomplete="email" inputmode="email" autocapitalize="none" spellcheck="false" enterkeyhint="send" value="{{ email_value|default:'' }}" placeholder="you@gmail.com">
             </div>
           </div>
-          <button class="qj-btn {% if google_enabled and not in_app %}qj-btn--quiet{% else %}qj-btn--primary{% endif %}" type="submit" data-busy="{{ t.sending }}">{{ t.send_code }} {% include "tournaments/quick_join/_icon.html" with name="arrow" %}</button>
+          <button class="qj-btn {% if google_enabled and platform == "android" or google_enabled and not in_app %}qj-btn--quiet{% else %}qj-btn--primary{% endif %}" type="submit" data-busy="{{ t.sending }}">{{ t.send_code }} {% include "tournaments/quick_join/_icon.html" with name="arrow" %}</button>
         </form>
-        {% if google_enabled and in_app %}
-          <div class="qj-handoff">
-            <p>{% include "tournaments/quick_join/_google.html" %} {{ t.google_browser }}</p>
-            <p class="qj-help">{% include "tournaments/quick_join/_icon.html" with name="external" %}<span>{% if platform == 'ios' %}{{ t.ios_help }}{% else %}{{ t.android_help }}{% endif %}</span></p>
-            <div class="qj-row">
-              {% if platform == 'android' %}<a class="qj-btn qj-btn--quiet qj-btn--small" href="{{ chrome_intent }}">{% include "tournaments/quick_join/_icon.html" with name="external" %} Chrome</a>{% endif %}
-              <button class="qj-btn qj-btn--quiet qj-btn--small" type="button" data-copy="{{ self_url }}" data-copied="{{ t.copied }}" aria-label="{{ t.copy_link }}">{% include "tournaments/quick_join/_icon.html" with name="copy" %} {{ t.copy }}</button>
-            </div>
-          </div>
-        {% endif %}
 
       {% elif step == 'code' %}
         <h2 class="qj-title">{{ t.code_title }}</h2>

@@ -1,5 +1,7 @@
 # Continuation brief
 
+* 2026-12-15, [CL-07](BACKLOG.md#cl-07). Quick Join browser handoff/retry hotfix is separate from OL-16. 89 focused local tests passed; real Android Messenger and Google account callback remain unverified. Keep OAuth state bound to the initiating session. Integrate the hotfix into OL-16 before its release.
+
 * 2026-12-14, [CL-08](BACKLOG.md#cl-08). Local PostgreSQL QA passed 130 tests across Google OAuth, signup recovery, Quick Join, registration and Player Hub. The owner approved release after verification. The rollback target is Render deploy `dep-dcfekcetlv9c73dalhhg` at `ac564d56`. Keep migration `user_profile.0049` applied if rolling back application code. Its database default supports profile inserts from the previous revision.
 
 Updated 2026-12-12. Read [STATUS](STATUS.md), and [OL-15](BACKLOG.md#ol-15) first. Merge draft PR #95 (integrity) before #94 (experience); neither is deployed.

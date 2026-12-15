@@ -357,6 +357,8 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 
 **Mobile sign-in UX — P0 / REVIEW**
 
+- 2026-12-15 follow-up: prioritize external browser handoff, preserve the shareable join destination and recover a lost OAuth session by restarting, without authenticating a different session. Local regression tests passed; physical Android Messenger and iOS/Google acceptance remain open.
+
 - Done: code box with `one-time-code`, numeric keyboard, `enterkeyhint`, no `maxlength` (a pasted `123 456` or `Code: 123-456` reaches the script whole and the server also strips to digits); auto-submit when 6 digits are in; resend countdown (30 s, enforced server side as well); "Open Gmail / Outlook / Yahoo Mail" shortcut; Android and iOS specific open-in-browser help (the Chrome intent is Android only); join answers kept on the device until the player has joined; the cursor returns to the code box when the player comes back from the mail app; remembered sessions (ADR-019).
 - Not applicable: the WebOTP API reads SMS only, and we send no SMS. iOS and Android keyboards still suggest the code from the email because the subject carries it.
 - Investigated separately by Codex, not built here: WhatsApp reverse verification, WhatsApp Cloud API feasibility, other mobile sign-in methods.
