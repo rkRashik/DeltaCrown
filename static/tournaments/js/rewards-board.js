@@ -12,56 +12,53 @@
 
   function amountMarkup(fiat, coins, currency, coinLabel) {
     var cash = Number(fiat) > 0
-      ? '<span>' + escape(currency) + ' ' + number.format(fiat) + '</span>' : '';
+      ? '<span class="ol-rewards-cash">' + number.format(fiat) + ' <small>' + escape(currency) + '</small></span>' : '';
     var credit = Number(coins) > 0
-      ? '<span class="ol-rewards-coins">' + number.format(coins) + ' <small>' + escape(coinLabel) + '</small></span>' : '';
+      ? '<span class="ol-rewards-coins">' + number.format(coins) + ' <small aria-hidden="true">Coins</small><span class="ol-rewards-sr"> ' + escape(coinLabel) + '</span></span>'  : '';
     return cash || credit ? '<div class="ol-rewards-amounts">' + cash + credit + '</div>' : '';
   }
 
-  function poolMarkup(data, coinLabel) {
-    var published = data.placements_published;
+  function poolMarkup(data, coinLabel, art) {
     var cash = Number(data.fiat_pool) > 0
-      ? '<div><dt>Cash · ' + escape(data.currency) + '</dt><dd>' + number.format(data.fiat_pool) + '</dd></div>' : '';
+      ? '<div class="ol-pool-cash"><dt>Cash · ' + escape(data.currency) + '</dt><dd>' + number.format(data.fiat_pool) + '</dd></div>' : '';
     var coins = Number(data.coin_pool) > 0
-      ? '<div class="ol-rewards-coins"><dt>' + escape(coinLabel) + '</dt><dd>' + number.format(data.coin_pool) + '</dd></div>' : '';
-    var hasAwards = data.special_awards.length > 0;
-    var title = cash || coins ? 'Placement prize pool' : hasAwards ? 'Tournament rewards' : 'No prizes listed';
-    var message = published
-      ? 'Final placements are published.'
-      : data.result_status.completed
-        ? 'Final placements have yet to be published.'
-        : 'Placements will be confirmed when results are published.';
-    return '<header class="ol-rewards-summary"><div><h2 tabindex="-1">' + title + '</h2><p>' + message + '</p></div>' +
-      (cash || coins ? '<dl>' + cash + coins + '</dl>' : '') + '</header>';
+      ? '<div class="ol-pool-coins"><dt>' + escape(coinLabel) + '</dt><dd>' + number.format(data.coin_pool) + '</dd></div>' : '';
+    var hasPool = cash || coins;
+    var title = hasPool ? 'Placement prize pool' : data.special_awards.length ? 'Tournament rewards' : 'No prizes listed';
+    var message = data.placements_published ? 'Final results published' :
+      data.result_status.completed ? 'Final results pending' : 'Prizes listed before results';
+    return '<header class="ol-rewards-summary' + (hasPool ? ' ol-rewards-with-pool' : '') + '"><div>' +
+      '<h2 tabindex="-1">' + title + '</h2>' +
+      (hasPool ? '<dl>' + cash + coins + '</dl><p>' + message + '</p>' : '<p>' + message + '</p>') +
+      '</div>' + (hasPool ? '<img src="' + escape(art) + '" alt="" decoding="async">' : '') + '</header>';
   }
 
   function placementsMarkup(data, coinLabel) {
-    var tiers = (data.configured_placements || data.placements).filter(function (tier) { return Number(tier.fiat) > 0 || Number(tier.coins) > 0; })
+    var tiers = (data.configured_placements || data.placements)
+      .filter(function (tier) { return Number(tier.fiat) > 0 || Number(tier.coins) > 0; })
       .sort(function (a, b) { return a.rank - b.rank; });
     if (!tiers.length) {
       return data.fiat_pool || data.coin_pool
-        ? '<section class="ol-rewards-section"><h2>Placement rewards</h2><p>Individual placement amounts haven’t been listed.</p></section>'
+        ? '<section class="ol-rewards-section"><h2>Placements</h2><p>Individual placement amounts haven’t been listed.</p></section>'
         : '';
     }
-    function tierMarkup(tier, podium) {
-      var title = tier.title === tier.rank_label ? 'Place' : tier.title;
+
+    function tierMarkup(tier) {
+      var rank = Number(tier.rank);
+      var defaults = { 1: 'Champion', 2: 'Runner-up', 3: 'Third place' };
+      var placement = defaults[rank] || tier.rank_label;
+      var title = tier.title && tier.title !== tier.rank_label ? tier.title : placement;
       var winner = data.placements_published && !tier.placement_unresolved && tier.winner && tier.winner.name;
       var result = winner || (data.placements_published && tier.placement_unresolved ? tier.block_reason : '');
-      var rank = '<span class="ol-rewards-rank">' + escape(tier.rank_label) + '</span>';
-      var amounts = amountMarkup(tier.fiat, tier.coins, data.currency, coinLabel);
-      return podium
-        ? '<li data-rank="' + Number(tier.rank) + '">' + rank + '<h3>' + escape(title) + '</h3>' +
-          (result ? '<p>' + escape(result) + '</p>' : '') + amounts + '</li>'
-        : '<li class="ol-rewards-row"><div><h3>' + escape(tier.rank_label) + ' · ' + escape(title) + '</h3>' +
-          (result ? '<p>' + escape(result) + '</p>' : '') + '</div>' + amounts + '</li>';
+      return '<li class="ol-rewards-placement" data-rank="' + rank + '">' +
+        '<span class="ol-rewards-rank" aria-hidden="true">' + String(rank).padStart(2, '0') + '</span>' +
+        '<div><h3><span class="ol-rewards-sr">' + escape(tier.rank_label) + ' </span>' + escape(title) + '</h3>' +
+        (result ? '<p>' + escape(result) + '</p>' : '') + '</div>' +
+        amountMarkup(tier.fiat, tier.coins, data.currency, coinLabel) + '</li>';
     }
-    var top = tiers.filter(function (tier) { return tier.rank <= 3; });
-    var rest = tiers.filter(function (tier) { return tier.rank > 3; });
-    return '<section class="ol-rewards-section"><h2>Placement rewards</h2>' +
-      (top.length ? '<ol role="list" class="ol-rewards-podium" data-count="' + top.length + '">' +
-        top.map(function (tier) { return tierMarkup(tier, true); }).join('') + '</ol>' : '') +
-      (rest.length ? '<ol role="list" class="ol-rewards-extra">' +
-        rest.map(function (tier) { return tierMarkup(tier, false); }).join('') + '</ol>' : '') + '</section>';
+
+    return '<section class="ol-rewards-section"><h2>Placements</h2><ol role="list" class="ol-rewards-podium">' +
+      tiers.map(tierMarkup).join('') + '</ol></section>';
   }
 
   function extraRewardText(award, currency) {
@@ -78,12 +75,15 @@
     return text.replace(/\b(\d[\d,.]*)\s*(?:DC|DeltaCoins?)\b/gi, '$1 OwnLobby Coins');
   }
 
-  function awardsMarkup(data, coinLabel) {
+  function awardsMarkup(data, coinLabel, marks) {
     if (!data.special_awards.length) return '';
     var awards = data.special_awards.map(function (award) {
       var note = extraRewardText(award, data.currency);
       var recipient = data.placements_published && !award.awaiting_recipient && award.recipient_name;
-      return '<li class="ol-rewards-row"><div><h3>' + escape(award.title) + '</h3>' +
+      var name = String(award.title).toLowerCase();
+      var mark = /boot|scorer/.test(name) ? 'boot' : /goal/.test(name) ? 'goal' : 'medal';
+      return '<li class="ol-rewards-award" data-mark="' + mark + '"><svg viewBox="0 0 48 48" aria-hidden="true">' +
+        '<use href="' + escape(marks) + '#' + mark + '"></use></svg><div><h3>' + escape(award.title) + '</h3>' +
         (award.description ? '<p>' + escape(award.description) + '</p>' : '') +
         (recipient ? '<p>Awarded to ' + escape(recipient) + '</p>' : '') + '</div><div>' +
         amountMarkup(award.fiat, award.coins, data.currency, coinLabel) +
@@ -161,8 +161,8 @@
       error.hidden = true;
       root.setAttribute('aria-busy', 'true');
       getRewards(url).then(function (data) {
-        content.innerHTML = poolMarkup(data, coinLabel) + placementsMarkup(data, coinLabel) +
-          awardsMarkup(data, coinLabel) + (root.hasAttribute('data-rewards-viewer') ? viewerMarkup(data, coinLabel) : '');
+        content.innerHTML = poolMarkup(data, coinLabel, root.dataset.cupArt) + placementsMarkup(data, coinLabel) +
+          awardsMarkup(data, coinLabel, root.dataset.awardMarks) + (root.hasAttribute('data-rewards-viewer') ? viewerMarkup(data, coinLabel) : '');
         if (retry || refresh) content.querySelector('h2').focus({ preventScroll: true });
       }).catch(function () {
         if (refresh) content.textContent = '';

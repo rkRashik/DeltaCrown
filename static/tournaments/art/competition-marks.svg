@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg">
+  <symbol id="boot" viewBox="0 0 48 48">
+    <path d="M12 8h12l-1 14 8 5 9 2 3 8H8l-2-6 6-9z" fill="currentColor" opacity=".23"/>
+    <path d="M12 8h12l-1 14 8 5 9 2 3 8H8l-2-6 6-9zM15 14h9m-9 6h8m-7 17v4m10-4v4m10-4v4" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>
+  </symbol>
+  <symbol id="goal" viewBox="0 0 48 48">
+    <path d="M8 38V13h31v25m-31-4h31M16 14v25m16-25v25M8 22h31" fill="none" stroke="currentColor" stroke-width="2" opacity=".55"/>
+    <circle cx="31" cy="25" r="8" fill="currentColor"/>
+    <path d="m31 20 4 3-2 5h-4l-2-5zM6 30l13-4M4 23l14-3" fill="none" stroke="currentColor" stroke-width="2"/>
+    <path d="m31 20 4 3-2 5h-4l-2-5z" fill="#17191d"/>
+  </symbol>
+  <symbol id="medal" viewBox="0 0 48 48">
+    <path d="m12 6 9 16m15-16-9 16M12 6h24" fill="none" stroke="currentColor" stroke-width="2"/>
+    <circle cx="24" cy="30" r="12" fill="currentColor" opacity=".24"/>
+    <circle cx="24" cy="30" r="12" fill="none" stroke="currentColor" stroke-width="2"/>
+    <path d="m24 23 2 4 5 1-4 3 1 5-4-2-4 2 1-5-4-3 5-1z" fill="currentColor"/>
+  </symbol>
+  <symbol id="field" viewBox="0 0 160 96">
+    <path d="M6 6h148v84H6zm74 0v84M6 26h24v44H6m148-44h-24v44h24" fill="none" stroke="currentColor" stroke-width="2"/>
+    <circle cx="80" cy="48" r="16" fill="none" stroke="currentColor" stroke-width="2"/>
+    <path d="M56 48h10m28 0h10" stroke="currentColor" stroke-width="2"/>
+    <circle cx="42" cy="48" r="5" fill="currentColor"/>
+    <circle cx="118" cy="48" r="5" fill="currentColor"/>
+  </symbol>
+</svg>

@@ -1,4 +1,7 @@
+{% load static %}
 <div class="ol-rewards" data-rewards-url="{{ rewards_url }}"
+     data-cup-art="{% static 'tournaments/art/competition-cup.svg' %}"
+     data-award-marks="{% static 'tournaments/art/competition-marks.svg' %}"
      data-coins-label="{{ brand.name }} {{ brand.features.coins }}"{% if rewards_viewer %} data-rewards-viewer{% endif %}>
   <div class="ol-rewards-loading" data-rewards-loading role="status">Loading rewards…</div>
   <div class="ol-rewards-loading" data-rewards-error hidden>

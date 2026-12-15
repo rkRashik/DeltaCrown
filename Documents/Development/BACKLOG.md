@@ -228,6 +228,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 - The owner provisionally accepted Phases 1–2 and authorized the state-aware Hub, mobile-first Hub redesign and consolidated local QA. The Hub now shows the viewer's next action, confirmed entries, published milestones and existing announcement and match updates. Sharing uses public tournament and registration routes.
 - The local review page groups entry and reward previews, signup and check-in, match and completion states, the organizer view and all supported competition formats. Synthetic fixtures and screenshot comparisons are kept in local artifacts.
 - Final local QA passed 182 PostgreSQL tests with one optional parser test skipped. Chromium covered seven widths, 19 additional lifecycle and format cases, and live local check-in, match access and rewards consistency. Real Google provider sign-in and physical devices remain for owner review.
+- Owner visual feedback prompted an editorial redesign of the Overview, Match Lobby and shared rewards, documented in [DESIGN.md](../../DESIGN.md). The integrated branch includes the username policy from PR #108.
 - Owner approval gates merge and production release.
 
 ## OL-15

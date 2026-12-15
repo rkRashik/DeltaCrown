@@ -2898,8 +2898,8 @@ def _build_hub_participation(tournament, registration, user, *, check_in=None):
                              'Your entry becomes eligible after the organizer verifies the payment.', '',
                              ('Get help', 'support'))
         return state('pending', 'warning', 'Pending approval', 'Registration received',
-                     'The organizer is reviewing your entry. Your place is not confirmed yet.',
-                     'There is nothing else to send. Your status changes here once the organizer decides.',
+                     'The organizer is reviewing your entry.',
+                     '',
                      preparation)
     if status not in (Registration.CONFIRMED, Registration.AUTO_APPROVED):
         return state('unconfirmed', 'info', 'Entry', 'Your entry is not confirmed', 'Contact the organizer if this looks wrong.', '',
@@ -2920,10 +2920,8 @@ def _build_hub_participation(tournament, registration, user, *, check_in=None):
                      'Your place is confirmed and the groups are drawn.',
                      'Your fixtures appear here when the organizer publishes them.', ('View your group', 'standings'))
     if tournament.status == Tournament.REGISTRATION_OPEN:
-        closes = when(tournament.registration_end)
-        return state('confirmed', 'success', 'Confirmed', "You're in", 'Your place is confirmed.',
-                     (f'Registration closes {closes}. ' if closes else '') + f'The {draw_word} follows.',
-                     preparation)
+        return state('confirmed', 'success', 'Confirmed', "You're in",
+                     f'The {draw_word} follows registration.', '', preparation)
     if tournament.status == Tournament.LIVE:
         return state('live_waiting', 'success', 'Confirmed', 'Waiting for your next assignment',
                      'Your next match or lobby appears here when the organizer assigns it.',

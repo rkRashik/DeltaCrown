@@ -1,5 +1,7 @@
 # Continuation brief
 
+* 2026-12-15, [OL-16](BACKLOG.md#ol-16). The editorial design reset is available in the same local review page, with the prior candidate alongside the revised screens. [DESIGN.md](../../DESIGN.md) records the visual decisions for subsequent competition work.
+
 * 2026-12-15, [OL-16](BACKLOG.md#ol-16). Review all UI phases together using `Artifacts/experience-evidence/review.html` in the isolated `feature/tournament-experience-v2` worktree. The page links to synthetic personas and cases on the loopback preview and includes desktop, tablet and mobile captures. [Draft PR #107](https://github.com/rkRashik/DeltaCrown/pull/107) remains at the owner acceptance gate. The 2026-12-12 integration order below is historical. PRs #92, #94, #95 and #96 are already in master history.
 
 * 2026-12-14, [CL-08](BACKLOG.md#cl-08). Local PostgreSQL QA passed 130 tests across Google OAuth, signup recovery, Quick Join, registration and Player Hub. The owner approved release after verification. The rollback target is Render deploy `dep-dcfekcetlv9c73dalhhg` at `ac564d56`. Keep migration `user_profile.0049` applied if rolling back application code. Its database default supports profile inserts from the previous revision.

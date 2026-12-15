@@ -11,6 +11,8 @@
 {% block tournament_css %}
 <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/hub.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Bengali:wght@400;600&amp;display=swap">
 <link rel="stylesheet" href="{% static 'tournaments/css/rewards-board.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/bracket-demo.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/hub-player.css' %}?v={{ STATIC_VERSION }}">
@@ -309,6 +311,7 @@
         <div class="h-6 w-px bg-white/8 hidden sm:block"></div>
         {% comment %}Tournament Identity{% endcomment %}
         <div class="flex flex-col min-w-0">
+          <span class="hub-header-overview-label">{{ game_name|default:"Tournament" }} Hub</span>
           <span class="hub-event-title text-base font-semibold text-white leading-tight" title="{{ tournament.name }}">
             {{ tournament.name }}
           </span>
@@ -481,23 +484,19 @@
       {% comment %}Tab: Mobile Lobby (Dynamic Action Center){% endcomment %}
       <div id="hub-tab-lobby" class="hub-tab-content lg:hidden">
         <div class="p-4 max-w-[900px] mx-auto space-y-4">
-          <div class="hub-glass rounded-2xl p-4 border border-transparent hub-mobile-lobby-shell" id="hub-mobile-lobby-panel" data-empty="true">
-            <div class="hub-mobile-lobby-grid-overlay" aria-hidden="true"></div>
-            <div class="hub-mobile-lobby-glow hub-mobile-lobby-glow-a" aria-hidden="true"></div>
-            <div class="hub-mobile-lobby-glow hub-mobile-lobby-glow-b" aria-hidden="true"></div>
+          <div class="hub-mobile-lobby-shell" id="hub-mobile-lobby-panel" data-empty="true">
 
             <div class="hub-mobile-lobby-headline">
               <div>
-                <p class="text-xs font-black text-[color:var(--ol-saffron)]">Match lobby</p>
-                <h3 class="text-lg font-black text-white hub-mobile-heading">{% if tournament.format == 'battle_royale' %}Your next lobby{% else %}Your next match{% endif %}</h3>
+                <h2 class="hub-mobile-heading">{% if tournament.format == 'battle_royale' %}Lobby{% else %}Match lobby{% endif %}</h2>
               </div>
               <span id="hub-mobile-lobby-status" class="hub-badge hub-badge-info">No match yet</span>
             </div>
 
-            <div id="hub-mobile-lobby-match-head" class="rounded-xl border border-white/10 bg-white/[0.03] p-3 hub-mobile-lobby-match-head">
+            <div id="hub-mobile-lobby-match-head" class="hub-mobile-lobby-match-head">
               <p id="hub-mobile-lobby-round" class="text-xs text-gray-500">No match yet</p>
-              <p id="hub-mobile-lobby-title" class="text-base font-bold text-white mt-1">Nothing to play right now</p>
-              <p id="hub-mobile-lobby-subtitle" class="text-xs text-gray-400 mt-1">Your next match appears here as soon as it is set.</p>
+              <h3 id="hub-mobile-lobby-title">Waiting for a match</h3>
+              <p id="hub-mobile-lobby-subtitle" class="text-xs text-gray-400 mt-1">Your matchup appears here once it’s confirmed.</p>
 
               <div class="hub-mobile-lobby-team-grid">
                 <div class="hub-mobile-lobby-team">
@@ -516,12 +515,24 @@
               </div>
             </div>
 
+            <div class="hub-lobby-waiting">
+              <svg viewBox="0 0 160 96" aria-hidden="true"><use href="{% static 'tournaments/art/competition-marks.svg' %}#field"></use></svg>
+              <dl id="hub-lobby-milestone"{% if not phase_event.target %} hidden{% endif %}>
+                <dt id="hub-lobby-milestone-label">{{ phase_event.label }}</dt>
+                <dd><time id="hub-lobby-milestone-time" datetime="{{ phase_event.target|default:'' }}"></time></dd>
+              </dl>
+              <div class="hub-lobby-waiting-actions">
+                <button type="button" data-click="HubEngine.switchTab" data-click-args='["rulebook"]'>Read rules <span aria-hidden="true">↗</span></button>
+                <button type="button" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>View schedule <span aria-hidden="true">↗</span></button>
+              </div>
+            </div>
+
             <div class="grid grid-cols-2 gap-2.5 mt-3 hub-mobile-lobby-metrics-wrap">
-              <div class="rounded-xl border border-white/10 bg-black/25 p-3 hub-mobile-lobby-metric">
+              <div class="hub-mobile-lobby-metric">
                 <p class="text-xs text-gray-500">Kick-off</p>
                 <p id="hub-mobile-lobby-countdown" class="text-xl font-black text-white mt-1">None</p>
               </div>
-              <div class="rounded-xl border border-white/10 bg-black/25 p-3 hub-mobile-lobby-metric hub-mobile-lobby-room-display">
+              <div class="hub-mobile-lobby-metric hub-mobile-lobby-room-display">
                 <p class="text-xs text-gray-500">Room Code</p>
                 <p id="hub-mobile-lobby-room" class="text-base font-black text-[color:var(--ol-saffron)] mt-1 break-all leading-snug">Not assigned</p>
               </div>

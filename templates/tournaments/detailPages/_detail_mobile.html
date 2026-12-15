@@ -116,24 +116,15 @@
       </div>
     </div>
 
-    <div class="ol-rewards-mobile-facts">
-      <div style="padding:11px 8px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);text-align:center;">
-        <div class="tdm-mono ol-rewards-mobile-pool" style="font-weight:700;color:#E2B761;">{% if tournament|configured_placement_rewards %}{{ tournament|configured_placement_rewards }}{% else %}None{% endif %}</div>
-        <div class="ol-rewards-mobile-fact-label">Prize</div>
+    <dl class="ol-rewards-mobile-facts">
+      <div class="ol-rewards-mobile-pool">
+        <dt>Prize pool</dt>
+        <dd>{{ tournament|configured_placement_rewards|default:"None" }}</dd>
       </div>
-      <div style="padding:11px 8px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);text-align:center;">
-        <div class="tdm-mono" style="font-weight:700;font-size:17px;color:#F6F1E7;letter-spacing:-0.02em;">{{ slots_total }}</div>
-        <div class="ol-rewards-mobile-fact-label">Slots</div>
-      </div>
-      <div style="padding:11px 8px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);text-align:center;">
-        <div class="tdm-mono" style="font-weight:700;font-size:17px;{% if tournament.has_entry_fee %}color:#A7A198{% else %}color:#2ECC71{% endif %};letter-spacing:-0.02em;">{% if tournament.has_entry_fee %}{{ tournament|tournament_entry_fee }}{% else %}Free{% endif %}</div>
-        <div class="ol-rewards-mobile-fact-label">Entry</div>
-      </div>
-      <div style="padding:11px 8px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);text-align:center;">
-        <div class="tdm-mono" style="font-weight:700;font-size:17px;color:#E2B761;letter-spacing:-0.02em;">{% if tournament.participation_type == 'solo' %}Solo{% elif tournament.participation_type == 'team' %}Team{% else %}{{ tournament_participation_label|default:"Team" }}{% endif %}</div>
-        <div class="ol-rewards-mobile-fact-label">Type</div>
-      </div>
-    </div>
+      <div><dt>Slots</dt><dd>{{ slots_total }}</dd></div>
+      <div><dt>Entry</dt><dd>{% if tournament.has_entry_fee %}{{ tournament|tournament_entry_fee }}{% else %}Free{% endif %}</dd></div>
+      <div><dt>Type</dt><dd>{% if tournament.participation_type == 'solo' %}Solo{% elif tournament.participation_type == 'team' %}Team{% else %}{{ tournament_participation_label|default:"Team" }}{% endif %}</dd></div>
+    </dl>
 
     {% if is_registration_phase %}
     <div style="margin:12px 16px 0;padding:12px 14px;border-radius:14px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.05);">

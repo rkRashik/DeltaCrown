@@ -1,3 +1,4 @@
+{% load static %}
 {% comment %}
   Tab: Match Lobby — Premium redesign
   Dynamic data via hub-engine.js renders into container IDs.
@@ -103,12 +104,16 @@
 
     <div id="hub-match-cards" class="space-y-4 hidden"></div>
 
-    <div id="matches-empty" class="premium-card p-10 flex flex-col items-center justify-center text-center hidden">
-      <div class="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
-        <i data-lucide="crosshair" class="w-8 h-8 text-gray-600"></i>
+    <div id="matches-empty" class="hub-match-empty hidden">
+      <svg viewBox="0 0 160 96" aria-hidden="true"><use href="{% static 'tournaments/art/competition-marks.svg' %}#field"></use></svg>
+      <div>
+        <h3>Waiting for a match</h3>
+        <p>Your matchup appears here once it’s confirmed.</p>
+        <div class="hub-lobby-waiting-actions">
+          <button type="button" data-click="HubEngine.switchTab" data-click-args='["rulebook"]'>Read rules</button>
+          <button type="button" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>View schedule</button>
+        </div>
       </div>
-      <h3 class="text-lg font-bold text-white mb-2">No Active Matches</h3>
-      <p class="text-sm text-gray-500 max-w-md">When the tournament goes live and matches are scheduled, your matchups will appear here.</p>
     </div>
   </div>
 

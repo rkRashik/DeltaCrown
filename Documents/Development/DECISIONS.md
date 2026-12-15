@@ -8,6 +8,8 @@ Decision state is independent of implementation status. Accepted constraints are
 
 **2026-12-15 / Hub continuation for OL-16.** The server renders the viewer’s next action from the existing Hub resolver and uses the same contract after polling. Milestones are scheduled timestamps and registration totals count confirmed entries. Room entry, attendance, registration and claims keep their existing endpoints and authorization. Personal match notices use the tournament’s participant identity resolver. No migration is required.
 
+**2026-12-15 / Visual reset for OL-16.** Scope the competition tokens to the Hub, Match Lobby and rewards. Lead registration with event art and match states with the next decision. Use the configured prize pool, funded placements and awards for the shared rewards composition across Detail and Hub. The existing icon runtime remains in use and original local vector art supports prizes and the waiting state.
+
 ### ADR-023
 
 **2026-12-14 / Accepted for CL-08.** Sync Google profile claims during the existing sign-in. Store the Google image URL as a fallback behind the uploaded avatar. Fill an empty display name or language and use valid Google values for newly created profiles. Retain existing user choices. The sign-in callback supplies the data, so returning linked users receive it on their next Google sign-in without stored provider tokens.

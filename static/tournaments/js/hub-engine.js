@@ -93,16 +93,6 @@ const HubEngine = (() => {
   const OVERVIEW_PRIMARY_BTN_BASE_CLASS = 'hub-overview-btn primary';
   const OVERVIEW_SECONDARY_BTN_CLASS = 'hub-overview-btn secondary';
   const OVERVIEW_TERTIARY_BTN_CLASS = 'hub-overview-btn tertiary';
-  const OVERVIEW_PIPELINE_NODE_CLASS = {
-    active: 'hub-overview-pipeline-node is-active is-pulsing',
-    completed: 'hub-overview-pipeline-node is-completed',
-    upcoming: 'hub-overview-pipeline-node is-upcoming',
-  };
-  const OVERVIEW_PIPELINE_LABEL_CLASS = {
-    active: 'hub-overview-pipeline-label active',
-    completed: 'hub-overview-pipeline-label completed',
-    upcoming: 'hub-overview-pipeline-label upcoming',
-  };
   const OVERVIEW_FORM_PILL_CLASS = {
     win: 'hub-overview-form-pill win',
     loss: 'hub-overview-form-pill loss',
@@ -1031,6 +1021,12 @@ const HubEngine = (() => {
   function _bindEventSharing() {
     const controls = _shell.querySelector('[data-hub-sharing]');
     if (!controls) return;
+    controls.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || !controls.open) return;
+      event.stopPropagation();
+      controls.open = false;
+      controls.querySelector('summary').focus();
+    });
     const feedback = controls.querySelector('[data-hub-share-feedback]');
     const fallback = controls.querySelector('[data-hub-share-link]');
     controls.addEventListener('click', async (event) => {
@@ -1279,9 +1275,6 @@ const HubEngine = (() => {
         _updateOverviewPhaseEvent(data.phase_event);
       }
 
-      if (data.lifecycle_pipeline) {
-        _renderLifecyclePipeline(data.lifecycle_pipeline);
-      }
 
       // Update reg count
       const regEl = document.getElementById('hub-reg-count');
@@ -3227,6 +3220,20 @@ const HubEngine = (() => {
   }
 
   function _updateOverviewPhaseEvent(phaseEvent) {
+    const lobbyMilestone = document.getElementById('hub-lobby-milestone');
+    if (lobbyMilestone) {
+      const nextTime = lobbyMilestone.querySelector('time');
+      const target = phaseEvent?.target;
+      const date = target ? new Date(target) : null;
+      lobbyMilestone.hidden = !date || Number.isNaN(date.getTime());
+      if (!lobbyMilestone.hidden) {
+        lobbyMilestone.querySelector('dt').textContent = phaseEvent.label;
+        nextTime.dateTime = target;
+        nextTime.textContent = new Intl.DateTimeFormat(document.documentElement.lang || 'en', {
+          weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+        }).format(date);
+      }
+    }
     const milestone = document.getElementById('hub-next-event-label');
     if (milestone) milestone.textContent = phaseEvent?.label || 'Event schedule';
     const later = document.getElementById('hub-later-milestones');
@@ -3431,62 +3438,6 @@ const HubEngine = (() => {
         ${cards}
         ${overflow}
       </div>`;
-  }
-
-  function _renderLifecyclePipeline(pipeline) {
-    if (!pipeline || !Array.isArray(pipeline.steps)) return;
-
-    const phaseLabel = document.getElementById('hub-lifecycle-phase-label');
-    if (phaseLabel && pipeline.phase_label) {
-      phaseLabel.textContent = pipeline.phase_label;
-    }
-
-    const progress = document.getElementById('hub-lifecycle-progress');
-    if (progress && Number.isFinite(Number(pipeline.progress_percent))) {
-      const pct = Math.max(0, Math.min(100, Number(pipeline.progress_percent)));
-      progress.style.width = `${pct}%`;
-    }
-
-    pipeline.steps.forEach((step) => {
-      const root = document.getElementById(`hub-pipeline-step-${step.key}`);
-      if (!root) return;
-
-      root.classList.remove('is-active', 'is-completed', 'is-upcoming');
-      if (step.active) {
-        root.classList.add('is-active');
-      } else if (step.completed) {
-        root.classList.add('is-completed');
-      } else {
-        root.classList.add('is-upcoming');
-      }
-
-      const circle = root.querySelector('[data-pipeline-circle]');
-      const label = root.querySelector('[data-pipeline-label]');
-
-      if (circle) {
-        if (step.active) {
-          circle.className = OVERVIEW_PIPELINE_NODE_CLASS.active;
-          circle.innerHTML = '<span class="hub-overview-pipeline-core"></span>';
-        } else if (step.completed) {
-          circle.className = OVERVIEW_PIPELINE_NODE_CLASS.completed;
-          circle.innerHTML = '<span class="hub-overview-pipeline-core"></span>';
-        } else {
-          circle.className = OVERVIEW_PIPELINE_NODE_CLASS.upcoming;
-          circle.innerHTML = '<span class="hub-overview-pipeline-core"></span>';
-        }
-      }
-
-      if (label) {
-        label.textContent = step.label || '';
-        if (step.active) {
-          label.className = OVERVIEW_PIPELINE_LABEL_CLASS.active;
-        } else if (step.completed) {
-          label.className = OVERVIEW_PIPELINE_LABEL_CLASS.completed;
-        } else {
-          label.className = OVERVIEW_PIPELINE_LABEL_CLASS.upcoming;
-        }
-      }
-    });
   }
 
   function _runOverviewCommandAction(rawAction, backendCommand) {
@@ -7660,8 +7611,8 @@ const HubEngine = (() => {
         statusEl.textContent = 'Waiting';
       }
       if (roundEl) roundEl.textContent = 'No match yet';
-      if (titleEl) titleEl.textContent = 'Nothing to play right now';
-      if (subtitleEl) subtitleEl.textContent = 'Your next match appears here as soon as the draw or schedule includes you. This tab opens by itself when a room is ready.';
+      if (titleEl) titleEl.textContent = 'Waiting for a match';
+      if (subtitleEl) subtitleEl.textContent = 'Your matchup appears here once it’s confirmed.';
       if (countdownEl) countdownEl.textContent = '';
       if (roomEl) roomEl.textContent = '';
       if (joinBtn) {
