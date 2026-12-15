@@ -236,8 +236,6 @@
 .hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-hero-art { display: none; }
 .hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-heading { padding-top: 0; }
 .hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-heading h1 { font-size: clamp(20px, 5vw, 25px); }
-.hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-hero-layout { border-inline-start: 3px solid var(--olc-boundary); }
-.hub-shell[data-command-state="live"] .hub-event-hero-layout { border-inline-start-color: var(--olc-danger); }
 .hub-shell[data-command-state="live"] #hub-overview-action-badge { color: var(--olc-danger); }
 
 @media (min-width: 700px) {
