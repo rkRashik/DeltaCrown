@@ -179,7 +179,7 @@
               '<div>' +
                 '<p class="text-[10px] font-black uppercase tracking-widest text-gray-500">Match Complete</p>' +
                 '<h3 class="text-xl md:text-2xl font-black text-white mt-0.5">' +
-                  (isDraw ? 'Match Drawn' : c.esc(winnerName) + ' Advances') +
+                  (isDraw ? 'Match Drawn' : c.esc(winnerName) + ' wins') +
                 '</h3>' +
               '</div>' +
               '<div class="shrink-0 flex items-center gap-2 px-3 py-1.5 rounded-full bg-ac/10 border border-ac/25">' +

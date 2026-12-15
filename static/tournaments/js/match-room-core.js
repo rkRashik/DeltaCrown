@@ -39,6 +39,7 @@
     4003: 'Connection rejected: invalid origin.',
     4004: 'Match voided or not found.',
     4008: 'Rate limited. Reconnecting shortly.',
+    4403: 'Live connection unavailable for this match.',
     1006: 'Connection lost, retrying…',
     1001: 'Server shutting down, retrying…',
     1011: 'Unexpected server error.',
@@ -75,6 +76,8 @@
     chatIds: new Set(),
     seenAnnouncements: new Set(),
     requestBusy: false,
+    refreshInFlight: null,
+    refreshRequested: false,
     lastToastAt: 0,
     lastToastText: '',
     localPresenceHoldUntilMs: 0,
@@ -649,12 +652,12 @@
 
   function applyRoom(nextRoom) {
     var normalized = ensureRoomShape(nextRoom);
-    // Broadcasts are built with the requester's access context — never let them
-    // overwrite this viewer's 'me' (side, is_host, urls, etc.).
-    var currentMe = state.room && asObject(state.room.me);
-    if (currentMe && currentMe.user_id) {
-      normalized.me = currentMe;
-      normalized.urls = asObject(state.room.urls);
+    // Only authenticated snapshots for this viewer may update the room.
+    var currentMe = asObject(state.room.me);
+    if (normalized.me.user_id !== currentMe.user_id ||
+        bool(normalized.me.admin_mode, false) !== bool(currentMe.admin_mode, false)) {
+      window.location.reload();
+      return;
     }
     if (state.socketPresence && typeof state.socketPresence === 'object') {
       normalized.presence = mergePresenceSnapshots(normalized.presence, state.socketPresence);
@@ -768,12 +771,13 @@
     // Hero VS section
     if (elements.heroTeamAName) elements.heroTeamAName.textContent = String(p1.name || 'TBD');
     if (elements.heroTeamBName) elements.heroTeamBName.textContent = String(p2.name || 'TBD');
+    var adminMode = bool(asObject(state.room.me).admin_mode, false);
     var youTag = '<span class="text-ac font-black">YOU</span>';
     if (elements.heroTeamAMeta) {
-      elements.heroTeamAMeta.innerHTML = '<span class="host-badge">HOST</span>' + (mySide() === 1 ? ' ' + youTag : '');
+      elements.heroTeamAMeta.innerHTML = adminMode ? 'Side 1' : '<span class="host-badge">HOST</span>' + (mySide() === 1 ? ' ' + youTag : '');
     }
     if (elements.heroTeamBMeta) {
-      elements.heroTeamBMeta.innerHTML = mySide() === 2 ? youTag : 'Away';
+      elements.heroTeamBMeta.innerHTML = adminMode ? 'Side 2' : (mySide() === 2 ? youTag : 'Away');
     }
     if (elements.heroFormatLabel) elements.heroFormatLabel.textContent = 'BO' + String(toInt(match.best_of, 1));
     renderLogo(elements.heroTeamALogo, p1, 1);
@@ -1061,10 +1065,14 @@
     var metaBlock = renderMetadataStrip();
     if (metaBlock) blocks.push(metaBlock);
     // Direct-ready matches show readiness in the phase panel itself; no second check-in card.
-    var showCheckInGate = phase1Kind() !== 'direct' && (phase === 'coin_toss' || phase === 'phase1' || phase === 'lobby_setup');
+    var showCheckInGate = !bool(asObject(state.room.me).admin_mode, false) && phase1Kind() !== 'direct' && (phase === 'coin_toss' || phase === 'phase1' || phase === 'lobby_setup');
     if (showCheckInGate) blocks.push(renderCheckInBlock());
 
-    blocks.push('<div data-active-phase="' + esc(phase) + '">' + renderPhaseBlock(phase) + '</div>');
+    if (bool(asObject(state.room.me).admin_mode, false)) {
+      blocks.push(renderOrganizerMatch());
+    } else {
+      blocks.push('<div data-active-phase="' + esc(phase) + '">' + renderPhaseBlock(phase) + '</div>');
+    }
 
     elements.engineContainer.innerHTML = blocks.join('');
     // Fade-in animation only on phase change (not every render)
@@ -1079,6 +1087,22 @@
     maybeRunIcons();
     // Start countdown if check-in block is now in the DOM
     startCheckInCountdown();
+  }
+
+  function renderOrganizerMatch() {
+    var match = asObject(state.room.match);
+    var players = [match.participant1, match.participant2].map(function (player, index) {
+      var side = index + 1;
+      var item = asObject(player);
+      return '<li class="flex flex-wrap items-center justify-between gap-2 py-3">' +
+        '<strong>' + esc(item.name || 'Side ' + side) + '</strong>' +
+        '<span class="text-sm text-gray-300">' + (sideOnline(side) ? 'Connected' : 'Offline') +
+        ' · ' + (sideCheckedIn(side) ? 'Checked in' : 'Awaiting check-in') + '</span></li>';
+    }).join('');
+    return '<section class="glass-panel rounded-xl p-5 md:p-6"><div class="text-sm text-gray-300">Organizer view</div>' +
+      '<h2 class="mt-2 text-xl font-semibold">' + esc(match.state_display || 'Match operations') + '</h2>' +
+      '<ul class="mt-3 divide-y divide-white/10">' + players + '</ul>' +
+      '<button type="button" data-action="open-official-result" class="mt-4 min-h-11 rounded-lg bg-ac px-4 font-semibold text-black">Record official result</button></section>';
   }
 
   function renderPhaseBlock(phase) {
@@ -1673,7 +1697,6 @@
     state.chatIds.add(localMsgId);
 
     // Send to server
-    if (window.__DC_DEBUG) console.log('[CHAT_SEND] wsConnected=' + state.wsConnected + ' readyState=' + state.ws.readyState + ' text=' + text);
     sendSocket({ type: 'chat_message', text: text });
     inputNode.value = '';
     updateChatInputState();
@@ -1857,11 +1880,6 @@
     state.ws.addEventListener('message', function (event) {
       var data;
       try { data = JSON.parse(event.data || '{}'); } catch (_) { data = {}; }
-      console.log('\uD83D\uDD25 WS PAYLOAD RECEIVED:', data);
-      var t = data.type || '';
-      if (t !== 'ping' && t !== 'pong' && t !== 'presence_synced') {
-        console.log('[WS←]', t, data.data ? JSON.stringify(data.data).slice(0, 120) : '');
-      }
       handleSocketMessage(data);
     });
 
@@ -1884,10 +1902,11 @@
       updatePresenceLocal(mySide(), false, 'offline');
       scheduleRender('presence');
       // Hard errors — do not reconnect for auth/origin failures
-      if (code === 4004 || code === 4001 || code === 4003) {
+      if (code === 4403) {
+        refreshRoom();
+      } else if (code === 4004 || code === 4001 || code === 4003) {
         showToast(msg, 'error');
       } else {
-        showToast(msg, 'error');
         scheduleReconnect();
       }
     });
@@ -1916,17 +1935,21 @@
       return;
     }
 
+    if (['score_updated', 'match_completed', 'dispute_created', 'match_started', 'match_state_changed'].includes(type)) {
+      refreshRoom();
+      return;
+    }
+
     if (type === 'match_room_event') {
       var data = asObject(message.data);
       var eventPayload = asObject(data.payload);
-      if (eventPayload.room && typeof eventPayload.room === 'object') applyRoom(eventPayload.room);
+      refreshRoom();
       if (eventPayload.message) { appendSystemChat(String(eventPayload.message)); showToast(String(eventPayload.message), 'info'); }
       return;
     }
 
     if (type === 'match_chat') {
       // Direct echo (echo:true) or broadcast — appendChatBubble handles dedup
-      console.log('[CHAT_RECV] echo=' + bool(asObject(message.data).echo, false) + ' from_user=' + asObject(message.data).user_id + ' text=' + String(asObject(message.data).text || '').slice(0, 40));
       appendChatBubble(asObject(message.data));
       return;
     }
@@ -1990,7 +2013,10 @@
 
   function startFallbackSync() {
     if (state.fallbackSyncTimer) window.clearInterval(state.fallbackSyncTimer);
-    state.fallbackSyncTimer = window.setInterval(function () { if (!state.wsConnected) refreshRoom(); }, 8000);
+    var ticks = 0;
+    state.fallbackSyncTimer = window.setInterval(function () {
+      if (!document.hidden && (!state.wsConnected || ++ticks % 4 === 0)) refreshRoom();
+    }, 8000);
   }
 
   // Deferred presence verification — recovers when group_send doesn't deliver.
@@ -2054,6 +2080,7 @@
     var endpoint = String(asObject(state.room.urls).check_in || '');
     if (!endpoint) { showToast('Check-in endpoint unavailable.', 'error'); return; }
     state.requestBusy = true;
+    if (state.refreshInFlight) state.refreshRequested = true;
     if (elements.engineContainer) elements.engineContainer.classList.add('engine-busy');
     var checkInBtn = elements.engineContainer ? elements.engineContainer.querySelector('[data-action="check-in"]') : null;
     if (checkInBtn) checkInBtn.classList.add('btn-loading');
@@ -2065,7 +2092,7 @@
       if (bool(data.checked_in, false)) showToast('Check-in complete.', 'success');
       else if (bool(data.already_checked_in, false)) showToast('Already checked in.', 'info');
     } catch (error) { showToast(String(error && error.message ? error.message : 'Check-in failed.'), 'error'); }
-    finally { state.requestBusy = false; if (elements.engineContainer) elements.engineContainer.classList.remove('engine-busy'); if (checkInBtn) checkInBtn.classList.remove('btn-loading'); scheduleRender('engine'); }
+    finally { state.requestBusy = false; if (state.refreshRequested) refreshRoom(); if (elements.engineContainer) elements.engineContainer.classList.remove('engine-busy'); if (checkInBtn) checkInBtn.classList.remove('btn-loading'); scheduleRender('engine'); }
   }
 
   async function sendWorkflowAction(action, payload) {
@@ -2074,6 +2101,7 @@
     var endpoint = String(asObject(state.room.urls).workflow || '');
     if (!endpoint) { showToast('Workflow endpoint unavailable.', 'error'); return; }
     state.requestBusy = true;
+    if (state.refreshInFlight) state.refreshRequested = true;
     if (elements.engineContainer) elements.engineContainer.classList.add('engine-busy');
     // Add loading class to the triggering button
     var activeBtn = elements.engineContainer ? elements.engineContainer.querySelector('[data-action="' + action + '"]') : null;
@@ -2084,8 +2112,9 @@
       if (!response.ok || !bool(data.success, false)) throw new Error(String(data.error || 'Action failed.'));
       if (data.room && typeof data.room === 'object') applyRoom(data.room);
       if (data.message) { appendSystemChat(String(data.message)); showToast(String(data.message), 'success'); }
+      return true;
     } catch (error) { showToast(String(error && error.message ? error.message : 'Action failed.'), 'error'); }
-    finally { state.requestBusy = false; if (elements.engineContainer) elements.engineContainer.classList.remove('engine-busy'); if (activeBtn) activeBtn.classList.remove('btn-loading'); scheduleRender('engine'); }
+    finally { state.requestBusy = false; if (state.refreshRequested) refreshRoom(); if (elements.engineContainer) elements.engineContainer.classList.remove('engine-busy'); if (activeBtn) activeBtn.classList.remove('btn-loading'); scheduleRender('engine'); }
   }
 
   async function sendWorkflowMultipartAction(formData) {
@@ -2095,6 +2124,7 @@
     var endpoint = String(asObject(state.room.urls).workflow || '');
     if (!endpoint) { showToast('Workflow endpoint unavailable.', 'error'); return; }
     state.requestBusy = true;
+    if (state.refreshInFlight) state.refreshRequested = true;
     if (elements.engineContainer) elements.engineContainer.classList.add('engine-busy');
     try {
       var response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': getCsrfToken(), 'X-Requested-With': 'XMLHttpRequest' }, body: formData });
@@ -2103,17 +2133,41 @@
       if (data.room && typeof data.room === 'object') applyRoom(data.room);
       if (data.message) { appendSystemChat(String(data.message)); showToast(String(data.message), 'success'); }
     } catch (error) { showToast(String(error && error.message ? error.message : 'Action failed.'), 'error'); }
-    finally { state.requestBusy = false; if (elements.engineContainer) elements.engineContainer.classList.remove('engine-busy'); scheduleRender('engine'); }
+    finally { state.requestBusy = false; if (state.refreshRequested) refreshRoom(); if (elements.engineContainer) elements.engineContainer.classList.remove('engine-busy'); scheduleRender('engine'); }
   }
 
-  async function refreshRoom() {
+  function refreshRoom() {
+    if (state.requestBusy || state.refreshInFlight) {
+      state.refreshRequested = true;
+      return state.refreshInFlight;
+    }
     var endpoint = String(asObject(state.room.urls).workflow || '');
     if (!endpoint) return;
-    try {
-      var response = await fetch(endpoint, { method: 'GET', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-      var data = await parseJsonResponse(response);
-      if (response.ok && bool(data.success, false) && data.room && typeof data.room === 'object') applyRoom(data.room);
-    } catch (_) { /* silent fallback */ }
+    state.refreshRequested = false;
+    state.refreshInFlight = (async function () {
+      try {
+        var response = await fetch(endpoint, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        if (response.redirected || response.status === 403) {
+          window.location.reload();
+          return;
+        }
+        var data = await parseJsonResponse(response);
+        if (state.requestBusy || state.refreshRequested) {
+          state.refreshRequested = true;
+        } else if (response.ok && bool(data.success, false) && data.room) {
+          applyRoom(data.room);
+        }
+      } catch (_) { /* retry through foreground or periodic recovery */ }
+      finally {
+        state.refreshInFlight = null;
+        if (state.refreshRequested && !state.requestBusy) refreshRoom();
+      }
+    })();
+    return state.refreshInFlight;
   }
 
   async function signalReferee() {
@@ -2198,7 +2252,10 @@
     var order = phaseOrder();
     var index = order.indexOf(currentPhase());
     if (index < 0 || index + 1 >= order.length) { showToast('No next phase available.', 'info'); return; }
-    await sendWorkflowAction('advance_phase', { phase: order[index + 1] });
+    var next = order[index + 1];
+    if (next === 'completed') { openOverrideModal(); return; }
+    if (!window.confirm('Move the Match Room to ' + next.replace('_', ' ') + '?')) return;
+    await sendWorkflowAction('advance_phase', { phase: next });
   }
 
   async function handleAdminBroadcast() {
@@ -2251,8 +2308,9 @@
     var p2 = toInt(elements.overrideP2 ? elements.overrideP2.value : '', -1);
     if (p1 < 0 || p2 < 0) { showToast('Override scores must be >= 0.', 'error'); return; }
     var note = elements.overrideNote ? String(elements.overrideNote.value || '').trim() : '';
-    await sendWorkflowAction('admin_override_result', { participant1_score: p1, participant2_score: p2, note: note });
-    closeOverrideModal();
+    if (await sendWorkflowAction('admin_override_result', { participant1_score: p1, participant2_score: p2, note: note })) {
+      closeOverrideModal();
+    }
   }
 
   // =====================================================================
@@ -2269,7 +2327,9 @@
     var color = kind === 'error' ? 'border-red-400/40 text-red-100' : (kind === 'success' ? 'border-green-400/40 text-green-100' : 'border-white/20 text-white');
     var toast = document.createElement('div');
     toast.className = 'opacity-0 translate-y-2 transition-all duration-300 ' + color;
-    toast.innerHTML = '<div class="rounded-xl px-4 py-3 bg-black/85 border ' + color + ' text-sm font-semibold">' + esc(text) + '</div>';
+    toast.innerHTML = '<div class="flex items-center gap-3 rounded-xl p-3 bg-black/85 border ' + color + ' text-sm">' +
+      '<span>' + esc(text) + '</span><button type="button" class="min-h-11 min-w-11" aria-label="Dismiss notification">&times;</button></div>';
+    toast.querySelector('button').addEventListener('click', function () { toast.remove(); });
     elements.roomToast.appendChild(toast);
     window.requestAnimationFrame(function () { toast.classList.remove('opacity-0', 'translate-y-2'); });
     window.setTimeout(function () { toast.classList.add('opacity-0', 'translate-y-2'); window.setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 280); }, 3200);
@@ -2332,7 +2392,10 @@
     // Presence visibility
     document.addEventListener('visibilitychange', function () {
       if (state.wsConnected) sendSocket({ type: 'presence_ping', status: document.hidden ? 'away' : 'online' });
+      if (!document.hidden) refreshRoom();
     });
+    window.addEventListener('pageshow', function (event) { if (event.persisted) refreshRoom(); });
+    window.addEventListener('online', refreshRoom);
   }
 
   async function handleEngineClick(event) {
@@ -2353,6 +2416,7 @@
     // Built-in handlers
     if (action === 'check-in') { await handleCheckIn(); return; }
     if (action === 'refresh-room') { await refreshRoom(); return; }
+    if (action === 'open-official-result') openOverrideModal();
   }
 
   async function handleEngineSubmit(event) {

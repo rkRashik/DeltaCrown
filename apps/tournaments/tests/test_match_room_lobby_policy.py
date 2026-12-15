@@ -1,3 +1,4 @@
+from unittest.mock import AsyncMock
 from types import SimpleNamespace
 from datetime import timedelta
 
@@ -7,10 +8,6 @@ from django.utils import timezone
 from apps.tournaments.models import Match
 from apps.tournaments.views import match_room as match_room_view
 from apps.tournaments.views.match_room import _build_phase_order, _ensure_match_workflow
-
-
-class _SessionStub(dict):
-    modified = False
 
 
 def _build_match_stub(*, slug, category, game_type, policy=None):
@@ -856,14 +853,12 @@ def test_resolve_match_room_access_allows_toc_authorized_staff_before_window():
         staff_user,
         match,
         admin_mode_requested=True,
-        admin_mode_authorized=True,
-        admin_mode_token="tok-1",
     )
 
     assert access["allowed"] is True
     assert access["is_staff"] is True
     assert access["admin_mode"] is True
-    assert access["admin_token"] == "tok-1"
+    assert access["user_side"] is None
     assert access["denied_reason"] is None
 
 
@@ -884,7 +879,6 @@ def test_resolve_match_room_access_organizer_participant_uses_participant_mode_w
         organizer_participant,
         match,
         admin_mode_requested=False,
-        admin_mode_authorized=False,
     )
 
     assert access["allowed"] is False
@@ -894,7 +888,7 @@ def test_resolve_match_room_access_organizer_participant_uses_participant_mode_w
     assert access["denied_reason"] == "lobby_not_open"
 
 
-def test_resolve_match_room_access_denies_admin_mode_without_toc_authorization():
+def test_resolve_match_room_access_denies_admin_mode_for_a_player():
     now = timezone.now()
     match = SimpleNamespace(
         id=903,
@@ -903,15 +897,14 @@ def test_resolve_match_room_access_denies_admin_mode_without_toc_authorization()
         participant2_id=202,
         state=Match.SCHEDULED,
         scheduled_time=now + timedelta(hours=2),
-        tournament=SimpleNamespace(organizer_id=101),
+        tournament=SimpleNamespace(organizer_id=999),
     )
-    organizer_participant = SimpleNamespace(is_authenticated=True, is_staff=False, id=101)
+    participant = SimpleNamespace(is_authenticated=True, is_staff=False, id=101)
 
     access = match_room_view._resolve_match_room_access(
-        organizer_participant,
+        participant,
         match,
         admin_mode_requested=True,
-        admin_mode_authorized=False,
     )
 
     assert access["admin_mode"] is False
@@ -919,7 +912,7 @@ def test_resolve_match_room_access_denies_admin_mode_without_toc_authorization()
     assert access["denied_reason"] == "lobby_not_open"
 
 
-def test_resolve_match_room_access_allows_admin_mode_when_toc_authorized():
+def test_resolve_match_room_access_allows_organizer_to_choose_admin_mode():
     now = timezone.now()
     match = SimpleNamespace(
         id=904,
@@ -936,63 +929,24 @@ def test_resolve_match_room_access_allows_admin_mode_when_toc_authorized():
         organizer_participant,
         match,
         admin_mode_requested=True,
-        admin_mode_authorized=True,
-        admin_mode_token="tok-2",
     )
 
     assert access["allowed"] is True
     assert access["admin_mode"] is True
     assert access["is_staff"] is True
-    assert access["admin_token"] == "tok-2"
+    assert access["user_side"] is None
     assert access["denied_reason"] is None
 
 
-def test_resolve_admin_mode_request_rejects_non_toc_admin_query():
-    request = SimpleNamespace(
-        GET={"admin": "1"},
-        META={"HTTP_REFERER": "https://example.com/tournaments/cup/hub/"},
-        session=_SessionStub(),
-        user=SimpleNamespace(id=501),
-    )
-    match = SimpleNamespace(id=905, tournament_id=81)
+def test_room_event_broadcast_only_signals_an_update(monkeypatch):
+    channel = SimpleNamespace(group_send=AsyncMock())
+    monkeypatch.setattr(match_room_view, "get_channel_layer", lambda: channel)
+    match_room_view._broadcast_match_room_event(SimpleNamespace(id=91), "workflow_updated")
 
-    requested, authorized, token = match_room_view._resolve_admin_mode_request(request, match)
-
-    assert requested is True
-    assert authorized is False
-    assert token == ""
-
-
-def test_resolve_admin_mode_request_allows_toc_flow_and_reuses_token():
-    session = _SessionStub()
-    match = SimpleNamespace(id=906, tournament_id=82)
-
-    first_request = SimpleNamespace(
-        GET={"admin": "1"},
-        META={"HTTP_REFERER": "https://example.com/toc/cup/"},
-        session=session,
-        user=SimpleNamespace(id=502),
-    )
-    requested, authorized, issued_token = match_room_view._resolve_admin_mode_request(first_request, match)
-
-    assert requested is True
-    assert authorized is True
-    assert issued_token
-
-    follow_up_request = SimpleNamespace(
-        GET={"admin": "1", "admin_token": issued_token},
-        META={"HTTP_REFERER": "https://example.com/tournaments/cup/hub/"},
-        session=session,
-        user=SimpleNamespace(id=502),
-    )
-    requested_follow_up, authorized_follow_up, token_follow_up = match_room_view._resolve_admin_mode_request(
-        follow_up_request,
-        match,
-    )
-
-    assert requested_follow_up is True
-    assert authorized_follow_up is True
-    assert token_follow_up == issued_token
+    group, event = channel.group_send.call_args.args
+    assert group == "match_91"
+    assert event["data"]["payload"] == {}
+    assert event["data"]["event"] == "workflow_updated"
 
 
 def test_resolve_match_room_access_blocks_participant_after_lobby_close():
