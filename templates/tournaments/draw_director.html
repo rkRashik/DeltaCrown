@@ -1893,6 +1893,8 @@
   // ══════════════════════════════════════════════
 
   function onSessionSnapshot(s) {
+    if (!s) { if (session) onDrawAborted(); return; }
+    drawInProgress = false;
     session = s;
     renderGroupGrid(s.groups, s.group_size);
     for (const [gName, players] of Object.entries(s.assignments || {})) {
@@ -1908,11 +1910,13 @@
 
     if (s.finalized) {
       setDrawStatus('complete');
-      showCompleteBanner(s.seed_hash);
+      showCompleteBanner(s.seed_hash, s.total_matches);
+      showLiveControls(false);
     } else if (s.drawn_count > 0) {
       setDrawStatus('live');
       showLiveControls(true);
       updateDrawButton(s.remaining > 0);
+      document.getElementById('btn-finalize').disabled = s.remaining > 0;
     } else {
       setDrawStatus('live');
       showLiveControls(true);
@@ -1980,7 +1984,9 @@
 
     const isManual = drawMode === 'manual' || msg.manual;
 
+    const revealSession = session;
     function applyResult() {
+      if (session !== revealSession) return;
       const card = document.querySelector('.dd-group-card[data-group="' + group + '"]');
       if (card) { card.classList.add('receiving'); setTimeout(() => card.classList.remove('receiving'), 2000); }
       fillSlot(group, slot, p, true);
@@ -2004,6 +2010,7 @@
   }
 
   function onPlayerOverride(msg) {
+    if (msg.session) { onSessionSnapshot(msg.session); return; }
     if (!session) return;
     for (const g of session.groups) {
       clearGroupSlots(g);
@@ -2012,6 +2019,7 @@
   }
 
   function onDrawComplete(msg) {
+    if (msg.session) { onSessionSnapshot(msg.session); return; }
     setDrawStatus('complete');
     showCompleteBanner(msg.seed_hash, msg.total_matches);
     showLiveControls(false);
@@ -2028,6 +2036,7 @@
   }
 
   function onBulkDrawn(msg) {
+    if (msg.session) { onSessionSnapshot(msg.session); return; }
     // Fast-forward: apply all results at once, no spinner
     if (!msg.results) return;
     msg.results.forEach(function(r) {
@@ -2058,6 +2067,7 @@
   }
 
   function onDrawUndone(msg) {
+    if (msg.session) { onSessionSnapshot(msg.session); return; }
     var p = msg.player;
     var group = msg.from_group;
     if (session) {
@@ -3143,6 +3153,9 @@
 
   applyGameTheme();
   preRender();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({action: 'snapshot'}));
+  });
   connect();
 })();
 </script>

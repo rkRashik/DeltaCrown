@@ -154,6 +154,48 @@ def test_a_finalized_live_draw_cannot_be_drawn_again(efootball, monkeypatch):
     assert GroupStanding.objects.filter(group__tournament=t, is_deleted=False).count() == 8
 
 
+def test_mixed_draw_broadcasts_full_authoritative_field(efootball, monkeypatch):
+    from channels.layers import InMemoryChannelLayer
+    from django.core.cache import cache
+
+    monkeypatch.setattr('channels.db.close_old_connections', lambda: None)
+    organizer, tournament = _event(efootball, 16, 4)
+    GroupStanding.objects.filter(group__tournament=tournament).delete()
+    consumer = GroupDrawConsumer()
+    consumer.tournament_id, consumer.user = tournament.id, organizer
+    consumer.group_name = 'test-draw'
+    consumer.channel_layer = InMemoryChannelLayer()
+    consumer.send_json = AsyncMock()
+    group_send = AsyncMock(wraps=consumer.channel_layer.group_send)
+    monkeypatch.setattr(consumer.channel_layer, 'group_send', group_send)
+    key = f'draw_session:{tournament.id}'
+    cache.delete(key)
+    try:
+        async_to_sync(consumer.receive_json)({
+            'action': 'init_draw',
+            'group_architecture': {'num_groups': 4, 'group_size': 4, 'advancement_count': 2},
+        })
+        for _ in range(10):
+            async_to_sync(consumer.receive_json)({'action': 'draw_next'})
+        async_to_sync(consumer.receive_json)({'action': 'draw_all'})
+        bulk = group_send.await_args.args[1]
+        assert bulk['type'] == 'group_draw.bulk_drawn'
+        assert len(bulk['results']) == 6
+        assert bulk['session']['queue'] == []
+        assert bulk['session']['drawn_count'] == 16
+        assert [len(players) for players in bulk['session']['assignments'].values()] == [4, 4, 4, 4]
+
+        async_to_sync(consumer.receive_json)({'action': 'finalize_draw'})
+        published = group_send.await_args.args[1]['session']
+        assert published['finalized'] and published['total_matches'] == 24
+        assert len({p['user_id'] for group in published['assignments'].values() for p in group}) == 16
+        async_to_sync(consumer.receive_json)({'action': 'snapshot'})
+        assert consumer.send_json.await_args.args[0]['session']['drawn_count'] == 16
+        assert Match.objects.filter(tournament=tournament).count() == 24
+    finally:
+        cache.delete(key)
+
+
 @pytest.mark.django_db
 def test_a_player_can_find_and_use_withdraw_on_a_free_event(efootball, client):
     _, t = _event(efootball, players=4, groups=2)

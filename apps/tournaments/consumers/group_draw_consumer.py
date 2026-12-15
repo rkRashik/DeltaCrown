@@ -29,10 +29,12 @@ import hashlib
 import json
 import logging
 import random
+import uuid
 
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.core.cache import cache
+from django.db import transaction
 from django.utils import timezone
 
 logger = logging.getLogger(__name__)
@@ -59,17 +61,15 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         await self._incr_viewers(1)
         await self._broadcast_viewer_count()
 
-        # Send current session snapshot (if draw is in progress)
+        await self._send_snapshot()
+
+    async def _send_snapshot(self):
         session = await self._get_session()
         if session:
-            await self.send_json({
-                "type": "draw_session_snapshot",
-                "session": self._sanitize_session(session),
-            })
-        elif not await self._is_organizer():
-            committed = await self._committed_snapshot()  # late viewers still see the result
-            if committed:
-                await self.send_json({"type": "draw_session_snapshot", "session": committed})
+            snapshot = self._sanitize_session(session)
+        else:
+            snapshot = await self._committed_snapshot()
+        await self.send_json({"type": "draw_session_snapshot", "session": snapshot})
 
     async def disconnect(self, close_code):
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
@@ -82,6 +82,9 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
     async def receive_json(self, content, **kwargs):
         action = content.get("action")
+        if action == "snapshot":
+            await self._send_snapshot()
+            return
         handlers = {
             "init_draw": self._handle_init_draw,
             "draw_next": self._handle_draw_next,
@@ -102,7 +105,18 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json({"type": "error", "message": "Organizer only."})
             return
 
-        await handler(content)
+        # Cache writes must not interleave when two organizer tabs use the same draw.
+        lock_key = f"draw_writer:{self.tournament_id}"
+        owner = uuid.uuid4().hex
+        if not await database_sync_to_async(cache.add)(lock_key, owner, 120):
+            await self.send_json({"type": "error", "message": "Another draw action is still finishing."})
+            await self._send_snapshot()
+            return
+        try:
+            await handler(content)
+        finally:
+            if await database_sync_to_async(cache.get)(lock_key) == owner:
+                await database_sync_to_async(cache.delete)(lock_key)
 
     # ------------------------------------------------------------------ #
     # Action handlers
@@ -404,6 +418,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         # Broadcast bulk draw result
         await self.channel_layer.group_send(self.group_name, {
             "type": "group_draw.bulk_drawn",
+            "session": self._sanitize_session(session),
             "results": results,
             "drawn_count": session["drawn_count"],
             "remaining": len(session["queue"]),
@@ -446,6 +461,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         # Broadcast undo event
         await self.channel_layer.group_send(self.group_name, {
             "type": "group_draw.draw_undone",
+            "session": self._sanitize_session(session),
             "player": player,
             "from_group": group,
             "drawn_count": session["drawn_count"],
@@ -577,6 +593,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         # Broadcast override event
         await self.channel_layer.group_send(self.group_name, {
             "type": "group_draw.player_override",
+            "session": self._sanitize_session(session),
             "player": player,
             "old_group": old_group,
             "new_group": target_group,
@@ -604,27 +621,23 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         seed_hash = "sha256:" + hashlib.sha256(canonical.encode()).hexdigest()
 
         # Commit assignments to DB
-        result = await self._commit_assignments(assignments, session.get("groups_info", []))
+        try:
+            result = await self._commit_assignments(assignments, session.get("groups_info", []))
+        except ValueError as exc:
+            await self.send_json({"type": "error", "message": str(exc)})
+            await self._send_snapshot()
+            return
 
-        # Mark session finalized and clean up
-        session["finalized"] = True
+        session.update(finalized=True, seed_hash=seed_hash, total_matches=result["total_matches"])
         await self._delete_session()
 
-        # Broadcast draw_complete
-        # Build clean assignments for broadcast (just names, no internal IDs)
-        clean_assignments = {}
-        for group_name, players in assignments.items():
-            clean_assignments[group_name] = [
-                {"user_id": p.get("user_id"), "display_name": p.get("display_name", p.get("name", ""))}
-                for p in players
-            ]
-
+        # The final event is a complete state transfer, even for a client that missed a reveal.
         await self.channel_layer.group_send(self.group_name, {
             "type": "group_draw.draw_complete",
-            "assignments": clean_assignments,
+            "session": self._sanitize_session(session),
             "seed_hash": seed_hash,
-            "total_assigned": result.get("total_assigned", 0),
-            "total_matches": result.get("total_matches", 0),
+            "total_assigned": result["total_assigned"],
+            "total_matches": result["total_matches"],
         })
 
     async def _handle_abort_draw(self, content):
@@ -821,6 +834,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             "total": session.get("total", 0),
             "started_at": session.get("started_at"),
             "finalized": session.get("finalized", False),
+            "seed_hash": session.get("seed_hash"),
+            "total_matches": session.get("total_matches"),
             "fill_strategy": session.get("fill_strategy", "round_robin"),
             "pot_config": session.get("pot_config"),
             "broadcast_config": session.get("broadcast_config"),
@@ -1057,13 +1072,16 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             gs.save(update_fields=["num_groups", "group_size", "advancement_count_per_group"])
 
     @database_sync_to_async
+    @transaction.atomic
     def _commit_assignments(self, assignments, groups_info):
         """Commit draw assignments to DB via GroupStageService."""
         from apps.tournaments.models.group import Group, GroupStanding
         from apps.tournaments.models import Tournament
 
-        tournament = Tournament.objects.get(id=self.tournament_id)
-        is_team = tournament.format_type in ("team", "team_based") if hasattr(tournament, "format_type") else False
+        tournament = Tournament.objects.select_for_update().get(id=self.tournament_id)
+        if GroupStanding.objects.filter(group__tournament=tournament, group__is_deleted=False, is_deleted=False).exists():
+            raise ValueError("This draw is already finalized.")
+        is_team = tournament.participation_type == Tournament.TEAM
 
         # Build group lookup: letter → Group object
         group_objs = {

@@ -955,11 +955,10 @@
         <div class="spec-trust-icon">
           <i data-lucide="shield-check" style="width:20px;height:20px;color:var(--dc-accent)"></i>
         </div>
-        <div class="spec-trust-label">Provably Fair Draw</div>
+        <div class="spec-trust-label">Draw record</div>
         <div class="spec-trust-hash" id="spec-hash-full"></div>
         <div class="spec-trust-explain">
-          This SHA-256 hash proves the draw order was determined by a cryptographic seed.
-          The hash can be independently verified to confirm no manipulation occurred.
+          This SHA-256 digest identifies the recorded assignment payload.
         </div>
       </div>
     </div>
@@ -1150,6 +1149,7 @@
   // ══════════════════════════════════════════════
 
   function onSnapshot(s) {
+    if (!s) { if (session) onDrawAborted(); return; }
     session = s;
     participantPool = [];
     pendingPlayers = [];
@@ -1172,7 +1172,8 @@
     for (const [gName, players] of Object.entries(s.assignments || {})) {
       players.forEach((p, i) => fillSlotInstant(gName, i + 1, p));
     }
-    updateCounters(s.drawn_count, s.total, s.total - s.drawn_count);
+    updateCounters(s.drawn_count, s.total, s.remaining ?? s.total - s.drawn_count);
+    updateProgress(s.drawn_count, s.total);
     renderPendingStrip();
 
     // Update viewer badge from initial count
@@ -1234,6 +1235,7 @@
   }
 
   function onPlayerDrawn(msg) {
+    const revealSession = session;
     const player = msg.player;
     const group = msg.assigned_group;
     const slot = msg.group_slot || msg.group_count;
@@ -1256,6 +1258,7 @@
 
     // ── Lottery Spinner → Suspenseful Reveal ──
     showLotterySpinner(participantPool, winnerName, group, avatarUrl, function() {
+      if (session !== revealSession) return;
       showSpotlight(winnerName, group);
       document.dispatchEvent(new CustomEvent('draw:reveal', { detail: { name: winnerName, group: group, slot: slot } }));
 
@@ -1303,6 +1306,7 @@
   }
 
   function onPlayerOverride(msg) {
+    if (msg.session) { onSnapshot(msg.session); return; }
     if (!session) return;
     for (const g of session.groups) {
       clearSlots(g);
@@ -1311,6 +1315,7 @@
   }
 
   function onDrawComplete(msg) {
+    if (msg.session) { onSnapshot(msg.session); return; }
     setBadge('complete');
     showCompleteScreen(msg.seed_hash, msg.total_matches);
   }
@@ -1325,11 +1330,12 @@
 
   /* ── Bulk Drawn (Draw All) ── */
   function onBulkDrawn(msg) {
+    if (msg.session) { onSnapshot(msg.session); return; }
     const results = msg.results || [];
     results.forEach(r => {
       const player = r.player;
-      const group = r.group;
-      const slot = r.slot;
+      const group = r.assigned_group;
+      const slot = r.group_slot;
       if (session) {
         if (!session.assignments[group]) session.assignments[group] = [];
         session.assignments[group].push(player);
@@ -1353,7 +1359,8 @@
 
   /* ── Draw Undone (Undo Last) ── */
   function onDrawUndone(msg) {
-    const group = msg.group;
+    if (msg.session) { onSnapshot(msg.session); return; }
+    const group = msg.from_group;
     const player = msg.player || {};
     const playerName = msg.player_name || player.display_name || player.name;
     if (session && session.assignments[group]) {
@@ -1796,6 +1803,9 @@
   // Init
   // ══════════════════════════════════════════════
 
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({action: 'snapshot'}));
+  });
   connect();
 
   // Expose chroma toggle globally for button onclick
