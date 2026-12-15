@@ -54,6 +54,7 @@ _EN = {
     'add_details': 'Add optional details', 'find_it': 'Where to find it',
     'menu_note': 'Menu names can differ by game version and language.',
     # errors
+    'email_typo': 'This email looks mistyped, so the code would never arrive. Did you mean {hint}? Fix it and try again.',
     'email_invalid': 'Enter a valid email address.', 'email_failed': "We couldn't send the code. Try again in a minute.",
     'account_blocked': "The account for this email can't sign in right now. Please contact support.",
     'throttled': 'Too many attempts. Try again in {minutes} min.',
@@ -127,6 +128,7 @@ _BN = {
     'offline': 'ইন্টারনেট সংযোগ নেই। সংযোগ দেখে আবার চেষ্টা করুন।',
     'add_details': 'আরও তথ্য যোগ করুন', 'find_it': 'কোথায় পাবেন',
     'menu_note': 'গেমের ভার্সন ও ভাষাভেদে মেনুর নাম আলাদা হতে পারে।',
+    'email_typo': 'ইমেইলটি ভুল লেখা মনে হচ্ছে, তাই কোড পৌঁছাবে না। আপনি কি {hint} বোঝাতে চেয়েছেন? ঠিক করে আবার দিন।',
     'email_invalid': 'সঠিক ইমেইল ঠিকানা দিন।', 'email_failed': 'কোড পাঠানো যায়নি। এক মিনিট পরে আবার চেষ্টা করুন।',
     'account_blocked': 'এই ইমেইলের অ্যাকাউন্টে এখন সাইন ইন করা যাচ্ছে না। সাপোর্টে যোগাযোগ করুন।',
     'throttled': 'অনেকবার চেষ্টা হয়েছে। {minutes} মিনিট পরে আবার চেষ্টা করুন।',
