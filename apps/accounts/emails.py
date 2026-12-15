@@ -49,10 +49,8 @@ def send_otp_email(user, code, *, expires_in_minutes: int = 10):
         body=text_body,
         from_email=from_email,
         to=[user.email],
-        headers={
-            "X-Priority": "1",
-            "X-Mailer": brand_copy("[[brand]] Esports Platform"),
-        },
+        # No X-Priority/X-Mailer: "high priority" bulk-style headers raise spam scores on verification mail.
+        headers={"Auto-Submitted": "auto-generated"},
     )
     msg.attach_alternative(html_body, "text/html")
     sent_count = msg.send(fail_silently=False)
