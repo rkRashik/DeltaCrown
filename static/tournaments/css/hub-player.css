@@ -156,7 +156,10 @@
   background: var(--olc-high); color: var(--olc-muted); cursor: not-allowed;
 }
 .hub-shell .hub-event-hero .hub-overview-btn.primary svg { display: none; }
-.hub-shell .hub-event-hero .hub-overview-btn.primary::after { content: "↗"; font-weight: 500; }
+.hub-shell .hub-event-hero .hub-overview-btn.primary::after {
+  content: ""; width: 12px; height: 12px; background: currentColor; flex: none;
+  clip-path: polygon(33% 8%, 92% 8%, 92% 67%, 78% 67%, 78% 32%, 20% 90%, 10% 80%, 68% 22%, 33% 22%);
+}
 .hub-shell .hub-event-hero .hub-status-card-action { margin-top: 12px; }
 .hub-shell .hub-event-hero .hub-overview-hero-tile {
   display: flex; align-items: baseline; gap: 4px 8px; flex-wrap: wrap; background: transparent;
