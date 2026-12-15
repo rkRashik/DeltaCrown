@@ -2570,7 +2570,7 @@
                                 </div>
                                 <input type="file" id="avatar-upload" class="hidden" accept="image/*">
                             </div>
-                            <button type="button" id="cover-change-btn" class="dc-cover-change hidden">Change cover photo</button>
+                            <button type="button" class="dc-cover-change hidden">Change cover photo</button>
                         </div>
                     </div>
 
@@ -8880,12 +8880,8 @@
         if (avatarTrigger) avatarTrigger.addEventListener('click', function(e) {
             if (e.target.id !== 'avatar-upload') document.getElementById('avatar-upload').click();
         });
-        const coverBtn = document.getElementById('cover-change-btn');
-        if (coverBtn) coverBtn.addEventListener('click', function() {
-            document.getElementById('banner-upload').click();
-        });
 
-        const bannerUpload = document.getElementById('banner-upload');
+        const bannerUpload = document.getElementById('banner-upload'); document.querySelector('.dc-cover-change')?.addEventListener('click', () => bannerUpload?.click());
         if (bannerUpload) bannerUpload.addEventListener('change', function() { openImageCropper(this, 'banner'); });
 
         const avatarUpload = document.getElementById('avatar-upload');

@@ -12,5 +12,5 @@ def test_settings_identity_has_phone_safe_photo_controls():
     client = Client()
     client.force_login(user)
     html = client.get(reverse("user_profile:profile_settings")).content.decode()
-    assert 'id="cover-change-btn"' in html
+    assert 'class="dc-cover-change hidden"' in html
     assert "document.querySelector('.group\\\\/avatar');" in html  # bound to the avatar block, not the hidden overlay
