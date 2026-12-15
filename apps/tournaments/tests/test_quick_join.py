@@ -710,3 +710,10 @@ def test_quick_join_is_bangla_first_with_an_english_choice_that_sticks(world, se
 def test_both_languages_cover_the_same_keys():
     from apps.tournaments.services.quick_join_copy import COPY
     assert set(COPY['bn']) == set(COPY['en'])
+
+
+def test_mistyped_mail_domain_is_caught_before_a_code_is_sent(world, mailoutbox):
+    _, _, tournament, link = world
+    resp = Client().post(_url(link), {'action': 'email', 'email': 'rakib@gamil.com'})
+    assert 'rakib@gmail.com' in resp.content.decode()
+    assert not mailoutbox and not PendingSignup.objects.exists()
