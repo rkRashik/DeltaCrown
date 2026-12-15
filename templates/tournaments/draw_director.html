@@ -1644,6 +1644,15 @@
 
         {# ── TAB 3: Broadcast Settings ── #}
         <div id="tab-broadcast" class="wizard-tab-panel">
+          <form method="post" class="mb-5 space-y-3">
+            {% csrf_token %}
+            {% if draw_schedule_error %}<p role="alert">{{ draw_schedule_error }}</p>{% endif %}
+            <label for="draw-start-time">Announce a draw time ({{ tournament.timezone_name|default:"Asia/Dhaka" }})</label>
+            <input id="draw-start-time" name="draw_starts_at" type="datetime-local" required>
+            <button type="submit" class="rounded-lg bg-white/10 px-4 py-3">Publish draw time</button>
+            {% if draw_starts_at %}<p>Scheduled <time datetime="{{ draw_starts_at|date:'c' }}">{{ draw_starts_at|date:"j M, H:i T" }}</time></p>{% endif %}
+            <a href="{% url 'tournaments:group_draw_live' tournament.slug %}?broadcast=1" target="_blank" rel="noopener">Open clean broadcast preview</a>
+          </form>
 
           {# ── Studio Visuals ── #}
           <div class="bento-card" style="margin-bottom:18px">
@@ -1721,6 +1730,7 @@
 {% endblock %}
 
 {% block draw_js %}
+{{ participants_data|json_script:"draw-participants-data" }}
 <script nonce="{{ request.csp_nonce }}">
 (function() {
   'use strict';
@@ -1737,7 +1747,7 @@
 
   // ── Pre-loaded from Django context (server-rendered) ──
   const GROUPS_DATA = {{ groups_json|safe }};
-  const PARTICIPANTS_DATA = {{ participants_json|safe }};
+  const PARTICIPANTS_DATA = JSON.parse(document.getElementById("draw-participants-data").textContent);
   const TIEBREAKER_RULES = {{ tiebreaker_rules_json|safe }};
   const GROUP_ARCH = {{ group_arch_json|safe }};
   const TOURNAMENT_SLUG = '{{ tournament.slug }}';
@@ -2086,17 +2096,17 @@
     var list = document.getElementById('queue-list');
     var avatarHtml = '';
     if (p.avatar_url) {
-      avatarHtml = '<img class="qavatar" src="' + p.avatar_url + '" alt="">';
+      avatarHtml = '<img class="qavatar" src="' + drawEscape(p.avatar_url) + '" alt="">';
     } else {
       var initials = (p.display_name || p.name || '?').charAt(0);
-      avatarHtml = '<span class="qavatar-placeholder">' + initials + '</span>';
+      avatarHtml = '<span class="qavatar-placeholder">' + drawEscape(initials) + '</span>';
     }
     var html = '<div class="dd-queue-item" data-queue-id="' + String(p.user_id || p.registration_id) + '"' +
       " data-player='" + JSON.stringify(p).replace(/'/g, '&#39;') + "'>" +
       '<i data-lucide="grip-vertical" class="grip" style="width:12px;height:12px;flex-shrink:0"></i>' +
       '<span class="qnum">↩</span>' +
       avatarHtml +
-      '<span class="qname">' + (p.display_name || p.name) + '</span></div>';
+      '<span class="qname">' + drawEscape(p.display_name || p.name) + '</span></div>';
     list.insertAdjacentHTML('afterbegin', html);
     document.getElementById('queue-badge').textContent = msg.remaining;
     updateCounters(msg.drawn_count, msg.total, msg.remaining);
@@ -2216,10 +2226,10 @@
     list.innerHTML = participants.map((p, i) => {
       var avatarHtml = '';
       if (p.avatar_url) {
-        avatarHtml = '<img class="qavatar" src="' + p.avatar_url + '" alt="">';
+        avatarHtml = '<img class="qavatar" src="' + drawEscape(p.avatar_url) + '" alt="">';
       } else {
         var initials = (p.display_name || p.name || '?').charAt(0);
-        avatarHtml = '<span class="qavatar-placeholder">' + initials + '</span>';
+        avatarHtml = '<span class="qavatar-placeholder">' + drawEscape(initials) + '</span>';
       }
       return '<div class="dd-queue-item' + (isManual ? ' manual-mode' : '') + '"' +
         ' data-queue-id="' + String(p.user_id || p.registration_id) + '"' +
@@ -2227,7 +2237,7 @@
         '<i data-lucide="grip-vertical" class="grip" style="width:12px;height:12px;flex-shrink:0"></i>' +
         '<span class="qnum">' + (i + 1) + '</span>' +
         avatarHtml +
-        '<span class="qname">' + (p.display_name || p.name) + '</span>' +
+        '<span class="qname">' + drawEscape(p.display_name || p.name) + '</span>' +
       '</div>';
     }).join('');
     document.getElementById('queue-badge').textContent = participants.length;
@@ -2420,7 +2430,7 @@
     overlay.innerHTML =
       '<div class="dd-picker-card">' +
         '<div style="font-size:11px;color:rgba(255,255,255,0.3);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:4px">Assigning</div>' +
-        '<div style="color:#fff;font-weight:700;font-size:18px;font-family:\'Space Grotesk\',sans-serif">' + (player.display_name || player.name) + '</div>' +
+        '<div style="color:#fff;font-weight:700;font-size:18px;font-family:\'Space Grotesk\',sans-serif">' + drawEscape(player.display_name || player.name) + '</div>' +
         '<div style="font-size:11px;color:rgba(255,255,255,0.3);margin:4px 0 0">Select a group:</div>' +
         '<div class="dd-picker-grid">' + btns + '</div>' +
         '<button data-click="closeGroupPicker" style="margin-top:14px;font-size:11px;color:rgba(255,255,255,0.3);background:none;border:none;cursor:pointer;width:100%;text-align:center;padding:6px">Cancel</button>' +
@@ -2547,6 +2557,11 @@
   // Lottery Spinner (CS:GO case-unboxing)
   // ══════════════════════════════════════════════
 
+  function drawEscape(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  }
+
   function showLotterySpinner(poolNames, winnerName, groupLetter, onComplete) {
     const overlay = document.getElementById('lottery-overlay');
     const strip = document.getElementById('lottery-strip');
@@ -2574,7 +2589,7 @@
     }
 
     strip.innerHTML = reelNames.map((name, i) =>
-      '<div class="lottery-item' + (i === WINNER_POS ? ' winner' : '') + '">' + name + '</div>'
+      '<div class="lottery-item' + (i === WINNER_POS ? ' winner' : '') + '">' + drawEscape(name) + '</div>'
     ).join('');
 
     const viewportW = overlay.querySelector('.lottery-viewport').offsetWidth || 720;
@@ -2946,7 +2961,7 @@
       teamSelect.className = 'dd-seed-select dd-seed-team-select';
       teamSelect.innerHTML = '<option value="">— Select Team —</option>';
       PARTICIPANTS_DATA.forEach(function(p) {
-        teamSelect.innerHTML += '<option value="' + p.user_id + '">' + (p.team_name || p.display_name || 'Player #' + p.user_id) + '</option>';
+        teamSelect.innerHTML += '<option value="' + p.user_id + '">' + drawEscape(p.team_name || p.display_name || 'Player #' + p.user_id) + '</option>';
       });
 
       // Arrow
@@ -3085,7 +3100,7 @@
     html += '<div class="dd-pot-pool" data-pot="0">';
     PARTICIPANTS_DATA.forEach(function(p) {
       html += '<div class="dd-pot-chip" draggable="true" data-uid="' + (p.user_id || p.registration_id) + '">' +
-        (p.display_name || p.name) + '</div>';
+        drawEscape(p.display_name || p.name) + '</div>';
     });
     html += '</div></div>';
 

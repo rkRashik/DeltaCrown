@@ -414,3 +414,37 @@
   padding-top: 12px; border-top: 1px solid var(--olc-rule);
 }
 .hub-shell #hub-mobile-lobby-panel[data-empty="false"] .hub-mobile-lobby-action-wrap { margin-top: 16px; }
+
+.hub-shell .ol-player-directory {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  gap: 0 28px;
+}
+.hub-shell .ol-player-directory.hidden { display: none; }
+.ol-player-row {
+  display: grid;
+  grid-template-columns: 36px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 58px;
+  padding: 8px 4px;
+  border-bottom: 1px solid rgb(255 255 255 / .10);
+  color: var(--olc-ink);
+}
+.ol-player-row:where(a):hover { background: var(--olc-raised); }
+.ol-player-avatar {
+  display: grid;
+  place-items: center;
+  inline-size: 32px;
+  block-size: 32px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: rgb(255 255 255 / .08);
+}
+.ol-player-name { min-width: 0; overflow-wrap: anywhere; }
+.ol-player-name small, .ol-player-status {
+  display: block;
+  color: var(--olc-muted);
+  font-size: .75rem;
+}
+.ol-player-status { text-align: end; }

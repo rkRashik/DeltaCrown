@@ -694,10 +694,11 @@ const HubEngine = (() => {
         return;
       }
       _startPolling();
-      _pollState({ force: true });
-      _pollAnnouncements({ force: true });
+      _recoverCompetitionState();
     };
     document.addEventListener('visibilitychange', _onVisibilityChange);
+    window.addEventListener('pageshow', _onCompetitionPageShow);
+    window.addEventListener('online', _recoverCompetitionState);
 
     // Keep WS alive with periodic pings.
     if (_wsPingId) clearInterval(_wsPingId);
@@ -1227,6 +1228,22 @@ const HubEngine = (() => {
     }
   }
 
+  function _onCompetitionPageShow(event) {
+    if (event.persisted) _recoverCompetitionState();
+  }
+
+  function _recoverCompetitionState() {
+    _bracketCache = null;
+    _standingsCache = null;
+    _matchesCache = null;
+    _matchesCacheFetchedAt = 0;
+    _scheduleMatchesCache = null;
+    _scheduleMatchesFetchedAt = 0;
+    _pollState({ force: true });
+    _pollAnnouncements({ force: true });
+    _refreshActiveTab(['matches', 'schedule', 'standings', 'bracket']);
+  }
+
   async function _pollState(options = {}) {
     const url = _shell?.dataset.apiState;
     if (!url) return;
@@ -1249,7 +1266,7 @@ const HubEngine = (() => {
     _lastStatePollStartedAt = now;
 
     try {
-      const resp = await fetch(url, { credentials: 'same-origin' });
+      const resp = await fetch(url, { credentials: 'same-origin', cache: 'no-store' });
       if (!resp.ok) return;
       const data = await resp.json();
       _lastPolledState = data;
@@ -6171,14 +6188,6 @@ const HubEngine = (() => {
     }
   }
 
-  // Until a group is finished (and any tie settled) a place is only the current one.
-  function _provisionalPlace(row, advancing) {
-    if (row.is_advancing || row.is_eliminated || !advancing || !row.matches_played) return '';
-    const text = row.tie_pending ? 'Level — organizer to decide'
-      : row.rank <= advancing ? 'Currently in qualifying position' : 'Currently outside qualifying positions';
-    return `<span class="text-xs text-gray-400">${text}</span>`;
-  }
-
   function _renderStandings(data) {
     _hide('standings-skeleton');
 
@@ -6294,92 +6303,37 @@ const HubEngine = (() => {
       html += `</tbody></table></div>`;
     }
 
-    // ── Group-based standings (premium) ──
-    else if (Array.isArray(data.groups) && data.groups.length > 0) {
-      // Stage context header
-      if (data.stage_label) {
-        html += `<div class="flex items-center gap-3 mb-6">`;
-        html += `<div class="w-8 h-8 rounded-lg bg-white/5 flex items-center justify-center border border-white/10"><i data-lucide="layers" class="w-4 h-4 text-gray-400"></i></div>`;
-        html += `<h2 class="font-display font-bold text-xl text-gray-400 ">${_esc(data.stage_label)}</h2>`;
-        if (data.current_stage === 'knockout_stage') {
-          html += `<span class="ml-auto text-xs text-[#7fd3a0] bg-[#7fd3a0]/10 px-3 py-1 rounded-full border border-[#7fd3a0]/20">Group Stage Complete</span>`;
-        }
-        html += `</div>`;
+    // Put the player's group first and keep the authoritative row order.
+    else if (Array.isArray(data.groups) && data.groups.length) {
+      const mine = data.groups.find(group => group.standings?.some(row => row.is_you));
+      const groups = mine ? [mine, ...data.groups.filter(group => group !== mine)] : data.groups;
+      for (const group of groups) {
+        const settled = group.standings.some(row => row.is_advancing || row.is_eliminated);
+        const hasResults = group.standings.some(row => row.matches_played);
+        const hint = settled ? 'Final group standings'
+          : hasResults ? 'Qualification pending' : 'Fixtures have yet to be played';
+        const rows = group.standings.map(row => {
+          const status = row.is_advancing ? 'Qualified' : row.is_eliminated ? 'Eliminated' : row.tie_pending ? 'Tie pending' : '';
+          return `<tr${row.is_you ? ' data-mine' : ''}>
+            <td>${hasResults ? _esc(row.rank || '–') : '–'}</td>
+            <th scope="row"><div class="ol-group-identity">
+              <span class="ol-group-avatar" aria-hidden="true">${_renderAvatarInner(row.name, row.logo_url, '', 'w-full h-full object-cover')}</span>
+              <span>${_esc(row.name)}${row.is_you ? '<small>You</small>' : ''}${status ? `<small>${status}</small>` : ''}</span>
+            </div></th>
+            <td>${_esc(row.matches_played || 0)}</td>
+            <td>${row.goal_difference > 0 ? '+' : ''}${_esc(row.goal_difference || 0)}</td>
+            <td>${_esc(row.points)}</td>
+          </tr>`;
+        }).join('');
+        html += `<section class="ol-group-table-block">
+          <header>${group === mine ? '<span>My group</span>' : ''}<h3>${_esc(group.name)}</h3><p>${hint}</p></header>
+          <table class="ol-group-table" aria-label="${_esc(group.name)} standings">
+            <colgroup><col class="ol-rank"><col><col class="ol-stat"><col class="ol-stat"><col class="ol-stat"></colgroup>
+            <thead><tr><th scope="col" aria-label="Position">#</th><th scope="col">Entrant</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">Pts</th></tr></thead>
+            <tbody>${rows}</tbody>
+          </table>
+        </section>`;
       }
-      data.groups.forEach(group => {
-        html += `<div class="mb-10">`;
-        html += `<div class="flex items-center gap-3 mb-6">`;
-        html += `<div class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center border border-white/15"><i data-lucide="flag" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i></div>`;
-        html += `<h3 class="font-display font-bold text-2xl text-white">${_esc(group.name)}</h3>`;
-        html += `</div>`;
-
-        html += `<div class="premium-card overflow-x-auto p-1">`;
-        html += `<table class="w-full text-left border-collapse">`;
-        html += `<thead><tr class="bg-black/40 border-b border-white/10">`;
-        html += `<th class="px-2 py-4 sm:p-5 text-xs font-bold text-gray-500 sm:w-16 text-center">Rank</th>`;
-        html += `<th class="px-2 py-4 sm:p-5 text-xs font-bold text-gray-500 sm:min-w-[200px]">Participant</th>`;
-        html += `<th class="px-2 py-4 sm:p-5 text-xs font-bold text-gray-500 text-center">PLD</th>`;
-        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden sm:table-cell">W</th>`;
-        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden sm:table-cell">D</th>`;
-        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden sm:table-cell">L</th>`;
-        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden md:table-cell">GD</th>`;
-        html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden lg:table-cell">Form</th>`;
-        html += `<th class="px-3 py-4 sm:p-5 text-sm font-black text-[color:var(--ol-saffron)] text-right sm:pr-8">PTS</th>`;
-        html += `</tr></thead><tbody class="divide-y divide-white/5">`;
-
-        (group.standings || []).forEach(row => {
-          const isYou = row.is_you;
-          let rankBadge;
-          if (row.rank === 1) {
-            rankBadge = `<div style="background:linear-gradient(135deg,#FFB800,#E08800);box-shadow:0 0 12px rgba(255,184,0,0.35);" class="w-8 h-8 rounded font-black flex items-center justify-center mx-auto text-white">${row.rank}</div>`;
-          } else if (row.rank === 2) {
-            rankBadge = `<div style="background:linear-gradient(135deg,#C0C0C0,#808080);" class="w-8 h-8 rounded font-black flex items-center justify-center mx-auto text-gray-900">${row.rank}</div>`;
-          } else {
-            rankBadge = `<div class="w-8 h-8 rounded bg-gray-800 text-gray-400 font-black flex items-center justify-center mx-auto">${row.rank}</div>`;
-          }
-          const youRowCls = isYou
-            ? 'bg-white/5 hover:bg-white/5 transition border-l-4 border-l-[#E2B761] relative'
-            : (row.is_advancing ? 'hover:bg-white/5 transition' : 'hover:bg-white/5 transition opacity-60');
-          const nameCls = isYou ? 'font-display font-bold text-lg text-[color:var(--ol-saffron)]' : 'font-display font-bold text-lg text-white';
-          const avatarRing = isYou ? ' ring-2 ring-[#E2B761]' : '';
-          const youLabel = isYou ? `<span class="text-xs text-[color:var(--ol-saffron)] font-bold">You</span>` : '';
-          const advancingBadge = (row.is_advancing && !isYou) ? `<span class="text-xs text-[#7fd3a0] font-bold">Qualified</span>` : '';
-          const eliminatedBadge = (row.is_eliminated && !isYou) ? `<span class="text-xs text-[#f0857b]/60 font-bold">Eliminated</span>` : '';
-          const provisionalBadge = _provisionalPlace(row, data.advancing_per_group);
-          const avatarInner = _renderAvatarInner(row.name || 'TBD', row.logo_url || '', '', 'w-10 h-10 rounded-lg object-cover');
-
-          const gdColor = row.goal_difference > 0 ? 'text-[#7fd3a0]' : row.goal_difference < 0 ? 'text-[#f0857b]' : 'text-gray-300';
-          const gdSign = row.goal_difference > 0 ? '+' : '';
-
-          // Form indicators (W/L/D colored blocks)
-          let formHtml = '';
-          if (Array.isArray(row.form) && row.form.length > 0) {
-            formHtml = row.form.map(r => {
-              const u = String(r).toUpperCase();
-              const formStyle = u === 'W' ? 'background:#7fd3a0;color:#000;' : u === 'L' ? 'background:#f0857b;color:#fff;' : 'background:#6b7280;color:#fff;';
-              return `<span style="${formStyle}" class="w-4 h-4 rounded text-[8px] font-black flex items-center justify-center">${u}</span>`;
-            }).join('');
-          }
-
-          const ptsCls = isYou
-            ? 'px-3 py-4 sm:p-5 text-right sm:pr-8 font-black text-2xl text-[color:var(--ol-saffron)] glow-text-primary'
-            : 'px-3 py-4 sm:p-5 text-right sm:pr-8 font-black text-2xl text-white';
-
-          html += `<tr class="${youRowCls}">`;
-          html += `<td class="px-2 py-4 sm:p-5 text-center">${rankBadge}</td>`;
-          html += `<td class="px-2 py-4 sm:p-5"><div class="flex items-center gap-2 sm:gap-4"><div class="hidden sm:block w-10 h-10 rounded-lg bg-[#050508] overflow-hidden${avatarRing}">${avatarInner}</div><div class="flex flex-col"><span class="${nameCls}">${_esc(row.name)}</span>${youLabel}${advancingBadge}${eliminatedBadge}${provisionalBadge}</div></div></td>`;
-          html += `<td class="px-2 py-4 sm:p-5 text-center text-gray-300">${row.matches_played}</td>`;
-          html += `<td class="p-5 text-center font-bold hidden sm:table-cell" style="color:#7fd3a0">${row.won}</td>`;
-          html += `<td class="p-5 text-center text-gray-500 hidden sm:table-cell">${row.drawn}</td>`;
-          html += `<td class="p-5 text-center hidden sm:table-cell ${row.lost > 0 ? 'font-bold' : 'text-gray-600'}" ${row.lost > 0 ? 'style="color:#f0857b"' : ''}>${row.lost}</td>`;
-          html += `<td class="p-5 text-center ${gdColor} hidden md:table-cell">${gdSign}${row.goal_difference}</td>`;
-          html += `<td class="p-5 text-center hidden lg:table-cell"><div class="flex items-center justify-center gap-1">${formHtml}</div></td>`;
-          html += `<td class="${ptsCls}">${row.points}</td>`;
-          html += `</tr>`;
-        });
-
-        html += `</tbody></table></div></div>`;
-      });
     } else {
       _show('standings-empty');
       return;
@@ -6395,6 +6349,7 @@ const HubEngine = (() => {
   function _updateStandingsIntelligence(data) {
     const el = document.getElementById('hub-standings-intelligence');
     if (!el) return;
+    if (Array.isArray(data.groups)) { el.classList.add('hidden'); return; }
 
     // Find the user's row across groups or bracket rows
     let myRow = null;
@@ -6429,12 +6384,14 @@ const HubEngine = (() => {
         ? `Rank #${myRow.rank} in ${myGroup} — Eliminated from group stage`
         : `Rank #${myRow.rank} — Eliminated`;
     } else {
-      msg = myGroup
+      msg = (myGroup && !myRow.matches_played)
+        ? `<span class="text-white">${_esc(myGroup)}</span> · Standings begin after the first fixture`
+        : myGroup
         ? `You are ranked <span class="text-white font-bold">#${myRow.rank}</span> in ${myGroup}`
         : `You are ranked <span class="text-white font-bold">#${myRow.rank}</span>`;
 
       const adv = data.advancing_per_group;
-      if (adv && myGroup) {
+      if (adv && myGroup && myRow.matches_played) {
         msg += ` · Top ${adv} advance to Knockout`;
       }
     }
@@ -8962,7 +8919,19 @@ const HubEngine = (() => {
 
     const isTeam = _participantsCache?.is_team;
     let html = '';
-    list.forEach((p, i) => {
+    grid.classList.toggle('ol-player-directory', !isTeam);
+    list.forEach(p => {
+      if (!isTeam) {
+        const href = p.detail_url ? `href="${_esc(p.detail_url)}"` : '';
+        const tag = href ? 'a' : 'div';
+        const name = String(p.name || '');
+        html += `<${tag} ${href} class="ol-player-row" data-participant-name="${_esc(name.toLowerCase())}">
+          ${_renderAvatarInner(name, p.logo_url || p.profile_avatar_url, '', 'ol-player-avatar')}
+          <span class="ol-player-name">${_esc(name)}${p.is_you ? '<small>You</small>' : ''}</span>
+          <span class="ol-player-status">${p.checked_in ? 'Checked in' : ''}${p.seed ? `<small>Seed ${_esc(p.seed)}</small>` : ''}</span>
+        </${tag}>`;
+        return;
+      }
       const youBorder = p.is_you ? ' border-white/15' : ' border-white/5';
       const youBadge = p.is_you ? `<span class="px-1.5 py-0.5 rounded bg-white/10 text-[color:var(--ol-saffron)] text-[8px] font-black ml-1">You</span>` : '';
       const checkedIn = p.checked_in ? '<span class="w-2 h-2 rounded-full bg-[#7fd3a0] ml-auto shrink-0"></span>' : '';
@@ -9189,7 +9158,7 @@ const HubEngine = (() => {
       _wsReconnectAttempts = 0;
       _wsConnected = true;
       _restartPolling();
-      _pollState({ force: true });
+      _recoverCompetitionState();
       // Add a visual connection indicator
       const ind = document.getElementById('hub-ws-indicator');
       if (ind) { ind.classList.remove('disconnected'); ind.classList.add('connected'); const l = ind.querySelector('.ws-label'); if (l) l.textContent = 'Live updates'; }
@@ -9242,6 +9211,7 @@ const HubEngine = (() => {
         }
         break;
 
+      case 'bracket_updated':
       case 'bracket_update':
         // Invalidate bracket + standings + matches caches
         _bracketCache = null;
@@ -9330,6 +9300,13 @@ const HubEngine = (() => {
     const bg = level === 'info' ? '#3b82f6' : level === 'success' ? '#10b981' : '#ef4444';
     toast.style.cssText = `background:${bg};color:#fff;padding:0.75rem 1.25rem;border-radius:0.5rem;font-size:0.875rem;box-shadow:0 4px 12px rgba(0,0,0,0.3);pointer-events:auto;opacity:0;transform:translateX(100%);transition:all 0.3s ease;`;
     toast.textContent = message;
+    const dismiss = document.createElement('button');
+    dismiss.type = 'button';
+    dismiss.setAttribute('aria-label', 'Dismiss notification');
+    dismiss.style.cssText = 'min-width:44px;min-height:44px;margin-left:.5rem;color:inherit;';
+    dismiss.textContent = '×';
+    dismiss.addEventListener('click', () => toast.remove());
+    toast.appendChild(dismiss);
     container.appendChild(toast);
     requestAnimationFrame(() => { toast.style.opacity = '1'; toast.style.transform = 'translateX(0)'; });
     setTimeout(() => {
@@ -9363,6 +9340,8 @@ const HubEngine = (() => {
     if (_onHashChange) window.removeEventListener('hashchange', _onHashChange);
     if (_onPopState) window.removeEventListener('popstate', _onPopState);
     if (_onVisibilityChange) document.removeEventListener('visibilitychange', _onVisibilityChange);
+    window.removeEventListener('pageshow', _onCompetitionPageShow);
+    window.removeEventListener('online', _recoverCompetitionState);
     document.removeEventListener('click', _handleRetryButtonClick);
 
     _onKeyDown = null;

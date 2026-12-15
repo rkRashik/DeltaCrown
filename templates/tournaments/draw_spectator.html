@@ -791,6 +791,20 @@
   #final-groups .spec-group-grid:has(> :nth-child(5)) { max-width: 1090px; margin-inline: auto; }   /* 5–6 groups: rows of three */
   .spec-slot .player-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 
+
+  .spec-view-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .spec-view-tools button, .spec-view-tools a { padding: 8px 10px; min-height: 44px; display: inline-grid; place-content: center; color: #ece9e1; }
+  .spec-view-tools button[hidden], .spec-view-tools p:empty { display: none; }
+  .spec-view-tools p { font-size: 12px; }
+  .spec-clean .spec-view-tools, .spec-clean .spec-header-left > a,
+  .spec-clean #viewer-badge, .spec-clean .chroma-toggle { display: none !important; }
+  @media (max-width: 640px) {
+    .spec-header { flex-wrap: wrap; }
+    .spec-header-right { flex-wrap: wrap; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spec-draw *, .spec-draw *::before, .spec-draw *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
 </style>
 {% endblock %}
 
@@ -811,6 +825,13 @@
       </div>
     </div>
     <div class="spec-header-right">
+      <div class="spec-view-tools">
+        <button type="button" id="spec-fullscreen" hidden>Full screen</button>
+        <button type="button" id="spec-wake" aria-pressed="false" hidden>Keep screen on</button>
+        <a href="?broadcast=1">Clean feed</a>
+        <button type="button" id="spec-record" hidden>Record tab</button>
+        <p id="spec-tool-status" role="status"></p>
+      </div>
       <span id="viewer-badge" class="spec-viewer-badge" style="display:none">
         <i data-lucide="eye" style="width:11px;height:11px"></i>
         <span id="viewer-num">0</span>
@@ -851,11 +872,12 @@
         </div>
         <h2 class="spec-brand-title">{{ tournament.name }}</h2>
         <div class="spec-brand-sub">Group Stage &middot; Live Draw</div>
-        <div class="spec-brand-msg">Broadcast starting soon&hellip;</div>
-        <p class="spec-brand-desc">
-          The organizer will begin the live group draw momentarily.
-          Players will be drawn one by one with a cinematic reveal.
+        <div class="spec-brand-msg">{% if draw_starts_at %}Scheduled draw{% else %}Waiting for the organizer{% endif %}</div>
+        {% if draw_starts_at %}
+        <p class="spec-brand-desc"><time datetime="{{ draw_starts_at|date:'c' }}" id="spec-start-time">{{ draw_starts_at|date:"j M, H:i T" }}</time>
+          <span id="spec-countdown"></span>
         </p>
+        {% endif %}
         <div class="spec-status-pill">
           <span class="dot"></span> Standing by
         </div>
@@ -868,11 +890,6 @@
           <span>
             <i data-lucide="users" style="width:11px;height:11px"></i>
             {{ player_count }} Players
-          </span>
-          <span class="spec-format-sep"></span>
-          <span>
-            <i data-lucide="shield-check" style="width:11px;height:11px"></i>
-            SHA-256 Verified
           </span>
         </div>
       </div>
@@ -1002,6 +1019,96 @@
   let participantPool = [];
   let pendingPlayers = [];   // Full queue data for pending strip
   let chromaState = 'off';   // 'off' | 'green' | 'magenta'
+
+  const options = new URLSearchParams(window.location.search);
+  if (options.get('broadcast') === '1') document.body.classList.add('spec-clean');
+  const fullscreen = document.getElementById('spec-fullscreen');
+  const wake = document.getElementById('spec-wake');
+  const toolStatus = document.getElementById('spec-tool-status');
+  if (document.fullscreenEnabled || document.documentElement.webkitRequestFullscreen) {
+    fullscreen.hidden = false;
+    fullscreen.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+        else document.documentElement.webkitRequestFullscreen();
+      } catch (_) {
+        toolStatus.textContent = 'Full screen is unavailable on this device.';
+      }
+    });
+  }
+  if (navigator.wakeLock) {
+    wake.hidden = false;
+    let screenLock = null;
+    let keepAwake = false;
+    async function updateWake() {
+      if (!keepAwake || document.hidden || (screenLock && !screenLock.released)) return;
+      try { screenLock = await navigator.wakeLock.request('screen'); }
+      catch (_) { toolStatus.textContent = 'The browser could not keep the screen awake.'; }
+    }
+    wake.addEventListener('click', () => {
+      keepAwake = !keepAwake;
+      wake.setAttribute('aria-pressed', String(keepAwake));
+      if (keepAwake) updateWake();
+      else if (screenLock) screenLock.release();
+    });
+    document.addEventListener('visibilitychange', updateWake);
+  }
+  const record = document.getElementById('spec-record');
+  if (navigator.mediaDevices?.getDisplayMedia && window.MediaRecorder) {
+    record.hidden = false;
+    let recorder = null;
+    let captureURL = null;
+    record.addEventListener('click', async () => {
+      if (recorder?.state === 'recording') { recorder.stop(); return; }
+      record.disabled = true;
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, audio: true });
+        recorder = new MediaRecorder(stream);
+        const chunks = [];
+        recorder.addEventListener('dataavailable', event => { if (event.data.size) chunks.push(event.data); });
+        recorder.addEventListener('stop', () => {
+          stream.getTracks().forEach(track => track.stop());
+          if (captureURL) URL.revokeObjectURL(captureURL);
+          const mime = recorder.mimeType;
+          const link = document.createElement('a');
+          link.download = 'ownlobby-group-draw.' + (mime.includes('mp4') ? 'mp4' : 'webm');
+          captureURL = URL.createObjectURL(new Blob(chunks, { type: mime }));
+          link.href = captureURL;
+          link.textContent = 'Download recording';
+          toolStatus.replaceChildren(link);
+          record.textContent = 'Record tab';
+        }, { once: true });
+        stream.getVideoTracks()[0].addEventListener('ended', () => {
+          if (recorder.state === 'recording') recorder.stop();
+        }, { once: true });
+        recorder.start();
+        record.textContent = 'Stop recording';
+        toolStatus.textContent = 'Recording locally';
+      } catch (_) {
+        stream?.getTracks().forEach(track => track.stop());
+        toolStatus.textContent = 'Tab recording could not start.';
+      } finally {
+        record.disabled = false;
+      }
+    });
+  }
+  const start = document.getElementById('spec-start-time');
+  if (start) {
+    const target = Date.parse(start.dateTime);
+    const countdown = document.getElementById('spec-countdown');
+    const update = () => {
+      const seconds = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor(seconds % 3600 / 60);
+      countdown.textContent = seconds > 0
+        ? ' · ' + [hours, minutes, seconds % 60].map(part => String(part).padStart(2, '0')).join(':')
+        : ' · Awaiting the organizer';
+    };
+    update();
+    window.setInterval(update, 1000);
+  }
 
   // ══════════════════════════════════════════════
   // Broadcast: Chroma Key Mode
@@ -1168,6 +1275,7 @@
     }
 
     showLiveContent();
+    if (s.broadcast_config && window._applyBroadcastConfig) window._applyBroadcastConfig(s.broadcast_config);
     renderGroupGrid(s.groups, s.group_size);
     for (const [gName, players] of Object.entries(s.assignments || {})) {
       players.forEach((p, i) => fillSlotInstant(gName, i + 1, p));
@@ -1629,13 +1737,13 @@
             const potHtml = p.pot ? '<span class="pot-badge pot-' + p.pot + '">P' + p.pot + '</span>' : '';
             const avUrl = p.avatar_url || '';
             const avHtml = avUrl
-              ? '<img class="slot-avatar" src="' + avUrl + '" alt="" style="display:block">'
+              ? '<img class="slot-avatar" src="' + drawEscape(avUrl) + '" alt="" style="display:block">'
               : '<span class="slot-avatar-ph"></span>';
             return '<div class="spec-slot filled revealed">' +
               '<span class="slot-num">' + (i + 1) + '</span>' +
               potHtml +
               avHtml +
-              '<div style="flex:1"><span class="player-name" style="opacity:1;transform:none;color:#fff">' + (p.display_name || p.name || '?') + '</span></div>' +
+              '<div style="flex:1"><span class="player-name" style="opacity:1;transform:none;color:#fff">' + drawEscape(p.display_name || p.name || '?') + '</span></div>' +
             '</div>';
           }).join('') + '</div>';
         grid.appendChild(card);
@@ -1649,6 +1757,11 @@
   // Lottery Spinner (CS:GO case-unboxing)
   // ══════════════════════════════════════════════
 
+  function drawEscape(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  }
+
   function showLotterySpinner(poolNames, winnerName, groupLetter, avatarUrl, onComplete) {
     const overlay = document.getElementById('lottery-overlay');
     const strip = document.getElementById('lottery-strip');
@@ -1656,7 +1769,7 @@
     const nameEl = document.getElementById('lottery-result-name');
     const groupEl = document.getElementById('lottery-result-group');
 
-    if (!overlay || poolNames.length < 2) { onComplete(); return; }
+    if (!overlay || poolNames.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { onComplete(); return; }
 
     const ITEM_W = 180;
     const REEL_LEN = 60;
@@ -1676,7 +1789,7 @@
     }
 
     strip.innerHTML = reelNames.map((name, i) =>
-      '<div class="lottery-item' + (i === WINNER_POS ? ' winner' : '') + '">' + name + '</div>'
+      '<div class="lottery-item' + (i === WINNER_POS ? ' winner' : '') + '">' + drawEscape(name) + '</div>'
     ).join('');
 
     const viewportW = overlay.querySelector('.lottery-viewport').offsetWidth || 780;
@@ -1755,12 +1868,12 @@
       const avatarUrl = p.avatar_url || '';
       let avatar = '';
       if (avatarUrl) {
-        avatar = '<img src="' + avatarUrl + '" alt="" style="width:22px;height:22px;border-radius:50%;margin-right:6px;">';
+        avatar = '<img src="' + drawEscape(avatarUrl) + '" alt="" style="width:22px;height:22px;border-radius:50%;margin-right:6px;">';
       } else {
         const initial = name.charAt(0).toUpperCase();
-        avatar = '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--accent,#6366f1),#a855f7);color:#fff;font-size:11px;font-weight:600;margin-right:6px;">' + initial + '</span>';
+        avatar = '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--accent,#6366f1),#a855f7);color:#fff;font-size:11px;font-weight:600;margin-right:6px;">' + drawEscape(initial) + '</span>';
       }
-      return '<span class="spec-pending-item" data-pending-id="' + pId + '">' + avatar + name + '</span>';
+      return '<span class="spec-pending-item" data-pending-id="' + pId + '">' + avatar + drawEscape(name) + '</span>';
     }).join('');
 
     // Duplicate content for seamless CSS marquee scroll

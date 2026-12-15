@@ -9,6 +9,7 @@
 
 {% block tournament_css %}
 <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tables.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Bengali:wght@400;600&amp;display=swap">
 <link rel="stylesheet" href="{% static 'tournaments/css/rewards-board.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
@@ -1412,59 +1413,7 @@
                 {% if show_standings and standings_primary %}
                 <div x-show="activeTab === 'standings'" x-transition.opacity class="space-y-6" x-cloak>
                     {% if is_group_playoff %}
-                    {% regroup standings_primary by group_name as grouped_standings %}
-                    <div class="space-y-5">
-                        {% for standings_group in grouped_standings %}
-                        <div class="glass-extreme rounded-[2rem] overflow-hidden border border-white/10">
-                            <div class="px-6 py-4 border-b border-white/10 bg-black/35 flex items-center justify-between gap-2">
-                                <h3 class="font-display font-bold text-xl text-white flex items-center gap-2">
-                                    <i data-lucide="bar-chart-3" class="w-5 h-5 theme-text"></i> {{ standings_group.grouper|default:'Group' }}
-                                </h3>
-                                <span class="text-[10px] uppercase tracking-widest text-gray-400">Group Standings</span>
-                            </div>
-
-                            <div class="overflow-x-auto">
-                                <table class="min-w-full text-sm">
-                                    <thead class="bg-black/40 text-gray-400 uppercase tracking-widest text-[10px]">
-                                        <tr>
-                                            <th class="px-5 py-3 text-left">Rank</th>
-                                            <th class="px-5 py-3 text-left">Participant</th>
-                                            <th class="px-5 py-3 text-right">MP</th>
-                                            <th class="px-5 py-3 text-right">W</th>
-                                            <th class="px-5 py-3 text-right">D</th>
-                                            <th class="px-5 py-3 text-right">L</th>
-                                            <th class="px-5 py-3 text-right">Pts</th>
-                                        </tr>
-                                    </thead>
-                                    <tbody class="divide-y divide-white/5">
-                                        {% for row in standings_group.list %}
-                                        <tr class="hover:bg-white/[0.02] transition-colors">
-                                            <td class="px-5 py-4 font-display font-bold text-white">#{{ row.rank }}</td>
-                                            <td class="px-5 py-4">
-                                                <div class="flex items-center gap-3">
-                                                    <div class="w-8 h-8 rounded-full overflow-hidden bg-black/40 border border-white/10 flex items-center justify-center text-[10px] font-bold text-white">
-                                                        {% if row.logo_url %}
-                                                        <img src="{{ row.logo_url }}" alt="{{ row.name }}" class="w-full h-full object-cover">
-                                                        {% else %}
-                                                        {{ row.name|slice:":1"|upper }}
-                                                        {% endif %}
-                                                    </div>
-                                                    <span class="font-semibold text-white">{{ row.name }}</span>
-                                                </div>
-                                            </td>
-                                            <td class="px-5 py-4 text-right text-gray-300">{{ row.matches_played|default:0 }}</td>
-                                            <td class="px-5 py-4 text-right text-green-300">{{ row.wins|default:0 }}</td>
-                                            <td class="px-5 py-4 text-right text-blue-300">{{ row.draws|default:0 }}</td>
-                                            <td class="px-5 py-4 text-right text-red-300">{{ row.losses|default:0 }}</td>
-                                            <td class="px-5 py-4 text-right font-bold {% if row.points and row.points > 0 %}theme-text{% else %}text-gray-300{% endif %}">{{ row.points|default:0 }}</td>
-                                        </tr>
-                                        {% endfor %}
-                                    </tbody>
-                                </table>
-                            </div>
-                        </div>
-                        {% endfor %}
-                    </div>
+                    {% include "tournaments/detailPages/_group_tables.html" %}
                     {% else %}
                     <div class="glass-extreme rounded-[2rem] overflow-hidden border border-white/10">
                         <div class="px-6 py-5 border-b border-white/10 bg-black/35 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
@@ -1518,7 +1467,7 @@
                         <div class="glass-panel rounded-2xl p-5 border border-white/10">
                             <div class="flex items-center justify-between mb-3">
                                 <h4 class="font-display font-bold text-lg text-white">{{ group.name }}</h4>
-                                <span class="text-[10px] uppercase tracking-widest text-gray-500">{% if group.provisional %}Currently in qualifying position{% else %}Advancers{% endif %}</span>
+                                <span class="text-[10px] uppercase tracking-widest text-gray-500">{% if group.provisional %}Qualification pending{% else %}Advancers{% endif %}</span>
                             </div>
                             <div class="space-y-2">
                                 {% for entry in group.advancers %}
@@ -1868,7 +1817,7 @@
                                 <article class="glass-panel rounded-2xl border border-white/10 p-5">
                                     <div class="flex items-center justify-between mb-4 pb-3 border-b border-white/10">
                                         <h4 class="font-display font-bold text-lg text-white">{{ group.name }}</h4>
-                                        <span class="text-[9px] uppercase tracking-widest text-gray-500">{% if group.provisional %}Currently in qualifying position{% else %}{{ group.advancers|length }} Advancer{{ group.advancers|length|pluralize }}{% endif %}</span>
+                                        <span class="text-[9px] uppercase tracking-widest text-gray-500">{% if group.provisional %}Qualification pending{% else %}{{ group.advancers|length }} Advancer{{ group.advancers|length|pluralize }}{% endif %}</span>
                                     </div>
                                     <div class="space-y-2">
                                         {% for entry in group.advancers %}

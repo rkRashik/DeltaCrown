@@ -466,6 +466,9 @@
         {% endif %}
         {% endif %}
 
+        {% if is_group_playoff %}
+        {% include "tournaments/detailPages/_group_tables.html" %}
+        {% else %}
         <div style="border-radius:16px;background:#17181A;box-shadow:0 0 0 1px rgba(255,255,255,0.06);overflow:hidden;">
           <div style="display:grid;grid-template-columns:28px 1fr 32px 32px 32px 44px;gap:4px;padding:9px 14px;border-bottom:1px solid rgba(255,255,255,0.06);">
             <span style="font-size:10px;font-weight:700;color:var(--ol-text-muted);">#</span>
@@ -493,6 +496,7 @@
           </div>
           {% endfor %}
         </div>
+        {% endif %}
       </div>
     </div>
     {% endif %}

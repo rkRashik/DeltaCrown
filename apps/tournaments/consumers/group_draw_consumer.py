@@ -905,17 +905,19 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         from apps.organizations.models import Team
         from apps.tournaments.models import Match
         from apps.tournaments.models.group import GroupStage, GroupStanding
+        from apps.tournaments.services.group_draw_identity import draw_identity
         rows = list(GroupStanding.objects.filter(
             group__tournament_id=self.tournament_id, group__is_deleted=False, is_deleted=False,
-        ).select_related("group", "user").order_by("group__display_order", "id"))
+        ).select_related("group", "user", "user__profile").order_by("group__display_order", "id"))
         if not rows:
             return None
-        teams = dict(Team.objects.filter(id__in=[r.team_id for r in rows if r.team_id]).values_list("id", "name"))
+        teams = Team.objects.in_bulk({row.team_id for row in rows if row.team_id})
         assignments = {}
-        for r in rows:
-            name = r.user.username if r.user_id else teams.get(r.team_id, f"Team {r.team_id}")
-            assignments.setdefault(r.group.name.split()[-1], []).append(
-                {"user_id": r.user_id or r.team_id, "name": name, "display_name": name})
+        for row in rows:
+            identity = draw_identity(row.user, teams.get(row.team_id))
+            assignments.setdefault(row.group.name.split()[-1], []).append({
+                **identity, "user_id": row.user_id or row.team_id,
+            })
         stage = GroupStage.objects.filter(tournament_id=self.tournament_id).first()
         audit = ((stage.config if stage else None) or {}).get("draw_audit", {})
         return {"seed_hash": audit.get("seed_hash"),
@@ -939,61 +941,9 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
     @database_sync_to_async
     def _get_confirmed_participants(self):
-        """Get all confirmed registrations as a list of dicts."""
-        from apps.tournaments.models import Registration
-        registrations = Registration.objects.filter(
-            tournament_id=self.tournament_id,
-            status=Registration.CONFIRMED,
-            is_deleted=False,
-        ).select_related("user", "user__profile")
+        from apps.tournaments.services.group_draw_identity import draw_participants
 
-        participants = []
-        for reg in registrations:
-            name = ""
-            user_id = None
-            avatar_url = ""
-            org_id = None  # Track organization for org-constraint feature
-            if reg.user:
-                name = reg.user.username
-                user_id = reg.user.id
-                try:
-                    profile = getattr(reg.user, 'profile', None)
-                    if profile:
-                        avatar_url = profile.get_avatar_url() or ""
-                except Exception:
-                    pass
-            elif reg.team_id:
-                try:
-                    from apps.organizations.models import Team
-                    team = Team.objects.get(id=reg.team_id)
-                    name = team.name
-                    logo = team.get_effective_logo_url()
-                    if hasattr(logo, 'url'):
-                        avatar_url = logo.url
-                    elif isinstance(logo, str):
-                        avatar_url = logo
-                    # Track organization for org-constraint feature
-                    if hasattr(team, 'organization_id') and team.organization_id:
-                        org_id = team.organization_id
-                    else:
-                        org_id = None
-                except Exception:
-                    name = f"Team #{reg.team_id}"
-                    org_id = None
-                user_id = reg.team_id
-            else:
-                name = f"Registration #{reg.registration_number}"
-                user_id = reg.id
-
-            participants.append({
-                "registration_id": reg.id,
-                "user_id": user_id,
-                "name": name,
-                "display_name": name,
-                "avatar_url": avatar_url,
-                "organization_id": org_id,
-            })
-        return participants
+        return draw_participants(self.tournament_id)
 
     @database_sync_to_async
     def _get_groups(self):

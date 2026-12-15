@@ -2905,23 +2905,33 @@ def _build_hub_participation(tournament, registration, user, *, check_in=None):
         return state('unconfirmed', 'info', 'Entry', 'Your entry is not confirmed', 'Contact the organizer if this looks wrong.', '',
                      ('Get help', 'support'))
 
-    if check_in and check_in.is_checked_in:
-        return state('checked_in', 'success', 'Checked in', "You're checked in",
-                     'Your attendance is recorded. Your next match appears here once it is assigned.',
-                     '', ('View schedule', 'schedule'))
-
     standing = None
     if has_groups:
         mine = Q(team_id=registration.team_id) if registration.team_id else Q(user=user)
         standing = (GroupStanding.objects.filter(mine, group__tournament=tournament, group__is_deleted=False, is_deleted=False)
                     .select_related('group').first())
     if standing:
-        return state('grouped', 'success', 'Confirmed', f"You're in {standing.group.name}",
-                     'Your place is confirmed and the groups are drawn.',
-                     'Your fixtures appear here when the organizer publishes them.', ('View your group', 'standings'))
+        return state('grouped', 'success', 'My group', standing.group.name,
+                     'Your group is confirmed.', '', ('View group standings', 'standings'))
     if tournament.status == Tournament.REGISTRATION_OPEN:
         return state('confirmed', 'success', 'Confirmed', "You're in",
                      f'The {draw_word} follows registration.', '', preparation)
+    if has_groups:
+        from django.core.cache import cache
+        from apps.tournaments.services.group_draw_identity import scheduled_draw_at
+        draw_time = scheduled_draw_at(tournament)
+        draw_url = reverse('tournaments:group_draw_live', kwargs={'slug': tournament.slug})
+        if cache.get(f"draw_session:{tournament.id}"):
+            return state('draw_live', 'success', 'Draw live', 'The group draw is live',
+                         '', '', ('Watch the draw', ''), action_url=draw_url)
+        if draw_time and draw_time > timezone.now():
+            return state('draw_scheduled', 'info', 'Upcoming draw', f'Group draw · {when(draw_time)}',
+                         '', '', ('Open draw page', ''), action_url=draw_url)
+    if check_in and check_in.is_checked_in:
+        return state('checked_in', 'success', 'Checked in', "You're checked in",
+                     'Your attendance is recorded. Your next match appears here once it is assigned.',
+                     '', ('View schedule', 'schedule'))
+
     if tournament.status == Tournament.LIVE:
         return state('live_waiting', 'success', 'Confirmed', 'Waiting for your next assignment',
                      'Your next match or lobby appears here when the organizer assigns it.',
@@ -5011,7 +5021,7 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                 standings = GroupStanding.objects.filter(
                     group=group,
                     is_deleted=False,
-                ).select_related('user', 'user__profile').order_by('-points', '-matches_won', '-goal_difference', '-goals_for', 'id')
+                ).select_related('user', 'user__profile').order_by('rank', 'id')
 
                 team_meta_map = {}
                 if is_team:
@@ -5051,7 +5061,8 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         logo_url = team_meta.get('logo_url', '')
                         is_you = registration and s.team_id == registration.team_id
                     elif s.user_id:
-                        name = s.user.get_full_name() or s.user.username if s.user else f'User #{s.user_id}'
+                        profile = getattr(s.user, 'profile', None)
+                        name = (getattr(profile, 'display_name', '') or s.user.get_full_name() or s.user.username) if s.user else f'User #{s.user_id}'
                         logo_url = _get_avatar_url(s.user) if s.user else ''
                         is_you = s.user_id == request.user.id
 
@@ -5103,21 +5114,8 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         'form': form,
                     })
 
-                # The group service owns ranking (the game's tiebreakers) and sets qualification from it: show that
-                # order. Only rows nobody has ranked yet (rank 0) fall back to a points-based order.
-                rows.sort(
-                    key=lambda row: (
-                        int(row.get('rank') or 0) or 10 ** 6,
-                        -float(row.get('points') or 0),
-                        -int(row.get('won') or 0),
-                        -int(row.get('goal_difference') or 0),
-                        -int(row.get('rounds_won') or 0),
-                        str(row.get('name') or '').lower(),
-                    )
-                )
-                if not any(row.get('rank') for row in rows):
-                    for idx, row in enumerate(rows, 1):
-                        row['rank'] = idx
+                # GroupStageService persists the competition order after each result.
+                # Before play begins retain draw order and leave ranks provisional.
 
                 groups_data.append({
                     'name': group.name,

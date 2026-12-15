@@ -9,14 +9,20 @@ These views serve the standalone draw ceremony pages:
 import json
 import logging
 import math
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.contrib.auth.mixins import LoginRequiredMixin
+from django.db import transaction
 from django.http import Http404, JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
+from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from django.views.generic import TemplateView
 
 from apps.tournaments.models import Tournament, Registration
-from apps.tournaments.models.group import Group, GroupStage
+from apps.tournaments.models.group import Group, GroupStage, GroupStanding
+from apps.tournaments.services.group_draw_identity import draw_participants, scheduled_draw_at
 
 logger = logging.getLogger(__name__)
 
@@ -46,6 +52,40 @@ class GroupDrawDirectorView(LoginRequiredMixin, TemplateView):
     """
     template_name = "tournaments/draw_director.html"
 
+    @transaction.atomic
+    def post(self, request, slug):
+        tournament = get_object_or_404(Tournament.objects.select_for_update(), slug=slug)
+        if tournament.organizer_id != request.user.id and not request.user.is_staff:
+            raise Http404("Only the tournament organizer can schedule the draw.")
+        if tournament.status in {Tournament.CANCELLED, Tournament.COMPLETED, Tournament.ARCHIVED} or GroupStanding.objects.filter(
+            group__tournament=tournament, group__is_deleted=False, is_deleted=False,
+        ).exists():
+            return self.render_to_response(self.get_context_data(
+                draw_schedule_error="This event no longer accepts draw schedule changes.",
+            ), status=409)
+
+        try:
+            start = parse_datetime(request.POST.get("draw_starts_at", ""))
+            if start and timezone.is_naive(start):
+                start = timezone.make_aware(start, ZoneInfo(tournament.timezone_name or "Asia/Dhaka"))
+        except (ValueError, ZoneInfoNotFoundError):
+            start = None
+        if not start or start <= timezone.now():
+            return self.render_to_response(self.get_context_data(
+                draw_schedule_error="Choose a future draw date and time.",
+            ), status=400)
+        if scheduled_draw_at(tournament) != start:
+            tournament.config = {**(tournament.config or {}), "live_draw_starts_at": start.isoformat()}
+            tournament.save(update_fields=["config"])
+            from apps.tournaments.api.toc.announcements_service import TOCAnnouncementsService
+            path = reverse("tournaments:group_draw_live", kwargs={"slug": slug})
+            TOCAnnouncementsService.create_announcement(tournament, {
+                "title": "Live group draw scheduled",
+                "message": f"Watch the group draw on {start:%d %b %Y at %H:%M %Z}. {path}",
+                "is_important": True,
+            }, user=request.user)
+        return redirect("tournaments:group_draw_director", slug=slug)
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         slug = self.kwargs["slug"]
@@ -60,6 +100,7 @@ class GroupDrawDirectorView(LoginRequiredMixin, TemplateView):
 
         ctx["tournament"] = tournament
         ctx["tournament_id"] = tournament.id
+        ctx["draw_starts_at"] = scheduled_draw_at(tournament)
         ctx["ws_url"] = f"/ws/tournament/{tournament.id}/group-draw/"
         ctx["ws_auth_token"] = _mint_ws_token(user)
 
@@ -92,49 +133,8 @@ class GroupDrawDirectorView(LoginRequiredMixin, TemplateView):
         ctx["groups_json"] = json.dumps(groups_data)
 
         # ── Pre-load confirmed participants for queue ──
-        regs = Registration.objects.filter(
-            tournament=tournament,
-            status=Registration.CONFIRMED,
-            is_deleted=False,
-        ).select_related("user", "user__profile")
-        participants = []
-        for reg in regs:
-            name = ""
-            uid = None
-            avatar_url = ""
-            if reg.user:
-                name = reg.user.username
-                uid = reg.user.id
-                try:
-                    profile = getattr(reg.user, 'profile', None)
-                    if profile:
-                        avatar_url = profile.get_avatar_url() or ""
-                except Exception:
-                    pass
-            elif reg.team_id:
-                try:
-                    from apps.organizations.models import Team
-                    team = Team.objects.get(id=reg.team_id)
-                    name = team.name
-                    logo = team.get_effective_logo_url()
-                    if hasattr(logo, 'url'):
-                        avatar_url = logo.url
-                    elif isinstance(logo, str):
-                        avatar_url = logo
-                except Exception:
-                    name = f"Team {reg.team_id}"
-                uid = reg.team_id
-            else:
-                name = f"Registration #{reg.registration_number}"
-                uid = reg.id
-            participants.append({
-                "registration_id": reg.id,
-                "user_id": uid,
-                "name": name,
-                "display_name": name,
-                "avatar_url": avatar_url,
-            })
-        ctx["participants_json"] = json.dumps(participants)
+        participants = draw_participants(tournament.id)
+        ctx["participants_data"] = participants
         ctx["participant_count"] = len(participants)
         ctx["group_count"] = len(groups_data)
 
@@ -181,6 +181,7 @@ class GroupDrawPublicView(TemplateView):
         tournament = get_object_or_404(Tournament, slug=slug)
         ctx["tournament"] = tournament
         ctx["tournament_id"] = tournament.id
+        ctx["draw_starts_at"] = scheduled_draw_at(tournament)
         ctx["ws_url"] = f"/ws/tournament/{tournament.id}/group-draw/"
         ctx["player_count"] = Registration.objects.filter(
             tournament=tournament, status=Registration.CONFIRMED, is_deleted=False).count()
