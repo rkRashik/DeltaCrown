@@ -4848,6 +4848,14 @@ const HubEngine = (() => {
       _renderOverviewHeroTitle(title, text, state || card.dataset.outcomeState || '');
     };
 
+    const groupLink = document.getElementById('hub-overview-my-group');
+    const participation = stateData.participation;
+    if (groupLink) {
+      const hasGroup = participation?.key === 'grouped';
+      const groupLabel = document.getElementById('hub-overview-my-group-name');
+      if (groupLabel) groupLabel.textContent = hasGroup ? participation.title : '';
+      groupLink.hidden = !hasGroup || !stateData.command_center?.show;
+    }
     _renderParticipation(stateData?.participation);
     document.getElementById('hub-overview-intel-card')?.classList.toggle('hidden', !backendCommand?.match_id);
     _renderOutcomeExperience(backendCommand || null, { source, target });

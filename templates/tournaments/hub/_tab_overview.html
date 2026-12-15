@@ -236,6 +236,11 @@
 
       </div>
     </div>
+    <button type="button" id="hub-overview-my-group" class="hub-overview-group-link" data-click="HubEngine.switchTab" data-click-args='["standings"]'{% if not hub_command_center.show or hub_participation.key != 'grouped' %} hidden{% endif %}>
+      <span>My group</span>
+      <strong id="hub-overview-my-group-name">{% if hub_participation.key == 'grouped' %}{{ hub_participation.title }}{% endif %}</strong>
+      <span class="hub-overview-group-arrow" aria-hidden="true">→</span>
+    </button>
     <div class="hub-event-facts">
       <div class="hub-event-fact">
         <span class="hub-event-fact-label">{% if is_team %}Confirmed teams{% else %}Confirmed players{% endif %}</span>

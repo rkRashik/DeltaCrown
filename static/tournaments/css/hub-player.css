@@ -448,3 +448,21 @@
   font-size: .75rem;
 }
 .ol-player-status { text-align: end; }
+
+
+.hub-overview-group-link {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  width: 100%;
+  padding: 8px 16px;
+  background: var(--olc-raised);
+  color: var(--olc-muted);
+  text-align: start;
+  font-size: .875rem;
+}
+.hub-overview-group-link[hidden] { display: none; }
+.hub-overview-group-link strong { color: var(--olc-ink); font-weight: 600; }
+.hub-overview-group-arrow { color: var(--olc-accent); font-size: 1.2rem; }

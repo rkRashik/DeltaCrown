@@ -11,10 +11,10 @@
     <div>
       <h2 class="font-semibold text-3xl text-white">{% if tournament.format == 'round_robin' %}Fixtures{% elif tournament.format == 'swiss' %}Pairings{% elif tournament.format == 'battle_royale' %}My lobbies{% else %}My matches{% endif %}</h2>
       <p class="text-xs text-gray-400 mt-3 max-w-2xl leading-relaxed">
-        {% if current_stage == 'knockout_stage' %}Knockout stage is live. Your bracket matches appear below.
-        {% elif current_stage == 'group_stage' %}Group stage matches and standings are active.
-        {% elif tournament.format == 'battle_royale' %}Every squad plays every lobby session. Room details and your placement appear here as each lobby is set up and finishes.
-        {% else %}Your matches in play order. Live matches come first, then the closest kickoff.{% endif %}
+        {% if current_stage == 'knockout_stage' %}Knockout stage
+        {% elif current_stage == 'group_stage' %}Group stage
+        {% elif tournament.format == 'battle_royale' %}Room details and placements
+        {% endif %}
       </p>
       <p class="text-xs text-gray-500 mt-2" data-hub-timezone></p>
     </div>
@@ -49,10 +49,10 @@
         </div>
         {% if is_checked_in %}
         <h3 class="font-black text-2xl text-white mb-2">You're Checked In</h3>
-        <p class="text-sm text-gray-300 max-w-xl">Stand by for matches. The bracket will be generated once check-in closes.</p>
+        <p class="text-sm text-gray-300 max-w-xl">Your attendance is recorded.</p>
         {% elif check_in_status == 'open' %}
-        <h3 class="font-black text-2xl text-white mb-2">Pre-Match Verification</h3>
-        <p class="text-sm text-gray-300 max-w-xl">Confirm your presence for the upcoming round. Failure to check in before the timer expires results in an automatic walkover.</p>
+        <h3 class="font-black text-2xl text-white mb-2">Confirm attendance</h3>
+        <p class="text-sm text-gray-300 max-w-xl">Check in before the window closes.</p>
         {% elif check_in_status == 'not_open' %}
         <h3 class="font-black text-2xl text-white mb-2">Check-In Window</h3>
         <p class="text-sm text-gray-300 max-w-xl">Check-in hasn't opened yet. Watch the countdown on the Overview tab.</p>
