@@ -1,0 +1,97 @@
+.ol-group-tables {
+  display: grid;
+  gap: 24px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 324px), 1fr));
+}
+.ol-group-table-block {
+  color: var(--olc-ink, #f2f1ed);
+  min-width: 0;
+  margin-block-end: 24px;
+}
+.ol-group-table-block header {
+  padding: 4px 8px 12px;
+}
+.ol-group-table-block h3 {
+  color: inherit;
+  font-size: 1.3rem;
+  line-height: 1.25;
+  font-weight: 600;
+}
+.ol-group-table-block header span {
+  color: var(--olc-accent, #cfa75a);
+  font-size: .8125rem;
+}
+.ol-group-table-block header p,
+.ol-group-identity small {
+  color: var(--olc-muted, #b2b7c0);
+  font-size: .75rem;
+  font-weight: 400;
+}
+.ol-group-table {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .875rem;
+  font-variant-numeric: tabular-nums;
+}
+.ol-group-table th,
+.ol-group-table td {
+  border-block-end: 1px solid rgb(255 255 255 / .10);
+  padding: 8px 4px;
+  text-align: center;
+}
+.ol-group-table thead th {
+  color: var(--olc-muted, #b2b7c0);
+  font-size: .75rem;
+  font-weight: 600;
+}
+.ol-group-table th:nth-child(2) {
+  text-align: start;
+}
+.ol-group-table .ol-rank { width: 32px; }
+.ol-group-table .ol-stat { width: 44px; }
+.ol-group-table tbody td:last-child { font-weight: 700; }
+.ol-group-table [data-mine] { background: rgb(207 167 90 / .08); }
+.ol-group-identity {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  overflow-wrap: anywhere;
+  font-weight: 600;
+}
+.ol-group-identity small { display: block; }
+.ol-group-avatar {
+  inline-size: 28px;
+  block-size: 28px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  object-fit: cover;
+  flex: none;
+  overflow: hidden;
+  font-size: .75rem;
+  background: rgb(255 255 255 / .08);
+}
+
+.ol-avatar {
+  position: relative;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  flex: none;
+  border-radius: 50%;
+  color: var(--olc-ink);
+  background: var(--olc-raised);
+  font-weight: 600;
+}
+.ol-avatar img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  background: var(--olc-raised);
+}
+.hub-header-avatar { width: 40px; height: 40px; font-size: .75rem; }
+#hub-standings-playoff[hidden] { display: none; }

@@ -1,5 +1,17 @@
 # Continuation brief
 
+* [OL-16](BACKLOG.md#ol-16) has a fresh local rehearsal. The private manual dashboard opens the new run by default and can reopen original evidence from the same file. Owner review on physical devices remains open.
+
+* [OL-16](BACKLOG.md#ol-16) owner rehearsal findings take precedence over the earlier candidate. The private issue register lives at `Artifacts/experience-evidence/rehearsal-register/ISSUES.md` in the feature worktree. Use the separate loopback rehearsal copy to exercise mutations. The draft PR remains open for review.
+
+* [OL-16](BACKLOG.md#ol-16) match follow-up. The comparison page opens with the new fixture and Match Room captures. The existing overview and rewards previews remain linked for review in context.
+
+* 2026-12-15, [OL-16](BACKLOG.md#ol-16). The editorial design reset is available in the same local review page, with the prior candidate alongside the revised screens. [DESIGN.md](../../DESIGN.md) records the visual decisions for subsequent competition work.
+
+* 2026-12-15, [OL-16](BACKLOG.md#ol-16). Review all UI phases together using `Artifacts/experience-evidence/review.html` in the isolated `feature/tournament-experience-v2` worktree. The page links to synthetic personas and cases on the loopback preview and includes desktop, tablet and mobile captures. [Draft PR #107](https://github.com/rkRashik/DeltaCrown/pull/107) remains at the owner acceptance gate. The 2026-12-12 integration order below is historical. PRs #92, #94, #95 and #96 are already in master history.
+
+* 2026-12-15, [CL-07](BACKLOG.md#cl-07). Quick Join browser handoff/retry hotfix is separate from OL-16. 89 focused local tests passed; real Android Messenger and Google account callback remain unverified. Keep OAuth state bound to the initiating session. Integrate the hotfix into OL-16 before its release.
+
 * 2026-12-14, [CL-08](BACKLOG.md#cl-08). Local PostgreSQL QA passed 130 tests across Google OAuth, signup recovery, Quick Join, registration and Player Hub. The owner approved release after verification. The rollback target is Render deploy `dep-dcfekcetlv9c73dalhhg` at `ac564d56`. Keep migration `user_profile.0049` applied if rolling back application code. Its database default supports profile inserts from the previous revision.
 
 Updated 2026-12-12. Read [STATUS](STATUS.md), and [OL-15](BACKLOG.md#ol-15) first. Merge draft PR #95 (integrity) before #94 (experience); neither is deployed.

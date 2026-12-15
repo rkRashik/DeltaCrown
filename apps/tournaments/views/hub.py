@@ -1002,25 +1002,25 @@ def _build_hub_completed_command_center(
     if is_my_win:
         badge_label = 'Champion'
         badge_tone = 'success'
-        title = '🏆 Tournament Champion'
+        title = 'Tournament champion'
         subtitle = f'You won {tournament.name}. Final standings are now available.'
         outcome_state = 'champion'
     elif is_runner_up:
         badge_label = 'Runner-Up'
         badge_tone = 'success'
-        title = '🥈 Runner-Up Finish'
+        title = 'Runner-up finish'
         subtitle = f'Top-2 finish in {tournament.name}. Strong run — review the final standings below.'
         outcome_state = 'runner_up'
     elif is_third:
         badge_label = 'Third Place'
         badge_tone = 'success'
-        title = '🥉 Third-Place Finish'
+        title = 'Third-place finish'
         subtitle = f'Bronze medal in {tournament.name}. Review your placement and prizes below.'
         outcome_state = 'third_place'
     elif finalized and winner_name:
         badge_label = 'Completed'
         badge_tone = 'info'
-        title = f'🏆 Champion: {winner_name}'
+        title = f'Champion: {winner_name}'
         subtitle = (
             f'{tournament.name} is over. Final standings, prizes, and achievements '
             f'are now available on the Hub.'
@@ -1029,7 +1029,7 @@ def _build_hub_completed_command_center(
     else:
         badge_label = 'Completed'
         badge_tone = 'info'
-        title = 'Tournament Completed'
+        title = 'Tournament complete'
         subtitle = (
             f'{tournament.name} has concluded. Final standings and rewards are being finalized.'
         )
@@ -1050,8 +1050,8 @@ def _build_hub_completed_command_center(
         'countdown_mode': 'static',
         'countdown_text': 'COMPLETED',
         'hint': 'View final standings and prizes for this tournament.',
-        'cta_label': 'View Final Standings',
-        'cta_action': 'open_bracket',
+        'cta_label': 'View results',
+        'cta_action': 'open_results',
         'cta_url': standings_url,
         'cta_disabled': False,
         'match_id': None,
@@ -1180,7 +1180,8 @@ def _resolve_hub_command_center_core(
 
     if is_staff_view:
         return _build_hub_operations_command_center(tournament, payload)
-    if not participant_ids:
+    if (tournament.status == Tournament.CANCELLED or not participant_ids
+            or getattr(registration, 'status', None) not in (Registration.CONFIRMED, Registration.AUTO_APPROVED)):
         return payload
 
     terminal_states = {
@@ -1268,15 +1269,21 @@ def _resolve_hub_command_center_core(
                     'opponent_known': True,
                 })
                 return payload
+            # A fixture result alone cannot settle advancement in league, group or
+            # double-elimination play. Those formats publish progression separately.
+            is_knockout_result = latest_terminal and (
+                tournament.format == Tournament.SINGLE_ELIMINATION
+                or (tournament.format == Tournament.GROUP_PLAYOFF and latest_terminal.bracket_id)
+            )
             terminal_eliminated = bool(
-                latest_terminal
+                is_knockout_result
                 and (
                     (latest_terminal.winner_id and latest_terminal.winner_id not in participant_ids)
                     or (latest_terminal.loser_id and latest_terminal.loser_id in participant_ids)
                 )
             )
             terminal_advanced = bool(
-                latest_terminal
+                is_knockout_result
                 and latest_terminal.winner_id
                 and latest_terminal.winner_id in participant_ids
             )
@@ -1710,11 +1717,13 @@ def _resolve_hub_command_center(*args, **kwargs):
     registration = args[1] if len(args) > 1 else kwargs.get('registration')
     record = kwargs.get('check_in')
     if (payload['state_key'] == 'no_match' and kwargs.get('check_in_status') == 'open'
-            and not kwargs.get('is_staff_view') and getattr(registration, 'status', '') == 'confirmed'
+            and not kwargs.get('is_staff_view')
+            and getattr(registration, 'status', '') in (Registration.CONFIRMED, Registration.AUTO_APPROVED)
             and not (record and record.is_checked_in)):
         payload.update(
             show=True, state_key='check_in', badge_label='Check-in open', badge_tone='warning',
             title='Check in now', subtitle='Confirm that you are playing before check-in closes.',
+            countdown_label='Check-in', countdown_text='Open',
             cta_label='Check in now', cta_action='check_in', cta_url='',
             cta_disabled=bool(kwargs.get('hub_critical_locked')),
         )
@@ -1971,7 +1980,7 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         check_in = _hub_check_in_record(tournament, registration, user)
 
     # ── Phase Countdown ─────────────────────────────────
-    phase_event = _get_next_phase_event(tournament, lobby, now)
+    phase_event = _get_next_phase_event(tournament, lobby, now, completed=hub_completion_payload.get('completed'))
 
     # ── Roster / Squad ──────────────────────────────────
     squad = []
@@ -2374,6 +2383,13 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
                 break
 
     hub_primary_alert = hub_recent_alerts[0] if hub_recent_alerts else None
+    if hub_primary_alert:
+        from django.utils.http import url_has_allowed_host_and_scheme
+
+        if not url_has_allowed_host_and_scheme(
+            hub_primary_alert['target_url'], {request.get_host()}, require_https=request.is_secure()
+        ):
+            hub_primary_alert = {**hub_primary_alert, 'target_url': ''}
 
     # ── Team info ────────────────────────────────────────
     team = None
@@ -2435,18 +2451,6 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         hub_critical_locked=hub_critical_locked,
         is_staff_view=is_staff_view,
     )
-    if hub_completion_payload.get('completed'):
-        outcome_state = hub_command_center.get('outcome_state')
-        if outcome_state == 'champion':
-            hub_command_center['title'] = 'Tournament Champion'
-        elif outcome_state == 'runner_up':
-            hub_command_center['title'] = 'Runner-Up Finish'
-        elif outcome_state == 'third_place':
-            hub_command_center['title'] = 'Third-Place Finish'
-        elif hub_command_center.get('champion_name'):
-            hub_command_center['title'] = f"Champion: {hub_command_center['champion_name']}"
-        hub_command_center['cta_label'] = 'View Hall of Champions'
-        hub_command_center['cta_action'] = 'open_results'
     hub_lifecycle_pipeline = _build_hub_lifecycle_pipeline(
         tournament,
         command_center=hub_command_center,
@@ -2531,6 +2535,10 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         except Exception:
             pass
 
+    from apps.tournaments.security.visibility import can_view_tournament
+
+    share_path = reverse('tournaments:detail', kwargs={'slug': tournament.slug})
+    can_share = can_view_tournament(None, tournament)
     context = {
         'tournament': tournament,
         'registration': registration,
@@ -2556,9 +2564,13 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
 
         # Phase
         'phase_event': phase_event,
+        'hub_share_url': request.build_absolute_uri(share_path) if can_share else '',
+        'hub_invite_url': request.build_absolute_uri(reverse('tournaments:register', kwargs={'slug': tournament.slug})) if can_share else '',
+        'hub_registration_open': effective_status == Tournament.REGISTRATION_OPEN and tournament.is_registration_open(),
+        'hub_show_capacity': tournament.max_participants > 0 and effective_status in (Tournament.REGISTRATION_OPEN, Tournament.PUBLISHED),
         'hub_command_center': hub_command_center,
         'hub_has_bracket': Bracket.objects.filter(tournament=tournament).exists(),
-        'hub_participation': _build_hub_participation(tournament, registration, request.user) if registration else None,
+        'hub_participation': _build_hub_participation(tournament, registration, request.user, check_in=check_in) if registration else None,
         'hub_lifecycle_pipeline': hub_lifecycle_pipeline,
         'hub_official_pass': hub_official_pass,
         'hub_has_claimable_prize': hub_has_claimable_prize,
@@ -2744,11 +2756,14 @@ def _build_status_detail(registration, check_in, tournament, now):
     return detail
 
 
-def _get_next_phase_event(tournament, lobby, now):
+def _get_next_phase_event(tournament, lobby, now, *, completed=False):
     """Determine the next critical event for the countdown."""
     events = []
 
-    if tournament.registration_start and now < tournament.registration_start:
+    status = Tournament.COMPLETED if completed else tournament.status
+    can_open_entries = status in (Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN)
+    event_upcoming = status in (Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN, Tournament.REGISTRATION_CLOSED)
+    if can_open_entries and tournament.registration_start and now < tournament.registration_start:
         events.append({
             'label': 'Registration Opens',
             'target': tournament.registration_start.isoformat(),
@@ -2756,7 +2771,7 @@ def _get_next_phase_event(tournament, lobby, now):
             'type': 'info',
         })
 
-    if tournament.registration_end and now < tournament.registration_end:
+    if can_open_entries and tournament.registration_end and now < tournament.registration_end:
         events.append({
             'label': 'Registration Closes',
             'target': tournament.registration_end.isoformat(),
@@ -2764,7 +2779,7 @@ def _get_next_phase_event(tournament, lobby, now):
             'type': 'warning',
         })
 
-    if lobby and lobby.check_in_opens_at and now < lobby.check_in_opens_at:
+    if event_upcoming and lobby and lobby.check_in_required and lobby.check_in_opens_at and now < lobby.check_in_opens_at:
         events.append({
             'label': 'Check-In Opens',
             'target': lobby.check_in_opens_at.isoformat(),
@@ -2772,7 +2787,7 @@ def _get_next_phase_event(tournament, lobby, now):
             'type': 'info',
         })
 
-    if lobby and lobby.check_in_closes_at and now < lobby.check_in_closes_at:
+    if (event_upcoming or status == Tournament.LIVE) and lobby and lobby.check_in_required and lobby.check_in_closes_at and now < lobby.check_in_closes_at:
         events.append({
             'label': 'Check-In Closes',
             'target': lobby.check_in_closes_at.isoformat(),
@@ -2780,7 +2795,7 @@ def _get_next_phase_event(tournament, lobby, now):
             'type': 'danger',
         })
 
-    if tournament.tournament_start and now < tournament.tournament_start:
+    if event_upcoming and tournament.tournament_start and now < tournament.tournament_start:
         events.append({
             'label': 'Tournament Starts',
             'target': tournament.tournament_start.isoformat(),
@@ -2791,13 +2806,23 @@ def _get_next_phase_event(tournament, lobby, now):
     # Return earliest upcoming event
     if events:
         events.sort(key=lambda e: e['_target_dt'])
-        event = events[0]
-        event.pop('_target_dt', None)
+        event, *later = events
+        event.pop('_target_dt')
+        try:
+            event_zone = ZoneInfo(tournament.timezone_name or 'Asia/Dhaka')
+        except (ZoneInfoNotFoundError, ValueError):
+            event_zone = timezone.get_current_timezone()
+        event['upcoming'] = [
+            {'label': item['label'], 'target': item['target'],
+             'display': timezone.localtime(item['_target_dt'], event_zone).strftime('%d %b, %I:%M %p %Z')}
+            for item in later
+        ]
         return event
     return {
-        'label': 'Tournament In Progress',
+        'label': '',
         'target': None,
         'type': 'success',
+        'upcoming': [],
     }
 
 
@@ -2820,7 +2845,7 @@ def _registration_status_label(registration, check_in):
     return status_map.get(registration.status, 'Entry received')
 
 
-def _build_hub_participation(tournament, registration, user):
+def _build_hub_participation(tournament, registration, user, *, check_in=None):
     """Where the player's entry stands and what happens next, from persisted state only.
 
     Shown on the Overview whenever there is no match to act on.
@@ -2834,30 +2859,48 @@ def _build_hub_participation(tournament, registration, user):
             local = timezone.localtime(value)
         return f"{local.day} {local:%b}, {local:%I:%M %p}".replace(', 0', ', ')
 
-    def state(key, tone, label, title, message, next_step, action=None):
+    def state(key, tone, label, title, message, next_step, action=None, *, action_url=''):
         return {'key': key, 'tone': tone, 'label': label, 'title': title, 'message': message, 'next_step': next_step,
-                'action_label': action[0] if action else '', 'action_tab': action[1] if action else ''}
+                'action_label': action[0] if action else '', 'action_tab': action[1] if action else '',
+                'action_url': action_url}
 
     status = getattr(registration, 'status', '')
+    preparation = ('Read the rules', 'rulebook') if (tournament.rules_text or tournament.rules_pdf) else ('View resources', 'resources')
     has_groups = tournament.format == Tournament.GROUP_PLAYOFF
     draw_word = 'group draw' if has_groups else 'draw'
 
     if _is_tournament_post_completion(tournament):
-        return state('completed', 'info', 'Finished', 'Tournament complete', 'The final results are published.', '',
+        return state('completed', 'info', 'Finished', 'Tournament complete', 'See the results and rewards available for this event.', '',
                      ('See results', 'results-achievements'))
+    if tournament.status == Tournament.CANCELLED:
+        return state('cancelled', 'warning', 'Cancelled', 'Tournament cancelled',
+                     'Check organizer announcements for details.', '', ('Read announcements', 'announcements'))
     if status == Registration.WAITLISTED:
         return state('waitlisted', 'warning', 'Waitlist', "You're on the waitlist",
                      'You do not have a place in the draw yet.',
-                     'If a place opens, your status changes here.', ('Read the rules', 'rulebook'))
+                     'If a place opens, your status changes here.', preparation)
     if status == Registration.PAYMENT_SUBMITTED:
         return state('payment_review', 'warning', 'Payment review', 'Payment being checked',
                      'Your entry is not confirmed until the organizer verifies the payment.',
                      'Your status changes here once it is checked.', ('Get help', 'support'))
     if status in (Registration.PENDING, Registration.NEEDS_REVIEW):
+        if tournament.has_entry_fee:
+            payment_status = getattr(getattr(registration, 'payment', None), 'status', '')
+            if payment_status not in ('submitted', 'pending', 'verified', 'waived'):
+                rejected = payment_status == 'rejected'
+                return state('payment_needed', 'warning', 'Entry pending',
+                             'Payment needs attention' if rejected else 'Complete your entry',
+                             'Submit your payment details for organizer verification.', '',
+                             ('Retry payment' if rejected else 'Complete payment', ''),
+                             action_url=reverse('tournaments:payment_complete', kwargs={'registration_id': registration.id}))
+            if payment_status in ('submitted', 'pending'):
+                return state('payment_review', 'warning', 'Payment review', 'Payment being checked',
+                             'Your entry becomes eligible after the organizer verifies the payment.', '',
+                             ('Get help', 'support'))
         return state('pending', 'warning', 'Pending approval', 'Registration received',
-                     'The organizer is reviewing your entry. Your place is not confirmed yet.',
-                     'There is nothing else to send. Your status changes here once the organizer decides.',
-                     ('Read the rules', 'rulebook'))
+                     'The organizer is reviewing your entry.',
+                     '',
+                     preparation)
     if status not in (Registration.CONFIRMED, Registration.AUTO_APPROVED):
         return state('unconfirmed', 'info', 'Entry', 'Your entry is not confirmed', 'Contact the organizer if this looks wrong.', '',
                      ('Get help', 'support'))
@@ -2868,14 +2911,34 @@ def _build_hub_participation(tournament, registration, user):
         standing = (GroupStanding.objects.filter(mine, group__tournament=tournament, group__is_deleted=False, is_deleted=False)
                     .select_related('group').first())
     if standing:
-        return state('grouped', 'success', 'Confirmed', f"You're in {standing.group.name}",
-                     'Your place is confirmed and the groups are drawn.',
-                     'Your fixtures appear here when the organizer publishes them.', ('View your group', 'standings'))
+        return state('grouped', 'success', 'My group', standing.group.name,
+                     'Your group is confirmed.', '', ('View group standings', 'standings'))
+    if has_groups:
+        from django.core.cache import cache
+        from apps.tournaments.services.group_draw_identity import scheduled_draw_at
+        draw_time = scheduled_draw_at(tournament)
+        draw_url = reverse('tournaments:group_draw_live', kwargs={'slug': tournament.slug})
+        session = cache.get(f"draw_session:{tournament.id}")
+        if session and not session.get('finalized'):
+            return state('draw_live', 'success', 'Live draw', 'The group draw is live',
+                         '', '', ('Watch full screen', ''), action_url=draw_url)
+        if draw_time and draw_time > timezone.now():
+            result = state('draw_scheduled', 'info', 'Upcoming draw', 'Group draw',
+                           when(draw_time), '', ('View draw & reminder', ''), action_url=draw_url)
+            result['draw_at'] = draw_time.isoformat()
+            return result
     if tournament.status == Tournament.REGISTRATION_OPEN:
-        closes = when(tournament.registration_end)
-        return state('confirmed', 'success', 'Confirmed', "You're in", 'Your place is confirmed.',
-                     (f'Registration closes {closes}. ' if closes else '') + f'The {draw_word} follows.',
-                     ('Read the rules', 'rulebook'))
+        return state('confirmed', 'success', 'Confirmed', "You're in",
+                     f'The {draw_word} follows registration.', '', preparation)
+    if check_in and check_in.is_checked_in:
+        return state('checked_in', 'success', 'Checked in', "You're checked in",
+                     'Your attendance is recorded. Your next match appears here once it is assigned.',
+                     '', ('View schedule', 'schedule'))
+
+    if tournament.status == Tournament.LIVE:
+        return state('live_waiting', 'success', 'Confirmed', 'Waiting for your next assignment',
+                     'Your next match or lobby appears here when the organizer assigns it.',
+                     '', ('View schedule', 'schedule'))
     starts = when(tournament.tournament_start)
     return state('awaiting_draw', 'success', 'Confirmed', f'Waiting for the {draw_word}', 'Your place is confirmed.',
                  (f'The event is scheduled to start {starts}. ' if starts else '') + 'Your first match appears here once it is set.',
@@ -3262,7 +3325,7 @@ class HubStateAPIView(LoginRequiredMixin, View):
         # Check-in state
         check_in = _hub_check_in_record(tournament, registration, request.user) if lobby else None
 
-        phase_event = _get_next_phase_event(tournament, lobby, now)
+        phase_event = _get_next_phase_event(tournament, lobby, now, completed=api_completion_payload.get('completed'))
         command_center = _resolve_hub_command_center(
             tournament,
             registration,
@@ -3281,7 +3344,8 @@ class HubStateAPIView(LoginRequiredMixin, View):
 
         data = {
             'tournament_status': getattr(tournament, 'get_effective_status', lambda: tournament.status)(),
-            'participation': _build_hub_participation(tournament, registration, request.user) if registration else None,
+            'current_stage': tournament.get_current_stage(),
+            'participation': _build_hub_participation(tournament, registration, request.user, check_in=check_in) if registration else None,
             'user_status': _registration_status_label(registration, check_in),
             'phase_event': phase_event,
             'command_center': command_center,
@@ -3297,6 +3361,8 @@ class HubStateAPIView(LoginRequiredMixin, View):
                 is_deleted=False,
                 status__in=[Registration.CONFIRMED, Registration.AUTO_APPROVED],
             ).count(),
+            'registration_open': tournament.is_registration_open(),
+            'capacity': tournament.max_participants,
             'server_time': now.isoformat(),
         }
         return _json_response(data, cache_control='no-store')
@@ -3407,7 +3473,6 @@ class HubUnifiedAPIView(LoginRequiredMixin, View):
         # Check-in state
         check_in = _hub_check_in_record(tournament, registration, request.user) if lobby else None
 
-        phase_event = _get_next_phase_event(tournament, lobby, now)
         # Auto-converge (idempotent) before composing unified payload.
         try:
             from apps.tournaments.services.completion_truth import (
@@ -3416,6 +3481,7 @@ class HubUnifiedAPIView(LoginRequiredMixin, View):
             unified_completion_payload = ensure_post_finalization(tournament)
         except Exception:
             unified_completion_payload = {'completed': False}
+        phase_event = _get_next_phase_event(tournament, lobby, now, completed=unified_completion_payload.get('completed'))
         command_center = _resolve_hub_command_center(
             tournament, registration, request.user,
             now=now, check_in=check_in, check_in_status=check_in_status,
@@ -3447,7 +3513,7 @@ class HubUnifiedAPIView(LoginRequiredMixin, View):
         payload = {
             'state': {
                 'tournament_status': getattr(tournament, 'get_effective_status', lambda: tournament.status)(),
-                'participation': _build_hub_participation(tournament, registration, request.user) if registration else None,
+                'participation': _build_hub_participation(tournament, registration, request.user, check_in=check_in) if registration else None,
                 'user_status': _registration_status_label(registration, check_in),
                 'phase_event': phase_event,
                 'command_center': command_center,
@@ -3459,6 +3525,8 @@ class HubUnifiedAPIView(LoginRequiredMixin, View):
                     'countdown': lobby.check_in_countdown_seconds if lobby else 0,
                 },
                 'reg_count': reg_count,
+                'registration_open': tournament.is_registration_open(),
+                'capacity': tournament.max_participants,
                 'server_time': now.isoformat(),
             },
             'announcements': announcements,
@@ -4957,7 +5025,7 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                 standings = GroupStanding.objects.filter(
                     group=group,
                     is_deleted=False,
-                ).select_related('user', 'user__profile').order_by('-points', '-matches_won', '-goal_difference', '-goals_for', 'id')
+                ).select_related('user', 'user__profile').order_by('rank', 'id')
 
                 team_meta_map = {}
                 if is_team:
@@ -4997,8 +5065,9 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         logo_url = team_meta.get('logo_url', '')
                         is_you = registration and s.team_id == registration.team_id
                     elif s.user_id:
-                        name = s.user.get_full_name() or s.user.username if s.user else f'User #{s.user_id}'
-                        logo_url = _get_avatar_url(s.user) if s.user else ''
+                        profile = getattr(s.user, 'profile', None)
+                        name = (getattr(profile, 'display_name', '') or s.user.get_full_name() or s.user.username) if s.user else f'User #{s.user_id}'
+                        logo_url = _normalize_media_url(profile.get_avatar_url()) if profile else ''
                         is_you = s.user_id == request.user.id
 
                     # Compute recent form (last 5 match results)
@@ -5049,21 +5118,8 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         'form': form,
                     })
 
-                # The group service owns ranking (the game's tiebreakers) and sets qualification from it: show that
-                # order. Only rows nobody has ranked yet (rank 0) fall back to a points-based order.
-                rows.sort(
-                    key=lambda row: (
-                        int(row.get('rank') or 0) or 10 ** 6,
-                        -float(row.get('points') or 0),
-                        -int(row.get('won') or 0),
-                        -int(row.get('goal_difference') or 0),
-                        -int(row.get('rounds_won') or 0),
-                        str(row.get('name') or '').lower(),
-                    )
-                )
-                if not any(row.get('rank') for row in rows):
-                    for idx, row in enumerate(rows, 1):
-                        row['rank'] = idx
+                # GroupStageService persists the competition order after each result.
+                # Before play begins retain draw order and leave ranks provisional.
 
                 groups_data.append({
                     'name': group.name,

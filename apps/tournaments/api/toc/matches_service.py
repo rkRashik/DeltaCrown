@@ -1216,6 +1216,8 @@ class TOCMatchesService:
         if p1_score < 0 or p2_score < 0:
             raise ValueError('Scores must be non-negative.')
 
+        if p1_score == p2_score and not MatchService.draws_allowed_for_match(match):
+            raise ValueError("This fixture requires a winning score.")
         new_winner_id = (
             match.participant1_id if p1_score > p2_score
             else match.participant2_id if p2_score > p1_score else None
@@ -1248,6 +1250,10 @@ class TOCMatchesService:
                 s.finalized_at = timezone.now()
                 s.organizer_notes = notes or s.organizer_notes
                 s.save(update_fields=['status', 'finalized_at', 'organizer_notes'])
+
+        from apps.tournaments.services.dispute_service import DisputeService
+
+        DisputeService.close_score_mismatch(match, user_id, notes or "Organizer verified the official score.")
 
         # Audit log
         for s in submissions:

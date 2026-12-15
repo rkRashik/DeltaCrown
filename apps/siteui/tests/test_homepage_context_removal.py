@@ -9,6 +9,7 @@ from copy import deepcopy
 from datetime import datetime, timedelta, timezone as dt_timezone
 import inspect
 import json
+import re
 import subprocess
 from time import perf_counter
 from unittest.mock import patch
@@ -25,7 +26,7 @@ from django.test.utils import CaptureQueriesContext
 from apps.games.models import Game
 from apps.organizations.models import Team, TeamMembership
 from apps.siteui import cache_safe, views
-from apps.siteui.homepage_extras import get_homepage_extras
+from apps.siteui.homepage_extras import _EXTRAS_KEY, get_homepage_extras
 from apps.siteui.models import HomePageContent
 from apps.tournaments.models import Registration, Tournament
 from apps.user_profile.models import UserProfile
@@ -170,12 +171,23 @@ class HomepageContextRemovalTests(TestCase):
             print("OL04B_QA " + json.dumps({"role": role, "cache": cache_state,
                   "fixture": self.fixture, "revision": label,
                   "baseline": BASELINE_SHA, **metrics}, sort_keys=True))
-        self.assertEqual(rows[0][0], rows[1][0], "Homepage HTML changed")
+        featured_markup = (
+            rb"<!-- right: competition hub card -->.*?<!-- proof row"
+            rb"|    <!-- Mobile featured tournament -->.*?<!-- End mobile featured tournament -->\r?\n"
+        )
+        self.assertEqual(
+            re.sub(featured_markup, b"", rows[0][0], flags=re.S),
+            re.sub(featured_markup, b"", rows[1][0], flags=re.S),
+            "Homepage HTML outside the featured card changed",
+        )
         for key in ("hero_ctx", "home_state", "seo", "v3", "home_ui"):
             self.assertEqual(rows[0][1][key], rows[1][1][key], key)
         self.assertNotIn("context", rows[1][2]["phases"])
         self.assertIn("context", rows[0][2]["phases"])
         before_count, after_count = rows[0][2]["queries"], rows[1][2]["queries"]
+        featured_queries = rows[1][2]["phases"].get("featured_action", {}).get("queries", 0)
+        self.assertLessEqual(featured_queries, 0 if role == "guest" else 3)
+        after_count -= featured_queries
         if cache_state == "cold":
             self.assertGreater(before_count, after_count)
         else:
@@ -217,9 +229,15 @@ class HomepageContextRemovalTests(TestCase):
         shared = get_homepage_extras()
         original = deepcopy(shared)
         with patch("apps.siteui.homepage_extras.get_homepage_extras", return_value=shared):
-            for role, mode in (("registered", "registered"), ("organizer", "organizer"), ("guest", "guest")):
+            for role, mode, action in (
+                ("registered", "registered", "Open Tournament Hub"),
+                ("organizer", "organizer", "Manage tournament"),
+                ("guest", "guest", "Sign in to register"),
+                ("player", "no_team", "Register Now"),
+            ):
                 _, context, _ = self.measure(views.home, role)
                 self.assertEqual(context["hero_ctx"]["mode"], mode)
+                self.assertEqual(context["featured_action"]["label"], action)
                 self.assertEqual(shared, original)
                 self.assertNotIn("hero_ctx", shared)
                 self.assertNotIn("seo", shared)
@@ -231,7 +249,7 @@ class HomepageContextRemovalTests(TestCase):
         # processor has unguarded cache calls; a global outage is a separate risk.
         real_get = cache.get
         def timeout(key, default=None, **kwargs):
-            if key in {"homepage_context_v2", "homepage_extras_v3"}:
+            if key in {"homepage_context_v2", _EXTRAS_KEY}:
                 raise TimeoutError("synthetic Redis read timeout")
             return real_get(key, default, **kwargs)
         with patch.object(cache_safe.cache, "get", side_effect=timeout):
@@ -242,7 +260,7 @@ class HomepageContextRemovalTests(TestCase):
         self.fixture = "populated-write-timeout"
         real_set = cache.set
         def timeout(key, value, *args, **kwargs):
-            if key in {"homepage_context_v2", "homepage_extras_v3"}:
+            if key in {"homepage_context_v2", _EXTRAS_KEY}:
                 raise TimeoutError("synthetic Redis write timeout")
             return real_set(key, value, *args, **kwargs)
         with patch.object(cache_safe.cache, "set", side_effect=timeout):

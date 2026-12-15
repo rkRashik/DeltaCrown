@@ -94,6 +94,62 @@ def _slugify(value: str) -> str:
 
 class PrizeConfigService:
 
+    @staticmethod
+    def legacy_fixed_allocations(tournament: Tournament) -> Dict[int, Decimal]:
+        saved = tournament.config if isinstance(tournament.config, dict) else {}
+        legacy = tournament.prize_distribution
+        if isinstance(saved.get('prizes'), dict) and saved['prizes']:
+            return {}
+        if not isinstance(legacy, dict) or isinstance(legacy.get('percent'), dict):
+            return {}
+        amounts = {}
+        for key, value in legacy.items():
+            match = re.fullmatch(r'([1-9]\d*)(?:st|nd|rd|th)?', str(key), flags=re.IGNORECASE)
+            amount = _to_decimal(value, Decimal('-1'))
+            if match and amount.is_finite() and amount >= 0:
+                amounts[int(match.group(1))] = amount
+        return amounts
+
+    @staticmethod
+    def has_configured_placements(tournament: Tournament) -> bool:
+        saved = tournament.config if isinstance(tournament.config, dict) else {}
+        if saved.get('prizes'):
+            return True
+        legacy = tournament.prize_distribution or {}
+        if not isinstance(legacy, dict):
+            return False
+        shares = legacy.get('percent')
+        if isinstance(shares, dict):
+            return sum(_to_int(shares.get(str(rank))) for rank in (1, 2, 3)) == 100
+        percent_fields = ('first_percent', 'second_percent', 'third_percent')
+        if any(field in legacy for field in percent_fields):
+            return sum(_to_int(legacy.get(field)) for field in percent_fields) == 100
+        return bool(PrizeConfigService.legacy_fixed_allocations(tournament))
+
+    @classmethod
+    def placement_pool(cls, tournament: Tournament, *, config=None) -> Dict[str, Any]:
+        """Read the advertised pool, including allocations omitted from its headline totals."""
+        config = config if config is not None else cls.get_config(tournament)
+        tiers = config['placements']
+        saved = tournament.config if isinstance(tournament.config, dict) else {}
+        fiat_pool = config['fiat_pool']
+        coin_pool = config['coin_pool']
+        if saved.get('prizes'):
+            fiat_pool = max(fiat_pool, sum(tier['fiat'] for tier in tiers))
+            coin_pool = max(coin_pool, sum(tier['coins'] for tier in tiers))
+        else:
+            legacy_pool = _to_decimal(tournament.prize_pool)
+            if legacy_pool.is_finite() and legacy_pool != fiat_pool:
+                fiat_pool = max(fiat_pool, float(legacy_pool))
+            fixed_total = sum(cls.legacy_fixed_allocations(tournament).values())
+            if fixed_total > fiat_pool:
+                fiat_pool = int(fixed_total) if fixed_total == int(fixed_total) else float(fixed_total)
+        return {
+            'currency': config['currency'],
+            'fiat': fiat_pool,
+            'coins': coin_pool,
+        }
+
     @classmethod
     def get_config(cls, tournament: Tournament) -> Dict[str, Any]:
         """

@@ -7,6 +7,12 @@ from django.core.validators import URLValidator
 
 logger = logging.getLogger(__name__)
 
+_IN_APP_UA = re.compile(r"FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|MicroMessenger|Line/|; wv\)", re.I)
+
+
+def embedded_browser(request):
+    return bool(_IN_APP_UA.search(request.META.get("HTTP_USER_AGENT", "")))
+
 AUTH_ENDPOINT = "https://accounts.google.com/o/oauth2/v2/auth"
 TOKEN_ENDPOINT = "https://oauth2.googleapis.com/token"
 USERINFO_ENDPOINT = "https://openidconnect.googleapis.com/v1/userinfo"

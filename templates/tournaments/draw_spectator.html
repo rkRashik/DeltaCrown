@@ -791,7 +791,22 @@
   #final-groups .spec-group-grid:has(> :nth-child(5)) { max-width: 1090px; margin-inline: auto; }   /* 5–6 groups: rows of three */
   .spec-slot .player-name { white-space: normal; overflow-wrap: anywhere; line-height: 1.25; }
 
+
+  .spec-view-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .spec-view-tools button, .spec-view-tools a { padding: 8px 10px; min-height: 44px; display: inline-grid; place-content: center; color: #ece9e1; }
+  .spec-view-tools button[hidden], .spec-view-tools p:empty { display: none; }
+  .spec-view-tools p { font-size: 12px; }
+  .spec-clean .spec-view-tools, .spec-clean .spec-header-left > a,
+  .spec-clean #viewer-badge, .spec-clean .chroma-toggle, .spec-clean .ol-audio { display: none !important; }
+  @media (max-width: 640px) {
+    .spec-header { flex-wrap: wrap; }
+    .spec-header-right { flex-wrap: wrap; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .spec-draw *, .spec-draw *::before, .spec-draw *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
+  }
 </style>
+<link rel="stylesheet" href="{% static 'tournaments/draw/draw-editorial.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block draw_body %}
@@ -811,6 +826,13 @@
       </div>
     </div>
     <div class="spec-header-right">
+      <div class="spec-view-tools">
+        <button type="button" id="spec-fullscreen" hidden>Full screen</button>
+        <button type="button" id="spec-wake" aria-pressed="false" hidden>Keep screen on</button>
+        <a href="?broadcast=1">Clean feed</a>
+        <button type="button" id="spec-record" hidden>Record tab</button>
+        <p id="spec-tool-status" role="status"></p>
+      </div>
       <span id="viewer-badge" class="spec-viewer-badge" style="display:none">
         <i data-lucide="eye" style="width:11px;height:11px"></i>
         <span id="viewer-num">0</span>
@@ -851,11 +873,13 @@
         </div>
         <h2 class="spec-brand-title">{{ tournament.name }}</h2>
         <div class="spec-brand-sub">Group Stage &middot; Live Draw</div>
-        <div class="spec-brand-msg">Broadcast starting soon&hellip;</div>
-        <p class="spec-brand-desc">
-          The organizer will begin the live group draw momentarily.
-          Players will be drawn one by one with a cinematic reveal.
+        <div class="spec-brand-msg">{% if draw_starts_at %}Scheduled draw{% else %}Waiting for the organizer{% endif %}</div>
+        {% if draw_starts_at %}
+        <p class="spec-brand-desc"><time datetime="{{ draw_starts_at|date:'c' }}" id="spec-start-time">{{ draw_starts_at|date:"j M, H:i T" }}</time>
+          <span id="spec-countdown"></span>
+          <button type="button" id="spec-reminder" class="underline">Add calendar reminder</button>
         </p>
+        {% endif %}
         <div class="spec-status-pill">
           <span class="dot"></span> Standing by
         </div>
@@ -868,11 +892,6 @@
           <span>
             <i data-lucide="users" style="width:11px;height:11px"></i>
             {{ player_count }} Players
-          </span>
-          <span class="spec-format-sep"></span>
-          <span>
-            <i data-lucide="shield-check" style="width:11px;height:11px"></i>
-            SHA-256 Verified
           </span>
         </div>
       </div>
@@ -888,6 +907,7 @@
       </div>
 
       {# Counters #}
+      <div class="spec-live-summary">
       <div class="spec-counters">
         <div style="text-align:center">
           <div class="spec-counter-num" id="spec-drawn">0</div>
@@ -910,6 +930,7 @@
       </div>
 
       {# Group Grid — auto-scaled to fit viewport #}
+      </div>
       <div id="grid-wrap" class="spec-group-grid-wrap">
         <div id="spec-group-grid" class="spec-group-grid">
           {# Rendered by JS #}
@@ -929,9 +950,11 @@
 
     {# ━━━ Complete Screen — Cinematic Conclusion ━━━ #}
     <div id="complete-screen" class="spec-complete hidden">
-      <i data-lucide="trophy" class="spec-complete-trophy"></i>
-      <h2>Groups Finalized</h2>
-      <p class="spec-complete-sub">The draw is complete. All participants have been assigned.</p>
+      <div class="spec-complete-head">
+        <div class="spec-complete-title">
+          <i data-lucide="trophy" class="spec-complete-trophy" aria-hidden="true"></i>
+          <div><h2>Groups Finalized</h2><p class="spec-complete-sub">All participants have been assigned.</p></div>
+        </div>
 
       <div class="spec-complete-stats">
         <div class="spec-complete-stat">
@@ -944,22 +967,22 @@
         </div>
         <div class="spec-complete-stat">
           <span class="stat-val" id="spec-comp-matches">0</span>
-          <span class="stat-label">Matches</span>
+          <span class="stat-label">Fixtures created</span>
         </div>
       </div>
 
-      <div id="final-groups" style="margin-top:32px"></div>
+      </div>
+      <div id="final-groups" style="margin-top:24px"></div>
 
       {# ── Cryptographic Trust Footer ── #}
       <div id="trust-footer" class="spec-trust-footer" style="display:none">
         <div class="spec-trust-icon">
           <i data-lucide="shield-check" style="width:20px;height:20px;color:var(--dc-accent)"></i>
         </div>
-        <div class="spec-trust-label">Provably Fair Draw</div>
+        <div class="spec-trust-label">Draw record</div>
         <div class="spec-trust-hash" id="spec-hash-full"></div>
         <div class="spec-trust-explain">
-          This SHA-256 hash proves the draw order was determined by a cryptographic seed.
-          The hash can be independently verified to confirm no manipulation occurred.
+          This SHA-256 digest identifies the recorded assignment payload.
         </div>
       </div>
     </div>
@@ -1003,6 +1026,113 @@
   let participantPool = [];
   let pendingPlayers = [];   // Full queue data for pending strip
   let chromaState = 'off';   // 'off' | 'green' | 'magenta'
+
+  const options = new URLSearchParams(window.location.search);
+  if (options.get('broadcast') === '1') document.body.classList.add('spec-clean');
+  if (options.get('embed') === '1') document.body.classList.add('spec-embedded');
+  const fullscreen = document.getElementById('spec-fullscreen');
+  const wake = document.getElementById('spec-wake');
+  const toolStatus = document.getElementById('spec-tool-status');
+  if (document.fullscreenEnabled || document.documentElement.webkitRequestFullscreen) {
+    fullscreen.hidden = false;
+    fullscreen.addEventListener('click', async () => {
+      try {
+        if (document.fullscreenElement) await document.exitFullscreen();
+        else if (document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+        else document.documentElement.webkitRequestFullscreen();
+      } catch (_) {
+        toolStatus.textContent = 'Full screen is unavailable on this device.';
+      }
+    });
+  }
+  if (navigator.wakeLock) {
+    wake.hidden = false;
+    let screenLock = null;
+    let keepAwake = false;
+    async function updateWake() {
+      if (!keepAwake || document.hidden || (screenLock && !screenLock.released)) return;
+      try { screenLock = await navigator.wakeLock.request('screen'); }
+      catch (_) { toolStatus.textContent = 'The browser could not keep the screen awake.'; }
+    }
+    wake.addEventListener('click', () => {
+      keepAwake = !keepAwake;
+      wake.setAttribute('aria-pressed', String(keepAwake));
+      if (keepAwake) updateWake();
+      else if (screenLock) screenLock.release();
+    });
+    document.addEventListener('visibilitychange', updateWake);
+  }
+  const record = document.getElementById('spec-record');
+  if (navigator.mediaDevices?.getDisplayMedia && window.MediaRecorder) {
+    record.hidden = false;
+    let recorder = null;
+    let captureURL = null;
+    record.addEventListener('click', async () => {
+      if (recorder?.state === 'recording') { recorder.stop(); return; }
+      record.disabled = true;
+      let stream;
+      try {
+        stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, audio: true });
+        recorder = new MediaRecorder(stream);
+        const chunks = [];
+        recorder.addEventListener('dataavailable', event => { if (event.data.size) chunks.push(event.data); });
+        recorder.addEventListener('stop', () => {
+          stream.getTracks().forEach(track => track.stop());
+          if (captureURL) URL.revokeObjectURL(captureURL);
+          const mime = recorder.mimeType;
+          const link = document.createElement('a');
+          link.download = 'ownlobby-group-draw.' + (mime.includes('mp4') ? 'mp4' : 'webm');
+          captureURL = URL.createObjectURL(new Blob(chunks, { type: mime }));
+          link.href = captureURL;
+          link.textContent = 'Download recording';
+          toolStatus.replaceChildren(link);
+          record.textContent = 'Record tab';
+        }, { once: true });
+        stream.getVideoTracks()[0].addEventListener('ended', () => {
+          if (recorder.state === 'recording') recorder.stop();
+        }, { once: true });
+        recorder.start();
+        record.textContent = 'Stop recording';
+        toolStatus.textContent = 'Recording locally';
+      } catch (_) {
+        stream?.getTracks().forEach(track => track.stop());
+        toolStatus.textContent = 'Tab recording could not start.';
+      } finally {
+        record.disabled = false;
+      }
+    });
+  }
+  const start = document.getElementById('spec-start-time');
+  if (start) {
+    const target = Date.parse(start.dateTime);
+    const countdown = document.getElementById('spec-countdown');
+    const update = () => {
+      const seconds = Math.max(0, Math.ceil((target - Date.now()) / 1000));
+      const hours = Math.floor(seconds / 3600);
+      const minutes = Math.floor(seconds % 3600 / 60);
+      countdown.textContent = seconds > 0
+        ? ' · ' + [hours, minutes, seconds % 60].map(part => String(part).padStart(2, '0')).join(':')
+        : ' · Awaiting the organizer';
+    };
+    update();
+    window.setInterval(update, 1000);
+    document.getElementById('spec-reminder').addEventListener('click', () => {
+      const date = value => value.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+      const file = new Blob([[
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OwnLobby//Draw reminder//EN',
+        'BEGIN:VEVENT', 'SUMMARY:OwnLobby group draw', 'UID:ownlobby-draw-' + TOURNAMENT_ID + '@ownlobby',
+        'DTSTAMP:' + date(new Date()), 'DTSTART:' + date(new Date(target)),
+        'URL:' + window.location.origin + window.location.pathname,
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15M', 'DESCRIPTION:OwnLobby group draw',
+        'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', '',
+      ].join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = 'ownlobby-group-draw.ics';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    });
+  }
 
   // ══════════════════════════════════════════════
   // Broadcast: Chroma Key Mode
@@ -1075,6 +1205,7 @@
 
     // Reset scale to measure natural size
     grid.style.transform = 'none';
+    if (!document.querySelector('.spec-clean') && !document.body.classList.contains('chroma-green') && !document.body.classList.contains('chroma-magenta')) return;
     var wrapH = wrap.clientHeight;
     var gridH = grid.scrollHeight;
 
@@ -1150,6 +1281,7 @@
   // ══════════════════════════════════════════════
 
   function onSnapshot(s) {
+    if (!s) { if (session) onDrawAborted(); return; }
     session = s;
     participantPool = [];
     pendingPlayers = [];
@@ -1168,11 +1300,13 @@
     }
 
     showLiveContent();
+    if (s.broadcast_config && window._applyBroadcastConfig) window._applyBroadcastConfig(s.broadcast_config);
     renderGroupGrid(s.groups, s.group_size);
     for (const [gName, players] of Object.entries(s.assignments || {})) {
       players.forEach((p, i) => fillSlotInstant(gName, i + 1, p));
     }
-    updateCounters(s.drawn_count, s.total, s.total - s.drawn_count);
+    updateCounters(s.drawn_count, s.total, s.remaining ?? s.total - s.drawn_count);
+    updateProgress(s.drawn_count, s.total);
     renderPendingStrip();
 
     // Update viewer badge from initial count
@@ -1234,6 +1368,7 @@
   }
 
   function onPlayerDrawn(msg) {
+    const revealSession = session;
     const player = msg.player;
     const group = msg.assigned_group;
     const slot = msg.group_slot || msg.group_count;
@@ -1256,6 +1391,7 @@
 
     // ── Lottery Spinner → Suspenseful Reveal ──
     showLotterySpinner(participantPool, winnerName, group, avatarUrl, function() {
+      if (session !== revealSession) return;
       showSpotlight(winnerName, group);
       document.dispatchEvent(new CustomEvent('draw:reveal', { detail: { name: winnerName, group: group, slot: slot } }));
 
@@ -1303,6 +1439,7 @@
   }
 
   function onPlayerOverride(msg) {
+    if (msg.session) { onSnapshot(msg.session); return; }
     if (!session) return;
     for (const g of session.groups) {
       clearSlots(g);
@@ -1311,6 +1448,7 @@
   }
 
   function onDrawComplete(msg) {
+    if (msg.session) { onSnapshot(msg.session); return; }
     setBadge('complete');
     showCompleteScreen(msg.seed_hash, msg.total_matches);
   }
@@ -1325,11 +1463,12 @@
 
   /* ── Bulk Drawn (Draw All) ── */
   function onBulkDrawn(msg) {
+    if (msg.session) { onSnapshot(msg.session); return; }
     const results = msg.results || [];
     results.forEach(r => {
       const player = r.player;
-      const group = r.group;
-      const slot = r.slot;
+      const group = r.assigned_group;
+      const slot = r.group_slot;
       if (session) {
         if (!session.assignments[group]) session.assignments[group] = [];
         session.assignments[group].push(player);
@@ -1353,7 +1492,8 @@
 
   /* ── Draw Undone (Undo Last) ── */
   function onDrawUndone(msg) {
-    const group = msg.group;
+    if (msg.session) { onSnapshot(msg.session); return; }
+    const group = msg.from_group;
     const player = msg.player || {};
     const playerName = msg.player_name || player.display_name || player.name;
     if (session && session.assignments[group]) {
@@ -1566,6 +1706,7 @@
   }
 
   function showCompleteScreen(hash, totalMatches) {
+    document.getElementById('waiting-screen').classList.add('hidden');
     document.getElementById('live-content').classList.add('hidden');
     const screen = document.getElementById('complete-screen');
     screen.classList.remove('hidden');
@@ -1577,22 +1718,7 @@
     }
     document.getElementById('spec-comp-matches').textContent = totalMatches || 0;
 
-    // Animate stat counters
-    screen.querySelectorAll('.spec-complete-stat .stat-val').forEach(function(el) {
-      var target = parseInt(el.textContent) || 0;
-      if (target === 0) return;
-      el.textContent = '0';
-      var duration = 900;
-      var startTime = null;
-      function animate(ts) {
-        if (!startTime) startTime = ts;
-        var progress = Math.min((ts - startTime) / duration, 1);
-        var eased = 1 - Math.pow(1 - progress, 3);
-        el.textContent = Math.round(eased * target);
-        if (progress < 1) requestAnimationFrame(animate);
-      }
-      requestAnimationFrame(animate);
-    });
+    // Published totals must stay authoritative, including during late joins.
 
     // Populate trust footer
     const trustFooter = document.getElementById('trust-footer');
@@ -1616,19 +1742,21 @@
         const card = document.createElement('div');
         card.className = 'spec-group-card';
         card.style.animationDelay = (gIdx * 120) + 'ms';
+        const advance = Number(session.advancement?.[g] || 0);
         card.innerHTML =
-          '<div class="spec-group-header"><span class="spec-group-letter">Group ' + g + '</span></div>' +
+          '<div class="spec-group-header"><span class="spec-group-letter">Group ' + drawEscape(g) + '</span>' +
+          (advance ? '<span>Top ' + advance + ' qualify</span>' : '') + '</div>' +
           '<div>' + players.map((p, i) => {
             const potHtml = p.pot ? '<span class="pot-badge pot-' + p.pot + '">P' + p.pot + '</span>' : '';
             const avUrl = p.avatar_url || '';
             const avHtml = avUrl
-              ? '<img class="slot-avatar" src="' + avUrl + '" alt="" style="display:block">'
+              ? '<img class="slot-avatar" src="' + drawEscape(avUrl) + '" alt="" style="display:block">'
               : '<span class="slot-avatar-ph"></span>';
             return '<div class="spec-slot filled revealed">' +
               '<span class="slot-num">' + (i + 1) + '</span>' +
               potHtml +
               avHtml +
-              '<div style="flex:1"><span class="player-name" style="opacity:1;transform:none;color:#fff">' + (p.display_name || p.name || '?') + '</span></div>' +
+              '<div style="flex:1"><span class="player-name" style="opacity:1;transform:none;color:#fff">' + drawEscape(p.display_name || p.name || '?') + '</span></div>' +
             '</div>';
           }).join('') + '</div>';
         grid.appendChild(card);
@@ -1642,6 +1770,11 @@
   // Lottery Spinner (CS:GO case-unboxing)
   // ══════════════════════════════════════════════
 
+  function drawEscape(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  }
+
   function showLotterySpinner(poolNames, winnerName, groupLetter, avatarUrl, onComplete) {
     const overlay = document.getElementById('lottery-overlay');
     const strip = document.getElementById('lottery-strip');
@@ -1649,7 +1782,7 @@
     const nameEl = document.getElementById('lottery-result-name');
     const groupEl = document.getElementById('lottery-result-group');
 
-    if (!overlay || poolNames.length < 2) { onComplete(); return; }
+    if (!overlay || poolNames.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { onComplete(); return; }
 
     const ITEM_W = 180;
     const REEL_LEN = 60;
@@ -1669,7 +1802,7 @@
     }
 
     strip.innerHTML = reelNames.map((name, i) =>
-      '<div class="lottery-item' + (i === WINNER_POS ? ' winner' : '') + '">' + name + '</div>'
+      '<div class="lottery-item' + (i === WINNER_POS ? ' winner' : '') + '">' + drawEscape(name) + '</div>'
     ).join('');
 
     const viewportW = overlay.querySelector('.lottery-viewport').offsetWidth || 780;
@@ -1748,12 +1881,12 @@
       const avatarUrl = p.avatar_url || '';
       let avatar = '';
       if (avatarUrl) {
-        avatar = '<img src="' + avatarUrl + '" alt="" style="width:22px;height:22px;border-radius:50%;margin-right:6px;">';
+        avatar = '<img src="' + drawEscape(avatarUrl) + '" alt="" style="width:22px;height:22px;border-radius:50%;margin-right:6px;">';
       } else {
         const initial = name.charAt(0).toUpperCase();
-        avatar = '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--accent,#6366f1),#a855f7);color:#fff;font-size:11px;font-weight:600;margin-right:6px;">' + initial + '</span>';
+        avatar = '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--accent,#6366f1),#a855f7);color:#fff;font-size:11px;font-weight:600;margin-right:6px;">' + drawEscape(initial) + '</span>';
       }
-      return '<span class="spec-pending-item" data-pending-id="' + pId + '">' + avatar + name + '</span>';
+      return '<span class="spec-pending-item" data-pending-id="' + pId + '">' + avatar + drawEscape(name) + '</span>';
     }).join('');
 
     // Duplicate content for seamless CSS marquee scroll
@@ -1796,6 +1929,9 @@
   // Init
   // ══════════════════════════════════════════════
 
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({action: 'snapshot'}));
+  });
   connect();
 
   // Expose chroma toggle globally for button onclick

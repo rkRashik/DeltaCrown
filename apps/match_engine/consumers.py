@@ -29,7 +29,6 @@ from django.utils import timezone
 from apps.tournaments.security import TournamentRole, get_user_tournament_role
 from apps.tournaments.services.match_lobby_service import (
     resolve_participant_lobby_access,
-    validate_match_room_admin_token,
 )
 
 logger = logging.getLogger(__name__)
@@ -255,7 +254,10 @@ class MatchConsumer(AsyncJsonWebsocketConsumer):
 
         self.tournament_id = match.tournament_id
         self.user_role = await database_sync_to_async(get_user_tournament_role)(self.user)
-        self.is_official_staff = bool(self.user_role in (TournamentRole.ORGANIZER, TournamentRole.ADMIN))
+        self.is_official_staff = bool(
+            getattr(self.user, "is_staff", False)
+            or getattr(getattr(match, "tournament", None), "organizer_id", None) == self.user.id
+        )
         self.is_admin_mode = False
         self.chat_display_name = self.user.username  # Set after side resolution below
         self.chat_avatar_url = None  # Resolved lazily on first chat message
@@ -323,24 +325,7 @@ class MatchConsumer(AsyncJsonWebsocketConsumer):
             query_string = query_string.decode("utf-8", errors="ignore")
         query_params = parse_qs(query_string, keep_blank_values=False)
         admin_requested = str((query_params.get("admin") or [""])[0]).strip().lower() in {"1", "true", "yes", "y", "on"}
-        admin_token = str((query_params.get("admin_token") or [""])[0]).strip()
-        if self.is_official_staff and (not self.is_participant or admin_requested):
-            # RP.B — Auto-promote staff to admin only when they are NOT a
-            # participant of this match, OR when they explicitly request
-            # admin mode via ``?admin=1``. Staff who are playing get the
-            # participant UX by default. This preserves the P0.C fix (pure
-            # moderators can enter disputed lobbies) without leaking admin
-            # controls to players who happen to also be staff.
-            self.is_admin_mode = True
-            if admin_requested and admin_token:
-                session = self.scope.get("session")
-                _ = validate_match_room_admin_token(
-                    session,
-                    token=admin_token,
-                    user_id=self.user.id,
-                    tournament_id=match.tournament_id,
-                    match_id=self.match_id,
-                )
+        self.is_admin_mode = self.is_official_staff and (not self.is_participant or admin_requested)
 
         if self.is_admin_mode:
             self.is_participant = False
@@ -523,7 +508,16 @@ class MatchConsumer(AsyncJsonWebsocketConsumer):
         await self.send_json({"type": "match_state_changed", "data": event.get("data", {})})
 
     async def match_room_event(self, event: Dict[str, Any]) -> None:
-        await self.send_json({"type": "match_room_event", "data": event.get("data", {})})
+        data = event.get("data") or {}
+        payload = data.get("payload") or {}
+        await self.send_json({
+            "type": "match_room_event",
+            "data": {
+                "event": data.get("event"),
+                "timestamp": data.get("timestamp"),
+                "payload": {"message": payload["message"]} if payload.get("message") else {},
+            },
+        })
 
     async def match_chat_event(self, event: Dict[str, Any]) -> None:
         data = dict(event.get("data", {}))
@@ -983,7 +977,9 @@ class MatchConsumer(AsyncJsonWebsocketConsumer):
             return (
                 Match.objects
                 .filter(id=match_id)
+                .select_related("tournament")
                 .only(
+                    "tournament__organizer_id",
                     "id", "tournament_id", "state",
                     "participant1_id", "participant2_id",
                     "participant1_name", "participant2_name",

@@ -825,3 +825,75 @@ body.toc-task-app {
 .toc-round-rule label[hidden] { display: none; }
 .toc-round-rule select, .toc-round-rule input { min-height: 36px; padding: 4px 8px; border-radius: 8px; border: 1px solid rgb(148 163 184 / .25); background: transparent; color: inherit; font-size: 13px; }
 .toc-round-rule button { min-height: 36px; padding: 0 8px; font-size: 12px; color: #f87171; }
+
+.toc-schedule-wizard {
+  box-sizing: border-box;
+  width: min(640px, calc(100% - 24px));
+  max-height: min(90vh, 90dvh);
+  margin: auto;
+  border: 1px solid var(--ws-border, #34363e);
+  border-radius: 14px;
+  background: var(--ws-surface, #17191d);
+  color: var(--ws-ink, #f2f1ed);
+  color-scheme: inherit;
+  padding: 0;
+}
+.toc-schedule-wizard::backdrop { background: rgb(0 0 0 / .7); }
+.toc-schedule-wizard form { display: flex; flex-direction: column; max-height: min(90vh, 90dvh); }
+.toc-schedule-head, .toc-schedule-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px clamp(14px, 4vw, 24px); }
+.toc-schedule-head { border-bottom: 1px solid var(--ws-border); }
+.toc-schedule-head h2 { font-size: 1.25rem; font-weight: 650; }
+.toc-schedule-head p, .toc-schedule-status { color: var(--ws-muted); font-size: .875rem; }
+.toc-schedule-body { overflow-y: auto; padding: 16px clamp(14px, 4vw, 24px); min-height: 0; }
+.toc-schedule-body > * + * { margin-top: 16px; }
+.toc-schedule-body label { display: block; min-width: 0; font-size: .875rem; }
+.toc-schedule-body :is(select, input:not([type=checkbox])) {
+  display: block; width: 100%; min-height: 44px; min-width: 0; margin-top: 4px;
+  padding: 6px 8px; border: 1px solid var(--ws-border); border-radius: 7px;
+  color: var(--ws-ink); background: var(--ws-raised);
+}
+.toc-schedule-block { min-width: 0; padding: 0 0 12px; border-bottom: 1px solid var(--ws-border); }
+.toc-schedule-block :is(legend, summary) { font-weight: 650; padding-block: 4px 8px; }
+.toc-schedule-block summary { cursor: pointer; }
+.toc-schedule-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; margin-top: 8px; }
+.toc-schedule-days { display: grid; grid-template-columns: repeat(4, minmax(44px, 1fr)); gap: 4px; }
+.toc-schedule-days label { position: relative; min-height: 44px; cursor: pointer; }
+.toc-schedule-days input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.toc-schedule-days label > span:first-of-type {
+  display: grid; place-content: center; min-height: 44px; border: 1px solid var(--ws-border);
+  border-radius: 7px; color: var(--ws-muted);
+}
+.toc-schedule-days input:checked + span { color: var(--ws-ink); background: var(--ws-raised); border-color: var(--ws-gold); font-weight: 650; }
+.toc-schedule-days input:focus-visible + span { outline: 2px solid var(--ws-gold); outline-offset: 2px; }
+.toc-schedule-body .toc-schedule-check { display: flex; align-items: center; gap: 9px; min-height: 40px; }
+.toc-schedule-check input { appearance: auto; accent-color: var(--ws-gold); }
+.toc-schedule-actions { justify-content: flex-end; border-top: 1px solid var(--ws-border); }
+.toc-schedule-wizard button { padding: 6px 12px; min-height: 44px; min-width: 44px; border: 1px solid var(--ws-border); border-radius: 8px; }
+.toc-schedule-wizard #as-submit { background: var(--ws-gold); color: var(--ws-canvas, #141414); font-weight: 650; }
+.toc-schedule-wizard button:disabled { opacity: .5; }
+.toc-schedule-plan h3 { padding-block: 8px; font-size: .875rem; font-weight: 650; color: var(--ws-gold); }
+.toc-schedule-plan li { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 10px; font-size: .875rem; padding-block: 8px; border-bottom: 1px solid var(--ws-border); }
+.toc-schedule-plan time { color: var(--ws-muted); font-variant-numeric: tabular-nums; }
+@media (min-width: 390px) {
+  .toc-schedule-days { grid-template-columns: repeat(7, minmax(44px, 1fr)); gap: 2px; }
+}
+@media (max-width: 370px) {
+  .toc-schedule-grid { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* Scheduling rules and authoritative preview are separate panes. */
+.toc-schedule-wizard{width:min(1080px,calc(100% - 24px))}
+.toc-schedule-settings{min-width:0}
+.toc-schedule-settings>*+*{margin-top:16px}
+.toc-schedule-pane-title{color:var(--ws-ink);font-size:18px;font-weight:650;margin-bottom:16px}
+.toc-schedule-preview-pane{min-width:0;background:var(--ws-raised);padding:20px;border-radius:8px}
+.toc-schedule-preview-pane .toc-schedule-status{line-height:1.5}
+.toc-schedule-plan{margin-top:16px}
+.toc-schedule-plan h3{color:var(--ws-ink);font-size:15px;padding-top:16px}
+.toc-schedule-plan li{align-items:baseline;gap:12px;padding-block:12px}
+@media(min-width:900px){
+ .toc-schedule-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;align-items:start}
+ .toc-schedule-body>*+*{margin-top:0}
+ .toc-schedule-preview-pane{position:sticky;top:0;max-height:calc(90dvh - 180px);overflow-y:auto}
+}
+@media(max-width:899px){.toc-schedule-preview-pane{margin-top:24px;padding:16px}}

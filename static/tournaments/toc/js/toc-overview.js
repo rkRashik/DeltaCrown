@@ -273,6 +273,17 @@
       }
     }
 
+    const goLive = transitions.find(transition => transition.to_status === 'live');
+    if (goLive) {
+      recommended.classList.remove('hidden');
+      const action = document.createElement('button');
+      action.type = 'button';
+      action.className = 'toc-text-button';
+      action.textContent = goLive.can_transition ? 'Go live' : 'Review start requirements';
+      action.addEventListener('click', () => openTransitionModal([goLive]));
+      recommended.append(action);
+    }
+
     const advance = $('#btn-transition');
     if (advance) {
       advance.classList.toggle('hidden', !transitions.length);

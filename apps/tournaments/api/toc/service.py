@@ -736,7 +736,9 @@ class TOCService:
             # Stage-aware current key for group_playoff
             if fmt == 'group_playoff' and inner_stage == 'knockout_stage':
                 current_key = 'knockout_live'
-            elif fmt == 'group_playoff' and inner_stage == 'group_stage':
+            elif fmt == 'group_playoff' and group_stage_complete and not knockout_bracket_generated:
+                current_key = 'generate_playoffs'
+            elif fmt == 'group_playoff':
                 current_key = 'group_stage_live'
             else:
                 current_key = 'live'
@@ -1231,10 +1233,10 @@ class TOCService:
                 'label': 'Start Tournament',
                 'icon': 'play',
                 'action': 'transition',
-                'target': 'in_progress',
+                'target': Tournament.LIVE,
             })
 
-        elif status == 'in_progress':
+        elif status == Tournament.LIVE:
             actions.append({
                 'id': 'broadcast_update',
                 'label': 'Broadcast Update',

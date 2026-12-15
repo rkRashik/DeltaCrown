@@ -410,16 +410,17 @@ class TestMatchConsumerLobbyWindowGate:
         consumer.accept.assert_not_awaited()
 
     @pytest.mark.asyncio
-    async def test_connect_allows_toc_authorized_admin_mode(self, monkeypatch):
+    async def test_connect_allows_match_organizer_admin_mode(self, monkeypatch):
         import apps.match_engine.consumers as consumers_module
         from apps.tournaments.security import TournamentRole
 
         consumer = self._build_consumer(user_id=999, username="organizer")
-        consumer.scope["query_string"] = b"admin=1&admin_token=valid-token"
+        consumer.scope["query_string"] = b"admin=1"
         consumer._get_match = AsyncMock(
             return_value=SimpleNamespace(
                 id=42,
                 tournament_id=77,
+                tournament=SimpleNamespace(organizer_id=999),
                 state="scheduled",
                 participant1_id=101,
                 participant2_id=202,
@@ -433,11 +434,6 @@ class TestMatchConsumerLobbyWindowGate:
             consumers_module,
             "get_user_tournament_role",
             lambda _user: TournamentRole.ORGANIZER,
-        )
-        monkeypatch.setattr(
-            consumers_module,
-            "validate_match_room_admin_token",
-            lambda _session, **_kwargs: True,
         )
 
         await consumer.connect()

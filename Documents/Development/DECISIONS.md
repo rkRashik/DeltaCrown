@@ -2,6 +2,22 @@
 
 Decision state is independent of implementation status. Accepted constraints are binding; proposals authorize no infrastructure changes. Revisit through a new dated entry instead of rewriting history. Current task state: [BACKLOG](BACKLOG.md).
 
+### ADR-024
+
+**2026-12-14 / Local candidate for OL-16.** Extend the existing tournament rewards read model and use a shared browser renderer for Detail and Hub. The displayed placement pool covers the larger of the declared pool and explicit placement allocations in each currency. Special awards appear once, outside the placement pool. The Hub keeps its authenticated reward and claim records. Publication controls displayed recipients. The homepage keeps cached public event content and resolves viewer actions per request. This design adds no migration and awaits owner visual review.
+
+**2026-12-15 / Hub continuation for OL-16.** The server renders the viewer’s next action from the existing Hub resolver and uses the same contract after polling. Milestones are scheduled timestamps and registration totals count confirmed entries. Room entry, attendance, registration and claims keep their existing endpoints and authorization. Personal match notices use the tournament’s participant identity resolver. No migration is required.
+
+**2026-12-15 / Visual reset for OL-16.** Scope the competition tokens to the Hub, Match Lobby and rewards. Lead registration with event art and match states with the next decision. Use the configured prize pool, funded placements and awards for the shared rewards composition across Detail and Hub. The existing icon runtime remains in use and original local vector art supports prizes and the waiting state.
+
+**2026-12-15 / OL-16 rehearsal integrity.** Broadcast authoritative public draw snapshots after bulk assignments and finalization. Match Room broadcasts signal changes and each browser recovers its own authorized snapshot. Standings and eligibility use server-recorded outcomes. Keep private rehearsal evidence out of Git.
+
+**OL-16 verification follow-up.** Render standing stage and tournament lifecycle from their respective server fields. A completed event retains its knockout bracket as a record. Portrait initials render independently of image delivery.
+
+**2026-12-15 / OL-16 schedule publishing.** The existing wizard previews the server’s actual fixture plan. The publish request recomputes against locked fixtures and requires the same plan. Daily windows use the tournament timezone. Scheduling keeps match duration in existing lobby metadata so later edits can detect actual overlaps.
+
+**OL-16 match follow-up.** The Match Room derives its phase strip from the existing workflow and displays elapsed time only when a match start was recorded. The mobile lobby preserves the selected Hub tab when a room opens. Credentials and result actions continue to use the existing Match Room payload and permissions.
+
 ### ADR-023
 
 **2026-12-14 / Accepted for CL-08.** Sync Google profile claims during the existing sign-in. Store the Google image URL as a fallback behind the uploaded avatar. Fill an empty display name or language and use valid Google values for newly created profiles. Retain existing user choices. The sign-in callback supplies the data, so returning linked users receive it on their next Google sign-in without stored provider tokens.

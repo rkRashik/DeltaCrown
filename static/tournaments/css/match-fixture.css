@@ -1,0 +1,118 @@
+/* Competition stage and match workspace. Existing engine phases own their state. */
+#match-room-shell .room-event-name {
+  color: var(--olc-ink);
+  font: 600 clamp(15px, 2vw, 20px)/1.2 var(--olc-ui);
+}
+.room-fixture {
+  --phase-ink: var(--olc-accent);
+  display: grid; overflow: hidden;
+  background: var(--olc-raised); border-radius: var(--olc-radius);
+}
+[data-match-phase="live"] .room-fixture { --phase-ink: var(--olc-success); }
+[data-match-phase="completed"] .room-fixture { --phase-ink: var(--olc-ink); }
+.room-versus {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  gap: clamp(12px, 3vw, 32px); align-items: start;
+  padding: clamp(20px, 4vw, 48px) clamp(12px, 3vw, 32px);
+  position: relative; isolation: isolate; overflow: hidden;
+}
+.room-fixture-mark {
+  position: absolute; width: clamp(152px, 42%, 320px); height: auto;
+  inset-block-start: 50%; inset-inline-start: 50%; transform: translate(-50%, -50%);
+  color: var(--olc-boundary); opacity: .23; z-index: -1; pointer-events: none;
+}
+.room-versus-side { display: grid; min-width: 0; text-align: center; justify-items: center; align-content: start; gap: 8px; }
+.room-versus-away > :last-child { order: -1; }
+.room-versus-center { display: grid; justify-items: center; align-self: start; padding-top: 12px; gap: 3px; }
+.room-versus-label {
+  color: var(--olc-ink); font: 600 clamp(23px, 4.5vw, 42px)/.95 var(--olc-display);
+  background: var(--olc-raised); padding: 4px;
+}
+.room-series-format {
+  color: var(--olc-muted); background: var(--olc-raised);
+  font: 600 12px/1.5 var(--olc-ui); font-variant-numeric: tabular-nums;
+}
+#match-room-shell :is(#hero-team-a-logo, #hero-team-b-logo) {
+  width: clamp(48px, 9vw, 80px); height: clamp(48px, 9vw, 80px);
+  color: var(--olc-ink); background: var(--olc-high); border: 0;
+  border-radius: 50%; box-shadow: none;
+}
+#match-room-shell .room-versus-side [id$="-logo"] > span {
+  color: inherit; background: transparent; font: 600 clamp(18px, 3vw, 29px)/1 var(--olc-display);
+}
+#match-room-shell :is(#hero-team-a-name, #hero-team-b-name) {
+  overflow-wrap: anywhere; white-space: normal; color: var(--olc-ink);
+  font: 600 clamp(16px, 3.5vw, 29px)/1.13 var(--olc-display);
+}
+#match-room-shell :is(#hero-team-a-meta, #hero-team-b-meta) {
+  color: var(--olc-muted); font: 500 12px/1.45 var(--olc-ui); letter-spacing: 0;
+}
+.room-fixture-status {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto;
+  gap: 9px 12px; align-items: baseline; background: var(--olc-high);
+  padding: 12px clamp(12px, 3vw, 28px);
+}
+.room-phase-title {
+  color: var(--phase-ink); overflow-wrap: anywhere;
+  font: 600 clamp(16px, 3.4vw, 22px)/1.2 var(--olc-ui);
+}
+.room-fixture-clock {
+  display: flex; flex-wrap: wrap; gap: 2px 10px; justify-content: end; max-width: 45vw;
+  color: var(--olc-muted); font: 500 12px/1.35 var(--olc-ui); font-variant-numeric: tabular-nums;
+}
+.room-fixture-clock [id^="nav-"]:has(span:empty) { display: none; }
+#phase-tracker { display: flex; gap: 4px; grid-column: 1 / -1; margin: 0; padding: 0; list-style: none; }
+.room-phase-segment { flex: 1; min-width: 0; height: 4px; border-radius: 2px; background: var(--olc-boundary); }
+.room-phase-segment.is-complete { background: var(--olc-muted); }
+.room-phase-segment[aria-current="step"] { background: var(--phase-ink); }
+
+.room-stage { display: grid; gap: 12px; padding-inline: clamp(2px, 1.2vw, 12px); min-width: 0; }
+.room-stage h3 { color: var(--olc-ink); font: 600 clamp(24px, 5.2vw, 32px)/1.12 var(--olc-display); }
+.room-stage :is(p, dt) { color: var(--olc-muted); font: 400 14px/1.45 var(--olc-ui); }
+.room-credentials, .room-ready-list { margin: 0; padding: 0; }
+.room-credential, .room-ready-side {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr);
+  gap: 12px; align-items: baseline; padding-block: 12px; border-bottom: 1px solid var(--olc-rule);
+}
+.room-credential dd, .room-ready-side strong {
+  margin: 0; color: var(--olc-ink); text-align: end; overflow-wrap: anywhere;
+  font: 600 15px/1.35 var(--olc-ui); font-variant-numeric: tabular-nums;
+}
+.room-ready-side { color: var(--olc-ink); overflow-wrap: anywhere; }
+.room-ready-side[data-checked="true"] strong, .room-ready-confirmed { color: var(--olc-success); }
+.room-result-action {
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; align-items: center;
+}
+.room-result-action h4 { color: var(--olc-ink); font: 600 16px/1.35 var(--olc-ui); }
+.room-primary-action {
+  min-height: var(--olc-control); justify-self: stretch; padding: 10px 20px;
+  background: var(--olc-accent); color: var(--olc-on-accent);
+  border-radius: var(--olc-radius); font: 600 14px/1.35 var(--olc-ui);
+}
+.room-primary-action:disabled { background: var(--olc-high); color: var(--olc-muted); cursor: not-allowed; }
+.room-stage .room-ready-confirmed { font-weight: 600; }
+@media (min-width: 640px) {
+  .room-result-action { grid-template-columns: minmax(0, 1fr) auto; }
+  .room-ready-access > .room-primary-action { justify-self: start; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .room-primary-action:not(:disabled):active { transform: translateY(1px); }
+}
+
+.room-chat-stream { background: var(--olc-canvas); }
+.room-chat-empty { margin: 0; color: var(--olc-muted); font: 400 14px/1.5 var(--olc-ui); }
+.room-chat-footer { padding: 12px; border-top: 1px solid var(--olc-rule); background: var(--olc-raised); flex: none; }
+.room-chat-composer {
+  display: grid; grid-template-columns: minmax(0,1fr) auto;
+  border: 1px solid var(--olc-boundary); border-radius: var(--olc-radius); background: var(--olc-canvas);
+}
+.room-chat-composer input {
+  min-width: 0; padding: 8px 12px; border: 0;
+  color: var(--olc-ink); background: none; font: 400 16px/1.4 var(--olc-ui);
+}
+.room-chat-composer input::placeholder { color: var(--olc-muted); opacity: 1; }
+.room-chat-composer button {
+  min-height: var(--olc-control); min-width: var(--olc-control);
+  display: grid; place-items: center; color: var(--olc-accent);
+}
+.room-chat-composer button:hover { background: var(--olc-high); }

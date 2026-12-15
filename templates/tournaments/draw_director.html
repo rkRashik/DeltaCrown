@@ -1250,6 +1250,8 @@
     .wizard-tournament-badge { display: none; }
   }
 </style>
+<link rel="stylesheet" href="{% static 'tournaments/draw/draw-editorial.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/draw/draw-director.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block draw_body %}
@@ -1278,6 +1280,16 @@
   </div>
 
   {# ━━━ Progress ━━━ #}
+  <div class="dd-output-bar">
+    <div><strong>Audience output</strong>
+      <a href="{% url 'tournaments:group_draw_live' tournament.slug %}?broadcast=1" target="_blank" rel="noopener">Open clean feed</a>
+    </div>
+    <div><strong>Local recording</strong>
+      <a href="{% url 'tournaments:group_draw_live' tournament.slug %}" target="_blank" rel="noopener">Open viewer tools to record</a>
+    </div>
+    <div id="dd-audio-dock"></div>
+  </div>
+
   <div class="dd-progress">
     <div id="dd-progress-fill" class="dd-progress-fill" style="width:0%"></div>
   </div>
@@ -1354,7 +1366,7 @@
 
         <button id="btn-init" class="dd-btn-primary" data-click="DrawDirector.openConfig">
           <span class="pulse-ring"></span>
-          <i data-lucide="shuffle" style="width:18px;height:18px"></i> Initialize Draw
+          <i data-lucide="shuffle" style="width:18px;height:18px"></i> Open preflight
         </button>
         <button id="btn-draw" class="dd-btn-primary" style="display:none" disabled data-click="DrawDirector.drawNext">
           <span class="pulse-ring"></span>
@@ -1436,18 +1448,15 @@
   </div>
 
   {# ━━━ DRAW COMMAND CENTER — Full-Screen Tabbed Wizard ━━━ #}
-  <div id="config-overlay" class="dd-config-overlay">
+  <div id="config-overlay" class="dd-config-overlay" role="dialog" aria-modal="true" aria-labelledby="dd-config-title">
     <div class="dd-wizard-shell">
       <div class="wizard-ambient-glow"></div>
 
       {# ── Header ── #}
       <div class="wizard-header">
         <div>
-          <h1 class="wizard-header-title">
-            <i data-lucide="crosshair" style="width:24px;height:24px;color:var(--dc-accent);filter:drop-shadow(0 0 12px rgba(var(--dc-accent-rgb),0.8))"></i>
-            DRAW COMMAND CENTER
-          </h1>
-          <p class="wizard-header-sub">Configure tournament format, rules and broadcast behaviour</p>
+          <h1 class="wizard-header-title" id="dd-config-title" tabindex="-1">Draw Command Center</h1>
+          <p class="wizard-header-sub">Check the draw setup and test audio before going live.</p>
         </div>
         <div class="wizard-tournament-badge">
           <i data-lucide="shield" class="badge-icon" style="width:13px;height:13px"></i>
@@ -1459,20 +1468,34 @@
       <div class="wizard-body">
 
         {# ── Left Navigation Rail ── #}
-        <nav class="wizard-nav">
-          <button class="wizard-nav-btn active" data-click="DrawDirector.openTab" data-click-args='["tab-structure"]'>
-            <i data-lucide="layout-template"></i> Structure &amp; Seeding
+        <nav class="wizard-nav" aria-label="Draw setup">
+          <button class="wizard-nav-btn active" aria-current="step" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-preflight"]'>Preflight</button>
+          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-structure"]'>
+            <i data-lucide="layout-template"></i> Groups &amp; seeding
           </button>
-          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-args='["tab-rules"]'>
-            <i data-lucide="gavel"></i> Rules &amp; Constraints
+          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-rules"]'>
+            <i data-lucide="gavel"></i> Rules
           </button>
-          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-args='["tab-broadcast"]'>
-            <i data-lucide="radio"></i> Broadcast Settings
+          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-broadcast"]'>
+            <i data-lucide="radio"></i> Broadcast
           </button>
         </nav>
 
         {# ── TAB 1: Structure & Seeding ── #}
-        <div id="tab-structure" class="wizard-tab-panel active">
+        <div id="tab-preflight" class="wizard-tab-panel active">
+          <h2 class="dd-pref-title">Launch readiness</h2>
+          <dl class="dd-checklist">
+            <div><dt>Connection</dt><dd id="dd-preflight-connection">Connecting</dd></div>
+            <div><dt>Group capacity</dt><dd id="dd-preflight-capacity">Checking slots</dd></div>
+            <div><dt>Advancement</dt><dd id="dd-preflight-advancement">Checking rules</dd></div>
+          </dl>
+          <section class="dd-preflight-audio" aria-labelledby="dd-audio-title">
+            <h2 class="dd-pref-title" id="dd-audio-title">Audio on this device</h2>
+            <p>Preview music and announcements here. Open the viewer to enable sound there separately.</p>
+            <div id="dd-audio-preflight"><p id="dd-audio-fallback">Audio controls are loading.</p></div>
+          </section>
+        </div>
+        <div id="tab-structure" class="wizard-tab-panel">
 
           {# ── Smart Presets ── #}
           <div class="wiz-section-label">Smart Presets</div>
@@ -1481,7 +1504,7 @@
           </div>
 
           {# ── Architecture Map + Fill Strategy ── #}
-          <div style="display:grid;grid-template-columns:1fr 280px;gap:18px;margin-bottom:18px">
+          <div class="dd-setup-grid">
 
             {# Architecture Map bento card #}
             <div class="bento-card">
@@ -1535,7 +1558,7 @@
 
           {# ── Pot Seeding + Locked Seeds — Split bento card ── #}
           <div class="bento-card" style="margin-bottom:0">
-            <div style="display:grid;grid-template-columns:1fr 1px 1fr;gap:24px">
+            <div class="dd-seeding-grid">
 
               {# Pot Seeding Engine #}
               <div>
@@ -1579,7 +1602,7 @@
         {# ── TAB 2: Rules & Constraints ── #}
         <div id="tab-rules" class="wizard-tab-panel">
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+          <div class="dd-rules-grid">
 
             {# ── Matchmaking Rules ── #}
             <div style="display:flex;flex-direction:column;gap:14px">
@@ -1644,13 +1667,21 @@
 
         {# ── TAB 3: Broadcast Settings ── #}
         <div id="tab-broadcast" class="wizard-tab-panel">
+          <form method="post" class="mb-5 space-y-3">
+            {% csrf_token %}
+            {% if draw_schedule_error %}<p role="alert">{{ draw_schedule_error }}</p>{% endif %}
+            <label for="draw-start-time">Announce a draw time ({{ tournament.timezone_name|default:"Asia/Dhaka" }})</label>
+            <input id="draw-start-time" name="draw_starts_at" type="datetime-local" required>
+            <button type="submit" class="rounded-lg bg-white/10 px-4 py-3">Publish draw time</button>
+            {% if draw_starts_at %}<p>Scheduled <time datetime="{{ draw_starts_at|date:'c' }}">{{ draw_starts_at|date:"j M, H:i T" }}</time></p>{% endif %}
+          </form>
 
           {# ── Studio Visuals ── #}
           <div class="bento-card" style="margin-bottom:18px">
             <div class="bento-card-title" style="margin-bottom:18px">
               <i data-lucide="monitor-play"></i> Studio Visuals
             </div>
-            <div style="display:grid;grid-template-columns:1fr 2fr;gap:18px">
+            <div class="dd-setup-grid dd-visual-grid">
               <div>
                 <label style="display:block;font-family:'Space Grotesk',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.25);margin-bottom:6px">Accent Hex</label>
                 <div class="bc-color-wrap">
@@ -1693,11 +1724,12 @@
 
       {# ── Footer ── #}
       <div class="wizard-footer">
+        <p id="dd-launch-status" role="status"></p>
         <button class="wizard-cancel-btn" data-click="DrawDirector.closeConfig">Cancel</button>
-        <button class="wizard-init-btn" data-click="DrawDirector.confirmInit">
+        <button class="wizard-init-btn" aria-describedby="dd-launch-status" data-click="DrawDirector.confirmInit">
           <span class="shimmer"></span>
           <i data-lucide="play" style="width:18px;height:18px;fill:currentColor"></i>
-          INITIALIZE DRAW
+          Launch draw
         </button>
       </div>
 
@@ -1721,6 +1753,7 @@
 {% endblock %}
 
 {% block draw_js %}
+{{ participants_data|json_script:"draw-participants-data" }}
 <script nonce="{{ request.csp_nonce }}">
 (function() {
   'use strict';
@@ -1737,7 +1770,7 @@
 
   // ── Pre-loaded from Django context (server-rendered) ──
   const GROUPS_DATA = {{ groups_json|safe }};
-  const PARTICIPANTS_DATA = {{ participants_json|safe }};
+  const PARTICIPANTS_DATA = JSON.parse(document.getElementById("draw-participants-data").textContent);
   const TIEBREAKER_RULES = {{ tiebreaker_rules_json|safe }};
   const GROUP_ARCH = {{ group_arch_json|safe }};
   const TOURNAMENT_SLUG = '{{ tournament.slug }}';
@@ -1834,6 +1867,11 @@
     const dot = document.getElementById('ws-dot');
     const label = document.getElementById('ws-label');
     dot.className = 'ws-dot ' + status;
+    const preflightConnection = document.getElementById('dd-preflight-connection');
+    preflightConnection.textContent = status === 'connected' ? 'Connected' :
+      status === 'connecting' ? 'Connecting' : 'Reconnecting';
+    preflightConnection.dataset.ready = String(status === 'connected');
+    renderLaunchStatus();
     if (status === 'connected') {
       label.textContent = 'Connected';
       label.className = '';
@@ -1844,6 +1882,17 @@
       label.textContent = 'OFFLINE — Reconnecting…';
       label.className = 'ws-label-offline';
     }
+  }
+
+  function renderLaunchStatus() {
+    const status = document.getElementById('dd-launch-status');
+    const connection = document.getElementById('dd-preflight-connection');
+    const capacity = document.getElementById('dd-preflight-capacity');
+    const advancement = document.getElementById('dd-preflight-advancement');
+    const message = connection.dataset.ready !== 'true' ? 'Waiting for a connection' :
+      capacity.dataset.ready !== 'true' || advancement.dataset.ready !== 'true' ? 'Review groups & seeding' :
+      'Ready to launch. Audio is optional.';
+    if (status.textContent !== message) status.textContent = message;
   }
 
   /** Enable/disable action buttons based on WS connection state */
@@ -1893,6 +1942,8 @@
   // ══════════════════════════════════════════════
 
   function onSessionSnapshot(s) {
+    if (!s) { if (session) onDrawAborted(); return; }
+    drawInProgress = false;
     session = s;
     renderGroupGrid(s.groups, s.group_size);
     for (const [gName, players] of Object.entries(s.assignments || {})) {
@@ -1908,11 +1959,13 @@
 
     if (s.finalized) {
       setDrawStatus('complete');
-      showCompleteBanner(s.seed_hash);
+      showCompleteBanner(s.seed_hash, s.total_matches);
+      showLiveControls(false);
     } else if (s.drawn_count > 0) {
       setDrawStatus('live');
       showLiveControls(true);
       updateDrawButton(s.remaining > 0);
+      document.getElementById('btn-finalize').disabled = s.remaining > 0;
     } else {
       setDrawStatus('live');
       showLiveControls(true);
@@ -1980,7 +2033,9 @@
 
     const isManual = drawMode === 'manual' || msg.manual;
 
+    const revealSession = session;
     function applyResult() {
+      if (session !== revealSession) return;
       const card = document.querySelector('.dd-group-card[data-group="' + group + '"]');
       if (card) { card.classList.add('receiving'); setTimeout(() => card.classList.remove('receiving'), 2000); }
       fillSlot(group, slot, p, true);
@@ -2004,6 +2059,7 @@
   }
 
   function onPlayerOverride(msg) {
+    if (msg.session) { onSessionSnapshot(msg.session); return; }
     if (!session) return;
     for (const g of session.groups) {
       clearGroupSlots(g);
@@ -2012,6 +2068,7 @@
   }
 
   function onDrawComplete(msg) {
+    if (msg.session) { onSessionSnapshot(msg.session); return; }
     setDrawStatus('complete');
     showCompleteBanner(msg.seed_hash, msg.total_matches);
     showLiveControls(false);
@@ -2028,6 +2085,7 @@
   }
 
   function onBulkDrawn(msg) {
+    if (msg.session) { onSessionSnapshot(msg.session); return; }
     // Fast-forward: apply all results at once, no spinner
     if (!msg.results) return;
     msg.results.forEach(function(r) {
@@ -2058,6 +2116,7 @@
   }
 
   function onDrawUndone(msg) {
+    if (msg.session) { onSessionSnapshot(msg.session); return; }
     var p = msg.player;
     var group = msg.from_group;
     if (session) {
@@ -2076,17 +2135,17 @@
     var list = document.getElementById('queue-list');
     var avatarHtml = '';
     if (p.avatar_url) {
-      avatarHtml = '<img class="qavatar" src="' + p.avatar_url + '" alt="">';
+      avatarHtml = '<img class="qavatar" src="' + drawEscape(p.avatar_url) + '" alt="">';
     } else {
       var initials = (p.display_name || p.name || '?').charAt(0);
-      avatarHtml = '<span class="qavatar-placeholder">' + initials + '</span>';
+      avatarHtml = '<span class="qavatar-placeholder">' + drawEscape(initials) + '</span>';
     }
     var html = '<div class="dd-queue-item" data-queue-id="' + String(p.user_id || p.registration_id) + '"' +
       " data-player='" + JSON.stringify(p).replace(/'/g, '&#39;') + "'>" +
       '<i data-lucide="grip-vertical" class="grip" style="width:12px;height:12px;flex-shrink:0"></i>' +
       '<span class="qnum">↩</span>' +
       avatarHtml +
-      '<span class="qname">' + (p.display_name || p.name) + '</span></div>';
+      '<span class="qname">' + drawEscape(p.display_name || p.name) + '</span></div>';
     list.insertAdjacentHTML('afterbegin', html);
     document.getElementById('queue-badge').textContent = msg.remaining;
     updateCounters(msg.drawn_count, msg.total, msg.remaining);
@@ -2206,10 +2265,10 @@
     list.innerHTML = participants.map((p, i) => {
       var avatarHtml = '';
       if (p.avatar_url) {
-        avatarHtml = '<img class="qavatar" src="' + p.avatar_url + '" alt="">';
+        avatarHtml = '<img class="qavatar" src="' + drawEscape(p.avatar_url) + '" alt="">';
       } else {
         var initials = (p.display_name || p.name || '?').charAt(0);
-        avatarHtml = '<span class="qavatar-placeholder">' + initials + '</span>';
+        avatarHtml = '<span class="qavatar-placeholder">' + drawEscape(initials) + '</span>';
       }
       return '<div class="dd-queue-item' + (isManual ? ' manual-mode' : '') + '"' +
         ' data-queue-id="' + String(p.user_id || p.registration_id) + '"' +
@@ -2217,7 +2276,7 @@
         '<i data-lucide="grip-vertical" class="grip" style="width:12px;height:12px;flex-shrink:0"></i>' +
         '<span class="qnum">' + (i + 1) + '</span>' +
         avatarHtml +
-        '<span class="qname">' + (p.display_name || p.name) + '</span>' +
+        '<span class="qname">' + drawEscape(p.display_name || p.name) + '</span>' +
       '</div>';
     }).join('');
     document.getElementById('queue-badge').textContent = participants.length;
@@ -2410,7 +2469,7 @@
     overlay.innerHTML =
       '<div class="dd-picker-card">' +
         '<div style="font-size:11px;color:rgba(255,255,255,0.3);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:4px">Assigning</div>' +
-        '<div style="color:#fff;font-weight:700;font-size:18px;font-family:\'Space Grotesk\',sans-serif">' + (player.display_name || player.name) + '</div>' +
+        '<div style="color:#fff;font-weight:700;font-size:18px;font-family:\'Space Grotesk\',sans-serif">' + drawEscape(player.display_name || player.name) + '</div>' +
         '<div style="font-size:11px;color:rgba(255,255,255,0.3);margin:4px 0 0">Select a group:</div>' +
         '<div class="dd-picker-grid">' + btns + '</div>' +
         '<button data-click="closeGroupPicker" style="margin-top:14px;font-size:11px;color:rgba(255,255,255,0.3);background:none;border:none;cursor:pointer;width:100%;text-align:center;padding:6px">Cancel</button>' +
@@ -2537,6 +2596,11 @@
   // Lottery Spinner (CS:GO case-unboxing)
   // ══════════════════════════════════════════════
 
+  function drawEscape(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  }
+
   function showLotterySpinner(poolNames, winnerName, groupLetter, onComplete) {
     const overlay = document.getElementById('lottery-overlay');
     const strip = document.getElementById('lottery-strip');
@@ -2564,7 +2628,7 @@
     }
 
     strip.innerHTML = reelNames.map((name, i) =>
-      '<div class="lottery-item' + (i === WINNER_POS ? ' winner' : '') + '">' + name + '</div>'
+      '<div class="lottery-item' + (i === WINNER_POS ? ' winner' : '') + '">' + drawEscape(name) + '</div>'
     ).join('');
 
     const viewportW = overlay.querySelector('.lottery-viewport').offsetWidth || 720;
@@ -2680,13 +2744,10 @@
       overlay.style.display = 'flex';
       requestAnimationFrame(function() { overlay.classList.add('show'); });
 
-      // Reset to first tab
-      document.querySelectorAll('.wizard-tab-panel').forEach(function(p) { p.classList.remove('active'); });
-      document.querySelectorAll('.wizard-nav-btn').forEach(function(b) { b.classList.remove('active'); });
-      var firstTab = document.getElementById('tab-structure');
-      var firstBtn = document.querySelector('.wizard-nav-btn');
-      if (firstTab) firstTab.classList.add('active');
-      if (firstBtn) firstBtn.classList.add('active');
+      DrawDirector.openTab('tab-preflight', document.querySelector('.wizard-nav-btn'));
+      const audio = document.querySelector('.ol-audio');
+      if (audio) document.getElementById('dd-audio-preflight').append(audio);
+      document.getElementById('dd-config-title').focus();
 
       // Apply game theme colors
       applyGameTheme();
@@ -2705,15 +2766,24 @@
     },
     closeConfig() {
       var overlay = document.getElementById('config-overlay');
+      const audio = document.querySelector('#dd-audio-preflight .ol-audio');
+      if (audio) document.getElementById('dd-audio-dock').append(audio);
       overlay.classList.remove('show');
+      document.getElementById('btn-init').focus();
       setTimeout(function() { overlay.style.display = 'none'; }, 300);
     },
-    openTab(evt, tabId) {
+    openTab(tabId, navButton) {
       document.querySelectorAll('.wizard-tab-panel').forEach(function(p) { p.classList.remove('active'); });
-      document.querySelectorAll('.wizard-nav-btn').forEach(function(b) { b.classList.remove('active'); });
+      document.querySelectorAll('.wizard-nav-btn').forEach(function(b) {
+        b.classList.remove('active');
+        b.removeAttribute('aria-current');
+      });
       var panel = document.getElementById(tabId);
       if (panel) panel.classList.add('active');
-      if (evt && evt.currentTarget) evt.currentTarget.classList.add('active');
+      if (navButton) {
+        navButton.classList.add('active');
+        navButton.setAttribute('aria-current', 'step');
+      }
       if (typeof lucide !== 'undefined') lucide.createIcons();
     },
     setStrategy(el) {
@@ -2865,6 +2935,13 @@
       var adv = parseInt(document.getElementById('cfg-adv-count').value) || 0;
       var total = ng * gs;
       var pCount = PARTICIPANTS_DATA.length;
+      const capacity = document.getElementById('dd-preflight-capacity');
+      const advancement = document.getElementById('dd-preflight-advancement');
+      capacity.textContent = ng < 1 || gs < 2 ? 'Set group count and size' : total + ' slots for ' + pCount + ' entrants';
+      capacity.dataset.ready = String(ng >= 1 && gs >= 2 && total >= pCount);
+      advancement.textContent = adv < 1 || adv >= gs ? 'Set how many advance per group' : adv + ' per group advance';
+      advancement.dataset.ready = String(adv >= 1 && adv < gs);
+      renderLaunchStatus();
       var el = document.getElementById('arch-summary');
       if (!el) return;
       if (ng < 1 || gs < 2) {
@@ -2936,7 +3013,7 @@
       teamSelect.className = 'dd-seed-select dd-seed-team-select';
       teamSelect.innerHTML = '<option value="">— Select Team —</option>';
       PARTICIPANTS_DATA.forEach(function(p) {
-        teamSelect.innerHTML += '<option value="' + p.user_id + '">' + (p.team_name || p.display_name || 'Player #' + p.user_id) + '</option>';
+        teamSelect.innerHTML += '<option value="' + p.user_id + '">' + drawEscape(p.team_name || p.display_name || 'Player #' + p.user_id) + '</option>';
       });
 
       // Arrow
@@ -3075,7 +3152,7 @@
     html += '<div class="dd-pot-pool" data-pot="0">';
     PARTICIPANTS_DATA.forEach(function(p) {
       html += '<div class="dd-pot-chip" draggable="true" data-uid="' + (p.user_id || p.registration_id) + '">' +
-        (p.display_name || p.name) + '</div>';
+        drawEscape(p.display_name || p.name) + '</div>';
     });
     html += '</div></div>';
 
@@ -3143,10 +3220,41 @@
 
   applyGameTheme();
   preRender();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({action: 'snapshot'}));
+  });
   connect();
 })();
 </script>
 <link rel="stylesheet" href="{% static 'tournaments/draw/draw-audio.css' %}?v={{ STATIC_VERSION }}">
 <script src="{% static 'tournaments/draw/draw-audio.js' %}?v={{ STATIC_VERSION }}"></script>
+<script nonce="{{ request.csp_nonce }}">
+  const configDialog = document.getElementById('config-overlay');
+  configDialog.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !configDialog.querySelector('.ol-audio__panel:not([hidden])')) {
+      DrawDirector.closeConfig();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const controls = Array.from(configDialog.querySelectorAll('a[href], button, input, select, textarea'))
+      .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement.tabIndex === -1)) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  });
+  const directorAudio = document.querySelector('.ol-audio');
+  if (directorAudio) {
+    document.getElementById('dd-audio-dock').append(directorAudio);
+    document.getElementById('dd-audio-fallback').remove();
+  } else {
+    document.getElementById('dd-audio-fallback').textContent = 'Audio controls are unavailable on this page.';
+  }
+</script>
 <script src="{% static 'js/csp-delegator.js' %}"></script>
 {% endblock %}

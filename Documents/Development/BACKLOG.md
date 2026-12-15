@@ -23,6 +23,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 | [OL-12](#ol-12) | Technical SEO and Google indexing | P1 | TODO | OL-11/public-page readiness and owner Search Console access |
 | [OL-13](#ol-13) | Production/public launch acceptance | P1 | BLOCKED | Required OL-01 through OL-12 gates; optional R2 is not mandatory |
 | [OL-14](#ol-14) | Tournament experience and organizer workspace | P1 | IN PROGRESS | Complete refinement and rehearse the pilot before owner acceptance |
+| [OL-16](#ol-16) | Tournament Experience 2.0, Phases 1–5 | P1 | IN REVIEW | Consolidated owner review of entry, rewards and the player Hub |
 
 ## OL-INC-01
 
@@ -216,6 +217,25 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 - Independent critique follow-ups beyond the acceptance fixes include keyboard search recovery, consistent phone navigation across task routes, action feedback and heading hierarchy. Additional game profiles and legacy formats require separate validation. Owner acceptance and actual in-game play gate the eFootball Solo 1v1 pilot.
 - Production changes require separate owner approval.
 
+## OL-16
+
+Independent review follow-up covers the broadcast URL contract, completed-state standings, portrait fallbacks, scheduler controls and a fresh LAN rehearsal.
+
+**Tournament Experience 2.0, Phases 1–5**
+
+- Featured tournament cards link to the public event. The separate action follows the viewer's registration or organizer status. Solo capacity is labeled Players.
+- Detail and Hub share configured placement rewards and special awards. Published results and participant claims display from existing result and claim records.
+- Review branch `feature/tournament-experience-v2` started from fetched master `c04b15a0`, including CL-08 and the merged OL-15 tournament work.
+- [Draft PR #107](https://github.com/rkRashik/DeltaCrown/pull/107) tracks owner review. Local PostgreSQL verification passed 140 tests with one optional parser check skipped. Chromium covered the seven requested widths and a synthetic prize claim. Opening Hub Prizes used one rewards request in the candidate and four in the baseline fixture.
+- The owner provisionally accepted Phases 1–2 and authorized the state-aware Hub, mobile-first Hub redesign and consolidated local QA. The Hub now shows the viewer's next action, confirmed entries, published milestones and existing announcement and match updates. Sharing uses public tournament and registration routes.
+- The local review page groups entry and reward previews, signup and check-in, match and completion states, the organizer view and all supported competition formats. Synthetic fixtures and screenshot comparisons are kept in local artifacts.
+- Final local QA passed 182 PostgreSQL tests with one optional parser test skipped. Chromium covered seven widths, 19 additional lifecycle and format cases, and live local check-in, match access and rewards consistency. Real Google provider sign-in and physical devices remain for owner review.
+- Owner visual feedback prompted an editorial redesign of the Overview, Match Lobby and shared rewards, documented in [DESIGN.md](../../DESIGN.md). The integrated branch includes the username policy from PR #108.
+- The match follow-up preserves `2f7ba5c4` and carries a common fixture presentation from the mobile lobby into the Match Room. Progress, room credentials and result actions are easier to find. Live alerts leave the current tab open.
+- Owner approval gates merge and production release.
+
+The owner rejected the first full rehearsal. Active work proceeds in dependency order: integrity, participant Hub and public Detail, broadcast draw, scheduling, Match Room, organizer operations and completion, then integrated verification. The local OL-R01–OL-R18 register maps each rehearsal finding to an acceptance test. Keep the archive and original rehearsal data private and use a disposable copy for destructive verification.
+
 ## OL-15
 
 **Tournament integrity and experience — P0 / IN REVIEW (draft PRs #95 integrity, #94 experience; merge #95 first)**
@@ -356,6 +376,8 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 ### CL-07
 
 **Mobile sign-in UX — P0 / REVIEW**
+
+- 2026-12-15 follow-up: prioritize external browser handoff, preserve the shareable join destination and recover a lost OAuth session by restarting, without authenticating a different session. Local regression tests passed; physical Android Messenger and iOS/Google acceptance remain open.
 
 - Done: code box with `one-time-code`, numeric keyboard, `enterkeyhint`, no `maxlength` (a pasted `123 456` or `Code: 123-456` reaches the script whole and the server also strips to digits); auto-submit when 6 digits are in; resend countdown (30 s, enforced server side as well); "Open Gmail / Outlook / Yahoo Mail" shortcut; Android and iOS specific open-in-browser help (the Chrome intent is Android only); join answers kept on the device until the player has joined; the cursor returns to the code box when the player comes back from the mail app; remembered sessions (ADR-019).
 - Not applicable: the WebOTP API reads SMS only, and we send no SMS. iOS and Android keyboards still suggest the code from the email because the subject carries it.

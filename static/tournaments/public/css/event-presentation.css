@@ -95,3 +95,17 @@
 /* Detail tabs: keyboard focus is a tight inset ring on the tab itself, never a full-width box. */
 [data-detail-tab]:focus { outline: none; }
 [data-detail-tab]:focus-visible { outline: 2px solid var(--ol-saffron); outline-offset: -4px; border-radius: 8px; }
+
+/* Public mobile event: artwork, title, participation and coverage are separate.
+   Do not compress the desktop hero or stack decorative cards. */
+.ol-event-mobile {min-height:100vh;width:100%;background:#101113;display:flex;flex-direction:column;color:#f4f1e9}
+.ol-event-mobile-art {position:relative;aspect-ratio:16/8.8;max-height:260px;overflow:hidden;background:#202226}
+.ol-event-mobile-title {padding:16px 16px 20px}
+.ol-event-mobile-title h1 {font-family:"Barlow Semi Condensed","Noto Sans Bengali",system-ui,sans-serif!important;font-size:clamp(28px,7.4vw,36px)!important;font-weight:600!important;line-height:1.08!important;text-shadow:none!important}
+.ol-event-mobile-entry {margin:0 16px 16px}
+.ol-event-mobile-action {padding:16px;background:#1a1c20;border-radius:8px}
+.ol-event-mobile-deadline {display:flex;align-items:baseline;justify-content:space-between;gap:12px;margin-bottom:16px}
+.ol-event-mobile-deadline [data-countdown] {font-size:20px!important;font-variant-numeric:tabular-nums}
+.ol-event-mobile-capacity {margin:16px 16px 0;padding:12px 0}
+.ol-event-mobile .tdm-section-nav {border-bottom:1px solid rgb(255 255 255/.09)}
+.ol-event-mobile .tdm-tab-btn {min-height:44px}

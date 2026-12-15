@@ -209,6 +209,55 @@ def _seed_rewards_fixture():
 pytestmark = pytest.mark.django_db
 
 
+@pytest.mark.parametrize(
+    ('cash', 'coins', 'awards', 'expected'),
+    [
+        (1500, 0, [], (1500, 0)),
+        (0, 1500, [], (0, 1500)),
+        (1500, 1500, [{'title': 'Golden Boot', 'coins': 300}], (1500, 1500)),
+        (0, 0, [], (0, 0)),
+    ],
+)
+def test_unpublished_rewards_share_configured_pool_and_allocations(cash, coins, awards, expected):
+    tournament = _tournament(_user('pool_org'), _game(), status=Tournament.REGISTRATION_OPEN)
+    registration = _registration(tournament, _user('pool_player'))
+    # Exercise existing events where saved placement amounts exceed the headline fields.
+    tournament.config = {'prizes': {
+        'currency': 'BDT', 'fiat_pool': 0, 'coin_pool': 0,
+        'placements': [{'rank': 1, 'fiat': cash, 'coins': coins}],
+        'special_awards': awards,
+    }}
+    public = TournamentRewardsReadModel.public_payload(tournament)
+    hub = TournamentRewardsReadModel.hub_payload(tournament, registration=registration)
+
+    assert (public['fiat_pool'], public['coin_pool']) == expected
+    for field in ('fiat_pool', 'coin_pool', 'configured_placements', 'special_awards'):
+        assert public[field] == hub[field]
+    assert public['placements'][0]['winner'] is None
+    assert not public['placements_published']
+    assert public['empty_states']['no_prize_configured'] is not bool(cash or coins or awards)
+    assert hub['your_prizes'] == []
+    assert not PrizeTransaction.objects.filter(tournament=tournament).exists()
+
+
+def test_legacy_headline_without_a_split_has_no_configured_placements():
+    tournament = _tournament(_user('headline_org'), _game(), status=Tournament.LIVE)
+    tournament.prize_pool = Decimal('11.25')
+    tournament.prize_deltacoin = 11
+    tournament.prize_distribution = {}
+    tournament.config = {}
+
+    payload = TournamentRewardsReadModel.public_payload(tournament)
+    assert payload['fiat_pool'] == 11.25
+    assert payload['coin_pool'] == 11
+    assert payload['configured_placements'] == []
+
+    tournament.prize_distribution = {'1st': '9.75', '2nd': '2.50'}
+    payload = TournamentRewardsReadModel.public_payload(tournament)
+    assert payload['fiat_pool'] == 12.25
+    assert [row['fiat'] for row in payload['configured_placements']] == [9.75, 2.5]
+
+
 def test_public_payload_excludes_admin_and_claim_fields():
     tournament, _, _, _, _, _ = _seed_rewards_fixture()
 

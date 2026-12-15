@@ -8,6 +8,7 @@ sign-in, then hand over to the full registration form.
 from __future__ import annotations
 
 import re
+from urllib.parse import urlencode, quote, urlsplit
 
 from django.conf import settings
 from django.contrib.auth import logout
@@ -18,7 +19,7 @@ from django.utils.decorators import method_decorator
 from django.views import View
 from django.views.decorators.cache import never_cache
 
-from apps.accounts import email_code
+from apps.accounts import email_code, oauth
 from apps.accounts.remember import keep_fresh
 from apps.common.display_time import to_site_time
 from apps.tournaments.models import Registration
@@ -27,7 +28,6 @@ from apps.tournaments.services import quick_join_service as qj
 from apps.tournaments.services import passport_policy, quick_join_copy
 
 TEMPLATE = 'tournaments/quick_join/page.html'
-IN_APP_UA = re.compile(r'FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|MicroMessenger|Line/', re.I)
 PENDING_LIKE = {Registration.PENDING, Registration.SUBMITTED, Registration.AUTO_APPROVED, Registration.NEEDS_REVIEW}
 SEATED = [Registration.PENDING, Registration.PAYMENT_SUBMITTED, Registration.CONFIRMED]
 
@@ -36,7 +36,7 @@ TRACK = {'email': 'signin', 'code': 'signin', 'invite': 'join'}  # Google or ema
 
 
 def _in_app(request) -> bool:
-    return bool(IN_APP_UA.search(request.META.get('HTTP_USER_AGENT', '')))
+    return oauth.embedded_browser(request)
 
 
 def _platform(request) -> str:
@@ -120,6 +120,19 @@ class QuickJoinView(View):
             tournament = link.tournament
             here = reverse('quick_join', kwargs={'token': link.token})
             self_url = request.build_absolute_uri(here)
+            handoff_params = {}
+            if request.GET.get('lang') in ('bn', 'en') or request.COOKIES.get('qj_lang') in ('bn', 'en'):
+                handoff_params['lang'] = lang
+            if duo.is_duo(tournament):
+                pair = request.GET.get('pair') or request.session.get('qj_pair')
+                if pair:
+                    handoff_params['pair'] = pair[:300]
+            handoff_path = here + ('?' + urlencode(handoff_params) if handoff_params else '')
+            handoff_url = request.build_absolute_uri(handoff_path)
+            intent = 'intent://' + handoff_url.split('://', 1)[-1] + (
+                '#Intent;scheme=' + urlsplit(handoff_url).scheme + ';package=com.android.chrome;'
+                'S.browser_fallback_url=' + quote(handoff_url, safe='') + ';end'
+            )
             current = STEPS.index(TRACK.get(step, step)) if TRACK.get(step, step) in STEPS else None
             t['keep'] = t['keep'].format(days=settings.REMEMBER_DEVICE_DAYS)
             t['invite_lead'] = t['invite_lead'].format(days=duo.INVITE_DAYS)
@@ -135,12 +148,15 @@ class QuickJoinView(View):
                 'step_number': (current or 0) + 1,
                 'step_label': t['s_' + STEPS[current or 0]],
                 'thumb': (tournament.thumbnail_image.url if tournament.thumbnail_image else ''),
-                'chrome_intent': 'intent://' + self_url.split('://', 1)[-1] + '#Intent;scheme=https;package=com.android.chrome;end',
+                'chrome_intent': intent,
+                'handoff_url': handoff_url,
                 'google_enabled': bool(getattr(settings, 'QUICK_JOIN_GOOGLE', False) and settings.GOOGLE_OAUTH_CLIENT_ID),
-                'google_url': reverse('account:google_login') + '?next=' + here,
-                'password_url': reverse('account:login') + '?next=' + here,
+                'google_url': reverse('account:google_login') + '?' + urlencode({'next': handoff_path}, safe='/'),
+                'password_url': reverse('account:login') + '?' + urlencode({'next': handoff_path}, safe='/'),
             })
         ctx.update(extra)
+        if step == 'email' and request.GET.get('google_retry') == '1':
+            ctx.setdefault('error', t['google_retry'])
         if step == 'code':
             domain = (ctx.get('email') or '').rsplit('@', 1)[-1].lower()
             ctx.update(resend_in=email_code.resend_wait(request), mail_app=MAIL_APPS.get(domain))

@@ -470,12 +470,14 @@ class TOCBracketsService:
     # ── Bracket generation / management ────────────────────────
 
     @staticmethod
+    @transaction.atomic
     def generate_bracket(tournament, user, data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Generate bracket from confirmed registrations + seeding.
 
         Sprint 29: Added re-generation guard — prevents accidental
         destruction of an existing bracket. Must reset first.
         """
+        tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
         data = data or {}
         if (
             "third_place_match_enabled" in data or
@@ -528,6 +530,16 @@ class TOCBracketsService:
         # ── Bracket existence guard (bracket-based formats only) ────────────
         existing = Bracket.objects.filter(tournament=tournament).first()
         if existing:
+            if tournament.format == Tournament.GROUP_PLAYOFF:
+                config = (tournament.config or {}).get("knockout_config", {})
+                seeding = data.get("seeding_method")
+                bracket_format = data.get("bracket_format") or data.get("format")
+                same_seeding = not seeding or seeding == config.get("seeding_method", "group_standings")
+                same_format = not bracket_format or bracket_format.replace("_", "-") == config.get("format", "single-elimination")
+                if same_seeding and same_format and not {
+                    "third_place_match_enabled", "bronze_match_enabled",
+                }.intersection(data):
+                    return TOCBracketsService._serialize_bracket(existing)
             raise ValueError(
                 "A bracket already exists. Reset the current bracket "
                 "before generating a new one."
@@ -1536,161 +1548,169 @@ class TOCBracketsService:
         }
 
     @staticmethod
+    @transaction.atomic
     def auto_schedule(tournament, data: Dict, user) -> Dict[str, Any]:
-        """
-        Auto-schedule matches with smart defaults and round-aware boundaries.
-
-        Parameters:
-            start_time           — ISO datetime string
-            match_duration_minutes — minutes per match (default 60)
-            break_minutes        — break between matches (default 15)
-            max_concurrent       — parallel matches per slot (default 1)
-            round_break_minutes  — extra break between rounds (default 30)
-            round_number         — only schedule this round (optional)
-            reschedule_existing  — if True, reschedule already-scheduled matches too
-        """
-        from datetime import timedelta
+        """Plan or publish the same conflict-checked set of assignments."""
+        from collections import Counter, defaultdict
+        from datetime import datetime, timedelta
+        from hashlib import sha256
+        import json
+        from zoneinfo import ZoneInfo
         from django.utils.dateparse import parse_datetime
 
-        start_time_str = data.get("start_time")
-        match_duration = int(data.get("match_duration_minutes", 60))
-        break_between = int(data.get("break_minutes", 15))
-        max_concurrent = max(1, int(data.get("max_concurrent", 1)))
-        round_break = int(data.get("round_break_minutes", 30))
+        tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
+        if tournament.status in {Tournament.COMPLETED, Tournament.ARCHIVED, Tournament.CANCELLED}:
+            raise ValueError("Scheduling is closed for this tournament.")
+        local_zone = ZoneInfo(tournament.timezone_name or "Asia/Dhaka")
+        now = timezone.localtime(timezone.now(), local_zone)
+        start = data.get("start_time")
+        def local_start(value):
+            result = parse_datetime(value) if isinstance(value, str) else value
+            return result.replace(tzinfo=local_zone) if result and timezone.is_naive(result) else result
+
+        current = local_start(start) if start else now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        if current is None:
+            raise ValueError("Enter a valid schedule start time.")
+        if timezone.is_naive(current):
+            current = timezone.make_aware(current, local_zone)
+        current = current.astimezone(local_zone)
+        duration_minutes = data.get("match_duration_minutes", 60)
+        duration = timedelta(minutes=duration_minutes)
+        slot_step = duration + timedelta(minutes=data.get("break_minutes", 15))
+        round_break = timedelta(minutes=data.get("round_break_minutes", 30))
+        count_limit = data.get("matches_per_day") or 10000
+        concurrent = max(1, data.get("max_concurrent", 1))
+        matchdays = set(data.get("matchdays") or range(7))
+        opens, closes = data.get("daily_start"), data.get("daily_end")
+        if bool(opens) != bool(closes) or (opens and closes <= opens):
+            raise ValueError("Choose a daily window whose end is after its start.")
+        if opens and datetime.combine(now.date(), closes) - datetime.combine(now.date(), opens) < duration:
+            raise ValueError("The daily time window is shorter than one match.")
+
+        busy_until = defaultdict(list)
+        for block in data.get("unavailable", []):
+            blocked_start = local_start(block["starts_at"])
+            blocked_end = local_start(block["ends_at"])
+            if not blocked_start or not blocked_end or blocked_end <= blocked_start:
+                raise ValueError("Participant availability must have a valid time range.")
+            busy_until[block["participant_id"]].append((blocked_start, blocked_end))
+
+        matches = list(Match.objects.select_for_update().filter(
+            tournament=tournament, is_deleted=False,
+        ).order_by("round_number", "match_number", "id"))
         round_filter = data.get("round_number")
-        reschedule_existing = data.get("reschedule_existing", False)
-        notify_participants = bool(data.get("notify_participants", True))
-        force_email = bool(data.get("force_email", notify_participants))
+        def stage_order(match):
+            return (bool(match.bracket_id), match.round_number or 0)
 
-        # Parse start time with validation
-        if start_time_str:
-            current_time = parse_datetime(start_time_str)
-            if not current_time:
-                raise ValueError(f"Invalid start_time format: {start_time_str}. Use ISO 8601 (e.g., 2026-03-15T10:00:00Z).")
-            if timezone.is_naive(current_time):
-                from django.utils.timezone import make_aware
-                current_time = make_aware(current_time)
-        else:
-            # Default: next full hour from now
-            now = timezone.now()
-            current_time = now.replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
-
-        # Query matches
-        states = ["scheduled"]
-        if reschedule_existing:
-            states.extend(["check_in", "ready"])
-
-        matches = Match.objects.filter(
-            tournament=tournament, state__in=states
-        ).order_by("round_number", "match_number")
-
-        if round_filter is not None:
-            matches = matches.filter(round_number=round_filter)
-
-        if not matches.exists():
-            return {"scheduled": 0, "message": "No matches to schedule. Generate brackets first."}
-
-        match_delta = timedelta(minutes=match_duration + break_between)
-        round_delta = timedelta(minutes=round_break)
-
-        matches = list(matches)
-        matches_by_round = {}
+        candidates = defaultdict(list)
+        fixed = []
         for match in matches:
-            round_number = match.round_number or 0
-            matches_by_round.setdefault(round_number, []).append(match)
-
-        scheduled = 0
-        round_starts = {}
-
-        def _match_participant_ids(match_obj):
-            ids = set()
-            if match_obj.participant1_id:
-                ids.add(match_obj.participant1_id)
-            if match_obj.participant2_id:
-                ids.add(match_obj.participant2_id)
-            return ids
-
-        ordered_rounds = sorted(matches_by_round.keys())
-        for idx, round_number in enumerate(ordered_rounds):
-            round_matches = matches_by_round[round_number]
-            round_start = current_time
-            round_starts[round_number] = round_start.isoformat()
-
-            # Each slot tracks assigned participants so a participant cannot be
-            # scheduled in two concurrent matches.
-            slots = []
-
-            for match in round_matches:
-                participant_ids = _match_participant_ids(match)
-                target_slot = None
-
-                for slot in slots:
-                    if slot['count'] >= max_concurrent:
-                        continue
-                    if participant_ids and slot['participants'].intersection(participant_ids):
-                        continue
-                    target_slot = slot
-                    break
-
-                if target_slot is None:
-                    slot_start = round_start + (match_delta * len(slots))
-                    target_slot = {
-                        'start': slot_start,
-                        'count': 0,
-                        'participants': set(),
-                    }
-                    slots.append(target_slot)
-
-                match.scheduled_time = target_slot['start']
-                lobby_info, lobby_changed = hydrate_match_lobby_info(
-                    match,
-                    create_if_missing=True,
-                    reset_reminder_marks=True,
-                )
-
-                update_fields = ["scheduled_time"]
-                if lobby_changed:
-                    match.lobby_info = lobby_info
-                    update_fields.append("lobby_info")
-
-                match.save(update_fields=update_fields)
-                scheduled += 1
-
-                target_slot['count'] += 1
-                if participant_ids:
-                    target_slot['participants'].update(participant_ids)
-
-            current_time = round_start + (match_delta * len(slots))
-            if idx < len(ordered_rounds) - 1:
-                current_time += round_delta
-
-        latest_start = max(
-            (match.scheduled_time for match in matches if match.scheduled_time),
-            default=None,
-        )
-        est_end = (
-            latest_start + timedelta(minutes=match_duration)
-            if latest_start
-            else current_time
-        )
-
-        if scheduled > 0 and notify_participants:
-            TOCBracketsService._fire_schedule_generated_event(
-                tournament,
-                scheduled_count=scheduled,
-                round_count=len(round_starts),
-                force_email=force_email,
-                reason="auto_schedule",
+            can_edit = match.state == Match.SCHEDULED or (
+                data.get("reschedule_existing") and match.state in {Match.CHECK_IN, Match.READY}
             )
+            if (can_edit and match.participant1_id and match.participant2_id
+                    and (round_filter is None or match.round_number == round_filter)
+                    and (not match.scheduled_time or data.get("reschedule_existing"))):
+                candidates[stage_order(match)].append(match)
+            elif match.scheduled_time and match.state != Match.CANCELLED:
+                fixed.append(match)
 
+        plan = []
+        round_starts = {}
+        day_counts = Counter(match.scheduled_time.astimezone(local_zone).date() for match in fixed)
+        for match in fixed:
+            end = match.scheduled_time + timedelta(minutes=TOCBracketsService._schedule_duration(match))
+            for participant in (match.participant1_id, match.participant2_id):
+                if participant:
+                    busy_until[participant].append((match.scheduled_time, end))
+
+        for key in sorted(candidates):
+            earliest = max(
+                (m.scheduled_time + timedelta(minutes=TOCBracketsService._schedule_duration(m))
+                 for m in fixed if stage_order(m) < key),
+                default=current,
+            )
+            current = max(current, earliest)
+            deadline = min((m.scheduled_time for m in fixed if stage_order(m) > key), default=None)
+            pending = candidates[key][:]
+            while pending:
+                if (current - now).days > 366:
+                    raise ValueError("The selected windows offer no available slots in the next year.")
+                day = current.date()
+                if day.weekday() not in matchdays or day_counts[day] >= count_limit:
+                    current = datetime.combine(day + timedelta(days=1), opens or datetime.min.time(), local_zone)
+                    continue
+                if opens:
+                    current = max(current, datetime.combine(day, opens, local_zone))
+                    if current + duration > datetime.combine(day, closes, local_zone):
+                        current = datetime.combine(day + timedelta(days=1), opens, local_zone)
+                        continue
+                end = current + duration
+                if deadline and end > deadline:
+                    raise ValueError("The proposed schedule would overlap a later round. Move that round or select it for rescheduling.")
+                overlapping_fixed = sum(
+                    m.scheduled_time < end
+                    and m.scheduled_time + timedelta(minutes=TOCBracketsService._schedule_duration(m)) > current
+                    for m in fixed
+                )
+                capacity = min(concurrent - overlapping_fixed, count_limit - day_counts[day])
+                selected = []
+                for match in pending:
+                    if capacity <= 0:
+                        break
+                    sides = {match.participant1_id, match.participant2_id}
+                    if any(current < stop and end > start for side in sides for start, stop in busy_until[side]):
+                        continue
+                    selected.append(match)
+                    capacity -= 1
+                    for side in sides:
+                        busy_until[side].append((current, end))
+                    plan.append((match, current))
+                    day_counts[day] += 1
+                    round_starts.setdefault(key[1], current.isoformat())
+                for match in selected:
+                    pending.remove(match)
+                current += slot_step
+            current += round_break
+
+        plan = [
+            (match, start) for match, start in plan
+            if match.scheduled_time != start or TOCBracketsService._schedule_duration(match) != duration_minutes
+        ]
+        result_rows = [
+            {"match_id": match.id, "round_number": match.round_number,
+             "participant1": match.participant1_name, "participant2": match.participant2_name,
+             "scheduled_time": start.isoformat()}
+            for match, start in plan
+        ]
+        plan_id = sha256(json.dumps(result_rows, sort_keys=True).encode()).hexdigest()
+        if data.get("plan_id") and data["plan_id"] != plan_id:
+            raise ValueError("The schedule changed. Preview the latest assignments before publishing.")
+        preview = data.get("preview", False)
+        if not preview:
+            for match, start in plan:
+                match.scheduled_time = start
+                match.lobby_info = {**(match.lobby_info or {}), "schedule_duration_minutes": duration_minutes}
+                match.lobby_info, _ = hydrate_match_lobby_info(match, create_if_missing=True, reset_reminder_marks=True)
+                match.save(update_fields=["scheduled_time", "lobby_info"])
+        notify = bool(plan and not preview and data.get("notify_participants", True))
+        if notify:
+            TOCBracketsService._fire_schedule_generated_event(
+                tournament, scheduled_count=len(plan), round_count=len(round_starts),
+                force_email=data.get("force_email", True), reason="auto_schedule",
+            )
         return {
-            "scheduled": scheduled,
-            "start_time": round_starts.get(min(round_starts.keys())) if round_starts else None,
-            "estimated_end": est_end.isoformat(),
-            "round_starts": round_starts,
-            "notified_participants": bool(scheduled > 0 and notify_participants),
-            "message": f"{scheduled} matches scheduled across {len(round_starts)} round(s).",
+            "scheduled": len(plan), "preview": preview, "plan_id": plan_id, "matches": result_rows,
+            "round_starts": round_starts, "start_time": plan[0][1].isoformat() if plan else None,
+            "estimated_end": (plan[-1][1] + duration).isoformat() if plan else None,
+            "notified_participants": notify,
+            "message": f"{len(plan)} matches {'ready to schedule' if preview else 'scheduled'}.",
         }
+
+    @staticmethod
+    def _schedule_duration(match) -> int:
+        value = (match.lobby_info or {}).get("schedule_duration_minutes", 60)
+        return value if isinstance(value, int) and value > 0 else 60
 
     @staticmethod
     def send_match_reminders(tournament, data: Dict, user) -> Dict[str, Any]:
@@ -1766,6 +1786,7 @@ class TOCBracketsService:
         }
 
     @staticmethod
+    @transaction.atomic
     def manual_schedule_match(tournament, match_id: int, data: Dict, user) -> Dict[str, Any]:
         """
         Manually schedule a single match — sets time + optional check-in deadline.
@@ -1775,7 +1796,8 @@ class TOCBracketsService:
         from django.utils.dateparse import parse_datetime
 
         try:
-            match = Match.objects.get(id=match_id, tournament=tournament)
+            Tournament.objects.select_for_update().get(pk=tournament.pk)
+            match = Match.objects.select_for_update().get(id=match_id, tournament=tournament, is_deleted=False)
         except Match.DoesNotExist:
             raise ValueError("Match not found.")
 
@@ -1791,6 +1813,7 @@ class TOCBracketsService:
             from django.utils.timezone import make_aware
             new_time = make_aware(new_time)
 
+        TOCBracketsService._validate_schedule_edits(tournament, {match.id: new_time})
         match.scheduled_time = new_time
 
         # Optionally set check-in deadline (e.g., 15 min before)
@@ -1828,80 +1851,120 @@ class TOCBracketsService:
         }
 
     @staticmethod
+    @transaction.atomic
     def bulk_shift(tournament, data: Dict, user) -> Dict[str, Any]:
-        """Bulk shift match times by a delta. Uses single SQL UPDATE."""
+        """Validate the new timetable, then shift eligible matches together."""
         from datetime import timedelta
-        from django.db.models import F
 
-        shift_minutes = int(data.get("shift_minutes", 0))
-        round_number = data.get("round_number")
-
-        if shift_minutes == 0:
+        minutes = int(data.get("shift_minutes", 0))
+        if not minutes:
             raise ValueError("shift_minutes must be non-zero.")
-
-        qs = Match.objects.filter(
-            tournament=tournament,
-            scheduled_time__isnull=False,
+        rounds = {}
+        if data.get("round_number") is not None:
+            rounds["round_number"] = data["round_number"]
+        count = TOCBracketsService._shift_schedule(
+            tournament, timedelta(minutes=minutes), rounds, "bulk_shift", data.get("operation_id"), user,
         )
-        if round_number is not None:
-            qs = qs.filter(round_number=round_number)
-
-        delta = timedelta(minutes=shift_minutes)
-        count = qs.update(scheduled_time=F('scheduled_time') + delta)
-
-        if count > 0:
-            TOCBracketsService._fire_schedule_generated_event(
-                tournament,
-                scheduled_count=count,
-                round_count=1,
-                force_email=False,
-                reason="bulk_shift",
-            )
-
-        return {"shifted": count, "delta_minutes": shift_minutes}
+        return {"shifted": count, "delta_minutes": minutes}
 
     @staticmethod
+    @transaction.atomic
     def add_break(tournament, data: Dict, user) -> Dict[str, Any]:
-        """Insert a break after a specific round — shifts subsequent matches. Single SQL UPDATE."""
+        """Shift untouched matches after the selected round."""
         from datetime import timedelta
-        from django.db.models import F
 
         after_round = int(data.get("after_round", 1))
-        break_minutes = int(data.get("break_minutes", 15))
-        label = data.get("label", "Break")
-
-        delta = timedelta(minutes=break_minutes)
-        count = Match.objects.filter(
-            tournament=tournament,
-            round_number__gt=after_round,
-            scheduled_time__isnull=False,
-        ).update(scheduled_time=F('scheduled_time') + delta)
-
-        if count > 0:
-            TOCBracketsService._fire_schedule_generated_event(
-                tournament,
-                scheduled_count=count,
-                round_count=1,
-                force_email=False,
-                reason="add_break",
-            )
-
+        minutes = int(data.get("break_minutes", 15))
+        count = TOCBracketsService._shift_schedule(
+            tournament, timedelta(minutes=minutes), {"round_number__gt": after_round}, "add_break", data.get("operation_id"), user,
+        )
         return {
-            "label": label,
-            "after_round": after_round,
-            "break_minutes": break_minutes,
-            "matches_shifted": count,
+            "label": data.get("label", "Break"), "after_round": after_round,
+            "break_minutes": minutes, "matches_shifted": count,
         }
+
+    @staticmethod
+    def _shift_schedule(tournament, delta, rounds, reason, operation_id, user):
+        tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
+        config = tournament.config or {}
+        recent = config.get("recent_schedule_changes", [])
+        actor_id = getattr(user, "id", None)
+        for operation in recent:
+            if operation_id and operation["id"] == operation_id:
+                if (operation["actor_id"] != actor_id or operation["reason"] != reason
+                        or operation.get("rounds") != rounds or operation["minutes"] != delta.total_seconds() / 60):
+                    raise ValueError("This schedule operation ID is already in use.")
+                return operation["count"]
+        matches = list(Match.objects.select_for_update().filter(
+            tournament=tournament, is_deleted=False, scheduled_time__isnull=False,
+            state__in=[Match.SCHEDULED, Match.CHECK_IN, Match.READY],
+            **rounds,
+        ))
+        changes = {match.id: match.scheduled_time + delta for match in matches}
+        TOCBracketsService._validate_schedule_edits(tournament, changes)
+        for match in matches:
+            match.scheduled_time = changes[match.id]
+            if match.check_in_deadline:
+                match.check_in_deadline += delta
+            match.lobby_info, _ = hydrate_match_lobby_info(match, reset_reminder_marks=True)
+            match.save(update_fields=["scheduled_time", "check_in_deadline", "lobby_info"])
+        if operation_id:
+            tournament.config = {**config, "recent_schedule_changes": [
+                *recent[-31:], {"id": operation_id, "actor_id": actor_id, "reason": reason,
+                                "at": timezone.now().isoformat(), "count": len(matches),
+                                "match_ids": [match.id for match in matches],
+                                "minutes": delta.total_seconds() / 60, "rounds": rounds},
+            ]}
+            tournament.save(update_fields=["config"])
+        if matches:
+            TOCBracketsService._fire_schedule_generated_event(
+                tournament, scheduled_count=len(matches), round_count=len({m.round_number for m in matches}),
+                force_email=False, reason=reason,
+            )
+        return len(matches)
+
+    @staticmethod
+    def _validate_schedule_edits(tournament, changes):
+        from datetime import timedelta
+
+        if not changes:
+            return
+        if tournament.status in {Tournament.COMPLETED, Tournament.ARCHIVED, Tournament.CANCELLED}:
+            raise ValueError("Scheduling is closed for this tournament.")
+        rows = list(Match.objects.filter(tournament=tournament, is_deleted=False).exclude(state=Match.CANCELLED))
+        for match in rows:
+            if match.id in changes:
+                if match.state not in {Match.SCHEDULED, Match.CHECK_IN, Match.READY}:
+                    raise ValueError("Only matches that have yet to start can be scheduled.")
+                match.scheduled_time = changes[match.id]
+        for conflict in TOCBracketsService._detect_schedule_conflicts(rows):
+            if conflict["match_a"] in changes or conflict["match_b"] in changes:
+                raise ValueError("This time overlaps another fixture for the same participant.")
+        for match in rows:
+            if match.id not in changes:
+                continue
+            key = (bool(match.bracket_id), match.round_number or 0)
+            start = match.scheduled_time
+            end = start + timedelta(minutes=TOCBracketsService._schedule_duration(match))
+            for other in rows:
+                if not other.scheduled_time:
+                    continue
+                other_key = (bool(other.bracket_id), other.round_number or 0)
+                other_end = other.scheduled_time + timedelta(minutes=TOCBracketsService._schedule_duration(other))
+                if (other_key < key and other_end > start) or (other_key > key and other.scheduled_time < end):
+                    raise ValueError("This time conflicts with the order of the tournament rounds.")
 
     # ── Per-match reschedule ──────────────────────────────────
 
     @staticmethod
+    @transaction.atomic
     def reschedule_match(tournament, match_id: int, data: Dict, user) -> Dict[str, Any]:
         """Reschedule a single match to a new time. Sprint 27."""
         from django.utils.dateparse import parse_datetime
 
         try:
-            match = Match.objects.get(id=match_id, tournament=tournament)
+            Tournament.objects.select_for_update().get(pk=tournament.pk)
+            match = Match.objects.select_for_update().get(id=match_id, tournament=tournament, is_deleted=False)
         except Match.DoesNotExist:
             raise ValueError("Match not found.")
 
@@ -1921,6 +1984,7 @@ class TOCBracketsService:
             new_time = make_aware(new_time)
 
         old_time = match.scheduled_time
+        TOCBracketsService._validate_schedule_edits(tournament, {match.id: new_time})
         match.scheduled_time = new_time
         lobby_info, lobby_changed = hydrate_match_lobby_info(
             match,
@@ -1956,13 +2020,11 @@ class TOCBracketsService:
     @staticmethod
     def _detect_schedule_conflicts(matches) -> List[Dict]:
         """
-        Detect schedule conflicts where the same team appears in
-        two overlapping time slots. Assumes ~60 min match duration.
+        Detect schedule conflicts where an entrant appears in overlapping time slots.
         Sprint 27.
         """
         from datetime import timedelta
 
-        DEFAULT_DURATION = timedelta(minutes=60)
         conflicts = []
         by_participant = {}
 
@@ -1970,7 +2032,7 @@ class TOCBracketsService:
             if not m.scheduled_time:
                 continue
             start = m.scheduled_time
-            end = start + DEFAULT_DURATION
+            end = start + timedelta(minutes=TOCBracketsService._schedule_duration(m))
             for pid in [m.participant1_id, m.participant2_id]:
                 if pid:
                     by_participant.setdefault(pid, []).append({

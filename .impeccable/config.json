@@ -13,6 +13,15 @@
         ],
         "createdAt": "2026-12-10T13:05:18.129Z",
         "reason": "Chrome at 390px and 1440px measured registration title 32px versus 14px body, and competition and import titles 28px versus 16px body. Static template scans cannot resolve the linked Django stylesheets."
+      },
+      {
+        "rule": "cramped-padding",
+        "value": "*",
+        "files": [
+          "templates/tournaments/hub/hub.html"
+        ],
+        "createdAt": "2026-12-14T18:22:52.272Z",
+        "reason": "The VIP pass content sections already have 32px to 40px of inset. The top band that meets the outer border is decorative and contains no text."
       }
     ]
   }

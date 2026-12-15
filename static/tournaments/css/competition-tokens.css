@@ -1,0 +1,19 @@
+/* OwnLobby competition surfaces. Tokens are consumed only by the OL-16 interfaces. */
+:where(.hub-shell, .ol-rewards, #match-room-shell) {
+  --olc-canvas: #0c0d0f;
+  --olc-raised: #17191d;
+  --olc-high: #202329;
+  --olc-ink: #f2f1ed;
+  --olc-muted: #b2b7c0;
+  --olc-rule: #2e3239;
+  --olc-boundary: #646c78;
+  --olc-accent: #cfa75a;
+  --olc-success: #9bd6ad;
+  --olc-warning: #ebc579;
+  --olc-danger: #ffaba5;
+  --olc-on-accent: #17130d;
+  --olc-ui: "DM Sans", "Noto Sans Bengali", system-ui, sans-serif;
+  --olc-display: "Barlow Semi Condensed", "Noto Sans Bengali", system-ui, sans-serif;
+  --olc-radius: 6px;
+  --olc-control: 44px;
+}

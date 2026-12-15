@@ -110,8 +110,12 @@ def home(request):
     # Per-user hero CTA/copy — not cached, lightweight exists() queries only
     hero_ctx = _homepage_timed("hero", lambda: _cached_hero_context(request.user, get_home_hero_context))
     context["hero_ctx"] = hero_ctx
-    from .homepage_presentation import get_homepage_presentation
+    from .homepage_presentation import featured_tournament_action, get_homepage_presentation
     context['home_ui'] = _homepage_timed('presentation', lambda: get_homepage_presentation(context['v3']['hero_stats'], hero_ctx))
+    featured = context['v3'].get('featured_tournament')
+    if featured:
+        label, url = _homepage_timed('featured_action', lambda: featured_tournament_action(featured, request.user))
+        context['featured_action'] = {'label': label, 'url': url}
     context["home_state"] = _HOME_STATE_BY_MODE.get(
         (hero_ctx or {}).get("mode"), "guest"
     )

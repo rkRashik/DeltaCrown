@@ -17,7 +17,7 @@ import json
 import logging
 import random
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import urlencode, urlparse
+from urllib.parse import urlencode
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
@@ -38,9 +38,7 @@ from apps.tournaments.models import Match, MatchResultSubmission
 from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.services.match_lobby_service import (
     LOBBY_OPENS_BEFORE_MINUTES,
-    issue_match_room_admin_token,
     resolve_participant_lobby_access,
-    validate_match_room_admin_token,
 )
 from apps.tournaments.services.lobby_policy_profile import (
     apply_lobby_policy_capabilities,
@@ -175,135 +173,6 @@ MATCH_CONFIGURATION_META_KEYS = {
 def _is_truthy(value: Any) -> bool:
     token = str(value or "").strip().lower()
     return token in {"1", "true", "yes", "y", "on"}
-
-
-def _is_toc_referer(request) -> bool:
-    raw = str((getattr(request, "META", {}) or {}).get("HTTP_REFERER") or "").strip()
-    if not raw:
-        return False
-
-    try:
-        referer_path = str(urlparse(raw).path or "")
-    except Exception:
-        referer_path = raw
-
-    return referer_path.startswith("/toc/")
-
-
-def _resolve_admin_mode_request(request, match: Match) -> Tuple[bool, bool, str]:
-    """Resolve admin/staff mode for the match-room view.
-
-    Returns ``(admin_mode_requested, admin_mode_authorized, admin_token)``.
-
-    P0.C fix — admins must always be able to access a disputed / awaiting-review
-    lobby, even when arriving from a notification email, a chat link, or a
-    bookmark (no ``?admin=1``, no TOC referer). Without this, the staff lobby
-    deadlocks because ``resolve_participant_lobby_access`` denies on terminal
-    states. Token issuance is preserved for WebSocket admin-role validation.
-    """
-    session = getattr(request, "session", None)
-    user = getattr(request, "user", None)
-    user_id = getattr(user, "id", None)
-    tournament = getattr(match, "tournament", None)
-    organizer_id = getattr(tournament, "organizer_id", None)
-    is_official_staff = bool(
-        user
-        and getattr(user, "is_authenticated", False)
-        and (getattr(user, "is_staff", False)
-             or (organizer_id and organizer_id == user_id))
-    )
-
-    admin_mode_requested = _is_truthy(getattr(request, "GET", {}).get("admin"))
-    admin_token = str(getattr(request, "GET", {}).get("admin_token") or "").strip()
-
-    # RP.B — Participant-vs-admin separation.
-    # P0.C auto-promoted any ``is_official_staff`` user to admin mode so they
-    # could enter disputed lobbies from any entry point. Side effect: a staff
-    # user who is ALSO a participant of this match (test accounts, organizer
-    # playing their own bracket) saw the admin UI when they wanted the
-    # participant UX. Fix: skip auto-promotion when the visitor is a
-    # participant. Participants who genuinely need admin tools pass
-    # ``?admin=1`` explicitly. Pure moderators (not playing) still get
-    # auto-promoted as before.
-    user_is_participant = False
-    if user_id:
-        if user_id in (
-            getattr(match, "participant1_id", None),
-            getattr(match, "participant2_id", None),
-        ):
-            user_is_participant = True
-        else:
-            # Team-tournament path: participant1/2_id are team_ids; check via
-            # the user's confirmed registrations on this tournament.
-            try:
-                from apps.tournaments.models.registration import Registration
-                team_ids = set(
-                    Registration.objects
-                    .filter(
-                        tournament_id=getattr(match, "tournament_id", None),
-                        user_id=user_id,
-                        is_deleted=False,
-                    )
-                    .exclude(team_id=None)
-                    .values_list("team_id", flat=True)
-                )
-                # Also: TeamMembership for the registered team (covers lineup
-                # members who aren't the registrant).
-                if not team_ids:
-                    try:
-                        from apps.organizations.models import TeamMembership
-                        team_ids = set(
-                            TeamMembership.objects
-                            .filter(user_id=user_id, status=TeamMembership.Status.ACTIVE)
-                            .values_list("team_id", flat=True)
-                        )
-                    except Exception:
-                        team_ids = set()
-                if team_ids and (
-                    getattr(match, "participant1_id", 0) in team_ids
-                    or getattr(match, "participant2_id", 0) in team_ids
-                ):
-                    user_is_participant = True
-            except Exception:
-                pass
-
-    # Fast path: explicit ``?admin=1`` with a still-valid token.
-    if admin_mode_requested and validate_match_room_admin_token(
-        session,
-        token=admin_token,
-        user_id=user_id,
-        tournament_id=getattr(match, "tournament_id", None),
-        match_id=getattr(match, "id", None),
-    ):
-        return True, True, admin_token
-
-    # P0.C — Auto-issue admin mode for staff who are NOT participants. The
-    # original deadlock (staff cannot enter disputed lobby) only matters for
-    # pure moderators; staff who are playing want the player UX. They can
-    # still escalate to admin view with ``?admin=1``.
-    if is_official_staff and not user_is_participant:
-        issued_token = issue_match_room_admin_token(
-            session,
-            user_id=user_id,
-            tournament_id=getattr(match, "tournament_id", None),
-            match_id=getattr(match, "id", None),
-        )
-        if issued_token:
-            return True, True, issued_token
-
-    # Legacy: ``?admin=1`` from TOC referer auto-issues. Preserved so an
-    # organizer-playing-their-own-match can still escalate via TOC link.
-    if admin_mode_requested and _is_toc_referer(request):
-        issued_token = issue_match_room_admin_token(
-            session,
-            user_id=user_id,
-            tournament_id=getattr(match, "tournament_id", None),
-            match_id=getattr(match, "id", None),
-        )
-        if issued_token:
-            return True, True, issued_token
-
-    return admin_mode_requested, False, ""
 
 
 def _safe_dict(value: Any) -> Dict[str, Any]:
@@ -1631,8 +1500,6 @@ def _resolve_match_room_access(
     match: Match,
     *,
     admin_mode_requested: bool = False,
-    admin_mode_authorized: bool = False,
-    admin_mode_token: str = "",
 ) -> Dict[str, Any]:
     if not user or not getattr(user, "is_authenticated", False):
         return {
@@ -1694,7 +1561,7 @@ def _resolve_match_room_access(
     lobby_opens_at = None
     lobby_closes_at = None
     is_participant = user_side in (1, 2)
-    is_staff_mode = bool(is_official_staff and admin_mode_requested and admin_mode_authorized)
+    is_staff_mode = bool(is_official_staff and (admin_mode_requested or not is_participant))
 
     if is_participant and not is_staff_mode:
         lobby_access = resolve_participant_lobby_access(match)
@@ -1709,8 +1576,7 @@ def _resolve_match_room_access(
         "is_staff": is_staff_mode,
         "is_official_staff": is_official_staff,
         "admin_mode": is_staff_mode,
-        "admin_token": str(admin_mode_token or "") if is_staff_mode else "",
-        "user_side": user_side,
+        "user_side": None if is_staff_mode else user_side,
         "user_id": user.id,
         "denied_reason": denied_reason,
         "lobby_opens_at": lobby_opens_at,
@@ -1940,9 +1806,6 @@ def _build_room_payload(
     admin_query: Dict[str, str] = {}
     if access.get("admin_mode"):
         admin_query["admin"] = "1"
-        admin_token = str(access.get("admin_token") or "")
-        if admin_token:
-            admin_query["admin_token"] = admin_token
 
     admin_suffix = f"?{urlencode(admin_query)}" if admin_query else ""
     websocket_path = f"/ws/match/{match.id}/"
@@ -1978,7 +1841,8 @@ def _build_room_payload(
             "state": match.state,
             "state_display": match.get_state_display(),
             "round_number": canon_round_number,
-            "round_label": _room_view.get('round_label') if _room_view else '',
+            "round_label": _room_view.get("round_label", ""),
+            "stage": _room_view.get("stage", ""),
             "match_number": match.match_number,
             "participant1": {
                 "id": canon_p1_id,
@@ -2052,6 +1916,7 @@ def _build_room_payload(
             "report_dispute": reverse("tournaments:report_dispute", kwargs={"slug": match.tournament.slug, "match_id": match.id}),
             "match_detail": reverse("tournaments:match_detail", kwargs={"slug": match.tournament.slug, "match_id": match.id}),
             "hub": reverse("tournaments:tournament_hub", kwargs={"slug": match.tournament.slug}),
+            "match_manager": reverse("toc:hub", kwargs={"slug": match.tournament.slug}) + "#matches" if access.get("admin_mode") else "",
             "bracket": reverse("tournaments:bracket", kwargs={"slug": match.tournament.slug}),
             "support": reverse("tournaments:hub_support_api", kwargs={"slug": match.tournament.slug}),
         },
@@ -2061,14 +1926,14 @@ def _build_room_payload(
     }
 
 
-def _broadcast_match_room_event(match: Match, event_name: str, payload: Dict[str, Any]) -> None:
+def _broadcast_match_room_event(match: Match, event_name: str, *, message: str = "") -> None:
     channel_layer = get_channel_layer()
     if not channel_layer:
         return
 
     event = {
         "event": event_name,
-        "payload": payload,
+        "payload": {"message": message} if message else {},
         "match_id": match.id,
         "timestamp": timezone.now().isoformat(),
     }
@@ -2115,25 +1980,26 @@ class MatchRoomView(LoginRequiredMixin, DetailView):
 
     def dispatch(self, request, *args, **kwargs):
         self.object = self.get_object()
-        admin_mode_requested, admin_mode_authorized, admin_mode_token = _resolve_admin_mode_request(request, self.object)
-        if (
-            admin_mode_requested
-            and admin_mode_authorized
-            and admin_mode_token
-            and str(request.GET.get("admin_token") or "").strip() != admin_mode_token
-        ):
+        if "admin_token" in request.GET:
             query = request.GET.copy()
-            query["admin"] = "1"
-            query["admin_token"] = admin_mode_token
-            return redirect(f"{request.path}?{query.urlencode()}")
+            del query["admin_token"]
+            suffix = f"?{query.urlencode()}" if query else ""
+            response = redirect(f"{request.path}{suffix}")
+            response["Referrer-Policy"] = "no-referrer"
+            return response
 
         self.access = _resolve_match_room_access(
             request.user,
             self.object,
-            admin_mode_requested=admin_mode_requested,
-            admin_mode_authorized=admin_mode_authorized,
-            admin_mode_token=admin_mode_token,
+            admin_mode_requested=_is_truthy(request.GET.get("admin")),
         )
+
+        if (
+            self.access.get("user_side") in (1, 2)
+            and self.object.state in {Match.COMPLETED, Match.FORFEIT, Match.DISPUTED}
+        ):
+            # Read-only access to the result for an assigned participant.
+            self.access = {**self.access, "allowed": True}
 
         if not self.access["allowed"]:
             denied = self.access.get("denied_reason")
@@ -2278,7 +2144,7 @@ class MatchCheckInView(LoginRequiredMixin, View):
 
             lobby_info, workflow, runtime, _ = _ensure_match_workflow(match, persist=True)
             payload = _build_room_payload(match, access, lobby_info, workflow, runtime)
-            _broadcast_match_room_event(match, "checkin_updated", {"room": payload})
+            _broadcast_match_room_event(match, "checkin_updated")
 
             if request.headers.get("X-Requested-With") == "XMLHttpRequest":
                 return JsonResponse(
@@ -2339,15 +2205,16 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
 
     def get(self, request, slug, match_id):
         match = self._load_match(slug, match_id)
-        admin_mode_requested, admin_mode_authorized, admin_mode_token = _resolve_admin_mode_request(request, match)
         access = _resolve_match_room_access(
             request.user,
             match,
-            admin_mode_requested=admin_mode_requested,
-            admin_mode_authorized=admin_mode_authorized,
-            admin_mode_token=admin_mode_token,
+            admin_mode_requested=_is_truthy(request.GET.get("admin")),
         )
-        if not access["allowed"]:
+        can_view_result = (
+            access.get("user_side") in (1, 2)
+            and match.state in {Match.COMPLETED, Match.FORFEIT, Match.DISPUTED}
+        )
+        if not access["allowed"] and not can_view_result:
             denied_reason = access.get("denied_reason")
             # Participants whose lobby technically closed by time may still load the room
             # to read state (e.g., submit results, view final outcome) so long as the
@@ -2367,7 +2234,9 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
 
         lobby_info, workflow, runtime, _ = _ensure_match_workflow(match, persist=True)
         payload = _build_room_payload(match, access, lobby_info, workflow, runtime)
-        return JsonResponse({"success": True, "room": payload})
+        response = JsonResponse({"success": True, "room": payload})
+        response["Cache-Control"] = "private, no-store"
+        return response
 
     def post(self, request, slug, match_id):
         body: Dict[str, Any] = {}
@@ -2396,13 +2265,10 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
             previous_state = match.state
             previous_winner_id = match.winner_id
 
-            admin_mode_requested, admin_mode_authorized, admin_mode_token = _resolve_admin_mode_request(request, match)
             access = _resolve_match_room_access(
                 request.user,
                 match,
-                admin_mode_requested=admin_mode_requested,
-                admin_mode_authorized=admin_mode_authorized,
-                admin_mode_token=admin_mode_token,
+                admin_mode_requested=_is_truthy(request.GET.get("admin")),
             )
             if not access["allowed"]:
                 denied_reason = access.get("denied_reason")
@@ -2482,19 +2348,20 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                         )
 
         match = self._load_match(slug, match_id)
-        admin_mode_requested, admin_mode_authorized, admin_mode_token = _resolve_admin_mode_request(request, match)
         access = _resolve_match_room_access(
             request.user,
             match,
-            admin_mode_requested=admin_mode_requested,
-            admin_mode_authorized=admin_mode_authorized,
-            admin_mode_token=admin_mode_token,
+            admin_mode_requested=_is_truthy(request.GET.get("admin")),
         )
         lobby_info, workflow, runtime, _ = _ensure_match_workflow(match, persist=False)
         room_payload = _build_room_payload(match, access, lobby_info, workflow, runtime)
 
         if changed:
-            _broadcast_match_room_event(match, "workflow_updated", {"room": room_payload, "message": event_message})
+            _broadcast_match_room_event(
+                match,
+                "workflow_updated",
+                message=event_message if action == "system_announcement" else "",
+            )
 
         return JsonResponse(
             {
@@ -3331,6 +3198,31 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
 
             p1_score = self._parse_int(payload.get("participant1_score"), "participant1_score")
             p2_score = self._parse_int(payload.get("participant2_score"), "participant2_score")
+            if not match.participant1_id or not match.participant2_id:
+                raise ValueError("Both participants must be assigned before recording a result.")
+            if match.state == Match.CANCELLED:
+                raise ValueError("A cancelled match cannot receive an official result.")
+            reason = str(payload.get("note") or "").strip()
+            if not reason:
+                raise ValueError("Enter an audit reason for recording the official result.")
+            if len(reason) > 1000:
+                raise ValueError("The audit reason must be 1000 characters or fewer.")
+            from apps.tournaments.services.dispute_service import DisputeService
+            if match.state == Match.COMPLETED and (p1_score, p2_score) == (
+                match.participant1_score, match.participant2_score,
+            ):
+                DisputeService.close_score_mismatch(match, access["user_id"], reason)
+                return False, "The official result is already recorded."
+            if p1_score == p2_score and not _draws_allowed_for_match(match):
+                raise ValueError("This fixture requires a winner. Record the deciding score or use Match Manager.")
+            from apps.tournaments.services.match_service import MatchService
+            proposed_winner = (
+                match.participant1_id if p1_score > p2_score
+                else match.participant2_id if p2_score > p1_score else None
+            )
+            blocked = MatchService.winner_correction_block_reason(match, match.winner_id, proposed_winner)
+            if blocked:
+                raise ValueError(blocked)
 
             # ─── P2.C — Series-aware admin override ───────────────────────
             # For BO3/BO5 the override takes ``p1_score`` / ``p2_score`` as
@@ -3407,7 +3299,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                         "best_of": best_of_for_override,
                         "resolved_at": timezone.now().isoformat(),
                     },
-                    submitter_notes=str(payload.get("note") or "Series admin override."),
+                    submitter_notes=reason,
                     status=MatchResultSubmission.STATUS_FINALIZED,
                     source=MatchResultSubmission.SOURCE_ADMIN_OVERRIDE,
                     confirmed_at=timezone.now(),
@@ -3502,7 +3394,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                         "admin_override": True,
                         "resolved_at": timezone.now().isoformat(),
                     },
-                    submitter_notes=str(payload.get("note") or "Admin override from match room."),
+                    submitter_notes=reason,
                     status=submission_status,
                     source=MatchResultSubmission.SOURCE_ADMIN_OVERRIDE,
                     confirmed_at=timezone.now(),
@@ -3512,12 +3404,19 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
 
                 changed = True
 
+            if match.state == Match.COMPLETED:
+                DisputeService.close_score_mismatch(match, access["user_id"], reason)
+
         elif action == "advance_phase":
             if not is_staff or not access.get("admin_mode"):
                 raise ValueError("Admin mode is required for forced phase transitions.")
             next_phase = str(payload.get("phase") or "").strip().lower()
             if next_phase not in phase_order:
                 raise ValueError("Invalid phase value.")
+            if next_phase == "completed":
+                raise ValueError("Record an official result to complete the match.")
+            if match.state in {Match.COMPLETED, Match.FORFEIT, Match.CANCELLED}:
+                raise ValueError("The workflow of a finished match cannot advance.")
             workflow["phase"] = next_phase
             changed = True
             message = f"Phase moved to {next_phase}."

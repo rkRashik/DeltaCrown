@@ -11,6 +11,10 @@
 {% block tournament_css %}
 <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/hub.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tables.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Bengali:wght@400;600&amp;display=swap">
+<link rel="stylesheet" href="{% static 'tournaments/css/rewards-board.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/bracket-demo.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/hub-player.css' %}?v={{ STATIC_VERSION }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -238,7 +242,7 @@
 {% block tournament_content %}
 
 {% comment %}Hub Shell — sits under the primary navigation{% endcomment %}
-<div class="hub-shell" id="hub-shell"
+<div class="hub-shell{% if hub_participation.key == 'draw_live' and not hub_command_center.show %} hub-is-draw-live{% endif %}" id="hub-shell"
      data-slug="{{ tournament.slug }}" data-groups-only="{% if tournament.format == 'group_playoff' and not hub_has_bracket %}1{% endif %}"
      data-tournament-id="{{ tournament.id }}"
   data-tournament-name="{{ tournament.name|default:''|escape }}"
@@ -262,6 +266,9 @@
     data-api-reschedule-settings="{{ api_reschedule_settings_url }}"
      data-api-support="{{ api_support_url }}"
      data-tournament-status="{{ effective_status }}"
+     data-participation-state="{{ hub_participation.key|default:'' }}"
+     data-command-state="{{ hub_command_center.state_key }}"
+     data-command-match="{{ hub_command_center.match_id|default_if_none:'' }}"
      data-tournament-format="{{ tournament.format }}"
      data-check-in-status="{{ check_in_status }}"
      data-is-checked-in="{{ is_checked_in|yesno:'true,false' }}"
@@ -286,17 +293,17 @@
   <div class="hub-tactical-grid"></div>
 
   {% comment %}Hub Navbar — Replaces site primary nav for immersive experience{% endcomment %}
-  <nav class="hub-navbar hub-app-header" id="hub-navbar">
+  <nav class="hub-navbar hub-app-header" id="hub-navbar" aria-label="Tournament header">
     <div class="hub-navbar-inner">
       {% comment %}Left: Back + Logo + Tournament Identity{% endcomment %}
       <div class="flex items-center gap-3 min-w-0">
         {% comment %}Go Back Button{% endcomment %}
-        <a href="{% url 'tournaments:detail' slug=tournament.slug %}" class="hub-back-btn shrink-0" title="Back to Tournament">
+        <a href="{% url 'tournaments:detail' slug=tournament.slug %}" class="hub-back-btn shrink-0" aria-label="Back to tournament details" title="Back to tournament details">
           <i data-lucide="arrow-left" class="w-4 h-4"></i>
         </a>
         <div class="h-6 w-px bg-white/8 hidden sm:block"></div>
         {% comment %}{{ brand.name }} Logo{% endcomment %}
-        <a href="/" class="hub-logo-link shrink-0 group" title="{{ brand.name }} Home">
+        <a href="/" class="hub-logo-link hub-header-logo shrink-0 group" title="{{ brand.name }} Home">
           <div class="w-11 h-11 rounded-xl bg-[color:var(--ol-surface-raised)] p-[1px]">
             <div class="w-full h-full rounded-xl flex items-center justify-center">
               <img src="{% static brand.symbol_dark %}" alt="{{ brand.name }}" class="w-7 h-7">
@@ -306,11 +313,12 @@
         <div class="h-6 w-px bg-white/8 hidden sm:block"></div>
         {% comment %}Tournament Identity{% endcomment %}
         <div class="flex flex-col min-w-0">
+          <span class="hub-header-overview-label">{{ game_name|default:"Tournament" }} Hub</span>
           <span class="hub-event-title text-base font-semibold text-white leading-tight" title="{{ tournament.name }}">
             {{ tournament.name }}
           </span>
           <div class="flex items-center gap-2 mt-0.5">
-            <span id="hub-tournament-status-badge" class=" hub-badge hub-badge- {% if effective_status == 'live' %} live {% elif effective_status == 'completed' %} neutral {% else %} info {% endif %}">
+            <span id="hub-tournament-status-badge" class="hub-badge {% if effective_status == 'live' %}hub-badge-live{% elif is_post_completion %}hub-badge-neutral{% else %}hub-badge-info{% endif %}">
               <span id="hub-tournament-status-dot" class=" w-1.5 h-1.5 rounded-full bg-[#7fd3a0] animate-pulse {% if effective_status != 'live' %} hidden {% endif %}"></span>
               <span id="hub-tournament-status-text">{% if stage_display and effective_status == 'live' %}{{ stage_display }}{% else %}{{ effective_status_display|default:tournament.get_status_display }}{% endif %}</span>
             </span>
@@ -363,7 +371,7 @@
         </a>
 
         <a href="{% url 'tournaments:tournament_hub' tournament.slug %}#support"
-           class="md:hidden inline-flex items-center justify-center p-1.5 rounded-lg bg-[color:var(--ol-surface-raised)] hover:bg-white/10 text-[color:var(--ol-text)] transition-colors"
+           class="hub-header-support md:hidden inline-flex items-center justify-center p-1.5 rounded-lg bg-[color:var(--ol-surface-raised)] hover:bg-white/10 text-[color:var(--ol-text)] transition-colors"
            title="Open Support & Disputes">
           <i data-lucide="life-buoy" class="w-4 h-4"></i>
         </a>
@@ -394,15 +402,12 @@
               {% endif %}
             </p>
           </div>
-          <div class="w-10 h-10 rounded-full bg-[color:var(--ol-surface-raised)] overflow-hidden relative">
-            {% if request.user.profile.avatar %}
-              <img {% image_attrs request.user.profile.avatar "icon" %} class="w-full h-full object-cover" alt="{{ request.user.username }}">
-            {% elif request.user.profile.get_avatar_url %}
-              <img src="{{ request.user.profile.get_avatar_url }}" class="w-full h-full object-cover" alt="{{ request.user.username }}">
-            {% else %}
-              <div class="w-full h-full flex items-center justify-center text-xs font-semibold text-white" aria-hidden="true">{{ request.user.username|slice:":2"|upper }}</div>
-            {% endif %}
-          </div>
+          <span class="ol-avatar hub-header-avatar" aria-hidden="true">
+            <span>{{ request.user.username|slice:":2"|upper }}</span>
+            {% with portrait=request.user.profile.get_avatar_url %}
+              {% if portrait %}<img src="{{ portrait }}" alt="" data-fallback="hide">{% endif %}
+            {% endwith %}
+          </span>
         </a>
       </div>
     </div>
@@ -414,7 +419,7 @@
     <div class="hub-lock-banner-inner max-w-[1600px] mx-auto flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
       <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#FFB800]/20 border border-[#FFB800]/40 text-[#FFD86B] font-black">
         <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-[#FFB800]"></i>
-        Limited Access Mode
+        Entry status
       </span>
       <span class="text-[#F8F4DC] font-medium">{{ hub_lock_reason }}</span>
       <button type="button" data-click="HubEngine.switchTab" data-click-args='["support"]' class="hub-lock-cta ml-auto">Contact support</button>
@@ -426,13 +431,13 @@
   <div class="flex-1 flex overflow-hidden w-full relative" style="z-index:10;">
 
     {% comment %}Desktop Sidebar{% endcomment %}
-    <aside id="hub-sidebar-desktop" class="hub-sidebar-desktop w-[260px] xl:w-[280px] flex flex-col hub-glass-heavy border-r border-white/5 shrink-0" style="z-index:20;">
+    <aside id="hub-sidebar-desktop" class="hub-sidebar-desktop w-[224px] xl:w-[248px] flex flex-col hub-glass-heavy border-r border-white/5 shrink-0" style="z-index:20;">
       {% include "tournaments/hub/_sidebar.html" %}
     </aside>
 
     {% comment %}Mobile Sidebar Overlay{% endcomment %}
     <div class="hub-mobile-overlay" id="hub-mobile-overlay" data-click="HubEngine.closeMobileSidebar"></div>
-    <aside class="hub-sidebar-mobile fixed top-0 left-0 bottom-0 w-[280px] flex flex-col hub-glass-heavy border-r border-white/5" id="hub-mobile-sidebar" aria-hidden="true" style="z-index:70;">
+    <aside role="dialog" aria-modal="true" aria-label="Tournament sections" class="hub-sidebar-mobile fixed top-0 left-0 bottom-0 w-[280px] flex flex-col hub-glass-heavy border-r border-white/5" id="hub-mobile-sidebar" aria-hidden="true" style="z-index:70;">
       {% include "tournaments/hub/_sidebar.html" %}
     </aside>
 
@@ -478,25 +483,23 @@
       {% comment %}Tab: Mobile Lobby (Dynamic Action Center){% endcomment %}
       <div id="hub-tab-lobby" class="hub-tab-content lg:hidden">
         <div class="p-4 max-w-[900px] mx-auto space-y-4">
-          <div class="hub-glass rounded-2xl p-4 border border-transparent hub-mobile-lobby-shell" id="hub-mobile-lobby-panel" data-empty="true">
-            <div class="hub-mobile-lobby-grid-overlay" aria-hidden="true"></div>
-            <div class="hub-mobile-lobby-glow hub-mobile-lobby-glow-a" aria-hidden="true"></div>
-            <div class="hub-mobile-lobby-glow hub-mobile-lobby-glow-b" aria-hidden="true"></div>
+          <div class="hub-mobile-lobby-shell" id="hub-mobile-lobby-panel" data-empty="true">
 
             <div class="hub-mobile-lobby-headline">
               <div>
-                <p class="text-xs font-black text-[color:var(--ol-saffron)]">Match lobby</p>
-                <h3 class="text-lg font-black text-white hub-mobile-heading">{% if tournament.format == 'battle_royale' %}Your next lobby{% else %}Your next match{% endif %}</h3>
+                <h2 class="hub-mobile-heading">{% if tournament.format == 'battle_royale' %}Lobby{% else %}Match lobby{% endif %}</h2>
               </div>
               <span id="hub-mobile-lobby-status" class="hub-badge hub-badge-info">No match yet</span>
             </div>
 
-            <div id="hub-mobile-lobby-match-head" class="rounded-xl border border-white/10 bg-white/[0.03] p-3 hub-mobile-lobby-match-head">
+            <div id="hub-mobile-lobby-match-head" class="hub-mobile-lobby-match-head">
               <p id="hub-mobile-lobby-round" class="text-xs text-gray-500">No match yet</p>
-              <p id="hub-mobile-lobby-title" class="text-base font-bold text-white mt-1">Nothing to play right now</p>
-              <p id="hub-mobile-lobby-subtitle" class="text-xs text-gray-400 mt-1">Your next match appears here as soon as it is set.</p>
+              <h3 id="hub-mobile-lobby-title">Waiting for a match</h3>
 
               <div class="hub-mobile-lobby-team-grid">
+                <svg class="hub-match-fixture-mark" viewBox="0 0 160 96" aria-hidden="true">
+                  <use href="{% static 'tournaments/art/competition-marks.svg' %}#{% if 'efootball' in tournament.game.slug %}field{% else %}fixture{% endif %}"></use>
+                </svg>
                 <div class="hub-mobile-lobby-team">
                   <div id="hub-mobile-lobby-side-a-avatar" class="hub-mobile-lobby-team-avatar">
                     
@@ -511,14 +514,27 @@
                   <p id="hub-mobile-lobby-side-b-name" class="hub-mobile-lobby-team-name"></p>
                 </div>
               </div>
+              <p id="hub-mobile-lobby-subtitle" class="text-xs text-gray-400 mt-1">Your matchup appears here once it’s confirmed.</p>
+            </div>
+
+            <div class="hub-lobby-waiting">
+              <svg viewBox="0 0 160 96" aria-hidden="true"><use href="{% static 'tournaments/art/competition-marks.svg' %}#{% if 'efootball' in tournament.game.slug %}field{% else %}fixture{% endif %}"></use></svg>
+              <dl id="hub-lobby-milestone"{% if not phase_event.target %} hidden{% endif %}>
+                <dt id="hub-lobby-milestone-label">{{ phase_event.label }}</dt>
+                <dd><time id="hub-lobby-milestone-time" datetime="{{ phase_event.target|default:'' }}"></time></dd>
+              </dl>
+              <div class="hub-lobby-waiting-actions">
+                <button type="button" data-click="HubEngine.switchTab" data-click-args='["rulebook"]'>Read rules <span aria-hidden="true">↗</span></button>
+                <button type="button" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>View schedule <span aria-hidden="true">↗</span></button>
+              </div>
             </div>
 
             <div class="grid grid-cols-2 gap-2.5 mt-3 hub-mobile-lobby-metrics-wrap">
-              <div class="rounded-xl border border-white/10 bg-black/25 p-3 hub-mobile-lobby-metric">
+              <div class="hub-mobile-lobby-metric">
                 <p class="text-xs text-gray-500">Kick-off</p>
                 <p id="hub-mobile-lobby-countdown" class="text-xl font-black text-white mt-1">None</p>
               </div>
-              <div class="rounded-xl border border-white/10 bg-black/25 p-3 hub-mobile-lobby-metric hub-mobile-lobby-room-display">
+              <div class="hub-mobile-lobby-metric hub-mobile-lobby-room-display">
                 <p class="text-xs text-gray-500">Room Code</p>
                 <p id="hub-mobile-lobby-room" class="text-base font-black text-[color:var(--ol-saffron)] mt-1 break-all leading-snug">Not assigned</p>
               </div>
@@ -597,7 +613,7 @@
   </div>
 
   <nav class="hub-mobile-bottom-nav hub-app-dock lg:hidden" aria-label="Mobile Primary Navigation">
-    <button class="hub-nav-btn hub-mobile-bottom-item active" data-hub-tab="overview" data-click="HubEngine.switchTab" data-click-args='["overview"]'>
+    <button class="hub-nav-btn hub-mobile-bottom-item active" data-hub-tab="overview" data-click="HubEngine.switchTab" data-click-args='["overview"]' aria-current="page">
       <div class="flex flex-col items-center gap-1">
         <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
         <span class="hub-nav-label">Overview</span>
@@ -610,7 +626,14 @@
       </div>
     </button>
     {# Groups until a knockout bracket exists, standings for round robin, bracket otherwise #}
-    {% if tournament.format == 'group_playoff' and not hub_has_bracket or tournament.format == 'round_robin' %}
+    {% if tournament.format == 'battle_royale' %}
+    <button type="button" class="hub-nav-btn hub-mobile-bottom-item" data-hub-tab="schedule" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>
+      <div class="flex flex-col items-center gap-1">
+        <i data-lucide="calendar" class="w-5 h-5" aria-hidden="true"></i>
+        <span class="hub-nav-label">Schedule</span>
+      </div>
+    </button>
+    {% elif tournament.format == 'group_playoff' and not hub_has_bracket or tournament.format == 'round_robin' %}
     <button class="hub-nav-btn hub-mobile-bottom-item" data-hub-tab="standings" data-click="HubEngine.switchTab" data-click-args='["standings"]'>
       <div class="flex flex-col items-center gap-1">
         <i data-lucide="bar-chart-2" class="w-5 h-5"></i>
@@ -631,7 +654,7 @@
         <span class="hub-nav-label">{% if is_team %}Squad{% else %}Players{% endif %}</span>
       </div>
     </button>
-    <button type="button" class="hub-nav-btn hub-mobile-bottom-item" data-click="HubEngine.openMobileSidebar" aria-controls="hub-mobile-sidebar">
+    <button type="button" id="hub-mobile-more" class="hub-nav-btn hub-mobile-bottom-item" data-click="HubEngine.openMobileSidebar" aria-controls="hub-mobile-sidebar" aria-expanded="false" aria-haspopup="dialog">
       <div class="flex flex-col items-center gap-1">
         <i data-lucide="menu" class="w-5 h-5"></i>
         <span class="hub-nav-label">More</span>
@@ -1168,7 +1191,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="{% static 'tournaments/js/bracket-demo-engine.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'tournaments/js/hub-engine.js' %}?v={{ STATIC_VERSION }}"></script>
-<script src="{% static 'tournaments/js/hub-prize-engine.js' %}?v={{ STATIC_VERSION }}"></script>
+<script src="{% static 'tournaments/js/rewards-board.js' %}?v={{ STATIC_VERSION }}" defer></script>
 <script src="{% static 'tournaments/js/results-achievements-engine.js' %}?v={{ STATIC_VERSION }}"></script>
 <script nonce="{{ request.csp_nonce }}">
   document.addEventListener('DOMContentLoaded', function() {

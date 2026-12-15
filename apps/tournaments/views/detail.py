@@ -1510,10 +1510,11 @@ class TournamentDetailView(DetailView):
                 group_standings = GroupStanding.objects.filter(
                     group=group,
                     is_deleted=False
-                ).select_related('user').order_by('rank')
+                ).select_related('user', 'user__profile').order_by('rank', 'id')
 
                 advancers = []
                 others = []
+                has_results = any(standing.matches_played for standing in group_standings)
 
                 for idx, standing in enumerate(group_standings, start=1):
                     if standing.team_id:
@@ -1526,7 +1527,7 @@ class TournamentDetailView(DetailView):
                         participant_name = "Unknown"
                         participant_id = "unknown"
 
-                    is_advancing = idx <= group.advancement_count
+                    is_advancing = standing.is_advancing
 
                     # Resolve logo/avatar for standings row
                     if standing.team_id:
@@ -1542,6 +1543,7 @@ class TournamentDetailView(DetailView):
 
                     row = {
                         'rank': standing.rank or idx,
+                        'rank_is_visible': has_results,
                         'name': participant_name,
                         'participant_id': participant_id,
                         'logo_url': row_logo,
@@ -1572,7 +1574,7 @@ class TournamentDetailView(DetailView):
                             summary_logo = ''
 
                     summary_entry = {
-                        'rank': idx,
+                        'rank': standing.rank or idx,
                         'name': participant_name,
                         'logo_url': summary_logo
                     }
@@ -3131,7 +3133,7 @@ def participant_checkin(request, slug):
     except Registration.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Registration not found'}, status=404)
 
-    if registration.status != 'confirmed':
+    if registration.status not in (Registration.CONFIRMED, Registration.AUTO_APPROVED):
         return JsonResponse({'success': False, 'error': 'Registration must be confirmed before check-in'}, status=400)
 
     if registration.checked_in:

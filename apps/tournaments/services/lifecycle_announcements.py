@@ -332,16 +332,14 @@ def derive_participant_events(
     now = now or timezone.now()
     events = []
 
-    if not user and not registration:
+    from apps.tournaments.models import Registration
+    from apps.tournaments.services.result_identity import viewer_participant_ids
+
+    if not registration or registration.status not in (Registration.CONFIRMED, Registration.AUTO_APPROVED):
         return events
 
     from apps.tournaments.models.match import Match
 
-    eff_status = (
-        tournament.get_effective_status()
-        if hasattr(tournament, 'get_effective_status')
-        else getattr(tournament, 'status', '')
-    )
     current_stage = (
         tournament.get_current_stage()
         if hasattr(tournament, 'get_current_stage')
@@ -349,26 +347,7 @@ def derive_participant_events(
     )
     is_gp = getattr(tournament, 'format', '') == 'group_playoff'
 
-    # Build participant ID set for this user
-    participant_ids = set()
-    if registration:
-        participant_ids.add(registration.id)
-        if getattr(registration, 'team_id', None):
-            participant_ids.add(registration.team_id)
-    if user:
-        participant_ids.add(user.id)
-        # Also collect registration IDs
-        try:
-            from apps.tournaments.models.registration import Registration
-            reg_ids = list(
-                Registration.objects.filter(
-                    tournament=tournament, user=user, is_deleted=False,
-                ).values_list('id', flat=True)
-            )
-            participant_ids.update(reg_ids)
-        except Exception:
-            pass
-
+    participant_ids = viewer_participant_ids(tournament, registration, user)
     if not participant_ids:
         return events
 
@@ -459,6 +438,8 @@ def derive_participant_events(
 
     # Completed matches — advanced / eliminated
     my_completed = my_matches.filter(state__in=('completed', 'forfeit'))
+    if is_gp:
+        my_completed = my_completed.filter(bracket__isnull=False)
     wins = 0
     losses = 0
     latest_win_ts = None

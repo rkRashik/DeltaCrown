@@ -1243,254 +1243,188 @@
    * ═══════════════════════════════════════════════════════════════ */
 
   function openAutoSchedule() {
-    const total = state.data?.summary?.total || 0;
-    const scheduled = state.data?.summary?.scheduled || 0;
-    const completed = state.data?.summary?.completed || 0;
-    const pendingCount = total - completed;
-    const defaultConcurrent = total > 16 ? 2 : 1;
-
-    // Default start: tomorrow at 10:00 AM
-    const tomorrow = new Date();
-    tomorrow.setDate(tomorrow.getDate() + 1);
-    const defaultStart = tomorrow.getFullYear() + '-' +
-      String(tomorrow.getMonth() + 1).padStart(2, '0') + '-' +
-      String(tomorrow.getDate()).padStart(2, '0') + 'T10:00';
-
-    const rounds = (state.data?.rounds || []).map(r => r.round).sort((a, b) => a - b);
-    const roundOptions = rounds.map(rn => '<option value="' + rn + '">Round ' + rn + ' only</option>').join('');
-
-    const html = `
-      <div class="p-6 space-y-5">
-        <div class="flex items-center gap-3">
-          <div class="w-10 h-10 rounded-xl bg-theme/10 border border-theme/20 flex items-center justify-center">
-            <i data-lucide="sparkles" class="w-5 h-5 text-theme"></i>
-          </div>
-          <div>
-            <h3 class="font-display font-black text-lg text-white">Auto-Schedule Wizard</h3>
-            <p class="text-[10px] text-dc-text font-mono">Intelligent match time assignment</p>
-          </div>
-        </div>
-
-        <div class="bg-dc-info/5 border border-dc-info/20 rounded-lg p-3">
-          <p class="text-[9px] text-dc-info font-bold uppercase tracking-widest mb-1"><i data-lucide="info" class="w-3 h-3 inline mr-1"></i> How Auto-Schedule Works</p>
-          <ul class="text-[10px] text-dc-text space-y-0.5 ml-4 list-disc">
-            <li>Matches are assigned time slots starting from your chosen start time</li>
-            <li>Concurrent matches run in parallel (e.g., 2 matches at 10:00, 2 more at 11:00)</li>
-            <li><strong class="text-white">Round breaks</strong> are automatically inserted between rounds</li>
-            <li>Only unscheduled matches are affected (unless "Reschedule existing" is checked)</li>
-          </ul>
-        </div>
-
-        ${total === 0 ? '<div class="bg-dc-danger/5 border border-dc-danger/20 rounded-lg p-3"><p class="text-[10px] text-dc-danger"><i data-lucide="alert-triangle" class="w-3 h-3 inline mr-1"></i> No matches exist yet. Generate a bracket first from the <strong>Brackets</strong> tab.</p></div>' : ''}
-
-        <div>
-          <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Start Date & Time</label>
-          <input id="as-start" type="datetime-local" value="${defaultStart}" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none">
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div>
-            <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Match Duration</label>
-            <div class="flex gap-2">
-              <input id="as-duration" type="number" value="60" min="1" step="1" class="flex-1 bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none">
-              <select id="as-duration-unit" class="w-24 bg-dc-bg border border-dc-border rounded-lg px-2 py-2.5 text-white text-xs focus:border-theme outline-none">
-                <option value="minutes" selected>Minutes</option>
-                <option value="hours">Hours</option>
-                <option value="days">Days</option>
-              </select>
-            </div>
-          </div>
-          <div>
-            <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Break Between</label>
-            <div class="flex gap-2">
-              <input id="as-break" type="number" value="15" min="0" step="1" class="flex-1 bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none">
-              <select id="as-break-unit" class="w-24 bg-dc-bg border border-dc-border rounded-lg px-2 py-2.5 text-white text-xs focus:border-theme outline-none">
-                <option value="minutes" selected>Minutes</option>
-                <option value="hours">Hours</option>
-                <option value="days">Days</option>
-              </select>
-            </div>
-          </div>
-        </div>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-          <div>
-            <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Concurrent Matches</label>
-            <input id="as-concurrent" type="number" value="${defaultConcurrent}" min="1" max="32" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none">
-            <p class="text-[9px] text-dc-text/60 mt-1">How many matches run at the same time</p>
-          </div>
-          <div>
-            <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Round Break</label>
-            <div class="flex gap-2">
-              <input id="as-round-break" type="number" value="30" min="0" step="1" class="flex-1 bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none">
-              <select id="as-round-break-unit" class="w-24 bg-dc-bg border border-dc-border rounded-lg px-2 py-2.5 text-white text-xs focus:border-theme outline-none">
-                <option value="minutes" selected>Minutes</option>
-                <option value="hours">Hours</option>
-                <option value="days">Days</option>
-              </select>
-            </div>
-            <p class="text-[9px] text-dc-text/60 mt-1">Extra pause between rounds</p>
-          </div>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Round Filter</label>
-            <select id="as-round" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none">
-              <option value="">All Rounds</option>
-              ${roundOptions}
-            </select>
-          </div>
-          <div class="flex items-end pb-1">
-            <label class="flex items-center gap-2 cursor-pointer">
-              <input id="as-reschedule-existing" type="checkbox" class="w-4 h-4 rounded bg-dc-bg border-dc-border accent-theme">
-              <span class="text-[10px] text-dc-textBright">Reschedule existing</span>
-            </label>
-          </div>
-        </div>
-        <div class="bg-dc-panel border border-dc-borderLight rounded-xl p-4">
-          <div class="flex items-center gap-3 mb-2">
-            <div class="flex items-center gap-2">
-              <i data-lucide="bar-chart-3" class="w-4 h-4 text-theme"></i>
-              <span class="text-[9px] font-bold text-dc-text uppercase tracking-widest">Preview</span>
-            </div>
-          </div>
-          <div class="grid grid-cols-3 gap-3 text-center">
-            <div>
-              <p class="text-xs font-mono text-dc-text">Matches</p>
-              <p id="as-est-matches" class="text-lg font-display font-black text-white">${pendingCount}</p>
-            </div>
-            <div>
-              <p class="text-xs font-mono text-dc-text">Duration</p>
-              <p id="as-est-duration" class="text-lg font-display font-black text-theme">—</p>
-            </div>
-            <div>
-              <p class="text-xs font-mono text-dc-text">Ends</p>
-              <p id="as-est-end" class="text-sm font-mono text-dc-textBright">—</p>
-            </div>
-          </div>
-        </div>
-        <button data-click="TOC.schedule.confirmAutoSchedule" ${total === 0 ? 'disabled' : ''} class="w-full py-3 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
-          <i data-lucide="sparkles" class="w-4 h-4"></i> Generate Schedule
-        </button>
-      </div>`;
-
-    showOverlay('auto-schedule-overlay', html);
-
-    // Live estimate calculator
-    const updateEstimate = () => {
-      const dur = convertScheduleInputToMinutes(
-        $('#as-duration')?.value,
-        $('#as-duration-unit')?.value,
-        60,
-        1,
-      );
-      const brk = convertScheduleInputToMinutes(
-        $('#as-break')?.value,
-        $('#as-break-unit')?.value,
-        15,
-        0,
-      );
-      const conc = parseInt($('#as-concurrent')?.value) || 1;
-      const roundBreak = convertScheduleInputToMinutes(
-        $('#as-round-break')?.value,
-        $('#as-round-break-unit')?.value,
-        30,
-        0,
-      );
-      const roundVal = $('#as-round')?.value;
-      const rescheduleExisting = $('#as-reschedule-existing')?.checked;
-      let matchCount = 0;
-      let roundCount = 0;
-      if (roundVal) {
-        const round = (state.data?.rounds || []).find(r => String(r.round) === roundVal);
-        const ms = round ? (round.matches || []) : [];
-        matchCount = rescheduleExisting ? ms.length : ms.filter(m => m.state === 'scheduled').length;
-        roundCount = 1;
-      } else {
-        const ms = getAllMatches();
-        matchCount = rescheduleExisting ? ms.filter(m => m.state !== 'completed' && m.state !== 'forfeit' && m.state !== 'cancelled').length : ms.filter(m => m.state === 'scheduled').length;
-        roundCount = (state.data?.rounds || []).length;
-      }
-      const slots = Math.ceil(matchCount / conc);
-      const totalMin = Math.max(0, slots * (dur + brk) - brk + (roundCount > 1 ? (roundCount - 1) * roundBreak : 0));
-      const hours = Math.floor(totalMin / 60);
-      const mins = totalMin % 60;
-      _setText('#as-est-duration', hours + 'h ' + mins + 'm');
-      _setText('#as-est-matches', String(matchCount));
-      // Compute end time
-      const startVal = $('#as-start')?.value;
-      if (startVal && totalMin > 0) {
-        const end = new Date(startVal);
-        end.setMinutes(end.getMinutes() + totalMin);
-        _setText('#as-est-end', end.toLocaleDateString(undefined, {month:'short',day:'numeric'}) + ' ' + end.toLocaleTimeString(undefined, {hour:'2-digit',minute:'2-digit'}));
-      } else {
-        _setText('#as-est-end', '—');
-      }
-    };
-
-    setTimeout(() => {
-      [
-        'as-duration',
-        'as-duration-unit',
-        'as-break',
-        'as-break-unit',
-        'as-concurrent',
-        'as-round',
-        'as-round-break',
-        'as-round-break-unit',
-        'as-start',
-        'as-reschedule-existing',
-      ].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.addEventListener('input', updateEstimate);
-        if (el) el.addEventListener('change', updateEstimate);
-      });
-      updateEstimate();
-    }, 100);
-  }
-
-  async function confirmAutoSchedule() {
-    const startVal = $('#as-start')?.value;
-    if (!startVal) { toast('Start time required', 'error'); return; }
-
-    const notifyParticipants = window.confirm('Do you want to notify all participants via email/app when the schedule is generated?');
-
-    const payload = {
-      start_time: new Date(startVal).toISOString(),
-      match_duration_minutes: convertScheduleInputToMinutes(
-        $('#as-duration')?.value,
-        $('#as-duration-unit')?.value,
-        60,
-        1,
-      ),
-      break_minutes: convertScheduleInputToMinutes(
-        $('#as-break')?.value,
-        $('#as-break-unit')?.value,
-        15,
-        0,
-      ),
-      max_concurrent: parseInt($('#as-concurrent')?.value) || 1,
-      round_break_minutes: convertScheduleInputToMinutes(
-        $('#as-round-break')?.value,
-        $('#as-round-break-unit')?.value,
-        30,
-        0,
-      ),
-      reschedule_existing: !!$('#as-reschedule-existing')?.checked,
-      notify_participants: notifyParticipants,
-      force_email: notifyParticipants,
-    };
-
-    const roundVal = $('#as-round')?.value;
-    if (roundVal) payload.round_number = parseInt(roundVal);
-
-    try {
-      const result = await API.post('schedule/auto-generate/', payload);
-      const msg = result.message || ((result.scheduled || 0) + ' matches scheduled');
-      toast(msg, 'success');
-      closeOverlay('auto-schedule-overlay');
-      refresh();
-    } catch (e) {
-      toast(e.message || 'Scheduling failed', 'error');
+    const trigger = document.activeElement;
+    const matches = getAllMatches();
+    const tz = window.TOC_CONFIG?.tournamentTimezone || 'Asia/Dhaka';
+    const tomorrow = new Date(Date.now() + 86400000);
+    const dateParts = new Intl.DateTimeFormat('en', {timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit'})
+      .formatToParts(tomorrow);
+    const part = type => dateParts.find(item => item.type === type).value;
+    const defaultStart = `${part('year')}-${part('month')}-${part('day')}T10:00`;
+    const rounds = (state.data?.rounds || []).map(row => row.round).sort((a, b) => a - b);
+    const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
+    const entrants = new Map();
+    for (const match of matches) {
+      if (match.participant1_id) entrants.set(match.participant1_id, match.participant1_name);
+      if (match.participant2_id) entrants.set(match.participant2_id, match.participant2_name);
     }
+
+    const dialog = document.createElement('dialog');
+    dialog.id = 'auto-schedule-overlay';
+    dialog.className = 'toc-schedule-wizard';
+    dialog.setAttribute('aria-labelledby', 'as-title');
+    dialog.innerHTML = `
+      <form>
+        <header class="toc-schedule-head">
+          <div><h2 id="as-title">Auto-schedule fixtures</h2><p>Times shown in ${_esc(tz)}.</p></div>
+          <button type="button" data-as-close aria-label="Close scheduling wizard">×</button>
+        </header>
+        <div class="toc-schedule-body">
+          <div class="toc-schedule-settings">
+          <h3 class="toc-schedule-pane-title">Scheduling rules</h3>
+          <label>First available kickoff<input id="as-start" type="datetime-local" value="${defaultStart}" required></label>
+          <fieldset class="toc-schedule-block">
+            <legend>Matchdays</legend>
+            <div id="as-matchdays" class="toc-schedule-days">
+              ${days.map((day, index) => `<label>
+                <input type="checkbox" name="matchdays" value="${index}" checked>
+                <span aria-hidden="true">${day.slice(0, 3)}</span><span class="sr-only">${day}</span>
+              </label>`).join('')}
+            </div>
+            <div class="toc-schedule-grid">
+              <label>Daily start<input id="as-daily-start" type="time"></label>
+              <label>Daily end<input id="as-daily-end" type="time"></label>
+              <label>Matches per day<input id="as-daily-cap" type="number" min="1" placeholder="No limit"></label>
+              <label>Concurrent matches<input id="as-concurrent" type="number" value="${matches.length > 16 ? 2 : 1}" min="1" max="32" required></label>
+            </div>
+          </fieldset>
+          <fieldset class="toc-schedule-block">
+            <legend>Fixture timing</legend>
+            <div class="toc-schedule-grid">
+              <label>Match length (min)<input id="as-duration" type="number" value="60" min="5" required></label>
+              <label>Break between matches (min)<input id="as-break" type="number" value="15" min="0" required></label>
+              <label>Break between rounds (min)<input id="as-round-break" type="number" value="30" min="0" required></label>
+              <label>Round<select id="as-round"><option value="">All rounds</option>
+                ${rounds.map(round => `<option value="${Number(round)}">Round ${Number(round)}</option>`).join('')}
+              </select></label>
+            </div>
+          </fieldset>
+          <details class="toc-schedule-block">
+            <summary>Participant availability</summary>
+            <label>Unavailable participant<select id="as-unavailable-player"><option value="">None</option></select></label>
+            <div class="toc-schedule-grid">
+              <label>From<input type="datetime-local" id="as-unavailable-from"></label>
+              <label>Until<input type="datetime-local" id="as-unavailable-until"></label>
+            </div>
+          </details>
+          <label class="toc-schedule-check"><input id="as-reschedule-existing" type="checkbox"> Include already scheduled fixtures</label>
+          <label class="toc-schedule-check"><input id="as-notify" type="checkbox" checked> Notify participants when published</label>
+          </div>
+          <aside class="toc-schedule-preview-pane" aria-label="Schedule review">
+          <h3 class="toc-schedule-pane-title">Schedule preview</h3>
+          <p class="toc-schedule-status" role="status">${matches.length ? 'Preview the exact fixtures before publishing.' : 'Generate fixtures before scheduling.'}</p>
+          <div id="as-server-plan" class="toc-schedule-plan" aria-label="Schedule preview" tabindex="-1" hidden></div>
+          </aside>
+        </div>
+        <footer class="toc-schedule-actions">
+          <button type="button" data-as-close>Cancel</button>
+          <button id="as-submit" type="submit"${matches.length ? '' : ' disabled'}>Preview fixtures</button>
+        </footer>
+      </form>`;
+
+    (document.querySelector('.toc-workspace') || document.body).append(dialog);
+    const field = id => dialog.querySelector(id);
+    const form = field('form');
+    const button = field('#as-submit');
+    const plan = field('#as-server-plan');
+    const status = field('[role="status"]');
+    let preview = null;
+    let changes = 0;
+    for (const [id, name] of entrants) field('#as-unavailable-player').add(new Option(name || String(id), id));
+
+    form.addEventListener('input', () => {
+      changes += 1;
+      if (!preview) return;
+      preview = null;
+      plan.hidden = true;
+      button.textContent = 'Preview fixtures';
+      status.textContent = 'Settings changed. Preview the updated schedule.';
+    });
+    form.addEventListener('submit', async event => {
+      event.preventDefault();
+      if (button.disabled) return;
+      const value = id => field(id).value;
+      const matchdays = new FormData(form).getAll('matchdays').map(Number);
+      if (!matchdays.length) { status.textContent = 'Select at least one matchday.'; field('#as-matchdays input').focus(); return; }
+      const notify = field('#as-notify').checked;
+      const payload = {
+        start_time: value('#as-start'),
+        match_duration_minutes: Number(value('#as-duration')),
+        break_minutes: Number(value('#as-break')),
+        max_concurrent: Number(value('#as-concurrent')),
+        round_break_minutes: Number(value('#as-round-break')),
+        reschedule_existing: field('#as-reschedule-existing').checked,
+        notify_participants: notify,
+        force_email: notify,
+        matchdays,
+      };
+      if (value('#as-round')) payload.round_number = Number(value('#as-round'));
+      if (value('#as-daily-start')) payload.daily_start = value('#as-daily-start');
+      if (value('#as-daily-end')) payload.daily_end = value('#as-daily-end');
+      if (value('#as-daily-cap')) payload.matches_per_day = Number(value('#as-daily-cap'));
+      if (value('#as-unavailable-player')) {
+        const from = value('#as-unavailable-from'), until = value('#as-unavailable-until');
+        if (!from || !until || from >= until) { status.textContent = 'Choose a valid unavailable window.'; field('#as-unavailable-from').focus(); return; }
+        payload.unavailable = [{participant_id: Number(value('#as-unavailable-player')), starts_at: from, ends_at: until}];
+      }
+      const publish = Boolean(preview);
+      const revision = changes;
+      button.disabled = true;
+      status.textContent = publish ? 'Publishing schedule…' : 'Checking fixture availability…';
+      const requestPlan = preview;
+      try {
+        const result = await API.post('schedule/auto-generate/', {
+          ...payload, preview: !publish, ...(publish ? {plan_id: requestPlan.id} : {}),
+        });
+        if (publish) {
+          toast(result.message, 'success');
+          if (dialog.open) dialog.close();
+          refresh();
+          return;
+        }
+        if (!dialog.open) return;
+        if (revision !== changes) { status.textContent = 'Settings changed. Preview the updated schedule.'; return; }
+        status.textContent = result.message;
+        plan.replaceChildren();
+        const date = new Intl.DateTimeFormat(undefined, {timeZone: tz, weekday: 'short', month: 'short', day: 'numeric'});
+        const time = new Intl.DateTimeFormat(undefined, {timeZone: tz, hour: 'numeric', minute: '2-digit'});
+        let currentDay, list;
+        for (const fixture of result.matches || []) {
+          const starts = new Date(fixture.scheduled_time);
+          const day = date.format(starts);
+          if (day !== currentDay) {
+            const heading = document.createElement('h3');
+            heading.textContent = day;
+            list = document.createElement('ol');
+            plan.append(heading, list);
+            currentDay = day;
+          }
+          const item = document.createElement('li');
+          const kickoff = document.createElement('time');
+          kickoff.dateTime = fixture.scheduled_time;
+          kickoff.textContent = time.format(starts);
+          const pairing = document.createElement('span');
+          pairing.textContent = `${fixture.participant1} vs ${fixture.participant2}`;
+          item.append(kickoff, pairing);
+          list.append(item);
+        }
+        plan.hidden = !result.scheduled;
+        preview = result.scheduled ? {id: result.plan_id} : null;
+        button.textContent = preview ? 'Publish schedule' : 'Preview fixtures';
+        if (preview) plan.focus();
+      } catch (error) {
+        preview = null;
+        plan.hidden = true;
+        button.textContent = 'Preview fixtures';
+        status.textContent = error.message || 'Could not prepare the schedule.';
+      } finally {
+        button.disabled = false;
+      }
+    });
+
+    dialog.querySelectorAll('[data-as-close]').forEach(control => control.addEventListener('click', () => dialog.close()));
+    dialog.addEventListener('close', () => { dialog.remove(); trigger?.focus(); }, {once: true});
+    dialog.showModal();
   }
 
   /* ═══════════════════════════════════════════════════════════════
@@ -1537,6 +1471,19 @@
     showOverlay('bulk-shift-overlay', html);
   }
 
+  async function submitScheduleAdjustment(button, endpoint, payload) {
+    if (button.disabled) return null;
+    const operationId = button.dataset.operationId ||= Array.from(
+      crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0'),
+    ).join('');
+    button.disabled = true;
+    try {
+      return await API.post(endpoint, { ...payload, operation_id: operationId });
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function confirmBulkShift() {
     const minutes = parseInt($('#bs-minutes')?.value);
     if (!minutes) { toast('Minutes required', 'error'); return; }
@@ -1545,7 +1492,10 @@
     if (roundVal) payload.round_number = parseInt(roundVal);
 
     try {
-      const result = await API.post('schedule/bulk-shift/', payload);
+      const result = await submitScheduleAdjustment(
+        document.querySelector('[data-click="TOC.schedule.confirmBulkShift"]'), 'schedule/bulk-shift/', payload,
+      );
+      if (!result) return;
       toast((result.shifted || 0) + ' matches shifted ' + (minutes > 0 ? '+' : '') + minutes + 'min', 'success');
       closeOverlay('bulk-shift-overlay');
       refresh();
@@ -1603,11 +1553,13 @@
 
   async function confirmAddBreak() {
     try {
-      const result = await API.post('schedule/add-break/', {
+      const result = await submitScheduleAdjustment(
+        document.querySelector('[data-click="TOC.schedule.confirmAddBreak"]'), 'schedule/add-break/', {
         after_round: parseInt($('#ab-round')?.value) || 1,
         break_minutes: parseInt($('#ab-minutes')?.value) || 30,
         label: $('#ab-label')?.value?.trim() || 'Break',
       });
+      if (!result) return;
       toast('Break inserted — ' + (result.matches_shifted || 0) + ' matches shifted', 'success');
       closeOverlay('add-break-overlay');
       refresh();
@@ -1751,7 +1703,6 @@
     debouncedSearch,
     toggleSort,
     openAutoSchedule,
-    confirmAutoSchedule,
     openBulkShift,
     confirmBulkShift,
     openAddBreak,

@@ -8,7 +8,7 @@
 <div class="p-4 md:p-8 lg:p-10 w-full max-w-[1500px] mx-auto">
 
   {% comment %}── Header — exactly matches demo ────────────────────────{% endcomment %}
-  <div class="flex justify-between items-end mb-12">
+  <div class="hub-bracket-heading flex justify-between items-end mb-12">
     <div>
       <h2 class="font-semibold text-3xl text-white">{% if tournament.format == 'swiss' %}Swiss rounds{% elif tournament.format == 'round_robin' %}League fixtures{% elif tournament.format == 'group_playoff' %}Groups and playoffs{% elif tournament.format == 'battle_royale' %}Lobbies{% else %}Championship bracket{% endif %}</h2>
       <p class="text-xs text-gray-400 mt-2">

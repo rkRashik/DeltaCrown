@@ -1,3 +1,4 @@
+{% load static %}
 {% comment %}
   Tab: Match Lobby — Premium redesign
   Dynamic data via hub-engine.js renders into container IDs.
@@ -10,10 +11,10 @@
     <div>
       <h2 class="font-semibold text-3xl text-white">{% if tournament.format == 'round_robin' %}Fixtures{% elif tournament.format == 'swiss' %}Pairings{% elif tournament.format == 'battle_royale' %}My lobbies{% else %}My matches{% endif %}</h2>
       <p class="text-xs text-gray-400 mt-3 max-w-2xl leading-relaxed">
-        {% if current_stage == 'knockout_stage' %}Knockout stage is live. Your bracket matches appear below.
-        {% elif current_stage == 'group_stage' %}Group stage matches and standings are active.
-        {% elif tournament.format == 'battle_royale' %}Every squad plays every lobby session. Room details and your placement appear here as each lobby is set up and finishes.
-        {% else %}Your matches in play order. Live matches come first, then the closest kickoff.{% endif %}
+        {% if current_stage == 'knockout_stage' %}Knockout stage
+        {% elif current_stage == 'group_stage' %}Group stage
+        {% elif tournament.format == 'battle_royale' %}Room details and placements
+        {% endif %}
       </p>
       <p class="text-xs text-gray-500 mt-2" data-hub-timezone></p>
     </div>
@@ -48,10 +49,10 @@
         </div>
         {% if is_checked_in %}
         <h3 class="font-black text-2xl text-white mb-2">You're Checked In</h3>
-        <p class="text-sm text-gray-300 max-w-xl">Stand by for matches. The bracket will be generated once check-in closes.</p>
+        <p class="text-sm text-gray-300 max-w-xl">Your attendance is recorded.</p>
         {% elif check_in_status == 'open' %}
-        <h3 class="font-black text-2xl text-white mb-2">Pre-Match Verification</h3>
-        <p class="text-sm text-gray-300 max-w-xl">Confirm your presence for the upcoming round. Failure to check in before the timer expires results in an automatic walkover.</p>
+        <h3 class="font-black text-2xl text-white mb-2">Confirm attendance</h3>
+        <p class="text-sm text-gray-300 max-w-xl">Check in before the window closes.</p>
         {% elif check_in_status == 'not_open' %}
         <h3 class="font-black text-2xl text-white mb-2">Check-In Window</h3>
         <p class="text-sm text-gray-300 max-w-xl">Check-in hasn't opened yet. Watch the countdown on the Overview tab.</p>
@@ -103,12 +104,16 @@
 
     <div id="hub-match-cards" class="space-y-4 hidden"></div>
 
-    <div id="matches-empty" class="premium-card p-10 flex flex-col items-center justify-center text-center hidden">
-      <div class="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
-        <i data-lucide="crosshair" class="w-8 h-8 text-gray-600"></i>
+    <div id="matches-empty" class="hub-match-empty hidden">
+      <svg viewBox="0 0 160 96" aria-hidden="true"><use href="{% static 'tournaments/art/competition-marks.svg' %}#field"></use></svg>
+      <div>
+        <h3>Waiting for a match</h3>
+        <p>Your matchup appears here once it’s confirmed.</p>
+        <div class="hub-lobby-waiting-actions">
+          <button type="button" data-click="HubEngine.switchTab" data-click-args='["rulebook"]'>Read rules</button>
+          <button type="button" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>View schedule</button>
+        </div>
       </div>
-      <h3 class="text-lg font-bold text-white mb-2">No Active Matches</h3>
-      <p class="text-sm text-gray-500 max-w-md">When the tournament goes live and matches are scheduled, your matchups will appear here.</p>
     </div>
   </div>
 
