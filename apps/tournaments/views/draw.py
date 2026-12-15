@@ -175,6 +175,12 @@ class GroupDrawPublicView(TemplateView):
     """
     template_name = "tournaments/draw_spectator.html"
 
+    def get(self, request, *args, **kwargs):
+        response = super().get(request, *args, **kwargs)
+        if request.GET.get("embed") == "1":
+            response["X-Frame-Options"] = "SAMEORIGIN"
+        return response
+
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
         slug = self.kwargs["slug"]

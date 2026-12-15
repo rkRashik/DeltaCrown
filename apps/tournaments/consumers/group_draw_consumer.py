@@ -301,6 +301,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
         await self._save_session(session)
 
+        await self._notify_hub_draw_state()
+
         # Build queue data for spectator roulette pool and director queue
         queue_data = [
             {
@@ -631,6 +633,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         session.update(finalized=True, seed_hash=seed_hash, total_matches=result["total_matches"])
         await self._delete_session()
 
+        await self._notify_hub_draw_state()
+
         # The final event is a complete state transfer, even for a client that missed a reveal.
         await self.channel_layer.group_send(self.group_name, {
             "type": "group_draw.draw_complete",
@@ -643,6 +647,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
     async def _handle_abort_draw(self, content):
         """Discard the active draw session without committing."""
         await self._delete_session()
+        await self._notify_hub_draw_state()
         reason = content.get("reason", "Organizer aborted the draw.")
         await self.channel_layer.group_send(self.group_name, {
             "type": "group_draw.draw_aborted",
@@ -795,6 +800,16 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
     # ------------------------------------------------------------------ #
     # Redis session helpers
     # ------------------------------------------------------------------ #
+
+    async def _notify_hub_draw_state(self):
+        try:
+            await self.channel_layer.group_send(
+                f"tournament_{self.tournament_id}",
+                {"type": "tournament_event", "event_type": "draw_state_changed",
+                 "tournament_id": self.tournament_id},
+            )
+        except Exception:
+            logger.warning("Could not notify Hub of draw state change", exc_info=True)
 
     async def _get_session(self):
         return await database_sync_to_async(cache.get)(

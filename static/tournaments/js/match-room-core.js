@@ -1110,17 +1110,20 @@
       var report = asObject(reports[String(side)]);
       var reported = report.score_p1 != null && report.score_p2 != null
         ? esc(report.score_p1) + '–' + esc(report.score_p2) : 'No score report';
-      return '<li class="flex flex-wrap items-center justify-between gap-2 py-3">' +
+      return '<li class="room-monitor-player">' +
         '<strong>' + esc(item.name || 'Side ' + side) + '</strong>' +
-        '<span class="text-sm text-gray-300">' + (sideOnline(side) ? 'Connected' : 'Offline') +
-        ' · ' + (sideCheckedIn(side) ? 'Checked in' : 'Awaiting check-in') + ' · ' + reported + '</span></li>';
+        '<span class="room-monitor-presence" data-online="' + sideOnline(side) + '">' +
+          (sideOnline(side) ? 'Connected' : 'Offline') + '</span>' +
+        '<span>' + (sideCheckedIn(side) ? 'Checked in' : 'Awaiting check-in') + '</span>' +
+        '<span>' + reported + '</span></li>';
     }).join('');
-    return '<section class="glass-panel rounded-xl p-5 md:p-6"><div class="text-sm text-gray-300">Organizer view</div>' +
-      '<h2 class="mt-2 text-xl font-semibold">' + esc(match.state_display || 'Match operations') + '</h2>' +
-      '<ul class="mt-3 divide-y divide-white/10">' + players + '</ul>' +
-      '<div class="mt-4 flex flex-wrap items-center gap-4">' +
-      '<button type="button" data-action="open-official-result" class="min-h-11 rounded-lg bg-ac px-4 font-semibold text-black">Record official result</button>' +
-      '<a class="inline-flex min-h-11 items-center underline" href="' + esc(asObject(state.room.urls).match_manager || '#') + '">Walkovers and disputes</a></div></section>';
+    return '<section class="room-stage room-monitor" aria-labelledby="room-monitor-title">' +
+      '<header><h2 id="room-monitor-title">Match monitor</h2>' +
+        '<p>' + esc(match.state_display || 'Match operations') + '</p></header>' +
+      '<ul class="room-monitor-list" aria-label="Participant status">' + players + '</ul>' +
+      '<footer class="room-result-action">' +
+      '<button type="button" data-action="open-official-result" class="room-primary-action">Record official result</button>' +
+      '<a class="room-monitor-link" href="' + esc(asObject(state.room.urls).match_manager || '#') + '">Walkovers and disputes</a></footer></section>';
   }
 
   function renderPhaseBlock(phase) {
@@ -2531,7 +2534,7 @@
       el.id = 'mr-submit-flash';
       el.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-12px);z-index:9999;opacity:0;transition:opacity 0.25s ease,transform 0.25s ease;max-width:480px;width:calc(100% - 32px);';
       el.innerHTML =
-        '<div style="background:rgba(15,18,22,0.96);backdrop-filter:blur(12px);border:1px solid rgba(52,211,153,0.35);border-left:4px solid #10b981;border-radius:12px;padding:14px 18px;box-shadow:0 16px 40px rgba(0,0,0,0.45);">' +
+        '<div style="background:rgba(15,18,22,0.96);backdrop-filter:blur(12px);border:1px solid rgba(52,211,153,0.35);border-radius:12px;padding:14px 18px;box-shadow:0 16px 40px rgba(0,0,0,0.45);">' +
           '<div style="display:flex;align-items:center;gap:12px;">' +
             '<div style="width:36px;height:36px;border-radius:10px;background:rgba(52,211,153,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
               '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' +

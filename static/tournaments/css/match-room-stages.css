@@ -1,0 +1,47 @@
+/* Match Room stages, including the organizer monitor. */
+#match-room-shell .room-stage {
+  padding: clamp(.875rem, 2.5vw, 1.375rem);
+  border: 1px solid #38343c;
+  background: #1a181d;
+  border-radius: 14px;
+}
+#match-room-shell .room-lobby-actions button { min-height: 44px; text-transform: none; letter-spacing: 0; box-shadow: none; }
+#match-room-shell .room-lobby-actions:has([data-action="start-live"]:enabled) button[type="submit"] {
+  background: transparent;
+  border: 1px solid #514a55;
+  color: #e6dee9;
+}
+#match-room-shell .room-lobby-actions [data-action="start-live"]:enabled {
+  background: var(--olc-accent);
+  border-color: var(--olc-accent);
+  color: var(--olc-on-accent);
+}
+#match-room-shell .room-stage header h2 { margin: 0; color: #faf6ee; font-size: clamp(1.25rem, 3vw, 1.7rem); font-weight: 700; }
+#match-room-shell .room-stage header p { color: #c3bcc5; }
+#match-room-shell .room-ready-side[data-checked="true"] { color: #afe6c8; border-color: #47755d; background: #202f28; }
+#match-room-shell .room-ready-side:not([data-checked]) strong { color: #ecd4a7; }
+#match-room-shell .room-monitor-list { list-style: none; padding: 0; margin: 0; }
+#match-room-shell .room-monitor-player {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) repeat(3, minmax(0, 1fr));
+  gap: .5rem .75rem;
+  padding: .75rem 0;
+  border-top: 1px solid #38343c;
+  color: #c3bcc5;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+#match-room-shell .room-monitor-player strong { color: #faf6ee; }
+#match-room-shell .room-monitor-presence[data-online="true"] { color: #afe6c8; }
+#match-room-shell .room-monitor-link { color: #d8ccf7; text-decoration: underline; text-underline-offset: .2em; }
+#match-room-shell .room-score-reports { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .75rem; }
+#match-room-shell #result-submit-form { min-width: 0; border-color: #49434f; }
+#match-room-shell #result-submit-form button[type="submit"] { min-height: 44px; text-transform: none; letter-spacing: 0; }
+#match-room-shell #result-proof-file { min-width: 0; max-width: 100%; }
+@media (max-width: 760px) {
+  #match-room-shell .room-score-reports { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 520px) {
+  #match-room-shell .room-monitor-player { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  #match-room-shell :is(#result-submit-form button[type="submit"], .room-lobby-actions button) { width: 100%; justify-content: center; }
+}

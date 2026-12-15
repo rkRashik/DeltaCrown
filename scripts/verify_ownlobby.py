@@ -68,11 +68,20 @@ REVIEWED_URL_TAGS = {
     # OL-16: Draw Director opens the same public draw in clean broadcast mode.
     "templates/tournaments/draw_director.html": [
         "{% url 'tournaments:detail' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
         "{% url 'toc:hub' tournament.slug %}",
         "{% url 'tournaments:detail' tournament.slug %}",
         "{% url 'toc:hub' tournament.slug %}",
-        "{% url 'tournaments:group_draw_live' tournament.slug %}",
         '{% url "tournaments:smart_group_presets" tournament.slug %}',
+    ],
+    # OL-16: read-only same-origin public live draw embedded in the Hub.
+    "templates/tournaments/hub/_tab_overview.html": [
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
     ],
     # CL-02: the Registration Command Center links the new "How players join" page.
     # CL-03: the brackets view links the in-game pools (competition) page.

@@ -342,3 +342,47 @@ def test_organizer_can_announce_the_draw_once(client, efootball):
     draw = client.get(f"{live_url}?broadcast=1")
     assert draw.status_code == 200
     assert b"Add calendar reminder" in draw.content
+
+
+def test_hub_draw_focus_state_transitions(client, efootball):
+    from django.core.cache import cache
+    from apps.tournaments.views.hub import _build_hub_participation
+
+    organizer, tournament = _event(efootball, 16, 4)
+    GroupStanding.objects.filter(group__tournament=tournament).delete()
+    user = User.objects.get(username='gp00')
+    registration = Registration.objects.get(tournament=tournament, user=user)
+    tournament.status = Tournament.REGISTRATION_CLOSED
+    tournament.config = {**(tournament.config or {}), 'live_draw_starts_at': (timezone.now() + timedelta(hours=2)).isoformat()}
+    Tournament.objects.filter(pk=tournament.pk).update(status=tournament.status, config=tournament.config)
+    key = f'draw_session:{tournament.pk}'
+    cache.delete(key)
+    try:
+        upcoming = _build_hub_participation(tournament, registration, user)
+        assert upcoming['key'] == 'draw_scheduled'
+        assert upcoming['draw_at'] == tournament.config['live_draw_starts_at']
+        cache.set(key, {'finalized': False, 'drawn_count': 0}, 60)
+        assert _build_hub_participation(tournament, registration, user)['key'] == 'draw_live'
+        client.force_login(user)
+        hub = client.get(reverse('tournaments:tournament_hub', args=[tournament.slug]))
+        assert hub.status_code == 200
+        assert b'id="hub-draw-focus"' in hub.content
+        assert b'?embed=1' in hub.content
+        group = Group.objects.filter(tournament=tournament).first()
+        GroupStanding.objects.create(group=group, user=user, rank=0, points=0)
+        cache.set(key, {'finalized': True}, 60)
+        assert _build_hub_participation(tournament, registration, user)['key'] == 'grouped'
+    finally:
+        cache.delete(key)
+
+
+def test_draw_embed_is_same_origin_only(client, efootball):
+    _, tournament = _event(efootball, 8, 2)
+    url = reverse('tournaments:group_draw_live', args=[tournament.slug])
+    response = client.get(url + '?embed=1')
+    assert response.status_code == 200
+    assert response['X-Frame-Options'] == 'SAMEORIGIN'
+    ordinary = client.get(url)
+    from django.conf import settings
+    assert ordinary.get('X-Frame-Options', settings.X_FRAME_OPTIONS) == settings.X_FRAME_OPTIONS
+    assert client.get(reverse('tournaments:group_draw_director', args=[tournament.slug]) + '?embed=1').status_code == 302

@@ -1029,6 +1029,7 @@
 
   const options = new URLSearchParams(window.location.search);
   if (options.get('broadcast') === '1') document.body.classList.add('spec-clean');
+  if (options.get('embed') === '1') document.body.classList.add('spec-embedded');
   const fullscreen = document.getElementById('spec-fullscreen');
   const wake = document.getElementById('spec-wake');
   const toolStatus = document.getElementById('spec-tool-status');

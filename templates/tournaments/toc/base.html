@@ -117,6 +117,7 @@
     {% include "partials/brand_head.html" %}
     <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
     <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-workspace.css' %}?v={{ STATIC_VERSION }}">
+    <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-match-operations.css' %}?v={{ STATIC_VERSION }}">
 </head>
 <body class="toc-workspace" data-game="{{ game_slug }}">
 
@@ -1093,13 +1094,13 @@
                 <i data-lucide="swords" class="ghost-icon w-[500px] h-[500px] fixed right-[-100px] top-[200px] opacity-[0.012] pointer-events-none"></i>
 
                 {# Page title + global stats #}
-                <div class="flex items-end justify-between mb-5 relative">
+                <div class="toc-match-heading">
                     <div class="relative">
                         <div class="absolute -left-4 top-1 w-1 h-8 bg-theme rounded-full"></div>
                         <h2 class="font-display font-black text-2xl text-white tracking-tight">Match Operations</h2>
                         <p id="matches-sync-status" class="text-[10px] font-mono text-dc-text mt-1">Not synced yet</p>
                     </div>
-                    <div class="flex items-center gap-5 text-xs font-mono text-dc-text">
+                    <div class="toc-match-counts">
                         <span>Total: <strong id="matches-stat-total" class="text-white font-bold">—</strong></span>
                         <span>Live: <strong id="matches-stat-live" class="text-dc-success font-bold">—</strong></span>
                         <span>Pending: <strong id="matches-stat-pending" class="text-dc-warning font-bold">—</strong></span>
@@ -1111,7 +1112,7 @@
                 <div id="matches-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3 mb-3"></div>
 
                 {# ━━━ Master-Detail Grid ━━━ #}
-                <div class="grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-4 h-[calc(100vh-240px)] min-h-[620px]">
+                <div class="grid grid-cols-1 lg:grid-cols-[400px_1fr] toc-match-grid gap-4 h-[calc(100vh-240px)] min-h-[620px]">
 
                     {# ═══ LEFT: Match List Panel ═══ #}
                     <div class="glass-box rounded-xl flex flex-col overflow-hidden min-h-0">
@@ -1196,7 +1197,7 @@
                                     </div>
                                     <span id="detail-match-state" class="text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest">—</span>
                                 </div>
-                                <div class="flex items-center gap-5">
+                                <div class="toc-match-scoreline">
                                     {# Team A #}
                                     <div class="flex-1 text-right">
                                         <div class="flex items-center justify-end gap-3">
@@ -1258,10 +1259,10 @@
                                                 <span class="w-2 h-2 rounded-full bg-dc-border"></span> P2
                                             </span>
                                             <a id="detail-room-link" href="#" target="_blank" class="hidden px-2.5 py-1 bg-theme/10 text-theme text-xs font-bold rounded-md hover:bg-theme/20 transition-colors">
-                                                <i data-lucide="external-link" class="w-3 h-3 inline-block mr-1"></i>Go to Lobby
+                                                <i data-lucide="external-link" class="w-3 h-3 inline-block mr-1"></i>Open Match Room
                                             </a>
                                             <a id="detail-room-link-admin" href="#" target="_blank" class="hidden px-2.5 py-1 bg-dc-warning/10 text-dc-warning text-xs font-bold rounded-md hover:bg-dc-warning/20 transition-colors">
-                                                <i data-lucide="shield" class="w-3 h-3 inline-block mr-1"></i>Enter Admin Lobby
+                                                <i data-lucide="shield" class="w-3 h-3 inline-block mr-1"></i>Open match monitor
                                             </a>
                                         </div>
                                     </div>
@@ -1461,6 +1462,9 @@
                                         </div>
                                         <p class="text-[10px] text-dc-text/60">Possession adds to ~100% across both teams. Penalties only apply when a knockout match goes to a shootout.</p>
                                     </div>
+                                    <button data-click="TOC.matches.submitScore" type="button" class="toc-match-primary px-5 py-2.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Confirm match result">
+                                        <i data-lucide="check" class="w-4 h-4"></i> Confirm result
+                                    </button>
                                 </div>
 
                                 {# Evidence Viewer Tab #}
@@ -1560,35 +1564,33 @@
 
                             {# Action Row — persistent bottom bar #}
                             <div id="match-action-row" class="p-4 border-t border-dc-borderLight bg-dc-panel/50 shrink-0">
-                                <div class="flex items-center gap-2.5 flex-wrap">
-                                    {# Primary actions #}
-                                    <button data-click="TOC.matches.submitScore" class="px-5 py-2.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Confirm match result">
-                                        <i data-lucide="check" class="w-4 h-4"></i> Confirm Result
+                                <div class="toc-match-actions">
+                                    <button id="btn-medic-live" data-click="TOC.matches.markLive" type="button" class="toc-match-primary px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-success hover:border-dc-success/30 transition-colors hidden min-h-[36px]" title="Mark Live" aria-label="Mark match as live">
+                                        <i data-lucide="play" class="w-4 h-4"></i> Go live
                                     </button>
-                                    <button data-click="TOC.matches.openVerifyScreen" class="px-5 py-2.5 bg-theme/10 border border-theme/20 text-theme text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-theme/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Open verification screen">
-                                        <i data-lucide="shield-check" class="w-4 h-4"></i> Verify
+                                    <button data-click="TOC.matches.openVerifyScreen" type="button" class="toc-match-verify px-5 py-2.5 bg-theme/10 border border-theme/20 text-theme text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-theme/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Open verification screen">
+                                        <i data-lucide="shield-check" class="w-4 h-4"></i> Verify result
                                     </button>
-                                    {# Danger zone #}
-                                    <button data-click="TOC.matches.openDispute" class="px-5 py-2.5 bg-dc-danger/10 border border-dc-danger/20 text-dc-danger text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-danger/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Open dispute">
-                                        <i data-lucide="flag" class="w-4 h-4"></i> Dispute
-                                    </button>
-                                    <button data-click="TOC.matches.resetMatch" class="px-5 py-2.5 bg-dc-warning/10 border border-dc-warning/20 text-dc-warning text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-warning/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Reset match">
-                                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset
-                                    </button>
-                                    <div class="flex-1"></div>
-                                    {# Match Medic quick actions #}
-                                    <button id="btn-medic-live" data-click="TOC.matches.markLive" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-success hover:border-dc-success/30 transition-colors hidden min-h-[36px]" title="Mark Live" aria-label="Mark match as live">
-                                        <i data-lucide="play" class="w-4 h-4"></i>
-                                    </button>
-                                    <button id="btn-medic-pause" data-click="TOC.matches.pause" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-warning hover:border-dc-warning/30 transition-colors hidden min-h-[36px]" title="Pause" aria-label="Pause match">
-                                        <i data-lucide="pause" class="w-4 h-4"></i>
-                                    </button>
-                                    <button id="btn-medic-resume" data-click="TOC.matches.resume" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-success hover:border-dc-success/30 transition-colors hidden min-h-[36px]" title="Resume" aria-label="Resume match">
-                                        <i data-lucide="play-circle" class="w-4 h-4"></i>
-                                    </button>
-                                    <button id="btn-medic-force" data-click="TOC.matches.forceComplete" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-danger hover:border-dc-danger/30 transition-colors hidden min-h-[36px]" title="Force Complete" aria-label="Force complete match">
-                                        <i data-lucide="square" class="w-4 h-4"></i>
-                                    </button>
+                                    <details class="toc-match-interventions">
+                                        <summary>Interventions</summary>
+                                        <div>
+                                            <button id="btn-medic-pause" data-click="TOC.matches.pause" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-warning hover:border-dc-warning/30 transition-colors hidden min-h-[36px]" title="Pause" aria-label="Pause match">
+                                                <i data-lucide="pause" class="w-4 h-4"></i> Pause match
+                                            </button>
+                                            <button id="btn-medic-resume" data-click="TOC.matches.resume" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-success hover:border-dc-success/30 transition-colors hidden min-h-[36px]" title="Resume" aria-label="Resume match">
+                                                <i data-lucide="play-circle" class="w-4 h-4"></i> Resume match
+                                            </button>
+                                            <button id="btn-medic-force" data-click="TOC.matches.forceComplete" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-danger hover:border-dc-danger/30 transition-colors hidden min-h-[36px]" title="Force Complete" aria-label="Force complete match">
+                                                <i data-lucide="square" class="w-4 h-4"></i> Force complete
+                                            </button>
+                                            <button data-click="TOC.matches.openDispute" class="px-5 py-2.5 bg-dc-danger/10 border border-dc-danger/20 text-dc-danger text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-danger/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Open dispute">
+                                                <i data-lucide="flag" class="w-4 h-4"></i> Dispute
+                                            </button>
+                                            <button data-click="TOC.matches.resetMatch" class="px-5 py-2.5 bg-dc-warning/10 border border-dc-warning/20 text-dc-warning text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-warning/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Reset match">
+                                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset
+                                            </button>
+                                        </div>
+                                    </details>
                                 </div>
                             </div>
                         </div>

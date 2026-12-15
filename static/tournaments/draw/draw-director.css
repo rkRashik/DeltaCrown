@@ -1,0 +1,67 @@
+/* Draw Director and preflight only. */
+.draw-director .dd-output-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: .5rem 1.5rem;
+  padding: .6rem clamp(.75rem, 2vw, 1.5rem);
+  background: var(--dc-surface);
+  border-bottom: 1px solid var(--dc-border);
+  font: 500 .875rem/1.4 system-ui, sans-serif;
+}
+.dd-output-bar > div { display: flex; align-items: center; flex-wrap: wrap; gap: .45rem .65rem; }
+.dd-output-bar strong { color: var(--draw-muted, #bdb8b0); font-weight: 500; }
+.dd-output-bar a { color: var(--draw-ink, #fff); text-decoration: underline; text-underline-offset: .2em; padding-block: .35rem; }
+#dd-audio-dock { margin-inline-start: auto; }
+#dd-audio-dock .ol-audio { position: relative; inset: auto; z-index: 30; }
+#dd-audio-dock .ol-audio__panel { top: calc(100% + 5px); right: 0; left: auto; bottom: auto; }
+#dd-audio-preflight .ol-audio { position: static; }
+#dd-audio-preflight .ol-audio__panel {
+  position: static;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  width: 100%;
+  max-height: none;
+  margin-top: .5rem;
+  box-shadow: none;
+}
+#dd-audio-preflight .ol-audio__enable, #dd-audio-preflight .ol-audio__note { grid-column: 1 / -1; }
+#dd-audio-preflight .ol-audio__row { flex-wrap: wrap; min-width: 0; }
+#dd-audio-preflight .ol-audio__row input[type="range"] { flex: 1 1 7rem; min-width: 0; }
+.draw-director .dd-pref-title { margin: 0 0 .65rem; font: 650 1.25rem/1.25 system-ui, sans-serif; color: var(--draw-ink, #fff); }
+.draw-director .dd-checklist { margin: 0; border-block: 1px solid var(--dc-border); }
+.draw-director .dd-checklist > div { display: grid; grid-template-columns: 1fr 1.6fr; gap: .5rem; padding: .75rem 0; }
+.draw-director .dd-checklist > div + div { border-top: 1px solid var(--dc-border); }
+.draw-director .dd-checklist dt { color: var(--draw-muted, #bdb8b0); }
+.draw-director .dd-checklist dd { margin: 0; color: #ffd397; font-weight: 650; }
+.draw-director .dd-checklist dd[data-ready="true"] { color: #a2e6c3; }
+.draw-director .dd-preflight-audio { margin-top: 1.5rem; }
+.draw-director .dd-preflight-audio p { margin-bottom: .75rem; color: var(--draw-muted, #bdb8b0); }
+.draw-director #dd-launch-status { margin-inline-end: auto; color: var(--draw-muted, #bdb8b0); font-size: .875rem; }
+.draw-director :is(.dd-output-bar, .dd-wizard-shell) :is(a, button, input, select):focus-visible {
+  outline: 2px solid #e8bd77;
+  outline-offset: 2px;
+}
+.draw-director .dd-setup-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 280px); gap: 1.125rem; margin-bottom: 1.125rem; }
+.draw-director .dd-visual-grid { grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); }
+.draw-director .dd-wizard-shell { height: 90dvh; }
+.draw-director .wizard-tab-panel { min-width: 0; }
+.draw-director .dd-seeding-grid { display: grid; grid-template-columns: minmax(0, 1fr) 1px minmax(0, 1fr); gap: 1.5rem; }
+.draw-director .dd-rules-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.125rem; }
+.draw-director .wizard-header-title { text-shadow: none; }
+.draw-director .wizard-footer { gap: .5rem 1rem; }
+@media (max-width: 820px) {
+  .draw-director :is(.dd-setup-grid, .dd-seeding-grid, .dd-rules-grid) { grid-template-columns: minmax(0, 1fr); }
+  .draw-director .wizard-nav { width: 100%; }
+  .draw-director .wizard-nav-btn { font-size: .75rem; padding-inline: .35rem; }
+}
+@media (max-width: 560px) {
+  .draw-director .dd-wizard-shell { height: 100dvh; width: 100%; max-width: none; max-height: none; border-radius: 0; }
+  .draw-director :is(.wizard-header, .wizard-footer) { padding-inline: 1rem; }
+  .draw-director .wizard-tournament-badge, .draw-director .wizard-nav-btn svg { display: none; }
+  .draw-director .wizard-nav-btn { justify-content: center; text-align: center; }
+  .draw-director .wizard-footer { flex-wrap: wrap; padding-bottom: max(.75rem, env(safe-area-inset-bottom)); }
+  .draw-director #dd-launch-status { flex-basis: 100%; }
+  #dd-audio-preflight .ol-audio__panel { grid-template-columns: minmax(0, 1fr); }
+  #dd-audio-dock { margin-inline-start: 0; }
+  #dd-audio-dock .ol-audio__panel { left: 0; right: auto; }
+}

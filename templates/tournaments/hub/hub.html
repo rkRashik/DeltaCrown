@@ -242,7 +242,7 @@
 {% block tournament_content %}
 
 {% comment %}Hub Shell — sits under the primary navigation{% endcomment %}
-<div class="hub-shell" id="hub-shell"
+<div class="hub-shell{% if hub_participation.key == 'draw_live' and not hub_command_center.show %} hub-is-draw-live{% endif %}" id="hub-shell"
      data-slug="{{ tournament.slug }}" data-groups-only="{% if tournament.format == 'group_playoff' and not hub_has_bracket %}1{% endif %}"
      data-tournament-id="{{ tournament.id }}"
   data-tournament-name="{{ tournament.name|default:''|escape }}"
@@ -266,6 +266,7 @@
     data-api-reschedule-settings="{{ api_reschedule_settings_url }}"
      data-api-support="{{ api_support_url }}"
      data-tournament-status="{{ effective_status }}"
+     data-participation-state="{{ hub_participation.key|default:'' }}"
      data-command-state="{{ hub_command_center.state_key }}"
      data-command-match="{{ hub_command_center.match_id|default_if_none:'' }}"
      data-tournament-format="{{ tournament.format }}"

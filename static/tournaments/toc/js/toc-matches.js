@@ -1124,6 +1124,9 @@
     var btnPause = $('#btn-medic-pause');
     var btnResume = $('#btn-medic-resume');
     var btnForce = $('#btn-medic-force');
+    var actions = $('#match-action-row');
+    if (actions) actions.dataset.matchState = m.state || '';
+
 
     [btnLive, btnPause, btnResume, btnForce].forEach(function (b) { if (b) b.classList.add('hidden'); });
 

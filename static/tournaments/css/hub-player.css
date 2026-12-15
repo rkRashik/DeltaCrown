@@ -496,3 +496,67 @@
 .hub-shell .hub-event-hero .hub-overview-hero-card::after{display:none}
 .hub-shell .hub-event-hero .hub-overview-hero-grid{padding:0}
 .hub-shell .hub-event-hero .hub-overview-action-badge{justify-content:flex-start}
+
+/* Competition 2.1: one hero, deliberate depth, live coverage, quiet secondary information. */
+.hub-shell {
+  --olc-radius:16px;--olc-canvas:#101113;--olc-raised:#1b1d21;--olc-high:#25272c;
+  --olc-ink:#f6f4ee;--olc-accent:#e0bc76;
+}
+.hub-shell .hub-event-hero-art{border-radius:20px;position:relative}
+.hub-shell .hub-event-hero-art::after{content:"";position:absolute;inset:0;box-shadow:inset 0 0 0 1px rgb(255 255 255/.12);border-radius:inherit;pointer-events:none}
+.hub-shell .hub-event-heading h1{font:650 clamp(25px,6vw,36px)/1.12 var(--olc-ui);letter-spacing:-.045em}
+.hub-shell .hub-event-hero-layout{border-radius:20px;background:linear-gradient(150deg,#28292d 0%,#1b1d21 55%,#191a1e 100%);box-shadow:0 16px 34px #0003,inset 0 1px rgb(255 255 255/.09);overflow:hidden}
+.hub-shell .hub-event-hero-body{padding:24px}
+.hub-shell .hub-event-hero :is(.hub-overview-hero-title,.hub-status-card-title){font:650 clamp(28px,7vw,38px)/1.12 var(--olc-ui);letter-spacing:-.045em}
+.hub-shell .hub-event-hero .hub-overview-hero-title{max-width:23ch}
+.hub-shell .hub-event-hero :is(.hub-overview-hero-copy,.hub-status-card-message,.hub-status-card-next){font-size:14px;line-height:1.5;color:#c4c6cc}
+.hub-shell .hub-event-hero :is(.hub-overview-btn.primary,.hub-status-card-action){min-height:50px;padding:12px 20px;border-radius:13px;font-size:15px;box-shadow:inset 0 1px rgb(255 255 255/.3)}
+.hub-shell .hub-event-hero .hub-overview-btn.secondary{color:var(--olc-muted);font-weight:500}
+.hub-shell .hub-event-hero .hub-overview-hero-tile:not([hidden]){border-top:1px solid rgb(255 255 255/.09);padding:16px 0 0}
+.hub-shell .hub-event-hero .hub-overview-hero-time,.hub-draw-countdown{font:650 clamp(30px,8vw,44px)/1.1 var(--olc-ui);letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.hub-shell .hub-event-facts{background:transparent;border-bottom:1px solid var(--olc-rule);padding:16px 4px}
+.hub-shell .hub-event-fact-value{font:650 25px/1.15 var(--olc-ui);letter-spacing:-.035em}
+.hub-shell .hub-event-fact + .hub-event-fact{border-left:1px solid var(--olc-rule);padding-left:16px}
+.hub-state-mark{display:grid;place-items:center;width:48px;height:48px;background:rgb(224 188 118/.11);border-radius:15px;color:var(--olc-accent);margin-bottom:14px}
+.hub-state-mark svg{width:24px;height:24px;display:none}
+.hub-state-mark .hub-mark-waiting{display:block}
+.hub-shell:is([data-participation-state="confirmed"],[data-participation-state="checked_in"]) .hub-state-mark .hub-mark-confirmed,
+.hub-shell[data-participation-state="draw_scheduled"] .hub-state-mark .hub-mark-scheduled,
+.hub-shell[data-participation-state="grouped"] .hub-state-mark .hub-mark-group,
+.hub-shell[data-participation-state="completed"] .hub-state-mark .hub-mark-complete{display:block}
+.hub-shell:is([data-participation-state="confirmed"],[data-participation-state="checked_in"],[data-participation-state="draw_scheduled"],[data-participation-state="grouped"],[data-participation-state="completed"]) .hub-mark-waiting{display:none}
+.hub-draw-countdown{display:block;color:var(--olc-accent);margin:12px 0 4px}
+.hub-draw-countdown[hidden],.hub-draw-focus[hidden]{display:none!important}
+.hub-draw-focus{border:1px solid rgb(255 255 255/.09);border-radius:22px;overflow:hidden;background:#17191c;box-shadow:0 20px 48px #0004}
+.hub-draw-focus-head{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:20px}
+.hub-draw-live-label{display:flex;align-items:center;gap:7px;color:#ffaaa4;font-size:13px;font-weight:600}
+.hub-draw-live-label span{width:8px;height:8px;background:#ff756e;border-radius:50%}
+.hub-draw-focus h2{margin-top:5px;font:650 clamp(21px,5vw,32px)/1.16 var(--olc-ui);letter-spacing:-.035em}
+.hub-draw-expand{width:44px;height:44px;display:grid;place-items:center;border-radius:50%;background:#292b30;flex:none;color:#f4f1e9}
+.hub-draw-expand svg{width:19px;height:19px}
+.hub-draw-focus iframe{display:block;width:100%;height:min(72dvh,760px);min-height:360px;background:#111214;border:0;border-block:1px solid rgb(255 255 255/.08)}
+.hub-draw-focus footer{padding:16px 20px;font-size:13px;color:var(--olc-muted);line-height:1.5}
+.hub-draw-focus footer a{color:var(--olc-accent);display:inline-flex;align-items:center;min-height:44px}
+.hub-is-draw-live #hub-tab-overview .hub-event-hero,
+.hub-is-draw-live #hub-tab-overview .hub-event-overview-grid,
+.hub-is-draw-live #hub-tab-overview .hub-overview-resources,
+.hub-is-draw-live #hub-tab-overview .hub-event-alert{display:none}
+.hub-shell #hub-overview-intel-card>summary{min-height:52px;padding:0;cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between}
+.hub-shell #hub-overview-intel-card>summary::-webkit-details-marker{display:none}
+.hub-insight-chevron{width:18px;height:18px;color:var(--olc-muted);transition:transform .18s ease}
+#hub-overview-intel-card[open] .hub-insight-chevron{transform:rotate(180deg)}
+.hub-shell #hub-overview-intel-card.hidden{display:none}
+.hub-shell .hub-overview-id-pass{border-top:1px solid var(--olc-rule)!important;padding-block:16px!important}
+@media(max-width:699px){
+ .hub-shell .hub-overview-page{padding:16px}
+ .hub-shell .hub-event-hero-body{padding:20px}
+ .hub-shell .hub-event-hero .hub-overview-hero-actions{margin-top:12px}
+ .hub-shell .hub-event-hero .hub-status-card-action{width:100%;justify-content:center;margin-top:18px}
+ .hub-shell .hub-event-hero .hub-overview-hero-right{margin:0}
+ .hub-shell .hub-event-hero .hub-overview-hero-tile:not([hidden]){margin-top:8px}
+ .hub-shell .hub-mobile-bottom-item{min-height:54px;border-radius:14px}
+ .hub-shell .hub-mobile-bottom-item.active{background:rgb(224 188 118/.07)}
+ .hub-draw-focus iframe{height:60dvh;min-height:350px}
+ .hub-draw-focus-head{padding:16px}
+}
+@media(prefers-reduced-motion:reduce){.hub-insight-chevron{transition:none}}

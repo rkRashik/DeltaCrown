@@ -38,14 +38,14 @@
       if (isParticipant) {
         var disabled = busy || c.waitingLocked();
         proceed = '<footer class="room-result-action">' +
-          '<div><h4>Finished playing?</h4><p>Either player can start the result submission.</p></div>' +
+          '<div><h4>Finished playing?</h4><p>Return here to report the final score.</p></div>' +
           '<button type="button" data-action="proceed-to-results" class="room-primary-action"' +
           (disabled ? ' disabled' : '') + '>' +
-          (busy ? 'Please wait…' : 'Submit result') + '</button></footer>';
+          (busy ? 'Please wait…' : 'Report score') + '</button></footer>';
       }
 
       return '<section class="room-stage room-live-access" aria-labelledby="room-access-heading">' +
-        '<header><h3 id="room-access-heading">Game lobby</h3></header>' +
+        '<header><h3 id="room-access-heading">Game lobby</h3><p>Use these details in game.</p></header>' +
         '<dl class="room-credentials">' +
         (rows || credentialRow(c, 'Lobby Code', lobby.lobby_code)) + '</dl>' +
         proceed + '</section>';

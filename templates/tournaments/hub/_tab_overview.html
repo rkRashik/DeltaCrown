@@ -92,6 +92,17 @@
     </section>
   </div>
 
+  {% if tournament.format == 'group_playoff' %}
+  <section id="hub-draw-focus" class="hub-draw-focus" aria-labelledby="hub-draw-heading" data-draw-url="{% url 'tournaments:group_draw_live' tournament.slug %}" {% if hub_participation.key != 'draw_live' or hub_command_center.show %}hidden{% endif %}>
+    <header class="hub-draw-focus-head">
+      <div><p class="hub-draw-live-label"><span aria-hidden="true"></span>Live draw</p>
+        <h2 id="hub-draw-heading">Your group is being decided</h2></div>
+      <a class="hub-draw-expand" href="{% url 'tournaments:group_draw_live' tournament.slug %}" aria-label="Open full draw"><i data-lucide="maximize-2" aria-hidden="true"></i></a>
+    </header>
+    <iframe id="hub-draw-frame" title="Live group draw" data-src="{% url 'tournaments:group_draw_live' tournament.slug %}?embed=1" {% if hub_participation.key == 'draw_live' and not hub_command_center.show %}src="{% url 'tournaments:group_draw_live' tournament.slug %}?embed=1"{% endif %} allow="fullscreen" referrerpolicy="same-origin"></iframe>
+    <footer>When the draw finishes, your group will appear here. <a href="{% url 'tournaments:group_draw_live' tournament.slug %}">Open full draw</a></footer>
+  </section>
+  {% endif %}
   <section class="hub-event-hero" aria-labelledby="hub-event-name">
     <div class="hub-event-cover">
       <picture class="hub-event-hero-art" aria-hidden="true">
@@ -224,9 +235,11 @@
   </div>
 
   <div id="hub-overview-standby-card" class="hub-status-card {% if hub_command_center.show %}hidden{% endif %}" data-tone="{{ hub_participation.tone|default:'info' }}">
+    <div class="hub-state-mark" aria-hidden="true"><i data-lucide="check" class="hub-mark-confirmed"></i><i data-lucide="calendar-clock" class="hub-mark-scheduled"></i><i data-lucide="hourglass" class="hub-mark-waiting"></i><i data-lucide="layout-grid" class="hub-mark-group"></i><i data-lucide="trophy" class="hub-mark-complete"></i></div>
     <p id="hub-participation-label" class="hub-status-card-label">{{ hub_participation.label|default:effective_status_display }}</p>
     <h2 id="hub-participation-title" class="hub-status-card-title">{{ hub_participation.title|default:tournament.name }}</h2>
     <p id="hub-participation-message" class="hub-status-card-message">{{ hub_participation.message }}</p>
+    <time id="hub-draw-countdown" class="hub-draw-countdown" datetime="{{ hub_participation.draw_at|default:'' }}" {% if not hub_participation.draw_at %}hidden{% endif %} aria-live="off"></time>
     <div id="hub-participation-next-wrap" class="hub-status-card-next" {% if not hub_participation.next_step %}hidden{% endif %}>
       <p id="hub-participation-next">{{ hub_participation.next_step }}</p>
     </div>
@@ -337,17 +350,17 @@
       </div>
     </div>
     {% else %}
-    <div id="hub-overview-intel-card" class="{% if not hub_command_center.match_id %}hidden {% endif %}lg:col-span-7 hub-overview-intel-card hub-overview-system-card premium-glass-card">
-      <div class="hub-overview-card-head hub-overview-card-head--compact">
+    <details id="hub-overview-intel-card" class="{% if not hub_command_center.match_id %}hidden {% endif %}lg:col-span-7 hub-overview-intel-card hub-overview-system-card premium-glass-card">
+      <summary class="hub-overview-card-head hub-overview-card-head--compact">
         <div class="hub-overview-section-title">
           <h3 class="hub-overview-card-title">
             <span class="hub-overview-title-icon is-cyan" aria-hidden="true">
               <i data-lucide="radar" class="w-4 h-4"></i>
             </span>
-            <span id="hub-overview-intel-title" class="hub-overview-title-text">Next match</span>
+            <span id="hub-overview-intel-title" class="hub-overview-title-text">Match insights</span>
           </h3>
-        </div>
-      </div>
+        </div><i data-lucide="chevron-down" aria-hidden="true" class="hub-insight-chevron"></i>
+      </summary>
 
       <div class="hub-overview-intel-shell">
         <div class="hub-overview-intel-top">
@@ -409,7 +422,7 @@
           </button>
         </div>
       </div>
-    </div>
+    </details>
     {% endif %}
     {% endif %}
     <div class="lg:col-span-5 hub-overview-feed-card hub-overview-system-card premium-glass-card">
@@ -482,7 +495,7 @@
     {% endif %}
   </section>
 
-  <section class="grid grid-cols-1 gap-5">
+  <section class="hub-overview-resources grid grid-cols-1 gap-5">
     <div class="hub-overview-lower-card hub-overview-system-card premium-glass-card">
       <div class="hub-overview-card-head hub-overview-card-head--compact">
         <div class="hub-overview-section-title">

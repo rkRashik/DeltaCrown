@@ -1251,6 +1251,7 @@
   }
 </style>
 <link rel="stylesheet" href="{% static 'tournaments/draw/draw-editorial.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/draw/draw-director.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block draw_body %}
@@ -1279,6 +1280,16 @@
   </div>
 
   {# ━━━ Progress ━━━ #}
+  <div class="dd-output-bar">
+    <div><strong>Audience output</strong>
+      <a href="{% url 'tournaments:group_draw_live' tournament.slug %}?broadcast=1" target="_blank" rel="noopener">Open clean feed</a>
+    </div>
+    <div><strong>Local recording</strong>
+      <a href="{% url 'tournaments:group_draw_live' tournament.slug %}" target="_blank" rel="noopener">Open viewer tools to record</a>
+    </div>
+    <div id="dd-audio-dock"></div>
+  </div>
+
   <div class="dd-progress">
     <div id="dd-progress-fill" class="dd-progress-fill" style="width:0%"></div>
   </div>
@@ -1355,7 +1366,7 @@
 
         <button id="btn-init" class="dd-btn-primary" data-click="DrawDirector.openConfig">
           <span class="pulse-ring"></span>
-          <i data-lucide="shuffle" style="width:18px;height:18px"></i> Initialize Draw
+          <i data-lucide="shuffle" style="width:18px;height:18px"></i> Open preflight
         </button>
         <button id="btn-draw" class="dd-btn-primary" style="display:none" disabled data-click="DrawDirector.drawNext">
           <span class="pulse-ring"></span>
@@ -1437,18 +1448,15 @@
   </div>
 
   {# ━━━ DRAW COMMAND CENTER — Full-Screen Tabbed Wizard ━━━ #}
-  <div id="config-overlay" class="dd-config-overlay">
+  <div id="config-overlay" class="dd-config-overlay" role="dialog" aria-modal="true" aria-labelledby="dd-config-title">
     <div class="dd-wizard-shell">
       <div class="wizard-ambient-glow"></div>
 
       {# ── Header ── #}
       <div class="wizard-header">
         <div>
-          <h1 class="wizard-header-title">
-            <i data-lucide="crosshair" style="width:24px;height:24px;color:var(--dc-accent);filter:drop-shadow(0 0 12px rgba(var(--dc-accent-rgb),0.8))"></i>
-            DRAW COMMAND CENTER
-          </h1>
-          <p class="wizard-header-sub">Configure tournament format, rules and broadcast behaviour</p>
+          <h1 class="wizard-header-title" id="dd-config-title" tabindex="-1">Draw Command Center</h1>
+          <p class="wizard-header-sub">Check the draw setup and test audio before going live.</p>
         </div>
         <div class="wizard-tournament-badge">
           <i data-lucide="shield" class="badge-icon" style="width:13px;height:13px"></i>
@@ -1460,20 +1468,34 @@
       <div class="wizard-body">
 
         {# ── Left Navigation Rail ── #}
-        <nav class="wizard-nav">
-          <button class="wizard-nav-btn active" data-click="DrawDirector.openTab" data-click-args='["tab-structure"]'>
-            <i data-lucide="layout-template"></i> Structure &amp; Seeding
+        <nav class="wizard-nav" aria-label="Draw setup">
+          <button class="wizard-nav-btn active" aria-current="step" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-preflight"]'>Preflight</button>
+          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-structure"]'>
+            <i data-lucide="layout-template"></i> Groups &amp; seeding
           </button>
-          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-args='["tab-rules"]'>
-            <i data-lucide="gavel"></i> Rules &amp; Constraints
+          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-rules"]'>
+            <i data-lucide="gavel"></i> Rules
           </button>
-          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-args='["tab-broadcast"]'>
-            <i data-lucide="radio"></i> Broadcast Settings
+          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-broadcast"]'>
+            <i data-lucide="radio"></i> Broadcast
           </button>
         </nav>
 
         {# ── TAB 1: Structure & Seeding ── #}
-        <div id="tab-structure" class="wizard-tab-panel active">
+        <div id="tab-preflight" class="wizard-tab-panel active">
+          <h2 class="dd-pref-title">Launch readiness</h2>
+          <dl class="dd-checklist">
+            <div><dt>Connection</dt><dd id="dd-preflight-connection">Connecting</dd></div>
+            <div><dt>Group capacity</dt><dd id="dd-preflight-capacity">Checking slots</dd></div>
+            <div><dt>Advancement</dt><dd id="dd-preflight-advancement">Checking rules</dd></div>
+          </dl>
+          <section class="dd-preflight-audio" aria-labelledby="dd-audio-title">
+            <h2 class="dd-pref-title" id="dd-audio-title">Audio on this device</h2>
+            <p>Preview music and announcements here. Open the viewer to enable sound there separately.</p>
+            <div id="dd-audio-preflight"><p id="dd-audio-fallback">Audio controls are loading.</p></div>
+          </section>
+        </div>
+        <div id="tab-structure" class="wizard-tab-panel">
 
           {# ── Smart Presets ── #}
           <div class="wiz-section-label">Smart Presets</div>
@@ -1482,7 +1504,7 @@
           </div>
 
           {# ── Architecture Map + Fill Strategy ── #}
-          <div style="display:grid;grid-template-columns:1fr 280px;gap:18px;margin-bottom:18px">
+          <div class="dd-setup-grid">
 
             {# Architecture Map bento card #}
             <div class="bento-card">
@@ -1536,7 +1558,7 @@
 
           {# ── Pot Seeding + Locked Seeds — Split bento card ── #}
           <div class="bento-card" style="margin-bottom:0">
-            <div style="display:grid;grid-template-columns:1fr 1px 1fr;gap:24px">
+            <div class="dd-seeding-grid">
 
               {# Pot Seeding Engine #}
               <div>
@@ -1580,7 +1602,7 @@
         {# ── TAB 2: Rules & Constraints ── #}
         <div id="tab-rules" class="wizard-tab-panel">
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+          <div class="dd-rules-grid">
 
             {# ── Matchmaking Rules ── #}
             <div style="display:flex;flex-direction:column;gap:14px">
@@ -1652,7 +1674,6 @@
             <input id="draw-start-time" name="draw_starts_at" type="datetime-local" required>
             <button type="submit" class="rounded-lg bg-white/10 px-4 py-3">Publish draw time</button>
             {% if draw_starts_at %}<p>Scheduled <time datetime="{{ draw_starts_at|date:'c' }}">{{ draw_starts_at|date:"j M, H:i T" }}</time></p>{% endif %}
-            <a href="{% url 'tournaments:group_draw_live' tournament.slug %}?broadcast=1" target="_blank" rel="noopener">Open clean broadcast preview</a>
           </form>
 
           {# ── Studio Visuals ── #}
@@ -1660,7 +1681,7 @@
             <div class="bento-card-title" style="margin-bottom:18px">
               <i data-lucide="monitor-play"></i> Studio Visuals
             </div>
-            <div style="display:grid;grid-template-columns:1fr 2fr;gap:18px">
+            <div class="dd-setup-grid dd-visual-grid">
               <div>
                 <label style="display:block;font-family:'Space Grotesk',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.25);margin-bottom:6px">Accent Hex</label>
                 <div class="bc-color-wrap">
@@ -1703,11 +1724,12 @@
 
       {# ── Footer ── #}
       <div class="wizard-footer">
+        <p id="dd-launch-status" role="status"></p>
         <button class="wizard-cancel-btn" data-click="DrawDirector.closeConfig">Cancel</button>
-        <button class="wizard-init-btn" data-click="DrawDirector.confirmInit">
+        <button class="wizard-init-btn" aria-describedby="dd-launch-status" data-click="DrawDirector.confirmInit">
           <span class="shimmer"></span>
           <i data-lucide="play" style="width:18px;height:18px;fill:currentColor"></i>
-          INITIALIZE DRAW
+          Launch draw
         </button>
       </div>
 
@@ -1845,6 +1867,11 @@
     const dot = document.getElementById('ws-dot');
     const label = document.getElementById('ws-label');
     dot.className = 'ws-dot ' + status;
+    const preflightConnection = document.getElementById('dd-preflight-connection');
+    preflightConnection.textContent = status === 'connected' ? 'Connected' :
+      status === 'connecting' ? 'Connecting' : 'Reconnecting';
+    preflightConnection.dataset.ready = String(status === 'connected');
+    renderLaunchStatus();
     if (status === 'connected') {
       label.textContent = 'Connected';
       label.className = '';
@@ -1855,6 +1882,17 @@
       label.textContent = 'OFFLINE — Reconnecting…';
       label.className = 'ws-label-offline';
     }
+  }
+
+  function renderLaunchStatus() {
+    const status = document.getElementById('dd-launch-status');
+    const connection = document.getElementById('dd-preflight-connection');
+    const capacity = document.getElementById('dd-preflight-capacity');
+    const advancement = document.getElementById('dd-preflight-advancement');
+    const message = connection.dataset.ready !== 'true' ? 'Waiting for a connection' :
+      capacity.dataset.ready !== 'true' || advancement.dataset.ready !== 'true' ? 'Review groups & seeding' :
+      'Ready to launch. Audio is optional.';
+    if (status.textContent !== message) status.textContent = message;
   }
 
   /** Enable/disable action buttons based on WS connection state */
@@ -2706,13 +2744,10 @@
       overlay.style.display = 'flex';
       requestAnimationFrame(function() { overlay.classList.add('show'); });
 
-      // Reset to first tab
-      document.querySelectorAll('.wizard-tab-panel').forEach(function(p) { p.classList.remove('active'); });
-      document.querySelectorAll('.wizard-nav-btn').forEach(function(b) { b.classList.remove('active'); });
-      var firstTab = document.getElementById('tab-structure');
-      var firstBtn = document.querySelector('.wizard-nav-btn');
-      if (firstTab) firstTab.classList.add('active');
-      if (firstBtn) firstBtn.classList.add('active');
+      DrawDirector.openTab('tab-preflight', document.querySelector('.wizard-nav-btn'));
+      const audio = document.querySelector('.ol-audio');
+      if (audio) document.getElementById('dd-audio-preflight').append(audio);
+      document.getElementById('dd-config-title').focus();
 
       // Apply game theme colors
       applyGameTheme();
@@ -2731,15 +2766,24 @@
     },
     closeConfig() {
       var overlay = document.getElementById('config-overlay');
+      const audio = document.querySelector('#dd-audio-preflight .ol-audio');
+      if (audio) document.getElementById('dd-audio-dock').append(audio);
       overlay.classList.remove('show');
+      document.getElementById('btn-init').focus();
       setTimeout(function() { overlay.style.display = 'none'; }, 300);
     },
-    openTab(evt, tabId) {
+    openTab(tabId, navButton) {
       document.querySelectorAll('.wizard-tab-panel').forEach(function(p) { p.classList.remove('active'); });
-      document.querySelectorAll('.wizard-nav-btn').forEach(function(b) { b.classList.remove('active'); });
+      document.querySelectorAll('.wizard-nav-btn').forEach(function(b) {
+        b.classList.remove('active');
+        b.removeAttribute('aria-current');
+      });
       var panel = document.getElementById(tabId);
       if (panel) panel.classList.add('active');
-      if (evt && evt.currentTarget) evt.currentTarget.classList.add('active');
+      if (navButton) {
+        navButton.classList.add('active');
+        navButton.setAttribute('aria-current', 'step');
+      }
       if (typeof lucide !== 'undefined') lucide.createIcons();
     },
     setStrategy(el) {
@@ -2891,6 +2935,13 @@
       var adv = parseInt(document.getElementById('cfg-adv-count').value) || 0;
       var total = ng * gs;
       var pCount = PARTICIPANTS_DATA.length;
+      const capacity = document.getElementById('dd-preflight-capacity');
+      const advancement = document.getElementById('dd-preflight-advancement');
+      capacity.textContent = ng < 1 || gs < 2 ? 'Set group count and size' : total + ' slots for ' + pCount + ' entrants';
+      capacity.dataset.ready = String(ng >= 1 && gs >= 2 && total >= pCount);
+      advancement.textContent = adv < 1 || adv >= gs ? 'Set how many advance per group' : adv + ' per group advance';
+      advancement.dataset.ready = String(adv >= 1 && adv < gs);
+      renderLaunchStatus();
       var el = document.getElementById('arch-summary');
       if (!el) return;
       if (ng < 1 || gs < 2) {
@@ -3177,5 +3228,33 @@
 </script>
 <link rel="stylesheet" href="{% static 'tournaments/draw/draw-audio.css' %}?v={{ STATIC_VERSION }}">
 <script src="{% static 'tournaments/draw/draw-audio.js' %}?v={{ STATIC_VERSION }}"></script>
+<script nonce="{{ request.csp_nonce }}">
+  const configDialog = document.getElementById('config-overlay');
+  configDialog.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !configDialog.querySelector('.ol-audio__panel:not([hidden])')) {
+      DrawDirector.closeConfig();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const controls = Array.from(configDialog.querySelectorAll('a[href], button, input, select, textarea'))
+      .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement.tabIndex === -1)) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  });
+  const directorAudio = document.querySelector('.ol-audio');
+  if (directorAudio) {
+    document.getElementById('dd-audio-dock').append(directorAudio);
+    document.getElementById('dd-audio-fallback').remove();
+  } else {
+    document.getElementById('dd-audio-fallback').textContent = 'Audio controls are unavailable on this page.';
+  }
+</script>
 <script src="{% static 'js/csp-delegator.js' %}"></script>
 {% endblock %}

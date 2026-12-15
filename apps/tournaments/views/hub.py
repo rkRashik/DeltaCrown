@@ -2913,20 +2913,23 @@ def _build_hub_participation(tournament, registration, user, *, check_in=None):
     if standing:
         return state('grouped', 'success', 'My group', standing.group.name,
                      'Your group is confirmed.', '', ('View group standings', 'standings'))
-    if tournament.status == Tournament.REGISTRATION_OPEN:
-        return state('confirmed', 'success', 'Confirmed', "You're in",
-                     f'The {draw_word} follows registration.', '', preparation)
     if has_groups:
         from django.core.cache import cache
         from apps.tournaments.services.group_draw_identity import scheduled_draw_at
         draw_time = scheduled_draw_at(tournament)
         draw_url = reverse('tournaments:group_draw_live', kwargs={'slug': tournament.slug})
-        if cache.get(f"draw_session:{tournament.id}"):
-            return state('draw_live', 'success', 'Draw live', 'The group draw is live',
-                         '', '', ('Watch the draw', ''), action_url=draw_url)
+        session = cache.get(f"draw_session:{tournament.id}")
+        if session and not session.get('finalized'):
+            return state('draw_live', 'success', 'Live draw', 'The group draw is live',
+                         '', '', ('Watch full screen', ''), action_url=draw_url)
         if draw_time and draw_time > timezone.now():
-            return state('draw_scheduled', 'info', 'Upcoming draw', f'Group draw · {when(draw_time)}',
-                         '', '', ('Open draw page', ''), action_url=draw_url)
+            result = state('draw_scheduled', 'info', 'Upcoming draw', 'Group draw',
+                           when(draw_time), '', ('View draw & reminder', ''), action_url=draw_url)
+            result['draw_at'] = draw_time.isoformat()
+            return result
+    if tournament.status == Tournament.REGISTRATION_OPEN:
+        return state('confirmed', 'success', 'Confirmed', "You're in",
+                     f'The {draw_word} follows registration.', '', preparation)
     if check_in and check_in.is_checked_in:
         return state('checked_in', 'success', 'Checked in', "You're checked in",
                      'Your attendance is recorded. Your next match appears here once it is assigned.',

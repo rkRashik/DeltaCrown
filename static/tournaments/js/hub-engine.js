@@ -592,6 +592,7 @@ const HubEngine = (() => {
 
     // Start countdown
     _startCountdown();
+    _syncDrawCountdown();
     _bindFeedControls();
     _bindParticipantsControls();
     _bindScheduleControls();
@@ -4807,11 +4808,52 @@ const HubEngine = (() => {
     );
   }
 
+  let _drawCountdownId = null;
+  function _syncDrawCountdown() {
+    const el = document.getElementById('hub-draw-countdown');
+    if (!el || el.hidden || !el.dateTime) {
+      if (_drawCountdownId) clearInterval(_drawCountdownId);
+      _drawCountdownId = null;
+      return;
+    }
+    _updateDrawCountdown();
+    if (!_drawCountdownId) _drawCountdownId = setInterval(_updateDrawCountdown, 1000);
+  }
+  function _updateDrawCountdown() {
+    const el = document.getElementById('hub-draw-countdown');
+    if (!el || el.hidden || !el.dateTime) return;
+    const diff = Date.parse(el.dateTime) - Date.now();
+    if (!Number.isFinite(diff)) { el.hidden = true; return; }
+    if (diff <= 0) { el.textContent = 'Waiting for the organizer'; return; }
+    const seconds = Math.ceil(diff / 1000);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    el.textContent = hours > 0 ? hours + 'h ' + String(minutes).padStart(2, '0') + 'm' : minutes + 'm ' + String(seconds % 60).padStart(2, '0') + 's';
+  }
+
+  function _renderDrawFocus(info, command) {
+    const panel = document.getElementById('hub-draw-focus');
+    const frame = document.getElementById('hub-draw-frame');
+    if (!panel || !frame) return;
+    const active = info?.key === 'draw_live' && !command?.show;
+    panel.hidden = !active;
+    if (_shell) _shell.classList.toggle('hub-is-draw-live', active);
+    if (active && !frame.hasAttribute('src')) frame.setAttribute('src', frame.dataset.src);
+    if (!active && frame.hasAttribute('src')) frame.removeAttribute('src');
+  }
+
   function _renderParticipation(info) {
     const card = document.getElementById('hub-overview-standby-card');
     if (!card || !info) return;
     const set = (id, text) => { const el = document.getElementById(id); if (el) el.textContent = text || ''; };
     card.dataset.tone = info.tone || 'info';
+    if (_shell) _shell.dataset.participationState = info.key || '';
+    const drawCountdown = document.getElementById('hub-draw-countdown');
+    if (drawCountdown) {
+      drawCountdown.hidden = !info.draw_at;
+      drawCountdown.dateTime = info.draw_at || '';
+      _syncDrawCountdown();
+    }
     set('hub-participation-label', info.label);
     set('hub-participation-title', info.title);
     set('hub-participation-message', info.message);
@@ -4871,6 +4913,7 @@ const HubEngine = (() => {
       groupLink.hidden = !hasGroup || !stateData.command_center?.show;
     }
     _renderParticipation(stateData?.participation);
+    _renderDrawFocus(stateData?.participation, backendCommand);
     document.getElementById('hub-overview-intel-card')?.classList.toggle('hidden', !backendCommand?.match_id);
     _renderOutcomeExperience(backendCommand || null, { source, target });
     _applyOverviewGameBranding();
@@ -9233,6 +9276,7 @@ const HubEngine = (() => {
         }
         break;
 
+      case 'draw_state_changed':
       case 'bracket_updated':
       case 'bracket_update':
         // Invalidate bracket + standings + matches caches
@@ -9343,6 +9387,8 @@ const HubEngine = (() => {
   // Cleanup (if SPA navigates away)
   // ──────────────────────────────────────────────────────────
   function destroy() {
+    if (_drawCountdownId) clearInterval(_drawCountdownId);
+    _drawCountdownId = null;
     _stopOverviewHeroFx();
     _stopPolling();
     if (_countdownId) clearInterval(_countdownId);

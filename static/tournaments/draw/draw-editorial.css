@@ -160,3 +160,26 @@ body:not(.chroma-green):not(.chroma-magenta):not(.has-custom-bg) .spec-bg,
  .spec-view-tools button,.spec-view-tools a{padding:6px 8px;min-height:44px}
  .spec-complete-head{align-items:start}
 }
+
+/* Embedded spectator mode is the same authoritative draw socket, not a video imitation. */
+body.spec-embedded{display:block!important;width:auto!important;height:auto!important;min-height:100dvh;background:#111214!important;overflow-y:auto!important}
+body.spec-embedded .spec-draw{width:100%;max-width:none;max-height:none;min-height:100dvh;height:auto;overflow:visible}
+body.spec-embedded .spec-header{padding:10px 16px;background:#17191c}
+body.spec-embedded .spec-header-left,body.spec-embedded .spec-view-tools,body.spec-embedded .chroma-toggle{display:none!important}
+body.spec-embedded .spec-header-right{width:100%;justify-content:space-between}
+body.spec-embedded #main-content{padding:16px 12px 48px!important}
+body.spec-embedded .spec-live,body.spec-embedded .spec-group-grid-wrap{flex:none;overflow:visible}
+body.spec-embedded .spec-waiting{min-height:300px}
+body.spec-embedded .spec-group-grid[class*="cols-"]{grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr))}
+body.spec-embedded .spec-counter-num{font-size:42px}
+body.spec-embedded .spec-spotlight-name{font-size:30px}
+.spec-header,.dd-status-bar{box-shadow:0 1px 0 rgb(255 255 255/.06)}
+.spec-group-card,.dd-group-card{border-radius:16px;background:linear-gradient(145deg,#26282c,#1a1c20 65%);box-shadow:inset 0 1px rgb(255 255 255/.08),0 12px 24px #0002}
+.spec-spotlight{border-radius:16px;background:linear-gradient(120deg,#302a20,#1b1d21 70%);box-shadow:inset 0 1px rgb(224 188 118/.13)}
+.spec-brand-card{border-radius:24px;background:linear-gradient(140deg,#2c2a25,#1a1c20 65%);box-shadow:0 24px 60px #0004,inset 0 1px rgb(255 255 255/.10)}
+.dd-theater{border-radius:18px;background:linear-gradient(135deg,#2b2b2b,#1b1d21);box-shadow:inset 0 1px rgb(255 255 255/.08)}
+.dd-btn-primary,.wizard-init-btn{border-radius:12px;box-shadow:inset 0 1px rgb(255 255 255/.26)}
+.spec-complete h2,.spec-group-letter,.dd-group-letter,.spec-brand-title,.dd-theater-last{font-family:var(--draw-ui);letter-spacing:-.035em;font-weight:650}
+.spec-group-letter,.dd-group-letter{font-size:clamp(19px,2vw,26px)}
+.spec-group-card.receiving{box-shadow:inset 0 0 0 2px var(--dc-gold),0 12px 30px #0004}
+body.chroma-green .spec-group-card,body.chroma-magenta .spec-group-card{background:rgba(0,0,0,.85)}
