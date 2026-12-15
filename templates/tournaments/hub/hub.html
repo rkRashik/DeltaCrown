@@ -516,7 +516,7 @@
             </div>
 
             <div class="hub-lobby-waiting">
-              <svg viewBox="0 0 160 96" aria-hidden="true"><use href="{% static 'tournaments/art/competition-marks.svg' %}#field"></use></svg>
+              <svg viewBox="0 0 160 96" aria-hidden="true"><use href="{% static 'tournaments/art/competition-marks.svg' %}#{% if 'efootball' in tournament.game.slug %}field{% else %}fixture{% endif %}"></use></svg>
               <dl id="hub-lobby-milestone"{% if not phase_event.target %} hidden{% endif %}>
                 <dt id="hub-lobby-milestone-label">{{ phase_event.label }}</dt>
                 <dd><time id="hub-lobby-milestone-time" datetime="{{ phase_event.target|default:'' }}"></time></dd>

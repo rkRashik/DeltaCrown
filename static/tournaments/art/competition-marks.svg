@@ -15,6 +15,11 @@
     <circle cx="24" cy="30" r="12" fill="none" stroke="currentColor" stroke-width="2"/>
     <path d="m24 23 2 4 5 1-4 3 1 5-4-2-4 2 1-5-4-3 5-1z" fill="currentColor"/>
   </symbol>
+  <symbol id="fixture" viewBox="0 0 160 96">
+    <path d="M12 13h44v26H12zm92 0h44v26h-44zM12 57h44v26H12zm92 0h44v26h-44z" fill="currentColor" opacity=".10"/>
+    <path d="M12 13h44v26H12zm92 0h44v26h-44zM12 57h44v26H12zm92 0h44v26h-44zM56 26h12v22h24V26h12M56 70h12V48m24 0v22h12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>
+    <circle cx="80" cy="48" r="6" fill="currentColor"/>
+  </symbol>
   <symbol id="field" viewBox="0 0 160 96">
     <path d="M6 6h148v84H6zm74 0v84M6 26h24v44H6m148-44h-24v44h24" fill="none" stroke="currentColor" stroke-width="2"/>
     <circle cx="80" cy="48" r="16" fill="none" stroke="currentColor" stroke-width="2"/>

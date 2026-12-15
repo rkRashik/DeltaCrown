@@ -103,7 +103,7 @@
         </header>
       {% if hub_share_url %}
         <details class="hub-event-share" data-hub-sharing>
-          <summary class="hub-share-trigger" aria-label="Sharing options"><i data-lucide="share" aria-hidden="true"></i></summary>
+          <summary class="hub-share-trigger" aria-label="Sharing options"><i data-lucide="share" aria-hidden="true"></i><span>Share</span></summary>
           <div class="hub-share-menu">
           <button type="button" class="hub-event-utility" data-hub-share="{{ hub_invite_url }}" data-hub-invite{% if effective_status != 'registration_open' or not hub_registration_open %} hidden{% endif %}>
             <i data-lucide="user-plus" aria-hidden="true"></i> Invite friends
