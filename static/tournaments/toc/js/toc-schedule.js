@@ -1259,6 +1259,12 @@
     const rounds = (state.data?.rounds || []).map(r => r.round).sort((a, b) => a - b);
     const roundOptions = rounds.map(rn => '<option value="' + rn + '">Round ' + rn + ' only</option>').join('');
 
+    const entrants = new Map();
+    for (const match of getAllMatches()) {
+      if (match.participant1_id) entrants.set(match.participant1_id, match.participant1_name);
+      if (match.participant2_id) entrants.set(match.participant2_id, match.participant2_name);
+    }
+
     const html = `
       <div class="p-6 space-y-5">
         <div class="flex items-center gap-3">
@@ -1345,6 +1351,38 @@
             </label>
           </div>
         </div>
+        <fieldset class="grid grid-cols-2 gap-3">
+          <legend class="mb-2 text-sm font-semibold">Matchdays and daily windows</legend>
+          <label class="text-sm">Daily start
+            <input id="as-daily-start" type="time" class="block w-full rounded-md bg-dc-bg p-2">
+          </label>
+          <label class="text-sm">Daily end
+            <input id="as-daily-end" type="time" class="block w-full rounded-md bg-dc-bg p-2">
+          </label>
+          <label class="text-sm">Maximum matches daily
+            <input id="as-daily-cap" type="number" min="1" class="block w-full rounded-md bg-dc-bg p-2">
+          </label>
+          <label class="text-sm">Matchdays
+            <select id="as-matchdays" multiple class="block w-full rounded-md bg-dc-bg p-2">
+              ${['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day, index) =>
+                `<option value="${index}" selected>${day}</option>`).join('')}
+            </select>
+          </label>
+        </fieldset>
+        <details class="text-sm">
+          <summary>Participant unavailable window</summary>
+          <div class="mt-2 grid gap-2">
+            <label>Participant <select id="as-unavailable-player" class="block w-full rounded-md bg-dc-bg p-2">
+              <option value="">No constraint</option>
+            </select></label>
+            <label>From <input type="datetime-local" id="as-unavailable-from" class="block w-full rounded-md bg-dc-bg p-2"></label>
+            <label>Until <input type="datetime-local" id="as-unavailable-until" class="block w-full rounded-md bg-dc-bg p-2"></label>
+          </div>
+        </details>
+        <label class="flex items-center gap-2 text-sm">
+          <input id="as-notify" type="checkbox" checked> Notify participants when published
+        </label>
+        <div id="as-server-plan" aria-live="polite"></div>
         <div class="bg-dc-panel border border-dc-borderLight rounded-xl p-4">
           <div class="flex items-center gap-3 mb-2">
             <div class="flex items-center gap-2">
@@ -1367,15 +1405,23 @@
             </div>
           </div>
         </div>
-        <button data-click="TOC.schedule.confirmAutoSchedule" ${total === 0 ? 'disabled' : ''} class="w-full py-3 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
-          <i data-lucide="sparkles" class="w-4 h-4"></i> Generate Schedule
+        <button id="as-submit" data-click="TOC.schedule.confirmAutoSchedule" ${total === 0 ? 'disabled' : ''} class="w-full py-3 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center justify-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed">
+          <i data-lucide="sparkles" class="w-4 h-4"></i> Preview fixtures
         </button>
       </div>`;
 
+    autoSchedulePreview = null;
     showOverlay('auto-schedule-overlay', html);
+    const unavailablePlayer = $('#as-unavailable-player');
+    for (const [id, name] of entrants) unavailablePlayer.add(new Option(name || String(id), id));
 
     // Live estimate calculator
     const updateEstimate = () => {
+      autoSchedulePreview = null;
+      const matchesPreview = $('#as-server-plan');
+      if (matchesPreview?.children.length) matchesPreview.replaceChildren();
+      const button = $('#as-submit');
+      if (button) button.textContent = 'Preview fixtures';
       const dur = convertScheduleInputToMinutes(
         $('#as-duration')?.value,
         $('#as-duration-unit')?.value,
@@ -1438,6 +1484,8 @@
         'as-round-break-unit',
         'as-start',
         'as-reschedule-existing',
+        'as-daily-start', 'as-daily-end', 'as-daily-cap', 'as-matchdays', 'as-notify',
+        'as-unavailable-player', 'as-unavailable-from', 'as-unavailable-until',
       ].forEach(id => {
         const el = document.getElementById(id);
         if (el) el.addEventListener('input', updateEstimate);
@@ -1447,49 +1495,70 @@
     }, 100);
   }
 
+  let autoSchedulePreview = null;
+
   async function confirmAutoSchedule() {
-    const startVal = $('#as-start')?.value;
-    if (!startVal) { toast('Start time required', 'error'); return; }
-
-    const notifyParticipants = window.confirm('Do you want to notify all participants via email/app when the schedule is generated?');
-
+    const start = $('#as-start')?.value;
+    if (!start) { toast('Choose a start time', 'error'); return; }
+    const button = $('#as-submit');
+    const notify = $('#as-notify').checked;
     const payload = {
-      start_time: new Date(startVal).toISOString(),
-      match_duration_minutes: convertScheduleInputToMinutes(
-        $('#as-duration')?.value,
-        $('#as-duration-unit')?.value,
-        60,
-        1,
-      ),
-      break_minutes: convertScheduleInputToMinutes(
-        $('#as-break')?.value,
-        $('#as-break-unit')?.value,
-        15,
-        0,
-      ),
-      max_concurrent: parseInt($('#as-concurrent')?.value) || 1,
-      round_break_minutes: convertScheduleInputToMinutes(
-        $('#as-round-break')?.value,
-        $('#as-round-break-unit')?.value,
-        30,
-        0,
-      ),
-      reschedule_existing: !!$('#as-reschedule-existing')?.checked,
-      notify_participants: notifyParticipants,
-      force_email: notifyParticipants,
+      start_time: start,
+      match_duration_minutes: convertScheduleInputToMinutes($('#as-duration').value, $('#as-duration-unit').value, 60, 5),
+      break_minutes: convertScheduleInputToMinutes($('#as-break').value, $('#as-break-unit').value, 15, 0),
+      max_concurrent: Number($('#as-concurrent').value) || 1,
+      round_break_minutes: convertScheduleInputToMinutes($('#as-round-break').value, $('#as-round-break-unit').value, 30, 0),
+      reschedule_existing: $('#as-reschedule-existing').checked,
+      notify_participants: notify,
+      force_email: notify,
+      matchdays: Array.from($('#as-matchdays').selectedOptions, option => Number(option.value)),
     };
-
-    const roundVal = $('#as-round')?.value;
-    if (roundVal) payload.round_number = parseInt(roundVal);
-
+    if ($('#as-round').value) payload.round_number = Number($('#as-round').value);
+    if ($('#as-daily-start').value) payload.daily_start = $('#as-daily-start').value;
+    if ($('#as-daily-end').value) payload.daily_end = $('#as-daily-end').value;
+    if ($('#as-daily-cap').value) payload.matches_per_day = Number($('#as-daily-cap').value);
+    const unavailablePlayer = Number($('#as-unavailable-player').value);
+    if (unavailablePlayer) {
+      const from = $('#as-unavailable-from').value;
+      const until = $('#as-unavailable-until').value;
+      if (!from || !until || from >= until) { toast('Choose a valid unavailable window', 'error'); return; }
+      payload.unavailable = [{ participant_id: unavailablePlayer, starts_at: from, ends_at: until }];
+    }
+    const inputs = JSON.stringify(payload);
+    const publish = autoSchedulePreview?.inputs === inputs;
+    button.disabled = true;
     try {
-      const result = await API.post('schedule/auto-generate/', payload);
-      const msg = result.message || ((result.scheduled || 0) + ' matches scheduled');
-      toast(msg, 'success');
-      closeOverlay('auto-schedule-overlay');
-      refresh();
-    } catch (e) {
-      toast(e.message || 'Scheduling failed', 'error');
+      const result = await API.post('schedule/auto-generate/', {
+        ...payload,
+        preview: !publish,
+        ...(publish ? { plan_id: autoSchedulePreview.id } : {}),
+      });
+      if (publish) {
+        toast(result.message, 'success');
+        closeOverlay('auto-schedule-overlay');
+        refresh();
+        return;
+      }
+      const element = $('#as-server-plan');
+      const heading = document.createElement('strong');
+      heading.textContent = result.message;
+      const list = document.createElement('ol');
+      list.className = 'max-h-48 overflow-y-auto divide-y divide-white/10 text-sm';
+      for (const fixture of result.matches || []) {
+        const item = document.createElement('li');
+        item.className = 'py-2';
+        item.textContent = `${fixture.participant1} vs ${fixture.participant2} · ${new Date(fixture.scheduled_time).toLocaleString()}`;
+        list.appendChild(item);
+      }
+      element.replaceChildren(heading, list);
+      autoSchedulePreview = result.scheduled ? { inputs, id: result.plan_id } : null;
+      button.textContent = result.scheduled ? 'Publish schedule' : 'Preview fixtures';
+    } catch (error) {
+      autoSchedulePreview = null;
+      button.textContent = 'Preview fixtures';
+      toast(error.message || 'Scheduling failed', 'error');
+    } finally {
+      button.disabled = false;
     }
   }
 

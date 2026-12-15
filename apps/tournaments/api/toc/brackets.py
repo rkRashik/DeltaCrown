@@ -879,10 +879,13 @@ class ScheduleAutoGenerateView(TOCBaseView):
     def post(self, request, slug):
         ser = AutoScheduleInputSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        data = TOCBracketsService.auto_schedule(
-            self.tournament, ser.validated_data, request.user
-        )
-        bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'overview', 'analytics')
+        try:
+            data = TOCBracketsService.auto_schedule(self.tournament, ser.validated_data, request.user)
+        except ValueError as exc:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"schedule": str(exc)}) from exc
+        if not data["preview"] and data["scheduled"]:
+            bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'overview', 'analytics')
         return Response(data)
 
 
@@ -950,9 +953,13 @@ class ScheduleAddBreakView(TOCBaseView):
     def post(self, request, slug):
         ser = BreakInsertInputSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        data = TOCBracketsService.add_break(
-            self.tournament, ser.validated_data, request.user
-        )
+        try:
+            data = TOCBracketsService.add_break(
+                self.tournament, ser.validated_data, request.user
+            )
+        except ValueError as exc:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"schedule": str(exc)}) from exc
         bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'overview', 'analytics')
         return Response(data)
 

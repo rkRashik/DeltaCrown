@@ -511,17 +511,31 @@ class ScheduleMatchSerializer(serializers.Serializer):
     stream_url = serializers.CharField(allow_blank=True)
 
 
+class ScheduleUnavailableSerializer(serializers.Serializer):
+    participant_id = serializers.IntegerField(min_value=1)
+    starts_at = serializers.CharField(max_length=40)
+    ends_at = serializers.CharField(max_length=40)
+
+
 class AutoScheduleInputSerializer(serializers.Serializer):
     """Input for auto-scheduling matches."""
     start_time = serializers.CharField(required=False, allow_blank=True)
     match_duration_minutes = serializers.IntegerField(default=30, min_value=5)
     break_minutes = serializers.IntegerField(default=10, min_value=0)
-    max_concurrent = serializers.IntegerField(default=1, min_value=1)
+    max_concurrent = serializers.IntegerField(default=1, min_value=1, max_value=32)
     round_break_minutes = serializers.IntegerField(default=30, min_value=0)
     round_number = serializers.IntegerField(required=False, allow_null=True)
     reschedule_existing = serializers.BooleanField(required=False, default=False)
     notify_participants = serializers.BooleanField(required=False, default=True)
     force_email = serializers.BooleanField(required=False, default=True)
+    preview = serializers.BooleanField(default=False)
+    plan_id = serializers.RegexField(r"^[a-f0-9]{64}$", required=False)
+    matches_per_day = serializers.IntegerField(required=False, min_value=1)
+    daily_start = serializers.TimeField(required=False)
+    daily_end = serializers.TimeField(required=False)
+    matchdays = serializers.ListField(child=serializers.IntegerField(min_value=0, max_value=6), required=False, allow_empty=False, max_length=7)
+    unavailable = ScheduleUnavailableSerializer(many=True, required=False, max_length=256)
+
 
 
 class ScheduleReminderInputSerializer(serializers.Serializer):

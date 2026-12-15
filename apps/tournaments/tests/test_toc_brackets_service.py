@@ -1,5 +1,5 @@
 import pytest
-from datetime import timedelta
+from datetime import datetime, timedelta
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
@@ -427,6 +427,45 @@ def test_draw_groups_respects_notify_toggle(tournament, organizer, monkeypatch):
     assert len(fired_events) == 1
     assert fired_events[0][0] == "group_draw_completed"
     assert fired_events[0][1].get("force_email") is True
+
+
+@pytest.mark.django_db
+def test_schedule_preview_respects_existing_match_and_participant_availability(tournament, organizer):
+    start = timezone.now().replace(hour=10, minute=0, second=0, microsecond=0)
+    existing = Match.objects.create(
+        tournament=tournament, round_number=1, match_number=1,
+        participant1_id=11, participant1_name="First player",
+        participant2_id=12, participant2_name="Second player",
+        state=Match.SCHEDULED, scheduled_time=start,
+    )
+    pending = Match.objects.create(
+        tournament=tournament, round_number=1, match_number=2,
+        participant1_id=11, participant1_name="First player",
+        participant2_id=13, participant2_name="Third player", state=Match.SCHEDULED,
+    )
+    options = {
+        "start_time": start.isoformat(), "match_duration_minutes": 30,
+        "break_minutes": 0, "max_concurrent": 2, "notify_participants": False,
+        "unavailable": [{"participant_id": 13, "starts_at": start.isoformat(),
+                         "ends_at": (start + timedelta(minutes=90)).isoformat()}],
+    }
+
+    preview = TOCBracketsService.auto_schedule(tournament, {**options, "preview": True}, organizer)
+    pending.refresh_from_db()
+    assert pending.scheduled_time is None
+    expected = start + timedelta(minutes=90)
+    assert datetime.fromisoformat(preview["matches"][0]["scheduled_time"]) == expected
+    with pytest.raises(ValueError, match="schedule changed"):
+        TOCBracketsService.auto_schedule(tournament, {**options, "plan_id": "stale"}, organizer)
+    TOCBracketsService.auto_schedule(tournament, {**options, "plan_id": preview["plan_id"]}, organizer)
+    pending.refresh_from_db()
+    existing.refresh_from_db()
+    assert pending.scheduled_time == expected
+    assert existing.scheduled_time == start
+    with pytest.raises(ValueError, match="overlaps"):
+        TOCBracketsService.reschedule_match(tournament, pending.id, {"scheduled_time": start.isoformat()}, organizer)
+    pending.refresh_from_db()
+    assert pending.scheduled_time == expected
 
 
 @pytest.mark.django_db
