@@ -65,6 +65,15 @@ REVIEWED_URL_TAGS = {
     "templates/tournaments/hub/_tab_prizes.html": [
         "{% url 'tournaments:hub_prize_claim_api' slug=tournament.slug %}",
     ],
+    # OL-16: Draw Director opens the same public draw in clean broadcast mode.
+    "templates/tournaments/draw_director.html": [
+        "{% url 'tournaments:detail' tournament.slug %}",
+        "{% url 'toc:hub' tournament.slug %}",
+        "{% url 'tournaments:detail' tournament.slug %}",
+        "{% url 'toc:hub' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
+        '{% url "tournaments:smart_group_presets" tournament.slug %}',
+    ],
     # CL-02: the Registration Command Center links the new "How players join" page.
     # CL-03: the brackets view links the in-game pools (competition) page.
     "templates/tournaments/toc/base.html": [

@@ -401,15 +401,12 @@
               {% endif %}
             </p>
           </div>
-          <div class="w-10 h-10 rounded-full bg-[color:var(--ol-surface-raised)] overflow-hidden relative">
-            {% if request.user.profile.avatar %}
-              <img {% image_attrs request.user.profile.avatar "icon" %} class="w-full h-full object-cover" alt="{{ request.user.username }}">
-            {% elif request.user.profile.get_avatar_url %}
-              <img src="{{ request.user.profile.get_avatar_url }}" class="w-full h-full object-cover" alt="{{ request.user.username }}">
-            {% else %}
-              <div class="w-full h-full flex items-center justify-center text-xs font-semibold text-white" aria-hidden="true">{{ request.user.username|slice:":2"|upper }}</div>
-            {% endif %}
-          </div>
+          <span class="ol-avatar hub-header-avatar" aria-hidden="true">
+            <span>{{ request.user.username|slice:":2"|upper }}</span>
+            {% with portrait=request.user.profile.get_avatar_url %}
+              {% if portrait %}<img src="{{ portrait }}" alt="" data-fallback="hide">{% endif %}
+            {% endwith %}
+          </span>
         </a>
       </div>
     </div>

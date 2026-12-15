@@ -2,6 +2,8 @@
 
 ## Change log (2026-12-15)
 
+* **OL-16 independent follow-up.** Validated the clean broadcast URL in release smoke. Hub standings follow the same effective status as the tournament header, with initials available when portraits fail. The TOC scheduling wizard groups the server preview by matchday. A fresh LAN rehearsal has a separate database and evidence workspace.
+
 * **OL-16 readiness program.** The initial owner rehearsal rejected visual and functional acceptance. The private register tracks OL-R01–OL-R18 against all seven phase reports and 36 screenshots, including three older reference captures. The archive and original rehearsal remain separate from the disposable verification database.
 * **0 · Integrity.** `2318c539` reconciles draw snapshots. `c9a95d9b` separates room views and recovers per-viewer state. Browser checks verified the full late-join roster, organizer access and reopened results.
 * **1–2 · Participant experience and draw.** `c2cd8cf1` adds My Group, shared compact standings, a solo player directory, draw scheduling and clean broadcast output. Browser checks covered 320, 390, 430 and 1440px. Physical-device capture and wake lock still need owner verification.

@@ -411,3 +411,20 @@ def test_a_known_opponent_without_a_time_is_awaiting_schedule_until_one_is_set(a
         timed = resolve(tournament, registration, me, now)
         assert timed['state_key'] == 'scheduled'
         assert timed['countdown_target'].startswith((now + timedelta(hours=hours)).isoformat()[:10])
+
+
+@pytest.mark.parametrize("status", [Tournament.LIVE, Tournament.COMPLETED])
+def test_knockout_standings_follow_the_hub_status(client, arena, status):
+    from django.urls import reverse
+
+    build, _, me, _ = arena
+    tournament, _, _ = build(status)
+    tournament.format = Tournament.GROUP_PLAYOFF
+    tournament.save(update_fields=["format"])
+    tournament.set_current_stage(Tournament.STAGE_KNOCKOUT, save=True)
+    client.force_login(me)
+    response = client.get(reverse("tournaments:tournament_hub", args=[tournament.slug]))
+    assert response.status_code == 200
+    assert (b"Knockout bracket is live" in response.content) == (status == Tournament.LIVE)
+    assert b'id="hub-standings-playoff-title"' in response.content
+    assert b'class="ol-avatar hub-header-avatar"' in response.content

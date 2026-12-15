@@ -4741,6 +4741,7 @@
             }
         })();
         window.TOC_CONFIG = {
+            tournamentTimezone: '{{ tournament.timezone_name|default:"Asia/Dhaka"|escapejs }}',
             tournamentSlug: '{{ tournament.slug }}',
             csrfToken: '{{ csrf_token }}',
             apiBase: '/api/toc/{{ tournament.slug }}',

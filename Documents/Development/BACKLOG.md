@@ -219,6 +219,8 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 
 ## OL-16
 
+Independent review follow-up covers the broadcast URL contract, completed-state standings, portrait fallbacks, scheduler controls and a fresh LAN rehearsal.
+
 **Tournament Experience 2.0, Phases 1–5**
 
 - Featured tournament cards link to the public event. The separate action follows the viewer's registration or organizer status. Solo capacity is labeled Players.

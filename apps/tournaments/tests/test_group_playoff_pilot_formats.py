@@ -334,7 +334,11 @@ def test_organizer_can_announce_the_draw_once(client, efootball):
     assert client.post(url, {"draw_starts_at": future}).status_code == 302
     assert client.post(url, {"draw_starts_at": future}).status_code == 302
     assert TournamentAnnouncement.objects.filter(tournament=tournament, title="Live group draw scheduled").count() == 1
+    live_url = reverse("tournaments:group_draw_live", kwargs={"slug": tournament.slug})
+    director = client.get(url)
+    assert director.status_code == 200
+    assert f'href="{live_url}?broadcast=1"'.encode() in director.content
     client.logout()
-    draw = client.get(reverse("tournaments:group_draw_live", kwargs={"slug": tournament.slug}))
+    draw = client.get(f"{live_url}?broadcast=1")
     assert draw.status_code == 200
     assert b"Add calendar reminder" in draw.content

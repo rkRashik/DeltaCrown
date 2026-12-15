@@ -1,5 +1,7 @@
 # Continuation brief
 
+* [OL-16](BACKLOG.md#ol-16) has a fresh local rehearsal. The private manual dashboard opens the new run by default and can reopen original evidence from the same file. Owner review on physical devices remains open.
+
 * [OL-16](BACKLOG.md#ol-16) owner rehearsal findings take precedence over the earlier candidate. The private issue register lives at `Artifacts/experience-evidence/rehearsal-register/ISSUES.md` in the feature worktree. Use the separate loopback rehearsal copy to exercise mutations. The draft PR remains open for review.
 
 * [OL-16](BACKLOG.md#ol-16) match follow-up. The comparison page opens with the new fixture and Match Room captures. The existing overview and rewards previews remain linked for review in context.

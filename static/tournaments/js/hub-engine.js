@@ -1285,7 +1285,7 @@ const HubEngine = (() => {
       }
 
       if (data.tournament_status) {
-        _syncTournamentStatusUi(data.tournament_status);
+        _syncTournamentStatusUi(data.tournament_status, data.current_stage);
       }
 
       if (data.phase_event) {
@@ -3157,6 +3157,12 @@ const HubEngine = (() => {
     return `<span class="${initialClass} flex h-full w-full items-center justify-center">${_esc(_initials(name, 2))}</span>`;
   }
 
+  function _renderPortrait(name, url, avatarClass) {
+    const initials = _esc(_initials(name, 2));
+    const image = url ? `<img src="${_esc(url)}" alt="" loading="lazy" decoding="async" data-fallback="hide">` : '';
+    return `<span class="ol-avatar ${avatarClass}" aria-hidden="true"><span>${initials}</span>${image}</span>`;
+  }
+
   function _renderAvatarInner(name, mediaUrl, initialClass = 'stnd-team-initial', imageClass = 'stnd-team-avatar-img') {
     const safeNameRaw = String(name || 'Participant');
     const safeName = _esc(safeNameRaw);
@@ -3209,12 +3215,20 @@ const HubEngine = (() => {
     return 'hub-badge-info';
   }
 
-  function _syncTournamentStatusUi(rawStatus) {
+  function _syncTournamentStatusUi(rawStatus, currentStage) {
     const status = String(rawStatus || '').toLowerCase();
     if (!status) return;
 
     if (_shell) {
       _shell.dataset.tournamentStatus = status;
+    }
+
+    const playoff = document.getElementById('hub-standings-playoff');
+    if (playoff) {
+      if (currentStage !== undefined) playoff.dataset.stage = currentStage || '';
+      playoff.hidden = playoff.dataset.stage !== 'knockout_stage';
+      document.getElementById('hub-standings-playoff-title').textContent =
+        status === 'live' ? 'Knockout bracket is live' : 'Knockout bracket';
     }
 
     const badge = document.getElementById('hub-tournament-status-badge');
@@ -6325,7 +6339,7 @@ const HubEngine = (() => {
           return `<tr${row.is_you ? ' data-mine' : ''}>
             <td>${hasResults ? _esc(row.rank || '–') : '–'}</td>
             <th scope="row"><div class="ol-group-identity">
-              <span class="ol-group-avatar" aria-hidden="true">${_renderAvatarInner(row.name, row.logo_url, '', 'w-full h-full object-cover')}</span>
+              ${_renderPortrait(row.name, row.logo_url, 'ol-group-avatar')}
               <span>${_esc(row.name)}${row.is_you ? '<small>You</small>' : ''}${status ? `<small>${status}</small>` : ''}</span>
             </div></th>
             <td>${_esc(row.matches_played || 0)}</td>
@@ -8934,7 +8948,7 @@ const HubEngine = (() => {
         const tag = href ? 'a' : 'div';
         const name = String(p.name || '');
         html += `<${tag} ${href} class="ol-player-row" data-participant-name="${_esc(name.toLowerCase())}">
-          ${_renderAvatarInner(name, p.logo_url || p.profile_avatar_url, '', 'ol-player-avatar')}
+          ${_renderPortrait(name, p.logo_url || p.profile_avatar_url, 'ol-player-avatar')}
           <span class="ol-player-name">${_esc(name)}${p.is_you ? '<small>You</small>' : ''}</span>
           <span class="ol-player-status">${p.checked_in ? 'Checked in' : ''}${p.seed ? `<small>Seed ${_esc(p.seed)}</small>` : ''}</span>
         </${tag}>`;

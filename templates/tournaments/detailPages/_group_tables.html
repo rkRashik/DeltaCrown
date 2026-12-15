@@ -17,8 +17,10 @@
         <tr>
           <td>{% if row.rank_is_visible %}{{ row.rank }}{% else %}&ndash;{% endif %}</td>
           <th scope="row"><div class="ol-group-identity">
-            {% if row.logo_url %}<img src="{{ row.logo_url }}" alt="" class="ol-group-avatar" loading="lazy">
-            {% else %}<span class="ol-group-avatar" aria-hidden="true">{{ row.name|first|upper }}</span>{% endif %}
+            <span class="ol-avatar ol-group-avatar" aria-hidden="true">
+              <span>{{ row.name|first|upper }}</span>
+              {% if row.logo_url %}<img src="{{ row.logo_url }}" alt="" loading="lazy" data-fallback="hide">{% endif %}
+            </span>
             <span>{{ row.name }}{% if row.is_advancing %}<small>Qualified</small>{% endif %}</span>
           </div></th>
           <td>{{ row.matches_played|default:0 }}</td>

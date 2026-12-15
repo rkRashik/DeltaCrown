@@ -3341,6 +3341,7 @@ class HubStateAPIView(LoginRequiredMixin, View):
 
         data = {
             'tournament_status': getattr(tournament, 'get_effective_status', lambda: tournament.status)(),
+            'current_stage': tournament.get_current_stage(),
             'participation': _build_hub_participation(tournament, registration, request.user, check_in=check_in) if registration else None,
             'user_status': _registration_status_label(registration, check_in),
             'phase_event': phase_event,
@@ -5063,7 +5064,7 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                     elif s.user_id:
                         profile = getattr(s.user, 'profile', None)
                         name = (getattr(profile, 'display_name', '') or s.user.get_full_name() or s.user.username) if s.user else f'User #{s.user_id}'
-                        logo_url = _get_avatar_url(s.user) if s.user else ''
+                        logo_url = _normalize_media_url(profile.get_avatar_url()) if profile else ''
                         is_you = s.user_id == request.user.id
 
                     # Compute recent form (last 5 match results)

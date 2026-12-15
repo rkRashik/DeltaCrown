@@ -12,6 +12,8 @@ Decision state is independent of implementation status. Accepted constraints are
 
 **2026-12-15 / OL-16 rehearsal integrity.** Broadcast authoritative public draw snapshots after bulk assignments and finalization. Match Room broadcasts signal changes and each browser recovers its own authorized snapshot. Standings and eligibility use server-recorded outcomes. Keep private rehearsal evidence out of Git.
 
+**OL-16 verification follow-up.** Render standing stage and tournament lifecycle from their respective server fields. A completed event retains its knockout bracket as a record. Portrait initials render independently of image delivery.
+
 **2026-12-15 / OL-16 schedule publishing.** The existing wizard previews the server’s actual fixture plan. The publish request recomputes against locked fixtures and requires the same plan. Daily windows use the tournament timezone. Scheduling keeps match duration in existing lobby metadata so later edits can detect actual overlaps.
 
 **OL-16 match follow-up.** The Match Room derives its phase strip from the existing workflow and displays elapsed time only when a match start was recorded. The mobile lobby preserves the selected Hub tab when a room opens. Credentials and result actions continue to use the existing Match Room payload and permissions.
