@@ -797,7 +797,7 @@
   .spec-view-tools button[hidden], .spec-view-tools p:empty { display: none; }
   .spec-view-tools p { font-size: 12px; }
   .spec-clean .spec-view-tools, .spec-clean .spec-header-left > a,
-  .spec-clean #viewer-badge, .spec-clean .chroma-toggle { display: none !important; }
+  .spec-clean #viewer-badge, .spec-clean .chroma-toggle, .spec-clean .ol-audio { display: none !important; }
   @media (max-width: 640px) {
     .spec-header { flex-wrap: wrap; }
     .spec-header-right { flex-wrap: wrap; }
@@ -876,6 +876,7 @@
         {% if draw_starts_at %}
         <p class="spec-brand-desc"><time datetime="{{ draw_starts_at|date:'c' }}" id="spec-start-time">{{ draw_starts_at|date:"j M, H:i T" }}</time>
           <span id="spec-countdown"></span>
+          <button type="button" id="spec-reminder" class="underline">Add calendar reminder</button>
         </p>
         {% endif %}
         <div class="spec-status-pill">
@@ -961,7 +962,7 @@
         </div>
         <div class="spec-complete-stat">
           <span class="stat-val" id="spec-comp-matches">0</span>
-          <span class="stat-label">Matches</span>
+          <span class="stat-label">Fixtures created</span>
         </div>
       </div>
 
@@ -1108,6 +1109,22 @@
     };
     update();
     window.setInterval(update, 1000);
+    document.getElementById('spec-reminder').addEventListener('click', () => {
+      const date = value => value.toISOString().replace(/[-:]/g, '').replace(/\.\d{3}Z$/, 'Z');
+      const file = new Blob([[
+        'BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//OwnLobby//Draw reminder//EN',
+        'BEGIN:VEVENT', 'SUMMARY:OwnLobby group draw', 'UID:ownlobby-draw-' + TOURNAMENT_ID + '@ownlobby',
+        'DTSTAMP:' + date(new Date()), 'DTSTART:' + date(new Date(target)),
+        'URL:' + window.location.origin + window.location.pathname,
+        'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15M', 'DESCRIPTION:OwnLobby group draw',
+        'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', '',
+      ].join('\r\n')], { type: 'text/calendar;charset=utf-8' });
+      const link = document.createElement('a');
+      link.href = URL.createObjectURL(file);
+      link.download = 'ownlobby-group-draw.ics';
+      link.click();
+      window.setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    });
   }
 
   // ══════════════════════════════════════════════
@@ -1731,8 +1748,10 @@
         const card = document.createElement('div');
         card.className = 'spec-group-card';
         card.style.animationDelay = (gIdx * 120) + 'ms';
+        const advance = Number(session.advancement?.[g] || 0);
         card.innerHTML =
-          '<div class="spec-group-header"><span class="spec-group-letter">Group ' + g + '</span></div>' +
+          '<div class="spec-group-header"><span class="spec-group-letter">Group ' + drawEscape(g) + '</span>' +
+          (advance ? '<span>Top ' + advance + ' qualify</span>' : '') + '</div>' +
           '<div>' + players.map((p, i) => {
             const potHtml = p.pot ? '<span class="pot-badge pot-' + p.pot + '">P' + p.pot + '</span>' : '';
             const avUrl = p.avatar_url || '';

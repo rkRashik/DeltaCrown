@@ -318,3 +318,23 @@ def test_the_event_cannot_be_drawn_or_go_live_below_its_minimum(efootball, monke
     consumer.send_json = AsyncMock()
     async_to_sync(consumer._handle_init_draw)({'group_architecture': {'num_groups': 2, 'group_size': 4}})
     assert 'at least 8' in consumer.send_json.await_args.args[0]['message']
+
+
+def test_organizer_can_announce_the_draw_once(client, efootball):
+    from apps.tournaments.models.announcement import TournamentAnnouncement
+
+    organizer, tournament = _event(efootball, 16, 4)
+    GroupStanding.objects.filter(group__tournament=tournament).delete()
+    participant = User.objects.get(username="gp00")
+    url = reverse("tournaments:group_draw_director", kwargs={"slug": tournament.slug})
+    future = (timezone.now() + timedelta(days=1)).isoformat()
+    client.force_login(participant)
+    assert client.post(url, {"draw_starts_at": future}).status_code == 404
+    client.force_login(organizer)
+    assert client.post(url, {"draw_starts_at": future}).status_code == 302
+    assert client.post(url, {"draw_starts_at": future}).status_code == 302
+    assert TournamentAnnouncement.objects.filter(tournament=tournament, title="Live group draw scheduled").count() == 1
+    client.logout()
+    draw = client.get(reverse("tournaments:group_draw_live", kwargs={"slug": tournament.slug}))
+    assert draw.status_code == 200
+    assert b"Add calendar reminder" in draw.content

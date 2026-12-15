@@ -827,6 +827,9 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         return {
             "tournament_id": session.get("tournament_id"),
             "groups": session.get("groups", []),
+            "advancement": {
+                group["name"]: group["advancement_count"] for group in session.get("groups_info", [])
+            },
             "group_size": session.get("group_size", 4),
             "assignments": session.get("assignments", {}),
             "drawn_count": session.get("drawn_count", 0),
@@ -924,6 +927,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                 "total_matches": Match.objects.filter(
                     tournament_id=self.tournament_id, bracket__isnull=True, is_deleted=False).count(),
                 "groups": list(assignments), "group_size": max(map(len, assignments.values())),
+                "advancement": {row.group.name.split()[-1]: row.group.advancement_count for row in rows},
                 "assignments": assignments, "queue": [], "drawn_count": len(rows), "total": len(rows),
                 "finalized": True}
 
