@@ -496,9 +496,11 @@
             <div id="hub-mobile-lobby-match-head" class="hub-mobile-lobby-match-head">
               <p id="hub-mobile-lobby-round" class="text-xs text-gray-500">No match yet</p>
               <h3 id="hub-mobile-lobby-title">Waiting for a match</h3>
-              <p id="hub-mobile-lobby-subtitle" class="text-xs text-gray-400 mt-1">Your matchup appears here once it’s confirmed.</p>
 
               <div class="hub-mobile-lobby-team-grid">
+                <svg class="hub-match-fixture-mark" viewBox="0 0 160 96" aria-hidden="true">
+                  <use href="{% static 'tournaments/art/competition-marks.svg' %}#{% if 'efootball' in tournament.game.slug %}field{% else %}fixture{% endif %}"></use>
+                </svg>
                 <div class="hub-mobile-lobby-team">
                   <div id="hub-mobile-lobby-side-a-avatar" class="hub-mobile-lobby-team-avatar">
                     
@@ -513,6 +515,7 @@
                   <p id="hub-mobile-lobby-side-b-name" class="hub-mobile-lobby-team-name"></p>
                 </div>
               </div>
+              <p id="hub-mobile-lobby-subtitle" class="text-xs text-gray-400 mt-1">Your matchup appears here once it’s confirmed.</p>
             </div>
 
             <div class="hub-lobby-waiting">

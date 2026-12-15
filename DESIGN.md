@@ -7,6 +7,7 @@ Competitive Editorial × Premium Sports Application. Start with the event, the p
 - Registration and draw use a wide event image and a short entry panel. Match states move the decision and countdown to the foreground. A compact schedule and matches carry the rest of the journey.
 - Rewards pair a large, type-led published pool with a featured champion and descending results rows. On a phone, the featured placement spans the width and the secondary placements read as rows. Use the existing OwnLobby coin label in the pool and accessible coin amounts in rows. Special-award marks identify the configured award and never imply a recipient.
 - Match Lobby uses a field diagram and useful links while waiting. Once assigned, the participants become the main visual, with status, timing and actions alongside.
+- Assigned lobbies and the Match Room share a fixture composition centered on the two participants. The Match Room puts the current phase and its progress directly below them. Credentials read as a short list beside the action for the current stage. Live alerts leave players on their chosen Hub section.
 - Scope section styles to competition roots. Keep the app shell and the bottom dock in layout flow. Group with whitespace, tonal changes, and dividers where rows need separation.
 
 ## Foundations

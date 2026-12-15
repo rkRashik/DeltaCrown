@@ -229,6 +229,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 - The local review page groups entry and reward previews, signup and check-in, match and completion states, the organizer view and all supported competition formats. Synthetic fixtures and screenshot comparisons are kept in local artifacts.
 - Final local QA passed 182 PostgreSQL tests with one optional parser test skipped. Chromium covered seven widths, 19 additional lifecycle and format cases, and live local check-in, match access and rewards consistency. Real Google provider sign-in and physical devices remain for owner review.
 - Owner visual feedback prompted an editorial redesign of the Overview, Match Lobby and shared rewards, documented in [DESIGN.md](../../DESIGN.md). The integrated branch includes the username policy from PR #108.
+- The match follow-up preserves `2f7ba5c4` and carries a common fixture presentation from the mobile lobby into the Match Room. Progress, room credentials and result actions are easier to find. Live alerts leave the current tab open.
 - Owner approval gates merge and production release.
 
 ## OL-15

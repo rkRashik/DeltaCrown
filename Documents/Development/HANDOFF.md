@@ -1,5 +1,7 @@
 # Continuation brief
 
+* [OL-16](BACKLOG.md#ol-16) match follow-up. The comparison page opens with the new fixture and Match Room captures. The existing overview and rewards previews remain linked for review in context.
+
 * 2026-12-15, [OL-16](BACKLOG.md#ol-16). The editorial design reset is available in the same local review page, with the prior candidate alongside the revised screens. [DESIGN.md](../../DESIGN.md) records the visual decisions for subsequent competition work.
 
 * 2026-12-15, [OL-16](BACKLOG.md#ol-16). Review all UI phases together using `Artifacts/experience-evidence/review.html` in the isolated `feature/tournament-experience-v2` worktree. The page links to synthetic personas and cases on the loopback preview and includes desktop, tablet and mobile captures. [Draft PR #107](https://github.com/rkRashik/DeltaCrown/pull/107) remains at the owner acceptance gate. The 2026-12-12 integration order below is historical. PRs #92, #94, #95 and #96 are already in master history.

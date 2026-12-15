@@ -393,3 +393,24 @@
   .hub-resource-links { grid-template-columns: repeat(3, minmax(0,1fr)); }
   .hub-shell .hub-resource-links .hub-overview-resource-item { border-block: 0; }
 }
+
+/* Assigned fixtures share the Match Room's field mark and status-led composition. */
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] .hub-mobile-lobby-match-head { padding: 16px; }
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] .hub-mobile-lobby-team-grid {
+  padding: 16px 0; margin-top: 0; border: 0; position: relative; isolation: isolate; align-items: start;
+}
+.hub-shell #hub-mobile-lobby-panel::after,
+.hub-shell #hub-mobile-lobby-match-head::before { content: none; }
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] .hub-mobile-lobby-team-grid.hidden { display: none; }
+.hub-match-fixture-mark {
+  position: absolute; width: clamp(110px, 48%, 255px); height: auto;
+  inset-inline-start: 50%; inset-block-start: 50%; transform: translate(-50%, -50%);
+  color: var(--olc-boundary); opacity: .25; z-index: -1; pointer-events: none;
+}
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] .hub-mobile-lobby-vs {
+  color: var(--olc-ink); background: var(--olc-raised); font-size: 22px; align-self: center;
+}
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] #hub-mobile-lobby-subtitle {
+  padding-top: 12px; border-top: 1px solid var(--olc-rule);
+}
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] .hub-mobile-lobby-action-wrap { margin-top: 16px; }

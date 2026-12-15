@@ -602,19 +602,7 @@
   #match-room-shell #engine-container .text-white { color: #f7f2e8; }
   #match-room-shell #engine-container .text-gray-500 { color: #a49e93; }
   #match-room-shell #engine-container .text-gray-400 { color: #bcb6aa; }
-  #match-room-shell .phase-dot.done { color: #121113; background: #cfc8ba; border-color: #cfc8ba; }
-  #match-room-shell .phase-line.done > span { background: #cfc8ba; }
-  #match-room-shell .phase-step { min-width: 3.25rem; }
-  #match-room-shell .phase-step > span { white-space: nowrap; }
   #match-room-shell [data-copy-value] { min-width: 44px; min-height: 44px; }
-  @media (max-width: 640px) {
-    /* Five labels do not fit a phone: name the current step only. */
-    #match-room-shell #phase-tracker { justify-content: center; }
-    #match-room-shell .phase-step { min-width: 0; }
-    #match-room-shell .phase-step:not(.is-active) > span { display: none; }
-    #match-room-shell .phase-step { align-self: flex-start; }
-    #match-room-shell #phase-tracker .phase-line { margin-top: 1.25rem; align-self: flex-start; }
-  }
 
   #match-room-shell {
     --ac: var(--olc-accent);
@@ -630,40 +618,13 @@
     box-shadow: none;
     backdrop-filter: none;
   }
-  #match-room-shell .room-versus {
-    display: grid;
-    grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
-    align-items: center;
-    gap: 8px;
-    padding: clamp(16px, 3vw, 32px);
-    background: var(--olc-raised);
-    border-radius: var(--olc-radius);
-  }
-  .room-versus-side { display: flex; flex-direction: column; align-items: center; min-width: 0; text-align: center; gap: 8px; }
-  .room-versus-center { display: grid; justify-items: center; }
-  .room-versus-label { font: 600 clamp(18px, 4vw, 26px)/1 var(--olc-display); color: var(--olc-muted); }
-  #match-room-shell :is(#hero-team-a-logo, #hero-team-b-logo) {
-    background: var(--olc-high); border: 0; border-radius: 50%; box-shadow: none; color: var(--olc-ink);
-  }
-  #match-room-shell :is(#hero-team-a-name, #hero-team-b-name) {
-    overflow-wrap: anywhere; white-space: normal; color: var(--olc-ink); font: 600 clamp(15px, 3vw, 22px)/1.2 var(--olc-ui);
-  }
-  #match-room-shell :is(#hero-team-a-meta, #hero-team-b-meta, #hero-format-label) {
-    color: var(--olc-muted); font: 500 12px/1.4 var(--olc-ui); letter-spacing: 0;
-  }
   #match-room-shell :is(a, button, input):focus-visible { outline: 2px solid var(--olc-accent); outline-offset: 2px; }
-  #match-room-shell #room-top-nav button { min-width: 44px; min-height: 44px; }
-  @media (min-width: 740px) {
-    .room-versus-side { flex-direction: row; text-align: start; gap: 14px; }
-    .room-versus-away { flex-direction: row; text-align: end; justify-content: end; }
-  }
-  @media (max-width: 739px) {
-    .room-versus-away > :last-child { order: -1; }
-  }
+  #match-room-shell #room-top-nav :is(a, button) { min-width: 44px; min-height: 44px; }
   @media (prefers-reduced-motion: reduce) {
     #match-room-shell *, #match-room-shell *::before, #match-room-shell *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
 </style>
+<link rel="stylesheet" href="{% static 'tournaments/css/match-fixture.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block tournament_content %}
@@ -742,28 +703,22 @@
     <nav id="room-top-nav" class="shrink-0 h-14 md:h-16 glass-panel border-b-0 px-4 md:px-6 flex items-center justify-between">
       <div class="room-desktop-frame w-full flex items-center justify-between gap-2 md:gap-3">
         <div class="flex items-center gap-3 min-w-0">
-          <a id="nav-back-link" href="{% url 'tournaments:tournament_hub' slug=tournament.slug %}" class="inline-flex items-center gap-1.5 h-8 px-2 rounded-full bg-white/5 border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-colors active:scale-95">
+          <a id="nav-back-link" href="{% url 'tournaments:tournament_hub' slug=tournament.slug %}" aria-label="Back to Tournament Hub" class="inline-flex items-center gap-1.5 h-8 px-2 rounded-full bg-white/5 border border-white/10 text-gray-300 hover:text-white hover:border-white/20 transition-colors active:scale-95">
             <i data-lucide="arrow-left" class="w-4 h-4"></i>
             <span class="hidden sm:inline text-[10px] font-black uppercase tracking-widest">Hub</span>
           </a>
           <div class="h-5 w-px bg-white/10"></div>
           <div class="min-w-0">
             <p id="nav-match-id" class="text-[10px] font-black text-gray-500 uppercase tracking-widest truncate">Match</p>
-            <h1 id="nav-tournament-name" class="text-sm md:text-base font-bold text-white uppercase tracking-wide truncate" style="font-family:Outfit,sans-serif;">Tournament</h1>
+            <h1 id="nav-tournament-name" class="truncate room-event-name">{{ tournament.name }}</h1>
           </div>
-        </div>
-
-        <div id="room-command-bar" class="hidden md:flex items-center gap-2 min-w-0 px-2">
-          <span id="nav-kickoff-badge" class="focus-chip"><i data-lucide="clock"></i><span>Kickoff --:--</span></span>
-          <span id="nav-format-badge" class="focus-chip"><i data-lucide="shield"></i><span>Bo1</span></span>
-          <span id="nav-flow-badge" class="focus-chip"><i data-lucide="git-branch"></i><span>Flow</span></span>
         </div>
 
         <div class="flex items-center gap-2 shrink-0">
           <div id="socket-pill" class="inline-flex items-center justify-center h-5 w-5 rounded-full bg-green-500/10 border border-green-400/30" aria-label="Socket status" title="Socket live">
             <span class="w-1.5 h-1.5 rounded-full bg-green-400 animate-pulse"></span>
           </div>
-          <button id="help-signal-btn" class="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg bg-red-500/12 border border-red-400/35 text-red-300 active:scale-95 transition-transform" type="button">
+          <button id="help-signal-btn" aria-label="Signal referee" class="inline-flex items-center justify-center gap-1.5 h-9 px-2.5 rounded-lg bg-red-500/12 border border-red-400/35 text-red-300 active:scale-95 transition-transform" type="button">
             <i data-lucide="siren" class="w-4 h-4"></i>
             <span class="hidden md:inline text-[10px] font-black uppercase tracking-widest">SOS</span>
           </button>
@@ -774,7 +729,11 @@
     <div class="room-desktop-frame flex-1 min-h-0 flex flex-col lg:flex-row overflow-hidden relative">
       <main class="flex-1 min-h-0 overflow-y-auto overflow-x-hidden p-4 md:p-6 lg:p-10 relative z-10" id="main-scroll">
         <div id="engine-scroll-region" class="room-engine-column space-y-6 md:space-y-8">
+          <section class="room-fixture" aria-label="Match fixture">
           <div class="room-versus">
+            <svg class="room-fixture-mark" viewBox="0 0 160 96" aria-hidden="true">
+              <use href="{% static 'tournaments/art/competition-marks.svg' %}#{% if 'efootball' in tournament.game.slug %}field{% else %}fixture{% endif %}"></use>
+            </svg>
 
             <div class="room-versus-side">
               <div class="relative shrink-0">
@@ -788,8 +747,8 @@
             </div>
 
             <div class="room-versus-center">
-              <span id="hero-format-label" class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-1.5 hidden sm:block">Bo1</span>
-              <div class="room-versus-label">VS</div>
+              <div class="room-versus-label" aria-hidden="true">VS</div>
+              <span id="hero-format-label" class="room-series-format"></span>
             </div>
 
             <div class="room-versus-side room-versus-away">
@@ -804,7 +763,12 @@
             </div>
           </div>
 
-          <div id="phase-tracker" class="flex items-center justify-start md:justify-center gap-2 md:gap-4 max-w-[640px] mx-auto overflow-x-auto hide-scroll px-1"></div>
+          <div id="room-command-bar" class="room-fixture-status">
+            <div class="room-phase-title" id="nav-flow-badge"><span>Match stage</span></div>
+            <div class="room-fixture-clock"><span id="nav-kickoff-badge"><span></span></span><span id="nav-format-badge"><span></span></span></div>
+            <ol id="phase-tracker" aria-label="Match stages"></ol>
+          </div>
+          </section>
 
           <div id="engine-container" class="space-y-6 relative"></div>
         </div>
@@ -840,18 +804,15 @@
             </div>
           </div>
 
-          <div id="chat-window" class="flex-1 overflow-y-auto p-4 space-y-4 bg-[#050508] hide-scroll">
-             <div id="chat-empty-state" class="flex flex-col items-center justify-center h-full opacity-30">
-                <i data-lucide="messages-square" class="w-12 h-12 text-gray-500 mb-3"></i>
-                <p class="text-xs font-black text-gray-400 uppercase tracking-widest">Secure Chat Open</p>
-             </div>
+          <div id="chat-window" class="room-chat-stream flex-1 overflow-y-auto p-4 space-y-4 hide-scroll">
+            <p id="chat-empty-state" class="room-chat-empty">No messages yet.</p>
           </div>
 
-          <div class="p-3 border-t border-white/5 bg-[#0A0A0F] shrink-0">
-            <form id="chat-form" class="relative flex items-center bg-[#1A1F29] border border-white/10 rounded-xl focus-within:border-[#00F0FF] transition-all duration-300">
-              <input type="text" id="chat-input" placeholder="Message match lobby..." autocomplete="off" class="w-full bg-transparent border-none text-[13px] text-white px-4 py-3 focus:outline-none placeholder-gray-600">
-              <button type="submit" id="chat-send-btn" class="absolute right-1.5 p-2 text-[#00F0FF] hover:bg-[#00F0FF]/15 rounded-lg transition flex items-center justify-center disabled:opacity-50">
-                <i data-lucide="send" class="w-4 h-4"></i>
+          <div class="room-chat-footer">
+            <form id="chat-form" class="room-chat-composer">
+              <input type="text" id="chat-input" aria-label="Message" placeholder="Message the match room" autocomplete="off">
+              <button type="submit" id="chat-send-btn" aria-label="Send message">
+                <i data-lucide="send" class="w-4 h-4" aria-hidden="true"></i>
               </button>
             </form>
           </div>

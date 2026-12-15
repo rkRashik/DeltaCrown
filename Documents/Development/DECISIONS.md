@@ -10,6 +10,8 @@ Decision state is independent of implementation status. Accepted constraints are
 
 **2026-12-15 / Visual reset for OL-16.** Scope the competition tokens to the Hub, Match Lobby and rewards. Lead registration with event art and match states with the next decision. Use the configured prize pool, funded placements and awards for the shared rewards composition across Detail and Hub. The existing icon runtime remains in use and original local vector art supports prizes and the waiting state.
 
+**OL-16 match follow-up.** The Match Room derives its phase strip from the existing workflow and displays elapsed time only when a match start was recorded. The mobile lobby preserves the selected Hub tab when a room opens. Credentials and result actions continue to use the existing Match Room payload and permissions.
+
 ### ADR-023
 
 **2026-12-14 / Accepted for CL-08.** Sync Google profile claims during the existing sign-in. Store the Google image URL as a fallback behind the uploaded avatar. Fill an empty display name or language and use valid Google values for newly created profiles. Retain existing user choices. The sign-in callback supplies the data, so returning linked users receive it on their next Google sign-in without stored provider tokens.

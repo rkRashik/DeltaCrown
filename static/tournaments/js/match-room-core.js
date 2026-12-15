@@ -818,11 +818,12 @@
     var match = asObject(state.room.match);
     var matchState = String(match.state || '').toLowerCase();
     var phase = currentPhase();
-    var isLive = matchState === 'live' || matchState === 'pending_result' || phase === 'live' || phase === 'results';
+    var isLive = phase === 'live' && matchState !== 'pending_result';
+    if (elements.shell) elements.shell.dataset.matchPhase = phase;
 
     // Format badge — DIRECT or VETO
     if (elements.navFormatBadge) {
-      var label = phase1Kind() === 'direct' ? 'DIRECT' : 'VETO';
+      var label = phase1Kind() === 'direct' ? 'Direct play' : 'Map veto';
       var fmtSpan = elements.navFormatBadge.querySelector('span');
       if (fmtSpan) fmtSpan.textContent = label;
       else elements.navFormatBadge.textContent = label;
@@ -833,11 +834,16 @@
       var kickoffSpan = elements.navKickoffBadge.querySelector('span');
       if (isLive) {
         var startedAt = String(match.started_at || '');
-        if (!_navLobbyTimerHandle) startNavLobbyTimer(startedAt || null);
+        if (startedAt && Number.isFinite(Date.parse(startedAt))) {
+          if (!_navLobbyTimerHandle) startNavLobbyTimer(startedAt);
+        } else {
+          stopNavLobbyTimer();
+          if (kickoffSpan) kickoffSpan.textContent = '';
+        }
       } else {
         stopNavLobbyTimer();
         var scheduled = match.scheduled_time;
-        var kickoffText = 'Kickoff --:--';
+        var kickoffText = '';
         if (scheduled) {
           try {
             var dt = new Date(scheduled);
@@ -926,18 +932,12 @@
     var order = phaseOrder();
     var activePhase = currentPhase();
     var activeIndex = Math.max(0, order.indexOf(activePhase));
-    var html = '';
-    order.forEach(function (phase, index) {
-      var done = index < activeIndex;
-      var active = index === activeIndex;
-      var dotClass = done ? 'phase-dot done' : (active ? 'phase-dot active' : 'phase-dot');
-      var textClass = done ? 'text-[10px] font-bold text-green-300 uppercase tracking-wide' : (active ? 'text-[10px] font-bold text-white uppercase tracking-wide' : 'text-[10px] font-bold text-gray-500 uppercase tracking-wide');
-      html += '<div class="phase-step' + (active ? ' is-active' : '') + ' flex flex-col items-center gap-1"' + (active ? ' aria-current="step"' : '') + '><div class="' + dotClass + '">' + (done ? '<i data-lucide="check" class="w-4 h-4"></i>' : esc(String(index + 1))) + '</div><span class="' + textClass + '">' + esc(phaseLabel(phase)) + '</span></div>';
-      if (index < order.length - 1) {
-        var lineClass = index < activeIndex ? 'phase-line done flex-1 max-w-[72px]' : (index === activeIndex ? 'phase-line active flex-1 max-w-[72px]' : 'phase-line flex-1 max-w-[72px]');
-        html += '<div class="' + lineClass + '"><span></span></div>';
-      }
-    });
+    var html = order.map(function (phase, index) {
+      var stepClass = index < activeIndex ? ' is-complete' : '';
+      return '<li class="room-phase-segment' + stepClass + '"' +
+        (index === activeIndex ? ' aria-current="step"' : '') + '>' +
+        '<span class="sr-only">' + esc(phaseLabel(phase)) + '</span></li>';
+    }).join('');
     elements.phaseTracker.innerHTML = html;
   }
 
@@ -1457,7 +1457,7 @@
   function renderMobileChat() {
     if (!elements.mobilePanelContent) return;
     elements.mobilePanelContent.innerHTML = `
-      <div class="flex flex-col h-full bg-[#050508]">
+      <div class="flex flex-col h-full room-chat-stream">
         <div id="voice-widget-mobile" class="hidden-state p-3 border-b border-white/5 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] bg-[#5865F2]/10 relative">
           <div class="absolute left-0 top-0 bottom-0 w-1 bg-[#5865F2]"></div>
           <div class="flex items-center justify-between relative z-10">
@@ -1470,10 +1470,10 @@
         </div>
         <div id="mobile-chat-window" class="chat-messages-container flex-1 overflow-y-auto hide-scroll p-4 space-y-4"></div>
         <div id="mobile-chat-typing" class="px-3 py-1 hidden"><span class="chat-typing-dots"><span></span><span></span><span></span></span><span class="text-[9px] text-gray-600 italic ml-1">typing…</span></div>
-        <div class="p-3 border-t border-white/5 bg-[#0A0A0F] shrink-0">
-          <form id="mobile-chat-form" class="relative flex items-center bg-[#1A1F29] border border-white/10 rounded-xl focus-within:border-[#00F0FF]">
-            <input id="mobile-chat-input" type="text" maxlength="400" placeholder="Message..." autocomplete="off" class="w-full bg-transparent border-none text-[13px] text-white px-4 py-3 focus:outline-none">
-            <button type="submit" id="mobile-chat-send" class="absolute right-1.5 p-2 text-[#00F0FF] hover:bg-[#00F0FF]/15 rounded-lg"><i data-lucide="send" class="w-4 h-4"></i></button>
+        <div class="room-chat-footer">
+          <form id="mobile-chat-form" class="room-chat-composer">
+            <input id="mobile-chat-input" type="text" maxlength="400" aria-label="Message" placeholder="Message the match room" autocomplete="off">
+            <button type="submit" id="mobile-chat-send" aria-label="Send message"><i data-lucide="send" class="w-4 h-4"></i></button>
           </form>
         </div>
       </div>`;

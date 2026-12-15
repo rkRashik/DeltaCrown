@@ -173,7 +173,7 @@ const HubEngine = (() => {
   let _onHashChange = null;
   let _onPopState = null;
   let _onVisibilityChange = null;
-  let _mobileLobbyAutoFocused = false;
+  let _mobileLobbyAnnounced = false;
   let _onViewportScroll = null;
   let _onViewportTouchStart = null;
   let _onViewportPointerDown = null;
@@ -7566,6 +7566,7 @@ const HubEngine = (() => {
     const target = needsYou || live || ready || warmup || allMatches[0] || null;
 
     panel.classList.remove('hub-mobile-lobby-live', 'hub-mobile-lobby-ready', 'hub-mobile-lobby-waiting');
+    if (titleEl) titleEl.classList.remove('sr-only');
 
     // Battle Royale: every squad plays every lobby session, so there is no opponent to show.
     const teamGrid = panel.querySelector('.hub-mobile-lobby-team-grid');
@@ -7649,9 +7650,10 @@ const HubEngine = (() => {
     }
     if (roundEl) roundEl.textContent = `${target.round_name || 'Round'} · Match ${target.match_number || ''}`;
     if (titleEl) {
-      const p1 = target.p1_name || 'Team A';
-      const p2 = target.p2_name || target.opponent_name || 'Team B';
+      const p1 = target.p1_name || 'Player to be assigned';
+      const p2 = target.p2_name || target.opponent_name || 'Opponent to be assigned';
       titleEl.textContent = `${p1} vs ${p2}`;
+      titleEl.classList.toggle('sr-only', Boolean(target.p1_name && (target.p2_name || target.opponent_name)));
 
       if (sideAAvatarEl) {
         const p1Online = Boolean(target.p1_online);
@@ -7753,10 +7755,9 @@ const HubEngine = (() => {
       }
     }
 
-    if (_isMobileViewport() && (isLive || isReady || isWarmup) && !_mobileLobbyAutoFocused && _currentTab !== 'lobby') {
-      _mobileLobbyAutoFocused = true;
-      switchTab('lobby');
-      _showWsToast(isLive ? 'Your match is live. Opening Lobby.' : 'Lobby is open for your upcoming match.', 'info');
+    if (_isMobileViewport() && (isLive || isReady || isWarmup) && !_mobileLobbyAnnounced && _currentTab !== 'lobby') {
+      _mobileLobbyAnnounced = true;
+      _showWsToast(isLive ? 'Your match is live. Open Matches to join.' : 'Your match room is open. Find it in Matches.', 'info');
     }
   }
 
