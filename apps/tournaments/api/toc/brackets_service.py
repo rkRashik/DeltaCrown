@@ -470,12 +470,14 @@ class TOCBracketsService:
     # ── Bracket generation / management ────────────────────────
 
     @staticmethod
+    @transaction.atomic
     def generate_bracket(tournament, user, data: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Generate bracket from confirmed registrations + seeding.
 
         Sprint 29: Added re-generation guard — prevents accidental
         destruction of an existing bracket. Must reset first.
         """
+        tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
         data = data or {}
         if (
             "third_place_match_enabled" in data or
@@ -528,6 +530,16 @@ class TOCBracketsService:
         # ── Bracket existence guard (bracket-based formats only) ────────────
         existing = Bracket.objects.filter(tournament=tournament).first()
         if existing:
+            if tournament.format == Tournament.GROUP_PLAYOFF:
+                config = (tournament.config or {}).get("knockout_config", {})
+                seeding = data.get("seeding_method")
+                bracket_format = data.get("bracket_format") or data.get("format")
+                same_seeding = not seeding or seeding == config.get("seeding_method", "group_standings")
+                same_format = not bracket_format or bracket_format.replace("_", "-") == config.get("format", "single-elimination")
+                if same_seeding and same_format and not {
+                    "third_place_match_enabled", "bronze_match_enabled",
+                }.intersection(data):
+                    return TOCBracketsService._serialize_bracket(existing)
             raise ValueError(
                 "A bracket already exists. Reset the current bracket "
                 "before generating a new one."
@@ -1661,6 +1673,10 @@ class TOCBracketsService:
                 current += slot_step
             current += round_break
 
+        plan = [
+            (match, start) for match, start in plan
+            if match.scheduled_time != start or TOCBracketsService._schedule_duration(match) != duration_minutes
+        ]
         result_rows = [
             {"match_id": match.id, "round_number": match.round_number,
              "participant1": match.participant1_name, "participant2": match.participant2_name,
@@ -1846,7 +1862,9 @@ class TOCBracketsService:
         rounds = {}
         if data.get("round_number") is not None:
             rounds["round_number"] = data["round_number"]
-        count = TOCBracketsService._shift_schedule(tournament, timedelta(minutes=minutes), rounds, "bulk_shift")
+        count = TOCBracketsService._shift_schedule(
+            tournament, timedelta(minutes=minutes), rounds, "bulk_shift", data.get("operation_id"), user,
+        )
         return {"shifted": count, "delta_minutes": minutes}
 
     @staticmethod
@@ -1858,7 +1876,7 @@ class TOCBracketsService:
         after_round = int(data.get("after_round", 1))
         minutes = int(data.get("break_minutes", 15))
         count = TOCBracketsService._shift_schedule(
-            tournament, timedelta(minutes=minutes), {"round_number__gt": after_round}, "add_break",
+            tournament, timedelta(minutes=minutes), {"round_number__gt": after_round}, "add_break", data.get("operation_id"), user,
         )
         return {
             "label": data.get("label", "Break"), "after_round": after_round,
@@ -1866,8 +1884,17 @@ class TOCBracketsService:
         }
 
     @staticmethod
-    def _shift_schedule(tournament, delta, rounds, reason):
-        Tournament.objects.select_for_update().get(pk=tournament.pk)
+    def _shift_schedule(tournament, delta, rounds, reason, operation_id, user):
+        tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
+        config = tournament.config or {}
+        recent = config.get("recent_schedule_changes", [])
+        actor_id = getattr(user, "id", None)
+        for operation in recent:
+            if operation_id and operation["id"] == operation_id:
+                if (operation["actor_id"] != actor_id or operation["reason"] != reason
+                        or operation.get("rounds") != rounds or operation["minutes"] != delta.total_seconds() / 60):
+                    raise ValueError("This schedule operation ID is already in use.")
+                return operation["count"]
         matches = list(Match.objects.select_for_update().filter(
             tournament=tournament, is_deleted=False, scheduled_time__isnull=False,
             state__in=[Match.SCHEDULED, Match.CHECK_IN, Match.READY],
@@ -1881,6 +1908,14 @@ class TOCBracketsService:
                 match.check_in_deadline += delta
             match.lobby_info, _ = hydrate_match_lobby_info(match, reset_reminder_marks=True)
             match.save(update_fields=["scheduled_time", "check_in_deadline", "lobby_info"])
+        if operation_id:
+            tournament.config = {**config, "recent_schedule_changes": [
+                *recent[-31:], {"id": operation_id, "actor_id": actor_id, "reason": reason,
+                                "at": timezone.now().isoformat(), "count": len(matches),
+                                "match_ids": [match.id for match in matches],
+                                "minutes": delta.total_seconds() / 60, "rounds": rounds},
+            ]}
+            tournament.save(update_fields=["config"])
         if matches:
             TOCBracketsService._fire_schedule_generated_event(
                 tournament, scheduled_count=len(matches), round_count=len({m.round_number for m in matches}),

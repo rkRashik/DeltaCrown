@@ -546,12 +546,14 @@ class ScheduleReminderInputSerializer(serializers.Serializer):
 
 
 class BulkShiftInputSerializer(serializers.Serializer):
+    operation_id = serializers.RegexField(r"^[a-f0-9]{32}$", required=False)
     """Input for bulk-shifting match times."""
     shift_minutes = serializers.IntegerField()
     round_number = serializers.IntegerField(required=False, allow_null=True)
 
 
 class BreakInsertInputSerializer(serializers.Serializer):
+    operation_id = serializers.RegexField(r"^[a-f0-9]{32}$", required=False)
     """Input for inserting a schedule break."""
     after_round = serializers.IntegerField(min_value=1)
     break_minutes = serializers.IntegerField(min_value=5, default=15)

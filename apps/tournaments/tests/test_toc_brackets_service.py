@@ -469,6 +469,21 @@ def test_schedule_preview_respects_existing_match_and_participant_availability(t
 
 
 @pytest.mark.django_db
+def test_bulk_schedule_shift_is_idempotent(tournament, organizer):
+    start = timezone.now() + timedelta(days=1)
+    match = Match.objects.create(
+        tournament=tournament, state=Match.SCHEDULED, round_number=1, match_number=1,
+        participant1_id=11, participant2_id=12, scheduled_time=start,
+    )
+    payload = {"shift_minutes": 30, "operation_id": "a" * 32}
+    first = TOCBracketsService.bulk_shift(tournament, payload, organizer)
+    second = TOCBracketsService.bulk_shift(tournament, payload, organizer)
+    match.refresh_from_db()
+    assert first == second and first["shifted"] == 1
+    assert match.scheduled_time == start + timedelta(minutes=30)
+
+
+@pytest.mark.django_db
 def test_auto_schedule_fires_schedule_generated_event_when_enabled(tournament, organizer, monkeypatch):
     Match.objects.create(
         tournament=tournament,

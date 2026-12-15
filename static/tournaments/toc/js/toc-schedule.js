@@ -1606,6 +1606,19 @@
     showOverlay('bulk-shift-overlay', html);
   }
 
+  async function submitScheduleAdjustment(button, endpoint, payload) {
+    if (button.disabled) return null;
+    const operationId = button.dataset.operationId ||= Array.from(
+      crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0'),
+    ).join('');
+    button.disabled = true;
+    try {
+      return await API.post(endpoint, { ...payload, operation_id: operationId });
+    } finally {
+      button.disabled = false;
+    }
+  }
+
   async function confirmBulkShift() {
     const minutes = parseInt($('#bs-minutes')?.value);
     if (!minutes) { toast('Minutes required', 'error'); return; }
@@ -1614,7 +1627,10 @@
     if (roundVal) payload.round_number = parseInt(roundVal);
 
     try {
-      const result = await API.post('schedule/bulk-shift/', payload);
+      const result = await submitScheduleAdjustment(
+        document.querySelector('[data-click="TOC.schedule.confirmBulkShift"]'), 'schedule/bulk-shift/', payload,
+      );
+      if (!result) return;
       toast((result.shifted || 0) + ' matches shifted ' + (minutes > 0 ? '+' : '') + minutes + 'min', 'success');
       closeOverlay('bulk-shift-overlay');
       refresh();
@@ -1672,11 +1688,13 @@
 
   async function confirmAddBreak() {
     try {
-      const result = await API.post('schedule/add-break/', {
+      const result = await submitScheduleAdjustment(
+        document.querySelector('[data-click="TOC.schedule.confirmAddBreak"]'), 'schedule/add-break/', {
         after_round: parseInt($('#ab-round')?.value) || 1,
         break_minutes: parseInt($('#ab-minutes')?.value) || 30,
         label: $('#ab-label')?.value?.trim() || 'Break',
       });
+      if (!result) return;
       toast('Break inserted — ' + (result.matches_shifted || 0) + ' matches shifted', 'success');
       closeOverlay('add-break-overlay');
       refresh();
