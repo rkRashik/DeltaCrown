@@ -21,3 +21,10 @@ Keep the established functional icon runtime for existing controls. Simplify its
 ## Product references
 
 [FACEIT](https://support.faceit.com/hc/en-us/articles/12348725948572-How-to-join-an-Overwatch-match) informed the staged match-room actions. [Apple Sports](https://apps.apple.com/us/app/apple-sports/id6446788829) and [FotMob](https://www.fotmob.com/) informed the short status, time and opponent hierarchy. [OneFootball](https://assets.ctfassets.net/furi30ndpl6w/3XfFMYeGBor5093JOuVJ8J/eac8b31a9e1ffd2da9a7c40222e3a403/20200629_OneFootball_Media_Release_Brand_Launch.pdf#page=2) informed the separation between the event and its coverage. [Linear](https://linear.app/now/behind-the-latest-design-refresh) informed quieter navigation and secondary surfaces.
+
+
+### Competition records
+
+Lead authenticated standings with the player's group. Keep the competition order consistent with the public table. Use tabular points, matches played and the applicable scoring difference. Show placeholders before the group has played. Mark qualification after the server settles the result. Give player names most of the mobile table width.
+
+Keep the broadcast output separate from the director's controls. Draw names and avatars follow the published roster. Browser recording uses explicit capture permission. The clean feed supports OBS, and the browser download stays on the device. [Screen Capture API](https://developer.mozilla.org/en-US/docs/Web/API/Screen_Capture_API)

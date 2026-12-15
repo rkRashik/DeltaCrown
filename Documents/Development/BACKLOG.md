@@ -232,6 +232,8 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 - The match follow-up preserves `2f7ba5c4` and carries a common fixture presentation from the mobile lobby into the Match Room. Progress, room credentials and result actions are easier to find. Live alerts leave the current tab open.
 - Owner approval gates merge and production release.
 
+The owner rejected the first full rehearsal. Active work proceeds in dependency order: integrity, participant Hub and public Detail, broadcast draw, scheduling, Match Room, organizer operations and completion, then integrated verification. The local OL-R01–OL-R18 register maps each rehearsal finding to an acceptance test. Keep the archive and original rehearsal data private and use a disposable copy for destructive verification.
+
 ## OL-15
 
 **Tournament integrity and experience — P0 / IN REVIEW (draft PRs #95 integrity, #94 experience; merge #95 first)**

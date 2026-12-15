@@ -2,6 +2,14 @@
 
 ## Change log (2026-12-15)
 
+* **OL-16 readiness program.** The initial owner rehearsal rejected visual and functional acceptance. The private register tracks OL-R01–OL-R18 against all seven phase reports and 36 screenshots, including three older reference captures. The archive and original rehearsal remain separate from the disposable verification database.
+* **0 · Integrity.** `2318c539` reconciles draw snapshots. `c9a95d9b` separates room views and recovers per-viewer state. Browser checks verified the full late-join roster, organizer access and reopened results.
+* **1–2 · Participant experience and draw.** `c2cd8cf1` adds My Group, shared compact standings, a solo player directory, draw scheduling and clean broadcast output. Browser checks covered 320, 390, 430 and 1440px. Physical-device capture and wake lock still need owner verification.
+* **3 · Scheduling.** `cb1f784c` adds a server preview and conflict-checked publishing in the existing wizard. Organizer browser verification used the rehearsal copy with notifications disabled. `576f4cfd` prevents repeated schedule adjustments and reuses an existing playoff bracket on a matching retry.
+* **4–5 · Match and completion.** `3e5c5b08` settles result mismatches and renders stage-specific official scores. Two separate participant sessions reached readiness, reported blind scores, produced a mismatch and recovered the verified result. The organizer completed 24 group fixtures and seven knockout fixtures on the rehearsal copy, including a walkover, then published placements twice to confirm repeatability.
+* **6 · Integrated verification.** The private dashboard has 22 checks with existing evidence retained. 189 focused PostgreSQL tests passed. Browser verification covered data persistence, original image attachments and exports. The owner’s visual review and fresh manual tournament rehearsal remain release gates.
+
+
 * OL-16 match follow-up. The local review compares the assigned lobby and Match Room against the owner’s `2f7ba5c4` baseline.
 * OL-16 visual follow-up. The owner requested a new visual direction after reviewing the first candidate. The draft now presents the Hub, Match Lobby and rewards with the scoped competition design system in [DESIGN.md](../../DESIGN.md). The consolidated local review remains the acceptance gate.
 * [OL-16](BACKLOG.md#ol-16) brings the state-aware Hub and mobile Hub redesign into [draft PR #107](https://github.com/rkRashik/DeltaCrown/pull/107). A consolidated local review covers the earlier entry and rewards changes alongside lifecycle, match and format fixtures. The release awaits final owner acceptance.

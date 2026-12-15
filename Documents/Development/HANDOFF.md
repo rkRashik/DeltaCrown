@@ -1,5 +1,7 @@
 # Continuation brief
 
+* [OL-16](BACKLOG.md#ol-16) owner rehearsal findings take precedence over the earlier candidate. The private issue register lives at `Artifacts/experience-evidence/rehearsal-register/ISSUES.md` in the feature worktree. Use the separate loopback rehearsal copy to exercise mutations. The draft PR remains open for review.
+
 * [OL-16](BACKLOG.md#ol-16) match follow-up. The comparison page opens with the new fixture and Match Room captures. The existing overview and rewards previews remain linked for review in context.
 
 * 2026-12-15, [OL-16](BACKLOG.md#ol-16). The editorial design reset is available in the same local review page, with the prior candidate alongside the revised screens. [DESIGN.md](../../DESIGN.md) records the visual decisions for subsequent competition work.
