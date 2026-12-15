@@ -621,32 +621,23 @@
   }
 
   .room-fixture[hidden], #help-signal-btn[hidden] { display: none; }
-  .room-result-board {
-    max-inline-size: 680px;
-    padding-block: 12px;
-    color: var(--olc-ink, #f2f1ed);
-  }
-  .room-result-board header { padding: 8px 0 24px; }
-  .room-result-board header p { color: var(--olc-muted, #b2b7c0); font-size: .875rem; }
-  .room-result-board h2 { font-size: clamp(1.6rem, 6vw, 2.5rem); font-weight: 650; line-height: 1.15; margin-block-start: 8px; }
-  .room-result-team {
-    display: grid;
-    grid-template-columns: 44px minmax(0, 1fr) auto;
-    align-items: center;
-    gap: 16px;
-    min-height: 68px;
-    padding: 8px;
-    border-block: 1px solid rgb(255 255 255 / .1);
-  }
-  .room-result-team + .room-result-team { border-block-start: 0; }
-  .room-result-team strong { font-size: 1.75rem; font-weight: 650; font-variant-numeric: tabular-nums; }
-  .room-result-team[data-winner] { background: var(--olc-raised, #17191d); }
-  .room-result-team[data-winner] strong { color: var(--ac); }
-  .room-result-avatar { position: relative; display: grid; place-items: center; inline-size: 44px; block-size: 44px; border-radius: 50%; overflow: hidden; background: rgb(255 255 255 / .08); }
-  .room-result-avatar img { position: absolute; inset: 0; inline-size: 100%; block-size: 100%; object-fit: cover; }
-  .room-result-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 20px; margin-block-start: 24px; }
-  .room-result-actions a { display: inline-flex; min-height: 44px; align-items: center; }
-  .room-result-actions a:not(.room-primary-action) { text-decoration: underline; }
+  .room-result-board {max-inline-size:900px;margin-inline:auto;padding-block:16px;color:var(--olc-ink,#f2f1ed)}
+  .room-result-board header {padding:0 0 24px;text-align:center}
+  .room-result-board header p {color:var(--olc-muted);font-size:14px}
+  .room-result-board h2 {font:600 clamp(28px,6vw,48px)/1.05 var(--olc-display);margin-block-start:8px;overflow-wrap:anywhere}
+  .room-result-scoreline {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:1px;list-style:none;padding:0;margin:0;background:var(--olc-rule);border-radius:8px;overflow:hidden}
+  .room-result-team {display:grid;grid-template-rows:auto minmax(2.6em,auto) auto;justify-items:center;text-align:center;align-content:start;gap:12px;min-width:0;padding:clamp(16px,4vw,40px) 12px;background:var(--olc-raised);position:relative}
+  .room-result-name {font:600 clamp(16px,4vw,24px)/1.25 var(--olc-ui);overflow-wrap:anywhere;align-self:center}
+  .room-result-team strong {font:600 clamp(54px,13vw,100px)/.9 var(--olc-display);font-variant-numeric:tabular-nums}
+  .room-result-team[data-winner] {background:#26241e;box-shadow:inset 0 3px var(--olc-accent)}
+  .room-result-team[data-winner] strong {color:var(--olc-accent)}
+  .room-result-avatar {position:relative;display:grid;place-items:center;inline-size:clamp(56px,16vw,96px);aspect-ratio:1;border-radius:50%;overflow:hidden;background:var(--olc-high);font:600 24px/1 var(--olc-display)}
+  .room-result-avatar img {position:absolute;inset:0;inline-size:100%;block-size:100%;object-fit:cover}
+  .room-result-actions {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 20px;margin-block-start:24px}
+  .room-result-actions a {display:inline-flex;min-height:44px;align-items:center;justify-content:center}
+  .room-result-actions a:not(.room-primary-action) {text-decoration:underline}
+  @media(max-width:480px){.room-result-actions a{flex:1 1 100%}}
+
 </style>
 <link rel="stylesheet" href="{% static 'tournaments/css/match-fixture.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}

@@ -466,3 +466,33 @@
 .hub-overview-group-link[hidden] { display: none; }
 .hub-overview-group-link strong { color: var(--olc-ink); font-weight: 600; }
 .hub-overview-group-arrow { color: var(--olc-accent); font-size: 1.2rem; }
+
+/* Active competition: timing precedes the primary action on phones. */
+.hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-hero-layout{border-radius:8px;background:var(--olc-raised)}
+.hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-facts{background:transparent;padding-inline:0;border-bottom:1px solid var(--olc-rule)}
+.hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-hero-body{padding:clamp(16px,4vw,32px)}
+@media(max-width:699px){
+ .hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-hero .hub-overview-hero-grid{gap:8px;grid-template-columns:minmax(0,1fr)}
+ .hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-hero :is(.hub-overview-hero-left,.hub-overview-hero-right){display:contents}
+ .hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-hero .hub-overview-hero-tile:not([hidden]){order:1;display:grid;gap:4px;margin-top:8px;padding:12px 0;border-top:1px solid var(--olc-rule)}
+ .hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-hero .hub-overview-hero-time{font-size:36px;line-height:1}
+ .hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-hero .hub-overview-hero-actions{order:2;display:grid;gap:4px;margin:0}
+ .hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-hero .hub-overview-btn.primary{width:100%;min-height:48px}
+ .hub-shell[data-command-match]:not([data-command-match=""]) .hub-event-hero .hub-overview-btn.secondary{justify-self:center}
+ .hub-shell .hub-event-hero .hub-overview-hero-title{font:600 clamp(26px,7vw,36px)/1.12 var(--olc-display)}
+}
+
+/* Fixture lobby: a distinct match ticket, with timing and room information
+   before the action and links rather than three more bordered cards. */
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] .hub-mobile-lobby-match-head {background:var(--olc-raised);border-radius:8px;padding:20px 16px}
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] .hub-mobile-lobby-team-grid {padding:24px 0}
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] .hub-mobile-lobby-team-avatar {width:64px;height:64px;box-shadow:none}
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] .hub-mobile-lobby-team-name {font:600 17px/1.2 var(--olc-ui);white-space:normal;overflow-wrap:anywhere}
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] .hub-mobile-lobby-metric {background:transparent;border:0;border-radius:0;padding:12px 0;min-width:0}
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] #hub-mobile-lobby-countdown {font:600 32px/1 var(--olc-display);font-variant-numeric:tabular-nums}
+.hub-shell #hub-mobile-lobby-panel[data-empty="false"] .hub-mobile-lobby-secondary {border:0;background:transparent;text-decoration:underline;text-underline-offset:4px;min-height:44px;color:var(--olc-ink);font-weight:500}
+
+.hub-shell .hub-event-hero .hub-overview-hero-card::before,
+.hub-shell .hub-event-hero .hub-overview-hero-card::after{display:none}
+.hub-shell .hub-event-hero .hub-overview-hero-grid{padding:0}
+.hub-shell .hub-event-hero .hub-overview-action-badge{justify-content:flex-start}

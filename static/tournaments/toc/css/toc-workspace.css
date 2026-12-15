@@ -880,3 +880,20 @@ body.toc-task-app {
 @media (max-width: 370px) {
   .toc-schedule-grid { grid-template-columns: minmax(0, 1fr); }
 }
+
+/* Scheduling rules and authoritative preview are separate panes. */
+.toc-schedule-wizard{width:min(1080px,calc(100% - 24px))}
+.toc-schedule-settings{min-width:0}
+.toc-schedule-settings>*+*{margin-top:16px}
+.toc-schedule-pane-title{color:var(--ws-ink);font-size:18px;font-weight:650;margin-bottom:16px}
+.toc-schedule-preview-pane{min-width:0;background:var(--ws-raised);padding:20px;border-radius:8px}
+.toc-schedule-preview-pane .toc-schedule-status{line-height:1.5}
+.toc-schedule-plan{margin-top:16px}
+.toc-schedule-plan h3{color:var(--ws-ink);font-size:15px;padding-top:16px}
+.toc-schedule-plan li{align-items:baseline;gap:12px;padding-block:12px}
+@media(min-width:900px){
+ .toc-schedule-body{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,.9fr);gap:24px;align-items:start}
+ .toc-schedule-body>*+*{margin-top:0}
+ .toc-schedule-preview-pane{position:sticky;top:0;max-height:calc(90dvh - 180px);overflow-y:auto}
+}
+@media(max-width:899px){.toc-schedule-preview-pane{margin-top:24px;padding:16px}}

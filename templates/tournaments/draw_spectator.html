@@ -806,6 +806,7 @@
     .spec-draw *, .spec-draw *::before, .spec-draw *::after { animation-duration: .01ms !important; transition-duration: .01ms !important; }
   }
 </style>
+<link rel="stylesheet" href="{% static 'tournaments/draw/draw-editorial.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block draw_body %}
@@ -906,6 +907,7 @@
       </div>
 
       {# Counters #}
+      <div class="spec-live-summary">
       <div class="spec-counters">
         <div style="text-align:center">
           <div class="spec-counter-num" id="spec-drawn">0</div>
@@ -928,6 +930,7 @@
       </div>
 
       {# Group Grid — auto-scaled to fit viewport #}
+      </div>
       <div id="grid-wrap" class="spec-group-grid-wrap">
         <div id="spec-group-grid" class="spec-group-grid">
           {# Rendered by JS #}
@@ -947,9 +950,11 @@
 
     {# ━━━ Complete Screen — Cinematic Conclusion ━━━ #}
     <div id="complete-screen" class="spec-complete hidden">
-      <i data-lucide="trophy" class="spec-complete-trophy"></i>
-      <h2>Groups Finalized</h2>
-      <p class="spec-complete-sub">The draw is complete. All participants have been assigned.</p>
+      <div class="spec-complete-head">
+        <div class="spec-complete-title">
+          <i data-lucide="trophy" class="spec-complete-trophy" aria-hidden="true"></i>
+          <div><h2>Groups Finalized</h2><p class="spec-complete-sub">All participants have been assigned.</p></div>
+        </div>
 
       <div class="spec-complete-stats">
         <div class="spec-complete-stat">
@@ -966,7 +971,8 @@
         </div>
       </div>
 
-      <div id="final-groups" style="margin-top:32px"></div>
+      </div>
+      <div id="final-groups" style="margin-top:24px"></div>
 
       {# ── Cryptographic Trust Footer ── #}
       <div id="trust-footer" class="spec-trust-footer" style="display:none">
@@ -1198,6 +1204,7 @@
 
     // Reset scale to measure natural size
     grid.style.transform = 'none';
+    if (!document.querySelector('.spec-clean') && !document.body.classList.contains('chroma-green') && !document.body.classList.contains('chroma-magenta')) return;
     var wrapH = wrap.clientHeight;
     var gridH = grid.scrollHeight;
 
@@ -1698,6 +1705,7 @@
   }
 
   function showCompleteScreen(hash, totalMatches) {
+    document.getElementById('waiting-screen').classList.add('hidden');
     document.getElementById('live-content').classList.add('hidden');
     const screen = document.getElementById('complete-screen');
     screen.classList.remove('hidden');
@@ -1709,22 +1717,7 @@
     }
     document.getElementById('spec-comp-matches').textContent = totalMatches || 0;
 
-    // Animate stat counters
-    screen.querySelectorAll('.spec-complete-stat .stat-val').forEach(function(el) {
-      var target = parseInt(el.textContent) || 0;
-      if (target === 0) return;
-      el.textContent = '0';
-      var duration = 900;
-      var startTime = null;
-      function animate(ts) {
-        if (!startTime) startTime = ts;
-        var progress = Math.min((ts - startTime) / duration, 1);
-        var eased = 1 - Math.pow(1 - progress, 3);
-        el.textContent = Math.round(eased * target);
-        if (progress < 1) requestAnimationFrame(animate);
-      }
-      requestAnimationFrame(animate);
-    });
+    // Published totals must stay authoritative, including during late joins.
 
     // Populate trust footer
     const trustFooter = document.getElementById('trust-footer');

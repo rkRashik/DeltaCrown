@@ -35,7 +35,7 @@
       c.esc(initials) + (participant.logo
         ? '<img src="' + c.esc(participant.logo) + '" alt="" data-fallback="hide">' : '') + '</span>';
     return '<li class="room-result-team"' + (isWinner ? ' data-winner="true"' : '') + '>' +
-      avatar + '<span>' + c.esc(participant.name) + '</span>' +
+      avatar + '<span class="room-result-name">' + c.esc(participant.name) + '</span>' +
       '<strong>' + (score == null ? '–' : c.esc(score)) + '</strong></li>';
   }
 
@@ -89,7 +89,7 @@
       return '<section class="room-result-board" aria-labelledby="room-result-heading">' +
         '<header><p>' + c.esc(status + (roundLabel ? ' · ' + roundLabel : '')) + '</p>' +
         '<h2 id="room-result-heading">' + c.esc(outcome) + '</h2></header>' +
-        '<ul aria-label="Final score">' + _teamRow(c, p1, p1Score, winnerSide === 1) +
+        '<ul class="room-result-scoreline" aria-label="Final score">' + _teamRow(c, p1, p1Score, winnerSide === 1) +
         _teamRow(c, p2, p2Score, winnerSide === 2) + '</ul>' +
         _seriesGames(c, c.asObject(workflow.series), p1.name, p2.name) +
         '<div class="room-result-actions"><a class="room-primary-action" href="' + c.esc(next) + '">' + nextLabel + '</a>' +

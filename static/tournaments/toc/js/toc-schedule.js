@@ -1270,6 +1270,8 @@
           <button type="button" data-as-close aria-label="Close scheduling wizard">×</button>
         </header>
         <div class="toc-schedule-body">
+          <div class="toc-schedule-settings">
+          <h3 class="toc-schedule-pane-title">Scheduling rules</h3>
           <label>First available kickoff<input id="as-start" type="datetime-local" value="${defaultStart}" required></label>
           <fieldset class="toc-schedule-block">
             <legend>Matchdays</legend>
@@ -1307,8 +1309,12 @@
           </details>
           <label class="toc-schedule-check"><input id="as-reschedule-existing" type="checkbox"> Include already scheduled fixtures</label>
           <label class="toc-schedule-check"><input id="as-notify" type="checkbox" checked> Notify participants when published</label>
+          </div>
+          <aside class="toc-schedule-preview-pane" aria-label="Schedule review">
+          <h3 class="toc-schedule-pane-title">Schedule preview</h3>
           <p class="toc-schedule-status" role="status">${matches.length ? 'Preview the exact fixtures before publishing.' : 'Generate fixtures before scheduling.'}</p>
           <div id="as-server-plan" class="toc-schedule-plan" aria-label="Schedule preview" tabindex="-1" hidden></div>
+          </aside>
         </div>
         <footer class="toc-schedule-actions">
           <button type="button" data-as-close>Cancel</button>
