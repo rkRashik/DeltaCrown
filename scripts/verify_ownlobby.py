@@ -217,6 +217,11 @@ def run(*, collect_static=False):
         ("new Notification('DeltaCrown - Request Update'", "new Notification('OwnLobby - Request Update'"),
         ("role in the DeltaCrown server.", "role in the OwnLobby server."),
         ("icon: '/static/img/logo.png'", "icon: '{% static brand.apple_icon %}'"),
+        # Phone photo controls: the avatar overlay is hidden on phones, so the tap binds to the avatar block.
+        ("querySelector('.group\\\\/avatar .cursor-pointer');", "querySelector('.group\\\\/avatar');"),
+        ("if (avatarTrigger) avatarTrigger.addEventListener('click', function() {", "if (avatarTrigger) avatarTrigger.addEventListener('click', function(e) {"),
+        ("            document.getElementById('avatar-upload').click();", "            if (e.target.id !== 'avatar-upload') document.getElementById('avatar-upload').click();"),
+        ("const bannerUpload = document.getElementById('banner-upload');\n", "const bannerUpload = document.getElementById('banner-upload'); document.querySelector('.dc-cover-change')?.addEventListener('click', () => bannerUpload?.click());\n"),
     ]:
         before = before.replace(old, new)
     scripts = r"<script\b[^>]*>.*?</script\s*>"

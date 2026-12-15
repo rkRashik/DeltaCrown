@@ -237,7 +237,7 @@ class QuickJoinView(View):
                     return redirect(here)
             except email_code.EmailCodeError as exc:
                 key = exc.code if exc.code in quick_join_copy.COPY['en'] else 'email_failed'
-                error = _say(request, key, minutes=exc.minutes or 1)
+                error = _say(request, key, minutes=exc.minutes or 1, hint=exc.hint)
                 email = email_code.pending_email(request)
                 if email and action in ('code', 'resend'):
                     return self._render(request, 'code', email=email, error=error)

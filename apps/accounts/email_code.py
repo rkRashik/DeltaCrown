@@ -34,10 +34,23 @@ _BACKEND = 'apps.accounts.backends.EmailOrUsernameBackend'
 class EmailCodeError(Exception):
     """``code`` is a copy key; ``minutes`` is set for throttling."""
 
-    def __init__(self, code: str, minutes: int = 0):
+    def __init__(self, code: str, minutes: int = 0, hint: str = ''):
         super().__init__(code)
         self.code = code
         self.minutes = minutes
+        self.hint = hint
+
+
+# Mistyped mail domains bounce, so the player waits for a code that can never arrive (shortcut: exact matches only).
+_TYPO_DOMAINS = {
+    'gamil.com': 'gmail.com', 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmali.com': 'gmail.com',
+    'gamail.com': 'gmail.com', 'gmaill.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.co': 'gmail.com',
+    'gmail.cm': 'gmail.com', 'gmail.om': 'gmail.com', 'gmail.comm': 'gmail.com', 'gnail.com': 'gmail.com',
+    'gmil.com': 'gmail.com', 'gmaul.com': 'gmail.com', 'gemail.com': 'gmail.com',
+    'yahho.com': 'yahoo.com', 'yaho.com': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'yhoo.com': 'yahoo.com',
+    'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmail.con': 'hotmail.com',
+    'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com',
+}
 
 
 def _throttled(request, scope: str, limit: int, window: int) -> None:
@@ -87,6 +100,9 @@ def start(request, raw_email: str) -> str:
         validate_email(email)
     except ValidationError:
         raise EmailCodeError('email_invalid')
+    suggestion = _TYPO_DOMAINS.get(email.rsplit('@', 1)[-1])
+    if suggestion:
+        raise EmailCodeError('email_typo', hint=f"{email.rsplit('@', 1)[0]}@{suggestion}")
     _throttled(request, 'email_code_start', 6, 600)
 
     users = list(User.objects.filter(email__iexact=email)[:2])
