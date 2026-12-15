@@ -16,6 +16,8 @@
 * OL-16 visual follow-up. The owner requested a new visual direction after reviewing the first candidate. The draft now presents the Hub, Match Lobby and rewards with the scoped competition design system in [DESIGN.md](../../DESIGN.md). The consolidated local review remains the acceptance gate.
 * [OL-16](BACKLOG.md#ol-16) brings the state-aware Hub and mobile Hub redesign into [draft PR #107](https://github.com/rkRashik/DeltaCrown/pull/107). A consolidated local review covers the earlier entry and rewards changes alongside lifecycle, match and format fixtures. The release awaits final owner acceptance.
 
+* CL-07 Quick Join browser handoff and Google retry candidate: Android gets a user-triggered Chrome action before email sign-in with a copyable fallback. OAuth starts on its callback origin; missing or invalid session state still refuses authentication, but a signed Quick Join routing hint permits a safe restart. Local isolated PostgreSQL: 89 focused tests passed. Actual Messenger-to-Chrome and Google provider callback on physical phones remain owner checks. Prior live rollback commit: 4f81a8a5.
+
 ## Change log (2026-12-14)
 
 * [OL-16](BACKLOG.md#ol-16) updates the homepage featured action and introduces the shared Detail and Hub rewards board. Local owner review is pending.

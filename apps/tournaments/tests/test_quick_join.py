@@ -717,3 +717,18 @@ def test_mistyped_mail_domain_is_caught_before_a_code_is_sent(world, mailoutbox)
     resp = Client().post(_url(link), {'action': 'email', 'email': 'rakib@gamil.com'})
     assert 'rakib@gmail.com' in resp.content.decode()
     assert not mailoutbox and not PendingSignup.objects.exists()
+
+
+def test_browser_handoff_precedes_email_and_keeps_language(world, settings):
+    from html import unescape
+    settings.QUICK_JOIN_GOOGLE = True
+    settings.GOOGLE_OAUTH_CLIENT_ID = "qa-client"
+    _, _, _, link = world
+    html = unescape(Client(HTTP_USER_AGENT=MESSENGER_UA).get(_url(link) + "?lang=en").content.decode())
+    assert html.index("Open in Chrome") < html.index('name="email"')
+    assert "S.browser_fallback_url=" in html
+    assert 'readonly value="http://testserver' + _url(link) + '?lang=en"' in html
+    assert 'Continue with Google' not in html
+    retry = Client().get(_url(link) + "?google_retry=1").content.decode()
+    assert "Sign-in was interrupted" in retry
+    assert "Continue with Google" in retry

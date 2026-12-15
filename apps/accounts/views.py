@@ -4,11 +4,13 @@ from deltacrown.branding import brand_copy
 
 import hashlib
 import logging
+import re
 import secrets
 import urllib.parse
 
 from django.conf import settings
 from django.core.cache import cache
+from django.core import signing
 from django.contrib import messages
 from django.contrib.auth import login
 from django.contrib.auth.decorators import login_required
@@ -24,6 +26,8 @@ from django.utils.text import slugify
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views import View
 from django.views.generic import FormView
+from django.utils.decorators import method_decorator
+from django.views.decorators.cache import never_cache
 
 from . import oauth
 from .emails import send_otp_email
@@ -449,6 +453,30 @@ class ResendOTPView(View):
 # ---------- Google OAuth ----------
 
 
+_GOOGLE_RETRY_SALT = "ownlobby.google.quick-join-retry.v1"
+
+
+def _quick_join_retry_path(value):
+    # Only a local Quick Join route, never an external URL or a bearer credential.
+    path = urllib.parse.urlsplit(value).path if isinstance(value, str) and value.startswith("/j/") else ""
+    return path if re.fullmatch(r"/j/[A-Za-z0-9_-]{1,128}/", path) else ""
+
+
+def _google_retry(request, state):
+    """A signed state can recover navigation, never authenticate a different browser."""
+    if state and len(state) <= 2048:
+        try:
+            payload = signing.loads(state, salt=_GOOGLE_RETRY_SALT, max_age=900)
+            target = _quick_join_retry_path(payload.get("join", "")) if isinstance(payload, dict) else ""
+            if target:
+                return redirect(target + "?google_retry=1")
+        except (signing.BadSignature, ValueError, TypeError):
+            pass
+    messages.error(request, "Invalid sign-in session. Please try again.")
+    return redirect("account:login")
+
+
+@method_decorator(never_cache, name="dispatch")
 class GoogleLoginStart(View):
     def get(self, request):
         client_id = settings.GOOGLE_OAUTH_CLIENT_ID
@@ -456,32 +484,58 @@ class GoogleLoginStart(View):
             messages.error(request, "Google sign-in is not configured yet. Please use email/password.")
             return redirect("account:login")
         redirect_uri = _build_google_redirect_uri(request)
-        state = get_random_string(24)
-        request.session["google_oauth_state"] = state
-        # Preserve 'next' across the OAuth round-trip
         next_url = request.GET.get("next", "")
-        request.session.pop("google_oauth_next", None)
-        if next_url and url_has_allowed_host_and_scheme(
+        if not url_has_allowed_host_and_scheme(
             next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
         ):
+            next_url = ""
+        join_path = _quick_join_retry_path(next_url)
+        # Google does not support embedded webviews. Start again in a real browser,
+        # not by transferring an OAuth state/cookie from the Messenger webview.
+        if oauth.embedded_browser(request):
+            if join_path:
+                return redirect(next_url)
+            messages.info(request, "Open this page in Chrome or Safari to sign in with Google.")
+            return redirect("account:login")
+        callback_origin = urllib.parse.urlsplit(redirect_uri)
+        if callback_origin.netloc != request.get_host():
+            # SITE_URL is trusted configuration. Establish the session on the same
+            # host that receives the callback, before generating OAuth state.
+            if next_url and not next_url.startswith("/"):
+                parsed_next = urllib.parse.urlsplit(next_url)
+                next_url = urllib.parse.urlunsplit(("", "", parsed_next.path or "/", parsed_next.query, ""))
+            query = urllib.parse.urlencode({"next": next_url, "keep": request.GET.get("keep", "")})
+            return redirect(f"{callback_origin.scheme}://{callback_origin.netloc}{reverse('account:google_login')}?{query}")
+        state = get_random_string(24)
+        if join_path:
+            # Signed routing hint only: callback still requires exact session state.
+            state = signing.dumps({"nonce": state, "join": join_path}, salt=_GOOGLE_RETRY_SALT)
+        request.session["google_oauth_state"] = state
+        request.session.pop("google_oauth_next", None)
+        if next_url:
             request.session["google_oauth_next"] = next_url
         request.session["google_oauth_keep"] = request.GET.get("keep") == "1"  # opt-in, Quick Join only
         url = oauth.build_auth_url(client_id, redirect_uri, state)
         return HttpResponseRedirect(url)
 
 
+@method_decorator(never_cache, name="dispatch")
 class GoogleCallback(View):
     def get(self, request):
         # Handle user-cancelled OAuth ("access_denied")
         if request.GET.get("error"):
+            state = request.GET.get("state")
+            if state and state == request.session.get("google_oauth_state") and _quick_join_retry_path(request.session.get("google_oauth_next")):
+                request.session.pop("google_oauth_state", None)
+                return _google_retry(request, state)
             messages.info(request, "Google sign-in was cancelled.")
             return redirect("account:login")
 
         state = request.GET.get("state")
         code = request.GET.get("code")
         if not state or not code or state != request.session.get("google_oauth_state"):
-            messages.error(request, "Invalid sign-in session. Please try again.")
-            return redirect("account:login")
+            logger.info("Google OAuth state mismatch: session_present=%s state_present=%s", bool(request.session.get("google_oauth_state")), bool(state))
+            return _google_retry(request, state)
 
         # Consume a matched state before contacting the provider, including failed exchanges.
         request.session.pop("google_oauth_state", None)
@@ -498,6 +552,8 @@ class GoogleCallback(View):
             )
         except Exception as e:
             logger.error("Google OAuth token exchange failed: %s", e)
+            if _quick_join_retry_path(request.session.get("google_oauth_next")):
+                return _google_retry(request, state)
             messages.error(request, "Google sign-in failed. Please try again or use email/password.")
             return redirect("account:login")
 
