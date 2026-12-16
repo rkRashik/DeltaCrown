@@ -700,6 +700,33 @@ class TournamentService:
         
         # Ensure group-stage matches have been generated and all are finished.
         # Group-stage matches have bracket=NULL.
+        from django.db.models import Q
+        from apps.tournaments.services.play_in_stage_service import (
+            get_play_in_config,
+            get_play_in_group,
+            is_play_in_enabled,
+        )
+        play_in_active = is_play_in_enabled(tournament)
+        if play_in_active:
+            play_in_group = get_play_in_group(tournament)
+            play_in_name = get_play_in_config(tournament).get("name", "Second Chance Group")
+            if not play_in_group:
+                raise ValidationError(
+                    f"Cannot transition to knockout stage before {play_in_name} is generated and completed."
+                )
+            play_in_matches = Match.objects.filter(
+                tournament=tournament,
+                bracket__isnull=True,
+                is_deleted=False,
+            ).filter(
+                Q(lobby_info__group_id=play_in_group.id)
+                | Q(lobby_info__group_id=str(play_in_group.id))
+            )
+            if not play_in_matches.exists():
+                raise ValidationError(
+                    f"Cannot transition to knockout stage before {play_in_name} matches are generated."
+                )
+
         group_stage_matches = Match.objects.filter(
             tournament=tournament,
             bracket__isnull=True,  # Group stage matches
@@ -823,11 +850,18 @@ class TournamentService:
         tournament.set_current_stage(Tournament.STAGE_KNOCKOUT, save=True)
         
         # Add stage history entries
-        tournament.add_stage_history_entry(
-            name="group_stage",
-            status="completed",
-            completed_at=timezone.now().isoformat()
-        )
+        if play_in_active:
+            tournament.add_stage_history_entry(
+                name=Tournament.STAGE_PLAY_IN,
+                status="completed",
+                completed_at=timezone.now().isoformat()
+            )
+        else:
+            tournament.add_stage_history_entry(
+                name="group_stage",
+                status="completed",
+                completed_at=timezone.now().isoformat()
+            )
         
         tournament.add_stage_history_entry(
             name="knockout_stage",

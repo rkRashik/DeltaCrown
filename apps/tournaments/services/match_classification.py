@@ -138,11 +138,15 @@ def compute_round_label(
                     return label
             except Exception:
                 pass
+    lobby_info = getattr(match, 'lobby_info', None) or {}
+    if lobby_info.get('stage_key') == 'play_in_stage' or lobby_info.get('stage_role') == 'play_in':
+        group_name = lobby_info.get('group_name') or 'Second Chance'
+        return f'{group_name} · Round {rn}'
     return f'Round {rn}'
 
 
 def classify_stage(tournament, match) -> str:
-    """Return one of 'knockout' / 'group_stage' / 'swiss'."""
+    """Return one of 'knockout' / 'play_in_stage' / 'group_stage' / 'swiss'."""
     fmt = _fmt(tournament)
     if fmt in PURE_KNOCKOUT_FORMATS:
         return 'knockout'
@@ -151,7 +155,12 @@ def classify_stage(tournament, match) -> str:
     if fmt == 'swiss':
         return 'swiss'
     bracket_id = getattr(match, 'bracket_id', None)
-    return 'knockout' if bracket_id else 'group_stage'
+    if bracket_id:
+        return 'knockout'
+    lobby_info = getattr(match, 'lobby_info', None) or {}
+    if lobby_info.get('stage_key') == 'play_in_stage' or lobby_info.get('stage_role') == 'play_in':
+        return 'play_in_stage'
+    return 'group_stage'
 
 
 def stage_filter_q(tournament_format: str, stage: str) -> Optional[Q]:
@@ -189,9 +198,13 @@ def stage_filter_q(tournament_format: str, stage: str) -> Optional[Q]:
             return Q()
         return Q(pk__in=[])
 
-    # group_playoff and unknown — bracket FK heuristic.
+    # group_playoff and unknown — bracket FK + play-in metadata.
+    if s == 'play_in_stage':
+        return Q(bracket__isnull=True) & (
+            Q(lobby_info__stage_key='play_in_stage') | Q(lobby_info__stage_role='play_in')
+        )
     if s == 'group_stage':
-        return Q(bracket__isnull=True)
+        return Q(bracket__isnull=True) & ~Q(lobby_info__stage_key='play_in_stage') & ~Q(lobby_info__stage_role='play_in')
     if s in ('knockout', 'knockout_stage'):
         return Q(bracket__isnull=False)
     return None

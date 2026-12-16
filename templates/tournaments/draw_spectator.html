@@ -49,13 +49,15 @@
   {# ── Main Viewport ── #}
   <main id="bc-main" class="bc-main">
 
-    {# ── VIEW A: Full-Frame Broadcast Waiting Hero (no empty black void) ── #}
+    {# ── VIEW A: Full-Frame Cinematic Broadcast Waiting Hero ── #}
     <section id="bc-wait-view" class="wait-view" aria-label="Waiting for live draw">
       <div class="wait-poster">
         {% if tournament.banner_image %}
         <img class="wait-art" src="{{ tournament.banner_image.url }}" alt="" fetchpriority="high">
         {% endif %}
+        <div class="wait-aura" aria-hidden="true"></div>
         <div class="wait-scrim" aria-hidden="true"></div>
+        <div class="wait-scan" aria-hidden="true"></div>
 
         <div class="wait-body">
           <span class="wait-kicker">
@@ -110,11 +112,12 @@
     {# ── VIEW B: Live & Finalized All-On-One-Screen Broadcast ── #}
     <div id="bc-live-view" class="live-view" hidden>
 
-      {# Compact Broadcast Hero Strip (with visible crisp artwork) #}
-      <section class="hero" aria-label="Draw status">
+      {# Compact Broadcast Hero Strip (Cinematic Animated Stage) #}
+      <section id="bc-hero" class="hero" aria-label="Draw status">
         {% if tournament.banner_image %}
         <img class="hero-art" src="{{ tournament.banner_image.url }}" alt="" fetchpriority="high">
         {% endif %}
+        <div class="hero-aura" aria-hidden="true"></div>
         <div class="hero-scrim" aria-hidden="true"></div>
 
         {# Live Hero Content #}
@@ -207,7 +210,7 @@
           <span class="drum-tick drum-tick--r"></span>
         </div>
       </div>
-      <div id="bc-cer-lock-note" class="cer-lock-note" aria-hidden="true">Assigning group…</div>
+      <div id="bc-cer-lock-note" class="cer-lock-vis" aria-hidden="true"></div>
     </div>
 
     {# Stage 3: Pure Visual Broadcast Reveal (Portrait + Name + Interactive 4-Group Slot Board) #}

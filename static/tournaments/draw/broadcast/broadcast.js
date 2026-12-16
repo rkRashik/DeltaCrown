@@ -322,6 +322,12 @@
         '<span>Group ' + esc(groupLetter) + (slotNum ? ' · Slot ' + slotNum : '') + '</span>' +
         (isOwnPlayer(player) ? '<span class="you">YOU</span>' : '');
     }
+    const heroBox = document.getElementById('bc-hero');
+    if (heroBox) {
+      heroBox.classList.remove('is-new');
+      void heroBox.offsetWidth;
+      heroBox.classList.add('is-new');
+    }
   }
 
   // ── Persistent Personal "My Group" Dock ────────────────────────────────
@@ -385,6 +391,7 @@
     const assignments = s.assignments || {};
     const advancement = s.advancement || {};
 
+    el.grid.dataset.count = String(groups.length);
     el.grid.innerHTML = '';
     groups.forEach((g, idx) => {
       const gIdx = idx % 8;
@@ -616,26 +623,46 @@
       }
     }, introMs);
 
-    // Phase 3: Lock-In Suspense Beat (+ Organizer Delay Countdown if reveal_delay_s > 0)
+    // Phase 3: Minimalistic Visual Lock-In Suspense (SVG Radial Ring + Scanning Group Orbs — zero verbose text)
     scheduleTimer(() => {
       if (gen !== state.revealGen) return;
       el.cer.dataset.phase = 'lock';
       if (el.cerAsk) el.cerAsk.textContent = 'PLAYER SELECTED';
       emitPhase('tick', {});
       if (el.cerLockNote) {
+        const groups = state.session?.groups || ['A', 'B', 'C', 'D'];
+        const orbsHtml = '<div class="lock-orbs">' + groups.map((g, idx) => (
+          '<span class="lock-orb" data-g="' + (idx % 8) + '" style="--i:' + idx + '">' + esc(g) + '</span>'
+        )).join('') + '</div>';
         if (extraDelayMs > 0) {
-          let secs = Math.ceil(lockMs / 1000);
-          el.cerLockNote.textContent = 'Revealing group in ' + secs + 's…';
+          const secs = Math.ceil(lockMs / 1000);
+          el.cerLockNote.innerHTML =
+            '<div class="lock-ring" aria-label="' + secs + '">' +
+            '<svg viewBox="0 0 44 44" aria-hidden="true">' +
+            '<circle class="lr-track" cx="22" cy="22" r="19"/>' +
+            '<circle class="lr-arc" id="bc-lr-arc" cx="22" cy="22" r="19"/>' +
+            '</svg>' +
+            '<b id="bc-lr-num">' + secs + '</b>' +
+            '</div>' + orbsHtml;
+          const arc = document.getElementById('bc-lr-arc');
+          if (arc) {
+            arc.style.transition = 'none';
+            arc.style.strokeDashoffset = '0';
+            void arc.getBoundingClientRect();
+            arc.style.transition = 'stroke-dashoffset ' + lockMs + 'ms linear';
+            arc.style.strokeDashoffset = '119.38';
+          }
           for (let s = secs - 1; s >= 1; s--) {
             scheduleTimer(() => {
-              if (gen === state.revealGen && el.cerLockNote) {
-                el.cerLockNote.textContent = 'Revealing group in ' + s + 's…';
+              if (gen === state.revealGen) {
+                const numEl = document.getElementById('bc-lr-num');
+                if (numEl) numEl.textContent = String(s);
                 emitPhase('tick', {});
               }
             }, (secs - s) * 1000);
           }
         } else {
-          el.cerLockNote.textContent = 'Assigning group…';
+          el.cerLockNote.innerHTML = orbsHtml;
         }
       }
     }, introMs + spinMs);
@@ -653,6 +680,7 @@
         const groups = state.session?.groups || [group];
         const gSize = Number(state.session?.group_size || 5);
         const assigns = state.session?.assignments || {};
+        el.cerBoard.dataset.count = String(groups.length);
         el.cerBoard.innerHTML = groups.map((g, idx) => {
           const isTarget = g === group;
           const count = (assigns[g] || []).length;

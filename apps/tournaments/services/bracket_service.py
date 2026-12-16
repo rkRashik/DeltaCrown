@@ -799,7 +799,53 @@ class BracketService:
                 f"Tournament must be GROUP_PLAYOFF format to generate knockout from groups. "
                 f"Current format: {tournament.format}"
             )
-        
+
+        # Multi-stage Play-In / Second Chance format: combine Stage 1 direct qualifiers
+        # with Stage 2 Play-In qualifiers using deterministic tier-aware seeding.
+        from apps.tournaments.services.play_in_stage_service import (
+            PlayInStageService,
+            get_play_in_group,
+            is_play_in_enabled,
+        )
+        if is_play_in_enabled(tournament):
+            play_in_group = get_play_in_group(tournament)
+            if not play_in_group:
+                raise ValidationError(
+                    "Second Chance / Play-In Group must be generated and completed before creating the Knockout bracket."
+                )
+            seeded_rows, _pairs = PlayInStageService.build_combined_knockout_seeds(tournament)
+            participants = [
+                {
+                    "id": row["participant_id"],
+                    "name": row["name"],
+                    "seed": row["seed"],
+                }
+                for row in seeded_rows
+                if row.get("participant_id") is not None
+            ]
+            if len(participants) < 2:
+                raise ValidationError(
+                    f"Insufficient participants for knockout bracket. Need at least 2, got {len(participants)}"
+                )
+            if bracket_format is None:
+                bracket_format = Bracket.SINGLE_ELIMINATION
+            bracket_format = str(bracket_format).replace('_', '-')
+            if bracket_format == 'single-elim':
+                bracket_format = Bracket.SINGLE_ELIMINATION
+            elif bracket_format == 'double-elim':
+                bracket_format = Bracket.DOUBLE_ELIMINATION
+            if bracket_format not in [Bracket.SINGLE_ELIMINATION, Bracket.DOUBLE_ELIMINATION]:
+                raise ValidationError(
+                    f"Invalid bracket format '{bracket_format}'. "
+                    f"For GROUP_PLAYOFF knockout stage, use 'single-elimination' or 'double-elimination'"
+                )
+            return BracketService.generate_bracket(
+                tournament_id=tournament_id,
+                bracket_format=bracket_format,
+                seeding_method="manual",
+                participants=participants,
+            )
+
         # Get advancers from all groups
         try:
             advancers_by_group = GroupStageService.get_advancers(tournament_id)

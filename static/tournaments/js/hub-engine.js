@@ -6269,12 +6269,19 @@ const HubEngine = (() => {
   // Standings Tab — Async Fetch & Render
   // ──────────────────────────────────────────────────────────
   function _renderGroupTable(group, isMine) {
-    const settled = group.standings.some(row => row.is_advancing || row.is_eliminated);
+    const settled = group.standings.some(row => row.is_advancing || row.is_eliminated || row.qualification_zone === 'second_chance');
     const hasResults = group.standings.some(row => row.matches_played);
-    const hint = settled ? 'Final group standings'
-      : hasResults ? 'Qualification pending' : 'Fixtures have yet to be played';
+    const isPlayIn = group.stage_role === 'play_in';
+    const hint = isPlayIn
+      ? (settled ? `Final · Top ${group.advancement_count || 4} qualify for Knockout` : `Stage 2 · Fresh 0-pt table · Top ${group.advancement_count || 4} qualify`)
+      : (settled ? 'Final group standings' : hasResults ? 'Qualification pending' : 'Fixtures have yet to be played');
     const rows = group.standings.map(row => {
-      const status = row.is_advancing ? 'Qualified' : row.is_eliminated ? 'Eliminated' : row.tie_pending ? 'Tie pending' : '';
+      let status = '';
+      if (row.qualification_zone === 'direct_knockout') status = 'Direct R16';
+      else if (row.qualification_zone === 'second_chance') status = 'Second Chance';
+      else if (row.is_advancing) status = 'Qualified';
+      else if (row.is_eliminated) status = 'Eliminated';
+      else if (row.tie_pending) status = 'Tie pending';
       return `<tr${row.is_you ? ' data-mine' : ''}>
         <td>${hasResults ? _esc(row.rank || '–') : '–'}</td>
         <th scope="row"><div class="ol-group-identity">
@@ -6286,8 +6293,9 @@ const HubEngine = (() => {
         <td>${_esc(row.points)}</td>
       </tr>`;
     }).join('');
-    return `<section class="ol-group-table-block">
-      <header>${isMine ? '<span>My group</span>' : ''}<h3>${_esc(group.name)}</h3><p>${hint}</p></header>
+    const badge = isPlayIn ? '<span>Stage 2</span>' : (isMine ? '<span>My group</span>' : '');
+    return `<section class="ol-group-table-block"${isPlayIn ? ' data-stage="play_in"' : ''}>
+      <header>${badge}<h3>${_esc(group.name)}</h3><p>${hint}</p></header>
       <table class="ol-group-table" aria-label="${_esc(group.name)} standings">
         <colgroup><col class="ol-rank"><col><col class="ol-stat"><col class="ol-stat"><col class="ol-stat"></colgroup>
         <thead><tr><th scope="col" aria-label="Position">#</th><th scope="col">Entrant</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">Pts</th></tr></thead>
@@ -6299,7 +6307,8 @@ const HubEngine = (() => {
   function _renderMyGroupPreview(data) {
     const panel = document.getElementById('hub-overview-group-preview');
     if (!panel) return;
-    const mine = data?.groups?.find(group => group.standings?.some(row => row.is_you));
+    const playInMine = data?.groups?.find(group => group.stage_role === 'play_in' && group.standings?.some(row => row.is_you));
+    const mine = playInMine || data?.groups?.find(group => group.standings?.some(row => row.is_you));
     panel.hidden = !mine || _shell?.dataset.participationState !== 'grouped';
     if (!panel.hidden) panel.innerHTML = _renderGroupTable(mine, true);
   }
@@ -6443,12 +6452,27 @@ const HubEngine = (() => {
       html += `</tbody></table></div>`;
     }
 
-    // Put the player's group first and keep the authoritative row order.
+    // Separate Stage 2 (Second Chance Group) cleanly from Stage 1 Groups, putting the player's group first.
     else if (Array.isArray(data.groups) && data.groups.length) {
-      const mine = data.groups.find(group => group.standings?.some(row => row.is_you));
-      const groups = mine ? [mine, ...data.groups.filter(group => group !== mine)] : data.groups;
-      for (const group of groups) {
-        html += _renderGroupTable(group, group === mine);
+      const playInGroups = data.groups.filter(g => g.stage_role === 'play_in');
+      const primaryGroups = data.groups.filter(g => g.stage_role !== 'play_in');
+      if (playInGroups.length) {
+        html += `<div class="space-y-4 mb-6"><h3 class="text-xs font-bold uppercase tracking-wider text-amber-300/90">Stage 2 · ${_esc(data.play_in_name || 'Second Chance Group')}</h3>`;
+        for (const group of playInGroups) {
+          const isMine = group.standings?.some(row => row.is_you);
+          html += _renderGroupTable(group, isMine);
+        }
+        html += `</div>`;
+      }
+      if (primaryGroups.length) {
+        if (playInGroups.length) {
+          html += `<h3 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Stage 1 · Group Stage</h3>`;
+        }
+        const mine = primaryGroups.find(group => group.standings?.some(row => row.is_you));
+        const ordered = mine ? [mine, ...primaryGroups.filter(group => group !== mine)] : primaryGroups;
+        for (const group of ordered) {
+          html += _renderGroupTable(group, group === mine);
+        }
       }
     } else {
       _show('standings-empty');

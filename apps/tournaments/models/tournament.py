@@ -890,6 +890,7 @@ class Tournament(SoftDeleteModel, TimestampedModel):
     # =========================================================================
     
     STAGE_GROUP = "group_stage"
+    STAGE_PLAY_IN = "play_in_stage"
     STAGE_KNOCKOUT = "knockout_stage"
 
     def get_effective_status(self) -> str:

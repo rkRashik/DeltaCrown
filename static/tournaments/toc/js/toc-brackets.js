@@ -524,14 +524,37 @@
       return;
     }
 
-    // POST-DRAW: Masonry grid
+    // POST-DRAW: Separate Stage 1 primary groups from Stage 2 Second Chance Group
     var formatInfoHtml = buildFormatInfoPanel(data);
-    var cols = data.groups.length <= 4 ? 2 : data.groups.length <= 6 ? 3 : 4;
+    var primaryGroups = data.groups.filter(function(g) { return g.stage_role !== 'play_in'; });
+    var playInGroups = data.groups.filter(function(g) { return g.stage_role === 'play_in'; });
+    var cols = primaryGroups.length <= 4 ? 2 : primaryGroups.length <= 6 ? 3 : 4;
     var colClass = 'grid grid-cols-1 md:grid-cols-2'
       + (cols >= 3 ? ' lg:grid-cols-3' : '')
       + (cols >= 4 ? ' xl:grid-cols-4' : '')
       + ' gap-4';
-    var cardsHtml = data.groups.map(function(g) { return renderGroupCard(g, data.stage); }).join('');
+    var cardsHtml = primaryGroups.map(function(g) { return renderGroupCard(g, data.stage); }).join('');
+    var playInHtml = '';
+    var playInCfg = data.play_in_stage || {};
+    if (playInCfg.enabled) {
+      if (playInGroups.length) {
+        playInHtml = '<div class="mt-6"><div class="flex items-center justify-between mb-3">'
+          + '<h4 class="text-xs font-mono uppercase tracking-widest text-amber-300">Stage 2 &middot; ' + esc(playInCfg.name || 'Second Chance Group') + '</h4>'
+          + '<button data-click="TOC.brackets.previewKnockout" class="px-3 py-1.5 bg-theme/15 border border-theme/30 text-theme text-[11px] font-bold rounded-lg hover:bg-theme/20 transition">Preview 16-Player Knockout</button>'
+          + '</div>'
+          + playInGroups.map(function(g) { return renderGroupCard(g, data.stage); }).join('')
+          + '</div>';
+      } else {
+        playInHtml = '<div class="mt-6 p-5 glass-box rounded-xl border border-amber-400/25 bg-amber-400/[0.03] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">'
+          + '<div><p class="text-[10px] font-mono uppercase tracking-widest text-amber-300 mb-1">Stage 2 Configured</p>'
+          + '<h4 class="text-sm font-bold text-white">' + esc(playInCfg.name || 'Second Chance Group') + '</h4>'
+          + '<p class="text-xs text-dc-text mt-1">All #' + (playInCfg.source_rank || 3) + ' finishers enter a fresh 0-pt round-robin; top ' + (playInCfg.advancement_count || 4) + ' join direct qualifiers in Knockout.</p></div>'
+          + '<div class="flex items-center gap-2 flex-wrap">'
+          + '<button data-click="TOC.brackets.previewPlayIn" class="px-4 py-2 bg-dc-panel border border-dc-border text-white text-xs font-bold rounded-lg hover:border-theme/40 transition">Preview Qualifiers</button>'
+          + '<button data-click="TOC.brackets.generatePlayIn" class="px-4 py-2 bg-theme text-dc-bg text-xs font-black uppercase tracking-wider rounded-lg hover:opacity-90 transition">Generate ' + esc(playInCfg.name || 'Second Chance') + '</button>'
+          + '</div></div>';
+      }
+    }
     var extra = '';
 
     if (matchStats.total === 0) {
@@ -590,7 +613,7 @@
         + '</div></div></div>';
     }
 
-    container.innerHTML = formatInfoHtml + '<div class="' + colClass + '">' + cardsHtml + '</div>' + auditHtml + extra;
+    container.innerHTML = formatInfoHtml + '<div class="' + colClass + '">' + cardsHtml + '</div>' + playInHtml + auditHtml + extra;
     iconsRefresh();
   }
 
@@ -2766,6 +2789,68 @@
     refresh({ useCache: true });
   }
 
+  async function previewPlayIn() {
+    try {
+      var data = await API.get('groups/play-in/preview/');
+      var blockersHtml = (data.blockers && data.blockers.length)
+        ? '<div class="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-200 space-y-1">' + data.blockers.map(function(b) { return '<div>&bull; ' + esc(b) + '</div>'; }).join('') + '</div>'
+        : '<div class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">Ready to publish ' + esc(data.config.name) + ' (' + data.expected_play_in_matches + ' matches).</div>';
+      var directList = (data.direct_qualifiers || []).map(function(q) {
+        return '<li class="text-xs text-dc-textBright flex justify-between"><span>' + esc(q.name) + '</span><span class="text-dc-text/60 font-mono">' + esc(q.group_name) + ' #' + q.rank + '</span></li>';
+      }).join('');
+      var piList = (data.play_in_qualifiers || []).map(function(q) {
+        return '<li class="text-xs text-amber-200 flex justify-between"><span>' + esc(q.name) + '</span><span class="text-dc-text/60 font-mono">' + esc(q.group_name) + ' #' + q.rank + '</span></li>';
+      }).join('');
+      var html = '<div class="p-6 space-y-4 max-w-2xl">'
+        + '<h3 class="text-lg font-bold text-white">Stage 2 Qualification Preview</h3>'
+        + blockersHtml
+        + '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">'
+        + '<div class="p-4 rounded-xl bg-dc-bg border border-dc-border"><h4 class="text-xs font-mono uppercase text-emerald-400 mb-2">Direct to Knockout (' + (data.direct_qualifiers || []).length + ')</h4><ul class="space-y-1.5">' + (directList || '<li class="text-xs text-dc-text/50">None yet</li>') + '</ul></div>'
+        + '<div class="p-4 rounded-xl bg-dc-bg border border-amber-400/30"><h4 class="text-xs font-mono uppercase text-amber-300 mb-2">' + esc(data.config.name) + ' (' + (data.play_in_qualifiers || []).length + ')</h4><ul class="space-y-1.5">' + (piList || '<li class="text-xs text-dc-text/50">None yet</li>') + '</ul></div>'
+        + '</div>'
+        + (data.ready && !data.already_generated ? '<div class="flex justify-end"><button data-click="TOC.brackets.generatePlayIn" class="px-5 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase rounded-lg">Confirm &amp; Generate Stage 2</button></div>' : '')
+        + '</div>';
+      showOverlay('play-in-preview', html);
+    } catch (e) {
+      toast((e && e.message) || 'Failed to load play-in preview', 'error');
+    }
+  }
+
+  async function generatePlayIn() {
+    try {
+      var res = await API.post('groups/play-in/generate/', {});
+      closeOverlay();
+      toast((res.group_name || 'Second Chance Group') + ' generated (' + (res.matches_created || 0) + ' matches)', 'success');
+      await refresh({ useCache: false });
+    } catch (e) {
+      toast((e && e.message) || 'Could not generate Second Chance Group', 'error');
+    }
+  }
+
+  async function previewKnockout() {
+    try {
+      var data = await API.get('brackets/knockout-preview/');
+      var blockersHtml = (data.blockers && data.blockers.length)
+        ? '<div class="p-3 rounded-lg bg-red-500/10 border border-red-500/30 text-xs text-red-200 space-y-1">' + data.blockers.map(function(b) { return '<div>&bull; ' + esc(b) + '</div>'; }).join('') + '</div>'
+        : '<div class="p-3 rounded-lg bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-300">Ready: ' + data.direct_count + ' direct + ' + data.play_in_count + ' Second Chance = ' + data.total_qualifiers + ' Knockout qualifiers.</div>';
+      var matchupsHtml = (data.projected_round1_matchups || []).map(function(m) {
+        return '<div class="flex items-center justify-between py-2 px-3 rounded-lg bg-dc-bg border border-dc-border text-xs">'
+          + '<span class="text-white font-semibold">#' + m.seed1 + ' ' + esc(m.participant1 ? m.participant1.name : 'TBD') + '</span>'
+          + '<span class="text-dc-text/40 font-mono">vs</span>'
+          + '<span class="text-white font-semibold">#' + m.seed2 + ' ' + esc(m.participant2 ? m.participant2.name : 'TBD') + '</span></div>';
+      }).join('');
+      var html = '<div class="p-6 space-y-4 max-w-2xl">'
+        + '<h3 class="text-lg font-bold text-white">Knockout Bracket Preview (Round of ' + (data.total_qualifiers || 16) + ')</h3>'
+        + blockersHtml
+        + '<div class="space-y-2">' + (matchupsHtml || '<p class="text-xs text-dc-text/50">No projected matchups yet.</p>') + '</div>'
+        + (data.ready ? '<div class="flex justify-end"><button data-click="TOC.brackets.generatePlayoffs" class="px-5 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase rounded-lg">Generate Knockout Bracket</button></div>' : '')
+        + '</div>';
+      showOverlay('knockout-preview', html);
+    } catch (e) {
+      toast((e && e.message) || 'Failed to load knockout preview', 'error');
+    }
+  }
+
   window.TOC = window.TOC || {};
   window.TOC.brackets = {
     init: init, refresh: refresh, generate: generate, resetBracket: resetBracket, publish: publish,
@@ -2776,6 +2861,7 @@
     confirmFormatConfig: confirmFormatConfig,
     closeFormatConfig: closeFormatConfig,
     drawGroups: drawGroups, resetGroups: resetGroups, generateGroupMatches: generateGroupMatches,
+    previewPlayIn: previewPlayIn, generatePlayIn: generatePlayIn, previewKnockout: previewKnockout,
     generatePlayoffs: generatePlayoffs, startLiveDraw: startLiveDraw, switchSubTab: switchSubTab,
     refreshPipelines: refreshPipelines, openCreatePipeline: openCreatePipeline, confirmCreatePipeline: confirmCreatePipeline,
     deletePipeline: deletePipeline, closeOverlay: closeOverlay, onMatchCardClick: onMatchCardClick,

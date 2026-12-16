@@ -300,12 +300,22 @@ class TournamentDetailView(DetailView):
 
         # Multi-stage tournament context
         if tournament.format == Tournament.GROUP_PLAYOFF:
+            from apps.tournaments.services.play_in_stage_service import (
+                get_play_in_config,
+                is_play_in_enabled,
+            )
+            play_in_cfg = get_play_in_config(tournament)
+            play_in_enabled = is_play_in_enabled(tournament)
             context['is_multi_stage'] = True
+            context['play_in_stage'] = play_in_cfg
             current_stage = tournament.get_current_stage()
             context['current_stage'] = current_stage
-            context['current_stage_label'] = (
-                current_stage.replace('_', ' ').title() if current_stage else ''
-            )
+            if current_stage == Tournament.STAGE_PLAY_IN:
+                context['current_stage_label'] = play_in_cfg.get('name') or 'Second Chance Group'
+            else:
+                context['current_stage_label'] = (
+                    current_stage.replace('_', ' ').title() if current_stage else ''
+                )
             config = tournament.config or {}
             context['stages'] = config.get('stages', [])
 
@@ -427,7 +437,11 @@ class TournamentDetailView(DetailView):
         context['match_settings'] = raw_ms
         context['match_settings_display'] = formatted_settings
         context['tournament_config'] = tournament.config or {}
-        context['tournament_format_label'] = tournament.get_format_display()
+        if context.get('play_in_stage', {}).get('enabled'):
+            pi_name = context['play_in_stage'].get('name') or 'Second Chance Group'
+            context['tournament_format_label'] = f"Groups → {pi_name} → Knockout"
+        else:
+            context['tournament_format_label'] = tournament.get_format_display()
         context['tournament_platform_label'] = tournament.get_platform_display()
         context['tournament_mode_label'] = tournament.get_mode_display()
         context['tournament_participation_label'] = tournament.get_participation_type_display()

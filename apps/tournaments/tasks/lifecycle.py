@@ -209,6 +209,10 @@ def reconcile_group_playoff_transitions(self):
         if (t.config or {}).get('playoffs_held') is True:
             continue  # organizer reset the playoffs and draws them again
 
+        from apps.tournaments.services.play_in_stage_service import is_play_in_enabled
+        if is_play_in_enabled(t):
+            continue  # multi-stage play-in tournaments advance via organizer preview & publish
+
         # This tournament is stuck — attempt the transition.
         try:
             TournamentService.transition_to_knockout_stage(t.id)

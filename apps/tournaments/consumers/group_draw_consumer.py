@@ -1229,4 +1229,11 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         except Exception as e:
             logger.error("Failed to save draw audit: %s", e)
 
+        # Invalidate TOC caches so returning to TOC after Live Draw immediately shows all groups & fixtures.
+        try:
+            from apps.tournaments.api.toc.cache_utils import bump_toc_scopes
+            bump_toc_scopes(self.tournament_id, 'brackets', 'matches', 'standings', 'overview', 'analytics')
+        except Exception as e:
+            logger.warning("Failed to bump TOC caches after draw finalization: %s", e)
+
         return {"total_assigned": total_assigned, "total_matches": total_matches}
