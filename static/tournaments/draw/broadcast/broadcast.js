@@ -176,8 +176,11 @@
     return !!(document.fullscreenElement || document.webkitFullscreenElement || root.classList.contains('theater'));
   }
 
+  const isLandscapeStream = () => window.matchMedia('(orientation: landscape) and (max-height: 539px)').matches;
+
   function wakeFsHud() {
-    if (!el.fsHud || !isFullscreenActive()) return;
+    if (!el.fsHud || (!isFullscreenActive() && !isLandscapeStream())) return;
+    el.fsHud.hidden = false;
     el.fsHud.classList.add('is-awake');
     clearTimeout(fsHudTimer);
     fsHudTimer = setTimeout(() => { el.fsHud?.classList.remove('is-awake'); }, 2600);
@@ -185,6 +188,7 @@
 
   function syncFullscreenBtn() {
     const active = isFullscreenActive();
+    const cleanMode = active || isLandscapeStream();
     root.classList.toggle('is-fs', active);
     if (el.fsBtn) {
       el.fsBtn.setAttribute('aria-pressed', String(active));
@@ -193,11 +197,13 @@
     if (el.fsIcoEnter) el.fsIcoEnter.style.display = active ? 'none' : '';
     if (el.fsIcoExit) el.fsIcoExit.style.display = active ? '' : 'none';
     if (el.fsHud) {
-      el.fsHud.hidden = !active;
-      if (active) wakeFsHud();
+      el.fsHud.hidden = !cleanMode;
+      if (cleanMode) wakeFsHud();
       else { clearTimeout(fsHudTimer); el.fsHud.classList.remove('is-awake'); }
     }
   }
+  window.addEventListener('resize', syncFullscreenBtn);
+  window.addEventListener('orientationchange', syncFullscreenBtn);
 
   async function toggleFullscreen() {
     if (isFullscreenActive()) {
@@ -878,9 +884,10 @@
       }
     }, introMs + spinMs);
 
-    // Phase 4: Pure Visual Broadcast Reveal (Portrait + Name + Interactive 4-Group Slot Board)
+    // Phase 4: Pure Visual Broadcast Reveal (drum instantly removed — ZERO overlap/ghosting!)
     scheduleTimer(() => {
       if (gen !== state.revealGen) return;
+      if (el.drumStrip) { el.drumStrip.style.transition = 'none'; el.drumStrip.innerHTML = ''; }
       el.cer.dataset.personal = personal ? '1' : '0';
       el.cer.dataset.g = String(gIdx);
       el.cer.dataset.phase = 'reveal';
