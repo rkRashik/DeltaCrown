@@ -128,9 +128,48 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
         await self._send_snapshot()
 
+    async def _reconcile_unstarted_session(self, session):
+        """Sync unstarted draw_session metadata with current DB groups and roster."""
+        if not session or session.get("finalized"):
+            return session
+        if int(session.get("drawn_count") or 0) > 0 or session.get("draw_log"):
+            return session
+
+        groups_info = await self._get_groups()
+        participants = await self._get_confirmed_participants()
+        changed = False
+
+        if groups_info:
+            new_names = [g["name"] for g in groups_info]
+            new_size = max(g["max_participants"] for g in groups_info)
+            if (
+                session.get("groups_info") != groups_info
+                or session.get("groups") != new_names
+                or session.get("group_size") != new_size
+            ):
+                session["groups_info"] = groups_info
+                session["groups"] = new_names
+                session["group_size"] = new_size
+                session["assignments"] = {g: [] for g in new_names}
+                session["next_group_index"] = 0
+                changed = True
+
+        cur_reg_ids = {p.get("registration_id") for p in session.get("queue", []) if p.get("registration_id")}
+        db_reg_ids = {p.get("registration_id") for p in participants if p.get("registration_id")}
+        if cur_reg_ids != db_reg_ids or session.get("total") != len(participants):
+            random.shuffle(participants)
+            session["queue"] = participants
+            session["total"] = len(participants)
+            changed = True
+
+        if changed:
+            await self._save_session(session)
+        return session
+
     async def _send_snapshot(self):
         session = await self._get_session()
         if session:
+            session = await self._reconcile_unstarted_session(session)
             snapshot = self._sanitize_session(session)
         else:
             snapshot = await self._committed_snapshot()

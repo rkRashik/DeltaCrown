@@ -34,6 +34,7 @@ from rest_framework.test import APIClient
 from apps.games.models import Game
 from apps.tournaments.api.toc.brackets_service import TOCBracketsService
 from apps.tournaments.api.toc.standings_service import TOCStandingsService
+from apps.tournaments.consumers.group_draw_consumer import GroupDrawConsumer
 from apps.tournaments.models import (
     Bracket,
     BracketNode,
@@ -41,13 +42,17 @@ from apps.tournaments.models import (
     GroupStage,
     GroupStanding,
     Match,
+    PrizeTransaction,
     Registration,
     Tournament,
     TournamentResult,
 )
 from apps.tournaments.services.bracket_service import BracketService
+from apps.tournaments.services.completion_pipeline import CompletionPipeline
 from apps.tournaments.services.group_stage_service import GroupStageService
+from apps.tournaments.services.payout_service import PayoutService
 from apps.tournaments.services.play_in_stage_service import PlayInStageService
+from apps.tournaments.services.rewards_read_model import TournamentRewardsReadModel
 from apps.tournaments.services.tournament_service import TournamentService
 
 User = get_user_model()
@@ -88,6 +93,18 @@ def _create_20_player_playoff_cg_tournament(slug="kickoff-20p-e2e"):
             "knockout_config": {
                 "format": "single-elimination",
                 "seeding_method": "playoff_cross_group",
+            },
+            "prizes": {
+                "currency": "BDT",
+                "fiat_pool": 1500,
+                "coin_pool": 1500,
+                "placements": [
+                    {"rank": 1, "title": "1st", "percent": 60, "fiat": 900, "coins": 900},
+                    {"rank": 2, "title": "2nd", "percent": 30, "fiat": 450, "coins": 450},
+                    {"rank": 3, "title": "3rd", "percent": 10, "fiat": 150, "coins": 150},
+                ],
+                "special_awards": [],
+                "certificates_enabled": False,
             },
         },
     )
@@ -311,10 +328,116 @@ def test_20_player_playoff_cross_group_51_matches_full_lifecycle():
     # Exact total match count: 40 (Groups) + 4 (Playoff) + 4 (QF) + 2 (SF) + 1 (Final) = 51!
     assert Match.objects.filter(tournament=tournament, is_deleted=False).count() == 51
 
-    # Tournament completes cleanly with A1 champion and C1 runner-up
+    # Tournament completes cleanly with A1 champion and C1 runner-up (no fake 3rd place)
     tournament.refresh_from_db()
     assert tournament.status == Tournament.COMPLETED
+    report = CompletionPipeline.run(tournament.id, skip_certificates=True, skip_notifications=True)
+    assert report.errors == []
+
     res = TournamentResult.objects.filter(tournament=tournament, is_deleted=False).first()
     assert res is not None
     assert res.winner.user_id == A1
     assert res.runner_up.user_id == C1
+    assert res.third_place_id is None
+
+    # Rewards & placements without third-place match: 1st & 2nd ready, 3rd blocked safely (no bronze button!)
+    toc_prizes = TournamentRewardsReadModel.toc_payload(tournament, user=organizer)
+    pub_prizes = TournamentRewardsReadModel.public_payload(tournament)
+    assert [row["team_name"] for row in pub_prizes["standings"]] == [
+        res.winner.user.username,
+        res.runner_up.user.username,
+    ]
+    assert toc_prizes["operations"]["status"]["placement_resolution"]["can_create_third_place_match"] is False
+    assert pub_prizes["result_status"]["placement_resolution"]["can_create_third_place_match"] is False
+    rank3_pub = next(r for r in pub_prizes["placements"] if r["rank"] == 3)
+    assert rank3_pub["winner"] is None
+    assert rank3_pub["payout_blocked"] is True
+
+    # Only 1st & 2nd PrizeTransactions auto-created (never arbitrary SF loser for 3rd)
+    tx_placements = set(
+        PrizeTransaction.objects.filter(tournament=tournament).values_list("placement", flat=True)
+    )
+    assert tx_placements == {PrizeTransaction.Placement.FIRST, PrizeTransaction.Placement.SECOND}
+
+    # Organizer can optionally manually assign 3rd place via TOC endpoint without creating a 52nd match
+    sf_loser = Registration.objects.get(tournament=tournament, user_id=B1)
+    client.force_authenticate(user=organizer)
+    assign_resp = client.post(
+        f"/api/toc/{tournament.slug}/prizes/placements/assign/",
+        {"rank": 3, "recipient_id": sf_loser.id},
+        format="json",
+    )
+    assert assign_resp.status_code == 200
+    assert Match.objects.filter(tournament=tournament, is_deleted=False).count() == 51
+    tx_placements_after = set(
+        PrizeTransaction.objects.filter(tournament=tournament).values_list("placement", flat=True)
+    )
+    assert tx_placements_after == {
+        PrizeTransaction.Placement.FIRST,
+        PrizeTransaction.Placement.SECOND,
+        PrizeTransaction.Placement.THIRD,
+    }
+
+
+@pytest.mark.django_db(transaction=True)
+def test_unstarted_draw_session_reconciles_stale_advancement_count():
+    """Stale cached draw_session with 4 advancers auto-reconciles to 3 when unstarted (drawn_count==0)."""
+    from asgiref.sync import async_to_sync
+    from django.core.cache import cache
+
+    tournament, organizer, _players = _create_20_player_playoff_cg_tournament("stale20")
+    GroupStageService.configure_groups(
+        tournament_id=tournament.id,
+        num_groups=4,
+        match_format="round_robin",
+        advancement_count=3,
+    )
+    GroupStage.objects.create(
+        tournament=tournament,
+        name="Group Stage",
+        num_groups=4,
+        group_size=5,
+        advancement_count_per_group=3,
+    )
+    Group.objects.filter(tournament=tournament, is_deleted=False).update(max_participants=5, advancement_count=3)
+
+    stale_session = {
+        "tournament_id": tournament.id,
+        "groups": ["A", "B", "C", "D"],
+        "groups_info": [
+            {"id": g.id, "name": g.name.split()[-1], "full_name": g.name, "max_participants": 5, "advancement_count": 4}
+            for g in Group.objects.filter(tournament=tournament, is_deleted=False).order_by("display_order")
+        ],
+        "group_size": 5,
+        "assignments": {"A": [], "B": [], "C": [], "D": []},
+        "draw_log": [],
+        "drawn_count": 0,
+        "total": 20,
+        "queue": [],
+        "finalized": False,
+    }
+    cache.set(f"draw_session:{tournament.id}", stale_session, 300)
+    try:
+        consumer = GroupDrawConsumer()
+        consumer.tournament_id = tournament.id
+        consumer.user = organizer
+        consumer.is_org = True
+        sent = []
+
+        async def _capture(payload, close=False):
+            sent.append(payload)
+
+        consumer.send_json = _capture
+        async_to_sync(consumer._send_snapshot)()
+
+        assert len(sent) == 1
+        snap = sent[0]["session"]
+        assert snap["advancement"] == {"A": 3, "B": 3, "C": 3, "D": 3}
+        assert snap["group_size"] == 5
+        assert snap["total"] == 20
+        ceremony_fmt = sent[0]["ceremony"]["context"]["format"]
+        assert ceremony_fmt["playoff_cross_group"] is True
+        assert ceremony_fmt["total_matches"] == 51
+        assert ceremony_fmt["direct_per_group"] == 1
+    finally:
+        cache.delete(f"draw_session:{tournament.id}")
