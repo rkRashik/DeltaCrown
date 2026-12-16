@@ -648,10 +648,10 @@
       </div>
     </button>
     {% endif %}
-    <button class="hub-nav-btn hub-mobile-bottom-item" data-hub-tab="{% if is_team %}squad{% else %}participants{% endif %}" data-click="HubEngine.switchTab" data-click-args='["{% if is_team %}squad{% else %}participants{% endif %}"]'>
+    <button id="hub-mobile-context" class="hub-nav-btn hub-mobile-bottom-item" data-hub-tab="{% if effective_status == 'completed' or effective_status == 'archived' or tournament.format == 'battle_royale' and effective_status != 'registration_open' %}prizes{% elif effective_status == 'registration_open' or effective_status == 'published' %}{% if is_team %}squad{% else %}participants{% endif %}{% else %}schedule{% endif %}" data-click="HubEngine.switchTab" data-click-args='["{% if effective_status == "completed" or effective_status == "archived" or tournament.format == "battle_royale" and effective_status != "registration_open" %}prizes{% elif effective_status == "registration_open" or effective_status == "published" %}{% if is_team %}squad{% else %}participants{% endif %}{% else %}schedule{% endif %}"]' data-registration-tab="{% if is_team %}squad{% else %}participants{% endif %}" data-battle-royale="{{ tournament.format }}">
       <div class="flex flex-col items-center gap-1">
-        <i data-lucide="{% if is_team %}shield{% else %}users{% endif %}" class="w-5 h-5"></i>
-        <span class="hub-nav-label">{% if is_team %}Squad{% else %}Players{% endif %}</span>
+        <i data-lucide="{% if effective_status == 'completed' or effective_status == 'archived' or tournament.format == 'battle_royale' and effective_status != 'registration_open' %}trophy{% elif effective_status == 'registration_open' or effective_status == 'published' %}{% if is_team %}shield{% else %}users{% endif %}{% else %}calendar{% endif %}" class="w-5 h-5" aria-hidden="true"></i>
+        <span class="hub-nav-label">{% if effective_status == 'completed' or effective_status == 'archived' or tournament.format == 'battle_royale' and effective_status != 'registration_open' %}Rewards{% elif effective_status == 'registration_open' or effective_status == 'published' %}{% if is_team %}Squad{% else %}Players{% endif %}{% else %}Schedule{% endif %}</span>
       </div>
     </button>
     <button type="button" id="hub-mobile-more" class="hub-nav-btn hub-mobile-bottom-item" data-click="HubEngine.openMobileSidebar" aria-controls="hub-mobile-sidebar" aria-expanded="false" aria-haspopup="dialog">

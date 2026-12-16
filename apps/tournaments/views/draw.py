@@ -179,6 +179,9 @@ class GroupDrawPublicView(TemplateView):
         response = super().get(request, *args, **kwargs)
         if request.GET.get("embed") == "1":
             response["X-Frame-Options"] = "SAMEORIGIN"
+        from django.utils.cache import patch_cache_control, patch_vary_headers
+        patch_cache_control(response, private=True, no_store=True)
+        patch_vary_headers(response, ["Cookie"])
         return response
 
     def get_context_data(self, **kwargs):
@@ -189,8 +192,20 @@ class GroupDrawPublicView(TemplateView):
         ctx["tournament_id"] = tournament.id
         ctx["draw_starts_at"] = scheduled_draw_at(tournament)
         ctx["ws_url"] = f"/ws/tournament/{tournament.id}/group-draw/"
-        ctx["player_count"] = Registration.objects.filter(
-            tournament=tournament, status=Registration.CONFIRMED, is_deleted=False).count()
+        confirmed = Registration.objects.filter(
+            tournament=tournament, status=Registration.CONFIRMED, is_deleted=False)
+        ctx["player_count"] = confirmed.count()
+        own = []
+        if self.request.user.is_authenticated:
+            from django.db.models import Q
+            from apps.organizations.models import TeamMembership
+            user = self.request.user
+            if tournament.participation_type == Tournament.TEAM:
+                teams = TeamMembership.objects.filter(user=user, status=TeamMembership.Status.ACTIVE).values("team_id")
+                own = list(confirmed.filter(Q(user=user) | Q(team_id__in=teams)).values_list("id", flat=True))
+            else:
+                own = list(confirmed.filter(user=user).values_list("id", flat=True))
+        ctx["viewer_registration_ids_json"] = json.dumps(own)
         return ctx
 
 

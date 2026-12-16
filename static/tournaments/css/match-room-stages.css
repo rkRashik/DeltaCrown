@@ -45,3 +45,9 @@
   #match-room-shell .room-monitor-player { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #match-room-shell :is(#result-submit-form button[type="submit"], .room-lobby-actions button) { width: 100%; justify-content: center; }
 }
+
+#override-modal>div{max-height:calc(100dvh - 32px);overflow-y:auto}
+#override-modal #override-p1,#override-modal #override-p2{font-size:28px;min-height:54px;text-align:center}
+#override-modal #override-apply{background:#e0bd7c;color:#171512;min-height:44px;letter-spacing:0;text-transform:none}
+#override-modal #override-cancel{min-height:44px;text-transform:none;letter-spacing:0}
+@media(max-width:480px){#override-modal{padding:12px}#override-modal .p-5{padding:16px}#override-modal #override-context{font-size:13px}#override-modal .mt-4.flex.items-center.justify-between{flex-wrap:wrap}#override-modal #override-apply{min-width:120px}}

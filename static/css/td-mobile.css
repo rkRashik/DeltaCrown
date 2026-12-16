@@ -92,3 +92,6 @@
     .tdm-section-nav button, #arm-root .arm-seg-btn { transition: none; }
     .tdm-section-nav button:active { transform: none; }
 }
+
+.tdm-section-nav .tdm-context-link{display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:1;min-height:44px;padding:8px 10px;color:var(--ol-text-muted,#c2bdb5);text-decoration:none;font-size:13px;white-space:nowrap}
+.tdm-section-nav .tdm-context-link:focus-visible{outline:2px solid var(--ol-saffron,#e0bd7c)}

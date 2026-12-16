@@ -900,6 +900,10 @@
     </div>
 
     {# ━━━ Live Draw Content ━━━ #}
+    <div id="spec-personal" class="spec-personal" role="status" hidden>
+      <span class="spec-personal-kicker">YOUR DRAW</span><strong id="spec-personal-group"></strong>
+      <span>Follow your fixtures in the tournament hub.</span>
+    </div>
     <div id="live-content" class="spec-live hidden">
 
       {# ── Pending Strip — scrolling queue marquee ── #}
@@ -980,16 +984,13 @@
       <div id="final-groups" style="margin-top:24px"></div>
 
       {# ── Cryptographic Trust Footer ── #}
-      <div id="trust-footer" class="spec-trust-footer" style="display:none">
-        <div class="spec-trust-icon">
-          <i data-lucide="shield-check" style="width:20px;height:20px;color:var(--dc-accent)"></i>
-        </div>
-        <div class="spec-trust-label">Draw record</div>
+      <details id="trust-footer" class="spec-trust-footer" style="display:none">
+        <summary class="spec-trust-label"><i data-lucide="shield-check" aria-hidden="true"></i> Verify draw record</summary>
         <div class="spec-trust-hash" id="spec-hash-full"></div>
         <div class="spec-trust-explain">
           This SHA-256 digest identifies the recorded assignment payload.
         </div>
-      </div>
+      </details>
     </div>
 
   </div>
@@ -1021,6 +1022,33 @@
   'use strict';
 
   const TOURNAMENT_ID = {{ tournament_id }};
+  const ownRegistrations = new Set({{ viewer_registration_ids_json|default:"[]"|safe }}.map(String));
+  const isOwnDraw = player => !document.body.classList.contains('spec-clean') && ownRegistrations.has(String(player.registration_id));
+  let revealGeneration = 0;
+  let ownGroup = null;
+  function cancelReveal() {
+    revealGeneration++;
+    const overlay = document.getElementById('lottery-overlay');
+    overlay.classList.remove('active','has-result','personal-reveal');
+    overlay.style.display = 'none';
+  }
+  function updateOwnGroup(celebrate = false) {
+    const group = Object.entries(session?.assignments || {}).find(([g, players]) => players.some(isOwnDraw))?.[0] || null;
+    const banner = document.getElementById('spec-personal');
+    const previous = ownGroup;
+    ownGroup = group;
+    banner.hidden = !group;
+    if (!group) return;
+    document.getElementById('spec-personal-group').textContent = 'Your group: ' + group;
+    if (celebrate && group !== previous) {
+      banner.classList.remove('selected-now');
+      void banner.offsetWidth;
+      banner.classList.add('selected-now');
+      if (!window.matchMedia('(prefers-reduced-motion: reduce)').matches && !document.hidden && navigator.vibrate) {
+        try { navigator.vibrate([100, 60, 160]); } catch (_) {}
+      }
+    }
+  }
 
   // ── Dynamic WebSocket URL — works on any host/port, local & production ──
   const WS_SCHEME = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
@@ -1274,6 +1302,7 @@
   // ══════════════════════════════════════════════
 
   function onSnapshot(s) {
+    cancelReveal();
     if (!s) { if (session) onDrawAborted(); return; }
     session = s;
     participantPool = [];
@@ -1306,6 +1335,7 @@
     // Update viewer badge from initial count
     if (s.viewer_count != null) onViewerCount({ count: s.viewer_count });
 
+    updateOwnGroup();
     if (s.finalized) { setBadge('complete'); showCompleteScreen(s.seed_hash || null, s.total_matches); }
     else if (s.drawn_count > 0) {
       setBadge('live');
@@ -1316,6 +1346,7 @@
   }
 
   function onSessionOpen(msg) {
+    cancelReveal();
     session = {
       groups: msg.groups, group_size: msg.group_size,
       assignments: {}, drawn_count: 0, total: msg.total,
@@ -1356,6 +1387,8 @@
         });
       });
       renderGroupGrid(msg.groups, msg.group_size);
+      for (const [g, players] of Object.entries(session.assignments)) players.forEach((p,i) => fillSlotInstant(g,i+1,p));
+      updateOwnGroup();
       updateCounters(session.drawn_count, msg.total, msg.total - session.drawn_count);
       renderPendingStrip();
     }
@@ -1384,7 +1417,15 @@
     updateProgress(msg.drawn_count, msg.total);
 
     // ── Lottery Spinner → Suspenseful Reveal ──
-    showLotterySpinner(participantPool, winnerName, group, avatarUrl, function() {
+    // Commit each assignment independently of the reveal animation.
+    fillSlotInstant(group, slot, player);
+    removePendingPlayer(player.user_id || player.registration_id);
+    showSpotlight(winnerName, group, avatarUrl);
+    const idx = participantPool.indexOf(winnerName);
+    // The reel includes the actual selection even when the remaining pool has one entry.
+    const reelPool = participantPool.slice();
+    if (idx > -1) participantPool.splice(idx,1);
+    showLotterySpinner(reelPool, winnerName, group, avatarUrl, isOwnDraw(player), function() {
       if (session !== revealSession) return;
       showSpotlight(winnerName, group, avatarUrl);
       document.dispatchEvent(new CustomEvent('draw:reveal', { detail: { name: winnerName, group: group, slot: slot } }));
@@ -1392,49 +1433,20 @@
       // Caster ticker: reveal
       setTickerText(winnerName + ' is slotted into Group ' + group + '!');
 
-      // Dim non-receiving groups for focus
-      const drawArea = document.querySelector('.spec-draw');
-      if (drawArea) drawArea.classList.add('dimmed');
-
-      const card = document.querySelector('[data-spec-group="' + group + '"]');
-      if (card) { card.classList.add('receiving'); }
-
-      const slotEl = document.querySelector('[data-spec-group="' + group + '"][data-spec-slot="' + slot + '"]');
-      if (slotEl) {
-        // Brief glow pulse then snap the name into the slot
-        slotEl.classList.add('suspense-glow');
-        setTimeout(() => {
-          slotEl.classList.remove('suspense-glow');
-          slotEl.classList.add('filled', 'snap-reveal');
-          const nameEl = slotEl.querySelector('.player-name');
-          if (nameEl) nameEl.textContent = winnerName;
-          // Slot avatar
-          var slotAv = slotEl.querySelector('.slot-avatar');
-          if (slotAv && avatarUrl) { slotAv.src = avatarUrl; slotAv.style.display = 'block'; }
-          if (player.pot) addPotBadge(slotEl, player.pot);
-          updateGroupCounter(group);
-        }, 600);
-        setTimeout(() => {
-          slotEl.classList.remove('snap-reveal');
-          slotEl.classList.add('revealed');
-          updateGroupCounter(group);
-          if (drawArea) drawArea.classList.remove('dimmed');
-          if (card) card.classList.remove('receiving');
-        }, 1400);
-      } else {
-        setTimeout(() => { if (drawArea) drawArea.classList.remove('dimmed'); }, 1400);
+      updateOwnGroup(true);
+      const card = document.querySelector('.spec-group-card[data-spec-group="' + group + '"]');
+      if (card) {
+        card.classList.add('receiving');
+        setTimeout(() => card.classList.remove('receiving'), 1500);
       }
 
-      const idx = participantPool.indexOf(winnerName);
-      if (idx > -1) participantPool.splice(idx, 1);
 
-      // Remove from pending strip
-      removePendingPlayer(player.user_id || player.registration_id);
     });
   }
 
   function onPlayerOverride(msg) {
     if (msg.session) { onSnapshot(msg.session); return; }
+    cancelReveal();
     if (!session) return;
     for (const g of session.groups) {
       clearSlots(g);
@@ -1443,13 +1455,16 @@
   }
 
   function onDrawComplete(msg) {
+    cancelReveal();
     if (msg.session) { onSnapshot(msg.session); return; }
     setBadge('complete');
     showCompleteScreen(msg.seed_hash, msg.total_matches);
   }
 
   function onDrawAborted() {
+    cancelReveal();
     session = null;
+    updateOwnGroup();
     setBadge('waiting');
     document.getElementById('live-content').classList.add('hidden');
     document.getElementById('complete-screen').classList.add('hidden');
@@ -1458,7 +1473,12 @@
 
   /* ── Bulk Drawn (Draw All) ── */
   function onBulkDrawn(msg) {
-    if (msg.session) { onSnapshot(msg.session); return; }
+    if (msg.session) {
+      const previous = ownGroup;
+      onSnapshot(msg.session);
+      if (ownGroup && ownGroup !== previous) { ownGroup = previous; updateOwnGroup(true); }
+      return;
+    }
     const results = msg.results || [];
     results.forEach(r => {
       const player = r.player;
@@ -1472,6 +1492,7 @@
       // Remove from pending strip
       removePendingPlayer(player.user_id || player.registration_id);
     });
+    updateOwnGroup(true);
     if (session) session.drawn_count = msg.drawn_count || (session.drawn_count + results.length);
     updateCounters(msg.drawn_count || session.drawn_count, msg.total || session.total, msg.remaining || 0);
     updateProgress(msg.drawn_count || session.drawn_count, msg.total || session.total);
@@ -1487,6 +1508,7 @@
 
   /* ── Draw Undone (Undo Last) ── */
   function onDrawUndone(msg) {
+    cancelReveal();
     if (msg.session) { onSnapshot(msg.session); return; }
     const group = msg.from_group;
     const player = msg.player || {};
@@ -1583,6 +1605,7 @@
     slot.classList.add('filled', 'revealed');
     const nameEl = slot.querySelector('.player-name');
     if (nameEl) nameEl.textContent = player.display_name || player.name || '?';
+    slot.classList.toggle('own-assignment', isOwnDraw(player));
     // Slot avatar
     const avatarUrl = player.avatar_url || '';
     const slotAv = slot.querySelector('.slot-avatar');
@@ -1608,6 +1631,8 @@
   function clearSlots(gName) {
     document.querySelectorAll('.spec-slot[data-spec-group="' + gName + '"]').forEach(s => {
       s.className = 'spec-slot';
+      const avatar = s.querySelector('.slot-avatar'); if (avatar) { avatar.removeAttribute('src'); avatar.style.display = 'none'; }
+      s.querySelector('.pot-badge')?.remove();
       const n = s.querySelector('.player-name');
       if (n) { n.textContent = '—'; }
     });
@@ -1754,7 +1779,7 @@
             const avHtml = avUrl
               ? '<img class="slot-avatar" src="' + drawEscape(avUrl) + '" alt="" style="display:block">'
               : '<span class="slot-avatar-ph" aria-hidden="true"></span>';
-            return '<div class="spec-slot filled revealed">' +
+            return '<div class="spec-slot filled revealed' + (isOwnDraw(p) ? ' own-assignment' : '') + '">' +
               '<span class="slot-num">' + (i + 1) + '</span>' +
               potHtml +
               avHtml +
@@ -1777,87 +1802,62 @@
       ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
   }
 
-  function showLotterySpinner(poolNames, winnerName, groupLetter, avatarUrl, onComplete) {
+  function showLotterySpinner(poolNames, winnerName, groupLetter, avatarUrl, personal, onComplete) {
     const overlay = document.getElementById('lottery-overlay');
     const strip = document.getElementById('lottery-strip');
     const resultEl = document.getElementById('lottery-result');
     const nameEl = document.getElementById('lottery-result-name');
     const groupEl = document.getElementById('lottery-result-group');
-
-    if (!overlay || poolNames.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) { onComplete(); return; }
-
-    const ITEM_W = 180;
-    const REEL_LEN = 60;
-    const WINNER_POS = REEL_LEN - 8;
-    const reelNames = [];
-    const others = poolNames.filter(n => n !== winnerName);
-
-    for (let i = 0; i < REEL_LEN; i++) {
-      if (i === WINNER_POS) {
-        reelNames.push(winnerName);
-      } else {
-        reelNames.push(others.length > 0
-          ? others[Math.floor(Math.random() * others.length)]
-          : poolNames[Math.floor(Math.random() * poolNames.length)]
-        );
-      }
+    cancelReveal();
+    const generation = revealGeneration;
+    if (!overlay || poolNames.length < 2 || window.matchMedia('(prefers-reduced-motion: reduce)').matches || document.hidden) {
+      onComplete(); return;
     }
-
-    strip.innerHTML = reelNames.map((name, i) =>
-      '<div class="lottery-item' + (i === WINNER_POS ? ' winner' : '') + '">' + drawEscape(name) + '</div>'
-    ).join('');
-
-    const viewportW = overlay.querySelector('.lottery-viewport').offsetWidth || 780;
-    const targetOffset = (WINNER_POS * ITEM_W) + (ITEM_W / 2) - (viewportW / 2);
-    const jitter = (Math.random() - 0.5) * (ITEM_W * 0.3);
-
+    const winnerPos = 32;
+    const others = poolNames.filter(n => n !== winnerName);
+    const reel = Array.from({length: 40}, (_,i) => i === winnerPos ? winnerName : (others[i % others.length] || winnerName));
+    strip.innerHTML = reel.map((name,i) => '<div class="lottery-item' + (i === winnerPos ? ' winner' : '') + '">' + drawEscape(name) + '</div>').join('');
     strip.style.transition = 'none';
     strip.style.transform = 'translateX(0)';
     resultEl.classList.remove('show');
-    nameEl.textContent = '';
-    groupEl.textContent = '';
-
-    // Remove any previous lottery avatar
-    const oldAvatar = resultEl.querySelector('.lottery-avatar');
-    if (oldAvatar) oldAvatar.remove();
-
+    resultEl.querySelector('.lottery-avatar')?.remove();
     overlay.style.display = 'flex';
+    overlay.classList.toggle('personal-reveal', personal);
+    overlay.querySelector('.lottery-label').textContent = 'Selecting participant';
+    const viewport = overlay.querySelector('.lottery-viewport');
+    const itemW = strip.firstElementChild.getBoundingClientRect().width || 180;
+    const target = winnerPos * itemW + itemW / 2 - viewport.clientWidth / 2;
+    void strip.offsetWidth;
+    overlay.classList.add('active');
     requestAnimationFrame(() => {
-      overlay.classList.add('active');
-      setTimeout(() => {
-        strip.style.transition = 'transform 3.5s cubic-bezier(0.15, 0.0, 0.08, 1.0)';
-        strip.style.transform = 'translateX(-' + (targetOffset + jitter) + 'px)';
-      }, 100);
+      if (generation !== revealGeneration) return;
+      strip.style.transition = 'transform 2.6s cubic-bezier(.15,0,.08,1)';
+      strip.style.transform = 'translateX(' + (-target) + 'px)';
     });
-
     setTimeout(() => {
-      const flash = document.createElement('div');
-      flash.className = 'lottery-flash';
-      overlay.querySelector('.lottery-viewport').appendChild(flash);
-      setTimeout(() => flash.remove(), 800);
-
-      // Insert large avatar in reveal
+      if (generation !== revealGeneration) return;
+      overlay.classList.add('has-result');
+      overlay.querySelector('.lottery-label').textContent = personal ? 'YOU HAVE BEEN DRAWN' : 'PLAYER SELECTED';
+      const avatar = document.createElement('div');
+      avatar.className = 'lottery-avatar lottery-portrait';
+      avatar.textContent = winnerName.trim().split(/\s+/).slice(0,2).map(word => Array.from(word)[0] || '').join('').toUpperCase();
       if (avatarUrl) {
-        const avImg = document.createElement('img');
-        avImg.className = 'lottery-avatar';
-        avImg.src = avatarUrl;
-        avImg.alt = winnerName;
-        resultEl.insertBefore(avImg, nameEl);
+        const img = document.createElement('img');
+        img.alt = ''; img.onload = () => avatar.classList.add('has-image');
+        img.src = avatarUrl; avatar.appendChild(img);
       }
-
+      resultEl.insertBefore(avatar,nameEl);
       nameEl.textContent = winnerName;
-      groupEl.textContent = '→ Group ' + groupLetter;
+      groupEl.textContent = (personal ? 'Your group: ' : 'Group ') + groupLetter;
       resultEl.classList.add('show');
-
+      updateOwnGroup(personal);
       setTimeout(() => {
-        overlay.classList.remove('active');
-        setTimeout(() => {
-          overlay.style.display = 'none';
-          strip.innerHTML = '';
-          onComplete();
-        }, 350);
-      }, 1400);
-    }, 3700);
+        if (generation !== revealGeneration) return;
+        cancelReveal();
+        strip.innerHTML = '';
+        onComplete();
+      }, personal ? 2100 : 1250);
+    }, 2700);
   }
 
   // ══════════════════════════════════════════════

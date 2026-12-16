@@ -139,7 +139,7 @@
     chatUnreadBadge: byId('chat-unread-badge'),
     chatTypingIndicator: byId('chat-typing-indicator'),
     roomToast: byId('room-toast'),
-    overrideModal: byId('admin-override-modal'),
+    overrideModal: byId('override-modal'),
     overrideP1: byId('override-p1'),
     overrideP2: byId('override-p2'),
     overrideNote: byId('override-note'),
@@ -2293,8 +2293,9 @@
     var p2 = asObject(match.participant2);
     var p1Name = String(p1.name || p1.team_name || p1.username || 'Side 1');
     var p2Name = String(p2.name || p2.team_name || p2.username || 'Side 2');
-    if (elements.overrideP1) elements.overrideP1.value = String(toInt(p1.score, 0));
-    if (elements.overrideP2) elements.overrideP2.value = String(toInt(p2.score, 0));
+    var recorded = ['completed','pending_result','disputed'].includes(String(match.state || match.status || ''));
+    if (elements.overrideP1) elements.overrideP1.value = recorded ? String(toInt(p1.score, 0)) : '';
+    if (elements.overrideP2) elements.overrideP2.value = recorded ? String(toInt(p2.score, 0)) : '';
     if (elements.overrideNote) elements.overrideNote.value = '';
     // P2.E.4 — populate participant-aware labels + BO context.
     var p1Label = document.getElementById('override-p1-label');
@@ -2315,7 +2316,7 @@
         ctxEl.textContent = 'BO1 — single-match score override.';
       }
     }
-    if (elements.overrideModal) { elements.overrideModal.classList.remove('hidden-state'); elements.overrideModal.classList.add('flex'); }
+    if (elements.overrideModal) { elements.overrideModal.classList.remove('hidden-state'); elements.overrideModal.classList.add('flex'); elements.overrideP1?.focus(); }
   }
 
   function closeOverrideModal() {
@@ -2325,14 +2326,16 @@
   }
 
   async function applyOverrideResult() {
-    var p1 = toInt(elements.overrideP1 ? elements.overrideP1.value : '', -1);
-    var p2 = toInt(elements.overrideP2 ? elements.overrideP2.value : '', -1);
-    if (p1 < 0 || p2 < 0) { showToast('Override scores must be >= 0.', 'error'); return; }
+    if (!bool(asObject(state.room.me).admin_mode, false) || elements.overrideApply?.disabled) return;
+    var a = elements.overrideP1?.value, b = elements.overrideP2?.value;
+    var p1 = Number(a), p2 = Number(b);
+    if (!a || !b || !Number.isInteger(p1) || !Number.isInteger(p2) || p1 < 0 || p2 < 0) { showToast('Enter both actual scores as non-negative integers.', 'error'); return; }
     var note = elements.overrideNote ? String(elements.overrideNote.value || '').trim() : '';
     if (!note) { showToast('Enter a reason for the audit record.', 'error'); elements.overrideNote?.focus(); return; }
-    if (await sendWorkflowAction('admin_override_result', { participant1_score: p1, participant2_score: p2, note: note })) {
-      closeOverrideModal();
-    }
+    if (elements.overrideApply) elements.overrideApply.disabled = true;
+    try {
+      if (await sendWorkflowAction('admin_override_result', { participant1_score: p1, participant2_score: p2, note: note })) closeOverrideModal();
+    } finally { if (elements.overrideApply) elements.overrideApply.disabled = false; }
   }
 
   // =====================================================================
@@ -2395,6 +2398,7 @@
     if (elements.overrideClose) elements.overrideClose.addEventListener('click', closeOverrideModal);
     if (elements.overrideCancel) elements.overrideCancel.addEventListener('click', closeOverrideModal);
     if (elements.overrideApply) elements.overrideApply.addEventListener('click', applyOverrideResult);
+    document.addEventListener('keydown', function(event) { if (event.key === 'Escape' && elements.overrideModal && !elements.overrideModal.classList.contains('hidden-state')) closeOverrideModal(); });
     if (elements.helpSignalBtn) elements.helpSignalBtn.addEventListener('click', function () { signalReferee(); });
 
     // SOS modal

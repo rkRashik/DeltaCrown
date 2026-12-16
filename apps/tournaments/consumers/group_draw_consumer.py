@@ -954,7 +954,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
     @database_sync_to_async
     def _committed_snapshot(self):
         from apps.organizations.models import Team
-        from apps.tournaments.models import Match
+        from apps.tournaments.models import Match, Registration
         from apps.tournaments.models.group import GroupStage, GroupStanding
         from apps.tournaments.services.group_draw_identity import draw_identity
         rows = list(GroupStanding.objects.filter(
@@ -963,11 +963,19 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         if not rows:
             return None
         teams = Team.objects.in_bulk({row.team_id for row in rows if row.team_id})
+        registrations = {
+            ("team", reg.team_id) if reg.team_id else ("user", reg.user_id): reg.pk
+            for reg in Registration.objects.filter(
+                tournament_id=self.tournament_id, status=Registration.CONFIRMED, is_deleted=False
+            )
+        }
         assignments = {}
         for row in rows:
             identity = draw_identity(row.user, teams.get(row.team_id))
+            key = ("team", row.team_id) if row.team_id else ("user", row.user_id)
             assignments.setdefault(row.group.name.split()[-1], []).append({
                 **identity, "user_id": row.user_id or row.team_id,
+                "registration_id": registrations.get(key),
             })
         stage = GroupStage.objects.filter(tournament_id=self.tournament_id).first()
         audit = ((stage.config if stage else None) or {}).get("draw_audit", {})

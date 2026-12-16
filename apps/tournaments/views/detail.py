@@ -2592,6 +2592,11 @@ def _viewer_can_manage_tournament(tournament, user):
     return bool(getattr(user, 'is_staff', False) or getattr(user, 'is_superuser', False))
 
 
+def _can_withdraw_on_detail(registration):
+    from apps.tournaments.services.registration_service import RegistrationService
+    return RegistrationService.can_withdraw(registration)[0]
+
+
 def _resolve_user_registration_for_detail(tournament, user):
     """Return viewer registration row when one exists for this tournament."""
     if not user or not user.is_authenticated:
@@ -2751,6 +2756,7 @@ def _build_detail_action_input_context(tournament, user, *, base_context=None, n
         'is_organizer': viewer_can_manage,
         'is_registered': registration is not None,
         'user_registration': registration,
+        'can_withdraw_registration': bool(registration and _can_withdraw_on_detail(registration)),
         'can_register': bool(eligibility.get('can_register')),
         'registration_status_reason': eligibility.get('reason') or (
             'Registration is currently open.' if eligibility.get('can_register') else 'Registration is currently closed.'

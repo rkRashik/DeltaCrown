@@ -3224,6 +3224,21 @@ const HubEngine = (() => {
       _shell.dataset.tournamentStatus = status;
     }
 
+    const contextual = document.getElementById('hub-mobile-context');
+    if (contextual) {
+      const pre = ['registration_open','published'].includes(status);
+      const tab = pre ? contextual.dataset.registrationTab : (['completed','archived'].includes(status) || contextual.dataset.battleRoyale === 'battle_royale' ? 'prizes' : 'schedule');
+      if (contextual.dataset.hubTab !== tab) {
+        contextual.dataset.hubTab = tab;
+        contextual.dataset.clickArgs = JSON.stringify([tab]);
+        const label = contextual.querySelector('.hub-nav-label');
+        label.textContent = ({squad:'Squad',participants:'Players',schedule:'Schedule',prizes:'Rewards'})[tab];
+        const icon = contextual.querySelector('svg,i');
+        if (icon) { const next = document.createElement('i'); next.dataset.lucide = ({squad:'shield',participants:'users',schedule:'calendar',prizes:'trophy'})[tab]; next.className = 'w-5 h-5'; next.setAttribute('aria-hidden','true'); icon.replaceWith(next); if (window.lucide) window.lucide.createIcons(); }
+        contextual.classList.toggle('active', _currentTab === tab);
+        if (_currentTab === tab) contextual.setAttribute('aria-current','page'); else contextual.removeAttribute('aria-current');
+      }
+    }
     const playoff = document.getElementById('hub-standings-playoff');
     if (playoff) {
       if (currentStage !== undefined) playoff.dataset.stage = currentStage || '';

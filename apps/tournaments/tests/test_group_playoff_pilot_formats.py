@@ -200,7 +200,7 @@ def test_mixed_draw_broadcasts_full_authoritative_field(efootball, monkeypatch):
 def test_a_player_can_find_and_use_withdraw_on_a_free_event(efootball, client):
     _, t = _event(efootball, players=4, groups=2)
     Tournament.objects.filter(pk=t.pk).update(  # back to before the event
-        status=Tournament.REGISTRATION_OPEN, tournament_start=timezone.now() + timedelta(days=3))
+        status=Tournament.REGISTRATION_OPEN, registration_end=timezone.now() + timedelta(days=1), tournament_start=timezone.now() + timedelta(days=3))
     player = Registration.objects.filter(tournament=t).first().user
     client.force_login(player)
     url = reverse('tournaments:withdraw_registration', args=[t.slug])
@@ -386,3 +386,49 @@ def test_draw_embed_is_same_origin_only(client, efootball):
     from django.conf import settings
     assert ordinary.get('X-Frame-Options', settings.X_FRAME_OPTIONS) == settings.X_FRAME_OPTIONS
     assert client.get(reverse('tournaments:group_draw_director', args=[tournament.slug]) + '?embed=1').status_code == 302
+
+def test_withdrawal_locked_on_registration_close(efootball, client):
+    _, tournament = _event(efootball, players=4, groups=2)
+    Tournament.objects.filter(pk=tournament.pk).update(
+        status=Tournament.REGISTRATION_CLOSED, registration_end=timezone.now() + timedelta(days=1),
+        tournament_start=timezone.now() + timedelta(days=3))
+    reg = Registration.objects.filter(tournament=tournament).first()
+    client.force_login(reg.user)
+    detail = client.get(reverse("tournaments:detail", args=[tournament.slug]))
+    assert b"Withdraw my registration" not in detail.content
+    client.post(reverse("tournaments:withdraw_registration", args=[tournament.slug]), {"reason": "test"})
+    reg.refresh_from_db()
+    assert reg.status == Registration.CONFIRMED
+
+
+def test_draw_view_personal_identity_is_private(efootball, client):
+    import json
+    _, tournament = _event(efootball, players=4, groups=2)
+    url = reverse("tournaments:group_draw_live", args=[tournament.slug])
+    assert json.loads(client.get(url).context["viewer_registration_ids_json"]) == []
+    registration = Registration.objects.filter(tournament=tournament).first()
+    client.force_login(registration.user)
+    response = client.get(url)
+    assert json.loads(response.context["viewer_registration_ids_json"]) == [registration.pk]
+    assert "private" in response["Cache-Control"]
+    assert "no-store" in response["Cache-Control"]
+
+def test_published_draw_locks_open_registration_flag(efootball, client):
+    _, tournament = _event(efootball, players=4, groups=2)
+    Tournament.objects.filter(pk=tournament.pk).update(
+        status=Tournament.REGISTRATION_OPEN, registration_end=timezone.now() + timedelta(days=1),
+        tournament_start=timezone.now() + timedelta(days=3))
+    stage = GroupStage.objects.get(tournament=tournament)
+    stage.config = {**(stage.config or {}), "draw_audit": {"seed_hash": "sha256:test"}}
+    stage.save(update_fields=["config"])
+    tournament.refresh_from_db()
+    assert tournament.get_effective_status() == Tournament.REGISTRATION_CLOSED
+    assert not tournament.is_registration_open()
+    reg = Registration.objects.filter(tournament=tournament).first()
+    client.force_login(reg.user)
+    detail = client.get(reverse("tournaments:detail", args=[tournament.slug]))
+    assert b"Withdraw my registration" not in detail.content
+    assert b'data-tdm-tab="participants"' not in detail.content
+    client.post(reverse("tournaments:withdraw_registration", args=[tournament.slug]), {"reason":"test"})
+    reg.refresh_from_db()
+    assert reg.status == Registration.CONFIRMED
