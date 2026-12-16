@@ -216,3 +216,129 @@ body.draw-director {
   width: min(90vw, 1080px); aspect-ratio: 16 / 9; height: auto; max-height: 72vh;
   border-radius: 16px; border: 1px solid rgba(255, 255, 255, .16); background: #08080a;
 }
+
+/* ── Draw Command Center (Preflight) High-Contrast Polish & Visual Format Blueprint ── */
+.draw-director .dd-wizard-shell {
+  background: #111116 !important;
+  border: 1px solid rgba(255, 255, 255, .13) !important;
+  box-shadow: 0 28px 80px rgba(0, 0, 0, .78) !important;
+}
+.draw-director .wizard-header-title:focus { outline: none !important; }
+.draw-director .wizard-header-sub { color: #b8b6c2 !important; font-size: 13px !important; }
+.draw-director .wizard-nav { background: #0d0d11 !important; border-right: 1px solid rgba(255, 255, 255, .09) !important; }
+.draw-director .wizard-nav-btn { color: #b8b6c2 !important; font-weight: 600 !important; font-size: 13px !important; border-radius: 12px !important; }
+.draw-director .wizard-nav-btn:hover { color: #ffffff !important; background: rgba(255, 255, 255, .05) !important; }
+.draw-director .wizard-nav-btn.active {
+  color: #f5dda3 !important;
+  background: rgba(229, 193, 120, .12) !important;
+  border: 1px solid rgba(229, 193, 120, .38) !important;
+}
+.draw-director .wiz-section-label,
+.draw-director .bento-card-title {
+  color: #e4e2ec !important;
+  font-size: 12px !important;
+  font-weight: 700 !important;
+  letter-spacing: .05em !important;
+}
+.draw-director .bento-card,
+.draw-director .dd-preset-card,
+.draw-director .rule-card,
+.draw-director .strategy-option {
+  background: #18181f !important;
+  border: 1px solid rgba(255, 255, 255, .11) !important;
+  border-radius: 14px !important;
+}
+.draw-director .dd-preset-card:hover,
+.draw-director .strategy-radio:checked + .strategy-option {
+  border-color: rgba(229, 193, 120, .55) !important;
+  background: rgba(229, 193, 120, .07) !important;
+}
+.draw-director .dd-preset-card *,
+.draw-director .strat-desc,
+.draw-director .rule-card-sub,
+.draw-director .arch-input-cell label,
+.draw-director .dd-locked-seeds,
+.draw-director #tab-structure p,
+.draw-director #tab-rules span {
+  color: #b8b6c2 !important;
+}
+.draw-director .dd-preset-card strong,
+.draw-director .dd-preset-name,
+.draw-director .strat-name,
+.draw-director .rule-card-title,
+.draw-director .arch-input-cell input {
+  color: #ffffff !important;
+}
+.draw-director .dd-seed-add {
+  color: #f5dda3 !important;
+  border-color: rgba(229, 193, 120, .35) !important;
+  background: rgba(229, 193, 120, .06) !important;
+}
+.draw-director .org-limit-input { max-width: 92px !important; text-align: center !important; color: #fff !important; background: #101015 !important; border-color: rgba(255, 255, 255, .18) !important; }
+
+/* Preflight Grid & Visual Format Blueprint */
+.dd-pref-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px; margin-bottom: 16px; }
+.dd-pref-card {
+  background: #17171d; border: 1px solid rgba(255, 255, 255, .10); border-radius: 16px; padding: 16px 18px;
+}
+.dd-pref-head { margin-bottom: 12px; }
+.dd-pref-head .dd-pref-title { margin: 0; font-size: 15px; font-weight: 700; color: #ffffff; }
+.dd-pref-sub { display: block; margin-top: 3px; font-size: 12.5px; color: #a7a5b3; }
+.draw-director .dd-checklist > div { padding: 8px 0; border-bottom: 1px solid rgba(255, 255, 255, .07); }
+.draw-director .dd-checklist > div:last-child { border-bottom: 0; }
+.draw-director .dd-checklist dt { color: #a7a5b3; font-size: 12.5px; }
+.draw-director .dd-checklist dd { color: #7ae2a8; font-size: 13px; font-weight: 650; }
+.dd-fmt-blueprint {
+  display: grid; grid-template-columns: minmax(0, 1.35fr) auto minmax(0, 1fr) auto minmax(0, 1.15fr);
+  gap: 10px; align-items: stretch;
+}
+@media (max-width: 820px) {
+  .dd-fmt-blueprint { grid-template-columns: 1fr; }
+  .dd-bp-arrow { transform: rotate(90deg); justify-self: center; }
+}
+.dd-bp-stage {
+  padding: 13px 14px; border-radius: 14px; background: #101015;
+  border: 1px solid rgba(255, 255, 255, .10); display: flex; flex-direction: column; gap: 6px;
+}
+.dd-bp-stage--pi { background: rgba(255, 159, 10, .06); border-color: rgba(255, 159, 10, .34); }
+.dd-bp-stage--ko { background: rgba(229, 193, 120, .07); border-color: rgba(229, 193, 120, .38); }
+.dd-bp-kicker { font-size: 10.5px; font-weight: 750; letter-spacing: .06em; text-transform: uppercase; color: #f5dda3; }
+.dd-bp-stage strong { font-size: 14.5px; font-weight: 750; color: #ffffff; }
+.dd-bp-stage span { font-size: 11.5px; color: #b6b4c2; line-height: 1.35; }
+.dd-bp-arrow { align-self: center; color: #e5c178; font-size: 18px; font-weight: 700; }
+.dd-bp-grps { display: flex; flex-wrap: wrap; gap: 6px; margin: 2px 0; }
+.dd-bp-grp {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 7px; border-radius: 8px;
+  background: rgba(255, 255, 255, .04); border: 1px solid rgba(255, 255, 255, .08);
+}
+.dd-bp-badge {
+  width: 18px; height: 18px; border-radius: 5px; display: grid; place-items: center;
+  font-size: 10.5px; font-weight: 800; color: #ffffff;
+}
+.dd-bp-dots { display: inline-flex; gap: 3px; }
+.dd-bp-dots i { width: 6px; height: 6px; border-radius: 50%; display: block; background: rgba(255, 255, 255, .18); }
+.dd-bp-dots i.is-dir { background: #30d158; }
+.dd-bp-dots i.is-pi { background: #ff9f0a; }
+.dd-bp-rungs { display: flex; flex-wrap: wrap; gap: 5px; margin: 2px 0; }
+.dd-bp-rungs span {
+  padding: 3px 8px; border-radius: 7px; font-size: 11px; font-weight: 700; color: #ffffff;
+  background: rgba(255, 255, 255, .07); border: 1px solid rgba(255, 255, 255, .12);
+}
+.dd-bp-rungs span.is-fin { background: rgba(229, 193, 120, .20); border-color: rgba(229, 193, 120, .55); color: #f5dda3; }
+
+/* Keep Director toasts crisp and anchored bottom-right so they never overlap top header badges */
+.dd-toast {
+  position: fixed !important;
+  top: auto !important;
+  bottom: 24px !important;
+  right: 24px !important;
+  z-index: 9999 !important;
+  background: #17171f !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(229, 193, 120, .45) !important;
+  padding: 10px 16px !important;
+  border-radius: 12px !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, .68) !important;
+  font-size: 12.5px !important;
+  font-weight: 600 !important;
+}

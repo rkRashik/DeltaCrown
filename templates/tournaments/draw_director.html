@@ -1546,18 +1546,34 @@
           </button>
         </nav>
 
-        {# ── TAB 1: Structure & Seeding ── #}
+        {# ── TAB 1: Preflight & Visual Format Blueprint ── #}
         <div id="tab-preflight" class="wizard-tab-panel active">
-          <h2 class="dd-pref-title">Launch readiness</h2>
-          <dl class="dd-checklist">
-            <div><dt>Connection</dt><dd id="dd-preflight-connection">Connecting</dd></div>
-            <div><dt>Group capacity</dt><dd id="dd-preflight-capacity">Checking slots</dd></div>
-            <div><dt>Advancement</dt><dd id="dd-preflight-advancement">Checking rules</dd></div>
-          </dl>
-          <section class="dd-preflight-audio" aria-labelledby="dd-audio-title">
-            <h2 class="dd-pref-title" id="dd-audio-title">Audience soundtrack</h2>
-            <p>Choose music, voice and language before launch. These settings apply to every viewer. Sound playback may require a tap; spoken voice depends on the device. Changes in the monitor after launch affect only your device.</p>
-            <div id="dd-audio-preflight"><p id="dd-audio-fallback">Audio controls are loading.</p></div>
+          <div class="dd-pref-grid">
+            <section class="dd-pref-card">
+              <div class="dd-pref-head">
+                <h2 class="dd-pref-title">Launch readiness</h2>
+                <span class="dd-pref-sub">Everything is checked automatically before going live.</span>
+              </div>
+              <dl class="dd-checklist">
+                <div><dt>Connection</dt><dd id="dd-preflight-connection">Connecting</dd></div>
+                <div><dt>Group capacity</dt><dd id="dd-preflight-capacity">Checking slots</dd></div>
+                <div><dt>Advancement</dt><dd id="dd-preflight-advancement">Checking rules</dd></div>
+              </dl>
+            </section>
+            <section class="dd-pref-card dd-preflight-audio" aria-labelledby="dd-audio-title">
+              <div class="dd-pref-head">
+                <h2 class="dd-pref-title" id="dd-audio-title">Broadcast soundtrack &amp; voice</h2>
+                <span class="dd-pref-sub">Applied to all viewers automatically when you launch.</span>
+              </div>
+              <div id="dd-audio-preflight"><p id="dd-audio-fallback">Audio controls are loading.</p></div>
+            </section>
+          </div>
+          <section class="dd-pref-card dd-pref-diagram-card" aria-label="Tournament format blueprint">
+            <div class="dd-pref-head">
+              <h2 class="dd-pref-title">Tournament Format Blueprint</h2>
+              <span class="dd-pref-sub" id="dd-pref-diagram-summary">Live preview of how groups, qualification, and knockout stages connect.</span>
+            </div>
+            <div id="dd-pref-format-diagram" class="dd-fmt-blueprint"></div>
           </section>
         </div>
         <div id="tab-structure" class="wizard-tab-panel">
@@ -2659,11 +2675,12 @@
 
   function showToast(msg, type) {
     type = type || 'error';
+    document.querySelectorAll('.dd-toast').forEach(el => el.remove());
     const toast = document.createElement('div');
     toast.className = 'dd-toast dd-toast-' + type;
     toast.textContent = msg;
     document.body.appendChild(toast);
-    setTimeout(() => toast.remove(), 5000);
+    setTimeout(() => toast.remove(), 3500);
   }
 
   // ══════════════════════════════════════════════
@@ -3426,7 +3443,75 @@
   function sendScene(scene, paused) {
     if (!ws || ws.readyState !== WebSocket.OPEN) { showToast('Not connected to broadcast room', 'error'); return; }
     ws.send(JSON.stringify({ action: 'set_scene', scene: scene, paused: !!paused }));
+    const label = SCENE_LABELS[scene] || scene;
+    showToast(paused ? ('Broadcast paused on ' + label) : ('On Air: ' + label + ' (synced live)'), 'success');
   }
+
+  const PLAY_IN_ENABLED = {{ play_in_enabled|yesno:"true,false" }};
+  const PLAY_IN_CFG = {{ play_in_config_json|safe }};
+
+  function renderPreflightDiagram() {
+    const box = document.getElementById('dd-pref-format-diagram');
+    const sumEl = document.getElementById('dd-pref-diagram-summary');
+    if (!box) return;
+    const ng = Math.max(1, parseInt(document.getElementById('cfg-num-groups')?.value, 10) || (GROUP_ARCH.num_groups || ({{ participant_count|default:18 }} === 18 ? 6 : 4)));
+    const gs = Math.max(2, parseInt(document.getElementById('cfg-group-size')?.value, 10) || (GROUP_ARCH.group_size || ({{ participant_count|default:18 }} === 18 ? 3 : 4)));
+    const adv = Math.max(1, parseInt(document.getElementById('cfg-adv-count')?.value, 10) || (GROUP_ARCH.advancement_count || 2));
+    const directTotal = ng * adv;
+    const piEnabled = !!PLAY_IN_ENABLED && gs > adv;
+    const piCount = piEnabled ? ng : 0;
+    const piAdv = piEnabled ? Number(PLAY_IN_CFG.advancement_count || 4) : 0;
+    const koTotal = directTotal + piAdv;
+    const s1Matches = ng * (gs * (gs - 1) / 2);
+    const s2Matches = piEnabled && piCount >= 2 ? (piCount * (piCount - 1) / 2) : 0;
+    const s3Matches = Math.max(0, koTotal - 1);
+    const totalMatches = s1Matches + s2Matches + s3Matches;
+    const groupColors = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#32ade6', '#ff375f', '#64d2ff', '#ffd60a'];
+    const chips = Array.from({ length: Math.min(ng, 8) }, (_, i) => {
+      const letter = String.fromCharCode(65 + i);
+      const col = groupColors[i % groupColors.length];
+      const dots = Array.from({ length: Math.min(gs, 6) }, (_, si) => {
+        const cls = si < adv ? 'is-dir' : (piEnabled && si === adv ? 'is-pi' : 'is-out');
+        return '<i class="' + cls + '"></i>';
+      }).join('');
+      return '<div class="dd-bp-grp"><span class="dd-bp-badge" style="background:' + col + '">' + letter + '</span><span class="dd-bp-dots">' + dots + '</span></div>';
+    }).join('');
+    if (sumEl) {
+      sumEl.textContent = (ng * gs) + ' slots · ' + ng + ' groups × ' + gs + ' · ' + totalMatches + ' total tournament matches';
+    }
+    const stage2 = piEnabled
+      ? '<div class="dd-bp-arrow" aria-hidden="true">→</div>' +
+        '<div class="dd-bp-stage dd-bp-stage--pi">' +
+        '<div class="dd-bp-kicker">Stage 2 · Second Chance</div>' +
+        '<strong>' + piCount + ' → Top ' + piAdv + ' Qualify</strong>' +
+        '<span>All #' + (adv + 1) + ' finishers · Fresh 0 pts · ' + s2Matches + ' matches</span>' +
+        '</div>'
+      : '';
+    box.innerHTML =
+      '<div class="dd-bp-stage">' +
+        '<div class="dd-bp-kicker">Stage 1 · Group Stage</div>' +
+        '<strong>' + ng + ' Groups × ' + gs + ' Players</strong>' +
+        '<div class="dd-bp-grps">' + chips + '</div>' +
+        '<span>Top ' + adv + '/group direct (' + directTotal + ') · ' + s1Matches + ' matches</span>' +
+      '</div>' +
+      stage2 +
+      '<div class="dd-bp-arrow" aria-hidden="true">→</div>' +
+      '<div class="dd-bp-stage dd-bp-stage--ko">' +
+        '<div class="dd-bp-kicker">Stage ' + (piEnabled ? '3' : '2') + ' · Knockout</div>' +
+        '<strong>' + koTotal + '-Player Bracket</strong>' +
+        '<div class="dd-bp-rungs">' + (koTotal >= 16 ? '<span>R16</span><span>QF</span><span>SF</span><span class="is-fin">Final 🏆</span>' : '<span>QF</span><span>SF</span><span class="is-fin">Final 🏆</span>') + '</div>' +
+        '<span>' + s3Matches + ' elimination matches → 1 Champion</span>' +
+      '</div>';
+  }
+  const origArch = window.DrawDirector?.onArchChange;
+  if (origArch && window.DrawDirector) {
+    window.DrawDirector.onArchChange = function () { origArch.apply(this, arguments); renderPreflightDiagram(); };
+  }
+  const origOpenCfg = window.DrawDirector?.openConfig;
+  if (origOpenCfg && window.DrawDirector) {
+    window.DrawDirector.openConfig = function () { origOpenCfg.apply(this, arguments); setTimeout(renderPreflightDiagram, 60); };
+  }
+  setTimeout(renderPreflightDiagram, 200);
 
   function _previewBaseUrl() {
     return document.getElementById('dd-open-spec')?.href || '';

@@ -164,6 +164,11 @@ class GroupDrawDirectorView(LoginRequiredMixin, TemplateView):
             pass
         ctx["group_arch_json"] = json.dumps(arch)
 
+        from apps.tournaments.services.play_in_stage_service import get_play_in_config, is_play_in_enabled
+        pi_cfg = get_play_in_config(tournament)
+        ctx["play_in_enabled"] = is_play_in_enabled(tournament)
+        ctx["play_in_config_json"] = json.dumps(pi_cfg)
+
         return ctx
 
 
@@ -307,3 +312,45 @@ def smart_group_presets(request, slug):
     ).count()
     presets = compute_group_presets(count)
     return JsonResponse({"player_count": count, "presets": presets})
+
+
+_DRAW_SOUND_ALLOWLIST = {
+    "championship": "bgm-championship.mp3",
+    "arena": "bgm-arena.mp3",
+    "suspense": "bgm-suspense.mp3",
+    "open": "sfx-open.mp3",
+    "anticipation": "sfx-anticipation.mp3",
+    "tick": "sfx-tick.wav",
+    "reveal": "sfx-reveal.mp3",
+    "celebrate": "sfx-celebrate.mp3",
+    "finalize": "sfx-finalize.mp3",
+}
+
+
+def draw_sound_blob(request, track):
+    """Stream allowlisted Live Draw audio bytes as application/octet-stream for Web Audio decode.
+
+    Avoids .mp3/.wav URLs and audio/* MIME types so desktop download managers (e.g. IDM)
+    never hijack live ceremony audio playback with download popups.
+    """
+    from pathlib import Path
+    from django.conf import settings
+    from django.contrib.staticfiles import finders
+    from django.http import Http404, HttpResponse
+
+    filename = _DRAW_SOUND_ALLOWLIST.get(str(track or "").strip().lower())
+    if not filename:
+        raise Http404("Unknown draw sound asset.")
+
+    resolved = finders.find(f"tournaments/draw/audio/{filename}")
+    if not resolved:
+        candidate = Path(settings.BASE_DIR) / "static" / "tournaments" / "draw" / "audio" / filename
+        resolved = str(candidate) if candidate.is_file() else None
+    if not resolved:
+        raise Http404("Draw sound asset not found.")
+
+    data = Path(resolved).read_bytes()
+    resp = HttpResponse(data, content_type="application/octet-stream")
+    resp["Cache-Control"] = "public, max-age=86400"
+    resp["X-Content-Type-Options"] = "nosniff"
+    return resp

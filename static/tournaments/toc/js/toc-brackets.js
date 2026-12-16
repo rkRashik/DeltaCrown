@@ -447,6 +447,82 @@
   /* ================================================================
    *  GROUP STAGE VIEW
    * ================================================================ */
+  function renderStageRoadmapBanner(data) {
+    var cfg = window.TOC_CONFIG || {};
+    if (cfg.tournamentFormat !== 'group_playoff') return '';
+    var groups = (data && data.groups) ? data.groups : [];
+    var primaryGroups = groups.filter(function(g) { return g.stage_role !== 'play_in'; });
+    var playInGroups = groups.filter(function(g) { return g.stage_role === 'play_in'; });
+    var pi = (data && data.play_in_stage) ? data.play_in_stage : {};
+    var piOn = !!pi.enabled;
+    var ng = primaryGroups.length || 6;
+    var gs = (primaryGroups[0] && primaryGroups[0].max_participants) ? primaryGroups[0].max_participants : 3;
+    var adv = (primaryGroups[0] && primaryGroups[0].advancement_count) ? primaryGroups[0].advancement_count : 2;
+    var directTotal = ng * adv;
+    var piCount = piOn ? ng : 0;
+    var piAdv = piOn ? (parseInt(pi.advancement_count, 10) || 4) : 0;
+    var koSize = directTotal + piAdv;
+    var s1Played = 0, s1Total = 0, s2Played = 0, s2Total = 0;
+    primaryGroups.forEach(function(g) { s1Played += (g.matches_completed || 0); s1Total += (g.matches_total || 0); });
+    playInGroups.forEach(function(g) { s2Played += (g.matches_completed || 0); s2Total += (g.matches_total || 0); });
+    var s1Exp = ng * (gs * (gs - 1) / 2);
+    var s2Exp = piOn && piCount >= 2 ? (piCount * (piCount - 1) / 2) : 0;
+    var s3Exp = Math.max(0, koSize - 1);
+    var hasBracket = !!(bracketData && bracketData.exists);
+    var lockedAfterS1 = playInGroups.length > 0 || hasBracket;
+
+    var s1Status = !primaryGroups.length ? ['Setup', 'border-white/15 text-dc-text']
+      : (s1Total > 0 && s1Played >= s1Total) ? ['Complete', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
+      : s1Total > 0 ? ['Live ' + s1Played + '/' + s1Total, 'border-sky-400/40 text-sky-300 bg-sky-500/10']
+      : ['Drawn', 'border-amber-400/40 text-amber-300 bg-amber-500/10'];
+    var s2Status = !piOn ? ['Off', 'border-white/10 text-dc-text/60']
+      : !playInGroups.length ? ['Ready after Stage 1', 'border-amber-400/35 text-amber-300 bg-amber-500/10']
+      : (s2Total > 0 && s2Played >= s2Total) ? ['Complete', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
+      : ['Live ' + s2Played + '/' + s2Total, 'border-amber-400/45 text-amber-300 bg-amber-500/15'];
+    var s3Status = hasBracket ? ['Active', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
+      : ['Pending ' + koSize + ' Qualifiers', 'border-white/15 text-dc-text'];
+
+    var gColors = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#32ade6', '#ff375f', '#64d2ff', '#ffd60a'];
+    var gChips = Array.from({ length: Math.min(ng, 8) }, function(_, idx) {
+      var letter = String.fromCharCode(65 + idx);
+      return '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;font-size:11px;font-weight:800;color:#fff;background:' + gColors[idx % gColors.length] + '">' + letter + '</span>';
+    }).join('');
+
+    var actionsHtml = !lockedAfterS1
+      ? '<div class="flex items-center gap-2 flex-wrap">'
+        + '<button type="button" data-click="TOC.brackets.openMultiStageFormat" style="background:#1e2230;color:#ffffff;border:1px solid rgba(255,255,255,.18)" class="px-3 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 transition">Customize Stages</button>'
+        + '<button type="button" data-click="TOC.brackets.applyKickoffPreset" style="background:rgba(245,198,92,.18);color:#fce39c;border:1px solid rgba(245,198,92,.45)" class="px-3 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 transition">Apply 18P Kickoff Format (6×3 + 2nd Chance)</button>'
+        + '</div>'
+      : '<span style="background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.35)" class="text-[11px] font-mono px-2.5 py-1 rounded-full">Format Locked (Stage 2/3 Active)</span>';
+
+    return '<section class="mb-6 rounded-2xl p-5" style="background:#12141c;border:1px solid rgba(255,255,255,.12);color:#e5e7eb" aria-label="Tournament stage roadmap">'
+      + '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">'
+      + '<div><p style="color:#f5c65c" class="text-[10px] font-mono uppercase tracking-widest font-bold">Tournament Format Roadmap</p>'
+      + '<h3 style="color:#ffffff" class="text-base font-bold mt-0.5">' + (piOn ? '3-Stage Championship Format' : '2-Stage Group + Knockout Format') + ' <span style="color:#a1a8b8" class="text-xs font-normal ml-2">' + (s1Exp + s2Exp + s3Exp) + ' total matches</span></h3></div>'
+      + actionsHtml + '</div>'
+      + '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3">'
+      + '<div style="background:#181b26;border:1px solid rgba(255,255,255,.10)" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
+      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">1. Group Stage</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s1Status[1] + '">' + s1Status[0] + '</span></div>'
+      + '<div class="flex flex-wrap gap-1.5">' + gChips + '</div>'
+      + '<p style="color:#c2c8d6" class="text-xs">' + ng + ' groups &times; ' + gs + ' players &middot; <strong style="color:#6ee7b7">Top ' + adv + ' direct (' + directTotal + ')</strong> &middot; ' + s1Exp + ' matches</p></div>'
+      + '<div style="background:' + (piOn ? 'rgba(245,158,11,.08)' : '#161922') + ';border:1px solid ' + (piOn ? 'rgba(245,158,11,.42)' : 'rgba(255,255,255,.10)') + '" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
+      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">2. ' + esc(pi.name || 'Second Chance Group') + '</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s2Status[1] + '">' + s2Status[0] + '</span></div>'
+      + (piOn
+          ? '<div class="flex items-center gap-2 text-xs font-bold"><span style="background:rgba(245,158,11,.18);color:#fde68a;border:1px solid rgba(245,158,11,.38)" class="px-2 py-1 rounded-md">' + piCount + ' × #' + (pi.source_rank || 3) + '</span><span style="color:#f5c65c">&rarr;</span><span style="background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.38)" class="px-2 py-1 rounded-md">Top ' + piAdv + ' Qualify</span></div>'
+            + '<p style="color:#c2c8d6" class="text-xs">Fresh 0-pt round-robin &middot; ' + s2Exp + ' matches &middot; Bottom ' + Math.max(0, piCount - piAdv) + ' eliminated</p>'
+          : '<p style="color:#9ca3af" class="text-xs">Disabled. Click <strong style="color:#fff">Customize Stages</strong> to enable Second Chance Group.</p>')
+      + '</div>'
+      + '<div style="background:linear-gradient(145deg,rgba(245,198,92,.10),#181b26);border:1px solid rgba(245,198,92,.35)" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
+      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">' + (piOn ? '3' : '2') + '. Knockout Stage</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s3Status[1] + '">' + s3Status[0] + '</span></div>'
+      + '<div class="flex flex-wrap gap-1.5 text-[11px] font-bold">'
+      + (koSize >= 16 ? '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">R16 (8)</span>' : '')
+      + '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">QF (4)</span>'
+      + '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">SF (2)</span>'
+      + '<span style="background:rgba(245,198,92,.22);color:#fce39c;border:1px solid rgba(245,198,92,.48)" class="px-2 py-1 rounded-md">Final 🏆</span></div>'
+      + '<p style="color:#c2c8d6" class="text-xs">' + (piOn ? (directTotal + ' direct + ' + piAdv + ' Second Chance = ') : '') + '<strong style="color:#ffffff">' + koSize + ' players</strong> &middot; ' + s3Exp + ' matches</p></div>'
+      + '</div></section>';
+  }
+
   function renderGroupsView(data) {
     var container = document.querySelector('#groups-content');
     var meta      = document.querySelector('#groups-stage-meta');
@@ -468,11 +544,12 @@
           + '<button data-click="TOC.brackets.generate" class="px-5 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">'
           + '<i data-lucide="zap" class="w-3.5 h-3.5 inline mr-1.5"></i>Generate Fixtures</button></div>';
       } else {
-        container.innerHTML = '<div class="flex flex-col items-center justify-center py-20 text-center">'
+        container.innerHTML = renderStageRoadmapBanner(data)
+          + '<div class="flex flex-col items-center justify-center py-14 text-center">'
           + '<div class="w-16 h-16 rounded-2xl bg-dc-panel border border-dc-border flex items-center justify-center mb-5">'
           + '<i data-lucide="layout-grid" class="w-8 h-8 text-dc-text/30"></i></div>'
           + '<h3 class="text-lg font-bold text-white mb-2">No Group Stage Configured</h3>'
-          + '<p class="text-sm text-dc-text max-w-sm mb-6">Set up groups to organize ' + (cfg.isSolo ? 'players' : 'teams') + ' into pools for the ' + (cfg.format === 'group_playoff' ? 'group stage → playoff' : 'group stage') + ' format.</p>'
+          + '<p class="text-sm text-dc-text max-w-sm mb-6">Use <strong class="text-white">Apply 18P Kickoff Format</strong> above or configure custom groups below.</p>'
           + '<button data-click="TOC.brackets.openGroupConfig" class="px-5 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">'
           + '<i data-lucide="plus" class="w-3.5 h-3.5 inline mr-1.5"></i>Configure Groups</button></div>';
       }
@@ -501,7 +578,8 @@
         return '<span class="px-3 py-1.5 bg-dc-bg border border-dc-border rounded-lg text-xs text-dc-textBright font-semibold">'
           + esc(g.name) + ' <span class="text-dc-text/50 font-mono ml-1">' + (g.member_count || (g.members ? g.members.length : 0) || 0) + '</span></span>';
       }).join('');
-      container.innerHTML = '<div class="glass-box rounded-2xl border border-dc-border overflow-hidden">'
+      container.innerHTML = renderStageRoadmapBanner(data)
+        + '<div class="glass-box rounded-2xl border border-dc-border overflow-hidden">'
         + '<div class="px-8 py-14 text-center bg-gradient-to-b from-dc-panel/40 to-transparent">'
         + '<div class="w-20 h-20 rounded-2xl bg-theme/10 border border-theme/20 flex items-center justify-center mx-auto mb-6">'
         + '<i data-lucide="dice-5" class="w-10 h-10 text-theme/70"></i></div>'
@@ -613,7 +691,7 @@
         + '</div></div></div>';
     }
 
-    container.innerHTML = formatInfoHtml + '<div class="' + colClass + '">' + cardsHtml + '</div>' + playInHtml + auditHtml + extra;
+    container.innerHTML = renderStageRoadmapBanner(data) + formatInfoHtml + '<div class="' + colClass + '">' + cardsHtml + '</div>' + playInHtml + auditHtml + extra;
     iconsRefresh();
   }
 
@@ -2851,12 +2929,89 @@
     }
   }
 
+  async function openMultiStageFormat() {
+    var pi = (groupsData && groupsData.play_in_stage) ? groupsData.play_in_stage : {};
+    var html = '<div class="p-6 space-y-4 max-w-lg">'
+      + '<h3 class="text-lg font-bold text-white">Customize Multi-Stage Format</h3>'
+      + '<p class="text-xs text-dc-text">Configure Stage 2 (Second Chance Group) before generating Stage 2 or Knockout.</p>'
+      + '<label class="flex items-center gap-3 p-3 rounded-xl bg-dc-bg border border-dc-border cursor-pointer">'
+      + '<input type="checkbox" id="ms-pi-enabled" class="w-4 h-4 accent-amber-400" ' + (pi.enabled ? 'checked' : '') + '>'
+      + '<div><span class="text-sm font-bold text-white block">Enable Stage 2 · Second Chance Group</span>'
+      + '<span class="text-xs text-dc-text">Third-place finishers play a fresh 0-pt round-robin for remaining Knockout spots.</span></div></label>'
+      + '<div class="grid grid-cols-2 gap-3">'
+      + '<div><label class="text-xs text-dc-text block mb-1">Stage 2 Name</label>'
+      + '<input id="ms-pi-name" type="text" value="' + esc(pi.name || 'Second Chance Group') + '" class="w-full px-3 py-2 rounded-lg bg-dc-bg border border-dc-border text-sm text-white"></div>'
+      + '<div><label class="text-xs text-dc-text block mb-1">Source Rank from Groups</label>'
+      + '<input id="ms-pi-rank" type="number" min="2" max="8" value="' + (pi.source_rank || 3) + '" class="w-full px-3 py-2 rounded-lg bg-dc-bg border border-dc-border text-sm text-white"></div>'
+      + '</div>'
+      + '<div><label class="text-xs text-dc-text block mb-1">Qualifiers Advancing from Stage 2 to Knockout</label>'
+      + '<input id="ms-pi-adv" type="number" min="1" max="16" value="' + (pi.advancement_count || 4) + '" class="w-full px-3 py-2 rounded-lg bg-dc-bg border border-dc-border text-sm text-white"></div>'
+      + '<div class="flex justify-end gap-2 pt-2">'
+      + '<button type="button" data-click="TOC.brackets.closeOverlay" class="px-4 py-2 rounded-lg border border-dc-border text-xs font-bold text-dc-text">Cancel</button>'
+      + '<button type="button" data-click="TOC.brackets.saveMultiStageFormat" class="px-5 py-2 rounded-lg bg-theme text-dc-bg text-xs font-black uppercase">Save Format</button>'
+      + '</div></div>';
+    showOverlay('multi-stage-format', html);
+  }
+
+  async function saveMultiStageFormat() {
+    try {
+      var enabled = !!document.getElementById('ms-pi-enabled')?.checked;
+      var name = (document.getElementById('ms-pi-name')?.value || 'Second Chance Group').trim();
+      var sourceRank = parseInt(document.getElementById('ms-pi-rank')?.value, 10) || 3;
+      var advCount = parseInt(document.getElementById('ms-pi-adv')?.value, 10) || 4;
+      await API.post('groups/play-in/config/', {
+        enabled: enabled,
+        name: name,
+        source_rank: sourceRank,
+        advancement_count: advCount,
+        points_win: 3,
+        points_draw: 1,
+        points_loss: 0,
+      });
+      closeOverlay();
+      toast('Multi-stage format updated', 'success');
+      await refresh({ force: true, useCache: false });
+    } catch (e) {
+      toast(parseError(e), 'error');
+    }
+  }
+
+  async function applyKickoffPreset() {
+    try {
+      if (!groupsData || !groupsData.exists || !groupsData.groups || !groupsData.groups.length) {
+        await API.post('groups/configure/', {
+          num_groups: 6,
+          group_size: 3,
+          format: 'round_robin',
+          advancement_count: 2,
+          points_win: 3,
+          points_draw: 1,
+          points_loss: 0,
+        });
+      }
+      await API.post('groups/play-in/config/', {
+        enabled: true,
+        name: 'Second Chance Group',
+        source_rank: 3,
+        advancement_count: 4,
+        points_win: 3,
+        points_draw: 1,
+        points_loss: 0,
+      });
+      toast('18-Player Kickoff Format applied (6 Groups × 3 + Second Chance Top 4 → Round of 16)', 'success');
+      await refresh({ force: true, useCache: false });
+    } catch (e) {
+      toast(parseError(e), 'error');
+    }
+  }
+
   window.TOC = window.TOC || {};
   window.TOC.brackets = {
     init: init, refresh: refresh, generate: generate, resetBracket: resetBracket, publish: publish,
     shareBracket: shareBracket,
     saveSeedOrder: saveSeedOrder, resolveTie: resolveTie, refreshGroups: refreshGroups, recalcStandings: recalcStandings,
     openGroupConfig: openGroupConfig, confirmGroupConfig: confirmGroupConfig,
+    openMultiStageFormat: openMultiStageFormat, saveMultiStageFormat: saveMultiStageFormat, applyKickoffPreset: applyKickoffPreset,
     openFormatConfig: openFormatConfig,
     confirmFormatConfig: confirmFormatConfig,
     closeFormatConfig: closeFormatConfig,

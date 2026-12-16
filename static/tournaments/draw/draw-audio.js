@@ -1,33 +1,23 @@
 /* OwnLobby Live Draw Broadcast Audio & Announcer Engine.
  *
  * Loads BEFORE broadcast.js so every WebSocket message and ceremony phase is captured from frame 1.
- * Uses native HTMLAudioElement (same-origin MP3 + WAV tick) unlocked synchronously inside the user's
- * tap gesture for reliable playback on iOS Safari, Android Chrome, and Messenger WebView.
+ * Uses pure Web Audio API (AudioContext + fetch('/tournaments/draw/sound/<key>/') -> decodeAudioData)
+ * with ZERO <audio> elements and ZERO .mp3 URLs — preventing desktop download managers (IDM) from
+ * intercepting ceremony audio while delivering seamless looping and zero-latency SFX on mobile & desktop.
  */
 (function () {
   'use strict';
 
   var bcRoot = document.getElementById('bc-root');
   var audience = !!(bcRoot || document.querySelector('.spec-draw'));
-  var AUDIO_BASE = (bcRoot && bcRoot.dataset.audioBase) || '/static/tournaments/draw/audio/';
-  if (AUDIO_BASE.slice(-1) !== '/') AUDIO_BASE += '/';
+  var SOUND_API_BASE = '/tournaments/draw/sound/';
 
   var TRACK_ALIASES = {
     championship: 'championship', arena: 'arena', suspense: 'suspense',
     ceremony: 'championship', ambient: 'suspense',
   };
-  var TRACK_FILES = {
-    championship: 'bgm-championship.mp3',
-    arena: 'bgm-arena.mp3',
-    suspense: 'bgm-suspense.mp3',
-  };
-  var SFX_FILES = {
-    open: 'sfx-open.mp3',
-    anticipation: 'sfx-anticipation.mp3',
-    tick: 'sfx-tick.wav',
-    reveal: 'sfx-reveal.mp3',
-    celebrate: 'sfx-celebrate.mp3',
-    finalize: 'sfx-finalize.mp3',
+  var VALID_SFX = {
+    open: true, anticipation: true, tick: true, reveal: true, celebrate: true, finalize: true,
   };
   var VOICE_STYLES = {
     sports:  { rateMul: 1.00, pitch: 0.96 },
@@ -79,7 +69,7 @@
     };
   }
 
-  // ── Playback Engine ────────────────────────────────────────────────────
+  // ── Pure Web Audio API Playback Engine (Zero <audio> tags / Zero IDM hijack) ──
   var synth = window.speechSynthesis || null;
   var enabled = false;
   var live = false;
@@ -88,25 +78,99 @@
   var said = new Set();
   var log = (window.__drawAudioLog = []);
 
-  var bgmEl = null;
-  var bgmTrackLoaded = '';
-  var rampRaf = 0;
-  var sfxPool = {};
-  var tickIdx = 0;
-  var tickPool = [];
+  var AudioCtx = window.AudioContext || window.webkitAudioContext || null;
+  var ctx = null;
+  var masterGain = null;
+  var bgmGain = null;
+  var sfxGain = null;
+  var bgmNode = null;
+  var bgmTrackPlaying = '';
+  var bgmStartedAt = 0;
+  var bgmWantPlay = false;
+  var decodedCache = {};
+  var inflightFetch = {};
+
+  function ensureContext() {
+    if (!AudioCtx) return null;
+    if (!ctx) {
+      try {
+        ctx = new AudioCtx();
+        masterGain = ctx.createGain();
+        bgmGain = ctx.createGain();
+        sfxGain = ctx.createGain();
+        bgmGain.gain.value = 0;
+        sfxGain.gain.value = 1;
+        bgmGain.connect(masterGain);
+        sfxGain.connect(masterGain);
+        masterGain.connect(ctx.destination);
+      } catch (_) { ctx = null; }
+    }
+    return ctx;
+  }
+
+  function unlockContext() {
+    var c = ensureContext();
+    if (!c) return Promise.resolve(false);
+    try {
+      // iOS Safari synchronous silent-buffer unlock inside tap gesture
+      var silent = c.createBuffer(1, 1, 22050);
+      var src = c.createBufferSource();
+      src.buffer = silent;
+      src.connect(c.destination);
+      src.start(0);
+    } catch (_) {}
+    if (c.state === 'suspended' && typeof c.resume === 'function') {
+      return c.resume().then(function () {
+        autoplayBlocked = (c.state !== 'running');
+        return !autoplayBlocked;
+      }).catch(function () {
+        autoplayBlocked = true;
+        return false;
+      });
+    }
+    autoplayBlocked = (c.state !== 'running');
+    return Promise.resolve(!autoplayBlocked);
+  }
+
+  function loadSoundBuffer(key) {
+    if (decodedCache[key]) return Promise.resolve(decodedCache[key]);
+    if (inflightFetch[key]) return inflightFetch[key];
+    var c = ensureContext();
+    if (!c) return Promise.resolve(null);
+    inflightFetch[key] = fetch(SOUND_API_BASE + encodeURIComponent(key) + '/', {
+      credentials: 'same-origin',
+      headers: { 'Accept': 'application/octet-stream' },
+    }).then(function (resp) {
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      return resp.arrayBuffer();
+    }).then(function (arr) {
+      return c.decodeAudioData(arr);
+    }).then(function (audioBuf) {
+      decodedCache[key] = audioBuf;
+      delete inflightFetch[key];
+      return audioBuf;
+    }).catch(function (err) {
+      delete inflightFetch[key];
+      log.push({ loadError: key, error: String(err && err.message || err) });
+      return null;
+    });
+    return inflightFetch[key];
+  }
 
   window.OwnLobbyDrawAudio = {
     settings: currentSettings,
     status: function () {
+      var playing = !!(bgmNode && ctx && ctx.state === 'running');
       return {
         enabled: enabled,
         live: live,
         music: prefs.music,
         sfx: prefs.sfx,
         track: prefs.track,
-        bgmPlaying: !!(bgmEl && !bgmEl.paused),
-        bgmTime: bgmEl ? Number(bgmEl.currentTime.toFixed(2)) : 0,
+        bgmPlaying: playing,
+        bgmTime: playing ? Number((ctx.currentTime - bgmStartedAt).toFixed(2)) : 0,
         autoplayBlocked: autoplayBlocked,
+        engine: 'webaudio',
       };
     },
   };
@@ -120,146 +184,139 @@
     showAudioToast._t = setTimeout(function () { toast.hidden = true; }, 2400);
   }
 
-  function createAudioEl(src, loop) {
-    var a = new Audio();
-    a.preload = 'auto';
-    a.loop = !!loop;
-    a.playsInline = true;
-    a.setAttribute('playsinline', '');
-    a.src = src;
-    return a;
-  }
-
-  function ensureBgm(trackKey) {
-    var key = validTrack(trackKey);
-    var src = AUDIO_BASE + TRACK_FILES[key];
-    if (!bgmEl) {
-      bgmEl = createAudioEl(src, true);
-      bgmTrackLoaded = key;
-    } else if (bgmTrackLoaded !== key) {
-      var wasPlaying = !bgmEl.paused;
-      bgmEl.pause();
-      bgmEl.src = src;
-      bgmEl.load();
-      bgmTrackLoaded = key;
-      if (wasPlaying && enabled && prefs.music && live) startBgm();
-    }
-    return bgmEl;
-  }
-
   function targetBgmVol() {
     if (!enabled || !prefs.music) return 0;
     return Math.max(0, Math.min(1, Number(prefs.musicVol || 0.42) * (speaking ? 0.22 : 1.0)));
   }
 
   function rampBgmVolume(target, durationMs, onDone) {
-    if (!bgmEl) { if (onDone) onDone(); return; }
-    cancelAnimationFrame(rampRaf);
-    var startVol = bgmEl.volume;
+    if (!bgmGain || !ctx) { if (onDone) onDone(); return; }
+    var now = ctx.currentTime;
+    var dur = Math.max(0.02, (durationMs || 250) / 1000);
     var endVol = Math.max(0, Math.min(1, target));
-    if (!durationMs || durationMs <= 16) {
-      bgmEl.volume = endVol;
-      if (onDone) onDone();
-      return;
+    try {
+      bgmGain.gain.cancelScheduledValues(now);
+      bgmGain.gain.setValueAtTime(bgmGain.gain.value, now);
+      bgmGain.gain.linearRampToValueAtTime(endVol, now + dur);
+    } catch (_) {
+      bgmGain.gain.value = endVol;
     }
-    var t0 = performance.now();
-    function step(now) {
-      var p = Math.min(1, (now - t0) / durationMs);
-      bgmEl.volume = Math.max(0, Math.min(1, startVol + (endVol - startVol) * p));
-      if (p < 1) rampRaf = requestAnimationFrame(step);
-      else if (onDone) onDone();
+    if (onDone) setTimeout(onDone, Math.ceil(dur * 1000) + 20);
+  }
+
+  function ensureBgm(trackKey) {
+    var key = validTrack(trackKey);
+    loadSoundBuffer(key);
+    if (bgmTrackPlaying && bgmTrackPlaying !== key && bgmNode) {
+      var shouldRestart = enabled && prefs.music && live;
+      stopBgmImmediate();
+      if (shouldRestart) startBgm();
     }
-    rampRaf = requestAnimationFrame(step);
+    return key;
+  }
+
+  function stopBgmImmediate() {
+    bgmWantPlay = false;
+    if (bgmNode) {
+      try { bgmNode.stop(); bgmNode.disconnect(); } catch (_) {}
+      bgmNode = null;
+    }
+    bgmTrackPlaying = '';
   }
 
   function startBgm() {
     if (!enabled || !prefs.music) return;
-    var a = ensureBgm(prefs.track);
-    a.volume = Math.max(0.02, targetBgmVol() * 0.25);
-    var p = a.play();
-    log.push({ music: 'start', track: prefs.track });
-    if (p && typeof p.then === 'function') {
-      p.then(function () {
-        autoplayBlocked = false;
-        updateSoundGate();
-        rampBgmVolume(targetBgmVol(), 550);
-      }).catch(function (err) {
-        autoplayBlocked = true;
-        log.push({ music: 'blocked', error: String(err && err.name || err) });
-        updateSoundGate();
-      });
-    } else {
-      rampBgmVolume(targetBgmVol(), 550);
+    var c = ensureContext();
+    if (!c) return;
+    var key = validTrack(prefs.track);
+    bgmWantPlay = true;
+    if (bgmNode && bgmTrackPlaying === key && c.state === 'running') {
+      rampBgmVolume(targetBgmVol(), 350);
+      return;
     }
+    log.push({ music: 'start', track: key });
+    unlockContext().then(function (ok) {
+      if (!bgmWantPlay || !enabled || !prefs.music) return;
+      if (!ok) {
+        autoplayBlocked = true;
+        log.push({ music: 'blocked', error: 'AudioContext suspended' });
+        updateSoundGate();
+        return;
+      }
+      autoplayBlocked = false;
+      updateSoundGate();
+      loadSoundBuffer(key).then(function (buf) {
+        if (!buf || !bgmWantPlay || !enabled || !prefs.music || validTrack(prefs.track) !== key) return;
+        stopBgmImmediate();
+        bgmWantPlay = true;
+        try {
+          var node = c.createBufferSource();
+          node.buffer = buf;
+          node.loop = true;
+          node.connect(bgmGain);
+          bgmGain.gain.setValueAtTime(0.01, c.currentTime);
+          node.start(0);
+          bgmNode = node;
+          bgmTrackPlaying = key;
+          bgmStartedAt = c.currentTime;
+          rampBgmVolume(targetBgmVol(), 550);
+        } catch (err) {
+          log.push({ music: 'error', error: String(err && err.message || err) });
+        }
+      });
+    });
   }
 
   function stopBgm(fadeMs) {
-    if (!bgmEl) return;
+    bgmWantPlay = false;
+    if (!bgmNode) return;
     log.push({ music: 'stop', fadeMs: fadeMs || 280 });
+    var nodeRef = bgmNode;
     rampBgmVolume(0, fadeMs || 280, function () {
-      if (bgmEl && bgmEl.volume <= 0.01) bgmEl.pause();
+      if (!bgmWantPlay && bgmNode === nodeRef) {
+        stopBgmImmediate();
+      }
     });
-  }
-
-  function playTick() {
-    if (!enabled || prefs.sfx === false) return;
-    if (!tickPool.length) {
-      for (var i = 0; i < 4; i++) tickPool.push(createAudioEl(AUDIO_BASE + SFX_FILES.tick, false));
-    }
-    var a = tickPool[tickIdx % tickPool.length];
-    tickIdx++;
-    try {
-      a.currentTime = 0;
-      a.volume = 0.42;
-      var p = a.play();
-      if (p && p.catch) p.catch(function () {});
-    } catch (_) {}
   }
 
   function playSfx(name) {
-    if (!enabled || prefs.sfx === false) return;
-    if (name === 'tick') { playTick(); return; }
-    var file = SFX_FILES[name];
-    if (!file) return;
-    var a = sfxPool[name];
-    if (!a) {
-      a = createAudioEl(AUDIO_BASE + file, false);
-      sfxPool[name] = a;
+    if (!enabled || prefs.sfx === false || !VALID_SFX[name]) return;
+    var c = ensureContext();
+    if (!c) return;
+    if (c.state === 'suspended') {
+      c.resume().catch(function () {});
     }
-    try {
-      a.pause();
-      a.currentTime = 0;
-      a.volume = Math.min(1, Math.max(0.35, Number(prefs.musicVol || 0.42) * 1.45));
-      var p = a.play();
-      if (p && p.catch) p.catch(function () {});
-      log.push({ sfx: name });
-    } catch (_) {}
+    loadSoundBuffer(name).then(function (buf) {
+      if (!buf || !enabled || prefs.sfx === false || !ctx || ctx.state !== 'running') return;
+      try {
+        var src = ctx.createBufferSource();
+        var g = ctx.createGain();
+        var vol = name === 'tick' ? 0.42 : Math.min(1, Math.max(0.35, Number(prefs.musicVol || 0.42) * 1.45));
+        g.gain.value = vol;
+        src.buffer = buf;
+        src.connect(g);
+        g.connect(sfxGain);
+        src.start(0);
+        if (name !== 'tick') log.push({ sfx: name });
+      } catch (_) {}
+    });
   }
 
   function unlockAndStart(showFeedback) {
-    var a = ensureBgm(prefs.track);
-    // Prime SFX pool
-    ['open', 'anticipation', 'reveal', 'celebrate', 'finalize'].forEach(function (k) {
-      if (!sfxPool[k]) sfxPool[k] = createAudioEl(AUDIO_BASE + SFX_FILES[k], false);
-    });
-    if (!tickPool.length) {
-      for (var i = 0; i < 4; i++) tickPool.push(createAudioEl(AUDIO_BASE + SFX_FILES.tick, false));
-    }
+    unlockContext().then(function () {
+      // Pre-warm BGM & SFX buffers cleanly via octet-stream fetch (zero IDM popups)
+      loadSoundBuffer(validTrack(prefs.track));
+      ['tick', 'open', 'anticipation', 'reveal', 'celebrate', 'finalize'].forEach(loadSoundBuffer);
 
-    if (live && prefs.music) {
-      startBgm();
-      if (showFeedback) showAudioToast('Broadcast sound on');
-    } else {
-      // Prime BGM silently inside user gesture so later startBgm() plays without another tap,
-      // AND play a soft audible tick so the user immediately hears their tap worked!
-      a.volume = 0;
-      var p = a.play();
-      if (p && p.then) {
-        p.then(function () { a.pause(); a.currentTime = 0; autoplayBlocked = false; updateSoundGate(); }).catch(function () {});
+      if (live && prefs.music) {
+        startBgm();
+        if (showFeedback) showAudioToast('Broadcast sound on');
+      } else {
+        playSfx('tick');
+        updateSoundGate();
+        if (showFeedback) showAudioToast(live ? 'Sound effects on' : 'Sound ready — music starts with the draw');
       }
-      playTick();
-      if (showFeedback) showAudioToast(live ? 'Sound effects on' : 'Sound ready — music starts with the draw');
-    }
+    });
   }
 
   // ── Voice Announcer ────────────────────────────────────────────────────
@@ -349,7 +406,7 @@
     var nextTrack = validTrack(audio.track);
     if (nextTrack !== prefs.track) {
       prefs.track = nextTrack;
-      if (bgmEl) ensureBgm(nextTrack);
+      if (bgmNode) ensureBgm(nextTrack);
     }
     if (typeof audio.musicVol === 'number') prefs.musicVol = audio.musicVol;
     if (typeof audio.voiceVol === 'number') prefs.voiceVol = audio.voiceVol;
@@ -381,7 +438,7 @@
     if (!d.name || said.has(keyOf(d))) return;
     said.add(keyOf(d));
     live = true;
-    if (enabled && prefs.music && (!bgmEl || bgmEl.paused)) startBgm();
+    if (enabled && prefs.music && !bgmNode) startBgm();
     setTimeout(function () { say(sentence('reveal', d.name, d.group)); }, 220);
   });
 
@@ -427,9 +484,10 @@
 
   document.addEventListener('visibilitychange', function () {
     if (document.hidden) {
-      if (bgmEl && !bgmEl.paused) bgmEl.pause();
-    } else if (enabled && live && prefs.music && bgmEl && bgmEl.paused) {
-      startBgm();
+      if (ctx && ctx.state === 'running') ctx.suspend().catch(function () {});
+    } else if (enabled && live && prefs.music) {
+      if (ctx && ctx.state === 'suspended') ctx.resume().catch(function () {});
+      if (!bgmNode) startBgm();
     }
   });
   window.addEventListener('pagehide', function () { hush(); stopBgm(100); });

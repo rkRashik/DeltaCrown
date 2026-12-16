@@ -2759,7 +2759,20 @@ def _get_next_phase_event(tournament, lobby, now, *, completed=False):
     events = []
 
     status = Tournament.COMPLETED if completed else tournament.status
-    can_open_entries = status in (Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN)
+    has_drawn_groups = Group.objects.filter(tournament=tournament, is_deleted=False).exists()
+    reg_closed_by_capacity = bool(
+        tournament.max_participants
+        and Registration.objects.filter(
+            tournament=tournament,
+            status__in=[Registration.CONFIRMED, Registration.AUTO_APPROVED],
+            is_deleted=False,
+        ).count() >= tournament.max_participants
+    )
+    can_open_entries = (
+        status in (Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN)
+        and not has_drawn_groups
+        and not reg_closed_by_capacity
+    )
     event_upcoming = status in (Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN, Tournament.REGISTRATION_CLOSED)
     if can_open_entries and tournament.registration_start and now < tournament.registration_start:
         events.append({
@@ -4442,6 +4455,14 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                     'The bracket will appear here once the organizer generates matchups.'
                 )
 
+            from apps.tournaments.services.play_in_stage_service import (
+                get_play_in_config as _get_pi_cfg,
+                get_primary_groups as _get_prim_groups,
+                is_play_in_enabled as _is_pi_on,
+            )
+            _prim_groups = _get_prim_groups(tournament)
+            _pi_cfg = _get_pi_cfg(tournament)
+            _pi_on = _is_pi_on(tournament)
             return _json_response({
                 'generated': False,
                 'format': tournament.format,
@@ -4452,8 +4473,17 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                     'groups_drawn': groups_drawn,
                     'status': group_status,
                     'message': group_message,
-                    'projected_seeding_pairs': projected_pairs,
-                    'projected_seeding_title': 'Projected Seeding (Cross-Match)' if projected_pairs else '',
+                    'projected_seeding_pairs': [] if _pi_on else projected_pairs,
+                    'projected_seeding_title': '' if _pi_on else ('Projected Seeding (Cross-Match)' if projected_pairs else ''),
+                    'play_in_stage': {
+                        'enabled': _pi_on,
+                        'name': _pi_cfg.get('name', 'Second Chance Group'),
+                        'source_rank': _pi_cfg.get('source_rank', 3),
+                        'advancement_count': _pi_cfg.get('advancement_count', 4),
+                        'num_groups': len(_prim_groups) or 6,
+                        'group_size': _prim_groups[0].max_participants if _prim_groups else 3,
+                        'direct_per_group': _prim_groups[0].advancement_count if _prim_groups else 2,
+                    },
                 },
             }, cache_control='private, max-age=15')
 
@@ -4913,6 +4943,14 @@ class HubBracketAPIView(LoginRequiredMixin, View):
 
             all_group_matches_complete = bool(matches) and all(m.state in terminal_states for m in matches)
             if has_groups and tournament.format == Tournament.GROUP_PLAYOFF:
+                from apps.tournaments.services.play_in_stage_service import (
+                    get_play_in_config as _get_pi_cfg2,
+                    get_primary_groups as _get_prim_groups2,
+                    is_play_in_enabled as _is_pi_on2,
+                )
+                _prim_groups2 = _get_prim_groups2(tournament)
+                _pi_cfg2 = _get_pi_cfg2(tournament)
+                _pi_on2 = _is_pi_on2(tournament)
                 group_context_payload = {
                     'has_groups': has_groups,
                     'groups_drawn': groups_drawn,
@@ -4922,8 +4960,17 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                         if all_group_matches_complete
                         else 'Group stage is active. Playoff bracket slots are projected from current group ordering.'
                     ),
-                    'projected_seeding_pairs': projected_pairs,
-                    'projected_seeding_title': 'Projected Seeding (Cross-Match)' if projected_pairs else '',
+                    'projected_seeding_pairs': [] if _pi_on2 else projected_pairs,
+                    'projected_seeding_title': '' if _pi_on2 else ('Projected Seeding (Cross-Match)' if projected_pairs else ''),
+                    'play_in_stage': {
+                        'enabled': _pi_on2,
+                        'name': _pi_cfg2.get('name', 'Second Chance Group'),
+                        'source_rank': _pi_cfg2.get('source_rank', 3),
+                        'advancement_count': _pi_cfg2.get('advancement_count', 4),
+                        'num_groups': len(_prim_groups2) or 6,
+                        'group_size': _prim_groups2[0].max_participants if _prim_groups2 else 3,
+                        'direct_per_group': _prim_groups2[0].advancement_count if _prim_groups2 else 2,
+                    },
                 }
 
         response_payload = {

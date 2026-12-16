@@ -313,6 +313,8 @@
 
     const customScenes = ['opening', 'format', 'fixtures', 'bracket', 'closing'];
     const isCustom = customScenes.includes(scene);
+    const isPaused = !!(state.ceremony && state.ceremony.paused);
+    root.dataset.paused = isPaused ? '1' : '0';
     el.sceneView.dataset.scene = scene;
     el.sceneView.hidden = !isCustom;
     if (isCustom) {
@@ -320,7 +322,7 @@
       if (el.liveView) el.liveView.hidden = true;
     } else {
       const st = root.dataset.state || 'waiting';
-      const showLive = st !== 'waiting' || (scene === 'groups' && state.session);
+      const showLive = st !== 'waiting' || ((scene === 'groups' || scene === 'draw') && state.session);
       if (el.waitView) el.waitView.hidden = showLive;
       if (el.liveView) el.liveView.hidden = !showLive;
       renderQualificationStrip();
@@ -449,8 +451,12 @@
   function setStageState(nextState) {
     root.dataset.state = nextState;
     const waiting = nextState === 'waiting';
-    if (el.waitView) el.waitView.hidden = !waiting;
-    if (el.liveView) el.liveView.hidden = waiting;
+    const curScene = previewScene || (state.ceremony && state.ceremony.scene) || 'waiting';
+    const isCustomScene = ['opening', 'format', 'fixtures', 'bracket', 'closing'].includes(curScene);
+    if (!isCustomScene) {
+      if (el.waitView) el.waitView.hidden = !waiting;
+      if (el.liveView) el.liveView.hidden = waiting;
+    }
     if (el.heroLive) el.heroLive.hidden = nextState !== 'live';
     if (el.heroDone) el.heroDone.hidden = nextState !== 'complete';
     syncStatusPill();
@@ -1099,7 +1105,7 @@
       case 'player_drawn':          onPlayerDrawn(msg); break;
       case 'player_override':
       case 'draw_undone':           cancelCeremony(); if (msg.session) onSnapshot(msg.session); else state.ws?.send(JSON.stringify({ action: 'snapshot' })); break;
-      case 'draw_complete':         onDrawComplete(msg); break;
+      case 'draw_complete':         if (state.ceremony) state.ceremony.scene = previewScene || 'groups'; onDrawComplete(msg); renderCeremonyScene(); break;
       case 'draw_aborted':          onDrawAborted(); break;
       case 'bulk_drawn':            onBulkDrawn(msg); break;
       case 'viewer_count':          onViewerCount(msg); break;

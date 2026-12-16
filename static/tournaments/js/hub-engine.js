@@ -5507,9 +5507,9 @@ const HubEngine = (() => {
   }
 
   function _esc(str) {
-    if (!str) return '';
+    if (str === null || str === undefined || str === '') return '';
     const div = document.createElement('div');
-    div.textContent = str;
+    div.textContent = String(str);
     return div.innerHTML;
   }
 
@@ -5715,6 +5715,46 @@ const HubEngine = (() => {
   }
 
   function _buildProjectedSeedingPanel(groupContext) {
+    const pi = groupContext?.play_in_stage;
+    if (pi && pi.enabled) {
+      const ng = Number(pi.num_groups || 6);
+      const gs = Number(pi.group_size || 3);
+      const adv = Number(pi.direct_per_group || 2);
+      const direct = ng * adv;
+      const piAdv = Number(pi.advancement_count || 4);
+      const koSize = direct + piAdv;
+      const gColors = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#32ade6', '#ff375f', '#64d2ff', '#ffd60a'];
+      const chips = Array.from({ length: Math.min(ng, 8) }, (_, idx) => {
+        const ch = String.fromCharCode(65 + idx);
+        return `<span class="hub-path-chip" style="--gcol:${gColors[idx % gColors.length]}">${ch}</span>`;
+      }).join('');
+      return `<section class="hub-pathway-card mb-6" aria-label="Tournament qualification pathway">
+        <div class="hub-pathway-head">
+          <span class="hub-pathway-kicker">Tournament Pathway</span>
+          <h3>Road to the Knockout Stage</h3>
+        </div>
+        <div class="hub-pathway-grid">
+          <div class="hub-path-step">
+            <span class="hub-path-num">1</span>
+            <strong>Group Stage</strong>
+            <div class="hub-path-chips">${chips}</div>
+            <p>${ng} Groups × ${gs} Players · Top ${adv} qualify directly (${direct})</p>
+          </div>
+          <div class="hub-path-step hub-path-step--pi">
+            <span class="hub-path-num">2</span>
+            <strong>${_esc(pi.name || 'Second Chance Group')}</strong>
+            <div class="hub-path-pill">${ng} Third-Place → Top ${piAdv} Qualify</div>
+            <p>Fresh 0-pt round-robin · Bottom ${Math.max(0, ng - piAdv)} eliminated</p>
+          </div>
+          <div class="hub-path-step hub-path-step--ko">
+            <span class="hub-path-num">3</span>
+            <strong>${koSize}-Player Knockout</strong>
+            <div class="hub-path-rungs">${koSize >= 16 ? '<span>R16</span>' : ''}<span>QF</span><span>SF</span><span class="is-final">Final 🏆</span></div>
+            <p>${direct} Direct + ${piAdv} Second Chance = ${koSize} Knockout Players</p>
+          </div>
+        </div>
+      </section>`;
+    }
     const pairs = Array.isArray(groupContext?.projected_seeding_pairs)
       ? groupContext.projected_seeding_pairs
       : [];
@@ -6268,39 +6308,72 @@ const HubEngine = (() => {
   // ──────────────────────────────────────────────────────────
   // Standings Tab — Async Fetch & Render
   // ──────────────────────────────────────────────────────────
+  function _groupAccentColor(name, isPlayIn) {
+    if (isPlayIn) return '#e5c178';
+    const m = String(name || '').match(/([A-H])\s*$/i);
+    const idx = m ? (m[1].toUpperCase().charCodeAt(0) - 65) : 0;
+    const palette = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#32ade6', '#ff375f', '#64d2ff', '#ffd60a'];
+    return palette[Math.abs(idx) % palette.length];
+  }
+
+  function _groupLetter(name, isPlayIn) {
+    if (isPlayIn) return '2C';
+    const m = String(name || '').match(/([A-H])\s*$/i);
+    return m ? m[1].toUpperCase() : 'G';
+  }
+
   function _renderGroupTable(group, isMine) {
     const settled = group.standings.some(row => row.is_advancing || row.is_eliminated || row.qualification_zone === 'second_chance');
     const hasResults = group.standings.some(row => row.matches_played);
     const isPlayIn = group.stage_role === 'play_in';
+    const advCount = Number(group.advancement_count || (isPlayIn ? 4 : 2));
+    const accent = _groupAccentColor(group.name, isPlayIn);
+    const letter = _groupLetter(group.name, isPlayIn);
     const hint = isPlayIn
-      ? (settled ? `Final · Top ${group.advancement_count || 4} qualify for Knockout` : `Stage 2 · Fresh 0-pt table · Top ${group.advancement_count || 4} qualify`)
-      : (settled ? 'Final group standings' : hasResults ? 'Qualification pending' : 'Fixtures have yet to be played');
-    const rows = group.standings.map(row => {
+      ? (settled ? `Final · Top ${advCount} qualify for Knockout` : `Stage 2 · Fresh 0-pt table · Top ${advCount} qualify`)
+      : (settled ? 'Final group standings' : hasResults ? 'Qualification pending' : 'Fixtures scheduled — awaiting kickoff');
+    const rows = group.standings.map((row, idx) => {
       let status = '';
       if (row.qualification_zone === 'direct_knockout') status = 'Direct R16';
       else if (row.qualification_zone === 'second_chance') status = 'Second Chance';
       else if (row.is_advancing) status = 'Qualified';
       else if (row.is_eliminated) status = 'Eliminated';
       else if (row.tie_pending) status = 'Tie pending';
-      return `<tr${row.is_you ? ' data-mine' : ''}>
-        <td>${hasResults ? _esc(row.rank || '–') : '–'}</td>
+      const pos = idx + 1;
+      const zone = pos <= advCount ? 'direct' : (!isPlayIn && pos === advCount + 1 ? 'play_in' : 'out');
+      const gdVal = Number(row.goal_difference || 0);
+      const gdTxt = (gdVal > 0 ? '+' : '') + String(gdVal);
+      return `<tr data-zone="${zone}"${row.is_you ? ' data-mine' : ''}>
+        <td>${hasResults ? _esc(row.rank || pos) : pos}</td>
         <th scope="row"><div class="ol-group-identity">
           ${_renderPortrait(row.name, row.logo_url, 'ol-group-avatar')}
-          <span>${_esc(row.name)}${row.is_you ? '<small>You</small>' : ''}${status ? `<small>${status}</small>` : ''}</span>
+          <span>${_esc(row.name)}${row.is_you ? '<small class="ol-you-pill">YOU</small>' : ''}${status ? `<small class="ol-zone-tag">${status}</small>` : ''}</span>
         </div></th>
-        <td>${_esc(row.matches_played || 0)}</td>
-        <td>${row.goal_difference > 0 ? '+' : ''}${_esc(row.goal_difference || 0)}</td>
-        <td>${_esc(row.points)}</td>
+        <td>${_esc(Number(row.matches_played || 0))}</td>
+        <td>${_esc(gdTxt)}</td>
+        <td>${_esc(row.points ?? 0)}</td>
       </tr>`;
     }).join('');
-    const badge = isPlayIn ? '<span>Stage 2</span>' : (isMine ? '<span>My group</span>' : '');
-    return `<section class="ol-group-table-block"${isPlayIn ? ' data-stage="play_in"' : ''}>
-      <header>${badge}<h3>${_esc(group.name)}</h3><p>${hint}</p></header>
+    const badge = isPlayIn
+      ? '<span class="ol-grp-tag ol-grp-tag--pi">Stage 2</span>'
+      : (isMine ? '<span class="ol-grp-tag ol-grp-tag--mine">Your Group</span>' : '');
+    const legend = isPlayIn
+      ? `<div class="ol-zone-legend"><span><i class="is-dir"></i>Top ${advCount} qualify for Knockout</span></div>`
+      : `<div class="ol-zone-legend"><span><i class="is-dir"></i>Top ${advCount} Direct R16</span><span><i class="is-pi"></i>#${advCount + 1} Second Chance</span></div>`;
+    return `<section class="ol-group-table-block" style="--gcol:${accent}"${isPlayIn ? ' data-stage="play_in"' : ''}>
+      <header class="ol-grp-head">
+        <span class="ol-grp-crest" aria-hidden="true">${_esc(letter)}</span>
+        <div class="ol-grp-title-wrap">
+          <div class="ol-grp-title-row"><h3>${_esc(group.name)}</h3>${badge}</div>
+          <p>${hint}</p>
+        </div>
+      </header>
       <table class="ol-group-table" aria-label="${_esc(group.name)} standings">
         <colgroup><col class="ol-rank"><col><col class="ol-stat"><col class="ol-stat"><col class="ol-stat"></colgroup>
-        <thead><tr><th scope="col" aria-label="Position">#</th><th scope="col">Entrant</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">Pts</th></tr></thead>
+        <thead><tr><th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">Pts</th></tr></thead>
         <tbody>${rows}</tbody>
       </table>
+      ${legend}
     </section>`;
   }
 

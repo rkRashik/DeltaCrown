@@ -752,3 +752,23 @@ a { color: inherit; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; transition-delay: 0s !important; }
 }
+
+/* Broadcast Pause Standby Banner */
+.bc[data-paused="1"]::after {
+  content: "BROADCAST PAUSED · STANDBY";
+  position: fixed;
+  top: 58px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 65;
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: rgba(255, 159, 10, .18);
+  border: 1px solid rgba(255, 159, 10, .55);
+  color: #ffd180;
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: .08em;
+  backdrop-filter: blur(12px);
+  pointer-events: none;
+}
