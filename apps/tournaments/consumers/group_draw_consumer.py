@@ -68,6 +68,7 @@ def sanitize_broadcast_config(value):
         "music": audio.get("music") is True,
         "voice": audio.get("voice") is True,
         "musicVol": level("musicVol", .35),
+        "track": audio.get("track") if audio.get("track") in ("ceremony", "arena", "ambient") else "ceremony",
         "voiceVol": level("voiceVol", 1),
         "rate": level("rate", .95, .7, 1.3),
         "lang": "bn" if audio.get("lang") == "bn" else "en",

@@ -1,0 +1,155 @@
+﻿/* Spectator stage. Versioned separately so a cached operator stylesheet cannot break reveal geometry. */
+:root{--stage-ink:#f6f1e5;--stage-muted:#b8b9b3;--stage-gold:#e4c488;--stage-panel:#1e2424;--stage-ui:Inter,"Noto Sans Bengali",system-ui,sans-serif}
+html:has(.spec-draw){height:auto;overflow-x:hidden;overflow-y:auto}
+body:has(.spec-draw):not(.spec-clean):not(.chroma-green):not(.chroma-magenta){display:block;width:100%;height:auto;min-height:100dvh;overflow:visible!important;background:#101716!important;color:var(--stage-ink);font-family:var(--stage-ui)}
+body:not(.spec-clean):not(.chroma-green):not(.chroma-magenta) .spec-draw{width:100%;max-width:none;max-height:none;height:auto;min-height:100dvh;overflow:visible}
+body:not(.spec-clean):not(.chroma-green):not(.chroma-magenta) #main-content{max-width:1440px;margin-inline:auto;width:100%;padding:clamp(16px,3vw,40px)!important}
+body:not(.spec-clean) :is(.spec-live,.spec-group-grid-wrap){overflow:visible;flex:none}
+.spec-draw [hidden]{display:none!important}
+.spec-header{position:relative!important;top:auto;display:flex;align-items:center;gap:20px;background:#151d1b;padding:14px clamp(16px,3vw,40px);border-bottom:1px solid #d6c4a01a}
+.spec-tourney-name{font:650 clamp(15px,1.6vw,22px)/1.3 var(--stage-ui);letter-spacing:-.025em;color:var(--stage-ink)}
+.spec-tourney-sub{font-size:12px;color:var(--stage-muted)}
+.spec-header-right{display:flex;flex-wrap:wrap;align-items:center;gap:8px;justify-content:flex-end}
+.spec-screen-button{display:inline-flex;align-items:center;gap:7px;min-height:44px;padding:0 12px;border:1px solid #d6c4a02b;border-radius:8px;color:var(--stage-ink);font:600 12px/1 var(--stage-ui);background:#252e2b;order:4;white-space:nowrap}
+.spec-screen-button svg{width:17px;height:17px}
+.spec-view-tools{order:5;margin-left:0!important}
+.spec-screen-button:focus-visible,.personal-actions :is(button,a):focus-visible,#spec-exit-theater:focus-visible{outline:2px solid var(--stage-gold);outline-offset:3px}
+.spec-connection{white-space:nowrap;font-size:12px}
+.spec-progress{height:3px;background:#303a35}
+.spec-progress-fill{background:var(--stage-gold);box-shadow:0 0 12px #e4c48844}
+.spec-personal{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;background:#222d26;border:1px solid #c4b08038;border-left:3px solid var(--stage-gold);padding:16px 20px;border-radius:12px;margin:0 0 20px;color:var(--stage-ink)}
+.personal-copy{display:grid;gap:4px;min-width:0}
+.spec-personal-kicker{font:650 10px/1.3 var(--stage-ui);letter-spacing:.13em;color:#e5c991}
+#spec-personal-group{font:700 clamp(19px,2.5vw,29px)/1.2 var(--stage-ui);letter-spacing:-.03em;white-space:normal}
+#spec-personal-note{font:400 13px/1.5 var(--stage-ui);color:#c9cbbf}
+.personal-actions{display:flex;gap:8px;flex-wrap:wrap}
+.personal-actions :is(button,a){display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:44px;padding:0 12px;border:1px solid #d9c08950;border-radius:8px;color:#f6e5be;background:#2d362c;font:600 13px/1.2 var(--stage-ui);text-decoration:none}
+.personal-actions button{background:var(--stage-gold);color:#162019;border-color:transparent}
+.spec-personal.selected-now{animation:stage-settle 1.2s ease-out}
+@keyframes stage-settle{0%{box-shadow:0 0 0 2px #e4c488,0 0 30px #e4c48850}100%{box-shadow:none}}
+.spec-live-summary{position:relative;isolation:isolate;display:grid;grid-template-columns:minmax(0,.6fr) minmax(0,1.4fr);gap:clamp(20px,4vw,56px);align-items:center;min-height:220px;padding:clamp(22px,4vw,54px);margin:0 0 24px;border-radius:16px;overflow:hidden;background:linear-gradient(120deg,#2e4037,#18221f 65%,#242c2a);border:1px solid #e4c48820}
+.spec-live-summary .spec-stage-art{width:56%;object-position:70% 25%;opacity:.48}
+.spec-live-summary:has(.spec-stage-art)::before{background:linear-gradient(90deg,#1c2923 10%,#1c2923f2 40%,#1c29239c 73%,#111c1770)}
+.spec-counters{gap:12px;justify-content:flex-start}
+.spec-counter-num{font:650 clamp(50px,8vw,96px)/.9 var(--stage-ui);letter-spacing:-.07em;font-variant-numeric:tabular-nums;color:var(--stage-ink)}
+.spec-counter-num.dim{color:#b9c2b9}
+.spec-counter-label{font:500 12px/1.5 var(--stage-ui);color:#d2d5ca}
+.spec-spotlight{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 18px;align-items:center;padding:0;background:none;box-shadow:none}
+.spec-spotlight-portrait{position:relative;display:grid;place-items:center;width:clamp(60px,9vw,108px);aspect-ratio:1;border:1px solid #e4c48866;border-radius:50%;overflow:hidden;background:#38443a;color:var(--stage-ink)}
+.spec-spotlight-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.spec-spotlight-portrait img[hidden]{display:none}
+.spec-spotlight-label{font:600 12px/1.3 var(--stage-ui);color:#e0cba4}
+.spec-spotlight-name{font:700 clamp(23px,3.7vw,48px)/1.1 var(--stage-ui);letter-spacing:-.045em;margin:0;overflow-wrap:anywhere;color:var(--stage-ink)}
+.spec-spotlight-group{font:600 15px/1.4 var(--stage-ui);color:var(--stage-gold)}
+.spec-group-grid,.spec-group-grid[class*="cols-"],#final-groups .spec-group-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:14px;background:none;border-radius:0;overflow:visible;max-width:none;width:100%;padding:0}
+.spec-group-card,#final-groups .spec-group-card{background:#1c2623;box-shadow:none;border:1px solid #bfc9bb1c;border-radius:12px;min-width:0;padding:16px;opacity:1;transform:none;animation:none}
+.spec-group-card.my-group,#final-groups .spec-group-card.my-group{border-color:#e4c488b0;background:#26332a}
+.spec-group-card.my-group .spec-group-letter::after{content:"YOUR GROUP";font:650 9px/1.2 var(--stage-ui);letter-spacing:.05em;color:var(--stage-gold);display:block;margin-top:4px}
+.spec-group-card.receiving{border-color:var(--stage-gold);box-shadow:0 0 18px #e4c48820}
+.spec-group-header{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;padding-bottom:10px;margin:0}
+.spec-group-letter{font:700 22px/1.15 var(--stage-ui);letter-spacing:-.035em;white-space:normal}
+.spec-group-count,.spec-group-header>span:not(.spec-group-letter){font:500 12px/1.4 var(--stage-ui);color:#c3c9bf;white-space:nowrap}
+.spec-slot{min-height:46px;gap:8px;padding:8px 0;border-radius:0}
+.spec-slot .slot-num,.spec-slot.filled .slot-num{font-size:12px;color:#b1bbaf;width:15px;flex:none}
+.spec-slot .slot-avatar,.spec-slot .slot-avatar-ph{width:30px;height:30px;flex:none;border-radius:50%;object-fit:cover}
+.spec-slot .player-name{font:550 14px/1.35 var(--stage-ui);color:var(--stage-ink);overflow-wrap:anywhere}
+.spec-slot:not(.filled){min-height:34px;opacity:.75}
+.spec-slot:not(.filled) .player-name:empty::after{content:"Open slot";font-size:12px;color:#b4bdb2}
+.spec-slot.own-assignment{background:#e4c48818;box-shadow:inset 2px 0 var(--stage-gold);padding-inline:6px;border-radius:5px}
+.spec-slot.own-assignment .player-name::after{content:"  YOU";color:#e4c488;font-size:10px;font-weight:700;white-space:nowrap}
+.spec-complete{animation:none;opacity:1;transform:none;padding:0 0 24px}
+.spec-complete-head{background:#24332a;border:1px solid #d6c4a025;border-radius:14px;padding:24px;gap:18px;margin:0 0 20px}
+.spec-complete h2{font:700 clamp(28px,5vw,54px)/1.05 var(--stage-ui);letter-spacing:-.04em}
+.spec-complete-trophy{filter:none;animation:none;width:36px;height:36px}
+.spec-complete-stat .stat-val{font:650 clamp(25px,3vw,40px)/1 var(--stage-ui);color:var(--stage-ink)}
+.spec-complete-stat .stat-label{color:#c1c9bc;font:500 12px/1.5 var(--stage-ui)}
+.spec-ticker-text,.spec-remaining{color:#c1c9bc;font-size:13px}
+#spec-exit-theater{position:fixed;right:12px;top:max(10px,env(safe-area-inset-top));z-index:10005;border-radius:8px;padding:12px;background:#27372d;border:1px solid #e4c48888;color:#fff;font:600 13px/1.2 var(--stage-ui)}
+body.spec-theater .spec-header{display:none}
+body.spec-theater:not(.spec-clean) #main-content{padding-top:68px!important}
+/* Separate broadcast canvas: reel and assignment are mutually exclusive, never stacked. */
+.spec-draw .lottery-overlay{position:fixed;inset:0;z-index:9999;isolation:isolate;overflow:hidden;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px;padding:clamp(16px,5vw,64px);background:#102720;backdrop-filter:none;opacity:0;transition:opacity .2s ease}
+.spec-draw .lottery-overlay.active{opacity:1}
+.ceremony-mast{position:absolute;top:max(20px,env(safe-area-inset-top));left:clamp(16px,5vw,56px);right:clamp(16px,5vw,56px);display:flex;justify-content:space-between;align-items:center;gap:12px;border-bottom:1px solid #e4c48836;padding:0 0 15px;color:#e3e6d9;font:650 12px/1.4 var(--stage-ui);letter-spacing:.12em}
+.ceremony-mast b{color:var(--stage-gold);margin-left:7px}
+.ceremony-beams{position:absolute;inset:-50%;z-index:-1;pointer-events:none;opacity:.85;background:conic-gradient(from 208deg at 50% 53%,transparent 0deg,#a8b59915 14deg,transparent 28deg,transparent 54deg,#e4c48823 73deg,transparent 96deg,transparent 144deg,#a6bba91a 166deg,transparent 191deg,transparent 260deg,#e4c48823 288deg,transparent 310deg);animation:stage-beams 14s linear infinite}
+@keyframes stage-beams{to{transform:rotate(18deg)}}
+.spec-draw .lottery-overlay .lottery-label{font:650 clamp(12px,1.6vw,15px)/1.4 var(--stage-ui);letter-spacing:.17em;color:#e7c995;text-transform:uppercase;text-align:center;z-index:1;margin:0}
+.spec-draw .lottery-viewport{position:relative;width:min(100%,780px);height:clamp(80px,15vw,114px);max-width:100%;border:1px solid #aebfa168;border-radius:12px;background:#243b2d;box-shadow:0 18px 64px #08150dbb;overflow:hidden}
+.spec-draw .lottery-viewport::before,.spec-draw .lottery-viewport::after{width:16%;background:linear-gradient(90deg,#243b2d,transparent)}
+.spec-draw .lottery-viewport::after{background:linear-gradient(-90deg,#243b2d,transparent)}
+.spec-draw .lottery-item{width:clamp(160px,48vw,240px);height:clamp(80px,15vw,114px);padding:8px 12px;text-align:center;font:600 clamp(14px,3vw,19px)/1.3 var(--stage-ui);color:#e6e8de;box-sizing:border-box;overflow-wrap:anywhere}
+.spec-draw .lottery-item.winner{font-weight:750;color:#ffe3a8;background:#e4c48816;text-shadow:none}
+.spec-draw .lottery-needle{width:2px;background:#e4c488;box-shadow:0 0 18px #e4c488aa}
+.spec-draw .lottery-overlay:not(.has-result) .lottery-result,.spec-draw .lottery-overlay.has-result .lottery-viewport{display:none!important}
+.spec-draw .lottery-result{position:relative;isolation:isolate;display:grid;justify-items:center;align-content:center;gap:16px;margin:0;width:min(100%,680px);max-width:100%;padding:24px;opacity:1;transition:none}
+.spec-draw .lottery-result.show{animation:stage-arrival .48s cubic-bezier(.16,1,.3,1) both}
+@keyframes stage-arrival{from{opacity:0;transform:translateY(20px) scale(.94)}to{opacity:1;transform:none}}
+.ceremony-halo{position:absolute;z-index:-1;top:38%;left:50%;width:min(72vw,440px);aspect-ratio:1;transform:translate(-50%,-50%);border-radius:50%;border:1px solid #e4c48848;background:radial-gradient(circle,#e4c48825 0%,transparent 68%);box-shadow:0 0 0 22px #e4c4880a,0 0 0 48px #e4c48807;pointer-events:none}
+.spec-draw .lottery-portrait{position:relative;isolation:isolate;display:grid;place-items:center;overflow:hidden;width:clamp(106px,23vw,170px);height:auto;aspect-ratio:1;border-radius:50%;border:2px solid #e4c488;margin:0;background:#34463b;box-shadow:0 0 0 7px #e4c48812;color:#fff;font:650 42px/1 var(--stage-ui);flex:none}
+.spec-draw .lottery-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:inherit;opacity:0}
+.spec-draw .lottery-portrait.has-image img{opacity:1}
+.spec-draw .lottery-portrait.has-image .lottery-initials{visibility:hidden}
+.spec-draw .lottery-result-name{font:750 clamp(30px,7vw,68px)/1.06 var(--stage-ui);letter-spacing:-.055em;color:#fff6e3;overflow-wrap:anywhere;text-align:center;max-width:100%;text-shadow:none}
+.spec-draw .lottery-result-group{font:700 clamp(17px,3vw,24px)/1.3 var(--stage-ui);color:#192920;background:#e4c488;padding:9px 22px;border-radius:6px;text-shadow:none;letter-spacing:-.02em}
+.spec-draw .lottery-overlay.personal-reveal.has-result{background:#35422d;box-shadow:inset 0 0 0 3px var(--stage-gold)}
+.personal-reveal .ceremony-halo{border-color:#e4c488a0;animation:personal-halo .9s ease-out both}
+@keyframes personal-halo{from{opacity:.5;transform:translate(-50%,-50%) scale(.6)}to{opacity:1;transform:translate(-50%,-50%) scale(1)}}
+body.spec-clean :is(.spec-screen-button,#spec-exit-theater,.spec-personal){display:none!important}
+body.chroma-green .spec-draw .lottery-overlay,body.chroma-magenta .spec-draw .lottery-overlay{background:transparent!important;box-shadow:none}
+body:is(.chroma-green,.chroma-magenta) :is(.ceremony-beams,.ceremony-halo){display:none}
+body:is(.chroma-green,.chroma-magenta) .lottery-result{background:#14241f;border-radius:14px}
+body:is(.chroma-green,.chroma-magenta) .ceremony-mast{display:none}
+@media(max-width:760px){
+ .spec-header{display:grid;grid-template-columns:1fr;gap:10px;padding:12px 16px}
+ .spec-header-right{grid-column:1;justify-content:flex-start;gap:6px}
+ .spec-screen-button{padding:0 9px}
+ .spec-header-right .ol-audio--audience{margin-left:0}
+ .spec-header-right .spec-view-tools{margin-left:auto!important}
+ .spec-connection{font-size:11px}
+ .spec-personal{padding:12px 14px;gap:10px;grid-template-columns:1fr}
+ .personal-actions{gap:6px}
+ .personal-actions :is(button,a){min-height:44px;flex:1}
+ .spec-live-summary{grid-template-columns:1fr;gap:18px;padding:20px;min-height:0}
+ .spec-live-summary .spec-stage-art{width:100%;opacity:.30}
+ .spec-counter-num{font-size:56px}
+ .spec-spotlight{gap:4px 12px}
+ .spec-spotlight-name{font-size:clamp(22px,6vw,36px)}
+ .spec-group-grid,.spec-group-grid[class*="cols-"],#final-groups .spec-group-grid{grid-template-columns:minmax(0,1fr);gap:12px}
+ .spec-group-card,#final-groups .spec-group-card{padding:14px}
+ .spec-complete-head{grid-template-columns:1fr;padding:16px}
+ .spec-complete-stats{justify-content:space-between;gap:10px}
+ .spec-draw .lottery-result{padding:14px 0;gap:16px}
+ .ceremony-halo{width:min(82vw,330px)}
+ .spec-draw .lottery-overlay{gap:18px}
+}
+@media(min-width:560px) and (max-width:760px){.spec-group-grid,.spec-group-grid[class*="cols-"],#final-groups .spec-group-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-height:500px) and (orientation:landscape){
+ .spec-draw .lottery-overlay{padding:48px 16px 8px;gap:8px}
+ .spec-draw .lottery-result{grid-template-columns:auto minmax(0,1fr);gap:8px 18px;padding:8px}
+ .spec-draw .lottery-portrait{grid-row:1/span 2;width:88px}
+ .spec-draw .lottery-result-name{font-size:clamp(24px,5vw,42px)}
+ .ceremony-halo{display:none}
+ .ceremony-mast{top:8px;padding-bottom:6px}
+}
+@media(prefers-reduced-motion:reduce){.ceremony-beams,.personal-reveal .ceremony-halo,.spec-draw .lottery-result.show,.spec-personal.selected-now{animation:none!important}}
+
+
+/* Stadium lighting: static dark scene + one restrained light movement. */
+.spec-draw .lottery-overlay{background:radial-gradient(ellipse at 50% 30%,#34463b 0%,#182923 44%,#0e1815 82%)}
+.spec-draw .lottery-overlay.personal-reveal.has-result{background:radial-gradient(ellipse at 50% 39%,#4f5033 0%,#28382c 39%,#14201a 82%)}
+.spec-draw .lottery-overlay.has-result::after{content:attr(data-group);position:absolute;z-index:-1;right:clamp(-16px,4vw,100px);bottom:-.23em;font:800 clamp(260px,48vw,650px)/1 var(--stage-ui);letter-spacing:-.08em;color:#e4c4880d;pointer-events:none;animation:group-mark-in .7s cubic-bezier(.16,1,.3,1) both}
+@keyframes group-mark-in{from{opacity:0;transform:translateX(34px)}to{opacity:1;transform:none}}
+.spec-draw .lottery-result-name{font-weight:680;text-shadow:0 3px 20px #10171560}
+.spec-draw .lottery-result-group{position:relative;overflow:hidden}
+.personal-reveal .lottery-result-group::after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(110deg,transparent 30%,#fff8 50%,transparent 70%);transform:translateX(-120%);animation:group-light-sweep .9s .2s ease-out both}
+@keyframes group-light-sweep{from{transform:translateX(-120%)}to{transform:translateX(120%)}}
+.spec-group-card.my-group .spec-group-letter::after{font-size:11px}
+.spec-slot.own-assignment .player-name::after{content:"YOU";display:inline-block;margin-left:6px;padding:2px 4px;border:1px solid #e4c48860;border-radius:3px;font-size:10px;line-height:1.1}
+.spec-complete-stat,.spec-complete-stat .stat-val,.spec-complete-stat .stat-label{opacity:1!important;animation:none!important}
+body:is(.chroma-green,.chroma-magenta) .spec-draw .lottery-overlay.has-result::after{display:none}
+@media(max-height:500px) and (orientation:landscape){
+ .spec-draw .lottery-result{width:fit-content;max-width:100%;grid-template-columns:auto minmax(0,1fr);gap:8px 24px;padding:8px 20px}
+ .spec-draw .lottery-portrait{width:96px}
+}
+@media(prefers-reduced-motion:reduce){.spec-draw .lottery-overlay.has-result::after,.personal-reveal .lottery-result-group::after{animation:none!important}}

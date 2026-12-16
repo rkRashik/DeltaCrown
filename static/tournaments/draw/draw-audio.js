@@ -8,10 +8,10 @@
   'use strict';
   var audience = !!document.querySelector('.spec-draw');
   var STORE = 'ol-draw-audio';
-  var prefs = { music: true, voice: true, musicVol: 0.35, voiceVol: 1, rate: 0.95, lang: 'bn', voiceName: '' };
+  var prefs = { music: true, voice: true, musicVol: 0.35, track: 'ceremony', voiceVol: 1, rate: 0.95, lang: 'bn', voiceName: '' };
   if (!audience) { try { Object.assign(prefs, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {} }
   else { prefs.music = false; prefs.voice = false; prefs.voiceName = ''; }
-  window.OwnLobbyDrawAudio = { settings: function () { return {music: !!prefs.music, voice: !!prefs.voice, musicVol: prefs.musicVol, voiceVol: prefs.voiceVol, rate: prefs.rate, lang: prefs.lang}; } };
+  window.OwnLobbyDrawAudio = { settings: function () { return {music: !!prefs.music, voice: !!prefs.voice, musicVol: prefs.musicVol, track: prefs.track, voiceVol: prefs.voiceVol, rate: prefs.rate, lang: prefs.lang}; } };
   function save() { try { localStorage.setItem(STORE, JSON.stringify(prefs)); } catch (e) {} }
 
   var synth = window.speechSynthesis || null;
@@ -21,8 +21,14 @@
   var log = (window.__drawAudioLog = []);   // what was asked of the speech and music engines, for checking
 
   // ── Music: four chords and a soft pulse, written for OwnLobby; no audio file involved ──
-  var CHORDS = [[220.0, 261.63, 329.63], [174.61, 220.0, 261.63], [130.81, 196.0, 329.63], [196.0, 246.94, 293.66]];
-  var BEAT = 60 / 84;
+  // Three original synthesized scores. No external recording or licensed track.
+  var SCORES = {
+    ceremony: {bpm:84, chords:[[220,261.63,329.63],[174.61,220,261.63],[130.81,196,329.63],[196,246.94,293.66]], pad:'triangle', pulse:.16, pattern:[0,2,1,2]},
+    arena: {bpm:112, chords:[[146.83,174.61,220],[130.81,164.81,196],[116.54,146.83,174.61],[130.81,164.81,196]], pad:'triangle', pulse:.26, pattern:[0,1,2,1]},
+    ambient: {bpm:64, chords:[[196,246.94,293.66],[164.81,196,246.94],[130.81,164.81,196],[146.83,220,293.66]], pad:'sine', pulse:.06, pattern:[2,1,2,0]}
+  };
+  function validTrack(v) { return Object.prototype.hasOwnProperty.call(SCORES,v) ? v : 'ceremony'; }
+  prefs.track = validTrack(prefs.track);
   function tone(freq, at, dur, type, peak) {
     var o = ctx.createOscillator(), g = ctx.createGain();
     o.type = type; o.frequency.value = freq;
@@ -32,13 +38,21 @@
     o.connect(g); g.connect(bus); o.start(at); o.stop(at + dur + 0.05);
   }
   function schedule() {
-    while (nextBeat < ctx.currentTime + 0.4) {
-      var chord = CHORDS[Math.floor(beat / 8) % CHORDS.length];
-      if (beat % 8 === 0) chord.forEach(function (f) { tone(f, nextBeat, BEAT * 8, 'triangle', 0.09); });
-      tone(chord[0] / 2, nextBeat, BEAT * 0.6, 'sine', beat % 2 ? 0.12 : 0.28);
-      if (beat % 2) tone(chord[beat % 3] * 2, nextBeat + BEAT / 2, BEAT * 0.5, 'sine', 0.05);
-      beat += 1; nextBeat += BEAT;
+    var score = SCORES[validTrack(prefs.track)], duration = 60 / score.bpm;
+    // Skip an overdue queue after a suspended/backgrounded tab.
+    if (nextBeat < ctx.currentTime - 1) nextBeat = ctx.currentTime + .03;
+    while (nextBeat < ctx.currentTime + .4) {
+      var chord = score.chords[Math.floor(beat / 8) % score.chords.length];
+      if (beat % 8 === 0) chord.forEach(function(f){ tone(f,nextBeat,duration*7.7,score.pad,.065); });
+      if (beat % 2 === 0 || prefs.track === 'arena') tone(chord[0]/2,nextBeat,duration*.7,'sine',score.pulse);
+      if (prefs.track !== 'ambient' || beat % 2 === 0) tone(chord[score.pattern[beat%4]]*2,nextBeat+duration*.28,duration*.55,'sine',.042);
+      beat++; nextBeat += duration;
     }
+  }
+  function revealCue() {
+    if (!enabled || !prefs.music || !ctx || ctx.state !== 'running') return;
+    var now = ctx.currentTime + .015;
+    [392,493.88,587.33].forEach(function(f,i){tone(f,now+i*.095,.48,'sine',.12);});
   }
   function level() { return prefs.musicVol * (speaking ? 0.25 : 1); }   // duck under the voice
   function setLevel(seconds) {
@@ -113,7 +127,7 @@
     if (!d.name || said.has(key(d))) return;
     said.add(key(d));
     live = true; startMusic();
-    say(sentence('reveal', d.name, d.group));
+    revealCue(); say(sentence('reveal', d.name, d.group));
   });
   document.addEventListener('draw:msg', function (e) {
     var m = e.detail || {};
@@ -121,6 +135,8 @@
       var config = m.type === 'draw_session_open' ? m.broadcast_config : (m.session || {}).broadcast_config;
       var audio = (config || {}).audio || {};
       prefs.music = audio.music === true; prefs.voice = audio.voice === true;
+      var nextTrack = validTrack(audio.track);
+      if (nextTrack !== prefs.track) { stopMusic(.15); prefs.track = nextTrack; }
       prefs.musicVol = typeof audio.musicVol === 'number' ? audio.musicVol : .35;
       prefs.voiceVol = typeof audio.voiceVol === 'number' ? audio.voiceVol : 1;
       prefs.rate = typeof audio.rate === 'number' ? audio.rate : .95;
@@ -152,7 +168,9 @@
     ' <button type="button" class="ol-audio__enable">Enable sound on this device</button>' +
     ' <label class="ol-audio__row"><input type="checkbox" data-pref="music"> Background music</label>' +
     ' <label class="ol-audio__row">Music volume <input type="range" data-pref="musicVol" min="0" max="1" step="0.05"></label>' +
+    ' <label class="ol-audio__row">Soundtrack <select data-pref="track"><option value="ceremony">Ceremony - warm cinematic</option><option value="arena">Arena - rhythmic pulse</option><option value="ambient">Ambient - slow suspense</option></select></label>' +
     ' <button type="button" data-act="preview">Preview music</button>' +
+    ' <p class="ol-audio__note">Choose the soundtrack before starting the draw. Viewers follow the published setting.</p>' +
     ' <label class="ol-audio__row"><input type="checkbox" data-pref="voice"> Voice announcements</label>' +
     ' <label class="ol-audio__row">Language <select data-pref="lang"><option value="bn">বাংলা</option><option value="en">English</option></select></label>' +
     ' <label class="ol-audio__row">Voice <select data-pref="voiceName"></select></label>' +
@@ -204,6 +222,7 @@
       if (name === 'lang') { prefs.voiceName = ''; hush(); }
       save(); fillVoices();
       if (name === 'music') { if (prefs.music && live) startMusic(); else stopMusic(0.3); }
+      if (name === 'track') { prefs.track = validTrack(prefs.track); stopMusic(.15); if (live && prefs.music) startMusic(); }
       if (name === 'musicVol') setLevel();
       if (name === 'voice' && !prefs.voice) hush();
     });

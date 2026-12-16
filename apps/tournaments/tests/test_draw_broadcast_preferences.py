@@ -9,7 +9,7 @@ def test_organizer_broadcast_settings_are_public_and_bounded():
         "token": "private",
     }) == {"accent_color": "#D7B474", "background_url": "/media/banner.jpg",
            "audio": {"music": True, "voice": False, "musicVol": .25, "voiceVol": .5,
-                     "lang": "bn", "rate": 1.1}}
+                     "lang": "bn", "rate": 1.1, "track": "ceremony"}}
 
 
 def test_invalid_settings_do_not_escape_public_configuration():
@@ -20,3 +20,8 @@ def test_invalid_settings_do_not_escape_public_configuration():
     })
     assert result == sanitize_broadcast_config(None)
     assert "background_url" not in sanitize_broadcast_config({"background_url": "//external.test/file"})
+
+def test_soundtracks_are_allowlisted():
+    for track in ("ceremony", "arena", "ambient"):
+        assert sanitize_broadcast_config({"audio": {"track": track}})["audio"]["track"] == track
+    assert sanitize_broadcast_config({"audio": {"track": "external-url"}})["audio"]["track"] == "ceremony"
