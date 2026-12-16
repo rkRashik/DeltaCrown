@@ -65,3 +65,52 @@
   #dd-audio-dock { margin-inline-start: 0; }
   #dd-audio-dock .ol-audio__panel { left: 0; right: auto; }
 }
+
+/* Opaque, focused preflight and readable operator workspace. */
+.draw-director .dd-config-overlay{background:#0d0e10;backdrop-filter:none;transition:none}
+.draw-director .dd-config-overlay.show{opacity:1}
+.draw-director .dd-wizard-shell{background:#1b1c1e;backdrop-filter:none;border:1px solid #393a3d;border-radius:16px;box-shadow:0 24px 70px #0005}
+.draw-director .wizard-body{min-height:0}
+.draw-director .wizard-tab-panel.active{animation:none}
+.draw-director .wizard-nav{background:#161719;gap:8px;padding:16px}
+.draw-director .wizard-nav-btn{font:600 14px/1.35 var(--draw-ui);color:#c5c2bc;letter-spacing:0;border:0;border-radius:8px;min-height:44px}
+.draw-director .wizard-nav-btn.active{background:#35302a;color:#f2d6a3}
+.draw-director .wizard-nav-btn svg{filter:none}
+.draw-director .wizard-footer{background:#202123;backdrop-filter:none}
+.draw-director .wizard-cancel-btn{color:#e0ddd6;font:600 14px/1.3 var(--draw-ui);letter-spacing:0;min-height:44px}
+.draw-director .dd-sidebar-header h3{font:650 16px/1.25 var(--draw-ui);letter-spacing:0;text-transform:none}
+.draw-director .dd-queue-badge{font:600 13px/1.2 var(--draw-ui)}
+.draw-director .dd-queue-item{background:transparent;border-radius:4px;padding:10px 8px}
+.draw-director .dd-queue-item+.dd-queue-item{border-top:1px solid var(--dc-border)}
+.draw-director .dd-queue-item .qname{font-size:14px;color:#f4f1e9}
+.draw-director .dd-queue-item .qnum,.draw-director .dd-group-count{color:#bbb8b1}
+.draw-director .dd-queue-item.manual-mode:hover,.draw-director .dd-queue-item.selected{background:#363129}
+.draw-director .dd-theater{background:#232222;box-shadow:none;border-radius:12px}
+.draw-director .dd-controls{justify-content:flex-start;gap:8px}
+.draw-director .dd-controls #btn-init{min-height:48px;padding-inline:24px}
+.draw-director .dd-controls .pulse-ring{display:none}
+.draw-director .dd-group-grid{gap:1px;background:#393837;border-radius:12px;overflow:hidden}
+.draw-director .dd-group-card{border-radius:0;box-shadow:none;background:#1b1c1e}
+.draw-director .dd-instructions{background:transparent;padding:0;border-radius:0}
+.draw-director .dd-instruct-num{background:#30302e;color:#ead0a0}
+.draw-director .dd-instruct-text{color:#c1beb8;line-height:1.45}
+@media(max-width:820px){
+ .draw-director .wizard-body{flex-direction:column}
+ .draw-director .wizard-nav{flex-direction:row;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));width:100%;padding:8px 12px;gap:4px;border-right:0;border-bottom:1px solid var(--dc-border)}
+ .draw-director .wizard-nav-btn{width:100%;justify-content:center;text-align:center;padding:8px 4px;font-size:12px;min-width:0}
+ .draw-director .wizard-nav-btn svg{display:none}
+ .draw-director .wizard-tab-panel{padding:20px 16px;min-height:0}
+ .draw-director .dd-instructions{gap:12px}
+ .draw-director .dd-controls #btn-init{width:100%}
+}
+@media(max-width:560px){
+ .draw-director .dd-wizard-shell{width:100%;height:100dvh;max-width:none;max-height:none;border-radius:0;border:0}
+ .draw-director .wizard-header{flex-shrink:0}
+ .draw-director .wizard-header-title{font-size:23px;line-height:1.15}
+ .draw-director .wizard-footer{padding:12px 16px max(12px,env(safe-area-inset-bottom))}
+ .draw-director .wizard-init-btn{flex:1}
+ .draw-director .dd-checklist>div{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+ .draw-director .dd-checklist dd{overflow-wrap:anywhere}
+}
+
+.draw-director .wizard-tournament-badge{color:#dfd5c5;background:#292824;border-color:#3c3934;font-size:12px;font-family:var(--draw-ui);letter-spacing:0;text-transform:none}

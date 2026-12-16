@@ -1344,7 +1344,7 @@
 
       {# ── Theater: Draw Status / Last Drawn ── #}
       <section class="dd-theater" id="dd-theater">
-        <div class="dd-theater-label">The Draw</div>
+        <div class="dd-theater-label">Draw progress</div>
         <div class="dd-theater-counters">
           <span class="dd-theater-num" id="theater-drawn">0</span>
           <span class="dd-theater-sep">/</span>
@@ -2742,7 +2742,7 @@
     openConfig() {
       var overlay = document.getElementById('config-overlay');
       overlay.style.display = 'flex';
-      requestAnimationFrame(function() { overlay.classList.add('show'); });
+      overlay.classList.add('show');
 
       DrawDirector.openTab('tab-preflight', document.querySelector('.wizard-nav-btn'));
       const audio = document.querySelector('.ol-audio');
@@ -2770,7 +2770,7 @@
       if (audio) document.getElementById('dd-audio-dock').append(audio);
       overlay.classList.remove('show');
       document.getElementById('btn-init').focus();
-      setTimeout(function() { overlay.style.display = 'none'; }, 300);
+      overlay.style.display = 'none';
     },
     openTab(tabId, navButton) {
       document.querySelectorAll('.wizard-tab-panel').forEach(function(p) { p.classList.remove('active'); });

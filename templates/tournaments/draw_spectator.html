@@ -826,19 +826,19 @@
       </div>
     </div>
     <div class="spec-header-right">
-      <div class="spec-view-tools">
+      <details class="spec-view-tools"><summary><i data-lucide="settings-2" aria-hidden="true"></i> Viewer tools</summary><div class="spec-tools-menu">
         <button type="button" id="spec-fullscreen" hidden>Full screen</button>
         <button type="button" id="spec-wake" aria-pressed="false" hidden>Keep screen on</button>
         <a href="?broadcast=1">Clean feed</a>
         <button type="button" id="spec-record" hidden>Record tab</button>
         <p id="spec-tool-status" role="status"></p>
-      </div>
+      </div></details>
       <span id="viewer-badge" class="spec-viewer-badge" style="display:none">
         <i data-lucide="eye" style="width:11px;height:11px"></i>
         <span id="viewer-num">0</span>
       </span>
       <span id="spec-badge" class="spec-badge spec-badge-waiting">WAITING FOR DRAW</span>
-      <span style="display:flex;align-items:center;gap:5px;font-size:10px;color:rgba(255,255,255,0.15)">
+      <span class="spec-connection">
         <span id="ws-dot" class="ws-dot connecting"></span>
         <span id="ws-label">Connecting</span>
       </span>
@@ -922,6 +922,7 @@
 
       {# Spotlight — Last Drawn #}
       <div id="spotlight" class="spec-spotlight hidden">
+        <div class="spec-spotlight-portrait" aria-hidden="true"><span id="spotlight-initials"></span><img id="spotlight-avatar" alt="" hidden></div>
         <div class="spec-spotlight-label">
           <i data-lucide="sparkles" style="width:11px;height:11px;display:inline;vertical-align:middle;margin-right:4px"></i> Drawn
         </div>
@@ -1253,7 +1254,7 @@
     const dot = document.getElementById('ws-dot');
     const txt = document.getElementById('ws-label');
     dot.className = 'ws-dot ' + s;
-    txt.textContent = s === 'connected' ? 'Live' : s === 'connecting' ? 'Connecting' : 'Reconnecting';
+    txt.textContent = s === 'connected' ? 'Connected' : s === 'connecting' ? 'Connecting' : 'Reconnecting';
   }
 
   // ══════════════════════════════════════════════
@@ -1299,6 +1300,7 @@
       });
     }
 
+    if (!s.finalized) setBadge('live');
     showLiveContent();
     if (s.broadcast_config && window._applyBroadcastConfig) window._applyBroadcastConfig(s.broadcast_config);
     renderGroupGrid(s.groups, s.group_size);
@@ -1392,7 +1394,7 @@
     // ── Lottery Spinner → Suspenseful Reveal ──
     showLotterySpinner(participantPool, winnerName, group, avatarUrl, function() {
       if (session !== revealSession) return;
-      showSpotlight(winnerName, group);
+      showSpotlight(winnerName, group, avatarUrl);
       document.dispatchEvent(new CustomEvent('draw:reveal', { detail: { name: winnerName, group: group, slot: slot } }));
 
       // Caster ticker: reveal
@@ -1418,6 +1420,7 @@
           var slotAv = slotEl.querySelector('.slot-avatar');
           if (slotAv && avatarUrl) { slotAv.src = avatarUrl; slotAv.style.display = 'block'; }
           if (player.pot) addPotBadge(slotEl, player.pot);
+          updateGroupCounter(group);
         }, 600);
         setTimeout(() => {
           slotEl.classList.remove('snap-reveal');
@@ -1689,7 +1692,7 @@
     }
   }
 
-  function showSpotlight(name, group) {
+  function showSpotlight(name, group, avatarUrl) {
     const el = document.getElementById('spotlight');
     el.classList.remove('hidden');
     el.classList.add('active');
@@ -1700,6 +1703,13 @@
     nameEl.offsetHeight;
     nameEl.style.animation = '';
     nameEl.textContent = name;
+    const portrait = document.getElementById("spotlight-avatar");
+    document.getElementById("spotlight-initials").textContent = name.trim().split(/\s+/).slice(0, 2).map(word => Array.from(word)[0] || "").join("").toUpperCase();
+    portrait.hidden = true;
+    portrait.onload = () => { portrait.hidden = false; };
+    portrait.onerror = () => { portrait.hidden = true; };
+    if (avatarUrl) portrait.src = avatarUrl;
+    else portrait.removeAttribute("src");
     groupEl.textContent = '→ Group ' + group;
 
     setTimeout(() => el.classList.remove('active'), 3000);
