@@ -19,7 +19,7 @@
   const chromaParam = isCleanFeed ? params.get('chroma') : null;
   if (isCleanFeed) root.classList.add('bc--clean');
   if (isEmbed) root.classList.add('bc--embed');
-  else root.classList.add('bc--direct', 'theater');
+  else root.classList.add('bc--direct');
   if (chromaParam === 'green' || chromaParam === 'true') {
     document.documentElement.style.background = '#00b140';
     document.body.style.background = '#00b140';
@@ -36,6 +36,9 @@
     fsBtn: $('bc-fs'),
     fsIcoEnter: $('bc-fs-enter'),
     fsIcoExit: $('bc-fs-exit'),
+    fsHud: $('bc-fs-hud'),
+    fsExitHud: $('bc-fs-exit-hud'),
+    fsSoundHud: $('bc-fs-sound'),
     seam: $('bc-seam'),
     waitView: $('bc-wait-view'),
     liveView: $('bc-live-view'),
@@ -167,23 +170,38 @@
     document.dispatchEvent(new CustomEvent('draw:phase', { detail: Object.assign({ phase }, detail || {}) }));
   }
 
-  // ── Fullscreen + Theater + Wake Lock ───────────────────────────────────
+  // ── Fullscreen + Clean Stream Mode + Wake Lock ─────────────────────────
+  let fsHudTimer = null;
   function isFullscreenActive() {
     return !!(document.fullscreenElement || document.webkitFullscreenElement || root.classList.contains('theater'));
   }
 
+  function wakeFsHud() {
+    if (!el.fsHud || !isFullscreenActive()) return;
+    el.fsHud.classList.add('is-awake');
+    clearTimeout(fsHudTimer);
+    fsHudTimer = setTimeout(() => { el.fsHud?.classList.remove('is-awake'); }, 2600);
+  }
+
   function syncFullscreenBtn() {
-    if (!el.fsBtn) return;
     const active = isFullscreenActive();
-    el.fsBtn.setAttribute('aria-pressed', String(active));
-    el.fsBtn.setAttribute('aria-label', active ? 'Exit full screen' : 'Full screen');
+    root.classList.toggle('is-fs', active);
+    if (el.fsBtn) {
+      el.fsBtn.setAttribute('aria-pressed', String(active));
+      el.fsBtn.setAttribute('aria-label', active ? 'Exit full screen' : 'Full screen');
+    }
     if (el.fsIcoEnter) el.fsIcoEnter.style.display = active ? 'none' : '';
     if (el.fsIcoExit) el.fsIcoExit.style.display = active ? '' : 'none';
+    if (el.fsHud) {
+      el.fsHud.hidden = !active;
+      if (active) wakeFsHud();
+      else { clearTimeout(fsHudTimer); el.fsHud.classList.remove('is-awake'); }
+    }
   }
 
   async function toggleFullscreen() {
     if (isFullscreenActive()) {
-      root.classList.remove('theater');
+      root.classList.remove('theater', 'is-fs');
       try {
         if (document.fullscreenElement && document.exitFullscreen) await document.exitFullscreen();
         else if (document.webkitFullscreenElement && document.webkitExitFullscreen) document.webkitExitFullscreen();
@@ -202,11 +220,21 @@
   }
 
   if (el.fsBtn) el.fsBtn.addEventListener('click', toggleFullscreen);
+  if (el.fsExitHud) el.fsExitHud.addEventListener('click', toggleFullscreen);
+  if (el.fsSoundHud) {
+    el.fsSoundHud.addEventListener('click', () => {
+      const mainAudioBtn = document.querySelector('#bc-audio-slot button');
+      if (mainAudioBtn) mainAudioBtn.click();
+      wakeFsHud();
+    });
+  }
+  root.addEventListener('pointerdown', wakeFsHud, { passive: true });
+  root.addEventListener('mousemove', wakeFsHud, { passive: true });
   document.addEventListener('fullscreenchange', syncFullscreenBtn);
   document.addEventListener('webkitfullscreenchange', syncFullscreenBtn);
   document.addEventListener('keydown', e => {
     if (e.key === 'Escape' && root.classList.contains('theater')) {
-      root.classList.remove('theater');
+      root.classList.remove('theater', 'is-fs');
       syncFullscreenBtn();
     }
   });
@@ -737,15 +765,15 @@
     const personal = isOwnPlayer(player);
     const gIdx = groupIndex(group);
 
-    if (reducedMotion() || document.hidden || !el.cer) {
+    if (!el.cer) {
       commitVisualReveal(player, group, slot, personal);
       document.dispatchEvent(new CustomEvent('draw:reveal', { detail: { name, group, slot, personal } }));
       done();
       return;
     }
 
-    // Dramatic broadcast pacing (+1.5s–2s extra suspense) + organizer's reveal_delay_s sync:
-    // intro (350ms) -> spin (3900ms w/ decelerating tick SFX) -> lock suspense (1050ms + revealDelayS*1000ms) -> reveal hold (3000ms / 3800ms if YOU)
+    // Dramatic broadcast pacing (+1.5s–2s extra suspense) + organizer's reveal_delay_s sync.
+    // Always plays the drum spin & reveal even on desktop/OBS background capture or Windows reduced-motion laptops.
     const extraDelayMs = fast ? 0 : Math.max(0, Number(state.revealDelayS || 0)) * 1000;
     const introMs = fast ? 150 : 350;
     const spinMs = fast ? 1300 : 3900;
@@ -785,11 +813,15 @@
     const drumH = el.drum?.getBoundingClientRect().height || (rowH * 5);
     const targetY = winIdx * rowH - (drumH - rowH) / 2;
 
+    // Force initial layout commit so Chromium/Edge/Safari never skips the CSS transform transition
+    void el.drumStrip.offsetHeight;
+
     // Phase 2: Spin + Decelerating Tick SFX
     scheduleTimer(() => {
       if (gen !== state.revealGen) return;
       el.cer.dataset.phase = 'spin';
       emitPhase('anticipation', { durationMs: spinMs, name, group });
+      void el.drumStrip.offsetHeight;
       el.drumStrip.style.transition = 'transform ' + spinMs + 'ms cubic-bezier(.10, .86, .16, 1)';
       el.drumStrip.style.transform = 'translateY(' + (-targetY) + 'px)';
 
@@ -1132,6 +1164,7 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       if (root.dataset.state === 'live') requestWakeLock();
+      if (state.revealing || state.revealQueue.length > 0) return;
       if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify({ action: 'snapshot' }));
       else if (!state.ws || state.ws.readyState === WebSocket.CLOSED) connect();
     }

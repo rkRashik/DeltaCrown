@@ -231,6 +231,16 @@
     </div>
   </div>
 
+  {# Subtle Auto-Fading Corner Controls in Clean Fullscreen Mode (fades out after 2.5s for pure streaming) #}
+  <div id="bc-fs-hud" class="fs-hud" hidden>
+    <button type="button" id="bc-fs-sound" class="fs-hud-btn" aria-label="Toggle sound">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
+    </button>
+    <button type="button" id="bc-fs-exit-hud" class="fs-hud-btn" aria-label="Exit full screen">
+      <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+    </button>
+  </div>
+
   {# Subtle Audio Status Toast #}
   <div id="bc-audio-toast" class="audio-toast" role="status" aria-live="polite" hidden></div>
   <div id="bc-live-sr" class="sr" aria-live="polite" aria-atomic="true"></div>
