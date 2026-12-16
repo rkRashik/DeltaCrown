@@ -15,6 +15,7 @@
   const params = new URLSearchParams(window.location.search);
   const isCleanFeed = params.get('broadcast') === '1';
   const isEmbed = params.get('embed') === '1';
+  const previewScene = params.get('preview') === '1' ? (params.get('scene') || '') : '';
   const chromaParam = isCleanFeed ? params.get('chroma') : null;
   if (isCleanFeed) root.classList.add('bc--clean');
   if (isEmbed) root.classList.add('bc--embed');
@@ -38,6 +39,8 @@
     seam: $('bc-seam'),
     waitView: $('bc-wait-view'),
     liveView: $('bc-live-view'),
+    sceneView: $('bc-scene-view'),
+    qualStrip: $('bc-qual-strip'),
     countdown: $('bc-countdown'),
     reminder: $('bc-reminder'),
     heroLive: $('bc-hero-live'),
@@ -87,6 +90,7 @@
     reconnectTimer: null,
     wakeLock: null,
     lastDrawn: null,
+    ceremony: { scene: previewScene || 'waiting', paused: false, context: null },
   };
 
   const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -264,6 +268,13 @@
   function syncStatusPill() {
     if (!el.pillText) return;
     if (root.dataset.conn === 'down') { el.pillText.textContent = 'Reconnecting…'; return; }
+    if (state.ceremony && state.ceremony.paused) { el.pillText.textContent = 'Paused'; return; }
+    const sc = state.ceremony ? state.ceremony.scene : 'waiting';
+    if (sc === 'opening') { el.pillText.textContent = 'Opening'; return; }
+    if (sc === 'format') { el.pillText.textContent = 'Format'; return; }
+    if (sc === 'fixtures') { el.pillText.textContent = 'Schedule'; return; }
+    if (sc === 'bracket') { el.pillText.textContent = 'Knockout'; return; }
+    if (sc === 'closing') { el.pillText.textContent = 'Closing'; return; }
     const st = root.dataset.state || 'waiting';
     if (st === 'complete') el.pillText.textContent = 'Final';
     else if (st === 'live') {
@@ -271,6 +282,168 @@
       const doneAll = s && s.total > 0 && s.drawn_count >= s.total && !s.finalized;
       el.pillText.textContent = doneAll ? 'Confirming' : 'Live';
     } else el.pillText.textContent = 'Waiting';
+  }
+
+  function renderQualificationStrip() {
+    if (!el.qualStrip) return;
+    const fmt = state.ceremony?.context?.format;
+    const show = (root.dataset.state === 'complete' || state.ceremony?.scene === 'groups') && fmt;
+    el.qualStrip.hidden = !show;
+    if (!show) return;
+    if (fmt.play_in_enabled) {
+      el.qualStrip.innerHTML =
+        '<span class="qual-pill qual-pill--ok"><i aria-hidden="true"></i>Top ' + fmt.direct_per_group + ' each group → Round of ' + fmt.knockout_size + ' (' + fmt.direct_total + ')</span>' +
+        '<span class="qual-pill qual-pill--warn"><i aria-hidden="true"></i>#3 each group → ' + esc(fmt.play_in_name || 'Second Chance') + ' (' + fmt.play_in_count + ' → Top ' + fmt.play_in_advances + ')</span>';
+    } else {
+      el.qualStrip.innerHTML =
+        '<span class="qual-pill qual-pill--ok"><i aria-hidden="true"></i>Top ' + fmt.direct_per_group + ' from each group advance to Knockout</span>';
+    }
+  }
+
+  function renderCeremonyScene() {
+    if (!el.sceneView) return;
+    const scene = previewScene || (state.ceremony && state.ceremony.scene) || 'waiting';
+    const ctx = (state.ceremony && state.ceremony.context) || {};
+    const fmt = ctx.format || {
+      total_players: Number(el.totalNum?.textContent || 18),
+      num_groups: 6, group_size: 3, direct_per_group: 2, direct_total: 12,
+      play_in_enabled: true, play_in_name: 'Second Chance Group', play_in_count: 6,
+      play_in_advances: 4, knockout_size: 16, total_matches: 48,
+    };
+
+    const customScenes = ['opening', 'format', 'fixtures', 'bracket', 'closing'];
+    const isCustom = customScenes.includes(scene);
+    el.sceneView.dataset.scene = scene;
+    el.sceneView.hidden = !isCustom;
+    if (isCustom) {
+      if (el.waitView) el.waitView.hidden = true;
+      if (el.liveView) el.liveView.hidden = true;
+    } else {
+      const st = root.dataset.state || 'waiting';
+      const showLive = st !== 'waiting' || (scene === 'groups' && state.session);
+      if (el.waitView) el.waitView.hidden = showLive;
+      if (el.liveView) el.liveView.hidden = !showLive;
+      renderQualificationStrip();
+      syncStatusPill();
+      return;
+    }
+
+    if (scene === 'opening') {
+      const art = document.querySelector('.wait-art')?.getAttribute('src') || '';
+      el.sceneView.innerHTML =
+        '<div class="wait-poster">' +
+        (art ? '<img class="wait-art" src="' + esc(art) + '" alt="">' : '') +
+        '<div class="wait-aura" aria-hidden="true"></div>' +
+        '<div class="wait-scrim" aria-hidden="true"></div>' +
+        '<div class="wait-scan" aria-hidden="true"></div>' +
+        '<div class="wait-body">' +
+        '<span class="wait-kicker"><span class="k-dot" aria-hidden="true"></span>Official Live Ceremony</span>' +
+        '<h1 class="wait-title">' + esc(ctx.tournament_name || TOURNAMENT_NAME) + '</h1>' +
+        '<p class="wait-sub">Official group draw ceremony. Watch live as every player discovers their path to the championship.</p>' +
+        '<div class="wait-stats">' +
+        '<div class="stat-box"><strong class="num">' + fmt.total_players + '</strong><span>Players</span></div>' +
+        '<div class="stat-box"><strong class="num">' + fmt.num_groups + '</strong><span>Groups</span></div>' +
+        '<div class="stat-box"><strong class="num">' + fmt.total_matches + '</strong><span>Matches</span></div>' +
+        '</div></div></div>';
+    } else if (scene === 'format') {
+      const letters = Array.from({ length: fmt.num_groups }, (_, i) => String.fromCharCode(65 + i));
+      const grpCards = letters.map((g, idx) => {
+        const slots = Array.from({ length: fmt.group_size }, (_, si) => {
+          const rank = si + 1;
+          const cls = rank <= fmt.direct_per_group ? 'fmt-slot fmt-slot--dir' : (fmt.play_in_enabled ? 'fmt-slot fmt-slot--pi' : 'fmt-slot');
+          const mark = rank <= fmt.direct_per_group ? '✓' : (fmt.play_in_enabled ? '↓' : '×');
+          return '<div class="' + cls + '"><span>' + g + rank + '</span><b>' + mark + '</b></div>';
+        }).join('');
+        return '<div class="fmt-grp" data-g="' + (idx % 8) + '"><div class="fmt-grp-top">' + badgeHTML(g, idx) + '<span>Group ' + g + '</span></div><div class="fmt-slots">' + slots + '</div></div>';
+      }).join('');
+      const stage2Html = fmt.play_in_enabled
+        ? '<div class="fmt-arrow"><svg viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>Qualification Split</span></div>' +
+          '<div class="fmt-stage" style="--st:1"><div class="fmt-split">' +
+          '<div class="fmt-box fmt-box--ok"><strong class="num">' + fmt.direct_total + ' Direct</strong><span>Round of ' + fmt.knockout_size + '</span><small>Top ' + fmt.direct_per_group + ' from each group</small></div>' +
+          '<div class="fmt-box fmt-box--warn"><strong class="num">' + fmt.play_in_count + ' → Top ' + fmt.play_in_advances + '</strong><span>' + esc(fmt.play_in_name || 'Second Chance Group') + '</span><small>Fresh 0 pts · Bottom ' + Math.max(0, fmt.play_in_count - fmt.play_in_advances) + ' out</small></div>' +
+          '</div></div>'
+        : '';
+      const koRungs = fmt.knockout_size >= 16
+        ? [['Round of 16', '16 Players · 8 Matches'], ['Quarter-finals', '8 Players · 4 Matches'], ['Semi-finals', '4 Players · 2 Matches'], ['Final', 'Champion 🏆']]
+        : [['Quarter-finals', '8 Players'], ['Semi-finals', '4 Players'], ['Final', '2 Players'], ['Champion', 'Trophy 🏆']];
+      el.sceneView.innerHTML =
+        '<div class="scene-card">' +
+        '<span class="scene-kicker">Tournament Format</span>' +
+        '<h2 class="scene-h">Road to the Trophy</h2>' +
+        '<div class="fmt-flow">' +
+        '<div class="fmt-stage" style="--st:0"><div class="fmt-stage-h"><span class="fmt-stage-tag"><b>1</b>Group Stage</span><span class="fmt-stage-meta num">' + fmt.total_players + ' Players · ' + fmt.num_groups + ' Groups × ' + fmt.group_size + '</span></div>' +
+        '<div class="fmt-groups">' + grpCards + '</div></div>' +
+        stage2Html +
+        '<div class="fmt-arrow"><svg viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>' + (fmt.play_in_enabled ? (fmt.direct_total + ' + ' + fmt.play_in_advances + ' = ' + fmt.knockout_size + ' Players') : (fmt.knockout_size + ' Qualifiers')) + '</span></div>' +
+        '<div class="fmt-stage" style="--st:2"><div class="fmt-stage-h"><span class="fmt-stage-tag"><b>' + (fmt.play_in_enabled ? '3' : '2') + '</b>Knockout Stage</span><span class="fmt-stage-meta num">' + fmt.total_matches + ' Total Matches</span></div>' +
+        '<div class="fmt-ladder">' + koRungs.map((r, i) => '<div class="fmt-rung' + (i === koRungs.length - 1 ? ' fmt-rung--final' : '') + '"><strong>' + r[0] + '</strong><span>' + r[1] + '</span></div>').join('') + '</div></div>' +
+        '</div></div>';
+    } else if (scene === 'fixtures') {
+      const fx = ctx.fixtures || [];
+      const tzLbl = ctx.timezone_label || 'BST (UTC+6)';
+      const body = fx.length
+        ? '<div class="fx-grid">' + fx.map(m => (
+            '<div class="fx-row"><div class="fx-meta"><span>' + esc(m.group_name || ('Round ' + m.round_number)) + '</span><span class="num">' + esc(m.date) + ' · ' + esc(m.time) + '</span></div>' +
+            '<div class="fx-vs"><span>' + esc(m.p1) + '</span><em>vs</em><span>' + esc(m.p2) + '</span></div></div>'
+          )).join('') + '</div>'
+        : '<div class="fmt-stage"><p class="scene-sub">Match kickoff times will appear here as soon as the organizer publishes the schedule in TOC.</p></div>';
+      el.sceneView.innerHTML =
+        '<div class="scene-card">' +
+        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
+        '<span class="scene-kicker">Published Fixtures</span><span class="fx-tz">All times in ' + esc(tzLbl) + '</span></div>' +
+        '<h2 class="scene-h">Upcoming Matches</h2>' + body + '</div>';
+    } else if (scene === 'bracket') {
+      let inner = '';
+      if (ctx.champion && ctx.champion.champion) {
+        inner += '<div class="champ-banner"><span class="scene-kicker">Official Champion</span><h3>🏆 ' + esc(ctx.champion.champion) + '</h3>' +
+          (ctx.champion.runner_up ? '<p class="scene-sub" style="margin:4px auto 0">Runner-Up: ' + esc(ctx.champion.runner_up) + '</p>' : '') + '</div>';
+      }
+      if (ctx.second_chance && ctx.second_chance.rows && ctx.second_chance.rows.length) {
+        inner += '<div class="fmt-stage"><div class="fmt-stage-h"><span class="fmt-stage-tag"><b>2</b>' + esc(ctx.second_chance.name) + '</span><span class="fmt-stage-meta">Top ' + ctx.second_chance.advancement_count + ' qualify</span></div>' +
+          '<div class="fx-grid">' + ctx.second_chance.rows.map(r => (
+            '<div class="fx-row"><div class="fx-vs"><span>#' + r.rank + ' ' + esc(r.name) + '</span><em class="num">' + r.points + ' pts</em></div></div>'
+          )).join('') + '</div></div>';
+      }
+      if (ctx.knockout_rounds && ctx.knockout_rounds.length) {
+        inner += '<div class="ms-rounds">' + ctx.knockout_rounds.map(rd => (
+          '<div class="ms-col"><h4>' + esc(rd.label) + '</h4>' + rd.matches.map(m => (
+            '<div class="ms-match">' +
+            '<div class="ms-side' + (m.p1 === 'TBD' ? ' is-tbd' : (m.winner && m.winner === m.p1 ? ' is-win' : '')) + '"><span>' + esc(m.p1) + '</span></div>' +
+            '<div class="ms-side' + (m.p2 === 'TBD' ? ' is-tbd' : (m.winner && m.winner === m.p2 ? ' is-win' : '')) + '"><span>' + esc(m.p2) + '</span></div>' +
+            '</div>'
+          )).join('') + '</div>'
+        )).join('') + '</div>';
+      }
+      if (!inner) {
+        inner = '<div class="fmt-stage"><p class="scene-sub">Knockout matchups and Second Chance Group standings appear here automatically once confirmed — unknown slots always remain TBD.</p></div>';
+      }
+      el.sceneView.innerHTML =
+        '<div class="scene-card"><span class="scene-kicker">Championship Stage</span><h2 class="scene-h">Stage &amp; Bracket Reveal</h2>' + inner + '</div>';
+    } else if (scene === 'closing') {
+      const hubUrl = root.dataset.hubUrl || '#';
+      el.sceneView.innerHTML =
+        '<div class="scene-card" style="justify-content:center;align-items:center;text-align:center">' +
+        '<span class="scene-kicker" style="align-self:center">Ceremony Complete</span>' +
+        '<h2 class="scene-h">' + esc(ctx.tournament_name || TOURNAMENT_NAME) + '</h2>' +
+        '<p class="scene-sub">Check your group standings, kickoff times, and match rooms inside the Tournament Hub.</p>' +
+        '<div style="margin-top:8px"><a class="btn btn--white" href="' + esc(hubUrl) + '">Open Tournament Hub</a></div>' +
+        '</div>';
+    }
+    syncStatusPill();
+  }
+
+  function applyCeremony(ceremony) {
+    if (!ceremony) return;
+    state.ceremony = {
+      scene: previewScene || ceremony.scene || 'waiting',
+      paused: !!ceremony.paused,
+      context: ceremony.context || state.ceremony.context,
+    };
+    renderCeremonyScene();
+  }
+
+  if (previewScene) {
+    renderCeremonyScene();
   }
 
   function setStageState(nextState) {
@@ -830,6 +1003,8 @@
     state.lastDrawn = null;
     rebuildPool(state.session);
     setStageState('live');
+    if (state.ceremony) state.ceremony.scene = previewScene || 'draw';
+    renderCeremonyScene();
     updateProgress();
     updateOwnDock(false);
     renderHeroEmpty();
@@ -855,6 +1030,8 @@
     state.poolPlayers = state.poolPlayers.filter(p => p.name !== name);
 
     setStageState('live');
+    if (state.ceremony) state.ceremony.scene = previewScene || 'draw';
+    renderCeremonyScene();
     updateProgress();
     syncStatusPill();
     enqueueReveal({ player, group, slot, drawnCount: msg.drawn_count || 0, total: msg.total || 0, poolSnapshot });
@@ -916,7 +1093,8 @@
   function handleMessage(msg) {
     document.dispatchEvent(new CustomEvent('draw:msg', { detail: msg }));
     switch (msg.type) {
-      case 'draw_session_snapshot': onSnapshot(msg.session); break;
+      case 'draw_session_snapshot': onSnapshot(msg.session); if (msg.ceremony) applyCeremony(msg.ceremony); break;
+      case 'scene_change':          if (msg.ceremony) applyCeremony(msg.ceremony); break;
       case 'draw_session_open':     onSessionOpen(msg); break;
       case 'player_drawn':          onPlayerDrawn(msg); break;
       case 'player_override':

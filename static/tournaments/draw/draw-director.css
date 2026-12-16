@@ -152,3 +152,67 @@ body.draw-director {
 }
 
 .draw-director .wizard-tournament-badge{color:#dfd5c5;background:#292824;border-color:#3c3934;font-size:12px;font-family:var(--draw-ui);letter-spacing:0;text-transform:none}
+
+
+/* ── Broadcast Control Room Bar & Spectator Preview Modal ── */
+.dd-bcr {
+  margin-bottom: 16px; padding: 14px 16px; border-radius: 16px;
+  background: #141418; border: 1px solid rgba(255, 255, 255, .10);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.dd-bcr-top { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.dd-bcr-meta { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; font-size: 12.5px; color: #b4b4c0; }
+.dd-bcr-meta strong { color: #ffffff; font-weight: 700; }
+.dd-bcr-tag {
+  padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 750;
+  letter-spacing: .05em; text-transform: uppercase;
+  background: rgba(229, 193, 120, .14); color: #f5dda3; border: 1px solid rgba(229, 193, 120, .32);
+}
+.dd-bcr-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dd-bcr-btn {
+  padding: 7px 13px; border-radius: 999px; font-size: 12px; font-weight: 650;
+  background: #1f1f26; color: #f4f4f8; border: 1px solid rgba(255, 255, 255, .12); cursor: pointer;
+  transition: background-color .15s, border-color .15s;
+}
+.dd-bcr-btn:hover { background: #2a2a33; }
+.dd-bcr-btn.active { background: #ffffff; color: #000000; border-color: transparent; }
+.dd-bcr-btn--primary { background: #ffffff; color: #000000; border-color: transparent; }
+.dd-bcr-btn--primary:hover { background: #e8e8ee; }
+.dd-bcr-scenes { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.dd-scene-pill {
+  padding: 6px 12px; border-radius: 10px; font-size: 12px; font-weight: 600;
+  background: rgba(255, 255, 255, .04); color: #b4b4c0; border: 1px solid rgba(255, 255, 255, .08); cursor: pointer;
+  transition: all .15s;
+}
+.dd-scene-pill:hover { color: #fff; border-color: rgba(255, 255, 255, .22); }
+.dd-scene-pill.active { background: rgba(229, 193, 120, .18); color: #f5dda3; border-color: rgba(229, 193, 120, .55); }
+.dd-bcr-select {
+  padding: 6px 10px; border-radius: 10px; font-size: 12px; background: #1f1f26; color: #fff;
+  border: 1px solid rgba(255, 255, 255, .14);
+}
+.dd-preview-modal {
+  position: fixed; inset: 0; z-index: 120; background: rgba(5, 5, 8, .88);
+  backdrop-filter: blur(16px); display: grid; place-items: center; padding: 18px;
+}
+.dd-preview-modal[hidden] { display: none !important; }
+.dd-preview-shell {
+  width: min(96vw, 1180px); max-height: 92vh; border-radius: 20px; background: #111116;
+  border: 1px solid rgba(255, 255, 255, .12); display: flex; flex-direction: column; overflow: hidden;
+}
+.dd-preview-head {
+  padding: 12px 16px; border-bottom: 1px solid rgba(255, 255, 255, .08);
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+}
+.dd-preview-head strong { display: block; font-size: 14px; color: #fff; }
+.dd-preview-head span { font-size: 11.5px; color: #9c9ca8; }
+.dd-preview-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.dd-preview-stage {
+  padding: 18px; display: grid; place-items: center; background: #08080a; flex: 1; overflow: auto;
+}
+.dd-preview-stage[data-aspect="mobile"] iframe {
+  width: 390px; height: min(72vh, 760px); border-radius: 26px; border: 2px solid rgba(255, 255, 255, .18); background: #08080a;
+}
+.dd-preview-stage[data-aspect="wide"] iframe {
+  width: min(90vw, 1080px); aspect-ratio: 16 / 9; height: auto; max-height: 72vh;
+  border-radius: 16px; border: 1px solid rgba(255, 255, 255, .16); background: #08080a;
+}

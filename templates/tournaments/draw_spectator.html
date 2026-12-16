@@ -159,10 +159,13 @@
         </div>
       </section>
 
-      {# Compact 2x2 Mobile / 4-Col Desktop Group Grid — ALL 4 GROUPS VISIBLE AT ONCE #}
+      {# Compact 2x2 Mobile / 4-Col Desktop Group Grid — ALL GROUPS VISIBLE AT ONCE #}
       <section class="board" aria-label="Tournament groups">
         <div id="bc-grid" class="g-grid"></div>
       </section>
+
+      {# Visual Qualification Route Strip (shown on finalized / groups scene) #}
+      <div id="bc-qual-strip" class="qual-strip" hidden></div>
 
       {# Verification Hash (Collapsed, Subtle) #}
       <details id="bc-record" class="record" hidden>
@@ -174,6 +177,9 @@
       </details>
 
     </div>
+
+    {# ── VIEW C: Presentation-Only Broadcast Ceremony Scenes (Opening, Format Roadmap, Fixtures, Bracket Milestone, Closing) ── #}
+    <section id="bc-scene-view" class="scene-view" aria-label="Broadcast ceremony presentation" hidden></section>
   </main>
 
   {# ── Persistent Personal "My Group" Dock (Signed-In Participants Only) ── #}

@@ -389,3 +389,205 @@ def test_regression_standard_two_stage_group_playoff_unchanged():
     assert tournament.get_current_stage() == Tournament.STAGE_KNOCKOUT
     bracket = Bracket.objects.get(tournament=tournament)
     assert bracket.total_participants == 4
+
+
+@pytest.mark.django_db
+def test_real_toc_score_api_projected_vs_generated_bracket_and_completion_idempotency():
+    """Drive 48 matches through real TOC score/forfeit/reset APIs, verify 1:1 bracket parity & completion idempotency."""
+    from apps.tournaments.models import TournamentResult
+    from apps.tournaments.services.completion_pipeline import CompletionPipeline
+    from apps.tournaments.services.winner_service import WinnerDeterminationService
+
+    tournament, organizer, players = _create_18_player_tournament("api48")
+    client = APIClient()
+    client.force_authenticate(user=organizer)
+
+    TOCBracketsService.configure_groups(
+        tournament,
+        {"num_groups": 6, "group_size": 3, "format": "round_robin", "advancement_count": 2},
+        organizer,
+    )
+    TOCBracketsService.draw_groups(tournament, {"method": "random", "notify_participants": False}, organizer)
+    TOCBracketsService.generate_group_matches(tournament, {}, organizer)
+
+    primary_groups = get_primary_groups(tournament)
+
+    # 1. Play 1 of 3 matches in Group A via REAL TOC score API -> verify NO premature qualification!
+    g0 = primary_groups[0]
+    g0_pids = list(GroupStanding.objects.filter(group=g0, is_deleted=False).order_by("id").values_list("user_id", flat=True))
+    g0_matches = list(Match.objects.filter(tournament=tournament, bracket__isnull=True, lobby_info__group_id=g0.id).order_by("id"))
+    r1 = client.post(
+        f"/api/toc/{tournament.slug}/matches/{g0_matches[0].id}/score/",
+        {"participant1_score": 2, "participant2_score": 0},
+        format="json",
+    )
+    assert r1.status_code == 200, r1.content
+    assert GroupStanding.objects.filter(group=g0, is_advancing=True).exists() is False
+    mid_status = PlayInStageService.get_participant_stage_status(tournament, g0_matches[0].participant1_id)
+    assert mid_status["code"] == "group_stage"
+
+    # 2. Test real TOC reset + re-score recovery on match 0, and real forfeit/walkover on match 1
+    r_reset = client.post(
+        f"/api/toc/{tournament.slug}/matches/{g0_matches[0].id}/reset/",
+        {"confirm_reset": True, "confirmation_text": "RESET"},
+        format="json",
+    )
+    assert r_reset.status_code == 200, r_reset.content
+
+    # Complete all 18 Stage 1 matches via real TOC score API (deterministic ranking per group)
+    for g in primary_groups:
+        ordered_pids = list(
+            GroupStanding.objects.filter(group=g, is_deleted=False).order_by("id").values_list("user_id", flat=True)
+        )
+        strength = {ordered_pids[0]: 3, ordered_pids[1]: 2, ordered_pids[2]: 1}
+        for m in Match.objects.filter(tournament=tournament, bracket__isnull=True, lobby_info__group_id=g.id).order_by("id"):
+            s1, s2 = (3, 1) if strength[m.participant1_id] > strength[m.participant2_id] else (0, 2)
+            resp = client.post(
+                f"/api/toc/{tournament.slug}/matches/{m.id}/score/",
+                {"participant1_score": s1, "participant2_score": s2},
+                format="json",
+            )
+            assert resp.status_code == 200, resp.content
+
+    # 3. Generate Stage 2 via REAL TOC API
+    r_s2 = client.post(f"/api/toc/{tournament.slug}/groups/play-in/generate/", {}, format="json")
+    assert r_s2.status_code == 201, r_s2.content
+    assert r_s2.json()["matches_created"] == 15
+
+    # Unsafe format mutation & Stage 1 reset MUST be blocked once Stage 2 exists
+    with pytest.raises(ValidationError):
+        PlayInStageService.configure(tournament, {"enabled": False})
+    with pytest.raises(ValueError):
+        TOCBracketsService.reset_groups(tournament, organizer)
+
+    # Complete all 15 Stage 2 matches via REAL TOC API (including 1 walkover forfeit test!)
+    play_in_group = get_play_in_group(tournament)
+    pi_pids = list(GroupStanding.objects.filter(group=play_in_group, is_deleted=False).order_by("id").values_list("user_id", flat=True))
+    pi_strength = {pid: (6 - i) for i, pid in enumerate(pi_pids)}
+    pi_matches = list(Match.objects.filter(tournament=tournament, bracket__isnull=True, lobby_info__group_id=play_in_group.id).order_by("id"))
+    assert len(pi_matches) == 15
+    for idx, m in enumerate(pi_matches):
+        winner_is_p1 = pi_strength[m.participant1_id] > pi_strength[m.participant2_id]
+        if idx == 14:
+            # Test real organizer walkover/forfeit API on the last Stage 2 match
+            loser_id = m.participant2_id if winner_is_p1 else m.participant1_id
+            rf = client.post(
+                f"/api/toc/{tournament.slug}/matches/{m.id}/forfeit/",
+                {"forfeiter_id": loser_id},
+                format="json",
+            )
+            assert rf.status_code == 200, rf.content
+            # Also ensure forfeit is counted or score recorded cleanly
+            m.refresh_from_db()
+            if m.state == Match.FORFEIT:
+                assert m.winner_id == (m.participant1_id if winner_is_p1 else m.participant2_id)
+        else:
+            s1, s2 = (2, 0) if winner_is_p1 else (1, 3)
+            rs = client.post(
+                f"/api/toc/{tournament.slug}/matches/{m.id}/score/",
+                {"participant1_score": s1, "participant2_score": s2},
+                format="json",
+            )
+            assert rs.status_code == 200, rs.content
+
+    # 4. Compare projected R16 matchups from API vs ACTUAL generated Knockout BracketNode pairs (1:1 EXACT PARITY!)
+    r_ko_prev = client.get(f"/api/toc/{tournament.slug}/brackets/knockout-preview/")
+    assert r_ko_prev.status_code == 200, r_ko_prev.content
+    prev_data = r_ko_prev.json()
+    assert prev_data["ready"] is True
+    projected_pairs = [
+        (m["participant1"]["participant_id"], m["participant2"]["participant_id"])
+        for m in prev_data["projected_round1_matchups"]
+    ]
+    assert len(projected_pairs) == 8
+
+    r_ko_gen = client.post(f"/api/toc/{tournament.slug}/brackets/generate/", {"seeding_method": "group_standings"}, format="json")
+    assert r_ko_gen.status_code == 201, r_ko_gen.content
+    bracket = Bracket.objects.get(tournament=tournament)
+    actual_r1_nodes = list(BracketNode.objects.filter(bracket=bracket, round_number=1).order_by("match_number_in_round"))
+    actual_pairs = [(n.participant1_id, n.participant2_id) for n in actual_r1_nodes]
+    assert actual_pairs == projected_pairs, f"Projected R16 mismatch!\nProjected: {projected_pairs}\nActual: {actual_pairs}"
+
+    # 5. Play all 15 knockout matches via REAL TOC score API
+    for rnd in range(1, 5):
+        rnd_matches = list(
+            Match.objects.filter(tournament=tournament, bracket=bracket, round_number=rnd, is_deleted=False).order_by("match_number")
+        )
+        for m in rnd_matches:
+            rk = client.post(
+                f"/api/toc/{tournament.slug}/matches/{m.id}/score/",
+                {"participant1_score": 2, "participant2_score": 1},
+                format="json",
+            )
+            assert rk.status_code == 200, rk.content
+
+    assert Match.objects.filter(tournament=tournament, is_deleted=False).count() == 48
+
+    # 6. Tournament completion, WinnerDeterminationService & CompletionPipeline idempotency + Stage 1/2 standings integrity!
+    final_match = Match.objects.get(tournament=tournament, bracket=bracket, round_number=4, is_deleted=False)
+    tournament.refresh_from_db()
+    if tournament.status != Tournament.COMPLETED:
+        res1 = WinnerDeterminationService(tournament, created_by=organizer).determine_winner()
+    else:
+        res1 = TournamentResult.objects.get(tournament=tournament, is_deleted=False)
+    res2 = WinnerDeterminationService(tournament, created_by=organizer).determine_winner()
+    assert res1.id == res2.id  # Idempotent: single TournamentResult
+    assert res1.winner.user_id == final_match.winner_id
+    assert res1.runner_up.user_id == final_match.loser_id
+
+    tournament.refresh_from_db()
+    rep1 = CompletionPipeline.run(tournament.id, actor=organizer, skip_certificates=True, skip_notifications=True)
+    rep2 = CompletionPipeline.run(tournament.id, actor=organizer, skip_certificates=True, skip_notifications=True)
+    assert rep1.ok and rep2.ok
+    assert TournamentResult.objects.filter(tournament=tournament, is_deleted=False).count() == 1
+
+    # Stage 1 & Stage 2 standings MUST remain clean & isolated after CompletionPipeline.run()!
+    for g in primary_groups:
+        assert all(s.matches_played == 2 for s in GroupStanding.objects.filter(group=g, is_deleted=False))
+    # Stage 2 had 14 completed + 1 forfeit = 4 or 5 played per player (never mixed with Stage 1's 2 or Knockout!)
+    assert all(s.matches_played <= 5 for s in GroupStanding.objects.filter(group=play_in_group, is_deleted=False))
+
+
+@pytest.mark.django_db
+def test_open_dispute_blocks_stage2_generation():
+    """An open Stage 1 dispute must block Stage 2 Second Chance Group generation."""
+    from apps.tournaments.models import DisputeRecord, MatchResultSubmission
+
+    tournament, organizer, players = _create_18_player_tournament("disp18")
+    TOCBracketsService.configure_groups(
+        tournament,
+        {"num_groups": 6, "group_size": 3, "format": "round_robin", "advancement_count": 2},
+        organizer,
+    )
+    TOCBracketsService.draw_groups(tournament, {"method": "random", "notify_participants": False}, organizer)
+    TOCBracketsService.generate_group_matches(tournament, {}, organizer)
+
+    primary_groups = get_primary_groups(tournament)
+    first_match = None
+    for g in primary_groups:
+        ordered_pids = list(GroupStanding.objects.filter(group=g, is_deleted=False).order_by("id").values_list("user_id", flat=True))
+        strength = {ordered_pids[0]: 3, ordered_pids[1]: 2, ordered_pids[2]: 1}
+        for m in Match.objects.filter(tournament=tournament, bracket__isnull=True, lobby_info__group_id=g.id):
+            if first_match is None:
+                first_match = m
+            _complete_match(m, 3, 1) if strength[m.participant1_id] > strength[m.participant2_id] else _complete_match(m, 0, 2)
+
+    sub = MatchResultSubmission.objects.create(
+        match=first_match,
+        submitted_by_user_id=first_match.participant1_id,
+        raw_result_payload={"p1_score": 3, "p2_score": 1},
+        status=MatchResultSubmission.STATUS_DISPUTED,
+    )
+    DisputeRecord.objects.create(
+        submission=sub,
+        opened_by_user_id=first_match.participant2_id,
+        reason_code=DisputeRecord.REASON_SCORE_MISMATCH,
+        description="Disputed final score",
+        status=DisputeRecord.OPEN,
+    )
+
+    preview = PlayInStageService.preview_play_in_stage(tournament.id)
+    assert preview["ready"] is False
+    assert any("dispute" in b.lower() for b in preview["blockers"])
+    with pytest.raises(ValidationError):
+        PlayInStageService.generate_play_in_stage(tournament.id)

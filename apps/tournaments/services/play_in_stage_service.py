@@ -213,6 +213,10 @@ class PlayInStageService:
         tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
         if tournament.format != Tournament.GROUP_PLAYOFF:
             raise ValidationError("Second Chance / Play-In stage is only supported for Group + Playoff tournaments.")
+        if Bracket.objects.filter(tournament=tournament).exists():
+            raise ValidationError("Cannot change Second Chance stage settings after the Knockout bracket is generated.")
+        if get_play_in_group(tournament) is not None:
+            raise ValidationError("Reset the Second Chance Group before changing its configuration.")
 
         current = get_play_in_config(tournament)
         enabled = bool(data.get("enabled", current["enabled"]))
@@ -901,7 +905,10 @@ class PlayInStageService:
 
         # Stage 1 (group_stage)
         if primary_standing:
-            if primary_standing.is_advancing:
+            group_matches_qs = _matches_for_group_ids(tournament, [primary_standing.group_id])
+            group_has_matches = group_matches_qs.exists()
+            group_complete = group_has_matches and not group_matches_qs.exclude(state__in=TERMINAL_MATCH_STATES).exists()
+            if group_complete and primary_standing.is_advancing:
                 return {
                     "code": "direct_knockout_waiting",
                     "tone": "success",
@@ -910,12 +917,12 @@ class PlayInStageService:
                     "group_name": primary_standing.group.name,
                     "rank": primary_standing.rank,
                 }
-            if play_in_enabled and primary_standing.rank == cfg["source_rank"] and primary_standing.matches_played > 0:
+            if group_complete and play_in_enabled and primary_standing.rank == cfg["source_rank"]:
                 return {
                     "code": "second_chance_pending",
                     "tone": "warning",
-                    "label": f"In {cfg['name']} Zone",
-                    "detail": f"Rank #{primary_standing.rank} in {primary_standing.group.name} advances to {cfg['name']}.",
+                    "label": f"Advancing to {cfg['name']}",
+                    "detail": f"Finished #{primary_standing.rank} in {primary_standing.group.name}. Waiting for {cfg['name']} to open.",
                     "group_name": primary_standing.group.name,
                     "rank": primary_standing.rank,
                 }

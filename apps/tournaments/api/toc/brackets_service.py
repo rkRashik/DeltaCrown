@@ -1022,6 +1022,11 @@ class TOCBracketsService:
     @staticmethod
     def configure_groups(tournament, data: Dict, user) -> Dict[str, Any]:
         """Configure group stage settings."""
+        from apps.tournaments.services.play_in_stage_service import get_play_in_group
+        if Bracket.objects.filter(tournament=tournament).exists():
+            raise ValueError("Cannot reconfigure groups after the Knockout bracket is generated. Reset the bracket first.")
+        if get_play_in_group(tournament) is not None:
+            raise ValueError("Cannot reconfigure Stage 1 groups after the Second Chance Group is generated. Reset Stage 2 first.")
         num_groups = data.get("num_groups", 4)
         group_size = data.get("group_size", 4)
         match_format = data.get("format", "round_robin")
@@ -1182,6 +1187,11 @@ class TOCBracketsService:
 
         Sprint 29: Allows re-drawing groups after reset.
         """
+        from apps.tournaments.services.play_in_stage_service import get_play_in_group
+        if Bracket.objects.filter(tournament=tournament).exists():
+            raise ValueError("Reset the Knockout bracket before resetting the group stage.")
+        if get_play_in_group(tournament) is not None:
+            raise ValueError("Reset the Second Chance Group before resetting Stage 1 groups.")
         stage = GroupStage.objects.filter(tournament=tournament).first()
         if not stage:
             raise ValueError("No group stage configured.")

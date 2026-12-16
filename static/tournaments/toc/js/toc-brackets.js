@@ -1,4 +1,4 @@
-﻿/**
+/**
  * TOC Brackets Module — Sprint 29 Rebuild
  * Context-aware sub-navigation: Group Stage · Playoff Bracket · Schedule · Qualifier Pipelines
  * State-aware button management, re-generation guards, reset groups, schedule view.

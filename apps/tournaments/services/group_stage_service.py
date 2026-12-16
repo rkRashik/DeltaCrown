@@ -402,14 +402,26 @@ class GroupStageService:
         # DEPRECATED: prefer calculate_group_standings(stage_id) for Epic 3.2+ paths.
         user_ids = [s.user_id for s in standings if s.user_id]
         team_ids = [s.team_id for s in standings if s.team_id]
-        matches = Match.objects.filter(
+        tagged_matches = Match.objects.filter(
             tournament=group.tournament,
+            bracket__isnull=True,
             state=Match.COMPLETED,
             is_deleted=False,
         ).filter(
-            Q(participant1_id__in=user_ids + team_ids) |
-            Q(participant2_id__in=user_ids + team_ids)
+            Q(lobby_info__group_id=group.id) | Q(lobby_info__group_id=str(group.id))
         )
+        if tagged_matches.exists():
+            matches = tagged_matches
+        else:
+            matches = Match.objects.filter(
+                tournament=group.tournament,
+                bracket__isnull=True,
+                state=Match.COMPLETED,
+                is_deleted=False,
+            ).filter(
+                Q(participant1_id__in=user_ids + team_ids) |
+                Q(participant2_id__in=user_ids + team_ids)
+            )
         
         # Reset all standings
         for standing in standings:

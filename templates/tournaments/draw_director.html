@@ -1351,6 +1351,62 @@
         <button class="dd-instruct-close"  data-click-hide="dd-instructions" title="Dismiss">&times;</button>
       </div>
 
+      {# ── Broadcast Control Room Bar (Presentation-Only — separated from Tournament Data actions) ── #}
+      <section class="dd-bcr" id="dd-bcr" aria-label="Broadcast presentation controls">
+        <div class="dd-bcr-top">
+          <div class="dd-bcr-meta">
+            <span class="dd-bcr-tag">Broadcast Control Room</span>
+            <span class="dd-bcr-now">On Air: <strong id="bcr-cur-scene">Waiting</strong></span>
+            <span class="dd-bcr-next">Up Next: <strong id="bcr-next-scene">Opening</strong></span>
+          </div>
+          <div class="dd-bcr-actions">
+            <button type="button" id="bcr-pause-btn" class="dd-bcr-btn" data-click="DrawDirector.toggleScenePause">Pause</button>
+            <button type="button" id="bcr-next-btn" class="dd-bcr-btn dd-bcr-btn--primary" data-click="DrawDirector.nextScene">Next Scene &rarr;</button>
+            <button type="button" id="bcr-preview-btn" class="dd-bcr-btn" data-click="DrawDirector.openPreview">Spectator Preview</button>
+          </div>
+        </div>
+        <div class="dd-bcr-scenes" id="bcr-scene-pills" role="group" aria-label="Presentation scenes">
+          <button type="button" class="dd-scene-pill" data-scene="opening" data-click="DrawDirector.setScene" data-click-args='["opening"]'>1. Opening</button>
+          <button type="button" class="dd-scene-pill" data-scene="format" data-click="DrawDirector.setScene" data-click-args='["format"]'>2. Format Roadmap</button>
+          <button type="button" class="dd-scene-pill" data-scene="draw" data-click="DrawDirector.setScene" data-click-args='["draw"]'>3. Live Draw</button>
+          <button type="button" class="dd-scene-pill" data-scene="groups" data-click="DrawDirector.setScene" data-click-args='["groups"]'>4. Final Groups</button>
+          <button type="button" class="dd-scene-pill" data-scene="fixtures" data-click="DrawDirector.setScene" data-click-args='["fixtures"]'>5. Fixtures</button>
+          <button type="button" class="dd-scene-pill" data-scene="bracket" data-click="DrawDirector.setScene" data-click-args='["bracket"]'>6. Stage &amp; Bracket</button>
+          <button type="button" class="dd-scene-pill" data-scene="closing" data-click="DrawDirector.setScene" data-click-args='["closing"]'>7. Closing</button>
+        </div>
+      </section>
+
+      {# ── Live Spectator Preview Drawer (Mobile 9:16 & Widescreen 16:9, Safe Pre-Broadcast Preview) ── #}
+      <div id="bcr-preview-modal" class="dd-preview-modal" hidden role="dialog" aria-modal="true" aria-label="Spectator broadcast preview">
+        <div class="dd-preview-shell">
+          <div class="dd-preview-head">
+            <div>
+              <strong>Spectator Broadcast Preview</strong>
+              <span id="bcr-preview-sub">Live viewer output</span>
+            </div>
+            <div class="dd-preview-tools">
+              <button type="button" class="dd-bcr-btn active" id="bcr-pv-mobile" data-click="DrawDirector.setPreviewAspect" data-click-args='["mobile"]'>Mobile 9:16</button>
+              <button type="button" class="dd-bcr-btn" id="bcr-pv-wide" data-click="DrawDirector.setPreviewAspect" data-click-args='["wide"]'>Widescreen 16:9</button>
+              <select id="bcr-pv-scene" class="dd-bcr-select" aria-label="Safe preview scene">
+                <option value="">Follow Live Broadcast</option>
+                <option value="opening">Safe Preview: Opening</option>
+                <option value="format">Safe Preview: Format Roadmap</option>
+                <option value="draw">Safe Preview: Live Draw</option>
+                <option value="groups">Safe Preview: Final Groups</option>
+                <option value="fixtures">Safe Preview: Published Fixtures</option>
+                <option value="bracket">Safe Preview: Stage &amp; Bracket</option>
+                <option value="closing">Safe Preview: Closing</option>
+              </select>
+              <button type="button" class="dd-bcr-btn dd-bcr-btn--primary" id="bcr-pv-golive" data-click="DrawDirector.broadcastPreviewedScene">Go Live With This Scene</button>
+              <button type="button" class="dd-bcr-btn" data-click="DrawDirector.closePreview">Close</button>
+            </div>
+          </div>
+          <div class="dd-preview-stage" id="bcr-preview-stage" data-aspect="mobile">
+            <iframe id="bcr-preview-frame" title="Spectator live preview" src="about:blank"></iframe>
+          </div>
+        </div>
+      </div>
+
       {# ── Theater: Draw Status / Last Drawn ── #}
       <section class="dd-theater" id="dd-theater">
         <div class="dd-theater-label">Draw progress</div>
@@ -1933,7 +1989,8 @@
     console.log('[DrawDirector] ←', msg.type, msg);
     document.dispatchEvent(new CustomEvent('draw:msg', { detail: msg }));
     switch (msg.type) {
-      case 'draw_session_snapshot': onSessionSnapshot(msg.session); break;
+      case 'draw_session_snapshot': onSessionSnapshot(msg.session); if (msg.ceremony) syncCeremonyUI(msg.ceremony); break;
+      case 'scene_change':         if (msg.ceremony) syncCeremonyUI(msg.ceremony); break;
       case 'draw_session_open':    onSessionOpen(msg); break;
       case 'player_drawn':         onPlayerDrawn(msg); break;
       case 'player_override':      onPlayerOverride(msg); break;
@@ -3341,6 +3398,92 @@
       });
     }
   })();
+  const SCENE_ORDER = ['waiting', 'opening', 'format', 'draw', 'groups', 'fixtures', 'bracket', 'closing'];
+  const SCENE_LABELS = {
+    waiting: 'Waiting', opening: 'Opening', format: 'Format Roadmap', draw: 'Live Draw',
+    groups: 'Final Groups', fixtures: 'Fixtures', bracket: 'Stage & Bracket', closing: 'Closing',
+  };
+  let curScene = 'waiting';
+  let scenePaused = false;
+
+  function syncCeremonyUI(ceremony) {
+    if (!ceremony) return;
+    curScene = ceremony.scene || 'waiting';
+    scenePaused = !!ceremony.paused;
+    const curEl = document.getElementById('bcr-cur-scene');
+    const nextEl = document.getElementById('bcr-next-scene');
+    const pauseBtn = document.getElementById('bcr-pause-btn');
+    if (curEl) curEl.textContent = (SCENE_LABELS[curScene] || curScene) + (scenePaused ? ' (Paused)' : '');
+    const idx = SCENE_ORDER.indexOf(curScene);
+    const nxt = idx >= 0 && idx < SCENE_ORDER.length - 1 ? SCENE_ORDER[idx + 1] : 'closing';
+    if (nextEl) nextEl.textContent = SCENE_LABELS[nxt] || nxt;
+    if (pauseBtn) pauseBtn.textContent = scenePaused ? 'Resume' : 'Pause';
+    document.querySelectorAll('#bcr-scene-pills .dd-scene-pill').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.scene === curScene);
+    });
+  }
+
+  function sendScene(scene, paused) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) { showToast('Not connected to broadcast room', 'error'); return; }
+    ws.send(JSON.stringify({ action: 'set_scene', scene: scene, paused: !!paused }));
+  }
+
+  function _previewBaseUrl() {
+    return document.getElementById('dd-open-spec')?.href || '';
+  }
+
+  function _refreshPreviewFrame() {
+    const frame = document.getElementById('bcr-preview-frame');
+    const sel = document.getElementById('bcr-pv-scene');
+    const sub = document.getElementById('bcr-preview-sub');
+    const base = _previewBaseUrl();
+    if (!frame || !base) return;
+    const sc = sel ? sel.value : '';
+    const url = sc ? (base + '?embed=1&preview=1&scene=' + encodeURIComponent(sc)) : (base + '?embed=1');
+    frame.src = url;
+    if (sub) sub.textContent = sc ? ('Safe local preview: ' + (SCENE_LABELS[sc] || sc) + ' (not broadcast yet)') : 'Following live viewer broadcast';
+  }
+
+  const pvSelect = document.getElementById('bcr-pv-scene');
+  if (pvSelect) pvSelect.addEventListener('change', _refreshPreviewFrame);
+
+  Object.assign(window.DrawDirector || {}, {
+    setScene(scene) { sendScene(scene, false); },
+    nextScene() {
+      const idx = SCENE_ORDER.indexOf(curScene);
+      const nxt = idx >= 0 && idx < SCENE_ORDER.length - 1 ? SCENE_ORDER[idx + 1] : 'closing';
+      sendScene(nxt, false);
+    },
+    toggleScenePause() { sendScene(curScene, !scenePaused); },
+    openPreview() {
+      const m = document.getElementById('bcr-preview-modal');
+      if (!m) return;
+      m.hidden = false;
+      _refreshPreviewFrame();
+    },
+    closePreview() {
+      const m = document.getElementById('bcr-preview-modal');
+      const frame = document.getElementById('bcr-preview-frame');
+      if (m) m.hidden = true;
+      if (frame) frame.src = 'about:blank';
+    },
+    setPreviewAspect(mode) {
+      const st = document.getElementById('bcr-preview-stage');
+      if (st) st.dataset.aspect = mode === 'wide' ? 'wide' : 'mobile';
+      document.getElementById('bcr-pv-mobile')?.classList.toggle('active', mode !== 'wide');
+      document.getElementById('bcr-pv-wide')?.classList.toggle('active', mode === 'wide');
+    },
+    broadcastPreviewedScene() {
+      const sel = document.getElementById('bcr-pv-scene');
+      if (sel && sel.value) {
+        sendScene(sel.value, false);
+        showToast('Broadcast switched to ' + (SCENE_LABELS[sel.value] || sel.value), 'success');
+      } else {
+        showToast('Already following live broadcast', 'info');
+      }
+    },
+  });
+
   connect();
 })();
 </script>
