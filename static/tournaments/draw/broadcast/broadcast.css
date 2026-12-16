@@ -207,8 +207,8 @@ a { color: inherit; }
 /* ── VIEW B: Live & Finalized Single-Screen TV Stream View ─────────────── */
 .live-view {
   width: 100%; max-width: 1440px; margin: 0 auto;
-  padding: 10px 10px 12px; display: flex; flex-direction: column; gap: 10px;
-  flex: 1; min-height: 0;
+  padding: 10px 10px 16px; display: flex; flex-direction: column; gap: 10px;
+  flex: 1 0 auto; min-height: 0;
 }
 
 /* Cinema Broadcast Hero Strip (Cinematic Ken Burns Video Drift + Volumetric Aura + Pick Flash) */
@@ -294,23 +294,24 @@ a { color: inherit; }
 }
 
 /* ── ALL-GROUPS FULL-HEIGHT BOARD (2x2 for 4 groups, 2x3 for 6 groups on mobile) ── */
-.board { flex: 1; min-height: 0; display: flex; flex-direction: column; }
+.board { flex: 1 0 auto; min-height: 0; display: flex; flex-direction: column; }
 .g-grid {
-  flex: 1; min-height: 0;
+  flex: 1 0 auto; min-height: 0;
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  grid-auto-rows: minmax(212px, 1fr);
-  gap: 10px;
-}
-.g-grid[data-count="6"] {
-  grid-auto-rows: minmax(146px, 1fr);
+  grid-auto-rows: minmax(196px, auto);
   gap: 8px;
 }
-.g-grid[data-count="6"] .gc-h { padding: 7px 10px; gap: 7px; }
-.g-grid[data-count="6"] .gc-h .g-badge { --bz: 21px; border-radius: 6px; }
-.g-grid[data-count="6"] .gc-h h3 { font-size: 13.5px; }
-.g-grid[data-count="6"] .slot { min-height: 30px; padding: 0 9px; gap: 6px; }
-.g-grid[data-count="6"] .slot-name { font-size: 13px; }
+.g-grid[data-count="6"] {
+  grid-auto-rows: minmax(122px, auto);
+  gap: 8px;
+}
+.g-grid[data-count="6"] .gc-h { padding: 7px 9px; gap: 6px; }
+.g-grid[data-count="6"] .gc-h .g-badge { --bz: 20px; border-radius: 6px; }
+.g-grid[data-count="6"] .gc-h h3 { font-size: 13px; }
+.g-grid[data-count="6"] .slot { min-height: 29px; padding: 0 8px; gap: 6px; }
+.g-grid[data-count="6"] .slot .pt { --sz: 21px; }
+.g-grid[data-count="6"] .slot-name { font-size: 12.5px; }
 .gc {
   border-radius: 16px; background: var(--surface); border: 1px solid var(--line);
   overflow: hidden; display: flex; flex-direction: column; min-width: 0; min-height: 0;
@@ -630,13 +631,14 @@ a { color: inherit; }
 .bc.theater .bc-top { min-height: 36px; }
 .bc.theater .bc-sub { display: none; }
 
-/* ── Qualification Route Strip (below finalized groups) ────────────────── */
+/* ── Qualification Route Strip (below finalized groups, NEVER overlaps grid) ── */
 .qual-strip {
-  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 8px;
-  padding: 8px 12px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
-  font-size: 12px; font-weight: 600; color: var(--ink-2); flex: none;
+  position: relative; z-index: 2;
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px;
+  padding: 8px 10px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line);
+  font-size: 11.5px; font-weight: 600; color: var(--ink-2); flex: none;
 }
-.qual-pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: rgba(255, 255, 255, .05); }
+.qual-pill { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 999px; background: rgba(255, 255, 255, .05); line-height: 1.3; text-align: left; }
 .qual-pill i { width: 7px; height: 7px; border-radius: 50%; flex: none; }
 .qual-pill--ok i { background: var(--ok); }
 .qual-pill--ok { color: #7ae598; background: rgba(48, 209, 88, .12); }
