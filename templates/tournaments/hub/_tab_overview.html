@@ -1,9 +1,5 @@
 {% load static tournament_filters %}
-{% comment %}
-  Runtime Overview - clean premium dark mode variant.
-{% endcomment %}
-
-<div class="hub-overview-page p-4 md:p-6 lg:p-8 max-w-[1400px] mx-auto space-y-6 md:space-y-7">
+<div class="hub-overview-page">
   <div id="hub-overview-outcome-spotlight" class="hub-outcome-overlay hidden" aria-hidden="true">
     <canvas id="hub-overview-spotlight-fx-canvas" class="hub-outcome-fx-canvas" aria-hidden="true"></canvas>
 
@@ -96,11 +92,11 @@
   <section id="hub-draw-focus" class="hub-draw-focus" aria-labelledby="hub-draw-heading" data-draw-url="{% url 'tournaments:group_draw_live' tournament.slug %}" {% if hub_participation.key != 'draw_live' or hub_command_center.show %}hidden{% endif %}>
     <header class="hub-draw-focus-head">
       <div><p class="hub-draw-live-label"><span aria-hidden="true"></span>Live draw</p>
-        <h2 id="hub-draw-heading">Your group is being decided</h2></div>
+        <h1 id="hub-draw-heading">Live group draw</h1></div>
       <a class="hub-draw-expand" href="{% url 'tournaments:group_draw_live' tournament.slug %}" aria-label="Open full draw"><i data-lucide="maximize-2" aria-hidden="true"></i></a>
     </header>
     <iframe id="hub-draw-frame" title="Live group draw" data-src="{% url 'tournaments:group_draw_live' tournament.slug %}?embed=1" {% if hub_participation.key == 'draw_live' and not hub_command_center.show %}src="{% url 'tournaments:group_draw_live' tournament.slug %}?embed=1"{% endif %} allow="fullscreen" referrerpolicy="same-origin"></iframe>
-    <footer>When the draw finishes, your group will appear here. <a href="{% url 'tournaments:group_draw_live' tournament.slug %}">Open full draw</a></footer>
+    <footer>Your group will appear here when the draw finishes. <a href="{% url 'tournaments:group_draw_live' tournament.slug %}">Open full draw</a></footer>
   </section>
   {% endif %}
   <section class="hub-event-hero" aria-labelledby="hub-event-name">
@@ -130,17 +126,32 @@
     </div>
     <div class="hub-event-hero-layout">
       <div class="hub-event-hero-body">
-  <div id="hub-overview-action-card" class=" hub-overview-hero-card {% if not hub_command_center.show %} hidden {% endif %}" data-lobby-state="{{ hub_command_center.lobby_state }}" data-outcome-state="{{ hub_command_center.outcome_state|default:'' }}">
+  <div id="hub-overview-action-card" class="hub-overview-hero-card{% if not hub_command_center.show %} hidden{% endif %}" data-lobby-state="{{ hub_command_center.lobby_state }}" data-outcome-state="{{ hub_command_center.outcome_state|default:'' }}">
     <div class="hub-overview-hero-grid">
       <div class="hub-overview-hero-left">
+        <div class="hub-decision-heading">
+        <img src="{% static 'tournaments/art/competition-cup.svg' %}" alt="" class="hub-decision-award">
         <p id="hub-overview-action-badge" class="hub-overview-action-badge">{{ hub_command_center.badge_label }}</p>
         <h2 id="hub-overview-action-title" class="hub-overview-hero-title">{{ hub_command_center.title }}</h2>
-        <p id="hub-overview-action-subtitle" class="hub-overview-hero-copy">{{ hub_command_center.subtitle }}</p>
         <p id="hub-overview-action-meta" class="hub-overview-hero-meta">
           {% if hub_command_center.match_stage_label %}{{ hub_command_center.match_stage_label }}{% endif %}
           {% if hub_command_center.match_round_name %} &middot; {{ hub_command_center.match_round_name }}{% endif %}
           {% if hub_command_center.match_number %} &middot; Match #{{ hub_command_center.match_number }}{% endif %}
         </p>
+
+        </div>
+        <div id="hub-overview-fixture" class="hub-decision-fixture" hidden>
+          <div class="hub-decision-player">
+            <span class="hub-decision-portrait" id="hub-decision-portrait-a" aria-hidden="true"></span>
+            <span class="hub-decision-player-name" id="hub-decision-name-a"></span>
+          </div>
+          <span id="hub-decision-center" class="hub-decision-versus">v</span>
+          <div class="hub-decision-player">
+            <span class="hub-decision-portrait" id="hub-decision-portrait-b" aria-hidden="true"></span>
+            <span class="hub-decision-player-name" id="hub-decision-name-b"></span>
+          </div>
+        </div>
+        <p id="hub-overview-action-subtitle" class="hub-overview-hero-copy">{{ hub_command_center.subtitle }}</p>
 
         <div class="hub-overview-hero-actions">
           <button
@@ -217,7 +228,7 @@
           <p id="hub-overview-hero-game-name" class="hub-overview-hero-tile-sub">{{ game_name|default:'Tournament' }}</p>
         </div>
 
-        <div class="hub-overview-hero-tile">
+        <div class="hub-overview-hero-tile hub-decision-time">
           <p id="hub-overview-action-time-label" class="hub-overview-hero-tile-label">{{ hub_command_center.countdown_label }}</p>
           <p id="hub-overview-action-time" class="hub-overview-hero-time" data-match-time="{% if hub_command_center.countdown_mode == 'live' %}live{% elif hub_command_center.countdown_target %}countdown{% endif %}">
             {% if hub_command_center.countdown_mode == 'live' %}
@@ -236,6 +247,7 @@
 
   <div id="hub-overview-standby-card" class="hub-status-card {% if hub_command_center.show %}hidden{% endif %}" data-tone="{{ hub_participation.tone|default:'info' }}">
     <div class="hub-state-mark" aria-hidden="true"><i data-lucide="check" class="hub-mark-confirmed"></i><i data-lucide="calendar-clock" class="hub-mark-scheduled"></i><i data-lucide="hourglass" class="hub-mark-waiting"></i><i data-lucide="layout-grid" class="hub-mark-group"></i><i data-lucide="trophy" class="hub-mark-complete"></i></div>
+    <div class="hub-standby-copy">
     <p id="hub-participation-label" class="hub-status-card-label">{{ hub_participation.label|default:effective_status_display }}</p>
     <h2 id="hub-participation-title" class="hub-status-card-title">{{ hub_participation.title|default:tournament.name }}</h2>
     <p id="hub-participation-message" class="hub-status-card-message">{{ hub_participation.message }}</p>
@@ -243,12 +255,15 @@
     <div id="hub-participation-next-wrap" class="hub-status-card-next" {% if not hub_participation.next_step %}hidden{% endif %}>
       <p id="hub-participation-next">{{ hub_participation.next_step }}</p>
     </div>
+    </div>
     <a id="hub-participation-link" class="hub-status-card-action"{% if hub_participation.action_url %} href="{{ hub_participation.action_url }}"{% else %} hidden{% endif %}>{{ hub_participation.action_label }}</a>
     <button type="button" id="hub-participation-action" class="hub-status-card-action" data-click="HubEngine.switchTab" data-click-args='["{{ hub_participation.action_tab|default:'schedule' }}"]'{% if hub_participation.action_url %} hidden{% endif %}>{{ hub_participation.action_label|default:'View schedule' }}</button>
   </div>
 
       </div>
     </div>
+    <div class="hub-event-context">
+    <div id="hub-overview-group-preview" class="hub-group-preview" hidden></div>
     <button type="button" id="hub-overview-my-group" class="hub-overview-group-link" data-click="HubEngine.switchTab" data-click-args='["standings"]'{% if not hub_command_center.show or hub_participation.key != 'grouped' %} hidden{% endif %}>
       <span>My group</span>
       <strong id="hub-overview-my-group-name">{% if hub_participation.key == 'grouped' %}{{ hub_participation.title }}{% endif %}</strong>
@@ -269,13 +284,14 @@
       </div>
     </div>
     <details id="hub-upcoming-dates" class="hub-event-upcoming"{% if not phase_event.upcoming %} hidden{% endif %}>
-      <summary>Upcoming dates</summary>
+      <summary>Upcoming dates <i data-lucide="chevron-down" aria-hidden="true"></i></summary>
       <ul id="hub-later-milestones" class="hub-event-milestones">
         {% for item in phase_event.upcoming %}
         <li>{{ item.label }} <time datetime="{{ item.target }}">{{ item.display }}</time></li>
         {% endfor %}
       </ul>
     </details>
+    </div>
   </section>
 
   {% if hub_primary_alert %}

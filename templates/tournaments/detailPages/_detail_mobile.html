@@ -44,8 +44,8 @@
 
       <div style="position:absolute;top:64px;left:16px;z-index:10;">
         <span style="display:inline-flex;align-items:center;gap:7px;padding:6px 12px;border-radius:999px;font-size:12px;font-weight:600;backdrop-filter:blur(12px);
-          {% if is_live_phase %}background:rgba(255,59,92,0.2);color:#FF6076;box-shadow:0 0 0 1px rgba(255,59,92,0.4);
-          {% elif is_completed_phase %}background:rgba(148,163,184,0.2);color:#A7A198;box-shadow:0 0 0 1px rgba(148,163,184,0.2);
+          {% if is_live_phase %}background:rgba(255,59,92,0.2);color:#FFA1AC;box-shadow:0 0 0 1px rgba(255,59,92,0.4);
+          {% elif is_completed_phase %}background:rgba(148,163,184,0.2);color:#CBC6BE;box-shadow:0 0 0 1px rgba(148,163,184,0.2);
           {% elif tournament_phase == 'registration_open' %}background:rgba(127,211,160,0.16);color:#7FD3A0;box-shadow:0 0 0 1px rgba(127,211,160,0.35);
           {% else %}background:rgba(11,12,12,0.72);color:#F6F1E7;box-shadow:0 0 0 1px rgba(246,241,231,0.12);{% endif %}">
           {% if is_live_phase %}<span class="tdm-live-dot"></span>{% endif %}
@@ -529,7 +529,7 @@
 
     <div style="text-align:center;padding:26px 16px 8px;display:flex;flex-direction:column;align-items:center;">
       <img src="{% static brand.symbol_dark %}" alt="" style="height:18px;opacity:0.35;display:block;">
-      <div class="tdm-mono" style="font-size:10px;letter-spacing:.1em;color:#3a4150;margin-top:7px;">WHERE CHAMPIONS RISE</div>
+      <div class="tdm-mono" style="font-size:10px;letter-spacing:.06em;color:#a7a198;margin-top:7px;">WHERE CHAMPIONS RISE</div>
     </div>
 
   </div>

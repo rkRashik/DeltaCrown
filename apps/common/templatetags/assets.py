@@ -36,3 +36,48 @@ def asset(context, path: str | None = None) -> str:
     url = static(resolved)
     sep = "&" if "?" in url else "?"
     return f"{url}{sep}v={version}"
+
+
+# ---------------------------------------------------------------------------
+# Content-addressed static URLs
+# ---------------------------------------------------------------------------
+# With ManifestStaticFilesStorage (production) ``static()`` already returns a hashed file name. Anywhere else (local
+# runs, rehearsals, a file missing from the manifest) the URL is stable while the bytes change, so a phone keeps the
+# cached copy and mixes old and new generations of one screen. This tag appends a short content digest so a changed
+# file is always a new URL, independent of cache headers or STATIC_VERSION.
+import hashlib
+import re
+from pathlib import Path
+
+from django.contrib.staticfiles import finders
+
+_HASHED_NAME = re.compile(r"\.[0-9a-f]{12}\.[A-Za-z0-9]+$")
+_DIGESTS: dict[str, tuple[float, str]] = {}
+
+
+def _digest(path: str) -> str:
+    located = finders.find(path)
+    if not located:
+        root = getattr(settings, "STATIC_ROOT", None)
+        located = str(Path(root) / path) if root and (Path(root) / path).is_file() else None
+    if not located:
+        return ""
+    stat = Path(located).stat()
+    cached = _DIGESTS.get(path)
+    if cached and cached[0] == stat.st_mtime:
+        return cached[1]
+    value = hashlib.sha1(Path(located).read_bytes()).hexdigest()[:10]
+    _DIGESTS[path] = (stat.st_mtime, value)
+    return value
+
+
+@register.simple_tag
+def static_hashed(path: str) -> str:
+    """Usage: {% static_hashed 'tournaments/draw/broadcast/broadcast.css' %}"""
+    url = static(path)
+    if _HASHED_NAME.search(url.split("?", 1)[0]):
+        return url
+    digest = _digest(path)
+    if not digest:
+        return url
+    return f"{url}{'&' if '?' in url else '?'}h={digest}"

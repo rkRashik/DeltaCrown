@@ -432,13 +432,13 @@
 
     {% comment %}Desktop Sidebar{% endcomment %}
     <aside id="hub-sidebar-desktop" class="hub-sidebar-desktop w-[224px] xl:w-[248px] flex flex-col hub-glass-heavy border-r border-white/5 shrink-0" style="z-index:20;">
-      {% include "tournaments/hub/_sidebar.html" %}
+      {% include "tournaments/hub/_sidebar.html" with mobile_menu=False %}
     </aside>
 
     {% comment %}Mobile Sidebar Overlay{% endcomment %}
     <div class="hub-mobile-overlay" id="hub-mobile-overlay" data-click="HubEngine.closeMobileSidebar"></div>
     <aside role="dialog" aria-modal="true" aria-label="Tournament sections" class="hub-sidebar-mobile fixed top-0 left-0 bottom-0 w-[280px] flex flex-col hub-glass-heavy border-r border-white/5" id="hub-mobile-sidebar" aria-hidden="true" style="z-index:70;">
-      {% include "tournaments/hub/_sidebar.html" %}
+      {% include "tournaments/hub/_sidebar.html" with mobile_menu=True %}
     </aside>
 
     {% comment %}Main Viewport{% endcomment %}
@@ -481,7 +481,7 @@
       </div>
 
       {% comment %}Tab: Mobile Lobby (Dynamic Action Center){% endcomment %}
-      <div id="hub-tab-lobby" class="hub-tab-content lg:hidden">
+      <div id="hub-tab-lobby" class="hub-tab-content">
         <div class="p-4 max-w-[900px] mx-auto space-y-4">
           <div class="hub-mobile-lobby-shell" id="hub-mobile-lobby-panel" data-empty="true">
 
@@ -615,14 +615,14 @@
   <nav class="hub-mobile-bottom-nav hub-app-dock lg:hidden" aria-label="Mobile Primary Navigation">
     <button class="hub-nav-btn hub-mobile-bottom-item active" data-hub-tab="overview" data-click="HubEngine.switchTab" data-click-args='["overview"]' aria-current="page">
       <div class="flex flex-col items-center gap-1">
-        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
+        <i data-lucide="house" class="w-4 h-4" aria-hidden="true"></i>
         <span class="hub-nav-label">Overview</span>
       </div>
     </button>
     <button class="hub-nav-btn hub-mobile-bottom-item relative" data-hub-tab="lobby" data-click="HubEngine.switchTab" data-click-args='["lobby"]'>
       <div class="flex flex-col items-center gap-1">
-        <i data-lucide="radio-tower" class="w-4 h-4"></i>
-        <span class="hub-nav-label">{% if tournament.format == 'battle_royale' %}Lobbies{% else %}Matches{% endif %}</span>
+        <i data-lucide="swords" class="w-4 h-4" aria-hidden="true"></i>
+        <span class="hub-nav-label">{% if tournament.format == 'battle_royale' %}Lobbies{% else %}Lobby{% endif %}</span>
       </div>
     </button>
     {# Groups until a knockout bracket exists, standings for round robin, bracket otherwise #}
@@ -656,7 +656,7 @@
     </button>
     <button type="button" id="hub-mobile-more" class="hub-nav-btn hub-mobile-bottom-item" data-click="HubEngine.openMobileSidebar" aria-controls="hub-mobile-sidebar" aria-expanded="false" aria-haspopup="dialog">
       <div class="flex flex-col items-center gap-1">
-        <i data-lucide="menu" class="w-5 h-5"></i>
+        <i data-lucide="ellipsis" class="w-5 h-5" aria-hidden="true"></i>
         <span class="hub-nav-label">More</span>
       </div>
     </button>

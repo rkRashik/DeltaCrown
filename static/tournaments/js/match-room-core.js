@@ -2349,15 +2349,20 @@
     if (state.lastToastText === text && now - state.lastToastAt < 1500) return;
     state.lastToastText = text;
     state.lastToastAt = now;
-    var color = kind === 'error' ? 'border-red-400/40 text-red-100' : (kind === 'success' ? 'border-green-400/40 text-green-100' : 'border-white/20 text-white');
+    var accent = kind === 'error' ? 'rgba(229,72,77,0.45)' : (kind === 'success' ? 'rgba(76,195,138,0.45)' : 'rgba(239,233,222,0.16)');
     var toast = document.createElement('div');
-    toast.className = 'opacity-0 translate-y-2 transition-all duration-300 ' + color;
-    toast.innerHTML = '<div class="flex items-center gap-3 rounded-xl p-3 bg-black/85 border ' + color + ' text-sm">' +
-      '<span>' + esc(text) + '</span><button type="button" class="min-h-11 min-w-11" aria-label="Dismiss notification">&times;</button></div>';
-    toast.querySelector('button').addEventListener('click', function () { toast.remove(); });
+    toast.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;background:#17171b;border:1px solid ' + accent + ';color:#efe9de;border-radius:12px;padding:10px 12px 10px 14px;font-size:13px;line-height:1.4;box-shadow:0 10px 28px rgba(0,0,0,0.45);opacity:0;transform:translateY(8px);transition:opacity .22s ease,transform .22s ease;pointer-events:auto;';
+    toast.innerHTML = '<span style="flex:1;min-width:0">' + esc(text) + '</span>' +
+      '<button type="button" style="display:inline-grid;place-items:center;min-width:32px;min-height:32px;border-radius:8px;background:transparent;border:0;color:#b6afa1;font-size:18px;line-height:1;cursor:pointer;flex:none" aria-label="Dismiss notification">&times;</button>';
+    var dismiss = function () {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateY(8px)';
+      window.setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 240);
+    };
+    toast.querySelector('button').addEventListener('click', dismiss);
     elements.roomToast.appendChild(toast);
-    window.requestAnimationFrame(function () { toast.classList.remove('opacity-0', 'translate-y-2'); });
-    window.setTimeout(function () { toast.classList.add('opacity-0', 'translate-y-2'); window.setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 280); }, 3200);
+    window.requestAnimationFrame(function () { toast.style.opacity = '1'; toast.style.transform = 'translateY(0)'; });
+    window.setTimeout(dismiss, 3400);
   }
 
   // =====================================================================

@@ -1,5 +1,5 @@
 {% extends "tournaments/base_draw.html" %}
-{% load static %}
+{% load static assets %}
 
 {% block title %}Draw Director — {{ tournament.name }} | {{ brand.name }}{% endblock %}
 
@@ -1279,13 +1279,22 @@
     </div>
   </div>
 
-  {# ━━━ Progress ━━━ #}
+  {# ━━━ Spectator Share & Broadcast Output Bar ━━━ #}
   <div class="dd-output-bar">
-    <div><strong>Audience output</strong>
-      <a href="{% url 'tournaments:group_draw_live' tournament.slug %}?broadcast=1" target="_blank" rel="noopener">Open clean feed</a>
-    </div>
-    <div><strong>Local recording</strong>
-      <a href="{% url 'tournaments:group_draw_live' tournament.slug %}" target="_blank" rel="noopener">Open viewer tools to record</a>
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <button type="button" id="dd-copy-spec" style="background:rgba(207,167,90,0.16);border:1px solid rgba(207,167,90,0.45);color:#ecd49a;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">Copy Spectator Link</button>
+      <button type="button" id="dd-share-spec" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:#efe9de;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">Share Live Draw</button>
+      <a id="dd-open-spec" href="{% url 'tournaments:group_draw_live' tournament.slug %}" target="_blank" rel="noopener" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:#efe9de;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;text-decoration:none">Open Spectator View</a>
+      <details class="dd-obs-tools" style="position:relative">
+        <summary style="list-style:none;cursor:pointer;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);color:#b6afa1;font-size:12px;font-weight:500">Broadcast / OBS Tools</summary>
+        <div style="position:absolute;top:calc(100% + 6px);left:0;z-index:40;min-width:220px;background:#17171b;border:1px solid rgba(239,233,222,0.16);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:4px;box-shadow:0 12px 32px rgba(0,0,0,0.5)">
+          <a id="dd-obs-clean" href="{% url 'tournaments:group_draw_live' tournament.slug %}?broadcast=1" target="_blank" rel="noopener" style="padding:7px 10px;border-radius:6px;color:#efe9de;font-size:12px;text-decoration:none">Clean Feed (OBS)</a>
+          <a id="dd-obs-green" href="#" target="_blank" rel="noopener" style="padding:7px 10px;border-radius:6px;color:#efe9de;font-size:12px;text-decoration:none">Chroma Key — Green (OBS)</a>
+          <a id="dd-obs-magenta" href="#" target="_blank" rel="noopener" style="padding:7px 10px;border-radius:6px;color:#efe9de;font-size:12px;text-decoration:none">Chroma Key — Magenta (OBS)</a>
+          <button type="button" id="dd-record-tab" hidden style="text-align:left;padding:7px 10px;border-radius:6px;background:transparent;border:0;color:#ecd49a;font-size:12px;font-weight:600;cursor:pointer">Record Broadcast Tab</button>
+          <span id="dd-record-status" style="font-size:11px;color:#b6afa1;padding:0 10px" role="status"></span>
+        </div>
+      </details>
     </div>
     <div id="dd-audio-dock"></div>
   </div>
@@ -2256,13 +2265,21 @@
     if (queueSortable) { queueSortable.destroy(); queueSortable = null; }
 
     const list = document.getElementById('queue-list');
-    if (!participants || participants.length === 0) {
+    // Deduplicate by authoritative registration_id / user_id so no player ever appears twice
+    const seenIds = new Set();
+    const unique = (participants || []).filter(p => {
+      const key = String(p.registration_id || p.user_id || p.display_name || p.name || '');
+      if (!key || seenIds.has(key)) return false;
+      seenIds.add(key);
+      return true;
+    });
+    if (unique.length === 0) {
       list.innerHTML = '<div class="dd-queue-empty">Queue empty</div>';
       document.getElementById('queue-badge').textContent = '0';
       return;
     }
     const isManual = drawMode === 'manual';
-    list.innerHTML = participants.map((p, i) => {
+    list.innerHTML = unique.map((p, i) => {
       var avatarHtml = '';
       if (p.avatar_url) {
         avatarHtml = '<img class="qavatar" src="' + drawEscape(p.avatar_url) + '" alt="">';
@@ -2279,7 +2296,7 @@
         '<span class="qname">' + drawEscape(p.display_name || p.name) + '</span>' +
       '</div>';
     }).join('');
-    document.getElementById('queue-badge').textContent = participants.length;
+    document.getElementById('queue-badge').textContent = unique.length;
 
     if (isManual) {
       initQueueSortable();
@@ -3223,11 +3240,100 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({action: 'snapshot'}));
   });
+  // Push organizer audio/broadcast changes live to all connected spectators
+  document.addEventListener('draw:broadcast-config-changed', (ev) => {
+    if (session && !session.finalized && ws?.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ action: 'update_broadcast', broadcast_config: { audio: ev.detail } }));
+    }
+  });
+  // Spectator Share, Copy Link, OBS Chroma URLs & Local Tab Recording (organizer-only)
+  (function initOrganizerBroadcastTools() {
+    const openEl = document.getElementById('dd-open-spec');
+    const specUrl = openEl ? new URL(openEl.getAttribute('href'), window.location.origin).href : '';
+    const greenEl = document.getElementById('dd-obs-green');
+    const magEl = document.getElementById('dd-obs-magenta');
+    if (greenEl && specUrl) greenEl.href = specUrl + '?broadcast=1&chroma=green';
+    if (magEl && specUrl) magEl.href = specUrl + '?broadcast=1&chroma=magenta';
+
+    const copyBtn = document.getElementById('dd-copy-spec');
+    const shareBtn = document.getElementById('dd-share-spec');
+    async function copySpectatorLink(btn) {
+      if (!specUrl) return;
+      try {
+        await navigator.clipboard.writeText(specUrl);
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = specUrl;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (__) {}
+        ta.remove();
+      }
+      if (btn) {
+        const orig = btn.textContent;
+        btn.textContent = 'Link Copied';
+        setTimeout(() => { btn.textContent = orig; }, 2200);
+      }
+      if (typeof showToast === 'function') showToast('Spectator link copied — anyone can watch without signing in.', 'success');
+    }
+    if (copyBtn) copyBtn.addEventListener('click', () => copySpectatorLink(copyBtn));
+    if (shareBtn) {
+      shareBtn.addEventListener('click', async () => {
+        if (navigator.share && specUrl) {
+          try {
+            await navigator.share({ title: document.title, text: 'Watch the Live Group Draw on OwnLobby', url: specUrl });
+            return;
+          } catch (_) {}
+        }
+        copySpectatorLink(shareBtn);
+      });
+    }
+    const recBtn = document.getElementById('dd-record-tab');
+    const recStatus = document.getElementById('dd-record-status');
+    if (recBtn && navigator.mediaDevices?.getDisplayMedia && window.MediaRecorder) {
+      recBtn.hidden = false;
+      let recorder = null, dlUrl = null;
+      recBtn.addEventListener('click', async () => {
+        if (recorder?.state === 'recording') { recorder.stop(); return; }
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, audio: true });
+          recorder = new MediaRecorder(stream);
+          const chunks = [];
+          recorder.addEventListener('dataavailable', e => { if (e.data.size) chunks.push(e.data); });
+          recorder.addEventListener('stop', () => {
+            stream.getTracks().forEach(t => t.stop());
+            if (dlUrl) URL.revokeObjectURL(dlUrl);
+            const mime = recorder.mimeType || 'video/webm';
+            dlUrl = URL.createObjectURL(new Blob(chunks, { type: mime }));
+            const a = document.createElement('a');
+            a.href = dlUrl;
+            a.download = 'ownlobby-live-draw.' + (mime.includes('mp4') ? 'mp4' : 'webm');
+            a.textContent = 'Download recording';
+            a.style.color = '#ecd49a';
+            if (recStatus) recStatus.replaceChildren(a);
+            recBtn.textContent = 'Record Broadcast Tab';
+          }, { once: true });
+          stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+            if (recorder?.state === 'recording') recorder.stop();
+          }, { once: true });
+          recorder.start();
+          recBtn.textContent = 'Stop Recording';
+          if (recStatus) recStatus.textContent = 'Recording locally…';
+        } catch (_) {
+          stream?.getTracks().forEach(t => t.stop());
+          if (recStatus) recStatus.textContent = 'Recording cancelled.';
+        }
+      });
+    }
+  })();
   connect();
 })();
 </script>
-<link rel="stylesheet" href="{% static 'tournaments/draw/draw-audio.css' %}?v={{ STATIC_VERSION }}">
-<script src="{% static 'tournaments/draw/draw-audio.js' %}?v={{ STATIC_VERSION }}-score2"></script>
+<link rel="stylesheet" href="{% static_hashed 'tournaments/draw/draw-audio.css' %}">
+<script src="{% static_hashed 'tournaments/draw/draw-audio.js' %}"></script>
 <script nonce="{{ request.csp_nonce }}">
   const configDialog = document.getElementById('config-overlay');
   configDialog.addEventListener('keydown', function (event) {

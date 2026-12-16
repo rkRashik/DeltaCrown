@@ -43,6 +43,14 @@ logger = logging.getLogger(__name__)
 
 DRAW_SESSION_TTL = 60 * 60 * 4  # 4 hours
 
+# Soundtrack keys. The first three are the shipped scores; the legacy synthesized names keep old sessions valid.
+AUDIO_TRACK_ALIASES = {
+    "championship": "championship", "arena": "arena", "suspense": "suspense",
+    "ceremony": "championship", "ambient": "suspense",
+}
+AUDIO_VOICE_STYLES = ("sports", "esports", "calm")
+PRIVATE_DRAW_KEYS = frozenset({"user_id", "organizer_id", "organization_id"})
+
 
 def sanitize_broadcast_config(value):
     """Public presentation preferences only; never forward arbitrary client data."""
@@ -64,16 +72,33 @@ def sanitize_broadcast_config(value):
     def level(key, default, low=0, high=1):
         v = audio.get(key)
         return max(low, min(high, v)) if type(v) in (int, float) and low <= v <= high else default
+    track = AUDIO_TRACK_ALIASES.get(audio.get("track"), "championship")
+    voice_style = audio.get("voiceStyle")
     result["audio"] = {
         "music": audio.get("music") is True,
         "voice": audio.get("voice") is True,
+        "sfx": audio.get("sfx") is not False,
         "musicVol": level("musicVol", .35),
-        "track": audio.get("track") if audio.get("track") in ("ceremony", "arena", "ambient") else "ceremony",
+        "track": track,
         "voiceVol": level("voiceVol", 1),
         "rate": level("rate", .95, .7, 1.3),
         "lang": "bn" if audio.get("lang") == "bn" else "en",
+        "voiceStyle": voice_style if voice_style in AUDIO_VOICE_STYLES else "sports",
     }
     return result
+
+
+def redact_for_public(value):
+    """Drop internal identifiers from anything sent to a non-organizer socket.
+
+    Viewers match their own place through ``registration_id`` (authoritative, server-rendered per user);
+    ``user_id`` is an internal draw key and doubles as a team id for team events, so it stays private.
+    """
+    if isinstance(value, dict):
+        return {k: redact_for_public(v) for k, v in value.items() if k not in PRIVATE_DRAW_KEYS}
+    if isinstance(value, list):
+        return [redact_for_public(v) for v in value]
+    return value
 
 
 class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
@@ -88,6 +113,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         self.group_name = f"live_group_draw_{self.tournament_id}"
         self.user = self.scope.get("user")
 
+        self.is_org = await self._is_organizer()
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
 
@@ -104,6 +130,12 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         else:
             snapshot = await self._committed_snapshot()
         await self.send_json({"type": "draw_session_snapshot", "session": snapshot})
+
+    async def send_json(self, content, close=False):
+        # Every outgoing frame passes here: viewers never receive internal ids.
+        if not getattr(self, "is_org", False):
+            content = redact_for_public(content)
+        await super().send_json(content, close=close)
 
     async def disconnect(self, close_code):
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
@@ -128,6 +160,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             "assign_override": self._handle_assign_override,
             "finalize_draw": self._handle_finalize_draw,
             "abort_draw": self._handle_abort_draw,
+            "update_broadcast": self._handle_update_broadcast,
         }
         handler = handlers.get(action)
         if handler is None:
@@ -678,6 +711,19 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             "total_matches": result["total_matches"],
         })
 
+    async def _handle_update_broadcast(self, content):
+        """Organizer changes music, voice or volume mid-ceremony; every viewer follows the new setting."""
+        session = await self._get_session()
+        if not session:
+            await self.send_json({"type": "error", "message": "No active draw session."})
+            return
+        config = sanitize_broadcast_config(content.get("broadcast_config"))
+        session["broadcast_config"] = config
+        await self._save_session(session)
+        await self.channel_layer.group_send(self.group_name, {
+            "type": "group_draw.broadcast_update", "broadcast_config": config,
+        })
+
     async def _handle_abort_draw(self, content):
         """Discard the active draw session without committing."""
         await self._delete_session()
@@ -715,6 +761,9 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
     async def group_draw_viewer_count(self, event):
         await self.send_json({**event, "type": "viewer_count"})
+
+    async def group_draw_broadcast_update(self, event):
+        await self.send_json({**event, "type": "broadcast_update"})
 
     # ------------------------------------------------------------------ #
     # Fill strategy helpers
