@@ -443,9 +443,14 @@
   function note(text) { if (liveNoteEl) liveNoteEl.textContent = text; }
 
   function updateSoundGate() {
-    if (!audience || !soundGate) return;
+    if (!audience || !audBtn) return;
+    // Highlight the header Sound pill directly instead of a floating bottom pill that overlaps slot 5 / My Group!
     var wantsAudio = (prefs.music || prefs.voice || prefs.sfx) && live;
-    soundGate.hidden = !(wantsAudio && (!enabled || autoplayBlocked));
+    var needsTap = wantsAudio && (!enabled || autoplayBlocked);
+    audBtn.classList.toggle('needs-tap', needsTap);
+    var lbl = audBtn.querySelector('.sound-lbl');
+    if (lbl) lbl.textContent = enabled ? 'On' : (needsTap ? 'Tap Sound' : 'Sound');
+    if (soundGate) soundGate.hidden = true;
   }
 
   if (audience) {

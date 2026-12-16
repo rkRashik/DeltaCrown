@@ -33,6 +33,7 @@
     </div>
     <span class="pill" role="status" aria-live="polite">
       <i aria-hidden="true"></i>
+      <span class="eq" aria-hidden="true"><b></b><b></b><b></b></span>
       <span id="bc-pill-text">Waiting</span>
     </span>
     <span id="bc-audio-slot"></span>
@@ -209,7 +210,7 @@
       <div id="bc-cer-lock-note" class="cer-lock-note" aria-hidden="true">Assigning group…</div>
     </div>
 
-    {# Stage 3: Dramatic Participant + Group Slam Reveal #}
+    {# Stage 3: Pure Visual Broadcast Reveal (Portrait + Name + Interactive 4-Group Slot Board) #}
     <div class="cer-layer cer-card-layer">
       <span id="bc-cer-you" class="cer-you">THAT'S YOU</span>
       <div class="cer-portrait">
@@ -217,14 +218,7 @@
         <span id="bc-cer-pt" class="pt"></span>
       </div>
       <h2 id="bc-cer-name" class="cer-name"></h2>
-      <div id="bc-cer-group" class="cer-group-pill">
-        <div id="bc-cer-crest"></div>
-        <div class="cer-group-text">
-          <span id="bc-cer-group-label">Assigned to</span>
-          <strong id="bc-cer-group-name"></strong>
-        </div>
-      </div>
-      <div id="bc-cer-slot" class="cer-slot-tag num"></div>
+      <div id="bc-cer-board" class="cer-vis-board" aria-label="Assigned group"></div>
     </div>
   </div>
 

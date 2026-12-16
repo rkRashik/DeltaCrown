@@ -91,12 +91,12 @@
   {% if tournament.format == 'group_playoff' %}
   <section id="hub-draw-focus" class="hub-draw-focus" aria-labelledby="hub-draw-heading" data-draw-url="{% url 'tournaments:group_draw_live' tournament.slug %}" {% if hub_participation.key != 'draw_live' or hub_command_center.show %}hidden{% endif %}>
     <header class="hub-draw-focus-head">
-      <div><p class="hub-draw-live-label"><span aria-hidden="true"></span>Live draw</p>
-        <h1 id="hub-draw-heading">Live group draw</h1></div>
-      <a class="hub-draw-expand" href="{% url 'tournaments:group_draw_live' tournament.slug %}" aria-label="Open full draw"><i data-lucide="maximize-2" aria-hidden="true"></i></a>
+      <div><p class="hub-draw-live-label"><span aria-hidden="true"></span>Live now</p>
+        <h1 id="hub-draw-heading">Live Group Draw</h1></div>
+      <a class="hub-draw-expand" href="{% url 'tournaments:group_draw_live' tournament.slug %}"><i data-lucide="maximize-2" aria-hidden="true"></i><span>Full Screen</span></a>
     </header>
     <iframe id="hub-draw-frame" title="Live group draw" data-src="{% url 'tournaments:group_draw_live' tournament.slug %}?embed=1" {% if hub_participation.key == 'draw_live' and not hub_command_center.show %}src="{% url 'tournaments:group_draw_live' tournament.slug %}?embed=1"{% endif %} allow="fullscreen" referrerpolicy="same-origin"></iframe>
-    <footer>Your group will appear here when the draw finishes. <a href="{% url 'tournaments:group_draw_live' tournament.slug %}">Open full draw</a></footer>
+    <footer><a href="{% url 'tournaments:group_draw_live' tournament.slug %}">Open in full screen →</a></footer>
   </section>
   {% endif %}
   <section class="hub-event-hero" aria-labelledby="hub-event-name">

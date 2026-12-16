@@ -14,8 +14,11 @@
 
   const params = new URLSearchParams(window.location.search);
   const isCleanFeed = params.get('broadcast') === '1';
+  const isEmbed = params.get('embed') === '1';
   const chromaParam = isCleanFeed ? params.get('chroma') : null;
   if (isCleanFeed) root.classList.add('bc--clean');
+  if (isEmbed) root.classList.add('bc--embed');
+  else root.classList.add('bc--direct', 'theater');
   if (chromaParam === 'green' || chromaParam === 'true') {
     document.documentElement.style.background = '#00b140';
     document.body.style.background = '#00b140';
@@ -65,10 +68,8 @@
     drumStrip: $('bc-drum-strip'),
     cerPt: $('bc-cer-pt'),
     cerName: $('bc-cer-name'),
-    cerCrest: $('bc-cer-crest'),
-    cerGroupLabel: $('bc-cer-group-label'),
-    cerGroupName: $('bc-cer-group-name'),
-    cerSlot: $('bc-cer-slot'),
+    cerBoard: $('bc-cer-board'),
+    cerLockNote: $('bc-cer-lock-note'),
     confetti: $('bc-confetti'),
     liveRegion: $('bc-live-sr'),
   };
@@ -76,6 +77,7 @@
   const state = {
     session: null,
     ownGroup: null,
+    revealDelayS: 0,
     poolPlayers: [], // { name, avatar_url }
     revealQueue: [],
     revealing: false,
@@ -556,12 +558,13 @@
       return;
     }
 
-    // Proper dramatic broadcast timing:
-    // intro (350ms) -> spin (2900ms w/ decelerating tick SFX) -> lock suspense (650ms) -> reveal hold (2700ms / 3500ms if YOU)
+    // Dramatic broadcast pacing (+1.5s–2s extra suspense) + organizer's reveal_delay_s sync:
+    // intro (350ms) -> spin (3900ms w/ decelerating tick SFX) -> lock suspense (1050ms + revealDelayS*1000ms) -> reveal hold (3000ms / 3800ms if YOU)
+    const extraDelayMs = fast ? 0 : Math.max(0, Number(state.revealDelayS || 0)) * 1000;
     const introMs = fast ? 150 : 350;
-    const spinMs = fast ? 1200 : 2900;
-    const lockMs = fast ? 300 : 650;
-    const holdMs = personal ? 3500 : (fast ? 1100 : 2700);
+    const spinMs = fast ? 1300 : 3900;
+    const lockMs = (fast ? 350 : 1050) + extraDelayMs;
+    const holdMs = personal ? 3800 : (fast ? 1200 : 3000);
 
     const others = (poolSnapshot || []).filter(p => p && p.name !== name);
     const totalRows = 32;
@@ -604,24 +607,40 @@
       el.drumStrip.style.transition = 'transform ' + spinMs + 'ms cubic-bezier(.10, .86, .16, 1)';
       el.drumStrip.style.transform = 'translateY(' + (-targetY) + 'px)';
 
-      // Schedule decelerating ticks matching the reel slowdown
+      // Schedule decelerating ticks matching the 3.9s reel slowdown
       if (!fast) {
-        const tickTimes = [120, 230, 350, 480, 620, 780, 960, 1170, 1410, 1690, 2020, 2410, 2820];
+        const tickTimes = [140, 260, 390, 530, 690, 870, 1080, 1320, 1590, 1900, 2260, 2680, 3160, 3680];
         tickTimes.forEach(ms => {
           scheduleTimer(() => { if (gen === state.revealGen) emitPhase('tick', {}); }, ms);
         });
       }
     }, introMs);
 
-    // Phase 3: Lock-In Suspense Beat ("Player Selected -> Assigning group…")
+    // Phase 3: Lock-In Suspense Beat (+ Organizer Delay Countdown if reveal_delay_s > 0)
     scheduleTimer(() => {
       if (gen !== state.revealGen) return;
       el.cer.dataset.phase = 'lock';
       if (el.cerAsk) el.cerAsk.textContent = 'PLAYER SELECTED';
       emitPhase('tick', {});
+      if (el.cerLockNote) {
+        if (extraDelayMs > 0) {
+          let secs = Math.ceil(lockMs / 1000);
+          el.cerLockNote.textContent = 'Revealing group in ' + secs + 's…';
+          for (let s = secs - 1; s >= 1; s--) {
+            scheduleTimer(() => {
+              if (gen === state.revealGen && el.cerLockNote) {
+                el.cerLockNote.textContent = 'Revealing group in ' + s + 's…';
+                emitPhase('tick', {});
+              }
+            }, (secs - s) * 1000);
+          }
+        } else {
+          el.cerLockNote.textContent = 'Assigning group…';
+        }
+      }
     }, introMs + spinMs);
 
-    // Phase 4: Dramatic Group Slam Reveal + Confetti + Audio Impact
+    // Phase 4: Pure Visual Broadcast Reveal (Portrait + Name + Interactive 4-Group Slot Board)
     scheduleTimer(() => {
       if (gen !== state.revealGen) return;
       el.cer.dataset.personal = personal ? '1' : '0';
@@ -630,15 +649,31 @@
 
       setPortrait(el.cerPt, name, avatarUrl, null);
       if (el.cerName) el.cerName.textContent = name;
-      if (el.cerCrest) el.cerCrest.innerHTML = badgeHTML(group, gIdx);
-      if (el.cerGroupLabel) el.cerGroupLabel.textContent = personal ? 'Your assigned group' : 'Assigned to';
-      if (el.cerGroupName) el.cerGroupName.textContent = 'Group ' + group;
-      if (el.cerSlot) el.cerSlot.textContent = 'Group ' + group + ' · Slot #' + slot;
+      if (el.cerBoard) {
+        const groups = state.session?.groups || [group];
+        const gSize = Number(state.session?.group_size || 5);
+        const assigns = state.session?.assignments || {};
+        el.cerBoard.innerHTML = groups.map((g, idx) => {
+          const isTarget = g === group;
+          const count = (assigns[g] || []).length;
+          const pips = Array.from({ length: gSize }, (_, pi) => {
+            if (isTarget && pi === slot - 1) return '<i class="hit"></i>';
+            if (pi < count) return '<i class="filled"></i>';
+            return '<i></i>';
+          }).join('');
+          return (
+            '<div class="cv-tile' + (isTarget ? ' is-target' : '') + '" data-g="' + (idx % 8) + '">' +
+            '<span class="cv-badge">' + esc(g) + '</span>' +
+            '<span class="cv-pips">' + pips + '</span>' +
+            '</div>'
+          );
+        }).join('');
+      }
 
       burstConfetti(gIdx, personal);
       emitPhase(personal ? 'celebrate' : 'reveal', { name, group, slot, personal });
       document.dispatchEvent(new CustomEvent('draw:reveal', { detail: { name, group, slot, personal } }));
-      if (el.liveRegion) el.liveRegion.textContent = name + ' assigned to Group ' + group;
+      if (el.liveRegion) el.liveRegion.textContent = name + ' placed in Group ' + group;
 
       commitVisualReveal(player, group, slot, personal);
     }, introMs + spinMs + lockMs);
@@ -698,18 +733,26 @@
     state.poolPlayers = list;
   }
 
+  function applyRevealDelay(cfg) {
+    if (cfg && typeof cfg.reveal_delay_s === 'number' && cfg.reveal_delay_s >= 0) {
+      state.revealDelayS = Math.min(15, Math.floor(cfg.reveal_delay_s));
+    }
+  }
+
   function onSnapshot(s) {
     window.__lastDrawSnapshot = s || null;
     cancelCeremony();
     if (!s) {
       state.session = null;
       state.lastDrawn = null;
+      state.revealDelayS = 0;
       setStageState('waiting');
       updateProgress();
       updateOwnDock(false);
       return;
     }
     state.session = s;
+    applyRevealDelay(s.broadcast_config);
     rebuildPool(s);
     if (s.viewer_count != null) onViewerCount({ count: s.viewer_count });
 
@@ -755,6 +798,7 @@
       broadcast_config: msg.broadcast_config || null,
     };
     window.__lastDrawSnapshot = state.session;
+    applyRevealDelay(msg.broadcast_config);
     state.lastDrawn = null;
     rebuildPool(state.session);
     setStageState('live');
@@ -853,7 +897,7 @@
       case 'draw_aborted':          onDrawAborted(); break;
       case 'bulk_drawn':            onBulkDrawn(msg); break;
       case 'viewer_count':          onViewerCount(msg); break;
-      case 'broadcast_update':      break;
+      case 'broadcast_update':      applyRevealDelay(msg.broadcast_config); break;
     }
   }
 

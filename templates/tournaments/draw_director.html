@@ -2813,6 +2813,15 @@
       });
       var delayVal = document.getElementById('delay-value');
       if (delayVal) delayVal.textContent = cfgDelay === 0 ? 'Off' : cfgDelay === -1 ? 'Manual' : cfgDelay + 's';
+      if (session && !session.finalized && ws?.readyState === WebSocket.OPEN) {
+        send({
+          action: 'update_broadcast',
+          broadcast_config: {
+            audio: window.OwnLobbyDrawAudio ? window.OwnLobbyDrawAudio.settings() : { music: true, voice: true },
+            reveal_delay_s: cfgDelay > 0 ? cfgDelay : 0,
+          },
+        });
+      }
     },
     togglePots(enabled) {
       cfgUsePots = enabled;
@@ -2859,8 +2868,11 @@
       }
       cfgRegionClash = document.getElementById('cfg-region-clash').checked;
 
-      // Build broadcast_config
-      var broadcastConfig = {audio: window.OwnLobbyDrawAudio ? window.OwnLobbyDrawAudio.settings() : {music: false, voice: false}};
+      // Build broadcast_config (including organizer reveal_delay_s so spectators sync suspense timing)
+      var broadcastConfig = {
+        audio: window.OwnLobbyDrawAudio ? window.OwnLobbyDrawAudio.settings() : {music: true, voice: true},
+        reveal_delay_s: cfgDelay > 0 ? cfgDelay : 0,
+      };
       var accentEl = document.getElementById('cfg-accent-color');
       var bgUrlEl = document.getElementById('cfg-bg-url');
       if (accentEl && accentEl.value) {
@@ -2922,8 +2934,8 @@
       if (btn) btn.disabled = true;
       if (!send({ action: 'draw_next' })) { drawInProgress = false; return; }
 
-      // Match spectator broadcast ceremony (~6.6s: intro + roulette + lock-in suspense + reveal)
-      var cooldownMs = Math.max(6500, (cfgDelay > 0 ? cfgDelay * 1000 : 0));
+      // Match spectator broadcast ceremony (~8.2s base + any organizer reveal delay)
+      var cooldownMs = 8200 + (cfgDelay > 0 ? cfgDelay * 1000 : 0);
       startCooldown(cooldownMs);
     },
     drawAll() {
@@ -3240,10 +3252,10 @@
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({action: 'snapshot'}));
   });
-  // Push organizer audio/broadcast changes live to all connected spectators
+  // Push organizer audio/broadcast changes live to all connected spectators (preserve reveal_delay_s)
   document.addEventListener('draw:broadcast-config-changed', (ev) => {
     if (session && !session.finalized && ws?.readyState === WebSocket.OPEN) {
-      ws.send(JSON.stringify({ action: 'update_broadcast', broadcast_config: { audio: ev.detail } }));
+      ws.send(JSON.stringify({ action: 'update_broadcast', broadcast_config: { audio: ev.detail, reveal_delay_s: cfgDelay > 0 ? cfgDelay : 0 } }));
     }
   });
   // Spectator Share, Copy Link, OBS Chroma URLs & Local Tab Recording (organizer-only)

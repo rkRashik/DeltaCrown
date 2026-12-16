@@ -6,11 +6,11 @@ from apps.tournaments.consumers.group_draw_consumer import (
 
 def test_organizer_broadcast_settings_are_public_and_bounded():
     assert sanitize_broadcast_config({
-        "accent_color": "#D7B474", "background_url": "/media/banner.jpg",
+        "accent_color": "#D7B474", "background_url": "/media/banner.jpg", "reveal_delay_s": 5,
         "audio": {"music": True, "voice": False, "sfx": True, "musicVol": .25,
                   "voiceVol": .5, "lang": "bn", "rate": 1.1, "voiceStyle": "esports", "voiceName": "private"},
         "token": "private",
-    }) == {"accent_color": "#D7B474", "background_url": "/media/banner.jpg",
+    }) == {"accent_color": "#D7B474", "background_url": "/media/banner.jpg", "reveal_delay_s": 5,
            "audio": {"music": True, "voice": False, "sfx": True, "musicVol": .25, "voiceVol": .5,
                      "lang": "bn", "rate": 1.1, "track": "championship", "voiceStyle": "esports"}}
 

@@ -85,6 +85,11 @@ def sanitize_broadcast_config(value):
         "lang": "bn" if audio.get("lang") == "bn" else "en",
         "voiceStyle": voice_style if voice_style in AUDIO_VOICE_STYLES else "sports",
     }
+    delay_raw = value.get("reveal_delay_s")
+    if isinstance(delay_raw, (int, float)) and not isinstance(delay_raw, bool) and 0 <= delay_raw <= 15:
+        result["reveal_delay_s"] = int(delay_raw)
+    else:
+        result["reveal_delay_s"] = 0
     return result
 
 

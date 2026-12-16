@@ -851,3 +851,158 @@
 .hub-announcement-entry[data-urgent="true"] header strong { color: var(--olc-danger); }
 .hub-announcement-entry h3 { font-size: 18px; line-height: 1.3; }
 .hub-announcement-entry p { max-width: 67ch; margin-top: 5px; color: var(--olc-muted); overflow-wrap: anywhere; }
+
+/* ── Calm, Focused Apple-Clean Hub Overview & One-Click Full-Screen Live Draw ── */
+.hub-shell .hub-overview-page {
+  max-width: 1080px;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+/* Live Draw Focus Card inside Hub: clean stream wrapper + one-tap Full Screen white pill */
+.hub-shell .hub-draw-focus {
+  background: #141418;
+  border: 1px solid rgba(255, 255, 255, .11);
+  border-radius: 20px;
+  padding: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.hub-shell .hub-draw-focus-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 4px;
+}
+.hub-shell .hub-draw-focus-head h1 {
+  margin: 2px 0 0;
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: -.02em;
+  color: #ffffff;
+}
+.hub-shell .hub-draw-live-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: #ff6961;
+  margin: 0;
+}
+.hub-shell .hub-draw-expand {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  width: auto !important;
+  height: 36px;
+  padding: 0 15px;
+  border-radius: 999px;
+  background: #ffffff !important;
+  color: #000000 !important;
+  font-size: 13px;
+  font-weight: 700;
+  text-decoration: none;
+  border: 0;
+  flex: none;
+  white-space: nowrap;
+}
+.hub-shell .hub-draw-expand:hover { background: #e8e8ee !important; }
+.hub-shell .hub-draw-expand svg { width: 15px; height: 15px; }
+.hub-shell #hub-draw-frame {
+  width: 100%;
+  min-height: 520px;
+  height: min(68dvh, 620px);
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, .08);
+  background: #08080a;
+}
+.hub-shell .hub-draw-focus footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 2px 4px 0;
+  font-size: 12.5px;
+  color: #a1a1a6;
+}
+.hub-shell .hub-draw-focus footer a { color: #ffffff; font-weight: 600; text-decoration: none; }
+
+/* Streamlined Hub Overview: high-focus single-action hierarchy, zero cluttered chrome */
+.hub-shell .hub-event-hero {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.hub-shell .hub-event-cover {
+  border-radius: 20px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, .09);
+}
+.hub-shell .hub-event-heading h1 {
+  font-size: clamp(22px, 5.5vw, 30px);
+  font-weight: 750;
+  letter-spacing: -.025em;
+  line-height: 1.15;
+  color: #ffffff;
+}
+.hub-shell .hub-event-facts {
+  background: #141418;
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 18px;
+  padding: 16px;
+  gap: 16px;
+}
+.hub-shell .hub-event-fact-label {
+  font-size: 12px;
+  font-weight: 600;
+  color: #8e8e9a;
+}
+.hub-shell .hub-event-fact-value {
+  font-size: 22px;
+  font-weight: 750;
+  letter-spacing: -.02em;
+  color: #ffffff;
+}
+.hub-shell .hub-event-upcoming {
+  background: #141418;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 14px;
+  padding: 10px 14px;
+}
+.hub-shell .hub-status-card,
+.hub-shell .hub-overview-hero-card {
+  background: #141418;
+  border: 1px solid rgba(255, 255, 255, .10);
+  border-radius: 20px;
+}
+.hub-shell .hub-status-card-action,
+.hub-shell .hub-overview-btn.primary {
+  background: #ffffff !important;
+  color: #000000 !important;
+  border-radius: 999px !important;
+  border: 0 !important;
+  font-weight: 700 !important;
+}
+.hub-shell .hub-status-card-action:hover,
+.hub-shell .hub-overview-btn.primary:hover { background: #e8e8ee !important; }
+.hub-shell .hub-group-preview:not([hidden]) {
+  background: #141418;
+  border: 1px solid rgba(255, 255, 255, .09);
+  border-radius: 18px;
+  padding: 14px 16px;
+}
+/* Quiet secondary feed sections on Overview so primary state stays unmistakable */
+.hub-shell .hub-event-overview-grid {
+  gap: 14px;
+}
+.hub-shell .hub-event-overview-grid .hub-overview-system-card {
+  background: #121216;
+  border: 1px solid rgba(255, 255, 255, .08);
+  border-radius: 18px;
+}
