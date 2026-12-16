@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0b0b0d">
+  <meta name="theme-color" content="#09090b">
   <title>{{ tournament.name }} — Live Draw</title>
   {% include "partials/brand_head.html" %}
   <link rel="stylesheet" href="{% static_hashed 'tournaments/draw/broadcast/broadcast.css' %}">
@@ -22,171 +22,220 @@
      data-own-regs='{{ viewer_registration_ids_json|default:"[]"|safe }}'
      data-audio-base="{% static 'tournaments/draw/audio/' %}">
 
-  <div class="bc-art" aria-hidden="true">
-    {% if tournament.banner_image %}<img src="{{ tournament.banner_image.url }}" alt="" fetchpriority="high">{% endif %}
-  </div>
-
-  {# ── Top Bar: Event identity, live status, language, sound, fullscreen ── #}
+  {# ── Compact Broadcast Header ── #}
   <header class="bc-top">
     <a class="icon-btn" href="{% url 'tournaments:detail' tournament.slug %}" aria-label="Back to tournament">
       <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 18l-6-6 6-6"/></svg>
     </a>
     <div class="bc-title">
       <span class="bc-event">{{ tournament.name }}</span>
-      <span class="bc-sub" id="bc-sub">Group Draw Ceremony</span>
+      <span class="bc-sub">Official Group Draw</span>
     </div>
     <span class="pill" role="status" aria-live="polite">
       <i aria-hidden="true"></i>
       <span id="bc-pill-text">Waiting</span>
     </span>
-    <button type="button" id="bc-lang" class="lang" aria-label="Switch to Bangla">বাং</button>
     <span id="bc-audio-slot"></span>
     <button type="button" id="bc-fs" class="icon-btn" aria-label="Full screen" aria-pressed="false">
       <svg id="bc-fs-enter" class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
-      <svg id="bc-fs-exit" class="ico" viewBox="0 0 24 24" aria-hidden="true" hidden><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
+      <svg id="bc-fs-exit" class="ico" style="display:none" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3v3a2 2 0 0 1-2 2H3m18 0h-3a2 2 0 0 1-2-2V3m0 18v-3a2 2 0 0 1 2-2h3M3 16h3a2 2 0 0 1 2 2v3"/></svg>
     </button>
   </header>
 
-  {# ── Gold Progress Seam ── #}
+  {# ── Progress Bar ── #}
   <div class="bc-seam" aria-hidden="true"><i id="bc-seam"></i></div>
 
-  {# ── Main Broadcast Stage + Group Board ── #}
+  {# ── Main Viewport ── #}
   <main id="bc-main" class="bc-main">
-    <section class="stage" aria-label="Draw stage">
 
-      {# Scene 1: Waiting for ceremony #}
-      <div class="scene scene--waiting">
-        <svg class="mark" viewBox="0 0 48 48" aria-hidden="true">
-          <path fill="none" stroke="currentColor" stroke-width="2" d="M24 4L42 12v14c0 10-7.5 16.5-18 18C13.5 42.5 6 36 6 26V12L24 4z"/>
-          <path fill="none" stroke="currentColor" stroke-width="1.5" opacity=".55" d="M24 11l12 5.5v9c0 6.8-5 11.2-12 12.4-7-1.2-12-5.6-12-12.4v-9L24 11z"/>
-          <circle cx="24" cy="24" r="3" fill="currentColor"/>
-        </svg>
-        <h1 class="wait-title" id="bc-wait-title">{% if draw_starts_at %}Scheduled ceremony{% else %}Draw starts soon{% endif %}</h1>
-        <p class="wait-sub" id="bc-wait-sub">Stay on this screen — the ceremony starts automatically</p>
-        {% if draw_starts_at %}
-        <div class="count" id="bc-countdown" aria-live="off" hidden></div>
-        <button type="button" id="bc-reminder" class="link-btn">Add calendar reminder</button>
+    {# ── VIEW A: Full-Frame Broadcast Waiting Hero (no empty black void) ── #}
+    <section id="bc-wait-view" class="wait-view" aria-label="Waiting for live draw">
+      <div class="wait-poster">
+        {% if tournament.banner_image %}
+        <img class="wait-art" src="{{ tournament.banner_image.url }}" alt="" fetchpriority="high">
         {% endif %}
-        <div class="facts">
-          {% if tournament.groups.count %}
-          <span>
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-            <span class="num">{{ tournament.groups.count }}</span> Groups
+        <div class="wait-scrim" aria-hidden="true"></div>
+
+        <div class="wait-body">
+          <span class="wait-kicker">
+            <span class="k-dot" aria-hidden="true"></span>
+            Live Draw Ceremony
           </span>
+
+          <h1 class="wait-title">{{ tournament.name }}</h1>
+
+          <p class="wait-sub">
+            {% if draw_starts_at %}
+              The official group draw begins automatically at the scheduled time.
+            {% else %}
+              Waiting for the organizer to begin the draw. Stay on this screen — groups will appear live.
+            {% endif %}
+          </p>
+
+          {% if draw_starts_at %}
+          <div class="count" id="bc-countdown" aria-live="off" hidden></div>
           {% endif %}
-          <span>
-            <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
-            <span class="num">{{ player_count }}</span> Players
-          </span>
+
+          <div class="wait-stats">
+            {% if tournament.groups.count %}
+            <div class="stat-box">
+              <strong class="num">{{ tournament.groups.count }}</strong>
+              <span>Groups</span>
+            </div>
+            {% endif %}
+            <div class="stat-box">
+              <strong class="num">{{ player_count }}</strong>
+              <span>Players</span>
+            </div>
+            <div class="stat-box">
+              <strong class="num">Live</strong>
+              <span>Auto-sync</span>
+            </div>
+          </div>
+
+          <div class="wait-actions">
+            <button type="button" id="bc-wait-sound" class="btn btn--white">
+              <svg class="ico" style="width:17px;height:17px" viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5L6 9H2v6h4l5 4V5z"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
+              <span id="bc-wait-sound-label">Enable Broadcast Sound</span>
+            </button>
+            {% if draw_starts_at %}
+            <button type="button" id="bc-reminder" class="btn btn--ghost">Add Reminder</button>
+            {% endif %}
+          </div>
         </div>
       </div>
-
-      {# Scene 2: Live spotlight #}
-      <div class="scene scene--live">
-        <span id="bc-spot-pt" class="pt" aria-hidden="true" hidden></span>
-        <div style="min-width:0">
-          <h2 id="bc-spot-name" class="spot-name spot-empty">Awaiting first pick…</h2>
-          <div id="bc-spot-meta" class="spot-meta"></div>
-        </div>
-        <div class="tally num">
-          <b id="bc-drawn">0</b><small>/<span id="bc-total">{{ player_count }}</span></small>
-          <span id="bc-drawn-label">Drawn</span>
-        </div>
-        <span id="bc-viewers" class="viewers num" hidden>
-          <svg class="ico" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
-          <span id="bc-viewers-num">0</span>
-        </span>
-      </div>
-
-      {# Scene 3: Finalized ceremony #}
-      <div class="scene scene--complete">
-        <svg class="ico ico-trophy" viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/>
-          <path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/>
-          <path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/>
-          <path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>
-        </svg>
-        <h2 class="done-title" id="bc-done-title">Groups confirmed</h2>
-        <p class="done-sub" id="bc-done-sub">All participants have been assigned to their groups</p>
-        <div class="facts num" id="bc-done-stats"></div>
-      </div>
-
     </section>
 
-    {# ── Group Board (Tabs + Snappable Cards on Mobile / Full Grid on Desktop) ── #}
-    <section class="board" aria-label="Groups">
-      <div id="bc-tabs" class="tabs" role="tablist" aria-label="Select group"></div>
-      <div id="bc-track" class="track"></div>
-    </section>
+    {# ── VIEW B: Live & Finalized All-On-One-Screen Broadcast ── #}
+    <div id="bc-live-view" class="live-view" hidden>
+
+      {# Compact Broadcast Hero Strip (with visible crisp artwork) #}
+      <section class="hero" aria-label="Draw status">
+        {% if tournament.banner_image %}
+        <img class="hero-art" src="{{ tournament.banner_image.url }}" alt="" fetchpriority="high">
+        {% endif %}
+        <div class="hero-scrim" aria-hidden="true"></div>
+
+        {# Live Hero Content #}
+        <div id="bc-hero-live" class="hero-inner">
+          <div class="hero-left">
+            <span id="bc-spot-pt" class="pt pt--hero" aria-hidden="true" hidden></span>
+            <div class="hero-copy">
+              <span id="bc-spot-kicker" class="hero-kicker">LIVE CEREMONY</span>
+              <h2 id="bc-spot-name" class="hero-name">Ready for first pick…</h2>
+              <div id="bc-spot-meta" class="hero-meta"></div>
+            </div>
+          </div>
+          <div class="hero-right">
+            <div class="hero-tally num">
+              <strong id="bc-drawn">0</strong><span class="slash">/</span><span id="bc-total">{{ player_count }}</span>
+            </div>
+            <div class="hero-sub-row">
+              <span id="bc-remaining-lbl" class="num">{{ player_count }} left</span>
+              <span id="bc-viewers" class="hero-viewers num" hidden>
+                <svg class="ico" style="width:12px;height:12px" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                <span id="bc-viewers-num">0</span>
+              </span>
+            </div>
+          </div>
+        </div>
+
+        {# Finalized Hero Content #}
+        <div id="bc-hero-done" class="hero-inner hero-inner--done" hidden>
+          <div class="hero-left">
+            <span class="done-badge" aria-hidden="true">
+              <svg class="ico" viewBox="0 0 24 24"><path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/></svg>
+            </span>
+            <div class="hero-copy">
+              <span class="hero-kicker hero-kicker--ok">DRAW FINALIZED</span>
+              <h2 class="hero-name">All Groups Confirmed</h2>
+              <div class="hero-meta num" id="bc-done-stats"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      {# Compact 2x2 Mobile / 4-Col Desktop Group Grid — ALL 4 GROUPS VISIBLE AT ONCE #}
+      <section class="board" aria-label="Tournament groups">
+        <div id="bc-grid" class="g-grid"></div>
+      </section>
+
+      {# Verification Hash (Collapsed, Subtle) #}
+      <details id="bc-record" class="record" hidden>
+        <summary>
+          <svg class="ico" style="width:13px;height:13px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span>Verify Official Draw Record</span>
+        </summary>
+        <code id="bc-record-hash"></code>
+      </details>
+
+    </div>
   </main>
 
-  {# ── Footer: Persistent Personal "My Group" Dock + Optional Verification Digest ── #}
-  <div>
-    <aside id="bc-me" class="me" aria-label="Your group" hidden>
-      <div id="bc-me-crest" aria-hidden="true"></div>
-      <div class="me-copy">
-        <b id="bc-me-title">Waiting for your draw</b>
-        <span id="bc-me-note">We will highlight your group the moment you are drawn</span>
-      </div>
-      <div class="me-actions">
-        <button type="button" id="bc-me-jump" class="btn" hidden>My Group</button>
-        <a id="bc-me-hub" class="btn" href="{% url 'tournaments:tournament_hub' tournament.slug %}">Hub</a>
-      </div>
-    </aside>
+  {# ── Persistent Personal "My Group" Dock (Signed-In Participants Only) ── #}
+  <aside id="bc-me" class="me" aria-label="Your group" hidden>
+    <div id="bc-me-crest" aria-hidden="true"></div>
+    <div class="me-copy">
+      <b id="bc-me-title">Waiting for your draw</b>
+      <span id="bc-me-note">Your group will highlight here as soon as you're picked</span>
+    </div>
+    <div class="me-actions">
+      <button type="button" id="bc-me-jump" class="btn btn--sm btn--ghost" hidden>Highlight</button>
+      <a id="bc-me-hub" class="btn btn--sm btn--white" href="{% url 'tournaments:tournament_hub' tournament.slug %}">Hub</a>
+    </div>
+  </aside>
 
-    <details id="bc-record" class="record" hidden>
-      <summary>
-        <svg class="ico" style="width:14px;height:14px" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/></svg>
-        <span id="bc-record-label">Verify draw record</span>
-      </summary>
-      <code id="bc-record-hash"></code>
-      <p id="bc-record-explain" style="margin:4px 0 0">SHA-256 digest of the official group assignments.</p>
-    </details>
-  </div>
-
-  {# ── Full-screen Cinematic Reveal Overlay ── #}
-  <div id="bc-cer" class="cer" data-phase="idle" data-personal="0" aria-hidden="true">
-    <div class="cer-light"></div>
-    <div class="cer-rays"></div>
+  {# ── Full-Screen High-Excitement Broadcast Ceremony Overlay ── #}
+  <div id="bc-cer" class="cer" data-phase="idle" data-personal="0" data-g="0" aria-hidden="true">
+    <div class="cer-backdrop"></div>
+    <div class="cer-glow"></div>
     <canvas id="bc-confetti" class="cer-confetti"></canvas>
+
     <div class="cer-top">
-      <span translate="no">OWNLOBBY LIVE</span>
-      <b id="bc-cer-step" class="num"></b>
+      <span class="cer-brand" translate="no">OWNLOBBY LIVE DRAW</span>
+      <span id="bc-cer-step" class="cer-step num"></span>
     </div>
 
-    {# Phase A: Selection Drum (never visible at the same time as Reveal Card) #}
-    <div class="cer-layer cer-drum">
-      <div class="cer-ask" id="bc-cer-ask">Selecting participant…</div>
+    {# Stage 1 & 2: Spinning Card Roulette + Lock-In Suspense Beat #}
+    <div class="cer-layer cer-drum-layer">
+      <div id="bc-cer-ask" class="cer-ask">Drawing next player…</div>
       <div id="bc-drum" class="drum">
         <div id="bc-drum-strip" class="drum-strip"></div>
-        <div class="drum-focus"></div>
+        <div class="drum-window" aria-hidden="true">
+          <span class="drum-tick drum-tick--l"></span>
+          <span class="drum-tick drum-tick--r"></span>
+        </div>
       </div>
+      <div id="bc-cer-lock-note" class="cer-lock-note" aria-hidden="true">Assigning group…</div>
     </div>
 
-    {# Phase B: Participant & Group Reveal Card #}
-    <div class="cer-layer cer-card">
+    {# Stage 3: Dramatic Participant + Group Slam Reveal #}
+    <div class="cer-layer cer-card-layer">
+      <span id="bc-cer-you" class="cer-you">THAT'S YOU</span>
       <div class="cer-portrait">
-        <div class="cer-ring"></div>
+        <div class="cer-pulse"></div>
         <span id="bc-cer-pt" class="pt"></span>
       </div>
-      <span id="bc-cer-you" class="you cer-you">YOU</span>
       <h2 id="bc-cer-name" class="cer-name"></h2>
-      <div id="bc-cer-group" class="cer-group">
+      <div id="bc-cer-group" class="cer-group-pill">
         <div id="bc-cer-crest"></div>
-        <div style="text-align:left">
-          <div id="bc-cer-group-label">Drawn into</div>
+        <div class="cer-group-text">
+          <span id="bc-cer-group-label">Assigned to</span>
           <strong id="bc-cer-group-name"></strong>
         </div>
       </div>
-      <div id="bc-cer-sub" class="cer-sub"></div>
+      <div id="bc-cer-slot" class="cer-slot-tag num"></div>
     </div>
   </div>
 
+  {# Subtle Audio Status Toast #}
+  <div id="bc-audio-toast" class="audio-toast" role="status" aria-live="polite" hidden></div>
   <div id="bc-live-sr" class="sr" aria-live="polite" aria-atomic="true"></div>
 </div>
 
-<script src="{% static_hashed 'tournaments/draw/broadcast/broadcast.js' %}"></script>
+{# Load draw-audio.js BEFORE broadcast.js so audio listeners are active before WebSocket snapshot arrives #}
 <script src="{% static_hashed 'tournaments/draw/draw-audio.js' %}"></script>
+<script src="{% static_hashed 'tournaments/draw/broadcast/broadcast.js' %}"></script>
 <script src="{% static_hashed 'js/csp-delegator.js' %}"></script>
 </body>
 </html>

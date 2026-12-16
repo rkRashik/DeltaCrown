@@ -1,8 +1,5 @@
-/* OwnLobby Live Draw spectator broadcast engine.
- *
- * Server-authoritative: every draw outcome commits immediately to `state.session`, independent of
- * presentation animations. Rapid draws queue cleanly; reconnect/undo/bulk/finalize/abort always
- * snap to authoritative server state without stale overlays.
+/* OwnLobby Live Draw Spectator Engine — English-only, single-screen 2x2 mobile board,
+ * dramatic multi-phase broadcast ceremony (intro -> avatar roulette + tick SFX -> lock-in suspense -> group slam).
  */
 (function () {
   'use strict';
@@ -12,17 +9,13 @@
 
   const TOURNAMENT_ID = Number(root.dataset.tournamentId);
   const TOURNAMENT_NAME = root.dataset.tournamentName || 'Live Draw';
-  const HUB_URL = root.dataset.hubUrl || '';
   const START_ISO = root.dataset.startIso || '';
   const ownRegs = new Set(JSON.parse(root.dataset.ownRegs || '[]').map(String));
 
   const params = new URLSearchParams(window.location.search);
   const isCleanFeed = params.get('broadcast') === '1';
   const chromaParam = isCleanFeed ? params.get('chroma') : null;
-  const isEmbedded = params.get('embed') === '1';
-
   if (isCleanFeed) root.classList.add('bc--clean');
-  if (isEmbedded) root.classList.add('bc--embed');
   if (chromaParam === 'green' || chromaParam === 'true') {
     document.documentElement.style.background = '#00b140';
     document.body.style.background = '#00b140';
@@ -33,139 +26,30 @@
     root.style.background = '#ff00ff';
   }
 
-  // ── Bilingual copy (English + Bangla) ──────────────────────────────────
-  const COPY = {
-    en: {
-      sub: 'Group Draw Ceremony',
-      waiting: 'Waiting',
-      live: 'Live',
-      awaitingFinalize: 'Confirming',
-      complete: 'Final',
-      reconnecting: 'Reconnecting…',
-      waitTitle: 'Draw starts soon',
-      waitScheduled: 'Scheduled ceremony',
-      waitSub: 'Stay on this screen — the ceremony starts automatically',
-      reminder: 'Add calendar reminder',
-      days: 'Days', hrs: 'Hrs', min: 'Min', sec: 'Sec',
-      groupsLabel: 'Groups',
-      playersLabel: 'Players',
-      drawnLabel: 'Drawn',
-      awaitingPick: 'Awaiting first pick…',
-      allPlaced: 'All players placed — confirming groups…',
-      finalTitle: 'Groups confirmed',
-      finalSub: 'All participants have been assigned to their groups',
-      fixturesSuffix: 'matches',
-      groupWord: 'Group',
-      topQualify: 'Top {n} advance',
-      youBadge: 'YOU',
-      myGroupWaiting: 'Waiting for your draw',
-      myGroupWaitingNote: 'We will highlight your group the moment you are drawn',
-      myGroupTitle: 'Your Group: {g}',
-      myGroupProvisional: 'Provisional until the organizer confirms the draw',
-      myGroupFinal: 'Confirmed — view your matches in the Tournament Hub',
-      viewMyGroup: 'My Group',
-      openHub: 'Hub',
-      selecting: 'Selecting participant…',
-      selected: 'Drawn into',
-      youDrawn: 'You have been drawn',
-      yourGroupIs: 'Your group is',
-      pickStep: 'Pick {n} of {t}',
-      verifyRecord: 'Verify draw record',
-      verifyExplain: 'SHA-256 digest of the official group assignments.',
-      fullscreenEnter: 'Full screen',
-      fullscreenExit: 'Exit full screen',
-      soundOn: 'Sound on',
-      soundOff: 'Enable sound',
-      tapForSound: 'Tap for broadcast sound',
-      langToggle: 'বাং',
-    },
-    bn: {
-      sub: 'গ্রুপ ড্র অনুষ্ঠান',
-      waiting: 'অপেক্ষায়',
-      live: 'লাইভ',
-      awaitingFinalize: 'নিশ্চিত হচ্ছে',
-      complete: 'চূড়ান্ত',
-      reconnecting: 'পুনরায় সংযুক্ত হচ্ছে…',
-      waitTitle: 'ড্র শীঘ্রই শুরু হবে',
-      waitScheduled: 'নির্ধারিত ড্র সময়',
-      waitSub: 'এই পেজে থাকুন — ড্র শুরু হলে স্বয়ংক্রিয়ভাবে দেখা যাবে',
-      reminder: 'ক্যালেন্ডারে রিমাইন্ডার যোগ করুন',
-      days: 'দিন', hrs: 'ঘণ্টা', min: 'মিনিট', sec: 'সেকেন্ড',
-      groupsLabel: 'গ্রুপ',
-      playersLabel: 'খেলোয়াড়',
-      drawnLabel: 'ড্র হয়েছে',
-      awaitingPick: 'প্রথম নির্বাচনের অপেক্ষায়…',
-      allPlaced: 'সবাইকে গ্রুপে রাখা হয়েছে — চূড়ান্ত হচ্ছে…',
-      finalTitle: 'গ্রুপ চূড়ান্ত হয়েছে',
-      finalSub: 'সকল খেলোয়াড়ের গ্রুপ নির্ধারিত হয়েছে',
-      fixturesSuffix: 'ম্যাচ',
-      groupWord: 'গ্রুপ',
-      topQualify: 'শীর্ষ {n} পরের রাউন্ডে',
-      youBadge: 'আপনি',
-      myGroupWaiting: 'আপনার ড্র-এর অপেক্ষায়',
-      myGroupWaitingNote: 'আপনার নাম উঠলেই আপনার গ্রুপ হাইলাইট হবে',
-      myGroupTitle: 'আপনার গ্রুপ: {g}',
-      myGroupProvisional: 'আয়োজক চূড়ান্ত না করা পর্যন্ত এটি অস্থায়ী',
-      myGroupFinal: 'চূড়ান্ত — টুর্নামেন্ট হাবে আপনার ম্যাচ দেখুন',
-      viewMyGroup: 'আমার গ্রুপ',
-      openHub: 'হাব',
-      selecting: 'খেলোয়াড় নির্বাচন হচ্ছে…',
-      selected: 'নির্বাচিত গ্রুপ',
-      youDrawn: 'আপনি নির্বাচিত হয়েছেন',
-      yourGroupIs: 'আপনার গ্রুপ',
-      pickStep: 'নির্বাচন {n} / {t}',
-      verifyRecord: 'ড্র রেকর্ড যাচাই',
-      verifyExplain: 'অফিশিয়াল গ্রুপ অ্যাসাইনমেন্টের SHA-256 হ্যাশ।',
-      fullscreenEnter: 'ফুল স্ক্রিন',
-      fullscreenExit: 'বের হন',
-      soundOn: 'সাউন্ড চালু',
-      soundOff: 'সাউন্ড চালু করুন',
-      tapForSound: 'সাউন্ড চালু করতে ট্যাপ করুন',
-      langToggle: 'EN',
-    },
-  };
-
-  let lang = 'en';
-  try {
-    const saved = localStorage.getItem('ol-draw-lang');
-    if (saved === 'bn' || saved === 'en') lang = saved;
-  } catch (_) {}
-
-  function t(key, vars) {
-    let str = (COPY[lang] && COPY[lang][key]) || COPY.en[key] || key;
-    if (vars) {
-      Object.keys(vars).forEach(k => { str = str.replace('{' + k + '}', vars[k]); });
-    }
-    return str;
-  }
-
-  // ── DOM References ─────────────────────────────────────────────────────
   const $ = id => document.getElementById(id);
   const el = {
-    sub: $('bc-sub'),
     pillText: $('bc-pill-text'),
-    langBtn: $('bc-lang'),
     fsBtn: $('bc-fs'),
     fsIcoEnter: $('bc-fs-enter'),
     fsIcoExit: $('bc-fs-exit'),
     seam: $('bc-seam'),
-    waitTitle: $('bc-wait-title'),
-    waitSub: $('bc-wait-sub'),
+    waitView: $('bc-wait-view'),
+    liveView: $('bc-live-view'),
     countdown: $('bc-countdown'),
     reminder: $('bc-reminder'),
-    spotPortrait: $('bc-spot-pt'),
+    heroLive: $('bc-hero-live'),
+    heroDone: $('bc-hero-done'),
+    spotPt: $('bc-spot-pt'),
+    spotKicker: $('bc-spot-kicker'),
     spotName: $('bc-spot-name'),
     spotMeta: $('bc-spot-meta'),
     drawnNum: $('bc-drawn'),
     totalNum: $('bc-total'),
-    drawnLabel: $('bc-drawn-label'),
+    remLabel: $('bc-remaining-lbl'),
     viewers: $('bc-viewers'),
     viewersNum: $('bc-viewers-num'),
-    doneTitle: $('bc-done-title'),
-    doneSub: $('bc-done-sub'),
     doneStats: $('bc-done-stats'),
-    tabs: $('bc-tabs'),
-    track: $('bc-track'),
+    grid: $('bc-grid'),
     meDock: $('bc-me'),
     meCrest: $('bc-me-crest'),
     meTitle: $('bc-me-title'),
@@ -173,9 +57,7 @@
     meJump: $('bc-me-jump'),
     meHub: $('bc-me-hub'),
     record: $('bc-record'),
-    recordLabel: $('bc-record-label'),
     recordHash: $('bc-record-hash'),
-    recordExplain: $('bc-record-explain'),
     cer: $('bc-cer'),
     cerStep: $('bc-cer-step'),
     cerAsk: $('bc-cer-ask'),
@@ -183,22 +65,18 @@
     drumStrip: $('bc-drum-strip'),
     cerPt: $('bc-cer-pt'),
     cerName: $('bc-cer-name'),
-    cerGroupWrap: $('bc-cer-group'),
     cerCrest: $('bc-cer-crest'),
     cerGroupLabel: $('bc-cer-group-label'),
     cerGroupName: $('bc-cer-group-name'),
-    cerYou: $('bc-cer-you'),
-    cerSub: $('bc-cer-sub'),
+    cerSlot: $('bc-cer-slot'),
     confetti: $('bc-confetti'),
     liveRegion: $('bc-live-sr'),
   };
 
-  // ── State ──────────────────────────────────────────────────────────────
   const state = {
     session: null,
-    activeGroup: null,
     ownGroup: null,
-    poolNames: [],
+    poolPlayers: [], // { name, avatar_url }
     revealQueue: [],
     revealing: false,
     revealGen: 0,
@@ -242,15 +120,9 @@
     return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   }
 
-  function crestSVG(letter, gIdx) {
+  function badgeHTML(letter, gIdx) {
     const g = gIdx != null ? gIdx : groupIndex(letter);
-    const label = esc(String(letter || '?').slice(0, 3));
-    return (
-      '<svg class="crest" data-g="' + g + '" viewBox="0 0 64 64" aria-hidden="true">' +
-      '<rect class="c-bg" x="2" y="2" width="60" height="60" rx="16"/>' +
-      '<text x="32" y="33">' + label + '</text>' +
-      '</svg>'
-    );
+    return '<span class="g-badge" data-g="' + g + '" aria-hidden="true">' + esc(String(letter || '?').slice(0, 2)) + '</span>';
   }
 
   function setPortrait(container, name, avatarUrl, sizePx) {
@@ -285,53 +157,11 @@
     }
   }
 
-  function announceSR(text) {
-    if (el.liveRegion) el.liveRegion.textContent = text;
-  }
-
   function emitPhase(phase, detail) {
     document.dispatchEvent(new CustomEvent('draw:phase', { detail: Object.assign({ phase }, detail || {}) }));
   }
 
-  // ── Language application ───────────────────────────────────────────────
-  function applyCopy() {
-    document.documentElement.lang = lang;
-    if (el.sub) el.sub.textContent = t('sub');
-    if (el.langBtn) {
-      el.langBtn.textContent = t('langToggle');
-      el.langBtn.setAttribute('aria-label', lang === 'en' ? 'Switch to Bangla' : 'Switch to English');
-    }
-    if (el.waitTitle) el.waitTitle.textContent = START_ISO ? t('waitScheduled') : t('waitTitle');
-    if (el.waitSub) el.waitSub.textContent = t('waitSub');
-    if (el.reminder) el.reminder.textContent = t('reminder');
-    if (el.drawnLabel) el.drawnLabel.textContent = t('drawnLabel');
-    if (el.doneTitle) el.doneTitle.textContent = t('finalTitle');
-    if (el.doneSub) el.doneSub.textContent = t('finalSub');
-    if (el.meJump) el.meJump.textContent = t('viewMyGroup');
-    if (el.meHub) el.meHub.textContent = t('openHub');
-    if (el.recordLabel) el.recordLabel.textContent = t('verifyRecord');
-    if (el.recordExplain) el.recordExplain.textContent = t('verifyExplain');
-    if (el.cerYou) el.cerYou.textContent = t('youBadge');
-    syncStatusPill();
-    updateOwnDock(false);
-    if (state.lastDrawn) {
-      renderSpotlight(state.lastDrawn.player, state.lastDrawn.group);
-    } else if (state.session) {
-      renderEmptySpotlight();
-    }
-    if (state.session) renderBoard();
-    syncFullscreenBtn();
-  }
-
-  if (el.langBtn) {
-    el.langBtn.addEventListener('click', () => {
-      lang = lang === 'en' ? 'bn' : 'en';
-      try { localStorage.setItem('ol-draw-lang', lang); } catch (_) {}
-      applyCopy();
-    });
-  }
-
-  // ── Fullscreen + Theater fallback + Wake Lock ──────────────────────────
+  // ── Fullscreen + Theater + Wake Lock ───────────────────────────────────
   function isFullscreenActive() {
     return !!(document.fullscreenElement || document.webkitFullscreenElement || root.classList.contains('theater'));
   }
@@ -340,9 +170,9 @@
     if (!el.fsBtn) return;
     const active = isFullscreenActive();
     el.fsBtn.setAttribute('aria-pressed', String(active));
-    el.fsBtn.setAttribute('aria-label', active ? t('fullscreenExit') : t('fullscreenEnter'));
-    if (el.fsIcoEnter) el.fsIcoEnter.hidden = active;
-    if (el.fsIcoExit) el.fsIcoExit.hidden = !active;
+    el.fsBtn.setAttribute('aria-label', active ? 'Exit full screen' : 'Full screen');
+    if (el.fsIcoEnter) el.fsIcoEnter.style.display = active ? 'none' : '';
+    if (el.fsIcoExit) el.fsIcoExit.style.display = active ? '' : 'none';
   }
 
   async function toggleFullscreen() {
@@ -356,13 +186,9 @@
       return;
     }
     try {
-      if (document.fullscreenEnabled && document.documentElement.requestFullscreen) {
-        await document.documentElement.requestFullscreen();
-      } else if (document.documentElement.webkitRequestFullscreen) {
-        document.documentElement.webkitRequestFullscreen();
-      } else {
-        root.classList.add('theater');
-      }
+      if (document.fullscreenEnabled && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen();
+      else if (document.documentElement.webkitRequestFullscreen) document.documentElement.webkitRequestFullscreen();
+      else root.classList.add('theater');
     } catch (_) {
       root.classList.add('theater');
     }
@@ -384,24 +210,18 @@
     if (state.wakeLock && !state.wakeLock.released) return;
     try { state.wakeLock = await navigator.wakeLock.request('screen'); } catch (_) {}
   }
-
   function releaseWakeLock() {
-    if (state.wakeLock && !state.wakeLock.released) {
-      try { state.wakeLock.release(); } catch (_) {}
-    }
+    if (state.wakeLock && !state.wakeLock.released) { try { state.wakeLock.release(); } catch (_) {} }
     state.wakeLock = null;
   }
 
-  // ── Waiting Countdown & Calendar Reminder ──────────────────────────────
+  // ── Waiting Countdown & Reminder ───────────────────────────────────────
   if (START_ISO && el.countdown) {
     const targetMs = Date.parse(START_ISO);
     if (!Number.isNaN(targetMs)) {
       const renderCountdown = () => {
         const diff = Math.max(0, Math.floor((targetMs - Date.now()) / 1000));
-        if (diff <= 0) {
-          el.countdown.hidden = true;
-          return;
-        }
+        if (diff <= 0) { el.countdown.hidden = true; return; }
         el.countdown.hidden = false;
         const d = Math.floor(diff / 86400);
         const h = Math.floor((diff % 86400) / 3600);
@@ -409,15 +229,14 @@
         const s = diff % 60;
         const pad = n => String(n).padStart(2, '0');
         const cells = d > 0
-          ? [[d, t('days')], [pad(h), t('hrs')], [pad(m), t('min')]]
-          : [[pad(h), t('hrs')], [pad(m), t('min')], [pad(s), t('sec')]];
-        el.countdown.innerHTML = cells.map(([v, l]) => '<div><b>' + v + '</b><span>' + esc(l) + '</span></div>').join('');
+          ? [[d, 'Days'], [pad(h), 'Hrs'], [pad(m), 'Min']]
+          : [[pad(h), 'Hrs'], [pad(m), 'Min'], [pad(s), 'Sec']];
+        el.countdown.innerHTML = cells.map(([v, l]) => '<div><b>' + v + '</b><span>' + l + '</span></div>').join('');
       };
       renderCountdown();
       window.setInterval(renderCountdown, 1000);
     }
   }
-
   if (el.reminder && START_ISO) {
     el.reminder.addEventListener('click', () => {
       const target = new Date(Date.parse(START_ISO));
@@ -431,35 +250,34 @@
         'BEGIN:VALARM', 'ACTION:DISPLAY', 'TRIGGER:-PT15M', 'DESCRIPTION:Live Draw starting soon',
         'END:VALARM', 'END:VEVENT', 'END:VCALENDAR', '',
       ].join('\r\n');
-      const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
+      a.href = URL.createObjectURL(new Blob([ics], { type: 'text/calendar;charset=utf-8' }));
       a.download = 'ownlobby-live-draw.ics';
       a.click();
       window.setTimeout(() => URL.revokeObjectURL(a.href), 30000);
     });
   }
 
-  // ── Status & Progress ──────────────────────────────────────────────────
+  // ── Stage State & Hero ─────────────────────────────────────────────────
   function syncStatusPill() {
     if (!el.pillText) return;
-    if (root.dataset.conn === 'down') {
-      el.pillText.textContent = t('reconnecting');
-      return;
-    }
+    if (root.dataset.conn === 'down') { el.pillText.textContent = 'Reconnecting…'; return; }
     const st = root.dataset.state || 'waiting';
-    if (st === 'complete') el.pillText.textContent = t('complete');
+    if (st === 'complete') el.pillText.textContent = 'Final';
     else if (st === 'live') {
       const s = state.session;
       const doneAll = s && s.total > 0 && s.drawn_count >= s.total && !s.finalized;
-      el.pillText.textContent = doneAll ? t('awaitingFinalize') : t('live');
-    } else {
-      el.pillText.textContent = t('waiting');
-    }
+      el.pillText.textContent = doneAll ? 'Confirming' : 'Live';
+    } else el.pillText.textContent = 'Waiting';
   }
 
   function setStageState(nextState) {
     root.dataset.state = nextState;
+    const waiting = nextState === 'waiting';
+    if (el.waitView) el.waitView.hidden = !waiting;
+    if (el.liveView) el.liveView.hidden = waiting;
+    if (el.heroLive) el.heroLive.hidden = nextState !== 'live';
+    if (el.heroDone) el.heroDone.hidden = nextState !== 'complete';
     syncStatusPill();
     if (nextState === 'live') requestWakeLock();
     else releaseWakeLock();
@@ -469,46 +287,42 @@
     const s = state.session;
     const drawn = s ? Number(s.drawn_count || 0) : 0;
     const total = s ? Number(s.total || 0) : 0;
+    const rem = Math.max(0, total - drawn);
     const pct = total > 0 ? Math.min(1, drawn / total) : 0;
     if (el.seam) el.seam.style.setProperty('--p', pct.toFixed(4));
     if (el.drawnNum) el.drawnNum.textContent = String(drawn);
     if (el.totalNum) el.totalNum.textContent = String(total);
+    if (el.remLabel) el.remLabel.textContent = rem === 0 && total > 0 ? 'Confirming…' : rem + ' left';
   }
 
-  function renderEmptySpotlight() {
+  function renderHeroEmpty() {
     const s = state.session;
     const doneAll = s && s.total > 0 && s.drawn_count >= s.total && !s.finalized;
-    if (el.spotPortrait) el.spotPortrait.hidden = true;
-    if (el.spotName) {
-      el.spotName.textContent = doneAll ? t('allPlaced') : t('awaitingPick');
-      el.spotName.classList.add('spot-empty');
-    }
+    if (el.spotPt) el.spotPt.hidden = true;
+    if (el.spotKicker) el.spotKicker.textContent = doneAll ? 'ALL PLAYERS PLACED' : 'LIVE CEREMONY';
+    if (el.spotName) el.spotName.textContent = doneAll ? 'Waiting for organizer confirmation…' : 'Ready for next pick…';
     if (el.spotMeta) el.spotMeta.innerHTML = '';
   }
 
-  function renderSpotlight(player, groupLetter) {
-    if (!player) { renderEmptySpotlight(); return; }
+  function renderHeroSpotlight(player, groupLetter, slotNum) {
+    if (!player) { renderHeroEmpty(); return; }
     const name = player.display_name || player.name || '?';
     const gIdx = groupIndex(groupLetter);
-    if (el.spotPortrait) {
-      el.spotPortrait.hidden = false;
-      setPortrait(el.spotPortrait, name, player.avatar_url || '', 64);
+    if (el.spotPt) {
+      el.spotPt.hidden = false;
+      setPortrait(el.spotPt, name, player.avatar_url || '', 48);
     }
-    if (el.spotName) {
-      el.spotName.textContent = name;
-      el.spotName.classList.remove('spot-empty');
-    }
+    if (el.spotKicker) el.spotKicker.textContent = isOwnPlayer(player) ? 'YOU WERE JUST DRAWN' : 'LAST DRAWN';
+    if (el.spotName) el.spotName.textContent = name;
     if (el.spotMeta) {
       el.spotMeta.innerHTML =
-        crestSVG(groupLetter, gIdx) +
-        '<span>' + esc(t('groupWord') + ' ' + groupLetter) + '</span>' +
-        (isOwnPlayer(player) ? '<span class="you">' + esc(t('youBadge')) + '</span>' : '');
-      const svg = el.spotMeta.querySelector('.crest');
-      if (svg) svg.style.setProperty('--cz', '24px');
+        badgeHTML(groupLetter, gIdx) +
+        '<span>Group ' + esc(groupLetter) + (slotNum ? ' · Slot ' + slotNum : '') + '</span>' +
+        (isOwnPlayer(player) ? '<span class="you">YOU</span>' : '');
     }
   }
 
-  // ── Personal "My Group" Dock ───────────────────────────────────────────
+  // ── Persistent Personal "My Group" Dock ────────────────────────────────
   function findOwnGroup() {
     if (isCleanFeed || !ownRegs.size || !state.session?.assignments) return null;
     for (const [g, players] of Object.entries(state.session.assignments)) {
@@ -519,95 +333,57 @@
 
   function updateOwnDock(celebrate) {
     if (!el.meDock) return;
-    if (isCleanFeed || !ownRegs.size) {
-      el.meDock.hidden = true;
-      return;
-    }
+    if (isCleanFeed || !ownRegs.size) { el.meDock.hidden = true; return; }
     const prev = state.ownGroup;
     const g = findOwnGroup();
     state.ownGroup = g;
     el.meDock.hidden = false;
 
     if (g) {
-      const gIdx = groupIndex(g);
-      if (el.meCrest) el.meCrest.innerHTML = crestSVG(g, gIdx);
-      if (el.meTitle) el.meTitle.textContent = t('myGroupTitle', { g });
-      if (el.meNote) el.meNote.textContent = state.session?.finalized ? t('myGroupFinal') : t('myGroupProvisional');
+      if (el.meCrest) el.meCrest.innerHTML = badgeHTML(g, groupIndex(g));
+      if (el.meTitle) el.meTitle.textContent = 'Your Group: Group ' + g;
+      if (el.meNote) el.meNote.textContent = state.session?.finalized
+        ? 'Confirmed — check your fixtures in the Hub'
+        : 'Provisional until the organizer finalizes the draw';
       if (el.meJump) el.meJump.hidden = false;
-      if (el.meHub) el.meHub.classList.toggle('btn--gold', !!state.session?.finalized);
       if (celebrate && g !== prev) {
         el.meDock.classList.remove('pulse');
         void el.meDock.offsetWidth;
         el.meDock.classList.add('pulse');
         if (!reducedMotion() && !document.hidden && navigator.vibrate) {
-          try { navigator.vibrate([90, 50, 140]); } catch (_) {}
+          try { navigator.vibrate([100, 50, 160]); } catch (_) {}
         }
       }
     } else {
-      if (el.meCrest) el.meCrest.innerHTML = crestSVG('?', 0);
-      if (el.meTitle) el.meTitle.textContent = t('myGroupWaiting');
-      if (el.meNote) el.meNote.textContent = t('myGroupWaitingNote');
+      if (el.meCrest) el.meCrest.innerHTML = badgeHTML('?', 0);
+      if (el.meTitle) el.meTitle.textContent = 'Waiting for your draw';
+      if (el.meNote) el.meNote.textContent = 'Your group will highlight here when you are drawn';
       if (el.meJump) el.meJump.hidden = true;
-      if (el.meHub) el.meHub.classList.remove('btn--gold');
     }
   }
 
   if (el.meJump) {
     el.meJump.addEventListener('click', () => {
-      if (state.ownGroup) focusGroupCard(state.ownGroup, true);
+      if (!state.ownGroup) return;
+      const card = el.grid?.querySelector('.gc[data-group="' + CSS.escape(state.ownGroup) + '"]');
+      if (card) {
+        card.scrollIntoView({ behavior: reducedMotion() ? 'instant' : 'smooth', block: 'center' });
+        card.classList.add('receiving');
+        setTimeout(() => card.classList.remove('receiving'), 1200);
+      }
     });
   }
 
-  // ── Board (Group Tabs + Snappable Cards) ───────────────────────────────
-  function focusGroupCard(gLetter, smooth) {
-    state.activeGroup = gLetter;
-    if (el.tabs) {
-      el.tabs.querySelectorAll('.tab').forEach(btn => {
-        btn.setAttribute('aria-selected', String(btn.dataset.group === gLetter));
-      });
-    }
-    const card = el.track?.querySelector('.gc[data-group="' + CSS.escape(gLetter) + '"]');
-    if (card) {
-      card.scrollIntoView({
-        behavior: smooth && !reducedMotion() ? 'smooth' : 'instant',
-        inline: 'center',
-        block: 'nearest',
-      });
-    }
-  }
-
+  // ── Compact 2x2 / 4-Col Group Grid (ALL Groups Visible At Once!) ───────
   function renderBoard(freshGroup, freshSlot) {
     const s = state.session;
-    if (!s || !el.track || !el.tabs) return;
+    if (!s || !el.grid) return;
     const groups = s.groups || [];
     const groupSize = Number(s.group_size || 4);
     const assignments = s.assignments || {};
     const advancement = s.advancement || {};
 
-    if (!state.activeGroup || !groups.includes(state.activeGroup)) {
-      state.activeGroup = state.ownGroup || groups[0] || null;
-    }
-
-    // Tabs (mobile)
-    el.tabs.innerHTML = groups.map((g, idx) => {
-      const players = assignments[g] || [];
-      const mine = state.ownGroup === g ? '1' : '0';
-      const selected = state.activeGroup === g ? 'true' : 'false';
-      return (
-        '<button type="button" role="tab" class="tab" data-group="' + esc(g) + '" data-mine="' + mine + '" aria-selected="' + selected + '">' +
-        crestSVG(g, idx % 8) +
-        '<span>' + esc(t('groupWord') + ' ' + g) + '</span>' +
-        '<span class="gc-n">' + players.length + '/' + groupSize + '</span>' +
-        '</button>'
-      );
-    }).join('');
-
-    el.tabs.querySelectorAll('.tab').forEach(btn => {
-      btn.addEventListener('click', () => focusGroupCard(btn.dataset.group, true));
-    });
-
-    // Cards
-    el.track.innerHTML = '';
+    el.grid.innerHTML = '';
     groups.forEach((g, idx) => {
       const gIdx = idx % 8;
       const players = assignments[g] || [];
@@ -619,24 +395,18 @@
       card.dataset.group = g;
       card.dataset.g = String(gIdx);
       if (mine) card.dataset.mine = '1';
-      card.setAttribute('aria-label', t('groupWord') + ' ' + g);
-
-      const pips = Array.from({ length: groupSize }, (_, i) =>
-        '<i class="' + (i < players.length ? 'on' : '') + '"></i>'
-      ).join('');
 
       const header = document.createElement('div');
       header.className = 'gc-h';
       header.innerHTML =
-        crestSVG(g, gIdx) +
-        '<h3>' + esc(t('groupWord') + ' ' + g) + '</h3>' +
-        (adv && s.finalized ? '<span class="adv">' + esc(t('topQualify', { n: adv })) + '</span>' : '<span class="pips" aria-hidden="true">' + pips + '</span>') +
-        '<span class="gc-n">' + players.length + '/' + groupSize + '</span>';
+        badgeHTML(g, gIdx) +
+        '<h3>Group ' + esc(g) + '</h3>' +
+        (adv && s.finalized ? '<span class="gc-adv">Top ' + adv + '</span>' : '') +
+        '<span class="gc-n num">' + players.length + '/' + groupSize + '</span>';
       card.appendChild(header);
 
       const list = document.createElement('ol');
       list.className = 'gc-list';
-
       const slotCount = Math.max(groupSize, players.length);
       for (let i = 0; i < slotCount; i++) {
         const li = document.createElement('li');
@@ -645,16 +415,15 @@
           const own = isOwnPlayer(p);
           const isFresh = freshGroup === g && freshSlot === (i + 1);
           li.className = 'slot' + (own ? ' mine' : '') + (isFresh ? ' fresh' : '');
-          li.dataset.slot = String(i + 1);
 
           const no = document.createElement('span');
-          no.className = 'slot-no';
+          no.className = 'slot-no num';
           no.textContent = String(i + 1);
 
           const pt = document.createElement('span');
           pt.className = 'pt';
           pt.setAttribute('aria-hidden', 'true');
-          setPortrait(pt, p.display_name || p.name || '?', p.avatar_url || '', 32);
+          setPortrait(pt, p.display_name || p.name || '?', p.avatar_url || '', 22);
 
           const nameSpan = document.createElement('span');
           nameSpan.className = 'slot-name';
@@ -664,48 +433,24 @@
           if (own) {
             const badge = document.createElement('span');
             badge.className = 'you';
-            badge.textContent = t('youBadge');
+            badge.textContent = 'YOU';
             li.appendChild(badge);
           }
         } else {
           li.className = 'slot empty';
-          li.innerHTML = '<span class="slot-no">' + (i + 1) + '</span><span class="ghost-pt" aria-hidden="true"></span><span class="ghost" aria-hidden="true"></span>';
+          li.innerHTML = '<span class="slot-no num">' + (i + 1) + '</span><span class="ghost-pt" aria-hidden="true"></span><span class="ghost" aria-hidden="true"></span>';
         }
         list.appendChild(li);
       }
-
       card.appendChild(list);
-      el.track.appendChild(card);
+      el.grid.appendChild(card);
     });
   }
 
-  // Sync active tab when user swipes horizontally on mobile
-  if (el.track) {
-    let scrollTimer = null;
-    el.track.addEventListener('scroll', () => {
-      clearTimeout(scrollTimer);
-      scrollTimer = setTimeout(() => {
-        const cards = Array.from(el.track.querySelectorAll('.gc'));
-        if (!cards.length) return;
-        const center = el.track.scrollLeft + el.track.clientWidth / 2;
-        let closest = cards[0];
-        let minDist = Infinity;
-        for (const c of cards) {
-          const dist = Math.abs(c.offsetLeft + c.offsetWidth / 2 - center);
-          if (dist < minDist) { minDist = dist; closest = c; }
-        }
-        if (closest && closest.dataset.group !== state.activeGroup) {
-          state.activeGroup = closest.dataset.group;
-          el.tabs?.querySelectorAll('.tab').forEach(btn => {
-            btn.setAttribute('aria-selected', String(btn.dataset.group === state.activeGroup));
-          });
-        }
-      }, 90);
-    }, { passive: true });
-  }
+  // ── Confetti (Group-colored + Gold burst) ──────────────────────────────
+  const GROUP_COLORS = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#32ade6', '#ff375f', '#64d2ff', '#ffd60a'];
 
-  // ── Confetti (restrained champagne-gold + group-color particles) ───────
-  function burstConfetti(groupIdx, personal) {
+  function burstConfetti(gIdx, personal) {
     if (reducedMotion() || !el.confetti) return;
     const canvas = el.confetti;
     const ctx2d = canvas.getContext('2d');
@@ -717,22 +462,21 @@
     canvas.height = h * dpr;
     ctx2d.scale(dpr, dpr);
 
-    const colors = personal
-      ? ['#ecd49a', '#cfa75a', '#efe9de', '#f7e5b4']
-      : ['#cfa75a', '#efe9de', '#8f897d'];
-    const count = personal ? 56 : 26;
+    const gColor = GROUP_COLORS[gIdx % GROUP_COLORS.length];
+    const colors = personal ? ['#f5dda3', '#e5c178', '#ffffff', gColor] : [gColor, '#ffffff', '#e5c178'];
+    const count = personal ? 72 : 38;
     const particles = Array.from({ length: count }, () => {
-      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 1.9;
-      const speed = (personal ? 7 : 5) + Math.random() * 6;
+      const angle = -Math.PI / 2 + (Math.random() - 0.5) * 2.3;
+      const speed = (personal ? 8 : 6) + Math.random() * 7;
       return {
-        x: w * 0.5 + (Math.random() - 0.5) * 80,
+        x: w * 0.5 + (Math.random() - 0.5) * 90,
         y: h * 0.44,
         vx: Math.cos(angle) * speed,
-        vy: Math.sin(angle) * speed - 2,
-        w: 4 + Math.random() * 5,
+        vy: Math.sin(angle) * speed - 2.5,
+        w: 5 + Math.random() * 5,
         h: 3 + Math.random() * 4,
         rot: Math.random() * Math.PI * 2,
-        vrot: (Math.random() - 0.5) * 0.25,
+        vrot: (Math.random() - 0.5) * 0.28,
         color: colors[Math.floor(Math.random() * colors.length)],
         life: 1,
       };
@@ -745,10 +489,10 @@
       for (const p of particles) {
         p.x += p.vx;
         p.y += p.vy;
-        p.vy += 0.22;
+        p.vy += 0.21;
         p.vx *= 0.99;
         p.rot += p.vrot;
-        p.life -= 0.014;
+        p.life -= 0.012;
         if (p.life > 0) {
           alive = true;
           ctx2d.save();
@@ -761,62 +505,43 @@
         }
       }
       frames++;
-      if (alive && frames < 110) requestAnimationFrame(tick);
+      if (alive && frames < 130) requestAnimationFrame(tick);
       else ctx2d.clearRect(0, 0, w, h);
     }
     requestAnimationFrame(tick);
   }
 
-  // ── Ceremony Motion Sequence (Queued, Interruptible, Clean) ────────────
-  function clearCeremonyTimers() {
-    while (state.timers.length) clearTimeout(state.timers.pop());
-  }
-
-  function scheduleTimer(fn, ms) {
-    const id = setTimeout(fn, ms);
-    state.timers.push(id);
-    return id;
-  }
+  // ── High-Excitement Multi-Phase Broadcast Ceremony ─────────────────────
+  function clearCeremonyTimers() { while (state.timers.length) clearTimeout(state.timers.pop()); }
+  function scheduleTimer(fn, ms) { const id = setTimeout(fn, ms); state.timers.push(id); return id; }
 
   function cancelCeremony() {
     state.revealGen++;
     clearCeremonyTimers();
     state.revealQueue = [];
     state.revealing = false;
-    if (el.cer) {
-      el.cer.dataset.phase = 'idle';
-      el.cer.dataset.personal = '0';
-    }
-    if (el.drumStrip) {
-      el.drumStrip.style.transition = 'none';
-      el.drumStrip.innerHTML = '';
-    }
+    if (el.cer) { el.cer.dataset.phase = 'idle'; el.cer.dataset.personal = '0'; }
+    if (el.drumStrip) { el.drumStrip.style.transition = 'none'; el.drumStrip.innerHTML = ''; }
   }
 
   function enqueueReveal(item) {
-    // If more than 2 reveals are queued (rapid organizer clicks), keep only the latest 2 so UI stays crisp.
-    if (state.revealQueue.length >= 2) {
-      state.revealQueue = state.revealQueue.slice(-1);
-    }
+    if (state.revealQueue.length >= 2) state.revealQueue = state.revealQueue.slice(-1);
     state.revealQueue.push(item);
     if (!state.revealing) drainRevealQueue();
   }
 
   function drainRevealQueue() {
-    if (!state.revealQueue.length) {
-      state.revealing = false;
-      return;
-    }
+    if (!state.revealQueue.length) { state.revealing = false; return; }
     state.revealing = true;
     const item = state.revealQueue.shift();
     const fast = state.revealQueue.length > 0;
-    runCeremonyReveal(item, fast, () => {
+    runCeremony(item, fast, () => {
       state.revealing = false;
       drainRevealQueue();
     });
   }
 
-  function runCeremonyReveal(item, fast, done) {
+  function runCeremony(item, fast, done) {
     const gen = state.revealGen;
     const { player, group, slot, drawnCount, total, poolSnapshot } = item;
     const name = player.display_name || player.name || '?';
@@ -824,75 +549,101 @@
     const personal = isOwnPlayer(player);
     const gIdx = groupIndex(group);
 
-    // Reduced motion, hidden tab, or tiny pool: skip drum, flash board & announce immediately.
     if (reducedMotion() || document.hidden || !el.cer) {
-      finalizeRevealUI(player, group, slot, personal);
+      commitVisualReveal(player, group, slot, personal);
       document.dispatchEvent(new CustomEvent('draw:reveal', { detail: { name, group, slot, personal } }));
       done();
       return;
     }
 
-    const spinMs = fast ? 1100 : 2700;
-    const holdMs = personal ? 2400 : (fast ? 900 : 1600);
+    // Proper dramatic broadcast timing:
+    // intro (350ms) -> spin (2900ms w/ decelerating tick SFX) -> lock suspense (650ms) -> reveal hold (2700ms / 3500ms if YOU)
+    const introMs = fast ? 150 : 350;
+    const spinMs = fast ? 1200 : 2900;
+    const lockMs = fast ? 300 : 650;
+    const holdMs = personal ? 3500 : (fast ? 1100 : 2700);
 
-    // Build vertical drum reel
-    const others = (poolSnapshot || []).filter(n => n && n !== name);
-    const totalRows = 28;
-    const winIdx = 22;
+    const others = (poolSnapshot || []).filter(p => p && p.name !== name);
+    const totalRows = 32;
+    const winIdx = 26;
     const rows = Array.from({ length: totalRows }, (_, i) => {
-      if (i === winIdx) return name;
-      if (!others.length) return name;
+      if (i === winIdx) return { name, avatar_url: avatarUrl, win: true };
+      if (!others.length) return { name, avatar_url: avatarUrl, win: false };
       return others[i % others.length];
     });
 
     el.cer.dataset.personal = '0';
+    el.cer.dataset.g = String(gIdx);
     el.cer.dataset.phase = 'intro';
-    if (el.cerStep) el.cerStep.textContent = t('pickStep', { n: drawnCount, t: total });
-    if (el.cerAsk) el.cerAsk.textContent = t('selecting');
+    if (el.cerStep) el.cerStep.textContent = 'Pick ' + drawnCount + ' of ' + total;
+    if (el.cerAsk) el.cerAsk.textContent = 'Drawing next player…';
 
     el.drumStrip.style.transition = 'none';
     el.drumStrip.style.transform = 'translateY(0)';
-    el.drumStrip.innerHTML = rows.map(r => '<div class="drum-row">' + esc(r) + '</div>').join('');
+    el.drumStrip.innerHTML = rows.map(r => {
+      const tone = toneOf(r.name);
+      const init = esc(initialsOf(r.name));
+      const imgTag = r.avatar_url ? '<img class="pt-img" src="' + esc(r.avatar_url) + '" alt="" style="opacity:1">' : '';
+      return (
+        '<div class="drum-row' + (r.win ? ' is-winner' : '') + '">' +
+        '<span class="pt" data-tone="' + tone + '" data-img="' + (r.avatar_url ? '1' : '0') + '">' +
+        '<span class="pt-mono">' + init + '</span>' + imgTag + '</span>' +
+        '<span class="dn">' + esc(r.name) + '</span></div>'
+      );
+    }).join('');
 
-    // Measure actual row height once (supports desktop 72px, mobile 60px, landscape 40px)
-    const rowH = el.drumStrip.firstElementChild?.getBoundingClientRect().height || 60;
+    const rowH = el.drumStrip.firstElementChild?.getBoundingClientRect().height || 64;
     const drumH = el.drum?.getBoundingClientRect().height || (rowH * 5);
-    const centerOffset = (drumH - rowH) / 2;
-    const targetY = winIdx * rowH - centerOffset;
+    const targetY = winIdx * rowH - (drumH - rowH) / 2;
 
-    emitPhase('anticipation', { durationMs: spinMs, name, group });
-
-    // Start spin on next frame
-    requestAnimationFrame(() => {
+    // Phase 2: Spin + Decelerating Tick SFX
+    scheduleTimer(() => {
       if (gen !== state.revealGen) return;
       el.cer.dataset.phase = 'spin';
-      el.drumStrip.style.transition = 'transform ' + spinMs + 'ms cubic-bezier(.12, .85, .14, 1)';
+      emitPhase('anticipation', { durationMs: spinMs, name, group });
+      el.drumStrip.style.transition = 'transform ' + spinMs + 'ms cubic-bezier(.10, .86, .16, 1)';
       el.drumStrip.style.transform = 'translateY(' + (-targetY) + 'px)';
-    });
 
-    // Reveal phase: exclusively show the card (drum fades out cleanly)
+      // Schedule decelerating ticks matching the reel slowdown
+      if (!fast) {
+        const tickTimes = [120, 230, 350, 480, 620, 780, 960, 1170, 1410, 1690, 2020, 2410, 2820];
+        tickTimes.forEach(ms => {
+          scheduleTimer(() => { if (gen === state.revealGen) emitPhase('tick', {}); }, ms);
+        });
+      }
+    }, introMs);
+
+    // Phase 3: Lock-In Suspense Beat ("Player Selected -> Assigning group…")
+    scheduleTimer(() => {
+      if (gen !== state.revealGen) return;
+      el.cer.dataset.phase = 'lock';
+      if (el.cerAsk) el.cerAsk.textContent = 'PLAYER SELECTED';
+      emitPhase('tick', {});
+    }, introMs + spinMs);
+
+    // Phase 4: Dramatic Group Slam Reveal + Confetti + Audio Impact
     scheduleTimer(() => {
       if (gen !== state.revealGen) return;
       el.cer.dataset.personal = personal ? '1' : '0';
+      el.cer.dataset.g = String(gIdx);
       el.cer.dataset.phase = 'reveal';
 
       setPortrait(el.cerPt, name, avatarUrl, null);
       if (el.cerName) el.cerName.textContent = name;
-      if (el.cerCrest) el.cerCrest.innerHTML = crestSVG(group, gIdx);
-      if (el.cerGroupLabel) el.cerGroupLabel.textContent = personal ? t('yourGroupIs') : t('selected');
-      if (el.cerGroupName) el.cerGroupName.textContent = t('groupWord') + ' ' + group;
-      if (el.cerSub) el.cerSub.textContent = personal ? t('youDrawn') : '';
+      if (el.cerCrest) el.cerCrest.innerHTML = badgeHTML(group, gIdx);
+      if (el.cerGroupLabel) el.cerGroupLabel.textContent = personal ? 'Your assigned group' : 'Assigned to';
+      if (el.cerGroupName) el.cerGroupName.textContent = 'Group ' + group;
+      if (el.cerSlot) el.cerSlot.textContent = 'Group ' + group + ' · Slot #' + slot;
 
       burstConfetti(gIdx, personal);
       emitPhase(personal ? 'celebrate' : 'reveal', { name, group, slot, personal });
       document.dispatchEvent(new CustomEvent('draw:reveal', { detail: { name, group, slot, personal } }));
-      announceSR(name + ' — ' + t('groupWord') + ' ' + group);
+      if (el.liveRegion) el.liveRegion.textContent = name + ' assigned to Group ' + group;
 
-      // Commit visual spotlight & personal dock
-      finalizeRevealUI(player, group, slot, personal);
-    }, spinMs + 60);
+      commitVisualReveal(player, group, slot, personal);
+    }, introMs + spinMs + lockMs);
 
-    // Dismiss overlay cleanly
+    // Phase 5: Clean Dismissal back to 2x2 Board
     scheduleTimer(() => {
       if (gen !== state.revealGen) return;
       el.cer.dataset.phase = 'idle';
@@ -902,61 +653,53 @@
         el.drumStrip.innerHTML = '';
         done();
       }, 260);
-    }, spinMs + 60 + holdMs);
+    }, introMs + spinMs + lockMs + holdMs);
   }
 
-  function finalizeRevealUI(player, group, slot, personal) {
-    state.lastDrawn = { player, group };
-    renderSpotlight(player, group);
+  function commitVisualReveal(player, group, slot, personal) {
+    state.lastDrawn = { player, group, slot };
+    renderHeroSpotlight(player, group, slot);
     renderBoard(group, slot);
     updateOwnDock(personal);
-    focusGroupCard(group, true);
 
-    const card = el.track?.querySelector('.gc[data-group="' + CSS.escape(group) + '"]');
+    const card = el.grid?.querySelector('.gc[data-group="' + CSS.escape(group) + '"]');
     if (card) {
       card.classList.add('receiving');
-      setTimeout(() => card.classList.remove('receiving'), 1400);
+      setTimeout(() => card.classList.remove('receiving'), 1500);
     }
   }
 
-  // ── Complete Screen ────────────────────────────────────────────────────
   function renderCompleteInfo(hash, totalMatches) {
     const s = state.session;
     if (el.doneStats && s) {
       const parts = [
-        (s.groups?.length || 0) + ' ' + t('groupsLabel'),
-        (s.drawn_count || s.total || 0) + ' ' + t('playersLabel'),
+        (s.groups?.length || 0) + ' Groups',
+        (s.drawn_count || s.total || 0) + ' Players',
       ];
-      if (totalMatches) parts.push(totalMatches + ' ' + t('fixturesSuffix'));
-      el.doneStats.innerHTML = parts.map(p => '<span>' + esc(p) + '</span>').join('');
+      if (totalMatches) parts.push(totalMatches + ' Matches');
+      el.doneStats.textContent = parts.join(' · ');
     }
     if (el.record) {
-      if (hash) {
-        el.record.hidden = false;
-        if (el.recordHash) el.recordHash.textContent = hash;
-      } else {
-        el.record.hidden = true;
-      }
+      el.record.hidden = !hash;
+      if (hash && el.recordHash) el.recordHash.textContent = hash;
     }
   }
 
-  // ── WebSocket Event Handlers ───────────────────────────────────────────
-  function rebuildPoolFromSession(s) {
-    const names = [];
-    for (const players of Object.values(s.assignments || {})) {
-      (players || []).forEach(p => {
-        const n = p.display_name || p.name;
-        if (n && !names.includes(n)) names.push(n);
-      });
-    }
-    (s.queue || []).forEach(p => {
+  // ── WebSocket Handlers ─────────────────────────────────────────────────
+  function rebuildPool(s) {
+    const seen = new Set();
+    const list = [];
+    const add = p => {
       const n = p.display_name || p.name;
-      if (n && !names.includes(n)) names.push(n);
-    });
-    state.poolNames = names;
+      if (n && !seen.has(n)) { seen.add(n); list.push({ name: n, avatar_url: p.avatar_url || '' }); }
+    };
+    for (const players of Object.values(s.assignments || {})) (players || []).forEach(add);
+    (s.queue || []).forEach(add);
+    state.poolPlayers = list;
   }
 
   function onSnapshot(s) {
+    window.__lastDrawSnapshot = s || null;
     cancelCeremony();
     if (!s) {
       state.session = null;
@@ -967,13 +710,12 @@
       return;
     }
     state.session = s;
-    rebuildPoolFromSession(s);
+    rebuildPool(s);
     if (s.viewer_count != null) onViewerCount({ count: s.viewer_count });
 
-    // Pick most recent drawn player if any
     state.lastDrawn = null;
     for (const [g, list] of Object.entries(s.assignments || {})) {
-      if (list && list.length) state.lastDrawn = { player: list[list.length - 1], group: g };
+      if (list && list.length) state.lastDrawn = { player: list[list.length - 1], group: g, slot: list.length };
     }
 
     updateProgress();
@@ -985,10 +727,9 @@
       renderCompleteInfo(s.seed_hash || null, s.total_matches || 0);
     } else {
       setStageState('live');
-      if (state.lastDrawn) renderSpotlight(state.lastDrawn.player, state.lastDrawn.group);
-      else renderEmptySpotlight();
+      if (state.lastDrawn) renderHeroSpotlight(state.lastDrawn.player, state.lastDrawn.group, state.lastDrawn.slot);
+      else renderHeroEmpty();
     }
-    if (state.ownGroup) focusGroupCard(state.ownGroup, false);
   }
 
   function onSessionOpen(msg) {
@@ -1013,12 +754,13 @@
       finalized: false,
       broadcast_config: msg.broadcast_config || null,
     };
+    window.__lastDrawSnapshot = state.session;
     state.lastDrawn = null;
-    rebuildPoolFromSession(state.session);
+    rebuildPool(state.session);
     setStageState('live');
     updateProgress();
     updateOwnDock(false);
-    renderEmptySpotlight();
+    renderHeroEmpty();
     renderBoard();
     emitPhase('open', { total: state.session.total });
   }
@@ -1029,37 +771,21 @@
     const slot = msg.group_slot || msg.group_count || 1;
     const name = player.display_name || player.name || '?';
 
-    // Capture pool snapshot BEFORE removing the drawn player
-    const poolSnapshot = state.poolNames.slice();
-    if (!poolSnapshot.includes(name)) poolSnapshot.push(name);
+    const poolSnapshot = state.poolPlayers.slice();
+    if (!poolSnapshot.some(p => p.name === name)) poolSnapshot.push({ name, avatar_url: player.avatar_url || '' });
 
-    // Authoritative state commit immediately
     if (state.session) {
       if (!state.session.assignments[group]) state.session.assignments[group] = [];
       state.session.assignments[group].push(player);
       state.session.drawn_count = msg.drawn_count;
       state.session.total = msg.total;
-      if (Array.isArray(state.session.queue)) {
-        state.session.queue = state.session.queue.filter(p =>
-          String(p.registration_id ?? p.display_name) !== String(player.registration_id ?? name)
-        );
-      }
     }
-    const idx = state.poolNames.indexOf(name);
-    if (idx > -1) state.poolNames.splice(idx, 1);
+    state.poolPlayers = state.poolPlayers.filter(p => p.name !== name);
 
     setStageState('live');
     updateProgress();
     syncStatusPill();
-
-    enqueueReveal({
-      player,
-      group,
-      slot,
-      drawnCount: msg.drawn_count || 0,
-      total: msg.total || 0,
-      poolSnapshot,
-    });
+    enqueueReveal({ player, group, slot, drawnCount: msg.drawn_count || 0, total: msg.total || 0, poolSnapshot });
   }
 
   function onBulkDrawn(msg) {
@@ -1067,17 +793,14 @@
     const prevOwn = state.ownGroup;
     if (msg.session) {
       onSnapshot(msg.session);
-      if (state.ownGroup && state.ownGroup !== prevOwn) {
-        state.ownGroup = prevOwn;
-        updateOwnDock(true);
-      }
+      if (state.ownGroup && state.ownGroup !== prevOwn) { state.ownGroup = prevOwn; updateOwnDock(true); }
       return;
     }
     (msg.results || []).forEach(r => {
       if (state.session && r.player && r.assigned_group) {
         if (!state.session.assignments[r.assigned_group]) state.session.assignments[r.assigned_group] = [];
         state.session.assignments[r.assigned_group].push(r.player);
-        state.lastDrawn = { player: r.player, group: r.assigned_group };
+        state.lastDrawn = { player: r.player, group: r.assigned_group, slot: r.group_slot };
       }
     });
     if (state.session) {
@@ -1086,25 +809,9 @@
     }
     updateProgress();
     updateOwnDock(true);
-    if (state.lastDrawn) renderSpotlight(state.lastDrawn.player, state.lastDrawn.group);
+    if (state.lastDrawn) renderHeroSpotlight(state.lastDrawn.player, state.lastDrawn.group, state.lastDrawn.slot);
     renderBoard();
     syncStatusPill();
-  }
-
-  function onDrawUndone(msg) {
-    cancelCeremony();
-    if (msg.session) { onSnapshot(msg.session); return; }
-    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
-      state.ws.send(JSON.stringify({ action: 'snapshot' }));
-    }
-  }
-
-  function onPlayerOverride(msg) {
-    cancelCeremony();
-    if (msg.session) { onSnapshot(msg.session); return; }
-    if (state.ws && state.ws.readyState === WebSocket.OPEN) {
-      state.ws.send(JSON.stringify({ action: 'snapshot' }));
-    }
   }
 
   function onDrawComplete(msg) {
@@ -1122,6 +829,7 @@
     cancelCeremony();
     state.session = null;
     state.lastDrawn = null;
+    window.__lastDrawSnapshot = null;
     setStageState('waiting');
     updateProgress();
     updateOwnDock(false);
@@ -1139,17 +847,16 @@
       case 'draw_session_snapshot': onSnapshot(msg.session); break;
       case 'draw_session_open':     onSessionOpen(msg); break;
       case 'player_drawn':          onPlayerDrawn(msg); break;
-      case 'player_override':       onPlayerOverride(msg); break;
+      case 'player_override':
+      case 'draw_undone':           cancelCeremony(); if (msg.session) onSnapshot(msg.session); else state.ws?.send(JSON.stringify({ action: 'snapshot' })); break;
       case 'draw_complete':         onDrawComplete(msg); break;
       case 'draw_aborted':          onDrawAborted(); break;
       case 'bulk_drawn':            onBulkDrawn(msg); break;
-      case 'draw_undone':           onDrawUndone(msg); break;
       case 'viewer_count':          onViewerCount(msg); break;
-      case 'broadcast_update':      break; // handled by draw-audio.js via draw:msg
+      case 'broadcast_update':      break;
     }
   }
 
-  // ── WebSocket Connection & Recovery ────────────────────────────────────
   const WS_URL = (window.location.protocol === 'https:' ? 'wss://' : 'ws://') +
     window.location.host + '/ws/tournament/' + TOURNAMENT_ID + '/group-draw/';
 
@@ -1157,46 +864,24 @@
     clearTimeout(state.reconnectTimer);
     root.dataset.conn = 'wait';
     syncStatusPill();
-    try {
-      state.ws = new WebSocket(WS_URL);
-    } catch (_) {
-      root.dataset.conn = 'down';
-      syncStatusPill();
-      state.reconnectTimer = setTimeout(connect, 2500);
-      return;
+    try { state.ws = new WebSocket(WS_URL); } catch (_) {
+      root.dataset.conn = 'down'; syncStatusPill(); state.reconnectTimer = setTimeout(connect, 2500); return;
     }
-    state.ws.onopen = () => {
-      root.dataset.conn = 'up';
-      syncStatusPill();
-    };
-    state.ws.onclose = () => {
-      root.dataset.conn = 'down';
-      syncStatusPill();
-      state.reconnectTimer = setTimeout(connect, 2500);
-    };
-    state.ws.onerror = () => {
-      root.dataset.conn = 'down';
-      syncStatusPill();
-    };
-    state.ws.onmessage = e => {
-      try { handleMessage(JSON.parse(e.data)); } catch (_) {}
-    };
+    state.ws.onopen = () => { root.dataset.conn = 'up'; syncStatusPill(); };
+    state.ws.onclose = () => { root.dataset.conn = 'down'; syncStatusPill(); state.reconnectTimer = setTimeout(connect, 2500); };
+    state.ws.onerror = () => { root.dataset.conn = 'down'; syncStatusPill(); };
+    state.ws.onmessage = e => { try { handleMessage(JSON.parse(e.data)); } catch (_) {} };
   }
 
   document.addEventListener('visibilitychange', () => {
     if (!document.hidden) {
       if (root.dataset.state === 'live') requestWakeLock();
-      if (state.ws && state.ws.readyState === WebSocket.OPEN) {
-        state.ws.send(JSON.stringify({ action: 'snapshot' }));
-      } else if (!state.ws || state.ws.readyState === WebSocket.CLOSED) {
-        connect();
-      }
+      if (state.ws && state.ws.readyState === WebSocket.OPEN) state.ws.send(JSON.stringify({ action: 'snapshot' }));
+      else if (!state.ws || state.ws.readyState === WebSocket.CLOSED) connect();
     }
   });
-
   window.addEventListener('pagehide', releaseWakeLock);
 
-  // Boot
-  applyCopy();
+  syncFullscreenBtn();
   connect();
 })();

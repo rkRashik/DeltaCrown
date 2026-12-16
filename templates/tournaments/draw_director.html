@@ -2922,8 +2922,8 @@
       if (btn) btn.disabled = true;
       if (!send({ action: 'draw_next' })) { drawInProgress = false; return; }
 
-      // Minimum 4s cooldown (spectator spinner is ~5.5s), or commentary delay if longer
-      var cooldownMs = Math.max(4000, (cfgDelay > 0 ? cfgDelay * 1000 : 0));
+      // Match spectator broadcast ceremony (~6.6s: intro + roulette + lock-in suspense + reveal)
+      var cooldownMs = Math.max(6500, (cfgDelay > 0 ? cfgDelay * 1000 : 0));
       startCooldown(cooldownMs);
     },
     drawAll() {
