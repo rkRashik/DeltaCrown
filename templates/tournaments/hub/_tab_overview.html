@@ -107,6 +107,15 @@
         <header class="hub-event-heading">
           <p>{{ game_name|default:"Tournament" }} <span aria-hidden="true">&middot;</span> {{ tournament.get_format_display }}</p>
           <h1 id="hub-event-name">{{ tournament.name }}</h1>
+          {% if tournament.format == 'group_playoff' %}
+          <div class="hub-stage-pills" aria-label="Tournament stages">
+            <span class="hub-stage-pill{% if current_stage == 'group_stage' or not current_stage %} is-active{% endif %}">1. Groups</span>
+            <span class="hub-stage-sep" aria-hidden="true">→</span>
+            <span class="hub-stage-pill{% if current_stage == 'play_in_stage' %} is-active{% endif %}">2. Second Chance</span>
+            <span class="hub-stage-sep" aria-hidden="true">→</span>
+            <span class="hub-stage-pill{% if current_stage == 'knockout_stage' %} is-active{% endif %}">3. Knockout</span>
+          </div>
+          {% endif %}
         </header>
       {% if hub_share_url %}
         <details class="hub-event-share" data-hub-sharing>
@@ -259,6 +268,8 @@
     <a id="hub-participation-link" class="hub-status-card-action"{% if hub_participation.action_url %} href="{{ hub_participation.action_url }}"{% else %} hidden{% endif %}>{{ hub_participation.action_label }}</a>
     <button type="button" id="hub-participation-action" class="hub-status-card-action" data-click="HubEngine.switchTab" data-click-args='["{{ hub_participation.action_tab|default:'schedule' }}"]'{% if hub_participation.action_url %} hidden{% endif %}>{{ hub_participation.action_label|default:'View schedule' }}</button>
   </div>
+
+  <section id="hub-overview-my-fixtures" class="hub-ov-fixtures" aria-label="Your upcoming matches" hidden></section>
 
       </div>
     </div>

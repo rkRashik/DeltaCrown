@@ -4947,6 +4947,14 @@ const HubEngine = (() => {
         groupPreview.dataset.requestedAt = Date.now();
         _fetchStandings();
       }
+      const ovFx = document.getElementById('hub-overview-my-fixtures');
+      if (ovFx && ovFx.hidden) {
+        if (_scheduleMatchesCache) _renderOverviewMyFixtures(_scheduleMatchesCache);
+        else if (Date.now() - Number(ovFx.dataset.requestedAt || 0) > 15000) {
+          ovFx.dataset.requestedAt = String(Date.now());
+          _fetchScheduleMatches();
+        }
+      }
     } else if (participation?.key !== 'grouped') {
       const groupPreview = document.getElementById('hub-overview-group-preview');
       if (groupPreview) groupPreview.hidden = true;
@@ -5714,6 +5722,85 @@ const HubEngine = (() => {
     }
   }
 
+  let _fmBracketRound = 'all'; // 'all' | 'r16' | 'qf' | 'sf' | 'final'
+
+  function bracketSelectRound(roundKey) {
+    _fmBracketRound = roundKey || 'all';
+    document.querySelectorAll('.fm-bk-round-pill').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.bround === _fmBracketRound);
+    });
+    document.querySelectorAll('.fm-bk-tree').forEach(treeEl => {
+      treeEl.dataset.round = _fmBracketRound;
+      requestAnimationFrame(() => _drawFotMobBracketSvg(treeEl));
+    });
+  }
+
+  function _drawFotMobBracketSvg(treeEl) {
+    if (!treeEl) return;
+    treeEl.querySelectorAll('.fm-bk-svg').forEach(s => s.remove());
+    if (treeEl.dataset.round && treeEl.dataset.round !== 'all') return;
+    const cols = Array.from(treeEl.querySelectorAll('.fm-bk-col')).filter(c => c.offsetParent !== null);
+    if (cols.length < 2) return;
+    const base = treeEl.getBoundingClientRect();
+    if (!base.width || !base.height) return;
+
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'fm-bk-svg');
+    svg.setAttribute('width', String(Math.ceil(base.width)));
+    svg.setAttribute('height', String(Math.ceil(base.height)));
+    svg.setAttribute('viewBox', `0 0 ${Math.ceil(base.width)} ${Math.ceil(base.height)}`);
+    treeEl.appendChild(svg);
+
+    for (let ci = 0; ci < cols.length - 1; ci++) {
+      const curBoxes = cols[ci].querySelectorAll('.fm-bk-box');
+      const nxtBoxes = cols[ci + 1].querySelectorAll('.fm-bk-box');
+      if (!curBoxes.length || !nxtBoxes.length) continue;
+      const ratio = Math.max(1, Math.round(curBoxes.length / nxtBoxes.length));
+      nxtBoxes.forEach((nb, ni) => {
+        const nr = nb.getBoundingClientRect();
+        const ny = nr.top + nr.height / 2 - base.top;
+        const nx = nr.left - base.left;
+        const childIndices = [];
+        for (let j = 0; j < ratio; j++) {
+          const idx = ni * ratio + j;
+          if (idx < curBoxes.length) childIndices.push(idx);
+        }
+        if (!childIndices.length) return;
+        const firstRect = curBoxes[childIndices[0]].getBoundingClientRect();
+        const lastRect = curBoxes[childIndices[childIndices.length - 1]].getBoundingClientRect();
+        const cx = firstRect.right - base.left;
+        const mx = cx + (nx - cx) * 0.5;
+        const yTop = firstRect.top + firstRect.height / 2 - base.top;
+        const yBot = lastRect.top + lastRect.height / 2 - base.top;
+
+        childIndices.forEach(idx => {
+          const cr = curBoxes[idx].getBoundingClientRect();
+          const cy = cr.top + cr.height / 2 - base.top;
+          const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          p.setAttribute('d', `M${cx},${cy} H${mx}`);
+          svg.appendChild(p);
+        });
+        if (childIndices.length > 1) {
+          const v = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          v.setAttribute('d', `M${mx},${yTop} V${yBot}`);
+          svg.appendChild(v);
+        }
+        const out = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        out.setAttribute('d', `M${mx},${ny} H${nx}`);
+        svg.appendChild(out);
+      });
+    }
+  }
+
+  function _scheduleFotMobBracketSvg() {
+    const run = () => document.querySelectorAll('.fm-bk-tree').forEach(_drawFotMobBracketSvg);
+    requestAnimationFrame(() => { run(); setTimeout(run, 180); });
+  }
+  window.addEventListener('resize', () => {
+    clearTimeout(window.__fmBkResizeTimer);
+    window.__fmBkResizeTimer = setTimeout(_scheduleFotMobBracketSvg, 120);
+  });
+
   function _buildVisualBracketTreeHtml(koSize, pi) {
     const is16 = koSize >= 16;
     const r16Pairs = [
@@ -5743,36 +5830,45 @@ const HubEngine = (() => {
         <div class="fm-bk-slot"><span>${_esc(b)}</span><i>–</i></div>
       </div>`;
     const r16Col = is16
-      ? `<div class="fm-bk-col fm-bk-col--r16">
-           <div class="fm-bk-head">Round of 16 <span>8 Matches</span></div>
+      ? `<div class="fm-bk-col fm-bk-col--r16" data-col-round="r16">
+           <div class="fm-bk-head">Round of 16 <span>8</span></div>
            <div class="fm-bk-stack">${r16Pairs.map((pair, i) => `<div class="fm-bk-node">${renderMatchBox(pair[0], pair[1], `R16 · M${i + 1}`, false)}</div>`).join('')}</div>
          </div>`
       : '';
-    const qfCol = `<div class="fm-bk-col fm-bk-col--qf">
-        <div class="fm-bk-head">Quarter-finals <span>4 Matches</span></div>
+    const qfCol = `<div class="fm-bk-col fm-bk-col--qf" data-col-round="qf">
+        <div class="fm-bk-head">Quarter-finals <span>4</span></div>
         <div class="fm-bk-stack">${qfPairs.map((pair, i) => `<div class="fm-bk-node">${renderMatchBox(is16 ? pair[0] : `Seed #${i * 2 + 1}`, is16 ? pair[1] : `Seed #${8 - i * 2}`, `QF ${i + 1}`, false)}</div>`).join('')}</div>
       </div>`;
-    const sfCol = `<div class="fm-bk-col fm-bk-col--sf">
-        <div class="fm-bk-head">Semi-finals <span>2 Matches</span></div>
+    const sfCol = `<div class="fm-bk-col fm-bk-col--sf" data-col-round="sf">
+        <div class="fm-bk-head">Semi-finals <span>2</span></div>
         <div class="fm-bk-stack">${sfPairs.map((pair, i) => `<div class="fm-bk-node">${renderMatchBox(pair[0], pair[1], `SF ${i + 1}`, false)}</div>`).join('')}</div>
       </div>`;
-    const finalCol = `<div class="fm-bk-col fm-bk-col--final">
-        <div class="fm-bk-head">Grand Final <span>🏆 Champion</span></div>
+    const finalCol = `<div class="fm-bk-col fm-bk-col--final" data-col-round="final">
+        <div class="fm-bk-head">Grand Final <span>🏆</span></div>
         <div class="fm-bk-stack">
           <div class="fm-bk-node">
             ${renderMatchBox('Winner SF 1', 'Winner SF 2', 'FINAL', true)}
             <div class="fm-bk-trophy">
               <span class="fm-bk-cup" aria-hidden="true">🏆</span>
-              <div><strong>Champion</strong><small>Winner of Grand Final</small></div>
+              <div><strong>Champion</strong><small>Winner of Final</small></div>
             </div>
           </div>
         </div>
       </div>`;
-    return `<div class="fm-bk-scroll" role="region" aria-label="Knockout bracket tree">
-      <div class="fm-bk-tree${is16 ? ' is-16' : ' is-8'}">
-        ${r16Col}${qfCol}${sfCol}${finalCol}
-      </div>
-    </div>`;
+    const roundPills = [
+      ['all', 'Full Tree'],
+      ...(is16 ? [['r16', 'Round of 16']] : []),
+      ['qf', 'Quarter-finals'],
+      ['sf', 'Semi-finals'],
+      ['final', 'Final 🏆'],
+    ].map(([k, lbl]) => `<button type="button" class="fm-bk-round-pill${_fmBracketRound === k ? ' is-active' : ''}" data-bround="${k}" data-click="HubEngine.bracketSelectRound" data-click-args='["${k}"]'>${lbl}</button>`).join('');
+    _scheduleFotMobBracketSvg();
+    return `<div class="fm-bk-round-bar" role="group" aria-label="Select bracket round">${roundPills}</div>
+      <div class="fm-bk-scroll" role="region" aria-label="Knockout bracket tree">
+        <div class="fm-bk-tree${is16 ? ' is-16' : ' is-8'}" data-round="${_esc(_fmBracketRound)}">
+          ${r16Col}${qfCol}${sfCol}${finalCol}
+        </div>
+      </div>`;
   }
 
   function _buildProjectedSeedingPanel(groupContext) {
@@ -5790,26 +5886,12 @@ const HubEngine = (() => {
         return `<span class="hub-path-chip" style="--gcol:${gColors[idx % gColors.length]}">${ch}</span>`;
       }).join('');
       return `<section class="fm-ko-shell mb-6" aria-label="Knockout bracket preview">
-        <div class="fm-ko-feeder">
-          <div class="fm-ko-feed-item">
-            <span class="fm-ko-step">Stage 1</span>
-            <strong>${ng} Groups × ${gs}</strong>
-            <div class="hub-path-chips">${chips}</div>
-            <small>Top ${adv} per group qualify directly (${direct})</small>
-          </div>
-          <div class="fm-ko-feed-arrow" aria-hidden="true">→</div>
-          <div class="fm-ko-feed-item is-pi">
-            <span class="fm-ko-step">Stage 2</span>
-            <strong>${_esc(pi.name || 'Second Chance Group')}</strong>
-            <div class="hub-path-pill">${ng} × #${Number(pi.source_rank || 3)} → Top ${piAdv} Qualify</div>
-            <small>Fresh 0-pt table · Bottom ${Math.max(0, ng - piAdv)} out</small>
-          </div>
-          <div class="fm-ko-feed-arrow" aria-hidden="true">→</div>
-          <div class="fm-ko-feed-item is-ko">
-            <span class="fm-ko-step">Stage 3</span>
-            <strong>${koSize}-Player Knockout</strong>
-            <small>${direct} Direct + ${piAdv} Second Chance · Swipe bracket →</small>
-          </div>
+        <div class="fm-ko-strip">
+          <div class="fm-ko-chip-item"><span class="fm-ko-step">1. Groups</span><strong>${ng}×${gs} → ${direct} Direct</strong><div class="hub-path-chips">${chips}</div></div>
+          <span class="fm-ko-sep" aria-hidden="true">→</span>
+          <div class="fm-ko-chip-item is-pi"><span class="fm-ko-step">2. ${_esc(pi.name || 'Second Chance')}</span><strong>${ng} × #${Number(pi.source_rank || 3)} → Top ${piAdv}</strong></div>
+          <span class="fm-ko-sep" aria-hidden="true">→</span>
+          <div class="fm-ko-chip-item is-ko"><span class="fm-ko-step">3. Knockout</span><strong>${koSize} Players · 15 Matches</strong></div>
         </div>
         ${_buildVisualBracketTreeHtml(koSize, pi)}
       </section>`;
@@ -8069,7 +8151,52 @@ const HubEngine = (() => {
     if (_scheduleMatchesCache) _renderScheduleMatches(_scheduleMatchesCache);
   }
 
+  function _renderOverviewMyFixtures(data) {
+    const box = document.getElementById('hub-overview-my-fixtures');
+    if (!box) return;
+    const all = [
+      ...(data?.active_matches || []),
+      ...(data?.match_history || []),
+    ].filter(m => m.state !== 'cancelled');
+    const mine = all.filter(m => Boolean(m.is_my_match));
+    const list = (mine.length ? mine : all).slice(0, 3);
+    if (!list.length) { box.hidden = true; return; }
+    const heading = mine.length ? 'Your Upcoming Fixtures' : 'Upcoming Tournament Fixtures';
+    const rowsHtml = list.map(m => {
+      const isComplete = ['completed', 'forfeit'].includes(m.state);
+      const isLive = m.state === 'live';
+      const p1Name = m.p1_name || 'TBD';
+      const p2Name = m.p2_name || 'TBD';
+      let mid = '';
+      if (isLive) mid = `<div class="fm-center is-live"><span class="fm-live-badge">LIVE</span><strong class="fm-score">${_esc(String(m.p1_score ?? 0))} - ${_esc(String(m.p2_score ?? 0))}</strong></div>`;
+      else if (isComplete) mid = `<div class="fm-center is-done"><strong class="fm-score">${_esc(String(m.p1_score ?? 0))} - ${_esc(String(m.p2_score ?? 0))}</strong><small>FT</small></div>`;
+      else if (m.scheduled_at) {
+        const dayShort = _formatDate(m.scheduled_at, { day: 'numeric', month: 'short' });
+        const clockStr = _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' });
+        mid = `<div class="fm-center is-time"><strong>${_esc(clockStr)}</strong><small>${_esc(dayShort)}</small></div>`;
+      } else {
+        mid = `<div class="fm-center is-tbd"><strong>TBD</strong></div>`;
+      }
+      return `<div class="fm-match-row${m.is_my_match ? ' is-mine' : ''}">
+        <div class="fm-match-grid">
+          <div class="fm-side fm-side--left"><span class="fm-pname">${_esc(p1Name)}</span><span class="fm-av" aria-hidden="true">${_renderAvatarInner(p1Name, m.p1_logo_url, 'hub-decision-initial', 'hub-decision-image')}</span></div>
+          ${mid}
+          <div class="fm-side fm-side--right"><span class="fm-av" aria-hidden="true">${_renderAvatarInner(p2Name, m.p2_logo_url, 'hub-decision-initial', 'hub-decision-image')}</span><span class="fm-pname">${_esc(p2Name)}</span></div>
+        </div>
+      </div>`;
+    }).join('');
+    box.hidden = false;
+    box.innerHTML = `<div class="fm-day-card" style="margin-bottom:0">
+      <header class="fm-day-head">
+        <h3>${_esc(heading)}</h3>
+        <button type="button" class="fm-ov-link" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Full schedule →</button>
+      </header>
+      <div class="fm-day-body">${rowsHtml}</div>
+    </div>`;
+  }
+
   function _renderScheduleMatches(data) {
+    _renderOverviewMyFixtures(data);
     const skeleton = document.getElementById('schedule-match-skeleton');
     const empty    = document.getElementById('schedule-match-empty');
     const list     = document.getElementById('schedule-match-list');
@@ -10379,6 +10506,7 @@ const HubEngine = (() => {
     scheduleSelectDay,
     scheduleSelectGroup,
     setStandingsMode,
+    bracketSelectRound,
     openMatchLobby,
     openMatchRoom,
     openMatchReport,
