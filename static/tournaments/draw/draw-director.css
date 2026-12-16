@@ -1,4 +1,42 @@
-/* Draw Director and preflight only. */
+/* Draw Director and preflight — unified Apple-clean high-contrast dark palette. */
+:root {
+  --dc-bg: #000000 !important;
+  --dc-surface: #121214 !important;
+  --dc-card: #18181b !important;
+  --dc-border: rgba(255, 255, 255, .10) !important;
+  --dc-accent: #ffffff !important;
+  --dc-accent-rgb: 255, 255, 255 !important;
+  --dc-gold: #e5c178 !important;
+  --draw-ink: #ffffff !important;
+  --draw-muted: #a1a1a6 !important;
+}
+body.draw-director {
+  background: #000000 !important;
+  color: #ffffff !important;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Hind Siliguri", system-ui, sans-serif !important;
+}
+.draw-director .dd-topbar,
+.draw-director .dd-sidebar,
+.draw-director .dd-group-card,
+.draw-director .dd-instructions {
+  background: #18181b !important;
+  border-color: rgba(255, 255, 255, .10) !important;
+}
+.draw-director .dd-btn-primary {
+  background: #ffffff !important;
+  color: #000000 !important;
+  border: 0 !important;
+  box-shadow: none !important;
+  border-radius: 12px !important;
+  font-weight: 600 !important;
+}
+.draw-director .dd-btn-primary:hover:not(:disabled) { background: #e8e8ed !important; }
+.draw-director .dd-btn-secondary {
+  background: #222226 !important;
+  color: #ffffff !important;
+  border: 1px solid rgba(255, 255, 255, .14) !important;
+  border-radius: 12px !important;
+}
 .draw-director .dd-output-bar {
   display: flex;
   flex-wrap: wrap;

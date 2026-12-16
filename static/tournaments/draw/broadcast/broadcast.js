@@ -246,10 +246,9 @@
     const g = gIdx != null ? gIdx : groupIndex(letter);
     const label = esc(String(letter || '?').slice(0, 3));
     return (
-      '<svg class="crest" data-g="' + g + '" viewBox="0 0 64 72" aria-hidden="true">' +
-      '<path class="c-fill" d="M32 3 L60 13 V37 C60 53 47 64 32 69 C17 64 4 53 4 37 V13 Z"/>' +
-      '<path class="c-in" d="M32 8 L55 16 V36 C55 49 44 59 32 63 C20 59 9 49 9 36 V16 Z"/>' +
-      '<text x="32" y="38">' + label + '</text>' +
+      '<svg class="crest" data-g="' + g + '" viewBox="0 0 64 64" aria-hidden="true">' +
+      '<rect class="c-bg" x="2" y="2" width="60" height="60" rx="16"/>' +
+      '<text x="32" y="33">' + label + '</text>' +
       '</svg>'
     );
   }

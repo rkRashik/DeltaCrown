@@ -1,28 +1,43 @@
-/* Player Hub presentation: flat surfaces, one status answer first, a navigation bar that never covers content.
+/* Player Hub presentation: Apple-clean high-contrast dark surfaces, crisp white primary actions, clear hierarchy.
    Loaded after hub.css. */
-.hub-shell { height: 100vh; height: 100dvh; min-height: 0; }
+.hub-shell {
+  --olc-canvas: #000000;
+  --olc-raised: #18181b;
+  --olc-surface: #222226;
+  --olc-ink: #ffffff;
+  --olc-muted: #a1a1a6;
+  --olc-accent: #ffffff;
+  --olc-on-accent: #000000;
+  --olc-gold: #e5c178;
+  height: 100vh; height: 100dvh; min-height: 0;
+  background: #000000;
+  color: #ffffff;
+  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Hind Siliguri", system-ui, sans-serif;
+}
 .hub-bg-cinematic, .hub-tactical-grid, .hub-overview-hero-fx-canvas { display: none; }
-.hub-shell .hub-bg-gradient { background: var(--olc-canvas); }
+.hub-shell .hub-bg-gradient { background: #000000; }
 
 .hub-shell .premium-glass-card, .hub-shell .hub-overview-system-card {
-  background: var(--olc-raised); border: 0; box-shadow: none; border-radius: 16px; backdrop-filter: none; -webkit-backdrop-filter: none;
+  background: #18181b; border: 1px solid rgba(255, 255, 255, .10); box-shadow: none; border-radius: 20px; backdrop-filter: none; -webkit-backdrop-filter: none;
 }
 .hub-shell .premium-glass-card::before, .hub-shell .premium-glass-card::after { display: none; }
 .hub-shell .hub-overview-title-icon, .hub-shell .hub-overview-hero-welcome, .hub-shell .hub-overview-hero-right .hub-overview-hero-tile[hidden] { display: none; }
-.hub-shell .hub-overview-hero-title { font-size: clamp(1.45rem, 5vw, 2rem); line-height: 1.15; text-transform: none; letter-spacing: -0.01em; }
+.hub-shell .hub-overview-hero-title { font-size: clamp(1.5rem, 5vw, 2.1rem); line-height: 1.12; text-transform: none; letter-spacing: -.025em; color: #ffffff; }
 
-.hub-status-card { background: var(--olc-raised); border-radius: 16px; padding: 20px; }
-.hub-status-card-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #b9b6ac; }
-.hub-status-card-label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #8ab4f8; }
-.hub-status-card[data-tone="warning"] .hub-status-card-label::before { background: #e8b64c; }
-.hub-status-card[data-tone="success"] .hub-status-card-label::before { background: #7fd3a0; }
-.hub-status-card-title { margin-top: 8px; font-size: clamp(1.45rem, 6vw, 1.9rem); line-height: 1.15; font-weight: 700; color: var(--olc-ink); }
-.hub-status-card-message { margin-top: 8px; font-size: 15px; line-height: 1.5; color: #d9d5ca; max-width: 60ch; }
-.hub-status-card-next { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgb(255 255 255 / .08); font-size: 14px; line-height: 1.5; color: #d9d5ca; max-width: 60ch; }
+.hub-status-card { background: #18181b; border: 1px solid rgba(255, 255, 255, .10); border-radius: 20px; padding: 20px; }
+.hub-status-card-label { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: #b4b4bc; }
+.hub-status-card-label::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: #0a84ff; }
+.hub-status-card[data-tone="warning"] .hub-status-card-label::before { background: #ff9f0a; }
+.hub-status-card[data-tone="success"] .hub-status-card-label::before { background: #30d158; }
+.hub-status-card-title { margin-top: 8px; font-size: clamp(1.5rem, 6vw, 2rem); line-height: 1.12; letter-spacing: -.025em; font-weight: 700; color: #ffffff; }
+.hub-status-card-message { margin-top: 8px; font-size: 15px; line-height: 1.5; color: #b4b4bc; max-width: 60ch; }
+.hub-status-card-next { margin-top: 16px; padding-top: 14px; border-top: 1px solid rgba(255, 255, 255, .10); font-size: 14px; line-height: 1.5; color: #b4b4bc; max-width: 60ch; }
 .hub-status-card-next[hidden] { display: none; }
-.hub-status-card-next-label { font-size: 12px; font-weight: 600; color: var(--olc-muted); margin-bottom: 2px; }
-.hub-status-card-action { margin-top: 16px; min-height: 46px; width: 100%; padding: 0 20px; border-radius: 12px; background: var(--olc-accent); color: #17140c; font-size: 15px; font-weight: 700; }
-.hub-status-card-action:focus-visible { outline: 2px solid var(--olc-ink); outline-offset: 2px; }
+.hub-status-card-next-label { font-size: 12px; font-weight: 600; color: #8e8e93; margin-bottom: 2px; }
+.hub-status-card-action { margin-top: 16px; min-height: 46px; width: 100%; padding: 0 22px; border-radius: 999px; background: #ffffff; color: #000000; font-size: 15px; font-weight: 600; transition: background-color .15s ease, transform .15s ease; }
+.hub-status-card-action:hover { background: #e8e8ed; }
+.hub-status-card-action:active { transform: scale(.98); }
+.hub-status-card-action:focus-visible { outline: 2px solid #ffffff; outline-offset: 2px; }
 @media (min-width: 640px) { .hub-status-card { padding: 28px; } .hub-status-card-action { width: auto; } }
 
 .hub-shell .hub-overview-resource-item { background: transparent; border: 0; border-radius: 0; box-shadow: none; min-height: 56px; }
