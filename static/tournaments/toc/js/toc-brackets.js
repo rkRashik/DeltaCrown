@@ -475,14 +475,14 @@
     var s1Status = !primaryGroups.length ? ['Setup', 'border-white/15 text-dc-text']
       : (s1Total > 0 && s1Played >= s1Total) ? ['Complete', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
       : s1Total > 0 ? ['Live ' + s1Played + '/' + s1Total, 'border-sky-400/40 text-sky-300 bg-sky-500/10']
-      : ['Drawn', 'border-amber-400/40 text-amber-300 bg-amber-500/10'];
-    var s2Status = poCg ? ['Playoff R1', 'border-amber-400/40 text-amber-300 bg-amber-500/10']
+      : [areGroupsDrawn(data) ? 'Drawn' : 'Awaiting draw', 'border-amber-400/40 text-amber-300 bg-amber-500/10'];
+    var s2Status = poCg ? [hasBracket ? 'Bracket generated' : 'After group stage', 'border-amber-400/40 text-amber-300 bg-amber-500/10']
       : (!piOn ? ['Off', 'border-white/10 text-dc-text/60']
       : !playInGroups.length ? ['Ready after Stage 1', 'border-amber-400/35 text-amber-300 bg-amber-500/10']
       : (s2Total > 0 && s2Played >= s2Total) ? ['Complete', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
       : ['Live ' + s2Played + '/' + s2Total, 'border-amber-400/45 text-amber-300 bg-amber-500/15']);
     var s3Status = hasBracket ? ['Active', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
-      : ['Pending ' + koSize + ' Qualifiers', 'border-white/15 text-dc-text'];
+      : [poCg ? '8 QF slots' : 'Pending ' + koSize + ' Qualifiers', 'border-white/15 text-dc-text'];
 
     var gColors = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#32ade6', '#ff375f', '#64d2ff', '#ffd60a'];
     var gChips = Array.from({ length: Math.min(ng, 8) }, function(_, idx) {
@@ -490,7 +490,9 @@
       return '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;font-size:11px;font-weight:800;color:#fff;background:' + gColors[idx % gColors.length] + '">' + letter + '</span>';
     }).join('');
 
-    var actionsHtml = !lockedAfterS1
+    var actionsHtml = poCg
+      ? '<span style="background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.35)" class="text-[11px] font-mono px-2.5 py-1 rounded-full">20P Kickoff Format Active</span>'
+      : !lockedAfterS1
       ? '<div class="flex items-center gap-2 flex-wrap">'
         + '<button type="button" data-click="TOC.brackets.openMultiStageFormat" style="background:#1e2230;color:#ffffff;border:1px solid rgba(255,255,255,.18)" class="px-3 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 transition">Customize Stages</button>'
         + '<button type="button" data-click="TOC.brackets.applyKickoffPreset" style="background:rgba(245,198,92,.18);color:#fce39c;border:1px solid rgba(245,198,92,.45)" class="px-3 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 transition">Apply 18P Kickoff Format (6×3 + 2nd Chance)</button>'
@@ -518,13 +520,13 @@
           : '<p style="color:#9ca3af" class="text-xs">Disabled. Click <strong style="color:#fff">Customize Stages</strong> to enable Second Chance Group.</p>'))
       + '</div>'
       + '<div style="background:linear-gradient(145deg,rgba(245,198,92,.10),#181b26);border:1px solid rgba(245,198,92,.35)" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
-      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">' + ((piOn || poCg) ? '3' : '2') + '. Knockout Stage</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s3Status[1] + '">' + s3Status[0] + '</span></div>'
+      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">' + ((piOn || poCg) ? '3' : '2') + (poCg ? '. Quarter-Finals to Final' : '. Knockout Stage') + '</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s3Status[1] + '">' + s3Status[0] + '</span></div>'
       + '<div class="flex flex-wrap gap-1.5 text-[11px] font-bold">'
-      + (poCg ? '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">Playoff (4)</span>' : (koSize >= 16 ? '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">R16 (8)</span>' : ''))
+      + (poCg ? '' : (koSize >= 16 ? '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">R16 (8)</span>' : ''))
       + '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">QF (4)</span>'
       + '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">SF (2)</span>'
       + '<span style="background:rgba(245,198,92,.22);color:#fce39c;border:1px solid rgba(245,198,92,.48)" class="px-2 py-1 rounded-md">Final 🏆</span></div>'
-      + '<p style="color:#c2c8d6" class="text-xs">' + (poCg ? '4 Direct QF + 4 Playoff Winners · 7 QF/SF/Final' : ((piOn ? (directTotal + ' direct + ' + piAdv + ' Second Chance = ') : '') + '<strong style="color:#ffffff">' + koSize + ' players</strong> &middot; ' + s3Exp + ' matches')) + '</p></div>'
+      + '<p style="color:#c2c8d6" class="text-xs">' + (poCg ? '4 Direct QF + 4 Playoff Winners · 7 matches' : ((piOn ? (directTotal + ' direct + ' + piAdv + ' Second Chance = ') : '') + '<strong style="color:#ffffff">' + koSize + ' players</strong> &middot; ' + s3Exp + ' matches')) + '</p></div>'
       + '</div></section>';
   }
 
@@ -2948,6 +2950,10 @@
   }
 
   async function openMultiStageFormat() {
+    if (groupsData && groupsData.playoff_cross_group) {
+      toast('The 20-player cross-group playoff format is already active. Second Chance is not part of this format.', 'info');
+      return;
+    }
     var pi = (groupsData && groupsData.play_in_stage) ? groupsData.play_in_stage : {};
     var html = '<div class="p-6 space-y-4 max-w-lg">'
       + '<h3 class="text-lg font-bold text-white">Customize Multi-Stage Format</h3>'
@@ -2972,6 +2978,10 @@
   }
 
   async function saveMultiStageFormat() {
+    if (groupsData && groupsData.playoff_cross_group) {
+      toast('Second Chance is incompatible with the active cross-group playoff format.', 'error');
+      return;
+    }
     try {
       var enabled = !!document.getElementById('ms-pi-enabled')?.checked;
       var name = (document.getElementById('ms-pi-name')?.value || 'Second Chance Group').trim();
@@ -2995,6 +3005,10 @@
   }
 
   async function applyKickoffPreset() {
+    if (groupsData && groupsData.playoff_cross_group) {
+      toast('The 20-player Kickoff format is active. The older 18-player preset cannot be applied here.', 'error');
+      return;
+    }
     try {
       if (!groupsData || !groupsData.exists || !groupsData.groups || !groupsData.groups.length) {
         await API.post('groups/configure/', {
