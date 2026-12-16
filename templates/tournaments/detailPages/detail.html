@@ -1081,101 +1081,81 @@
                 </div>
 
                 {% if show_schedule %}
-                <div x-show="activeTab === 'schedule'" x-transition.opacity class="space-y-6" x-cloak>
-                    <div class="glass-extreme p-6 md:p-8 rounded-[2rem] border-white/10">
-                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-6">
-                            <h3 class="font-display font-bold text-2xl md:text-3xl text-white flex items-center gap-3">
-                                <i data-lucide="calendar-clock" class="w-6 h-6 theme-text"></i> Competition Schedule
-                            </h3>
-                            <p class="text-[10px] uppercase tracking-widest text-gray-400">{{ tournament_format_label }} | {{ tournament_participation_label }}</p>
+                <div x-show="activeTab === 'schedule'" x-transition.opacity class="space-y-5" x-cloak>
+                    <div class="rounded-3xl border border-white/10 bg-[#121216] p-5 md:p-7">
+                        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-5 pb-4 border-b border-white/10">
+                            <div>
+                                <h3 class="font-display font-bold text-2xl text-white tracking-tight">Fixtures &amp; Schedule</h3>
+                                <p class="text-xs text-gray-400 mt-1">{{ tournament_format_label }} &middot; {{ tournament_participation_label }}</p>
+                            </div>
+                            {% if matches %}
+                            <div class="flex items-center gap-2 flex-wrap">
+                                <span class="px-3 py-1 rounded-full bg-white/[0.06] border border-white/10 text-xs font-semibold text-white">{{ matches|length }} Fixtures</span>
+                                {% if matches.0.starts_at_display or matches.0.start_time_display %}
+                                <span class="px-3 py-1 rounded-full bg-[#e5c178]/15 border border-[#e5c178]/35 text-xs font-semibold text-[#f5dda3]">Next: {{ matches.0.starts_at_display|default:matches.0.start_time_display }}</span>
+                                {% endif %}
+                            </div>
+                            {% endif %}
                         </div>
 
                         {% if matches %}
-                        <div class="grid grid-cols-1 md:grid-cols-3 gap-3 mb-6">
-                            <div class="rounded-xl border border-white/10 bg-black/35 px-4 py-3">
-                                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500">Total Fixtures</p>
-                                <p class="mt-1 text-2xl font-display font-bold text-white">{{ matches|length }}</p>
-                            </div>
-                            <div class="rounded-xl border border-white/10 bg-black/35 px-4 py-3">
-                                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500">Next Kickoff</p>
-                                <p class="mt-1 text-sm font-semibold text-white">{{ matches.0.starts_at_display|default:matches.0.start_time_display|default:'TBA' }}</p>
-                            </div>
-                            <div class="rounded-xl border border-white/10 bg-black/35 px-4 py-3">
-                                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500">Schedule Mode</p>
-                                <p class="mt-1 text-sm font-semibold text-white">Timeline by day and phase</p>
-                            </div>
-                        </div>
-
                         {% regroup matches by schedule_day_key as schedule_day_groups %}
-                        <div class="space-y-5">
+                        <div class="space-y-4">
                             {% for day_group in schedule_day_groups %}
-                            <section class="rounded-2xl border border-white/10 bg-black/35 overflow-hidden">
-                                <div class="px-5 py-3.5 border-b border-white/10 bg-black/45 flex items-center justify-between">
-                                    <h4 class="text-sm font-bold uppercase tracking-widest text-white">{{ day_group.list.0.schedule_day_label|default:'Date TBA' }}</h4>
-                                    <span class="text-[10px] uppercase tracking-widest text-gray-500">{{ day_group.list|length }} fixtures</span>
-                                </div>
+                            <section class="rounded-2xl border border-white/10 bg-[#17171d] overflow-hidden">
+                                <header class="px-5 py-3.5 border-b border-white/[0.07] bg-white/[0.02] flex items-center justify-between">
+                                    <h4 class="text-sm font-bold text-white">{{ day_group.list.0.schedule_day_label|default:'Date TBA' }}</h4>
+                                    <span class="text-xs font-medium text-gray-400">{{ day_group.list|length }} {% if day_group.list|length == 1 %}match{% else %}matches{% endif %}</span>
+                                </header>
 
-                                {% regroup day_group.list by phase as day_phase_groups %}
-                                <div class="p-3 md:p-4 space-y-3">
-                                    {% for phase_group in day_phase_groups %}
-                                    <div class="rounded-xl border border-white/10 bg-black/40 overflow-hidden">
-                                        <div class="px-4 py-2.5 border-b border-white/10 flex items-center justify-between bg-white/[0.02]">
-                                            <p class="text-[10px] font-bold uppercase tracking-widest text-gray-300">
-                                                {% if phase_group.grouper == 'group_stage' %}
-                                                Group Stage
-                                                {% elif phase_group.grouper == 'knockout_stage' %}
-                                                Knockout Stage
-                                                {% else %}
-                                                Match Stage
-                                                {% endif %}
-                                            </p>
-                                            <span class="text-[10px] uppercase tracking-widest text-gray-500">{{ phase_group.list|length }} matches</span>
-                                        </div>
-
-                                        <div class="divide-y divide-white/5">
-                                            {% for match in phase_group.list %}
-                                            {% if match.id and match.ui_status == 'completed' %}
-                                            <article class="px-4 py-3 hover:bg-white/[0.02] transition-colors cursor-pointer"
-                                              data-report-href="{% url 'tournaments:match_detail' tournament.slug match.id %}">
-                                            {% elif match.id and match.ui_status == 'live' %}
-                                            <article class="px-4 py-3 hover:bg-white/[0.02] transition-colors cursor-pointer"
-                                              data-report-href="{% url 'tournaments:match_detail' tournament.slug match.id %}">
-                                            {% else %}
-                                            <article class="px-4 py-3 hover:bg-white/[0.02] transition-colors">
+                                <div class="divide-y divide-white/[0.06]">
+                                    {% for match in day_group.list %}
+                                    {% if match.id and match.ui_status == 'completed' %}
+                                    <article class="px-4 sm:px-5 py-3.5 hover:bg-white/[0.025] transition-colors cursor-pointer"
+                                      data-report-href="{% url 'tournaments:match_detail' tournament.slug match.id %}">
+                                    {% elif match.id and match.ui_status == 'live' %}
+                                    <article class="px-4 sm:px-5 py-3.5 hover:bg-white/[0.025] transition-colors cursor-pointer"
+                                      data-report-href="{% url 'tournaments:match_detail' tournament.slug match.id %}">
+                                    {% else %}
+                                    <article class="px-4 sm:px-5 py-3.5 hover:bg-white/[0.02] transition-colors">
+                                    {% endif %}
+                                        <div class="flex items-center justify-between gap-2 mb-2">
+                                            <span class="text-[11px] font-medium text-gray-400">{{ match.stage_label|default:match.match_label }}</span>
+                                            {% if match.ui_status == 'completed' and match.id %}
+                                            <a href="{% url 'tournaments:match_detail' tournament.slug match.id %}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#f5dda3] hover:underline">
+                                                <i data-lucide="file-text" class="w-3 h-3"></i> Report
+                                            </a>
+                                            {% elif match.ui_status == 'live' and match.id %}
+                                            <a href="{% url 'tournaments:match_detail' tournament.slug match.id %}" class="inline-flex items-center gap-1 text-[11px] font-bold text-red-400 hover:underline">Watch Live</a>
+                                            {% elif match.starts_at_relative %}
+                                            <span class="text-[11px] text-gray-500">{{ match.starts_at_relative }}</span>
                                             {% endif %}
-                                                <div class="flex flex-col md:flex-row md:items-center gap-3 md:gap-4">
-                                                    <div class="md:w-40 shrink-0">
-                                                        <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500">Kickoff</p>
-                                                        <p class="text-sm font-semibold text-white">{{ match.starts_at_display|default:match.start_time_display|default:'TBA' }}</p>
-                                                        <p class="text-[10px] text-gray-400 mt-0.5">{{ match.starts_at_relative|default:'Awaiting schedule' }}</p>
-                                                    </div>
-
-                                                    <div class="flex-1 min-w-0">
-                                                        <p class="text-[10px] font-bold uppercase tracking-widest text-gray-400 mb-1">{{ match.stage_label|default:match.match_label }}</p>
-                                                        <p class="text-sm font-semibold text-white truncate">{{ match.team1_name }} <span class="text-gray-500">vs</span> {{ match.team2_name }}</p>
-                                                    </div>
-
-                                                    <div class="md:w-40 shrink-0 md:text-right flex flex-col items-end gap-1.5">
-                                                        <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest {% if match.ui_status == 'live' %}match-state-live{% elif match.ui_status == 'completed' %}match-state-completed{% else %}match-state-upcoming{% endif %}">{{ match.ui_status }}</span>
-                                                        {% if match.ui_status == 'completed' %}
-                                                        <p class="text-[11px] font-bold text-gray-300">{{ match.score1|default:0 }} â€" {{ match.score2|default:0 }}</p>
-                                                        {% if match.id %}
-                                                        <a href="{% url 'tournaments:match_detail' tournament.slug match.id %}" class="inline-flex items-center gap-1 text-[10px] font-bold text-[#00f0ff]/80 hover:text-[#00f0ff] transition-colors">
-                                                            <i data-lucide="file-text" class="w-2.5 h-2.5"></i> Match Report
-                                                        </a>
-                                                        {% endif %}
-                                                        {% elif match.ui_status == 'live' %}
-                                                        <p class="text-[11px] font-bold theme-text">In progress now</p>
-                                                        {% if match.id %}<a href="{% url 'tournaments:match_detail' tournament.slug match.id %}" class="text-[10px] font-bold text-[#00f0ff]/80 hover:text-[#00f0ff] transition-colors">Watch Live</a>{% endif %}
-                                                        {% else %}
-                                                        <p class="text-[11px] text-gray-400">Scheduled fixture</p>
-                                                        {% endif %}
-                                                    </div>
-                                                </div>
-                                            </article>
-                                            {% endfor %}
                                         </div>
-                                    </div>
+
+                                        <div class="grid items-center gap-3" style="grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr);">
+                                            <div class="flex items-center justify-end gap-2.5 min-w-0 text-right">
+                                                <span class="text-sm font-semibold text-white truncate">{{ match.team1_name }}</span>
+                                                <span class="w-7 h-7 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-bold text-gray-200 flex items-center justify-center shrink-0 uppercase">{{ match.team1_name|slice:":2" }}</span>
+                                            </div>
+
+                                            <div class="flex flex-col items-center justify-center text-center leading-tight tabular-nums">
+                                                {% if match.ui_status == 'live' %}
+                                                <span class="px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 text-[10px] font-bold tracking-wider uppercase mb-0.5">LIVE</span>
+                                                <span class="text-sm font-extrabold text-white">{{ match.score1|default:0 }} - {{ match.score2|default:0 }}</span>
+                                                {% elif match.ui_status == 'completed' %}
+                                                <span class="text-base font-extrabold text-white">{{ match.score1|default:0 }} - {{ match.score2|default:0 }}</span>
+                                                <span class="text-[10px] font-semibold text-gray-400 uppercase mt-0.5">FT</span>
+                                                {% else %}
+                                                <span class="text-sm font-bold text-gray-100">{{ match.start_time_display|default:match.starts_at_display|default:'TBA' }}</span>
+                                                {% endif %}
+                                            </div>
+
+                                            <div class="flex items-center justify-start gap-2.5 min-w-0 text-left">
+                                                <span class="w-7 h-7 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-bold text-gray-200 flex items-center justify-center shrink-0 uppercase">{{ match.team2_name|slice:":2" }}</span>
+                                                <span class="text-sm font-semibold text-white truncate">{{ match.team2_name }}</span>
+                                            </div>
+                                        </div>
+                                    </article>
                                     {% endfor %}
                                 </div>
                             </section>
@@ -2125,7 +2105,7 @@
                                 {% else %}
                                 <p id="nd-action-note" class="text-xs text-gray-500">Status updates automatically.</p>
                                 {% endif %}
-                                {% if user_registration and not is_live_phase and not is_completed_phase and not is_cancelled %}
+                                {% if can_withdraw_registration and tournament_phase == "registration_open" %}
                                 <p class="mt-3"><a href="{% url 'tournaments:withdraw_registration' tournament.slug %}" class="text-xs text-gray-400 hover:text-white underline underline-offset-4">Withdraw my registration</a></p>
                                 {% endif %}
                             </div>

@@ -2500,38 +2500,36 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
     )
 
     # T2-1: Stage-specific badge text for GROUP_PLAYOFF tournaments
+    from apps.tournaments.services.play_in_stage_service import (
+        PlayInStageService,
+        get_play_in_config,
+    )
     current_stage = getattr(tournament, 'get_current_stage', lambda: None)()
+    play_in_cfg = get_play_in_config(tournament)
     stage_display = None
     if current_stage == 'group_stage':
         stage_display = 'Group Stage'
+    elif current_stage == 'play_in_stage':
+        stage_display = play_in_cfg.get('name') or 'Second Chance Group'
     elif current_stage == 'knockout_stage':
         stage_display = 'Knockout Stage'
 
-    # T2-2: Participant progression messaging for GROUP_PLAYOFF knockout stage
+    # T2-2: Participant progression messaging for multi-stage GROUP_PLAYOFF tournaments
     participant_progression = None
-    if current_stage == 'knockout_stage' and request.user.is_authenticated:
+    if current_stage in ('play_in_stage', 'knockout_stage') and request.user.is_authenticated:
         try:
-            from apps.tournaments.models import GroupStanding
-            gs = GroupStanding.objects.filter(
-                group__tournament=tournament,
-                user=request.user,
-                is_deleted=False,
-            ).select_related('group').first()
-            if gs:
-                if gs.is_advancing:
-                    participant_progression = {
-                        'advanced': True,
-                        'message': f'You advanced from {gs.group.name} — Knockout stage is live',
-                        'group_name': gs.group.name,
-                        'rank': gs.rank,
-                    }
-                else:
-                    participant_progression = {
-                        'advanced': False,
-                        'message': f'Eliminated in {gs.group.name} (Rank #{gs.rank}) — Watch the Knockout',
-                        'group_name': gs.group.name,
-                        'rank': gs.rank,
-                    }
+            pid = (registration.team_id if (is_team and registration) else request.user.id)
+            stage_status = PlayInStageService.get_participant_stage_status(tournament, pid)
+            if stage_status:
+                participant_progression = {
+                    'advanced': stage_status['code'] in ('direct_knockout_waiting', 'knockout_active', 'second_chance', 'champion', 'runner_up'),
+                    'code': stage_status['code'],
+                    'tone': stage_status.get('tone', 'info'),
+                    'label': stage_status.get('label', ''),
+                    'message': f"{stage_status.get('label', '')} — {stage_status.get('detail', '')}".strip(' —'),
+                    'group_name': stage_status.get('group_name', ''),
+                    'rank': stage_status.get('rank'),
+                }
         except Exception:
             pass
 
@@ -2761,7 +2759,20 @@ def _get_next_phase_event(tournament, lobby, now, *, completed=False):
     events = []
 
     status = Tournament.COMPLETED if completed else tournament.status
-    can_open_entries = status in (Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN)
+    has_drawn_groups = Group.objects.filter(tournament=tournament, is_deleted=False).exists()
+    reg_closed_by_capacity = bool(
+        tournament.max_participants
+        and Registration.objects.filter(
+            tournament=tournament,
+            status__in=[Registration.CONFIRMED, Registration.AUTO_APPROVED],
+            is_deleted=False,
+        ).count() >= tournament.max_participants
+    )
+    can_open_entries = (
+        status in (Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN)
+        and not has_drawn_groups
+        and not reg_closed_by_capacity
+    )
     event_upcoming = status in (Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN, Tournament.REGISTRATION_CLOSED)
     if can_open_entries and tournament.registration_start and now < tournament.registration_start:
         events.append({
@@ -2908,11 +2919,27 @@ def _build_hub_participation(tournament, registration, user, *, check_in=None):
     standing = None
     if has_groups:
         mine = Q(team_id=registration.team_id) if registration.team_id else Q(user=user)
-        standing = (GroupStanding.objects.filter(mine, group__tournament=tournament, group__is_deleted=False, is_deleted=False)
-                    .select_related('group').first())
+        my_standings = list(
+            GroupStanding.objects.filter(mine, group__tournament=tournament, group__is_deleted=False, is_deleted=False)
+            .select_related('group')
+            .order_by('-group__display_order', 'id')
+        )
+        standing = my_standings[0] if my_standings else None
     if standing:
+        from apps.tournaments.services.play_in_stage_service import PlayInStageService
+        pid = registration.team_id if (tournament.participation_type == Tournament.TEAM and registration.team_id) else getattr(user, 'id', None)
+        p_stage = PlayInStageService.get_participant_stage_status(tournament, pid)
+        if p_stage and p_stage.get('code') == 'direct_knockout_waiting':
+            return state('grouped', 'success', 'Directly qualified', 'Round of 16',
+                         p_stage.get('detail', 'Waiting for the Second Chance Group to finish.'), '', ('View group standings', 'standings'))
+        if p_stage and p_stage.get('code') == 'second_chance':
+            return state('grouped', 'warning', 'Stage 2', standing.group.name,
+                         p_stage.get('detail', 'Fresh 0-point table. Top 4 qualify for Round of 16.'), '', ('View Second Chance table', 'standings'))
+        if p_stage and p_stage.get('code') == 'eliminated':
+            return state('grouped', 'info', 'Tournament run ended', 'Eliminated',
+                         p_stage.get('detail', 'Follow the remaining stages live.'), '', ('View standings', 'standings'))
         return state('grouped', 'success', 'My group', standing.group.name,
-                     'Your group is confirmed.', '', ('View group standings', 'standings'))
+                     (p_stage.get('detail') if p_stage else 'Your group is confirmed.'), '', ('View group standings', 'standings'))
     if has_groups:
         from django.core.cache import cache
         from apps.tournaments.services.group_draw_identity import scheduled_draw_at
@@ -4428,6 +4455,14 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                     'The bracket will appear here once the organizer generates matchups.'
                 )
 
+            from apps.tournaments.services.play_in_stage_service import (
+                get_play_in_config as _get_pi_cfg,
+                get_primary_groups as _get_prim_groups,
+                is_play_in_enabled as _is_pi_on,
+            )
+            _prim_groups = _get_prim_groups(tournament)
+            _pi_cfg = _get_pi_cfg(tournament)
+            _pi_on = _is_pi_on(tournament)
             return _json_response({
                 'generated': False,
                 'format': tournament.format,
@@ -4438,8 +4473,17 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                     'groups_drawn': groups_drawn,
                     'status': group_status,
                     'message': group_message,
-                    'projected_seeding_pairs': projected_pairs,
-                    'projected_seeding_title': 'Projected Seeding (Cross-Match)' if projected_pairs else '',
+                    'projected_seeding_pairs': [] if _pi_on else projected_pairs,
+                    'projected_seeding_title': '' if _pi_on else ('Projected Seeding (Cross-Match)' if projected_pairs else ''),
+                    'play_in_stage': {
+                        'enabled': _pi_on,
+                        'name': _pi_cfg.get('name', 'Second Chance Group'),
+                        'source_rank': _pi_cfg.get('source_rank', 3),
+                        'advancement_count': _pi_cfg.get('advancement_count', 4),
+                        'num_groups': len(_prim_groups) or 6,
+                        'group_size': _prim_groups[0].max_participants if _prim_groups else 3,
+                        'direct_per_group': _prim_groups[0].advancement_count if _prim_groups else 2,
+                    },
                 },
             }, cache_control='private, max-age=15')
 
@@ -4899,6 +4943,14 @@ class HubBracketAPIView(LoginRequiredMixin, View):
 
             all_group_matches_complete = bool(matches) and all(m.state in terminal_states for m in matches)
             if has_groups and tournament.format == Tournament.GROUP_PLAYOFF:
+                from apps.tournaments.services.play_in_stage_service import (
+                    get_play_in_config as _get_pi_cfg2,
+                    get_primary_groups as _get_prim_groups2,
+                    is_play_in_enabled as _is_pi_on2,
+                )
+                _prim_groups2 = _get_prim_groups2(tournament)
+                _pi_cfg2 = _get_pi_cfg2(tournament)
+                _pi_on2 = _is_pi_on2(tournament)
                 group_context_payload = {
                     'has_groups': has_groups,
                     'groups_drawn': groups_drawn,
@@ -4908,8 +4960,17 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                         if all_group_matches_complete
                         else 'Group stage is active. Playoff bracket slots are projected from current group ordering.'
                     ),
-                    'projected_seeding_pairs': projected_pairs,
-                    'projected_seeding_title': 'Projected Seeding (Cross-Match)' if projected_pairs else '',
+                    'projected_seeding_pairs': [] if _pi_on2 else projected_pairs,
+                    'projected_seeding_title': '' if _pi_on2 else ('Projected Seeding (Cross-Match)' if projected_pairs else ''),
+                    'play_in_stage': {
+                        'enabled': _pi_on2,
+                        'name': _pi_cfg2.get('name', 'Second Chance Group'),
+                        'source_rank': _pi_cfg2.get('source_rank', 3),
+                        'advancement_count': _pi_cfg2.get('advancement_count', 4),
+                        'num_groups': len(_prim_groups2) or 6,
+                        'group_size': _prim_groups2[0].max_participants if _prim_groups2 else 3,
+                        'direct_per_group': _prim_groups2[0].advancement_count if _prim_groups2 else 2,
+                    },
                 }
 
         response_payload = {
@@ -5020,8 +5081,17 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
         ).order_by('display_order', 'name')
 
         if groups.exists():
+            from apps.tournaments.services.play_in_stage_service import (
+                get_play_in_config,
+                is_play_in_enabled,
+                is_play_in_group,
+            )
+            play_in_active = is_play_in_enabled(tournament)
+            play_in_cfg = get_play_in_config(tournament)
+
             groups_data = []
             for group in groups:
+                g_is_play_in = is_play_in_group(group)
                 standings = GroupStanding.objects.filter(
                     group=group,
                     is_deleted=False,
@@ -5070,14 +5140,19 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         logo_url = _normalize_media_url(profile.get_avatar_url()) if profile else ''
                         is_you = s.user_id == request.user.id
 
-                    # Compute recent form (last 5 match results)
+                    # Compute recent form (last 5 match results within THIS group only)
                     pid = s.team_id if is_team and s.team_id else s.user_id
                     form = []
                     if pid:
                         recent = (
                             Match.objects.filter(
                                 tournament=tournament,
+                                bracket__isnull=True,
                                 state='completed',
+                                is_deleted=False,
+                            )
+                            .filter(
+                                models.Q(lobby_info__group_id=group.id) | models.Q(lobby_info__group_id=str(group.id))
                             )
                             .filter(
                                 models.Q(participant1_id=pid) | models.Q(participant2_id=pid)
@@ -5096,6 +5171,20 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                     pts_val = s.points or 0
                     pts_str = str(int(pts_val)) if float(pts_val) == int(float(pts_val)) else str(pts_val)
 
+                    if s.is_advancing:
+                        q_zone = 'qualified' if g_is_play_in else 'direct_knockout'
+                    elif s.is_eliminated:
+                        q_zone = 'eliminated'
+                    elif (
+                        play_in_active
+                        and not g_is_play_in
+                        and s.rank == play_in_cfg['source_rank']
+                        and s.matches_played > 0
+                    ):
+                        q_zone = 'second_chance'
+                    else:
+                        q_zone = 'active'
+
                     rows.append({
                         'rank': s.rank,
                         'name': name,
@@ -5103,6 +5192,7 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         'is_you': is_you,
                         'is_advancing': s.is_advancing,
                         'is_eliminated': s.is_eliminated,
+                        'qualification_zone': q_zone,
                         'tie_pending': any(
                             pid in tie['participants']
                             for tie in (group.config or {}).get('unresolved_ties', [])
@@ -5123,6 +5213,9 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
 
                 groups_data.append({
                     'name': group.name,
+                    'stage_role': 'play_in' if g_is_play_in else 'primary',
+                    'advancement_count': group.advancement_count,
+                    'play_in_source_rank': play_in_cfg['source_rank'] if (play_in_active and not g_is_play_in) else None,
                     'standings': rows,
                 })
 
@@ -5133,10 +5226,16 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                 'has_standings': True,
                 'standings_type': 'groups',
                 'groups': groups_data,
-                'advancing_per_group': next((g.advancement_count for g in groups), None),
+                'play_in_enabled': play_in_active,
+                'play_in_name': play_in_cfg['name'] if play_in_active else '',
+                'advancing_per_group': next((g.advancement_count for g in groups if not is_play_in_group(g)), None),
                 'current_stage': current_stage,
                 'effective_status': effective_status,
-                'stage_label': 'Group Stage Standings',
+                'stage_label': (
+                    f"{play_in_cfg['name']} & Group Stage Standings"
+                    if play_in_active
+                    else 'Group Stage Standings'
+                ),
             }, cache_control='private, max-age=15')
 
         # ── Fallback: derive standings from bracket match results ──

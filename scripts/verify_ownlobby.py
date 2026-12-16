@@ -75,6 +75,12 @@ REVIEWED_URL_TAGS = {
         "{% url 'toc:hub' tournament.slug %}",
         '{% url "tournaments:smart_group_presets" tournament.slug %}',
     ],
+    # Live Draw Spectator: links back to tournament detail and to the participant's Tournament Hub.
+    "templates/tournaments/draw_spectator.html": [
+        "{% url 'tournaments:tournament_hub' tournament.slug %}",
+        "{% url 'tournaments:detail' tournament.slug %}",
+        "{% url 'tournaments:tournament_hub' tournament.slug %}",
+    ],
     # OL-16: read-only same-origin public live draw embedded in the Hub.
     "templates/tournaments/hub/_tab_overview.html": [
         "{% url 'tournaments:group_draw_live' tournament.slug %}",

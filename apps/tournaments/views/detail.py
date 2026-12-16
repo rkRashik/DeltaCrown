@@ -300,12 +300,22 @@ class TournamentDetailView(DetailView):
 
         # Multi-stage tournament context
         if tournament.format == Tournament.GROUP_PLAYOFF:
+            from apps.tournaments.services.play_in_stage_service import (
+                get_play_in_config,
+                is_play_in_enabled,
+            )
+            play_in_cfg = get_play_in_config(tournament)
+            play_in_enabled = is_play_in_enabled(tournament)
             context['is_multi_stage'] = True
+            context['play_in_stage'] = play_in_cfg
             current_stage = tournament.get_current_stage()
             context['current_stage'] = current_stage
-            context['current_stage_label'] = (
-                current_stage.replace('_', ' ').title() if current_stage else ''
-            )
+            if current_stage == Tournament.STAGE_PLAY_IN:
+                context['current_stage_label'] = play_in_cfg.get('name') or 'Second Chance Group'
+            else:
+                context['current_stage_label'] = (
+                    current_stage.replace('_', ' ').title() if current_stage else ''
+                )
             config = tournament.config or {}
             context['stages'] = config.get('stages', [])
 
@@ -427,7 +437,11 @@ class TournamentDetailView(DetailView):
         context['match_settings'] = raw_ms
         context['match_settings_display'] = formatted_settings
         context['tournament_config'] = tournament.config or {}
-        context['tournament_format_label'] = tournament.get_format_display()
+        if context.get('play_in_stage', {}).get('enabled'):
+            pi_name = context['play_in_stage'].get('name') or 'Second Chance Group'
+            context['tournament_format_label'] = f"Groups → {pi_name} → Knockout"
+        else:
+            context['tournament_format_label'] = tournament.get_format_display()
         context['tournament_platform_label'] = tournament.get_platform_display()
         context['tournament_mode_label'] = tournament.get_mode_display()
         context['tournament_participation_label'] = tournament.get_participation_type_display()
@@ -515,12 +529,15 @@ class TournamentDetailView(DetailView):
         # Round Robin and Battle Royale never have a bracket tree — those formats
         # surface their competition data in Standings (League Table / Leaderboard)
         # instead. Hiding the Bracket tab keeps the detail page coherent per format.
+        from apps.tournaments.models import Bracket as _DetailBracket, Group as _DetailGroup
         _BRACKET_FORMATS = {'single_elimination', 'double_elimination', 'group_playoff', 'swiss'}
         _STANDINGS_FORMATS = {'group_playoff', 'round_robin', 'swiss', 'battle_royale'}
+        _has_drawn_groups = _DetailGroup.objects.filter(tournament=tournament, is_deleted=False).exists()
+        _has_published_bracket = _DetailBracket.objects.filter(tournament=tournament).exists()
         _has_data_phase = status in ['live', 'completed', 'archived']
-        phase_ctx['show_bracket']   = _has_data_phase and tournament.format in _BRACKET_FORMATS
+        phase_ctx['show_bracket']   = (_has_data_phase or _has_published_bracket) and tournament.format in _BRACKET_FORMATS
         phase_ctx['show_matches']   = _has_data_phase
-        phase_ctx['show_standings'] = _has_data_phase and tournament.format in _STANDINGS_FORMATS
+        phase_ctx['show_standings'] = (_has_data_phase or _has_drawn_groups) and tournament.format in _STANDINGS_FORMATS
         phase_ctx['show_streams'] = status in ['live']
         phase_ctx['show_checkin_info'] = status == 'registration_closed'
         phase_ctx['is_pre_registration'] = status in ['draft', 'pending_approval', 'published']
@@ -2592,6 +2609,11 @@ def _viewer_can_manage_tournament(tournament, user):
     return bool(getattr(user, 'is_staff', False) or getattr(user, 'is_superuser', False))
 
 
+def _can_withdraw_on_detail(registration):
+    from apps.tournaments.services.registration_service import RegistrationService
+    return RegistrationService.can_withdraw(registration)[0]
+
+
 def _resolve_user_registration_for_detail(tournament, user):
     """Return viewer registration row when one exists for this tournament."""
     if not user or not user.is_authenticated:
@@ -2751,6 +2773,7 @@ def _build_detail_action_input_context(tournament, user, *, base_context=None, n
         'is_organizer': viewer_can_manage,
         'is_registered': registration is not None,
         'user_registration': registration,
+        'can_withdraw_registration': bool(registration and _can_withdraw_on_detail(registration)),
         'can_register': bool(eligibility.get('can_register')),
         'registration_status_reason': eligibility.get('reason') or (
             'Registration is currently open.' if eligibility.get('can_register') else 'Registration is currently closed.'

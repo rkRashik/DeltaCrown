@@ -149,6 +149,7 @@ from apps.tournaments.views.withdrawal import (
 from apps.tournaments.views.draw import (
     GroupDrawDirectorView,
     GroupDrawPublicView,
+    draw_sound_blob,
     smart_group_presets,
 )
 from apps.tournaments.views.create import TournamentCreatePageView
@@ -313,7 +314,8 @@ urlpatterns = [
     # path('organizer/<slug:slug>/groups/draw/', GroupDrawView.as_view(), name='group_draw'),
     path('<slug:slug>/groups/standings/', GroupStandingsView.as_view(), name='group_standings'),
     
-    # Group Draw Ceremony — Director (organizer) and Public (spectator) views
+    # Group Draw Ceremony — Director (organizer), Public (spectator), and Web Audio sound stream
+    path('draw/sound/<slug:track>/', draw_sound_blob, name='group_draw_sound_blob'),
     path('<slug:slug>/draw/director/', GroupDrawDirectorView.as_view(), name='group_draw_director'),
     path('<slug:slug>/draw/live/', GroupDrawPublicView.as_view(), name='group_draw_live'),
     path('<slug:slug>/draw/presets/', smart_group_presets, name='smart_group_presets'),

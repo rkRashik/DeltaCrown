@@ -33,3 +33,13 @@
   #view-matches .toc-match-scoreline :is(#detail-score-a, #detail-score-b) { font-size: 1.6rem; }
   #view-matches .toc-match-interventions { flex-basis: 100%; }
 }
+
+#view-matches .toc-result-guidance{font-size:13px;line-height:1.5;color:var(--ws-muted,#c6c5c3);margin-bottom:12px;max-width:65ch}
+#view-matches .toc-result-guidance[hidden]{display:none}
+#view-matches #btn-official-result{padding:10px 16px;border-radius:10px;font-weight:650}
+#view-matches #btn-official-result:not(.hidden){display:inline-flex}
+#view-matches #bo1-score-inputs{background:var(--ws-raised,#1b1c20);border-radius:12px;padding:16px;gap:16px}
+#view-matches #bo1-score-inputs label{font-size:14px;line-height:1.35;letter-spacing:0;text-transform:none;color:var(--ws-ink,#efede8)}
+#view-matches #bo1-score-inputs input{font:600 36px/1.2 system-ui,sans-serif;min-height:72px;font-variant-numeric:tabular-nums}
+#view-matches .detail-tab{font-size:13px;text-transform:none;letter-spacing:0;min-height:44px}
+#view-matches #match-action-row{background:var(--ws-raised,#1b1c20)}

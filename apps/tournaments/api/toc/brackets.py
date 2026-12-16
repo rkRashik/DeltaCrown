@@ -1240,3 +1240,85 @@ class SwissAdvanceRoundView(TOCBaseView):
             "standings": standings,
             "message": f"Advanced to Round {structure.get('current_round', '?')}",
         })
+
+
+# ------------------------------------------------------------------
+# Play-In / Second Chance Group & Knockout Preview endpoints
+# ------------------------------------------------------------------
+
+class GroupPlayInConfigView(TOCBaseView):
+    """GET/POST /api/toc/<slug>/groups/play-in/config/"""
+
+    def get(self, request, slug):
+        from apps.tournaments.services.play_in_stage_service import get_play_in_config
+        return Response({"play_in_stage": get_play_in_config(self.tournament)})
+
+    def post(self, request, slug):
+        from apps.tournaments.services.play_in_stage_service import PlayInStageService
+        body = request.data if isinstance(request.data, dict) else {}
+        try:
+            cfg = PlayInStageService.configure(self.tournament, body)
+            bump_toc_scopes(self.tournament.id, 'brackets', 'standings', 'overview')
+            return Response({"play_in_stage": cfg})
+        except ValidationError as exc:
+            msg = exc.messages[0] if getattr(exc, "messages", None) else str(exc)
+            return Response({"error": msg}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class GroupPlayInPreviewView(TOCBaseView):
+    """GET /api/toc/<slug>/groups/play-in/preview/"""
+
+    def get(self, request, slug):
+        from apps.tournaments.services.play_in_stage_service import PlayInStageService
+        try:
+            data = PlayInStageService.preview_play_in_stage(self.tournament.id)
+            return Response(data)
+        except ValidationError as exc:
+            msg = exc.messages[0] if getattr(exc, "messages", None) else str(exc)
+            return Response({"error": msg}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class GroupPlayInGenerateView(TOCBaseView):
+    """POST /api/toc/<slug>/groups/play-in/generate/"""
+
+    def post(self, request, slug):
+        from apps.tournaments.services.play_in_stage_service import PlayInStageService
+        try:
+            data = PlayInStageService.generate_play_in_stage(self.tournament.id)
+            bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'standings', 'overview', 'analytics')
+            return Response(data, status=status.HTTP_201_CREATED)
+        except ValidationError as exc:
+            msg = exc.messages[0] if getattr(exc, "messages", None) else str(exc)
+            return Response({"error": msg}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class GroupPlayInResetView(TOCBaseView):
+    """POST /api/toc/<slug>/groups/play-in/reset/"""
+
+    def post(self, request, slug):
+        from apps.tournaments.services.play_in_stage_service import PlayInStageService
+        body = request.data if isinstance(request.data, dict) else {}
+        try:
+            data = PlayInStageService.reset_play_in_stage(
+                self.tournament.id,
+                force=bool(body.get("force")),
+                actor=request.user,
+            )
+            bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'standings', 'overview', 'analytics')
+            return Response(data)
+        except ValidationError as exc:
+            msg = exc.messages[0] if getattr(exc, "messages", None) else str(exc)
+            return Response({"error": msg}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class BracketKnockoutPreviewView(TOCBaseView):
+    """GET /api/toc/<slug>/brackets/knockout-preview/"""
+
+    def get(self, request, slug):
+        from apps.tournaments.services.play_in_stage_service import PlayInStageService
+        try:
+            data = PlayInStageService.preview_knockout_qualifiers(self.tournament.id)
+            return Response(data)
+        except ValidationError as exc:
+            msg = exc.messages[0] if getattr(exc, "messages", None) else str(exc)
+            return Response({"error": msg}, status=status.HTTP_400_BAD_REQUEST)

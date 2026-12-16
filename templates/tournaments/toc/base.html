@@ -1397,8 +1397,8 @@
                                         </select>
                                     </div>
                                     <div>
-                                        <label for="score-note" class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-2">Admin Note</label>
-                                        <textarea id="score-note" rows="2" class="w-full bg-dc-bg border border-dc-border text-dc-textBright text-sm rounded-lg px-3 py-2.5 focus:border-theme outline-none resize-none" placeholder="Optional note..."></textarea>
+                                        <label for="score-note" class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-2">Reason / evidence note</label>
+                                        <textarea id="score-note" rows="2" maxlength="500" class="w-full bg-dc-bg border border-dc-border text-dc-textBright text-sm rounded-lg px-3 py-2.5 focus:border-theme outline-none resize-none" placeholder="Where was the result confirmed?"></textarea>
                                     </div>
 
                                     {# Football stats — only shown for eFootball / SPORTS games. Driven by toc-matches.js. #}
@@ -1463,7 +1463,7 @@
                                         <p class="text-[10px] text-dc-text/60">Possession adds to ~100% across both teams. Penalties only apply when a knockout match goes to a shootout.</p>
                                     </div>
                                     <button data-click="TOC.matches.submitScore" type="button" class="toc-match-primary px-5 py-2.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Confirm match result">
-                                        <i data-lucide="check" class="w-4 h-4"></i> Confirm result
+                                        <i data-lucide="check" class="w-4 h-4"></i> Save official result
                                     </button>
                                 </div>
 
@@ -1564,7 +1564,9 @@
 
                             {# Action Row — persistent bottom bar #}
                             <div id="match-action-row" class="p-4 border-t border-dc-borderLight bg-dc-panel/50 shrink-0">
+                                <div id="toc-result-guidance" class="toc-result-guidance" hidden>Played outside OwnLobby? Record the actual score without forcing the match through its phases.</div>
                                 <div class="toc-match-actions">
+                                    <button type="button" id="btn-official-result" data-click="TOC.matches.openOfficialResult" class="toc-match-primary hidden"><i data-lucide="clipboard-check" aria-hidden="true"></i> Record result</button>
                                     <button id="btn-medic-live" data-click="TOC.matches.markLive" type="button" class="toc-match-primary px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-success hover:border-dc-success/30 transition-colors hidden min-h-[36px]" title="Mark Live" aria-label="Mark match as live">
                                         <i data-lucide="play" class="w-4 h-4"></i> Go live
                                     </button>

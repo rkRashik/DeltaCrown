@@ -15,3 +15,8 @@
 .ol-audio__note { margin: 0; color: #b9b2a4; }
 .ol-audio__note:empty { display: none; }
 .ol-audio__live { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); margin: 0; }
+
+.ol-audio--audience{position:static;z-index:auto;flex:none}
+.ol-audio--audience[hidden]{display:none!important}
+.ol-audio--audience .ol-audio__toggle{opacity:1;min-height:44px;border:0;background:#242529;border-radius:8px;color:#f4f1e9;font-size:13px}
+body.spec-clean .ol-audio--audience{display:none!important}

@@ -800,6 +800,8 @@ const HubEngine = (() => {
       }
     });
 
+    const inDock = Boolean(document.querySelector('.hub-app-dock [data-hub-tab].active'));
+    document.getElementById('hub-mobile-more')?.classList.toggle('hub-more-current', !inDock);
     _currentTab = normalizedTab;
     _applyTabLockState(normalizedTab, {
       announce: shouldLockTab && announceLock,
@@ -1685,41 +1687,22 @@ const HubEngine = (() => {
 
       const html = filtered.map((ann) => {
         const type = String(ann.type || 'info').toLowerCase();
-        const borderColor = type === 'urgent' ? '#f0857b'
-                          : type === 'warning' ? '#FFB800'
-                          : type === 'success' ? '#7fd3a0'
-                          : '#E2B761';
-        const borderStyle = type === 'success' ? 'border-dashed' : '';
-        const badgeBg = type === 'urgent' ? 'bg-[#f0857b]/10 text-[#f0857b] border border-[#f0857b]/30'
-                      : type === 'warning' ? 'bg-[#FFB800]/10 text-[#FFB800] border border-[#FFB800]/30'
-                      : type === 'success' ? 'bg-[#7fd3a0]/10 text-[#7fd3a0] border border-[#7fd3a0]/30'
-                      : 'bg-white/5 text-[color:var(--ol-saffron)] border border-white/15';
-        const titleSize = type === 'urgent' ? 'text-2xl' : 'text-xl';
-        const bodyColor = type === 'urgent' ? 'text-gray-300' : 'text-gray-400';
-        const glowStyle = type === 'urgent' ? ' style="text-shadow: 0 0 10px rgba(240,133,123,0.4)"' : '';
         const timeLabel = _resolveAnnouncementTimeLabel(ann);
 
         return `
-          <div class="premium-card p-6 md:p-8 border-l-4 ${borderStyle}" style="border-left-color:${borderColor}">
-            ${type === 'urgent' ? '<div class="absolute right-0 top-0 p-6 opacity-5 pointer-events-none"><i data-lucide="siren" class="w-32 h-32 text-[#f0857b]"></i></div>' : ''}
-            <div class="flex items-center gap-3 mb-4 relative z-10">
-              ${ann.is_pinned ? '<span class="hub-badge bg-[#f0857b]/20 text-[#FF8AA0] border border-[#f0857b]/40" style="box-shadow: 0 0 15px rgba(240,133,123,0.3)"><i data-lucide="pin" class="w-3 h-3"></i> Pinned</span>' : ''}
-              <span class="hub-badge ${badgeBg}">${_esc(ann.type || 'Info')}</span>
-              <span class="text-xs text-gray-400" data-ann-created-at="${_esc(ann.created_at || ann.createdAt || ann.timestamp || '')}">${_esc(timeLabel)}</span>
-            </div>
-            ${ann.title ? `<h3 class="font-display font-bold ${titleSize} text-white mb-3 relative z-10"${glowStyle}>${_esc(ann.title)}</h3>` : ''}
-            <p class="text-sm ${bodyColor} leading-relaxed relative z-10 max-w-3xl">${_esc(ann.message)}</p>
-          </div>`;
+          <article class="hub-announcement-entry" data-urgent="${type === 'urgent'}">
+            <header>
+              ${ann.is_pinned ? '<span>Pinned</span>' : ''}
+              ${type === 'urgent' ? '<strong>Urgent</strong>' : ''}
+              <span data-ann-created-at="${_esc(ann.created_at || ann.createdAt || ann.timestamp || '')}">${_esc(timeLabel)}</span>
+            </header>
+            ${ann.title ? `<h3>${_esc(ann.title)}</h3>` : ''}
+            <p>${_esc(ann.message)}</p>
+          </article>`;
       }).join('');
 
       if (feed) {
-        feed.innerHTML = html || `<div class="premium-card p-10 flex flex-col items-center justify-center text-center">
-          <div class="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
-            <i data-lucide="radio" class="w-8 h-8 text-gray-600"></i>
-          </div>
-          <h3 class="font-display text-lg font-bold text-white mb-2">No announcements yet</h3>
-          <p class="text-sm text-gray-500 max-w-md">Organizer updates will appear here in real-time.</p>
-        </div>`;
+        feed.innerHTML = html || '<div class="hub-announcement-empty py-6"><p>No announcements yet</p></div>';
       }
 
       _renderOverviewAnnouncements(source);
@@ -3224,6 +3207,21 @@ const HubEngine = (() => {
       _shell.dataset.tournamentStatus = status;
     }
 
+    const contextual = document.getElementById('hub-mobile-context');
+    if (contextual) {
+      const pre = ['registration_open','published'].includes(status);
+      const tab = pre ? contextual.dataset.registrationTab : (['completed','archived'].includes(status) || contextual.dataset.battleRoyale === 'battle_royale' ? 'prizes' : 'schedule');
+      if (contextual.dataset.hubTab !== tab) {
+        contextual.dataset.hubTab = tab;
+        contextual.dataset.clickArgs = JSON.stringify([tab]);
+        const label = contextual.querySelector('.hub-nav-label');
+        label.textContent = ({squad:'Squad',participants:'Players',schedule:'Schedule',prizes:'Rewards'})[tab];
+        const icon = contextual.querySelector('svg,i');
+        if (icon) { const next = document.createElement('i'); next.dataset.lucide = ({squad:'shield',participants:'users',schedule:'calendar',prizes:'trophy'})[tab]; next.className = 'w-5 h-5'; next.setAttribute('aria-hidden','true'); icon.replaceWith(next); if (window.lucide) window.lucide.createIcons(); }
+        contextual.classList.toggle('active', _currentTab === tab);
+        if (_currentTab === tab) contextual.setAttribute('aria-current','page'); else contextual.removeAttribute('aria-current');
+      }
+    }
     const playoff = document.getElementById('hub-standings-playoff');
     if (playoff) {
       if (currentStage !== undefined) playoff.dataset.stage = currentStage || '';
@@ -4875,6 +4873,31 @@ const HubEngine = (() => {
     }
   }
 
+  function _renderOverviewFixture(match) {
+    const fixture = document.getElementById('hub-overview-fixture');
+    if (!fixture) return;
+    fixture.hidden = !match?.p1_name || !match?.p2_name;
+    if (fixture.hidden) return;
+    const center = document.getElementById('hub-decision-center');
+    const showScore = ['completed', 'forfeit'].includes(match.state)
+      && match.p1_score != null && match.p2_score != null;
+    center.textContent = showScore ? [match.p1_score, match.p2_score].join('\u2013') : 'v';
+    center.toggleAttribute('data-score', showScore);
+    center.setAttribute('aria-label', showScore ? 'Official score: ' + center.textContent : 'versus');
+    for (const [side, name, avatar] of [
+      ['a', match.p1_name, match.p1_logo_url],
+      ['b', match.p2_name, match.p2_logo_url],
+    ]) {
+      const nameNode = document.getElementById('hub-decision-name-' + side);
+      const portrait = document.getElementById('hub-decision-portrait-' + side);
+      nameNode.textContent = name;
+      const identity = JSON.stringify([name, avatar]);
+      if (portrait.dataset.identity === identity) continue;
+      portrait.dataset.identity = identity;
+      portrait.innerHTML = _renderAvatarInner(name, avatar, 'hub-decision-initial', 'hub-decision-image');
+    }
+  }
+
   function _renderOverviewActionCard(matchPayload, stateData = null) {
     const card = document.getElementById('hub-overview-action-card');
     // The user-specific server-rendered state remains authoritative until the first poll.
@@ -4900,6 +4923,10 @@ const HubEngine = (() => {
     const heroOutcome = document.getElementById('hub-overview-hero-outcome');
     const statusLabel = document.getElementById('hub-overview-status-label');
     const backendCommand = stateData?.command_center;
+    const commandFixture = backendCommand?.match_id
+      ? allMatches.find(match => String(match.id) === String(backendCommand.match_id))
+      : null;
+    _renderOverviewFixture(commandFixture);
     const setHeroTitle = (text, state = '') => {
       _renderOverviewHeroTitle(title, text, state || card.dataset.outcomeState || '');
     };
@@ -4913,6 +4940,25 @@ const HubEngine = (() => {
       groupLink.hidden = !hasGroup || !stateData.command_center?.show;
     }
     _renderParticipation(stateData?.participation);
+    if (participation?.key === 'grouped' && _currentTab === 'overview') {
+      const groupPreview = document.getElementById('hub-overview-group-preview');
+      if (_standingsCache && groupPreview?.hidden) _renderMyGroupPreview(_standingsCache);
+      if (!_standingsCache && groupPreview && Date.now() - Number(groupPreview.dataset.requestedAt || 0) > 15000) {
+        groupPreview.dataset.requestedAt = Date.now();
+        _fetchStandings();
+      }
+      const ovFx = document.getElementById('hub-overview-my-fixtures');
+      if (ovFx && ovFx.hidden) {
+        if (_scheduleMatchesCache) _renderOverviewMyFixtures(_scheduleMatchesCache);
+        else if (Date.now() - Number(ovFx.dataset.requestedAt || 0) > 15000) {
+          ovFx.dataset.requestedAt = String(Date.now());
+          _fetchScheduleMatches();
+        }
+      }
+    } else if (participation?.key !== 'grouped') {
+      const groupPreview = document.getElementById('hub-overview-group-preview');
+      if (groupPreview) groupPreview.hidden = true;
+    }
     _renderDrawFocus(stateData?.participation, backendCommand);
     document.getElementById('hub-overview-intel-card')?.classList.toggle('hidden', !backendCommand?.match_id);
     _renderOutcomeExperience(backendCommand || null, { source, target });
@@ -5469,9 +5515,9 @@ const HubEngine = (() => {
   }
 
   function _esc(str) {
-    if (!str) return '';
+    if (str === null || str === undefined || str === '') return '';
     const div = document.createElement('div');
-    div.textContent = str;
+    div.textContent = String(str);
     return div.innerHTML;
   }
 
@@ -5676,25 +5722,194 @@ const HubEngine = (() => {
     }
   }
 
+  let _fmBracketRound = null; // null = auto ('r16'/'qf' on mobile <768px, 'all' on desktop)
+
+  function _resolveBracketRound(is16) {
+    if (_fmBracketRound) return _fmBracketRound;
+    if (typeof window !== 'undefined' && window.innerWidth < 768) {
+      return is16 ? 'r16' : 'qf';
+    }
+    return 'all';
+  }
+
+  function bracketSelectRound(roundKey) {
+    _fmBracketRound = roundKey || 'all';
+    document.querySelectorAll('.fm-bk-round-pill').forEach(btn => {
+      btn.classList.toggle('is-active', btn.dataset.bround === _fmBracketRound);
+    });
+    document.querySelectorAll('.fm-bk-tree').forEach(treeEl => {
+      treeEl.dataset.round = _fmBracketRound;
+      requestAnimationFrame(() => _drawFotMobBracketSvg(treeEl));
+    });
+  }
+
+  function _drawFotMobBracketSvg(treeEl) {
+    if (!treeEl) return;
+    treeEl.querySelectorAll('.fm-bk-svg').forEach(s => s.remove());
+    if (treeEl.dataset.round && treeEl.dataset.round !== 'all') return;
+    const cols = Array.from(treeEl.querySelectorAll('.fm-bk-col')).filter(c => c.offsetParent !== null);
+    if (cols.length < 2) return;
+    const base = treeEl.getBoundingClientRect();
+    if (!base.width || !base.height) return;
+
+    const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+    svg.setAttribute('class', 'fm-bk-svg');
+    svg.setAttribute('width', String(Math.ceil(base.width)));
+    svg.setAttribute('height', String(Math.ceil(base.height)));
+    svg.setAttribute('viewBox', `0 0 ${Math.ceil(base.width)} ${Math.ceil(base.height)}`);
+    treeEl.appendChild(svg);
+
+    for (let ci = 0; ci < cols.length - 1; ci++) {
+      const curBoxes = cols[ci].querySelectorAll('.fm-bk-box');
+      const nxtBoxes = cols[ci + 1].querySelectorAll('.fm-bk-box');
+      if (!curBoxes.length || !nxtBoxes.length) continue;
+      const ratio = Math.max(1, Math.round(curBoxes.length / nxtBoxes.length));
+      nxtBoxes.forEach((nb, ni) => {
+        const nr = nb.getBoundingClientRect();
+        const ny = nr.top + nr.height / 2 - base.top;
+        const nx = nr.left - base.left;
+        const childIndices = [];
+        for (let j = 0; j < ratio; j++) {
+          const idx = ni * ratio + j;
+          if (idx < curBoxes.length) childIndices.push(idx);
+        }
+        if (!childIndices.length) return;
+        const firstRect = curBoxes[childIndices[0]].getBoundingClientRect();
+        const lastRect = curBoxes[childIndices[childIndices.length - 1]].getBoundingClientRect();
+        const cx = firstRect.right - base.left;
+        const mx = cx + (nx - cx) * 0.5;
+        const yTop = firstRect.top + firstRect.height / 2 - base.top;
+        const yBot = lastRect.top + lastRect.height / 2 - base.top;
+
+        childIndices.forEach(idx => {
+          const cr = curBoxes[idx].getBoundingClientRect();
+          const cy = cr.top + cr.height / 2 - base.top;
+          const p = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          p.setAttribute('d', `M${cx},${cy} H${mx}`);
+          svg.appendChild(p);
+        });
+        if (childIndices.length > 1) {
+          const v = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+          v.setAttribute('d', `M${mx},${yTop} V${yBot}`);
+          svg.appendChild(v);
+        }
+        const out = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+        out.setAttribute('d', `M${mx},${ny} H${nx}`);
+        svg.appendChild(out);
+      });
+    }
+  }
+
+  function _scheduleFotMobBracketSvg() {
+    const run = () => document.querySelectorAll('.fm-bk-tree').forEach(_drawFotMobBracketSvg);
+    requestAnimationFrame(() => { run(); setTimeout(run, 180); });
+  }
+  window.addEventListener('resize', () => {
+    clearTimeout(window.__fmBkResizeTimer);
+    window.__fmBkResizeTimer = setTimeout(_scheduleFotMobBracketSvg, 120);
+  });
+
+  function _buildVisualBracketTreeHtml(koSize, pi) {
+    const is16 = koSize >= 16;
+    const r16Pairs = [
+      ['Seed #1', 'Seed #16 (2nd Ch #4)'],
+      ['Seed #8', 'Seed #9'],
+      ['Seed #4', 'Seed #13 (2nd Ch #1)'],
+      ['Seed #5', 'Seed #12'],
+      ['Seed #2', 'Seed #15 (2nd Ch #3)'],
+      ['Seed #7', 'Seed #10'],
+      ['Seed #3', 'Seed #14 (2nd Ch #2)'],
+      ['Seed #6', 'Seed #11'],
+    ];
+    const qfPairs = [
+      ['Winner R16 #1', 'Winner R16 #2'],
+      ['Winner R16 #3', 'Winner R16 #4'],
+      ['Winner R16 #5', 'Winner R16 #6'],
+      ['Winner R16 #7', 'Winner R16 #8'],
+    ];
+    const sfPairs = [
+      ['Winner QF 1', 'Winner QF 2'],
+      ['Winner QF 3', 'Winner QF 4'],
+    ];
+    const renderMatchBox = (a, b, tag, isFinal) => `
+      <div class="fm-bk-box${isFinal ? ' is-final' : ''}">
+        <div class="fm-bk-tag">${_esc(tag)}</div>
+        <div class="fm-bk-slot"><span>${_esc(a)}</span><i>–</i></div>
+        <div class="fm-bk-slot"><span>${_esc(b)}</span><i>–</i></div>
+      </div>`;
+    const r16Col = is16
+      ? `<div class="fm-bk-col fm-bk-col--r16" data-col-round="r16">
+           <div class="fm-bk-head">Round of 16 <span>8</span></div>
+           <div class="fm-bk-stack">${r16Pairs.map((pair, i) => `<div class="fm-bk-node">${renderMatchBox(pair[0], pair[1], `R16 · M${i + 1}`, false)}</div>`).join('')}</div>
+         </div>`
+      : '';
+    const qfCol = `<div class="fm-bk-col fm-bk-col--qf" data-col-round="qf">
+        <div class="fm-bk-head">Quarter-finals <span>4</span></div>
+        <div class="fm-bk-stack">${qfPairs.map((pair, i) => `<div class="fm-bk-node">${renderMatchBox(is16 ? pair[0] : `Seed #${i * 2 + 1}`, is16 ? pair[1] : `Seed #${8 - i * 2}`, `QF ${i + 1}`, false)}</div>`).join('')}</div>
+      </div>`;
+    const sfCol = `<div class="fm-bk-col fm-bk-col--sf" data-col-round="sf">
+        <div class="fm-bk-head">Semi-finals <span>2</span></div>
+        <div class="fm-bk-stack">${sfPairs.map((pair, i) => `<div class="fm-bk-node">${renderMatchBox(pair[0], pair[1], `SF ${i + 1}`, false)}</div>`).join('')}</div>
+      </div>`;
+    const finalCol = `<div class="fm-bk-col fm-bk-col--final" data-col-round="final">
+        <div class="fm-bk-head">Grand Final <span>1 Match</span></div>
+        <div class="fm-bk-stack">
+          <div class="fm-bk-node">
+            ${renderMatchBox('Winner SF 1', 'Winner SF 2', 'FINAL', true)}
+            <div class="fm-bk-trophy">
+              <span class="fm-bk-cup" aria-hidden="true"><i data-lucide="trophy" class="w-4 h-4"></i></span>
+              <div><strong>Champion</strong><small>Winner of Final</small></div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    const activeRound = _resolveBracketRound(is16);
+    const roundPills = [
+      ...(is16 ? [['r16', 'Round of 16']] : []),
+      ['qf', 'Quarter-finals'],
+      ['sf', 'Semi-finals'],
+      ['final', 'Final'],
+      ['all', 'Full Tree'],
+    ].map(([k, lbl]) => `<button type="button" class="fm-bk-round-pill${activeRound === k ? ' is-active' : ''}" data-bround="${k}" data-click="HubEngine.bracketSelectRound" data-click-args='["${k}"]'>${lbl}</button>`).join('');
+    _scheduleFotMobBracketSvg();
+    return `<div class="fm-bk-round-bar" role="group" aria-label="Select bracket round">${roundPills}</div>
+      <div class="fm-bk-scroll" role="region" aria-label="Knockout bracket tree">
+        <div class="fm-bk-tree${is16 ? ' is-16' : ' is-8'}" data-round="${_esc(activeRound)}">
+          ${r16Col}${qfCol}${sfCol}${finalCol}
+        </div>
+      </div>`;
+  }
+
   function _buildProjectedSeedingPanel(groupContext) {
+    const pi = groupContext?.play_in_stage;
+    if (pi && pi.enabled) {
+      const ng = Number(pi.num_groups || 6);
+      const gs = Number(pi.group_size || 3);
+      const adv = Number(pi.direct_per_group || 2);
+      const direct = ng * adv;
+      const piAdv = Number(pi.advancement_count || 4);
+      const koSize = direct + piAdv;
+      return `<section class="fm-ko-shell mb-6" aria-label="Knockout bracket preview">
+        <div class="fm-ko-summary" aria-label="Qualification pathway">
+          <span class="fm-ko-step-pill"><b>1</b> Groups ${ng}×${gs} <small>${direct} direct</small></span>
+          <span class="fm-ko-sep" aria-hidden="true">→</span>
+          <span class="fm-ko-step-pill is-pi"><b>2</b> ${_esc(pi.name || 'Second Chance')} <small>Top ${piAdv}</small></span>
+          <span class="fm-ko-sep" aria-hidden="true">→</span>
+          <span class="fm-ko-step-pill is-ko"><b>3</b> Knockout <small>${koSize} players</small></span>
+        </div>
+        ${_buildVisualBracketTreeHtml(koSize, pi)}
+      </section>`;
+    }
     const pairs = Array.isArray(groupContext?.projected_seeding_pairs)
       ? groupContext.projected_seeding_pairs
       : [];
     if (!pairs.length) return '';
 
-    const title = groupContext?.projected_seeding_title || 'Projected Seeding (Cross-Match)';
-    return `<div class="hub-glass rounded-xl p-4 border border-transparent bg-cyan-400/[0.04] mb-5">
-      <p class="text-xs font-bold text-[color:var(--ol-saffron)] mb-3">${_esc(title)}</p>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        ${pairs.map((pair) => `
-          <div class="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 flex items-center justify-between text-xs font-semibold text-white">
-            <span>${_esc(pair?.p1_label || '?')}</span>
-            <span class="text-xs text-gray-500">vs</span>
-            <span>${_esc(pair?.p2_label || '?')}</span>
-          </div>
-        `).join('')}
-      </div>
-    </div>`;
+    const koSize = pairs.length * 2;
+    return `<section class="fm-ko-shell mb-6" aria-label="Projected knockout bracket">
+      <p class="text-xs font-bold text-[color:var(--ol-saffron)] mb-3">${_esc(groupContext?.projected_seeding_title || 'Knockout Bracket Tree')}</p>
+      ${_buildVisualBracketTreeHtml(koSize, null)}
+    </section>`;
   }
 
   function _buildBracketGroupTables(groups, message, groupContext) {
@@ -6056,74 +6271,67 @@ const HubEngine = (() => {
       groupSections.forEach((group) => {
         const rounds = Array.isArray(group?.rounds) ? group.rounds : [];
         if (!rounds.length) return;
+        const gName = group?.group_name || 'Group';
+        const isPlayIn = /second\s*chance|play[-\s]?in/i.test(gName);
+        const letter = _groupLetter(gName, isPlayIn);
+        const accent = _groupAccentColor(gName, isPlayIn);
+        const totalMatches = rounds.reduce((acc, r) => acc + ((r.matches || []).length), 0);
 
-        // Premium group header
-        groupedHtml += `<div class="mb-10">`;
-        groupedHtml += `<div class="flex items-center gap-3 mb-6">`;
-        groupedHtml += `<div class="w-8 h-8 rounded-lg bg-white/10 flex items-center justify-center border border-white/15"><i data-lucide="flag" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i></div>`;
-        groupedHtml += `<h3 class="font-display font-bold text-2xl text-white">${_esc(group?.group_name || 'Group')}</h3>`;
-        groupedHtml += `</div>`;
+        groupedHtml += `<section class="fm-day-card" style="--gcol:${accent}">
+          <header class="fm-day-head">
+            <div class="flex items-center gap-2.5 min-w-0">
+              <span class="ol-grp-crest ol-grp-crest--sm" aria-hidden="true">${_esc(letter)}</span>
+              <h3 class="truncate">${_esc(gName)}</h3>
+            </div>
+            <span>${totalMatches} ${totalMatches === 1 ? 'match' : 'matches'}</span>
+          </header>
+          <div class="fm-day-body">`;
 
         rounds.forEach((round) => {
           const title = round?.round_name || (round?.round_number ? `Round ${round.round_number}` : 'Round');
           const matches = round.matches || [];
-          if (!matches.length) return;
-
-          groupedHtml += `<div class="mb-6">`;
-          groupedHtml += `<div class="flex items-center gap-3 mb-4">`;
-          groupedHtml += `<span class="text-xs font-bold text-gray-500">${_esc(title)}</span>`;
-          groupedHtml += `<div class="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent"></div>`;
-          groupedHtml += `</div>`;
-
-          groupedHtml += `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">`;
           matches.forEach((m) => {
             const p1 = m.participant1 || { name: 'TBD', score: null, is_winner: false };
             const p2 = m.participant2 || { name: 'TBD', score: null, is_winner: false };
             const isLive = m.state === 'live';
             const isDone = m.state === 'completed' || m.state === 'forfeit';
+            const isMine = _isMyMatch(m);
+            const showScore = isLive || isDone;
 
-            const p1Avatar = _renderAvatarInner(p1.name || 'TBD', p1.logo_url || '', 'text-xs font-semibold text-white flex items-center justify-center', 'w-full h-full object-cover');
-            const p2Avatar = _renderAvatarInner(p2.name || 'TBD', p2.logo_url || '', 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
-
-            const p1NameCls = p1.is_winner ? 'font-display font-bold text-sm text-white' : (isDone && !p1.is_winner ? 'font-display text-sm text-gray-500' : 'font-display text-sm text-white');
-            const p2NameCls = p2.is_winner ? 'font-display font-bold text-sm text-white' : (isDone && !p2.is_winner ? 'font-display text-sm text-gray-500' : 'font-display text-sm text-white');
-            const p1ScoreCls = p1.is_winner ? 'font-black text-[#7fd3a0]' : 'text-gray-500';
-            const p2ScoreCls = p2.is_winner ? 'font-black text-[#7fd3a0]' : 'text-gray-500';
-
-            let stateHtml = '';
+            let centerHtml = '';
             if (isLive) {
-              stateHtml = `<span class="flex items-center gap-1.5 text-xs font-black text-[#f0857b]"><span class="w-1.5 h-1.5 rounded-full bg-[#f0857b] animate-pulse"></span> LIVE</span>`;
+              centerHtml = `<div class="fm-center is-live"><span class="fm-live-badge">LIVE</span><strong class="fm-score">${_esc(String(p1.score ?? 0))} - ${_esc(String(p2.score ?? 0))}</strong></div>`;
             } else if (isDone) {
-              stateHtml = `<span class="text-xs font-bold text-gray-600">FT</span>`;
+              centerHtml = `<div class="fm-center is-done"><strong class="fm-score">${_esc(String(p1.score ?? 0))} - ${_esc(String(p2.score ?? 0))}</strong><small>${m.state === 'forfeit' ? 'WO' : 'FT'}</small></div>`;
+            } else if (m.scheduled_at) {
+              const clockStr = _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' });
+              const dayShort = _formatDate(m.scheduled_at, { day: 'numeric', month: 'short' });
+              centerHtml = `<div class="fm-center is-time"><strong>${_esc(clockStr)}</strong><small>${_esc(dayShort)}</small></div>`;
             } else {
-              const upLabel = m.state === 'check_in' ? 'CI' : m.state === 'ready' ? 'RDY' : 'VS';
-              stateHtml = `<span class="text-xs font-semibold px-1.5 py-0.5 rounded bg-white/10 text-gray-300">${upLabel}</span>`;
+              const upLabel = m.state === 'check_in' ? 'Check-in' : m.state === 'ready' ? 'Ready' : 'TBD';
+              centerHtml = `<div class="fm-center is-tbd"><strong>${_esc(upLabel)}</strong></div>`;
             }
 
-            groupedHtml += `
-              <div class="rounded-xl bg-white/[0.04] p-4 transition hover:bg-white/[0.07]">
-                <div class="flex items-center justify-between">
-                  <div class="flex items-center gap-3 flex-1 min-w-0">
-                    <div class="w-8 h-8 rounded bg-white/10 overflow-hidden shrink-0">${p1Avatar}</div>
-                    <span class="${p1NameCls} truncate">${_esc(p1.name)}</span>
-                  </div>
-                  <div class="flex items-center gap-3 shrink-0 mx-4">
-                    <span class="${p1ScoreCls}">${p1.score != null ? p1.score : '-'}</span>
-                    ${stateHtml}
-                    <span class="${p2ScoreCls}">${p2.score != null ? p2.score : '-'}</span>
-                  </div>
-                  <div class="flex items-center gap-3 flex-1 min-w-0 justify-end">
-                    <span class="${p2NameCls} truncate text-right">${_esc(p2.name)}</span>
-                    <div class="w-8 h-8 rounded bg-white/10 overflow-hidden shrink-0">${p2Avatar}</div>
-                  </div>
+            groupedHtml += `<article class="fm-match-row${isMine ? ' is-mine' : ''}">
+              <div class="fm-match-meta"><span>${_esc(title)}</span>${isMine ? '<b class="fm-my-dot">YOUR MATCH</b>' : ''}</div>
+              <div class="fm-match-grid${showScore ? ' has-score' : ''}">
+                <div class="fm-side fm-side--left${p1.is_winner ? ' is-win' : ''}">
+                  <span class="fm-pname">${_esc(p1.name || 'TBD')}</span>
+                  <span class="fm-av" aria-hidden="true">${_renderAvatarInner(p1.name || 'TBD', p1.logo_url || '', 'hub-decision-initial', 'hub-decision-image')}</span>
+                  ${showScore ? `<b class="fm-mscore">${_esc(String(p1.score ?? 0))}</b>` : ''}
                 </div>
-              </div>`;
+                ${centerHtml}
+                <div class="fm-side fm-side--right${p2.is_winner ? ' is-win' : ''}">
+                  <span class="fm-av" aria-hidden="true">${_renderAvatarInner(p2.name || 'TBD', p2.logo_url || '', 'hub-decision-initial', 'hub-decision-image')}</span>
+                  <span class="fm-pname">${_esc(p2.name || 'TBD')}</span>
+                  ${showScore ? `<b class="fm-mscore">${_esc(String(p2.score ?? 0))}</b>` : ''}
+                </div>
+              </div>
+            </article>`;
           });
-          groupedHtml += `</div>`;
-          groupedHtml += `</div>`;
         });
 
-        groupedHtml += `</div>`;
+        groupedHtml += `</div></section>`;
       });
 
       tree.innerHTML = groupedHtml;
@@ -6230,6 +6438,106 @@ const HubEngine = (() => {
   // ──────────────────────────────────────────────────────────
   // Standings Tab — Async Fetch & Render
   // ──────────────────────────────────────────────────────────
+  function _groupAccentColor(name, isPlayIn) {
+    if (isPlayIn) return '#e5c178';
+    const m = String(name || '').match(/([A-H])\s*$/i);
+    const idx = m ? (m[1].toUpperCase().charCodeAt(0) - 65) : 0;
+    const palette = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#32ade6', '#ff375f', '#64d2ff', '#ffd60a'];
+    return palette[Math.abs(idx) % palette.length];
+  }
+
+  function _groupLetter(name, isPlayIn) {
+    if (isPlayIn) return '2C';
+    const m = String(name || '').match(/([A-H])\s*$/i);
+    return m ? m[1].toUpperCase() : 'G';
+  }
+
+  let _standingsMode = 'short'; // FotMob-style 'short' (P, GD, PTS) vs 'full' (PL, W, D, L, +/-, GD, PTS)
+
+  function setStandingsMode(mode) {
+    _standingsMode = mode === 'full' ? 'full' : 'short';
+    if (_standingsCache) _renderStandings(_standingsCache);
+  }
+
+  function _renderGroupTable(group, isMine, forceShort) {
+    const settled = group.standings.some(row => row.is_advancing || row.is_eliminated || row.qualification_zone === 'second_chance');
+    const hasResults = group.standings.some(row => row.matches_played);
+    const isPlayIn = group.stage_role === 'play_in';
+    const isFull = !forceShort && _standingsMode === 'full';
+    const advCount = Number(group.advancement_count || (isPlayIn ? 4 : 2));
+    const accent = _groupAccentColor(group.name, isPlayIn);
+    const letter = _groupLetter(group.name, isPlayIn);
+    const hint = isPlayIn
+      ? (settled ? `Final · Top ${advCount} qualify for Knockout` : `Stage 2 · Fresh 0-pt table · Top ${advCount} qualify`)
+      : (settled ? 'Final group standings' : hasResults ? 'Qualification pending' : 'Fixtures scheduled — awaiting kickoff');
+    const rows = group.standings.map((row, idx) => {
+      let status = '';
+      if (row.qualification_zone === 'direct_knockout') status = 'Direct R16';
+      else if (row.qualification_zone === 'second_chance') status = 'Second Chance';
+      else if (row.is_advancing) status = 'Qualified';
+      else if (row.is_eliminated) status = 'Eliminated';
+      else if (row.tie_pending) status = 'Tie pending';
+      const pos = idx + 1;
+      const zone = pos <= advCount ? 'direct' : (!isPlayIn && pos === advCount + 1 ? 'play_in' : 'out');
+      const gdVal = Number(row.goal_difference || 0);
+      const gdTxt = (gdVal > 0 ? '+' : '') + String(gdVal);
+      const gf = Number(row.goals_for ?? row.points_for ?? 0);
+      const ga = Number(row.goals_against ?? row.points_against ?? 0);
+      const fullCols = isFull
+        ? `<td>${_esc(Number(row.won ?? row.wins ?? 0))}</td><td>${_esc(Number(row.drawn ?? row.draws ?? 0))}</td><td>${_esc(Number(row.lost ?? row.losses ?? 0))}</td><td class="ol-gfga">${_esc(`${gf}-${ga}`)}</td>`
+        : '';
+      return `<tr data-zone="${zone}"${row.is_you ? ' data-mine' : ''}>
+        <td>${hasResults ? _esc(row.rank || pos) : pos}</td>
+        <th scope="row"><div class="ol-group-identity">
+          ${_renderPortrait(row.name, row.logo_url, 'ol-group-avatar')}
+          <span class="ol-player-name" title="${_esc(row.name)}">${_esc(row.name)}</span>${row.is_you ? '<small class="ol-you-pill">YOU</small>' : ''}${status ? `<small class="ol-zone-tag">${status}</small>` : ''}
+        </div></th>
+        <td>${_esc(Number(row.matches_played || 0))}</td>
+        ${fullCols}
+        <td>${_esc(gdTxt)}</td>
+        <td>${_esc(row.points ?? 0)}</td>
+      </tr>`;
+    }).join('');
+    const badge = isPlayIn
+      ? '<span class="ol-grp-tag ol-grp-tag--pi">Stage 2</span>'
+      : (isMine ? '<span class="ol-grp-tag ol-grp-tag--mine">Your Group</span>' : '');
+    const legend = isPlayIn
+      ? `<div class="ol-zone-legend"><span><i class="is-dir"></i>Top ${advCount} qualify for Knockout</span></div>`
+      : `<div class="ol-zone-legend"><span><i class="is-dir"></i>Top ${advCount} Direct R16</span><span><i class="is-pi"></i>#${advCount + 1} Second Chance</span></div>`;
+    const headCols = isFull
+      ? `<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col">PL</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col">+/-</th><th scope="col">GD</th><th scope="col">PTS</th>`
+      : `<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">PTS</th>`;
+    const colGroup = isFull
+      ? `<colgroup><col class="ol-rank"><col style="min-width:120px"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat"><col class="ol-stat-xs"><col class="ol-stat-xs"></colgroup>`
+      : `<colgroup><col class="ol-rank"><col><col class="ol-stat"><col class="ol-stat"><col class="ol-stat"></colgroup>`;
+    return `<section class="ol-group-table-block" style="--gcol:${accent}"${isPlayIn ? ' data-stage="play_in"' : ''}>
+      <header class="ol-grp-head">
+        <span class="ol-grp-crest" aria-hidden="true">${_esc(letter)}</span>
+        <div class="ol-grp-title-wrap">
+          <div class="ol-grp-title-row"><h3>${_esc(group.name)}</h3>${badge}</div>
+          <p>${hint}</p>
+        </div>
+      </header>
+      <div class="ol-table-scroll">
+        <table class="ol-group-table${isFull ? ' is-full' : ''}" aria-label="${_esc(group.name)} standings">
+          ${colGroup}
+          <thead><tr>${headCols}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
+      ${legend}
+    </section>`;
+  }
+
+  function _renderMyGroupPreview(data) {
+    const panel = document.getElementById('hub-overview-group-preview');
+    if (!panel) return;
+    const playInMine = data?.groups?.find(group => group.stage_role === 'play_in' && group.standings?.some(row => row.is_you));
+    const mine = playInMine || data?.groups?.find(group => group.standings?.some(row => row.is_you));
+    panel.hidden = !mine || _shell?.dataset.participationState !== 'grouped';
+    if (!panel.hidden) panel.innerHTML = _renderGroupTable(mine, true, true);
+  }
+
   async function _fetchStandings() {
     const url = _shell?.dataset.apiStandings;
     if (!url) return;
@@ -6243,6 +6551,7 @@ const HubEngine = (() => {
       if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
       const data = await resp.json();
       _standingsCache = data;
+      _renderMyGroupPreview(data);
       _hide('standings-skeleton');
       _renderStandings(data);
     } catch (err) {
@@ -6368,36 +6677,31 @@ const HubEngine = (() => {
       html += `</tbody></table></div>`;
     }
 
-    // Put the player's group first and keep the authoritative row order.
+    // Separate Stage 2 (Second Chance Group) cleanly from Stage 1 Groups, putting the player's group first.
     else if (Array.isArray(data.groups) && data.groups.length) {
-      const mine = data.groups.find(group => group.standings?.some(row => row.is_you));
-      const groups = mine ? [mine, ...data.groups.filter(group => group !== mine)] : data.groups;
-      for (const group of groups) {
-        const settled = group.standings.some(row => row.is_advancing || row.is_eliminated);
-        const hasResults = group.standings.some(row => row.matches_played);
-        const hint = settled ? 'Final group standings'
-          : hasResults ? 'Qualification pending' : 'Fixtures have yet to be played';
-        const rows = group.standings.map(row => {
-          const status = row.is_advancing ? 'Qualified' : row.is_eliminated ? 'Eliminated' : row.tie_pending ? 'Tie pending' : '';
-          return `<tr${row.is_you ? ' data-mine' : ''}>
-            <td>${hasResults ? _esc(row.rank || '–') : '–'}</td>
-            <th scope="row"><div class="ol-group-identity">
-              ${_renderPortrait(row.name, row.logo_url, 'ol-group-avatar')}
-              <span>${_esc(row.name)}${row.is_you ? '<small>You</small>' : ''}${status ? `<small>${status}</small>` : ''}</span>
-            </div></th>
-            <td>${_esc(row.matches_played || 0)}</td>
-            <td>${row.goal_difference > 0 ? '+' : ''}${_esc(row.goal_difference || 0)}</td>
-            <td>${_esc(row.points)}</td>
-          </tr>`;
-        }).join('');
-        html += `<section class="ol-group-table-block">
-          <header>${group === mine ? '<span>My group</span>' : ''}<h3>${_esc(group.name)}</h3><p>${hint}</p></header>
-          <table class="ol-group-table" aria-label="${_esc(group.name)} standings">
-            <colgroup><col class="ol-rank"><col><col class="ol-stat"><col class="ol-stat"><col class="ol-stat"></colgroup>
-            <thead><tr><th scope="col" aria-label="Position">#</th><th scope="col">Entrant</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">Pts</th></tr></thead>
-            <tbody>${rows}</tbody>
-          </table>
-        </section>`;
+      html += `<div class="fm-seg-bar" role="group" aria-label="Table detail level">
+        <button type="button" class="fm-seg-btn${_standingsMode !== 'full' ? ' is-active' : ''}" data-click="HubEngine.setStandingsMode" data-click-args='["short"]'>Short</button>
+        <button type="button" class="fm-seg-btn${_standingsMode === 'full' ? ' is-active' : ''}" data-click="HubEngine.setStandingsMode" data-click-args='["full"]'>Full</button>
+      </div>`;
+      const playInGroups = data.groups.filter(g => g.stage_role === 'play_in');
+      const primaryGroups = data.groups.filter(g => g.stage_role !== 'play_in');
+      if (playInGroups.length) {
+        html += `<div class="space-y-4 mb-6"><h3 class="text-xs font-bold uppercase tracking-wider text-amber-300/90">Stage 2 · ${_esc(data.play_in_name || 'Second Chance Group')}</h3>`;
+        for (const group of playInGroups) {
+          const isMine = group.standings?.some(row => row.is_you);
+          html += _renderGroupTable(group, isMine);
+        }
+        html += `</div>`;
+      }
+      if (primaryGroups.length) {
+        if (playInGroups.length) {
+          html += `<h3 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Stage 1 · Group Stage</h3>`;
+        }
+        const mine = primaryGroups.find(group => group.standings?.some(row => row.is_you));
+        const ordered = mine ? [mine, ...primaryGroups.filter(group => group !== mine)] : primaryGroups;
+        for (const group of ordered) {
+          html += _renderGroupTable(group, group === mine);
+        }
       }
     } else {
       _show('standings-empty');
@@ -7118,42 +7422,10 @@ const HubEngine = (() => {
           const lobbyOpen = hasLobby && lobbyWindow.isOpen;
           const lobbyClosed = lobbyWindow.isClosed;
 
-          const stateColors = { live: '#f0857b', ready: '#7fd3a0', check_in: '#E2B761', scheduled: '#FFB800', pending_result: '#f97316' };
-          const borderColor = lobbyClosed ? '#f0857b' : (stateColors[stateRaw] || '#4B5563');
-
-          // Status label with lobby awareness
-          let statusLabel;
-          if (lobbyClosed && !isLive) {
-            statusLabel = 'Lobby Closed';
-          } else if (lobbyOpen && !isLive) {
-            statusLabel = 'Lobby Open';
-          } else {
-            statusLabel = m.state_display || m.state || 'Scheduled';
-          }
-
-          // Badge classes
-          let badgeCls;
-          if (lobbyClosed && !isLive) {
-            badgeCls = 'bg-[#f0857b]/10 text-[#f0857b] border-[#f0857b]/30';
-          } else if (isLive) {
-            badgeCls = 'bg-[#f0857b]/10 text-[#f0857b] border-[#f0857b]/30';
-          } else if (lobbyOpen || isReady) {
-            badgeCls = 'bg-[#7fd3a0]/10 text-[#7fd3a0] border-[#7fd3a0]/30';
-          } else if (stateRaw === 'pending_result') {
-            badgeCls = 'bg-orange-500/10 text-orange-400 border-orange-500/30';
-          } else {
-            badgeCls = 'bg-[#FFB800]/10 text-[#FFB800] border-[#FFB800]/30';
-          }
-
-          // Badge icon
-          let badgeIcon;
-          if (lobbyClosed && !isLive) {
-            badgeIcon = '<i data-lucide="lock" class="w-3 h-3"></i>';
-          } else if (isLive) {
-            badgeIcon = '<span class="w-1.5 h-1.5 rounded-full bg-[#f0857b] animate-pulse"></span>';
-          } else {
-            badgeIcon = '<i data-lucide="clock" class="w-3 h-3"></i>';
-          }
+          const tone = isLive || lobbyClosed ? 'alert' : (lobbyOpen || isReady ? 'ready' : 'neutral');
+          const statusLabel = m.result_state_label || (lobbyClosed && !isLive
+            ? 'Lobby closed'
+            : (lobbyOpen && !isLive ? 'Lobby open' : (m.state_display || m.state || 'Scheduled')));
 
           const p1Name = m?.p1_name || (!isStaff ? 'You' : 'TBD');
           const p2Name = m?.p2_name || m?.opponent_name || 'TBD';
@@ -7163,7 +7435,6 @@ const HubEngine = (() => {
           const p2AvatarHtml = _renderAvatarInner(p2Name, p2Logo, 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
           const kickoffLabel = _matchKickoffLabel(m);
           const lobbyCode = m.lobby_info?.lobby_code || '';
-          const showScoreline = isLive;
 
           // Presence indicator dots
           const p1OnlineDot = m.p1_online
@@ -7182,19 +7453,13 @@ const HubEngine = (() => {
           const p1NameCls = isP1You ? 'text-[color:var(--ol-saffron)]' : 'text-white';
           const p2NameCls = (!isP1You && isParticipantOwn) ? 'text-[color:var(--ol-saffron)]' : 'text-gray-300';
 
-          // Card styling — compact glassmorphism
-          const closedDim = (lobbyClosed && !isLive) ? ' opacity-80' : '';
-          const glowShadow = isLive ? '' : '';
-          const cardCls = `bg-black/40 backdrop-blur-md border border-white/10 rounded-xl overflow-hidden border-l-4 relative group hover:bg-white/[0.04] transition${closedDim} ${glowShadow}`;
-
           html += `
-            <article class="${cardCls}" style="border-left-color:${borderColor}">
-              ${isLive ? '<div class="absolute inset-0 bg-gradient-to-r from-[#f0857b]/5 to-transparent pointer-events-none"></div>' : ''}
+            <article class="hub-match-record" data-tone="${tone}">
               <div class="relative p-4 md:px-5 md:py-4">
                 <!-- Top row: Round info + Status Badge -->
                 <div class="flex items-center justify-between mb-3">
                   <span class="text-xs text-gray-500 ">${_esc(m.round_name || 'Round')} · #${_esc(String(m.match_number || ''))}</span>
-                  <span class="hub-badge ${badgeCls} shrink-0">${badgeIcon} ${_esc(statusLabel)}</span>
+                  <span class="hub-match-record-label">${_esc(statusLabel)}</span>
                 </div>
 
                 <!-- Middle row: Team A → VS/Score → Team B -->
@@ -7207,10 +7472,7 @@ const HubEngine = (() => {
                     </div>
                   </div>
                   <div class="shrink-0 px-1">
-                    ${showScoreline
-                      ? `<div class="flex items-center gap-2"><span class="font-black text-xl text-white">${Number(m.p1_score || 0)}</span><span class="text-xs font-black text-gray-600 bg-black/60 px-1.5 py-0.5 rounded">${isLive ? 'LIVE' : 'FT'}</span><span class="font-black text-xl text-white">${Number(m.p2_score || 0)}</span></div>`
-                      : `<span class="font-black text-xs text-gray-600 bg-black/50 px-3 py-1.5 rounded-lg border border-white/5">VS</span>`
-                    }
+                    <span class="hub-match-record-label" aria-hidden="true">v</span>
                   </div>
                   <div class="flex flex-col items-center gap-2 flex-1 min-w-0 text-center md:flex-row md:gap-3 md:text-left">
                     <div class="relative w-12 h-12 rounded-lg bg-[#0b0c0c] overflow-visible shrink-0">
@@ -7231,7 +7493,6 @@ const HubEngine = (() => {
                   ${m.lobby_info?.map ? `<div class="flex items-center gap-1 text-gray-500"><i data-lucide="map-pin" class="w-3 h-3"></i><span class="text-xs">${_esc(m.lobby_info.map)}</span></div>` : ''}
                   ${m.lobby_info?.server ? `<span class="px-1.5 py-0.5 rounded text-xs font-bold bg-white/4 border border-white/8 text-gray-600">${_esc(m.lobby_info.server)}</span>` : ''}
                   ${lobbyCode ? `<div class="flex items-center gap-1.5 text-[color:var(--ol-saffron)]"><i data-lucide="key-round" class="w-3 h-3"></i><span class="">Room ${_esc(lobbyCode)}</span></div>` : ''}
-                  ${(lobbyClosed && !isLive) ? '<div class="flex items-center gap-1.5 text-[#f0857b]"><i data-lucide="timer-off" class="w-3 h-3"></i><span class="">Expired</span></div>' : ''}
                   ${m.result_state_label === 'Staff Review' ? '<span class="px-2 py-0.5 rounded text-xs font-black bg-orange-500/12 border border-orange-500/30 text-orange-400">Staff Review</span>' : ''}
                   ${m.result_state_label === 'Awaiting Result' ? '<span class="px-2 py-0.5 rounded text-xs font-black bg-orange-500/8 border border-orange-500/20 text-orange-500/80">Awaiting Result</span>' : ''}
                 </div>
@@ -7668,7 +7929,9 @@ const HubEngine = (() => {
         enter_room: 'Room open', in_progress: 'Live', report_result: 'Report result', awaiting_opponent_report: 'Score sent',
         disputed: 'Under review',
       }[target.next_step && target.next_step.code];
-      statusEl.textContent = stepBadge || (isLive ? 'Live' : (isWarmup ? 'Room Open' : (target.state_display || 'Ready')));
+      statusEl.textContent = lobbyWindow.isClosed && !isLive && !isReady && (!stepBadge || stepBadge === 'Scheduled')
+        ? 'Lobby closed'
+        : stepBadge || (isLive ? 'Live' : (isWarmup ? 'Room open' : (target.state_display || 'Ready')));
     }
     if (roundEl) roundEl.textContent = `${target.round_name || 'Round'} · Match ${target.match_number || ''}`;
     if (titleEl) {
@@ -7876,10 +8139,62 @@ const HubEngine = (() => {
     }
   }
 
-  // ── Schedule date tape state ──
-  let _scheduleSelectedDay = null; // null = show all (default: today)
+  // ── Schedule date tape & FotMob group filter state ──
+  let _scheduleSelectedDay = null; // null = show all
+  let _scheduleSelectedGroup = null; // null = all groups
+
+  function scheduleSelectGroup(groupName) {
+    _scheduleSelectedGroup = groupName || null;
+    if (_scheduleMatchesCache) _renderScheduleMatches(_scheduleMatchesCache);
+  }
+
+  function _renderOverviewMyFixtures(data) {
+    const box = document.getElementById('hub-overview-my-fixtures');
+    if (!box) return;
+    const all = [
+      ...(data?.active_matches || []),
+      ...(data?.match_history || []),
+    ].filter(m => m.state !== 'cancelled');
+    const mine = all.filter(m => Boolean(m.is_my_match));
+    const list = (mine.length ? mine : all).slice(0, 3);
+    if (!list.length) { box.hidden = true; return; }
+    const heading = mine.length ? 'Your Upcoming Fixtures' : 'Upcoming Tournament Fixtures';
+    const rowsHtml = list.map(m => {
+      const isComplete = ['completed', 'forfeit'].includes(m.state);
+      const isLive = m.state === 'live';
+      const p1Name = m.p1_name || 'TBD';
+      const p2Name = m.p2_name || 'TBD';
+      let mid = '';
+      if (isLive) mid = `<div class="fm-center is-live"><span class="fm-live-badge">LIVE</span><strong class="fm-score">${_esc(String(m.p1_score ?? 0))} - ${_esc(String(m.p2_score ?? 0))}</strong></div>`;
+      else if (isComplete) mid = `<div class="fm-center is-done"><strong class="fm-score">${_esc(String(m.p1_score ?? 0))} - ${_esc(String(m.p2_score ?? 0))}</strong><small>FT</small></div>`;
+      else if (m.scheduled_at) {
+        const dayShort = _formatDate(m.scheduled_at, { day: 'numeric', month: 'short' });
+        const clockStr = _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' });
+        mid = `<div class="fm-center is-time"><strong>${_esc(clockStr)}</strong><small>${_esc(dayShort)}</small></div>`;
+      } else {
+        mid = `<div class="fm-center is-tbd"><strong>TBD</strong></div>`;
+      }
+      const showScore = isLive || isComplete;
+      return `<div class="fm-match-row${m.is_my_match ? ' is-mine' : ''}">
+        <div class="fm-match-grid${showScore ? ' has-score' : ''}">
+          <div class="fm-side fm-side--left"><span class="fm-pname">${_esc(p1Name)}</span><span class="fm-av" aria-hidden="true">${_renderAvatarInner(p1Name, m.p1_logo_url, 'hub-decision-initial', 'hub-decision-image')}</span>${showScore ? `<b class="fm-mscore">${_esc(String(m.p1_score ?? 0))}</b>` : ''}</div>
+          ${mid}
+          <div class="fm-side fm-side--right"><span class="fm-av" aria-hidden="true">${_renderAvatarInner(p2Name, m.p2_logo_url, 'hub-decision-initial', 'hub-decision-image')}</span><span class="fm-pname">${_esc(p2Name)}</span>${showScore ? `<b class="fm-mscore">${_esc(String(m.p2_score ?? 0))}</b>` : ''}</div>
+        </div>
+      </div>`;
+    }).join('');
+    box.hidden = false;
+    box.innerHTML = `<div class="fm-day-card" style="margin-bottom:0">
+      <header class="fm-day-head">
+        <h3>${_esc(heading)}</h3>
+        <button type="button" class="fm-ov-link" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Full schedule →</button>
+      </header>
+      <div class="fm-day-body">${rowsHtml}</div>
+    </div>`;
+  }
 
   function _renderScheduleMatches(data) {
+    _renderOverviewMyFixtures(data);
     const skeleton = document.getElementById('schedule-match-skeleton');
     const empty    = document.getElementById('schedule-match-empty');
     const list     = document.getElementById('schedule-match-list');
@@ -7991,7 +8306,7 @@ const HubEngine = (() => {
         const targetIdx = todayIdx >= 0 ? todayIdx : 0;
         const chips = tape.children;
         if (chips[targetIdx]) {
-          chips[targetIdx].scrollIntoView({ behavior: 'smooth', inline: 'center', block: 'nearest' });
+          chips[targetIdx].scrollIntoView({ behavior: 'auto', inline: 'nearest', block: 'nearest' });
         }
       });
 
@@ -8001,8 +8316,8 @@ const HubEngine = (() => {
       }
     }
 
-    // ── Filter matches by selected day ──
-    const displayMatches = _scheduleSelectedDay
+    // ── Filter matches by selected day & optional group pill ──
+    const dayFiltered = _scheduleSelectedDay
       ? sorted.filter(m => {
           if (_scheduleSelectedDay === 'Unscheduled') return !m.scheduled_at;
           const dt = m.scheduled_at ? new Date(m.scheduled_at) : null;
@@ -8010,137 +8325,99 @@ const HubEngine = (() => {
         })
       : sorted;
 
+    const availGroups = Array.from(new Set(
+      sorted.map(m => m.group_name || m.stage_label || '').filter(g => /^group\s+/i.test(g) || /second chance/i.test(g))
+    )).sort();
+
+    const displayMatches = _scheduleSelectedGroup
+      ? dayFiltered.filter(m => (m.group_name || m.stage_label || '') === _scheduleSelectedGroup)
+      : dayFiltered;
+
     if (displayMatches.length === 0) {
       if (list) list.classList.add('hidden');
       if (empty) {
         empty.classList.remove('hidden');
         empty.innerHTML = `
           <i data-lucide="calendar-x" class="w-10 h-10 text-gray-600 mx-auto mb-3"></i>
-          <p class="text-sm text-gray-500">No matches on this day.</p>
+          <p class="text-sm text-gray-500">No matches found for this filter.</p>
         `;
       }
       if (typeof lucide !== 'undefined') lucide.createIcons();
       return;
     }
 
-    // Re-group display matches by day for rendering
+    // Re-group display matches by day for FotMob card rendering
     const displayGroups = {};
     displayMatches.forEach(m => {
       const day = m.scheduled_at
-        ? _formatDate(m.scheduled_at, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })
-        : 'Unscheduled';
+        ? _formatDate(m.scheduled_at, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+        : 'Time TBD';
       if (!displayGroups[day]) displayGroups[day] = [];
       displayGroups[day].push(m);
     });
 
     let html = _renderIncomingRescheduleInbox(displayMatches);
+    if (availGroups.length > 1) {
+      html += `<div class="fm-filter-pills" role="group" aria-label="Filter fixtures by group">
+        <button type="button" class="fm-pill${!_scheduleSelectedGroup ? ' is-active' : ''}" data-click="HubEngine.scheduleSelectGroup" data-click-args='[null]'>All Groups</button>
+        ${availGroups.map(g => `<button type="button" class="fm-pill${_scheduleSelectedGroup === g ? ' is-active' : ''}" data-click="HubEngine.scheduleSelectGroup" data-click-args='["${_esc(g)}"]'>${_esc(g.replace(/^Group\s+/i, 'Grp '))}</button>`).join('')}
+      </div>`;
+    }
+
     for (const [day, matches] of Object.entries(displayGroups)) {
-      const isToday = day !== 'Unscheduled' && new Date(matches[0].scheduled_at).toDateString() === todayStr;
-      html += `
-        <div class="mb-8">
-          <div class="flex items-center gap-4 mb-6">
-            <div class="px-3 py-1.5 ${isToday ? 'bg-white/5 border-white/15' : 'bg-white/5 border-white/10'} border rounded-lg flex items-center gap-2">
-              <i data-lucide="calendar" class="w-4 h-4 ${isToday ? 'text-[color:var(--ol-saffron)]' : 'text-gray-500'}"></i>
-              <span class="text-xs ${isToday ? 'text-[color:var(--ol-saffron)]' : 'text-white'} font-bold ">${isToday ? 'TODAY' : _esc(day).toUpperCase()}</span>
-            </div>
-            <div class="h-px flex-1 bg-gradient-to-r from-white/10 to-transparent"></div>
-          </div>`;
+      const isToday = day !== 'Time TBD' && matches[0]?.scheduled_at && new Date(matches[0].scheduled_at).toDateString() === todayStr;
+      html += `<section class="fm-day-card"><header class="fm-day-head"><h3>${isToday ? 'Today' : _esc(day)}</h3><span>${matches.length} ${matches.length === 1 ? 'match' : 'matches'}</span></header><div class="fm-day-body">`;
 
       matches.forEach(m => {
-        const stateColors = {
-          live: '#f0857b', ready: '#7fd3a0', check_in: '#E2B761',
-          scheduled: '#FFB800', completed: '#6b7280', cancelled: '#4b5563',
-          forfeit: '#4b5563', disputed: '#f97316'
-        };
-        const color = stateColors[m.state] || '#6b7280';
-        const time = m.scheduled_at
-          ? _formatTime(m.scheduled_at, { hour: '2-digit', minute: '2-digit' })
-          : 'TBD';
+        const isComplete = ['completed', 'forfeit'].includes(m.state);
         const isLive = m.state === 'live';
-        const isCompleted = m.state === 'completed' || m.state === 'forfeit';
-        const isParticipantOwnMatch = Boolean(m.is_my_match && !m.is_staff_view);
+        const isClosed = m.state === 'scheduled' && m.is_my_match && _resolveLobbyWindow(m).isClosed;
+        const p1Name = m.p1_name || 'TBD';
+        const p2Name = m.p2_name || 'TBD';
+        const p1Win = isComplete && Number(m.p1_score) > Number(m.p2_score);
+        const p2Win = isComplete && Number(m.p2_score) > Number(m.p1_score);
 
-        // P4.5 — Prefer participant-friendly copy for review/pending states.
-        const stateLabel = m.result_state_label || m.state_display || m.state || 'Scheduled';
-        const stateBadgeClass = isLive ? 'bg-[#f0857b]/10 text-[#f0857b] border-[#f0857b]/30'
-                              : m.state === 'ready' ? 'bg-[#7fd3a0]/10 text-[#7fd3a0] border-[#7fd3a0]/30'
-                              : m.state === 'disputed' ? 'bg-orange-500/10 text-orange-400 border-orange-500/30'
-                              : m.state === 'pending_result' ? 'bg-orange-500/10 text-orange-400 border-orange-500/30'
-                              : isCompleted ? 'bg-white/5 text-gray-400 border-white/10'
-                              : 'bg-[#FFB800]/10 text-[#FFB800] border-[#FFB800]/30';
-
-        const p1Name = m.is_staff_view
-          ? _esc(m.p1_name || 'TBD')
-          : (isParticipantOwnMatch ? 'You' : _esc(m.p1_name || 'TBD'));
-        const p2Name = m.is_staff_view
-          ? _esc(m.p2_name || 'TBD')
-          : (isParticipantOwnMatch ? _esc(m.opponent_name || 'TBD') : _esc(m.p2_name || 'TBD'));
-
-        const p1Logo = m.p1_logo_url || '';
-        const p2Logo = m.is_staff_view ? (m.p2_logo_url || '') : (m.opponent_logo_url || m.p2_logo_url || '');
-        const isP1You = isParticipantOwnMatch && p1Name === 'You';
-        const p1Border = isP1You ? 'border-white/15 ' : 'border-white/10';
-        const p2Border = (!isP1You && isParticipantOwnMatch) ? 'border-white/15 ' : 'border-white/10';
-        const p1NameClass = isP1You ? 'text-[color:var(--ol-saffron)]' : 'text-white';
-        const p2NameClass = (!isP1You && isParticipantOwnMatch) ? 'text-[color:var(--ol-saffron)]' : 'text-gray-400';
-        const p1AvatarHtml = _renderAvatarInner(m.p1_name || p1Name, p1Logo, 'text-xs font-black text-white', 'w-full h-full object-cover');
-        const p2AvatarHtml = _renderAvatarInner(isParticipantOwnMatch && !m.is_staff_view ? (m.opponent_name || p2Name) : (m.p2_name || p2Name), p2Logo, 'text-xs font-black text-white', 'w-full h-full object-cover');
-
-        // Score display for completed matches
-        let centerContent;
-        if (isLive || isCompleted) {
-          const leftScore = isParticipantOwnMatch ? (m.your_score ?? 0) : (m.p1_score ?? 0);
-          const rightScore = isParticipantOwnMatch ? (m.opponent_score ?? 0) : (m.p2_score ?? 0);
-          const leftNum = Number(leftScore);
-          const rightNum = Number(rightScore);
-          const leftWon = leftNum > rightNum;
-          const leftClass = leftWon ? 'text-[#7fd3a0] glow-text-success' : 'text-gray-500';
-          const rightClass = !leftWon && rightNum > leftNum ? 'text-[#7fd3a0] glow-text-success' : 'text-gray-500';
-          centerContent = `
-            <div class="flex items-center gap-4">
-              <span class="font-bold text-xl ${leftClass}">${leftScore}</span>
-              <span class="text-xs text-gray-600 bg-black/50 px-2 py-0.5 rounded">${isCompleted ? 'FT' : 'LIVE'}</span>
-              <span class="font-bold text-xl ${rightClass}">${rightScore}</span>
-            </div>`;
+        let centerHtml = '';
+        if (isLive) {
+          centerHtml = `<div class="fm-center is-live"><span class="fm-live-badge">LIVE</span><strong class="fm-score">${_esc(String(m.p1_score ?? 0))} - ${_esc(String(m.p2_score ?? 0))}</strong></div>`;
+        } else if (isComplete) {
+          centerHtml = `<div class="fm-center is-done"><strong class="fm-score">${_esc(String(m.p1_score ?? 0))} - ${_esc(String(m.p2_score ?? 0))}</strong><small>${m.state === 'forfeit' ? 'WO' : 'FT'}</small></div>`;
+        } else if (m.scheduled_at) {
+          const clockStr = _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' });
+          const parts = clockStr.split(' ');
+          centerHtml = `<div class="fm-center is-time"><strong>${_esc(parts[0] || clockStr)}</strong>${parts[1] ? `<small>${_esc(parts[1])}</small>` : ''}</div>`;
         } else {
-          centerContent = `<span class="font-display font-black text-sm text-gray-600 shrink-0 bg-black/50 px-3 py-1.5 rounded-lg border border-white/5">VS</span>`;
+          centerHtml = `<div class="fm-center is-tbd"><strong>TBD</strong></div>`;
         }
 
-        const schedCardClick = isCompleted
-          ? `data-click="HubEngine.openMatchReport" data-click-args='["${m.id || ''}"]'`
+        const metaTag = [m.group_name, m.round_name].filter(Boolean).join(' · ');
+        const actionControls = _renderMatchActionControls(m, { compact: true });
+        const reportBtn = isComplete
+          ? `<button type="button" class="fm-mini-btn" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]'>Match Report</button>`
           : '';
-        html += `
-          <div class="premium-card p-5 border-l-4 mb-4 hover:bg-white/5 transition group${isCompleted ? ' cursor-pointer' : ''}" style="border-left-color:${color}" ${schedCardClick}>
-            <div class="flex flex-col md:flex-row items-center gap-6 relative z-10">
-              <div class="w-full md:w-36 text-center border-b md:border-b-0 md:border-r border-white/10 pb-4 md:pb-0 md:pr-6 shrink-0">
-                <p class="font-bold text-2xl whitespace-nowrap text-white">${_esc(time)}</p>
-                <p class="text-xs text-[color:var(--ol-saffron)] mt-1 ">${_esc(m.round_name || 'Round')}</p>
-              </div>
+        const footerBits = [isClosed ? '<span class="fm-closed-tag">Lobby closed</span>' : '', reportBtn, actionControls].filter(Boolean).join('');
 
-              <div class="flex-1 w-full flex items-center justify-between md:justify-center gap-4 md:gap-10">
-                <div class="flex flex-col-reverse md:flex-row items-center gap-2 md:gap-4 w-[40%] md:w-auto md:justify-end min-w-0">
-                  <span class="font-display font-bold text-sm md:text-lg ${p1NameClass} text-center md:text-right [overflow-wrap:anywhere] md:truncate">${p1Name}</span>
-                  <div class="w-12 h-12 rounded-xl bg-white/5 overflow-hidden shrink-0 border flex items-center justify-center ${p1Border}">${p1AvatarHtml}</div>
-                </div>
-                ${centerContent}
-                <div class="flex flex-col md:flex-row items-center gap-2 md:gap-4 w-[40%] md:w-auto md:justify-start min-w-0">
-                  <div class="w-12 h-12 rounded-xl bg-white/5 overflow-hidden shrink-0 border flex items-center justify-center ${p2Border}">${p2AvatarHtml}</div>
-                  <span class="font-display font-bold text-sm md:text-lg ${p2NameClass} text-center md:text-left [overflow-wrap:anywhere] md:truncate">${p2Name}</span>
-                </div>
-              </div>
-
-              <div class="w-full md:w-auto mt-4 md:mt-0 shrink-0">
-                <span class="hub-badge ${stateBadgeClass}">
-                  ${isLive ? '<span class="w-1.5 h-1.5 rounded-full bg-[#f0857b] animate-pulse"></span>' : '<i data-lucide="clock" class="w-3 h-3"></i>'}
-                  ${_esc(stateLabel)}
-                </span>
-              </div>
+        const showScore = isLive || isComplete;
+        html += `<article class="fm-match-row${m.is_my_match ? ' is-mine' : ''}">
+          ${metaTag ? `<div class="fm-match-meta"><span>${_esc(metaTag)}</span>${m.is_my_match ? '<b class="fm-my-dot">YOUR MATCH</b>' : ''}</div>` : ''}
+          <div class="fm-match-grid${showScore ? ' has-score' : ''}">
+            <div class="fm-side fm-side--left${p1Win ? ' is-win' : ''}">
+              <span class="fm-pname">${_esc(p1Name)}</span>
+              <span class="fm-av" aria-hidden="true">${_renderAvatarInner(p1Name, m.p1_logo_url, 'hub-decision-initial', 'hub-decision-image')}</span>
+              ${showScore ? `<b class="fm-mscore">${_esc(String(m.p1_score ?? 0))}</b>` : ''}
             </div>
-            ${_renderMatchActionControls(m, { compact: true })}
-          </div>`;
+            ${centerHtml}
+            <div class="fm-side fm-side--right${p2Win ? ' is-win' : ''}">
+              <span class="fm-av" aria-hidden="true">${_renderAvatarInner(p2Name, m.p2_logo_url, 'hub-decision-initial', 'hub-decision-image')}</span>
+              <span class="fm-pname">${_esc(p2Name)}</span>
+              ${showScore ? `<b class="fm-mscore">${_esc(String(m.p2_score ?? 0))}</b>` : ''}
+            </div>
+          </div>
+          ${footerBits ? `<div class="fm-match-actions">${footerBits}</div>` : ''}
+        </article>`;
       });
 
-      html += '</div>';
+      html += '</div></section>';
     }
 
     if (list) {
@@ -10228,6 +10505,9 @@ const HubEngine = (() => {
     isWsConnected: () => _ws && _ws.readyState === WebSocket.OPEN,
     refreshScheduleMatches,
     scheduleSelectDay,
+    scheduleSelectGroup,
+    setStandingsMode,
+    bracketSelectRound,
     openMatchLobby,
     openMatchRoom,
     openMatchReport,

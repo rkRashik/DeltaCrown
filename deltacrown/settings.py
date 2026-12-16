@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 import mimetypes
 import os
 from apps.common.asgi_lifecycle import LifecycleConfig
@@ -733,8 +733,10 @@ if OWNLOBBY_MEDIA_MODE != "legacy":
 
 # WhiteNoise: immutable cache headers for hashed static assets (1 year).
 # CompressedManifestStaticFilesStorage adds content hashes to filenames,
-# making aggressive caching safe.
-WHITENOISE_MAX_AGE = 31536000  # 1 year in seconds
+# making aggressive caching safe. Plain (unhashed) storage must NEVER get a long max-age: browsers
+# would keep serving stale CSS/JS for a year, which is what mixed old/new draw screens on phones came from.
+_STATIC_BACKEND = STORAGES["staticfiles"]["BACKEND"]
+WHITENOISE_MAX_AGE = 31536000 if ("Manifest" in _STATIC_BACKEND or "Robust" in _STATIC_BACKEND) else 0
 
 # -----------------------------------------------------------------------------
 # -----------------------------------------------------------------------------

@@ -88,8 +88,8 @@ class MatchScoreView(TOCBaseView):
 
     def post(self, request, slug, pk):
         try:
-            p1_score = int(request.data.get('participant1_score', 0))
-            p2_score = int(request.data.get('participant2_score', 0))
+            p1_score = int(request.data.get('participant1_score'))
+            p2_score = int(request.data.get('participant2_score'))
         except (TypeError, ValueError):
             return Response(
                 {'error': 'participant1_score and participant2_score must be integers'},
@@ -114,6 +114,9 @@ class MatchScoreView(TOCBaseView):
                     status=status.HTTP_400_BAD_REQUEST,
                 )
 
+        admin_note = request.data.get('admin_note', '')
+        if not isinstance(admin_note, str) or len(admin_note) > 500:
+            return Response({'error': 'Reason must be text of at most 500 characters.'}, status=status.HTTP_400_BAD_REQUEST)
         football_stats = request.data.get('football_stats')
         if football_stats is not None and not isinstance(football_stats, dict):
             return Response(
@@ -130,6 +133,7 @@ class MatchScoreView(TOCBaseView):
                 user_id=request.user.id,
                 winner_side=winner_side,
                 football_stats=football_stats,
+                admin_note=admin_note,
             )
         except ValueError as exc:
             return Response({'error': str(exc)}, status=status.HTTP_400_BAD_REQUEST)

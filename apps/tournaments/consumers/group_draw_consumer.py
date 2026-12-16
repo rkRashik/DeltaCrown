@@ -29,6 +29,8 @@ import hashlib
 import json
 import logging
 import random
+import re
+from urllib.parse import urlsplit
 import uuid
 
 from channels.db import database_sync_to_async
@@ -40,6 +42,68 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 DRAW_SESSION_TTL = 60 * 60 * 4  # 4 hours
+
+# Soundtrack keys. The first three are the shipped scores; the legacy synthesized names keep old sessions valid.
+AUDIO_TRACK_ALIASES = {
+    "championship": "championship", "arena": "arena", "suspense": "suspense",
+    "ceremony": "championship", "ambient": "suspense",
+}
+AUDIO_VOICE_STYLES = ("sports", "esports", "calm")
+PRIVATE_DRAW_KEYS = frozenset({"user_id", "organizer_id", "organization_id"})
+
+
+def sanitize_broadcast_config(value):
+    """Public presentation preferences only; never forward arbitrary client data."""
+    value = value if isinstance(value, dict) else {}
+    result = {}
+    accent = value.get("accent_color")
+    if isinstance(accent, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+        result["accent_color"] = accent
+    bg = value.get("background_url")
+    if isinstance(bg, str) and len(bg) <= 2048 and not any(c in bg for c in ('"', "'", "(", ")", "\\", "\r", "\n")):
+        try:
+            url = urlsplit(bg)
+            if (url.scheme == "https" and url.hostname and not url.username and not url.password) or (not url.scheme and not url.netloc and bg.startswith("/") and not bg.startswith("//")):
+                result["background_url"] = bg
+        except ValueError:
+            pass
+    audio = value.get("audio")
+    audio = audio if isinstance(audio, dict) else {}
+    def level(key, default, low=0, high=1):
+        v = audio.get(key)
+        return max(low, min(high, v)) if type(v) in (int, float) and low <= v <= high else default
+    track = AUDIO_TRACK_ALIASES.get(audio.get("track"), "championship")
+    voice_style = audio.get("voiceStyle")
+    result["audio"] = {
+        "music": audio.get("music") is True,
+        "voice": audio.get("voice") is True,
+        "sfx": audio.get("sfx") is not False,
+        "musicVol": level("musicVol", .35),
+        "track": track,
+        "voiceVol": level("voiceVol", 1),
+        "rate": level("rate", .95, .7, 1.3),
+        "lang": "bn" if audio.get("lang") == "bn" else "en",
+        "voiceStyle": voice_style if voice_style in AUDIO_VOICE_STYLES else "sports",
+    }
+    delay_raw = value.get("reveal_delay_s")
+    if isinstance(delay_raw, (int, float)) and not isinstance(delay_raw, bool) and 0 <= delay_raw <= 15:
+        result["reveal_delay_s"] = int(delay_raw)
+    else:
+        result["reveal_delay_s"] = 0
+    return result
+
+
+def redact_for_public(value):
+    """Drop internal identifiers from anything sent to a non-organizer socket.
+
+    Viewers match their own place through ``registration_id`` (authoritative, server-rendered per user);
+    ``user_id`` is an internal draw key and doubles as a team id for team events, so it stays private.
+    """
+    if isinstance(value, dict):
+        return {k: redact_for_public(v) for k, v in value.items() if k not in PRIVATE_DRAW_KEYS}
+    if isinstance(value, list):
+        return [redact_for_public(v) for v in value]
+    return value
 
 
 class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
@@ -54,6 +118,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         self.group_name = f"live_group_draw_{self.tournament_id}"
         self.user = self.scope.get("user")
 
+        self.is_org = await self._is_organizer()
         await self.channel_layer.group_add(self.group_name, self.channel_name)
         await self.accept()
 
@@ -69,7 +134,18 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             snapshot = self._sanitize_session(session)
         else:
             snapshot = await self._committed_snapshot()
-        await self.send_json({"type": "draw_session_snapshot", "session": snapshot})
+        ceremony = await self._build_ceremony_payload()
+        await self.send_json({
+            "type": "draw_session_snapshot",
+            "session": snapshot,
+            "ceremony": ceremony,
+        })
+
+    async def send_json(self, content, close=False):
+        # Every outgoing frame passes here: viewers never receive internal ids.
+        if not getattr(self, "is_org", False):
+            content = redact_for_public(content)
+        await super().send_json(content, close=close)
 
     async def disconnect(self, close_code):
         await self.channel_layer.group_discard(self.group_name, self.channel_name)
@@ -94,6 +170,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             "assign_override": self._handle_assign_override,
             "finalize_draw": self._handle_finalize_draw,
             "abort_draw": self._handle_abort_draw,
+            "update_broadcast": self._handle_update_broadcast,
+            "set_scene": self._handle_set_scene,
         }
         handler = handlers.get(action)
         if handler is None:
@@ -208,7 +286,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         pot_config = content.get("pot_config")          # [{pot:1, user_ids:[...]}, ...]
         fill_strategy = content.get("fill_strategy", "round_robin")  # "round_robin" | "sequential"
         prevent_region_clash = content.get("prevent_region_clash", False)
-        broadcast_config = content.get("broadcast_config")  # {accent_color, background_url}
+        broadcast_config = sanitize_broadcast_config(content.get("broadcast_config"))
         org_constraint = content.get("org_constraint")      # {max_per_group: int} or None
         locked_seeds = content.get("locked_seeds")          # [{user_id, group_index, slot_index}] or None
 
@@ -300,6 +378,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                 session["total"] = len(session["queue"]) + session["drawn_count"]
 
         await self._save_session(session)
+        await self._set_scene_state("draw", paused=False)
 
         await self._notify_hub_draw_state()
 
@@ -644,6 +723,19 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             "total_matches": result["total_matches"],
         })
 
+    async def _handle_update_broadcast(self, content):
+        """Organizer changes music, voice or volume mid-ceremony; every viewer follows the new setting."""
+        session = await self._get_session()
+        if not session:
+            await self.send_json({"type": "error", "message": "No active draw session."})
+            return
+        config = sanitize_broadcast_config(content.get("broadcast_config"))
+        session["broadcast_config"] = config
+        await self._save_session(session)
+        await self.channel_layer.group_send(self.group_name, {
+            "type": "group_draw.broadcast_update", "broadcast_config": config,
+        })
+
     async def _handle_abort_draw(self, content):
         """Discard the active draw session without committing."""
         await self._delete_session()
@@ -681,6 +773,203 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
     async def group_draw_viewer_count(self, event):
         await self.send_json({**event, "type": "viewer_count"})
+
+    async def _handle_set_scene(self, content):
+        """Presentation-only scene switch (never alters tournament data or seeding)."""
+        allowed = ("waiting", "opening", "format", "draw", "groups", "fixtures", "bracket", "closing")
+        scene = str(content.get("scene") or "waiting").strip().lower()
+        if scene not in allowed:
+            await self.send_json({"type": "error", "message": f"Invalid ceremony scene: {scene}"})
+            return
+        paused = bool(content.get("paused", False))
+        await self._set_scene_state(scene, paused=paused)
+        ceremony = await self._build_ceremony_payload()
+        await self.channel_layer.group_send(self.group_name, {
+            "type": "group_draw.scene_change",
+            "ceremony": ceremony,
+        })
+
+    async def group_draw_broadcast_update(self, event):
+        await self.send_json({**event, "type": "broadcast_update"})
+
+    async def group_draw_scene_change(self, event):
+        await self.send_json({**event, "type": "scene_change"})
+
+    async def _get_scene_state(self):
+        data = await database_sync_to_async(cache.get)(f"draw_scene:{self.tournament_id}")
+        if isinstance(data, dict) and data.get("scene"):
+            return {"scene": str(data["scene"]), "paused": bool(data.get("paused", False))}
+        return {"scene": "waiting", "paused": False}
+
+    async def _set_scene_state(self, scene, paused=False):
+        await database_sync_to_async(cache.set)(
+            f"draw_scene:{self.tournament_id}",
+            {"scene": scene, "paused": bool(paused)},
+            DRAW_SESSION_TTL,
+        )
+
+    @database_sync_to_async
+    def _build_ceremony_payload(self):
+        """Build read-only presentation payload strictly from published DB state."""
+        from zoneinfo import ZoneInfo
+        from apps.tournaments.models import Bracket, BracketNode, Group, GroupStanding, Match, Registration, Tournament
+        from apps.tournaments.services.play_in_stage_service import (
+            get_play_in_config,
+            get_play_in_group,
+            get_primary_groups,
+            is_play_in_enabled,
+        )
+
+        scene_state = cache.get(f"draw_scene:{self.tournament_id}")
+        if not isinstance(scene_state, dict) or not scene_state.get("scene"):
+            scene_state = {"scene": "waiting", "paused": False}
+
+        try:
+            t = Tournament.objects.select_related("game").get(id=self.tournament_id)
+        except Tournament.DoesNotExist:
+            return {"scene": scene_state["scene"], "paused": bool(scene_state.get("paused")), "context": {}}
+
+        tz_name = getattr(t, "timezone_name", None) or "Asia/Dhaka"
+        try:
+            tz = ZoneInfo(tz_name)
+        except Exception:
+            tz = ZoneInfo("Asia/Dhaka")
+            tz_name = "Asia/Dhaka"
+        tz_label = "BST (UTC+6)" if tz_name == "Asia/Dhaka" else tz_name
+
+        confirmed_count = Registration.objects.filter(
+            tournament=t, status__in=[Registration.CONFIRMED, Registration.AUTO_APPROVED], is_deleted=False,
+        ).count()
+        primary_groups = get_primary_groups(t)
+        play_in_group = get_play_in_group(t)
+        play_in_on = is_play_in_enabled(t)
+        pi_cfg = get_play_in_config(t)
+
+        num_groups = len(primary_groups) if primary_groups else (6 if confirmed_count == 18 else max(2, confirmed_count // 4))
+        group_size = primary_groups[0].max_participants if primary_groups else (3 if confirmed_count == 18 else max(2, confirmed_count // max(1, num_groups)))
+        direct_per_group = primary_groups[0].advancement_count if primary_groups else 2
+        direct_total = num_groups * direct_per_group
+        play_in_count = num_groups if play_in_on else 0
+        play_in_adv = pi_cfg["advancement_count"] if play_in_on else 0
+        knockout_size = direct_total + play_in_adv
+        stage1_matches = num_groups * (group_size * (group_size - 1) // 2)
+        stage2_matches = (play_in_count * (play_in_count - 1) // 2) if play_in_on and play_in_count >= 2 else 0
+        stage3_matches = max(0, knockout_size - 1)
+
+        # Published scheduled fixtures (strictly read-only, formatted in tournament local timezone)
+        fixtures_qs = (
+            Match.objects.filter(tournament=t, is_deleted=False, scheduled_time__isnull=False)
+            .exclude(state=Match.CANCELLED)
+            .order_by("scheduled_time", "round_number", "match_number")[:24]
+        )
+        fixtures = []
+        for m in fixtures_qs:
+            lobby = m.lobby_info or {}
+            local_dt = m.scheduled_time.astimezone(tz)
+            stage_key = "knockout" if m.bracket_id else (
+                "play_in_stage" if (lobby.get("stage_key") == "play_in_stage" or lobby.get("stage_role") == "play_in")
+                else "group_stage"
+            )
+            fixtures.append({
+                "match_number": m.match_number,
+                "round_number": m.round_number,
+                "stage": stage_key,
+                "group_name": lobby.get("group_name") or ("Knockout" if m.bracket_id else ""),
+                "p1": m.participant1_name or "TBD",
+                "p2": m.participant2_name or "TBD",
+                "date": local_dt.strftime("%a, %d %b"),
+                "time": local_dt.strftime("%I:%M %p"),
+                "state": m.state,
+            })
+
+        # Stage 2 Second Chance table (only if already published)
+        second_chance_rows = []
+        if play_in_group:
+            for s in GroupStanding.objects.filter(group=play_in_group, is_deleted=False).select_related("user").order_by("rank", "id"):
+                pname = s.user.username if s.user else s.participant_name
+                if s.user and hasattr(s.user, "profile") and getattr(s.user.profile, "display_name", ""):
+                    pname = s.user.profile.display_name
+                second_chance_rows.append({
+                    "rank": s.rank,
+                    "name": pname,
+                    "played": s.matches_played,
+                    "points": float(s.points or 0),
+                    "gd": s.goal_difference,
+                    "advancing": s.is_advancing,
+                    "eliminated": s.is_eliminated,
+                })
+
+        # Stage 3 Knockout rounds (strictly from published BracketNodes; unknown slots remain "TBD")
+        ko_rounds = []
+        bracket = Bracket.objects.filter(tournament=t).first()
+        if bracket:
+            nodes = list(BracketNode.objects.filter(bracket=bracket).order_by("round_number", "match_number_in_round"))
+            by_round = {}
+            for n in nodes:
+                by_round.setdefault(n.round_number, []).append({
+                    "match": n.match_number_in_round,
+                    "p1": n.participant1_name or "TBD",
+                    "p2": n.participant2_name or "TBD",
+                    "winner": (n.participant1_name if n.winner_id and n.winner_id == n.participant1_id else (n.participant2_name if n.winner_id and n.winner_id == n.participant2_id else "")),
+                })
+            for rn in sorted(by_round.keys()):
+                ko_rounds.append({
+                    "round": rn,
+                    "label": bracket.get_round_name(rn) if hasattr(bracket, "get_round_name") else f"Round {rn}",
+                    "matches": by_round[rn],
+                })
+
+        # Champion / Runner-Up (only if official TournamentResult exists)
+        champion_info = None
+        try:
+            from apps.tournaments.models.result import TournamentResult
+            res = TournamentResult.objects.filter(tournament=t, is_deleted=False).select_related("winner__user", "runner_up__user").first()
+            if res and res.winner_id:
+                def _rname(reg):
+                    if not reg:
+                        return ""
+                    if reg.user:
+                        prof = getattr(reg.user, "profile", None)
+                        return getattr(prof, "display_name", "") or reg.user.username
+                    return f"Entry #{reg.id}"
+                champion_info = {
+                    "champion": _rname(res.winner),
+                    "runner_up": _rname(res.runner_up),
+                }
+        except Exception:
+            pass
+
+        return {
+            "scene": scene_state["scene"],
+            "paused": bool(scene_state.get("paused", False)),
+            "context": {
+                "tournament_name": t.name,
+                "current_stage": t.get_current_stage(),
+                "timezone": tz_name,
+                "timezone_label": tz_label,
+                "format": {
+                    "total_players": confirmed_count or t.max_participants,
+                    "num_groups": num_groups,
+                    "group_size": group_size,
+                    "direct_per_group": direct_per_group,
+                    "direct_total": direct_total,
+                    "play_in_enabled": play_in_on,
+                    "play_in_name": pi_cfg["name"],
+                    "play_in_count": play_in_count,
+                    "play_in_advances": play_in_adv,
+                    "knockout_size": knockout_size,
+                    "total_matches": stage1_matches + stage2_matches + stage3_matches,
+                },
+                "fixtures": fixtures,
+                "second_chance": {
+                    "name": play_in_group.name if play_in_group else pi_cfg["name"],
+                    "advancement_count": play_in_group.advancement_count if play_in_group else pi_cfg["advancement_count"],
+                    "rows": second_chance_rows,
+                } if second_chance_rows else None,
+                "knockout_rounds": ko_rounds,
+                "champion": champion_info,
+            },
+        }
 
     # ------------------------------------------------------------------ #
     # Fill strategy helpers
@@ -921,7 +1210,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
     @database_sync_to_async
     def _committed_snapshot(self):
         from apps.organizations.models import Team
-        from apps.tournaments.models import Match
+        from apps.tournaments.models import Match, Registration
         from apps.tournaments.models.group import GroupStage, GroupStanding
         from apps.tournaments.services.group_draw_identity import draw_identity
         rows = list(GroupStanding.objects.filter(
@@ -930,11 +1219,19 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         if not rows:
             return None
         teams = Team.objects.in_bulk({row.team_id for row in rows if row.team_id})
+        registrations = {
+            ("team", reg.team_id) if reg.team_id else ("user", reg.user_id): reg.pk
+            for reg in Registration.objects.filter(
+                tournament_id=self.tournament_id, status=Registration.CONFIRMED, is_deleted=False
+            )
+        }
         assignments = {}
         for row in rows:
             identity = draw_identity(row.user, teams.get(row.team_id))
+            key = ("team", row.team_id) if row.team_id else ("user", row.user_id)
             assignments.setdefault(row.group.name.split()[-1], []).append({
                 **identity, "user_id": row.user_id or row.team_id,
+                "registration_id": registrations.get(key),
             })
         stage = GroupStage.objects.filter(tournament_id=self.tournament_id).first()
         audit = ((stage.config if stage else None) or {}).get("draw_audit", {})
@@ -1132,5 +1429,12 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                 gs.save(update_fields=["config", "state"])
         except Exception as e:
             logger.error("Failed to save draw audit: %s", e)
+
+        # Invalidate TOC caches so returning to TOC after Live Draw immediately shows all groups & fixtures.
+        try:
+            from apps.tournaments.api.toc.cache_utils import bump_toc_scopes
+            bump_toc_scopes(self.tournament_id, 'brackets', 'matches', 'standings', 'overview', 'analytics')
+        except Exception as e:
+            logger.warning("Failed to bump TOC caches after draw finalization: %s", e)
 
         return {"total_assigned": total_assigned, "total_matches": total_matches}

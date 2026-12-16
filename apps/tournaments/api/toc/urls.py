@@ -120,6 +120,7 @@ urlpatterns = [
     # ── Brackets (S5-B1 through S5-B5) ──
     path('<slug:slug>/brackets/', brackets.BracketGetView.as_view(), name='brackets'),
     path('<slug:slug>/brackets/generate/', brackets.BracketGenerateView.as_view(), name='brackets-generate'),
+    path('<slug:slug>/brackets/knockout-preview/', brackets.BracketKnockoutPreviewView.as_view(), name='brackets-knockout-preview'),
     path('<slug:slug>/brackets/reset/', brackets.BracketResetView.as_view(), name='brackets-reset'),
     path('<slug:slug>/brackets/bronze/create/', brackets.BracketBronzeCreateView.as_view(), name='brackets-bronze-create'),
     path('<slug:slug>/brackets/publish/', brackets.BracketPublishView.as_view(), name='brackets-publish'),
@@ -149,6 +150,10 @@ urlpatterns = [
     path('<slug:slug>/groups/reset/', brackets.GroupResetView.as_view(), name='groups-reset'),
     path('<slug:slug>/groups/standings/', brackets.GroupStandingsView.as_view(), name='groups-standings'),
     path('<slug:slug>/groups/resolve-tie/', brackets.GroupTieResolveView.as_view(), name='groups-resolve-tie'),
+    path('<slug:slug>/groups/play-in/config/', brackets.GroupPlayInConfigView.as_view(), name='groups-play-in-config'),
+    path('<slug:slug>/groups/play-in/preview/', brackets.GroupPlayInPreviewView.as_view(), name='groups-play-in-preview'),
+    path('<slug:slug>/groups/play-in/generate/', brackets.GroupPlayInGenerateView.as_view(), name='groups-play-in-generate'),
+    path('<slug:slug>/groups/play-in/reset/', brackets.GroupPlayInResetView.as_view(), name='groups-play-in-reset'),
 
     # ── Qualifier Pipelines (S5-B11) ──
     path('<slug:slug>/pipelines/', brackets.PipelineListCreateView.as_view(), name='pipelines'),

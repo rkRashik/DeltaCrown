@@ -139,7 +139,7 @@
     chatUnreadBadge: byId('chat-unread-badge'),
     chatTypingIndicator: byId('chat-typing-indicator'),
     roomToast: byId('room-toast'),
-    overrideModal: byId('admin-override-modal'),
+    overrideModal: byId('override-modal'),
     overrideP1: byId('override-p1'),
     overrideP2: byId('override-p2'),
     overrideNote: byId('override-note'),
@@ -2293,8 +2293,9 @@
     var p2 = asObject(match.participant2);
     var p1Name = String(p1.name || p1.team_name || p1.username || 'Side 1');
     var p2Name = String(p2.name || p2.team_name || p2.username || 'Side 2');
-    if (elements.overrideP1) elements.overrideP1.value = String(toInt(p1.score, 0));
-    if (elements.overrideP2) elements.overrideP2.value = String(toInt(p2.score, 0));
+    var recorded = ['completed','pending_result','disputed'].includes(String(match.state || match.status || ''));
+    if (elements.overrideP1) elements.overrideP1.value = recorded ? String(toInt(p1.score, 0)) : '';
+    if (elements.overrideP2) elements.overrideP2.value = recorded ? String(toInt(p2.score, 0)) : '';
     if (elements.overrideNote) elements.overrideNote.value = '';
     // P2.E.4 — populate participant-aware labels + BO context.
     var p1Label = document.getElementById('override-p1-label');
@@ -2315,7 +2316,7 @@
         ctxEl.textContent = 'BO1 — single-match score override.';
       }
     }
-    if (elements.overrideModal) { elements.overrideModal.classList.remove('hidden-state'); elements.overrideModal.classList.add('flex'); }
+    if (elements.overrideModal) { elements.overrideModal.classList.remove('hidden-state'); elements.overrideModal.classList.add('flex'); elements.overrideP1?.focus(); }
   }
 
   function closeOverrideModal() {
@@ -2325,14 +2326,16 @@
   }
 
   async function applyOverrideResult() {
-    var p1 = toInt(elements.overrideP1 ? elements.overrideP1.value : '', -1);
-    var p2 = toInt(elements.overrideP2 ? elements.overrideP2.value : '', -1);
-    if (p1 < 0 || p2 < 0) { showToast('Override scores must be >= 0.', 'error'); return; }
+    if (!bool(asObject(state.room.me).admin_mode, false) || elements.overrideApply?.disabled) return;
+    var a = elements.overrideP1?.value, b = elements.overrideP2?.value;
+    var p1 = Number(a), p2 = Number(b);
+    if (!a || !b || !Number.isInteger(p1) || !Number.isInteger(p2) || p1 < 0 || p2 < 0) { showToast('Enter both actual scores as non-negative integers.', 'error'); return; }
     var note = elements.overrideNote ? String(elements.overrideNote.value || '').trim() : '';
     if (!note) { showToast('Enter a reason for the audit record.', 'error'); elements.overrideNote?.focus(); return; }
-    if (await sendWorkflowAction('admin_override_result', { participant1_score: p1, participant2_score: p2, note: note })) {
-      closeOverrideModal();
-    }
+    if (elements.overrideApply) elements.overrideApply.disabled = true;
+    try {
+      if (await sendWorkflowAction('admin_override_result', { participant1_score: p1, participant2_score: p2, note: note })) closeOverrideModal();
+    } finally { if (elements.overrideApply) elements.overrideApply.disabled = false; }
   }
 
   // =====================================================================
@@ -2346,15 +2349,20 @@
     if (state.lastToastText === text && now - state.lastToastAt < 1500) return;
     state.lastToastText = text;
     state.lastToastAt = now;
-    var color = kind === 'error' ? 'border-red-400/40 text-red-100' : (kind === 'success' ? 'border-green-400/40 text-green-100' : 'border-white/20 text-white');
+    var accent = kind === 'error' ? 'rgba(229,72,77,0.45)' : (kind === 'success' ? 'rgba(76,195,138,0.45)' : 'rgba(239,233,222,0.16)');
     var toast = document.createElement('div');
-    toast.className = 'opacity-0 translate-y-2 transition-all duration-300 ' + color;
-    toast.innerHTML = '<div class="flex items-center gap-3 rounded-xl p-3 bg-black/85 border ' + color + ' text-sm">' +
-      '<span>' + esc(text) + '</span><button type="button" class="min-h-11 min-w-11" aria-label="Dismiss notification">&times;</button></div>';
-    toast.querySelector('button').addEventListener('click', function () { toast.remove(); });
+    toast.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;background:#17171b;border:1px solid ' + accent + ';color:#efe9de;border-radius:12px;padding:10px 12px 10px 14px;font-size:13px;line-height:1.4;box-shadow:0 10px 28px rgba(0,0,0,0.45);opacity:0;transform:translateY(8px);transition:opacity .22s ease,transform .22s ease;pointer-events:auto;';
+    toast.innerHTML = '<span style="flex:1;min-width:0">' + esc(text) + '</span>' +
+      '<button type="button" style="display:inline-grid;place-items:center;min-width:32px;min-height:32px;border-radius:8px;background:transparent;border:0;color:#b6afa1;font-size:18px;line-height:1;cursor:pointer;flex:none" aria-label="Dismiss notification">&times;</button>';
+    var dismiss = function () {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateY(8px)';
+      window.setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 240);
+    };
+    toast.querySelector('button').addEventListener('click', dismiss);
     elements.roomToast.appendChild(toast);
-    window.requestAnimationFrame(function () { toast.classList.remove('opacity-0', 'translate-y-2'); });
-    window.setTimeout(function () { toast.classList.add('opacity-0', 'translate-y-2'); window.setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 280); }, 3200);
+    window.requestAnimationFrame(function () { toast.style.opacity = '1'; toast.style.transform = 'translateY(0)'; });
+    window.setTimeout(dismiss, 3400);
   }
 
   // =====================================================================
@@ -2395,6 +2403,7 @@
     if (elements.overrideClose) elements.overrideClose.addEventListener('click', closeOverrideModal);
     if (elements.overrideCancel) elements.overrideCancel.addEventListener('click', closeOverrideModal);
     if (elements.overrideApply) elements.overrideApply.addEventListener('click', applyOverrideResult);
+    document.addEventListener('keydown', function(event) { if (event.key === 'Escape' && elements.overrideModal && !elements.overrideModal.classList.contains('hidden-state')) closeOverrideModal(); });
     if (elements.helpSignalBtn) elements.helpSignalBtn.addEventListener('click', function () { signalReferee(); });
 
     // SOS modal

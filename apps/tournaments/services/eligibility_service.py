@@ -164,7 +164,7 @@ class RegistrationEligibilityService:
             })
             return result
         
-        if tournament.status not in [Tournament.REGISTRATION_OPEN, Tournament.PUBLISHED]:
+        if tournament.status not in [Tournament.REGISTRATION_OPEN, Tournament.PUBLISHED] or tournament.draw_entry_locked():
             result.update({
                 'reason': 'Registration is not currently open.',
                 'status': 'registration_closed',
@@ -485,7 +485,7 @@ class RegistrationEligibilityService:
                 result_map[tournament.id] = result
                 continue
 
-            if tournament.status not in [Tournament.REGISTRATION_OPEN, Tournament.PUBLISHED]:
+            if tournament.status not in [Tournament.REGISTRATION_OPEN, Tournament.PUBLISHED] or tournament.draw_entry_locked():
                 result.update({
                     'reason': 'Registration is not currently open.',
                     'status': 'registration_closed',

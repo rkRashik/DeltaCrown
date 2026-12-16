@@ -183,3 +183,257 @@ body.spec-embedded .spec-spotlight-name{font-size:30px}
 .spec-group-letter,.dd-group-letter{font-size:clamp(19px,2vw,26px)}
 .spec-group-card.receiving{box-shadow:inset 0 0 0 2px var(--dc-gold),0 12px 30px #0004}
 body.chroma-green .spec-group-card,body.chroma-magenta .spec-group-card{background:rgba(0,0,0,.85)}
+
+/* Broadcast finish: one roster sheet, portrait-led reveal, quiet controls. */
+.spec-header{gap:16px;padding:16px 32px;box-shadow:none}
+.spec-header-left{min-width:0;flex:1}
+.spec-header-left>a{display:grid;place-items:center;width:44px;height:44px;flex:none}
+.spec-tourney-name{font-size:clamp(16px,1.6vw,22px);line-height:1.25}
+.spec-header-right{gap:12px;justify-content:flex-end}
+.spec-connection{display:flex;align-items:center;gap:6px;color:#c0bdba;font-size:12px}
+.spec-view-tools{position:relative;z-index:15;display:block}
+.spec-view-tools summary{display:flex;align-items:center;gap:8px;list-style:none;cursor:pointer;min-height:44px;padding:8px 12px;border-radius:8px;background:#29292b;color:#f8f5ee;font-size:13px;font-weight:600}
+.spec-view-tools summary::-webkit-details-marker{display:none}
+.spec-view-tools summary svg{width:16px;height:16px}
+.spec-tools-menu{position:absolute;right:0;top:calc(100% + 8px);width:220px;max-width:calc(100vw - 32px);padding:8px;background:#29292b;border-radius:12px;box-shadow:0 12px 32px #0006}
+.spec-tools-menu :is(button,a){display:flex;width:100%;justify-content:flex-start;text-align:left;border-radius:6px;padding:8px 12px}
+.spec-tools-menu :is(button,a):hover{background:#38383b}
+.spec-tools-menu p:not(:empty){padding:8px;color:#c0bdba}
+.spec-view-tools :is(summary,button,a):focus-visible{outline:2px solid #e0bd7c;outline-offset:3px}
+.spec-progress{height:2px;background:#343333}
+.spec-progress-fill{background:#e0bd7c}
+.spec-live-summary{grid-template-columns:minmax(160px,.45fr) minmax(0,1.55fr);gap:32px;margin:8px 0 32px}
+.spec-spotlight{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:4px 24px;padding:24px;background:#2b2822;border-radius:12px}
+.spec-spotlight.hidden{display:none}
+.spec-spotlight-portrait{grid-row:1/span 3;width:clamp(64px,8vw,112px);aspect-ratio:1;display:grid;place-items:center;position:relative;overflow:hidden;background:#3f382c;color:#f3e2bf;border-radius:50%;font:600 30px/1 var(--draw-ui)}
+.spec-spotlight-portrait img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.spec-spotlight-portrait img[hidden]{display:none}
+.spec-spotlight-label{font-size:14px;color:#c0bdba}
+.spec-spotlight-name{font:650 clamp(27px,3.4vw,48px)/1.1 var(--draw-ui);letter-spacing:-.035em;color:#f8f5ee;margin:6px 0}
+.spec-spotlight-group{color:#f0d49f}
+.spec-counter-num,.spec-complete-stat .stat-val{font-family:"Space Grotesk",var(--draw-ui);font-weight:600}
+.spec-complete-head{padding:24px 0 32px;align-items:center}
+.spec-complete h2{font-size:clamp(32px,4.8vw,64px)}
+.spec-complete-stat .stat-label{font-size:13px;color:#c0bdba}
+#final-groups{margin-top:0!important}
+.spec-group-grid,.spec-group-grid[class*="cols-"],#final-groups .spec-group-grid{gap:1px;background:#393837;border-radius:16px;overflow:hidden}
+.spec-group-card,#final-groups .spec-group-card{background:#1b1c1e;border-radius:0;box-shadow:none;padding:24px}
+.spec-group-card.receiving{background:#302b22;box-shadow:inset 0 0 0 2px #e0bd7c}
+.spec-group-header{padding-bottom:16px;margin:0}
+.spec-group-letter{font:650 24px/1.2 var(--draw-ui);letter-spacing:-.025em}
+.spec-group-count,.spec-group-header>span:not(.spec-group-letter){color:#c0bdba;font-size:12px}
+.spec-slot{min-height:56px;gap:10px;padding:8px 0}
+.spec-slot .slot-avatar,.spec-slot .slot-avatar-ph{width:36px;height:36px}
+.spec-slot .player-name{font-size:15px;color:#f8f5ee}
+.spec-slot:not(.filled) .player-name{color:#a9a5a0}
+.spec-slot .slot-num,.spec-slot.filled .slot-num{color:#bcb8b1}
+.spec-trust-hash{overflow-wrap:anywhere}
+.spec-brand-card{background:#242321;box-shadow:none;border-radius:16px}
+.spec-brand-title{font-weight:650;letter-spacing:-.035em}
+.spec-brand-desc{font-size:16px}
+#spec-countdown{display:block;font:600 clamp(32px,5vw,56px)/1.2 "Space Grotesk",var(--draw-ui);color:#e0bd7c;font-variant-numeric:tabular-nums}
+#spec-reminder{min-height:44px;display:inline-flex;align-items:center}
+.spec-clean .spec-group-grid,body.chroma-green .spec-group-grid,body.chroma-magenta .spec-group-grid{background:transparent;gap:12px}
+.spec-clean .spec-group-card,body.chroma-green .spec-group-card,body.chroma-magenta .spec-group-card{border-radius:8px;background:#1b1c1e}
+@media(max-width:820px){
+ .spec-header{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;padding:12px 16px;gap:8px}
+ .spec-header-left{grid-column:1/-1}
+ .spec-header-right{display:flex;grid-column:1/-1;justify-content:flex-start;gap:8px}
+ .spec-view-tools{order:3;margin-left:auto}
+ .spec-view-tools summary{padding:8px;font-size:12px}
+ .spec-live-summary{grid-template-columns:minmax(0,1fr);gap:16px;margin:8px 0 24px}
+ .spec-spotlight{gap:4px 16px;padding:16px}
+ .spec-complete-head{padding:8px 0 24px;gap:20px}
+ .spec-complete-stats{justify-content:space-between;gap:8px}
+ .spec-group-card,#final-groups .spec-group-card{padding:16px}
+ .spec-group-letter{font-size:22px}
+ .spec-slot{min-height:48px}
+ .spec-group-grid,.spec-group-grid[class*="cols-"],#final-groups .spec-group-grid{padding:0}
+ body.spec-embedded .spec-header{display:block}
+ body.spec-embedded .spec-header-right{justify-content:flex-start}
+}
+@media(max-width:360px){.spec-view-tools summary svg{display:none}.spec-header-right{gap:6px}.spec-connection{flex:1}.spec-badge{font-size:11px}}
+
+/* Fixed audio/chroma controls must not obscure the final roster when scrolling. */
+body:not(.spec-clean):not(.spec-embedded) #main-content{padding-bottom:80px!important}
+@media(max-width:420px){
+ .spec-header-right{flex-wrap:wrap;row-gap:4px}
+ .spec-connection{font-size:11px}
+}
+
+/* Keep the assignment sheet legible throughout a reveal. */
+.spec-draw.dimmed .spec-counters,.spec-draw.dimmed .spec-remaining,.spec-draw.dimmed .spec-group-card:not(.receiving){opacity:1}
+
+/* Ceremony stage: neutral ink, event artwork in the scene, gold only as an
+   editorial highlight. Separate the viewing stage from its competition record. */
+body:has(.spec-draw):not(.chroma-green):not(.chroma-magenta){background:#101114!important;color:#f8f6f0}
+.spec-header{background:#15161a;border-bottom:1px solid #ffffff0d}
+.spec-tourney-sub{color:#b8b9c0;letter-spacing:.015em}
+.spec-live-summary{background:radial-gradient(ellipse at 85% 0%,#42372a 0%,transparent 65%),#1a1c21;border-radius:20px;padding:32px;min-height:200px;position:relative;overflow:hidden;align-items:center}
+.spec-live-summary::after{content:"";position:absolute;inset:0;border-radius:inherit;box-shadow:inset 0 1px #ffffff16;pointer-events:none}
+.spec-counters{justify-content:flex-start;align-items:center;gap:12px}
+.spec-counter-num{font:600 clamp(48px,7vw,88px)/.95 var(--draw-ui);letter-spacing:-.075em;color:#f9f6ee}
+.spec-counter-num.dim{color:#b9b7b0}
+.spec-counter-label{font-size:13px;color:#d0cdc7}
+.spec-spotlight{background:transparent;padding:0;border-radius:0;box-shadow:none;gap:8px 24px}
+.spec-spotlight-name{font-size:clamp(27px,4vw,52px);letter-spacing:-.045em}
+.spec-spotlight-group{font:600 17px/1.3 var(--draw-ui);color:#e7c589}
+.spec-spotlight-portrait{background:#41403d;width:clamp(72px,9vw,128px);box-shadow:0 0 0 4px #ffffff12}
+.spec-pending-strip{height:36px;opacity:.85;margin-bottom:12px}
+.spec-pending-strip .strip-label{font-size:11px;color:#cfccc6}
+.spec-group-grid,.spec-group-grid[class*="cols-"],#final-groups .spec-group-grid{background:transparent;gap:24px;border-radius:0;overflow:visible}
+.spec-group-card,#final-groups .spec-group-card{background:#1a1c21;border-radius:12px;box-shadow:inset 0 1px #ffffff0e;padding:20px}
+.spec-group-card.receiving{background:#302a21;box-shadow:inset 0 0 0 1px var(--dc-accent)}
+.spec-group-header{padding-bottom:12px}
+.spec-group-letter{font:650 26px/1.1 var(--draw-ui);letter-spacing:-.035em}
+.spec-group-count{color:#c2c3c9}
+.spec-slot{min-height:52px}
+.spec-slot .player-name{font-weight:550}
+.spec-complete-head{padding:24px 0 32px;border-bottom:1px solid #ffffff10;margin-bottom:24px}
+.spec-complete h2{letter-spacing:-.055em;color:#f8f6f0}
+.spec-complete-stat .stat-val{font:600 38px/1 var(--draw-ui);letter-spacing:-.055em}
+.spec-brand-card{background:linear-gradient(120deg,#202128,#33302a);max-width:920px;padding:clamp(28px,6vw,72px);box-shadow:inset 0 1px #ffffff14}
+.spec-brand-title{letter-spacing:-.05em;font-size:clamp(34px,6vw,68px)}
+.spec-brand-msg{max-width:40ch}
+.lottery-overlay{background:rgba(12,13,16,.97);backdrop-filter:none}
+.lottery-result-name{font:650 clamp(30px,6vw,64px)/1.1 var(--draw-ui);letter-spacing:-.04em;color:#f8f6f0;text-shadow:none;text-align:center;overflow-wrap:anywhere}
+.lottery-result-group{color:#e7c589;font:600 18px/1.4 var(--draw-ui);letter-spacing:0;text-transform:none}
+.lottery-avatar{border:2px solid #e7c589;box-shadow:none}
+body.spec-embedded .spec-header-right{flex-wrap:wrap;gap:8px}
+body.spec-embedded .ol-audio--audience{margin-left:auto}
+@media(max-width:820px){
+ .spec-live-summary{padding:20px;gap:24px;min-height:0;border-radius:16px;margin-bottom:24px}
+ .spec-counter-num{font-size:52px}
+ .spec-spotlight{gap:4px 16px}
+ .spec-spotlight-portrait{width:64px}
+ .spec-group-grid,.spec-group-grid[class*="cols-"],#final-groups .spec-group-grid{gap:12px}
+ .spec-group-card,#final-groups .spec-group-card{padding:16px;border-radius:12px}
+ .spec-slot{min-height:48px}
+ .spec-complete-stat .stat-val{font-size:30px}
+ .spec-complete-head{padding:8px 0 24px}
+ .spec-view-tools{margin-left:auto}
+ .spec-header-right{row-gap:8px}
+}
+body.spec-clean .spec-live-summary{min-height:0;padding:16px}
+body.chroma-green .spec-live-summary,body.chroma-magenta .spec-live-summary{background:#1a1c21}
+
+/* A viewer is not an operator. Production output settings are URL-based. */
+body:not(.spec-clean) .chroma-toggle{display:none!important}
+.spec-header-right .ol-audio--audience{order:2}
+@media(max-width:820px){.spec-header-right .ol-audio--audience{order:2;margin-left:auto}.spec-view-tools{margin-left:0}.spec-header-right .spec-connection{flex:none}}
+
+/* Editorial art direction: use the event's own artwork as scenery, not a
+   decorative generic gradient. The text layer always has a contrast scrim. */
+.spec-live-summary,.spec-brand-card{isolation:isolate;position:relative;overflow:hidden}
+.spec-stage-art{position:absolute;z-index:-2;inset:0 0 0 auto;width:65%;height:100%;object-fit:cover;object-position:center;pointer-events:none}
+.spec-live-summary:has(.spec-stage-art)::before,.spec-brand-card:has(.spec-stage-art)::before{content:"";position:absolute;z-index:-1;inset:0;background:linear-gradient(90deg,#17191e 25%,#17191eea 52%,#17191e8c 100%);pointer-events:none}
+.spec-brand-card:has(.spec-stage-art){background:#17191e}
+.spec-live-summary:has(.spec-stage-art){background:#17191e}
+.spec-slot:not(.filled) .slot-avatar-ph{display:none}
+.spec-slot:not(.filled) .player-name{visibility:visible!important;color:#a5a7ac!important}
+.spec-slot:not(.filled) .player-name:empty::after{content:"Awaiting draw"}
+.spec-slot:not(.filled) .player-name{font-weight:400}
+.spec-group-count{font-variant-numeric:tabular-nums}
+.spec-header .spec-tourney-name{letter-spacing:-.025em}
+@media(max-width:820px){
+ .spec-stage-art{width:100%;object-position:70% 30%}
+ .spec-live-summary:has(.spec-stage-art)::before,.spec-brand-card:has(.spec-stage-art)::before{background:linear-gradient(100deg,#17191ef0,#17191ea0),linear-gradient(0deg,#17191e 0%,transparent 75%)}
+ .spec-view-tools summary{width:44px;padding:8px;justify-content:center}
+ .spec-view-tools summary svg{display:block;width:19px;height:19px}
+ .spec-tools-label{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+ .spec-header-right{flex-wrap:nowrap;gap:6px}
+ .spec-header-right .ol-audio--audience{margin-left:auto}
+ .spec-header-right .spec-view-tools{margin-left:0}
+ .spec-view-tools summary{min-width:44px}
+ .spec-live-summary{gap:20px}
+ .spec-counters{gap:8px}
+ .spec-counter-num{font-size:48px}
+ .spec-pending-strip{display:none!important}
+ .spec-remaining{font-size:13px}
+ .spec-group-grid,.spec-group-grid[class*="cols-"],#final-groups .spec-group-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+ .spec-group-card,#final-groups .spec-group-card{padding:12px}
+ .spec-group-letter{font-size:19px}
+ .spec-slot{min-height:44px;gap:6px}
+ .spec-slot .player-name{font-size:14px;line-height:1.3}
+ .spec-slot .slot-avatar{width:24px;height:24px}
+ .spec-slot .slot-num{width:12px;font-size:11px}
+ .spec-group-count{font-size:11px}
+}
+@media(max-width:360px){.spec-header-right{flex-wrap:wrap}.spec-header-right .ol-audio--audience{margin-left:0}.spec-header-right .spec-view-tools{margin-left:auto}.spec-group-grid,.spec-group-grid[class*="cols-"],#final-groups .spec-group-grid{grid-template-columns:minmax(0,1fr)}}
+body.spec-clean .spec-stage-art,body.chroma-green .spec-stage-art,body.chroma-magenta .spec-stage-art{display:none}
+
+.spec-progress-fill,.spec-group-card.receiving{border-color:var(--dc-accent)}
+.spec-progress-fill{background:var(--dc-accent)}
+.spec-group-card.receiving{box-shadow:inset 0 0 0 1px var(--dc-accent)}
+
+/* Ceremony: stable reel, legible reveal, personal assignment. */
+.spec-personal{display:flex;align-items:center;gap:16px;margin:0 0 16px;padding:16px 20px;background:#2b2821;border-left:3px solid var(--dc-accent);border-radius:10px;color:#f4f1ea;font-size:14px}
+.spec-personal[hidden]{display:none!important}
+.spec-personal-kicker{font-size:11px;font-weight:650;letter-spacing:.08em;color:#ead09f}
+.spec-personal strong{font-size:21px;white-space:nowrap}
+.spec-personal span:last-child{color:#cbc7bd}
+.spec-personal.selected-now{animation:personal-settle 1.3s ease-out}
+@keyframes personal-settle{from{box-shadow:inset 0 0 0 2px #e0bd7c,0 0 42px #e0bd7c44}to{box-shadow:none}}
+.spec-slot.own-assignment{background:#e0bd7c17;border-radius:6px;box-shadow:inset 2px 0 var(--dc-accent)}
+.spec-slot.own-assignment .player-name{color:#f9e0aa!important}
+.spec-header .spec-badge{white-space:nowrap}
+.spec-group-header{align-items:baseline;gap:6px}
+.spec-group-letter{white-space:nowrap}
+.spec-group-header>span:last-child{font-size:12px;white-space:nowrap}
+.spec-trust-footer summary{cursor:pointer;display:flex;align-items:center;gap:8px;min-height:44px}
+.spec-trust-footer summary svg{width:16px;height:16px}
+.spec-trust-footer summary:focus-visible{outline:2px solid #e0bd7c;outline-offset:4px}
+.lottery-overlay{background:radial-gradient(ellipse at 50% 26%,#4c4030 0%,#24272d 38%,#14161a 82%);padding:24px;gap:24px;isolation:isolate}
+.lottery-overlay:not(.has-result) .lottery-result{display:none}
+.lottery-overlay .lottery-label{font:650 13px/1.4 var(--draw-ui);letter-spacing:.12em;color:#e9cc96;text-transform:uppercase;text-align:center}
+.lottery-viewport{width:min(780px,100%);max-width:100%;background:#22252b;border:1px solid #ffffff24;border-radius:14px;box-shadow:0 18px 60px #0004}
+.lottery-viewport::before,.lottery-viewport::after{width:min(16%,100px)}
+.lottery-viewport::before{background:linear-gradient(90deg,#22252b,transparent)}
+.lottery-viewport::after{background:linear-gradient(-90deg,#22252b,transparent)}
+.lottery-item{font:600 17px/1.3 var(--draw-ui);color:#e6e3dd;text-align:center;padding:0 12px;box-sizing:border-box}
+.lottery-item.winner{color:#ffe4af;background:#ffffff08;text-shadow:none}
+.lottery-needle{background:#e0bd7c;box-shadow:0 0 14px #e0bd7c66}
+.lottery-overlay.has-result .lottery-viewport{display:none}
+.lottery-result{margin:0;max-width:100%;width:min(640px,100%);padding:32px;display:flex;flex-direction:column;align-items:center;gap:14px;opacity:1;transition:none}
+.lottery-result.show{animation:reveal-rise .45s cubic-bezier(.2,.75,.3,1) both}
+@keyframes reveal-rise{from{opacity:0;transform:translateY(12px) scale(.97)}to{opacity:1;transform:none}}
+.lottery-portrait{position:relative;display:grid;place-items:center;width:clamp(88px,16vw,144px);height:auto;aspect-ratio:1;overflow:hidden;background:#3f423e;color:#f6e7c5;font:600 36px/1 var(--draw-ui);border-radius:50%;margin:0 auto}
+.lottery-portrait img{position:absolute;inset:0;object-fit:cover;width:100%;height:100%;opacity:0}
+.lottery-portrait.has-image img{opacity:1}
+.lottery-result-group{padding:8px 18px;background:#e0bd7c18;border-radius:8px;color:#f5d69c;font-size:19px}
+.lottery-overlay.personal-reveal.has-result{background:radial-gradient(ellipse at 50% 38%,#6a502c 0%,#302b23 38%,#15171b 85%);box-shadow:inset 0 0 0 3px #e0bd7c}
+.lottery-overlay.personal-reveal.has-result .lottery-portrait{box-shadow:0 0 48px #e0bd7c55;border:2px solid #f3d59f}
+body:not(.spec-clean):not(.spec-embedded) .spec-header{position:relative;top:auto}
+@media(max-width:820px){
+ .spec-personal{align-items:flex-start;flex-direction:column;gap:4px;padding:12px 16px}
+ .spec-header-left{align-items:center}
+ .spec-header-right{display:flex;flex-wrap:wrap;justify-content:flex-start;gap:8px}
+ .spec-header-right .spec-connection{font-size:11px}
+ .spec-header-right .spec-view-tools,.spec-header-right .ol-audio--audience{margin-left:0}
+ .spec-header-right .ol-audio--audience .ol-audio__toggle{font-size:12px;padding-inline:10px}
+ .spec-header .spec-badge{font-size:11px}
+ .spec-group-grid,.spec-group-grid[class*="cols-"],#final-groups .spec-group-grid{gap:12px}
+ #final-groups .spec-group-grid{grid-template-columns:minmax(0,1fr)}
+ .spec-group-header{display:flex;flex-wrap:wrap}
+ .spec-group-letter{font-size:19px}
+ .spec-slot{min-height:40px}
+ #final-groups .spec-slot{min-height:42px}
+ .spec-complete h2{font-size:clamp(28px,7vw,38px)}
+ .spec-complete-head{gap:16px}
+ .lottery-overlay{padding:16px;gap:20px}
+ .lottery-result{padding:16px 0;gap:12px}
+ .lottery-result-name{font-size:clamp(28px,8vw,40px)}
+ .lottery-viewport{height:80px}
+ .lottery-item{height:80px}
+}
+@media(prefers-reduced-motion:reduce){.spec-personal.selected-now,.lottery-result.show{animation:none}}
+body.spec-clean .spec-personal{display:none}
+
+/* Reconnecting spectators must see the published roster immediately. */
+.spec-complete,.spec-complete .spec-group-card,.spec-complete .spec-complete-trophy{animation:none;opacity:1;transform:none}
+.spec-complete .spec-complete-trophy{filter:none}
+#final-groups .spec-slot.own-assignment{padding-inline:8px}
+@media(max-width:820px){
+ #final-groups .spec-group-grid{display:grid;grid-template-columns:minmax(0,1fr);width:100%}
+ #final-groups .spec-group-card{min-width:0}
+}

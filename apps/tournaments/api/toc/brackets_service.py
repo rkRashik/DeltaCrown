@@ -649,12 +649,18 @@ class TOCBracketsService:
         if tournament.format == Tournament.GROUP_PLAYOFF:
             current_stage = tournament.get_current_stage()
             if current_stage == Tournament.STAGE_KNOCKOUT:
-                tournament.set_current_stage(Tournament.STAGE_GROUP, save=True)
+                from apps.tournaments.services.play_in_stage_service import get_play_in_group
+                fallback_stage = (
+                    Tournament.STAGE_PLAY_IN
+                    if get_play_in_group(tournament) is not None
+                    else Tournament.STAGE_GROUP
+                )
+                tournament.set_current_stage(fallback_stage, save=True)
                 # Stop the automatic draw until the organizer generates playoffs again.
                 tournament.config = {**(tournament.config or {}), 'playoffs_held': True}
                 tournament.save(update_fields=['config'])
                 logger.info(
-                    f"Reset tournament '{tournament.name}' stage from knockout back to group."
+                    f"Reset tournament '{tournament.name}' stage from knockout back to {fallback_stage}."
                 )
 
         return {"status": "reset", "message": "Bracket reset. Generate a new one."}
@@ -942,9 +948,16 @@ class TOCBracketsService:
             total_matches += g_total
             total_completed += g_completed
 
+            g_cfg = g.config or {}
+            g_stage_role = (
+                "play_in"
+                if (g_cfg.get("stage_role") == "play_in" or g_cfg.get("stage_key") == "play_in_stage")
+                else "primary"
+            )
             result_groups.append({
                 "id": str(g.id),
                 "name": g.name,
+                "stage_role": g_stage_role,
                 "display_order": g.display_order,
                 "max_participants": g.max_participants,
                 "advancement_count": g.advancement_count,
@@ -974,6 +987,13 @@ class TOCBracketsService:
         if stage_state not in ("active", "completed") and has_drawn_assignments:
             stage_state = "active"
 
+        from apps.tournaments.services.play_in_stage_service import (
+            get_play_in_config,
+            get_play_in_group,
+        )
+        play_in_cfg = get_play_in_config(tournament)
+        play_in_grp = get_play_in_group(tournament)
+
         return {
             "exists": True,
             "stage": {
@@ -988,6 +1008,12 @@ class TOCBracketsService:
                 "matches_total": total_matches,
                 "matches_completed": total_completed,
             },
+            "current_stage": tournament.get_current_stage(),
+            "play_in_stage": {
+                **play_in_cfg,
+                "has_group": play_in_grp is not None,
+                "group_id": str(play_in_grp.id) if play_in_grp else None,
+            },
             "matches_total": total_matches,
             "matches_completed": total_completed,
             "groups": result_groups,
@@ -996,6 +1022,11 @@ class TOCBracketsService:
     @staticmethod
     def configure_groups(tournament, data: Dict, user) -> Dict[str, Any]:
         """Configure group stage settings."""
+        from apps.tournaments.services.play_in_stage_service import get_play_in_group
+        if Bracket.objects.filter(tournament=tournament).exists():
+            raise ValueError("Cannot reconfigure groups after the Knockout bracket is generated. Reset the bracket first.")
+        if get_play_in_group(tournament) is not None:
+            raise ValueError("Cannot reconfigure Stage 1 groups after the Second Chance Group is generated. Reset Stage 2 first.")
         num_groups = data.get("num_groups", 4)
         group_size = data.get("group_size", 4)
         match_format = data.get("format", "round_robin")
@@ -1076,7 +1107,7 @@ class TOCBracketsService:
             raise ValueError("Configure groups first.")
 
         groups_snapshot = TOCBracketsService.get_groups(tournament)
-        groups = groups_snapshot.get("groups", [])
+        groups = [g for g in groups_snapshot.get("groups", []) if g.get("stage_role") != "play_in"]
         if not groups:
             raise ValueError("No groups configured.")
 
@@ -1156,6 +1187,11 @@ class TOCBracketsService:
 
         Sprint 29: Allows re-drawing groups after reset.
         """
+        from apps.tournaments.services.play_in_stage_service import get_play_in_group
+        if Bracket.objects.filter(tournament=tournament).exists():
+            raise ValueError("Reset the Knockout bracket before resetting the group stage.")
+        if get_play_in_group(tournament) is not None:
+            raise ValueError("Reset the Second Chance Group before resetting Stage 1 groups.")
         stage = GroupStage.objects.filter(tournament=tournament).first()
         if not stage:
             raise ValueError("No group stage configured.")
@@ -1279,6 +1315,7 @@ class TOCBracketsService:
             'best_of',
             'game_scores',
             'bracket_id',
+            'lobby_info',
         ).order_by("scheduled_time", "round_number", "match_number")
         matches = list(matches_qs)
 
@@ -1435,7 +1472,8 @@ class TOCBracketsService:
                     serialized["participant2_logo_url"] = c_p2_logo
                 if canonical_view.get('winner_id'):
                     serialized["winner_id"] = canonical_view['winner_id']
-            gname = group_lookup.get(serialized.get('participant1_id')) or group_lookup.get(serialized.get('participant2_id')) or ""
+            lobby_gname = (getattr(m, 'lobby_info', None) or {}).get('group_name') or ''
+            gname = lobby_gname or group_lookup.get(serialized.get('participant1_id')) or group_lookup.get(serialized.get('participant2_id')) or ""
             serialized["group_name"] = gname
             serialized["stage"] = canonical_view.get('stage') or _canonical_classify_stage(tournament, m)
             serialized["bracket_round_label"] = (
@@ -1600,7 +1638,13 @@ class TOCBracketsService:
         ).order_by("round_number", "match_number", "id"))
         round_filter = data.get("round_number")
         def stage_order(match):
-            return (bool(match.bracket_id), match.round_number or 0)
+            if match.bracket_id:
+                stage_rank = 2
+            elif (match.lobby_info or {}).get("stage_key") == "play_in_stage" or (match.lobby_info or {}).get("stage_role") == "play_in":
+                stage_rank = 1
+            else:
+                stage_rank = 0
+            return (stage_rank, match.round_number or 0)
 
         candidates = defaultdict(list)
         fixed = []
@@ -1943,13 +1987,19 @@ class TOCBracketsService:
         for match in rows:
             if match.id not in changes:
                 continue
-            key = (bool(match.bracket_id), match.round_number or 0)
+            def _match_stage_key(row):
+                if row.bracket_id:
+                    return (2, row.round_number or 0)
+                if (row.lobby_info or {}).get("stage_key") == "play_in_stage" or (row.lobby_info or {}).get("stage_role") == "play_in":
+                    return (1, row.round_number or 0)
+                return (0, row.round_number or 0)
+            key = _match_stage_key(match)
             start = match.scheduled_time
             end = start + timedelta(minutes=TOCBracketsService._schedule_duration(match))
             for other in rows:
                 if not other.scheduled_time:
                     continue
-                other_key = (bool(other.bracket_id), other.round_number or 0)
+                other_key = _match_stage_key(other)
                 other_end = other.scheduled_time + timedelta(minutes=TOCBracketsService._schedule_duration(other))
                 if (other_key < key and other_end > start) or (other_key > key and other.scheduled_time < end):
                     raise ValueError("This time conflicts with the order of the tournament rounds.")

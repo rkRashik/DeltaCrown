@@ -411,7 +411,7 @@ class RegistrationService:
             5. Participation type must match (team vs solo; guest teams bypass team requirement)
         """
         # Check tournament status
-        if tournament.status != Tournament.REGISTRATION_OPEN:
+        if tournament.status != Tournament.REGISTRATION_OPEN or tournament.draw_entry_locked():
             raise ValidationError(
                 f"Tournament is not accepting registrations (status: {tournament.get_status_display()})"
             )
@@ -2419,6 +2419,11 @@ class RegistrationService:
         """
         tournament = registration.tournament
         
+        # Lock self-service withdrawal at registration close, independently of kickoff.
+        if tournament.status != Tournament.REGISTRATION_OPEN or tournament.draw_entry_locked() or (
+            tournament.registration_end and timezone.now() >= tournament.registration_end
+        ):
+            return False, "Registration is closed. Contact the organizer for assistance."
         # Check if tournament has started
         if tournament.tournament_start and timezone.now() >= tournament.tournament_start:
             return False, "Cannot withdraw after tournament has started"

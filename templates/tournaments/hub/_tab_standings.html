@@ -6,6 +6,13 @@
 
 <div class="p-4 md:p-8 lg:p-10 max-w-[1200px] mx-auto">
 
+  {% comment %}── FotMob-Style Unified Competition Sub-Nav ────────────────{% endcomment %}
+  <nav class="fm-subtabs" aria-label="Competition views">
+    <button type="button" class="fm-subtab is-active" aria-current="page" data-click="HubEngine.switchTab" data-click-args='["standings"]'>Table</button>
+    <button type="button" class="fm-subtab" data-click="HubEngine.switchTab" data-click-args='["bracket"]'>Knockout</button>
+    <button type="button" class="fm-subtab" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Fixtures</button>
+  </nav>
+
   {% comment %}── Header — exactly matches demo ────────────────────────{% endcomment %}
   <div class="flex flex-col sm:flex-row sm:items-end justify-between mb-8 gap-4">
     <div>
