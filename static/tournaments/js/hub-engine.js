@@ -5714,6 +5714,67 @@ const HubEngine = (() => {
     }
   }
 
+  function _buildVisualBracketTreeHtml(koSize, pi) {
+    const is16 = koSize >= 16;
+    const r16Pairs = [
+      ['Seed #1', 'Seed #16 (2nd Ch #4)'],
+      ['Seed #8', 'Seed #9'],
+      ['Seed #4', 'Seed #13 (2nd Ch #1)'],
+      ['Seed #5', 'Seed #12'],
+      ['Seed #2', 'Seed #15 (2nd Ch #3)'],
+      ['Seed #7', 'Seed #10'],
+      ['Seed #3', 'Seed #14 (2nd Ch #2)'],
+      ['Seed #6', 'Seed #11'],
+    ];
+    const qfPairs = [
+      ['Winner R16 #1', 'Winner R16 #2'],
+      ['Winner R16 #3', 'Winner R16 #4'],
+      ['Winner R16 #5', 'Winner R16 #6'],
+      ['Winner R16 #7', 'Winner R16 #8'],
+    ];
+    const sfPairs = [
+      ['Winner QF 1', 'Winner QF 2'],
+      ['Winner QF 3', 'Winner QF 4'],
+    ];
+    const renderMatchBox = (a, b, tag, isFinal) => `
+      <div class="fm-bk-box${isFinal ? ' is-final' : ''}">
+        <div class="fm-bk-tag">${_esc(tag)}</div>
+        <div class="fm-bk-slot"><span>${_esc(a)}</span><i>–</i></div>
+        <div class="fm-bk-slot"><span>${_esc(b)}</span><i>–</i></div>
+      </div>`;
+    const r16Col = is16
+      ? `<div class="fm-bk-col fm-bk-col--r16">
+           <div class="fm-bk-head">Round of 16 <span>8 Matches</span></div>
+           <div class="fm-bk-stack">${r16Pairs.map((pair, i) => `<div class="fm-bk-node">${renderMatchBox(pair[0], pair[1], `R16 · M${i + 1}`, false)}</div>`).join('')}</div>
+         </div>`
+      : '';
+    const qfCol = `<div class="fm-bk-col fm-bk-col--qf">
+        <div class="fm-bk-head">Quarter-finals <span>4 Matches</span></div>
+        <div class="fm-bk-stack">${qfPairs.map((pair, i) => `<div class="fm-bk-node">${renderMatchBox(is16 ? pair[0] : `Seed #${i * 2 + 1}`, is16 ? pair[1] : `Seed #${8 - i * 2}`, `QF ${i + 1}`, false)}</div>`).join('')}</div>
+      </div>`;
+    const sfCol = `<div class="fm-bk-col fm-bk-col--sf">
+        <div class="fm-bk-head">Semi-finals <span>2 Matches</span></div>
+        <div class="fm-bk-stack">${sfPairs.map((pair, i) => `<div class="fm-bk-node">${renderMatchBox(pair[0], pair[1], `SF ${i + 1}`, false)}</div>`).join('')}</div>
+      </div>`;
+    const finalCol = `<div class="fm-bk-col fm-bk-col--final">
+        <div class="fm-bk-head">Grand Final <span>🏆 Champion</span></div>
+        <div class="fm-bk-stack">
+          <div class="fm-bk-node">
+            ${renderMatchBox('Winner SF 1', 'Winner SF 2', 'FINAL', true)}
+            <div class="fm-bk-trophy">
+              <span class="fm-bk-cup" aria-hidden="true">🏆</span>
+              <div><strong>Champion</strong><small>Winner of Grand Final</small></div>
+            </div>
+          </div>
+        </div>
+      </div>`;
+    return `<div class="fm-bk-scroll" role="region" aria-label="Knockout bracket tree">
+      <div class="fm-bk-tree${is16 ? ' is-16' : ' is-8'}">
+        ${r16Col}${qfCol}${sfCol}${finalCol}
+      </div>
+    </div>`;
+  }
+
   function _buildProjectedSeedingPanel(groupContext) {
     const pi = groupContext?.play_in_stage;
     if (pi && pi.enabled) {
@@ -5728,31 +5789,29 @@ const HubEngine = (() => {
         const ch = String.fromCharCode(65 + idx);
         return `<span class="hub-path-chip" style="--gcol:${gColors[idx % gColors.length]}">${ch}</span>`;
       }).join('');
-      return `<section class="hub-pathway-card mb-6" aria-label="Tournament qualification pathway">
-        <div class="hub-pathway-head">
-          <span class="hub-pathway-kicker">Tournament Pathway</span>
-          <h3>Road to the Knockout Stage</h3>
-        </div>
-        <div class="hub-pathway-grid">
-          <div class="hub-path-step">
-            <span class="hub-path-num">1</span>
-            <strong>Group Stage</strong>
+      return `<section class="fm-ko-shell mb-6" aria-label="Knockout bracket preview">
+        <div class="fm-ko-feeder">
+          <div class="fm-ko-feed-item">
+            <span class="fm-ko-step">Stage 1</span>
+            <strong>${ng} Groups × ${gs}</strong>
             <div class="hub-path-chips">${chips}</div>
-            <p>${ng} Groups × ${gs} Players · Top ${adv} qualify directly (${direct})</p>
+            <small>Top ${adv} per group qualify directly (${direct})</small>
           </div>
-          <div class="hub-path-step hub-path-step--pi">
-            <span class="hub-path-num">2</span>
+          <div class="fm-ko-feed-arrow" aria-hidden="true">→</div>
+          <div class="fm-ko-feed-item is-pi">
+            <span class="fm-ko-step">Stage 2</span>
             <strong>${_esc(pi.name || 'Second Chance Group')}</strong>
-            <div class="hub-path-pill">${ng} Third-Place → Top ${piAdv} Qualify</div>
-            <p>Fresh 0-pt round-robin · Bottom ${Math.max(0, ng - piAdv)} eliminated</p>
+            <div class="hub-path-pill">${ng} × #${Number(pi.source_rank || 3)} → Top ${piAdv} Qualify</div>
+            <small>Fresh 0-pt table · Bottom ${Math.max(0, ng - piAdv)} out</small>
           </div>
-          <div class="hub-path-step hub-path-step--ko">
-            <span class="hub-path-num">3</span>
+          <div class="fm-ko-feed-arrow" aria-hidden="true">→</div>
+          <div class="fm-ko-feed-item is-ko">
+            <span class="fm-ko-step">Stage 3</span>
             <strong>${koSize}-Player Knockout</strong>
-            <div class="hub-path-rungs">${koSize >= 16 ? '<span>R16</span>' : ''}<span>QF</span><span>SF</span><span class="is-final">Final 🏆</span></div>
-            <p>${direct} Direct + ${piAdv} Second Chance = ${koSize} Knockout Players</p>
+            <small>${direct} Direct + ${piAdv} Second Chance · Swipe bracket →</small>
           </div>
         </div>
+        ${_buildVisualBracketTreeHtml(koSize, pi)}
       </section>`;
     }
     const pairs = Array.isArray(groupContext?.projected_seeding_pairs)
@@ -5760,19 +5819,11 @@ const HubEngine = (() => {
       : [];
     if (!pairs.length) return '';
 
-    const title = groupContext?.projected_seeding_title || 'Projected Seeding (Cross-Match)';
-    return `<div class="hub-glass rounded-xl p-4 border border-transparent bg-cyan-400/[0.04] mb-5">
-      <p class="text-xs font-bold text-[color:var(--ol-saffron)] mb-3">${_esc(title)}</p>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        ${pairs.map((pair) => `
-          <div class="rounded-lg border border-white/10 bg-white/[0.02] px-3 py-2 flex items-center justify-between text-xs font-semibold text-white">
-            <span>${_esc(pair?.p1_label || '?')}</span>
-            <span class="text-xs text-gray-500">vs</span>
-            <span>${_esc(pair?.p2_label || '?')}</span>
-          </div>
-        `).join('')}
-      </div>
-    </div>`;
+    const koSize = pairs.length * 2;
+    return `<section class="fm-ko-shell mb-6" aria-label="Projected knockout bracket">
+      <p class="text-xs font-bold text-[color:var(--ol-saffron)] mb-3">${_esc(groupContext?.projected_seeding_title || 'Knockout Bracket Tree')}</p>
+      ${_buildVisualBracketTreeHtml(koSize, null)}
+    </section>`;
   }
 
   function _buildBracketGroupTables(groups, message, groupContext) {
@@ -6322,10 +6373,18 @@ const HubEngine = (() => {
     return m ? m[1].toUpperCase() : 'G';
   }
 
-  function _renderGroupTable(group, isMine) {
+  let _standingsMode = 'short'; // FotMob-style 'short' (P, GD, PTS) vs 'full' (PL, W, D, L, +/-, GD, PTS)
+
+  function setStandingsMode(mode) {
+    _standingsMode = mode === 'full' ? 'full' : 'short';
+    if (_standingsCache) _renderStandings(_standingsCache);
+  }
+
+  function _renderGroupTable(group, isMine, forceShort) {
     const settled = group.standings.some(row => row.is_advancing || row.is_eliminated || row.qualification_zone === 'second_chance');
     const hasResults = group.standings.some(row => row.matches_played);
     const isPlayIn = group.stage_role === 'play_in';
+    const isFull = !forceShort && _standingsMode === 'full';
     const advCount = Number(group.advancement_count || (isPlayIn ? 4 : 2));
     const accent = _groupAccentColor(group.name, isPlayIn);
     const letter = _groupLetter(group.name, isPlayIn);
@@ -6343,6 +6402,11 @@ const HubEngine = (() => {
       const zone = pos <= advCount ? 'direct' : (!isPlayIn && pos === advCount + 1 ? 'play_in' : 'out');
       const gdVal = Number(row.goal_difference || 0);
       const gdTxt = (gdVal > 0 ? '+' : '') + String(gdVal);
+      const gf = Number(row.goals_for ?? row.points_for ?? 0);
+      const ga = Number(row.goals_against ?? row.points_against ?? 0);
+      const fullCols = isFull
+        ? `<td>${_esc(Number(row.won ?? row.wins ?? 0))}</td><td>${_esc(Number(row.drawn ?? row.draws ?? 0))}</td><td>${_esc(Number(row.lost ?? row.losses ?? 0))}</td><td class="ol-gfga">${_esc(`${gf}-${ga}`)}</td>`
+        : '';
       return `<tr data-zone="${zone}"${row.is_you ? ' data-mine' : ''}>
         <td>${hasResults ? _esc(row.rank || pos) : pos}</td>
         <th scope="row"><div class="ol-group-identity">
@@ -6350,6 +6414,7 @@ const HubEngine = (() => {
           <span>${_esc(row.name)}${row.is_you ? '<small class="ol-you-pill">YOU</small>' : ''}${status ? `<small class="ol-zone-tag">${status}</small>` : ''}</span>
         </div></th>
         <td>${_esc(Number(row.matches_played || 0))}</td>
+        ${fullCols}
         <td>${_esc(gdTxt)}</td>
         <td>${_esc(row.points ?? 0)}</td>
       </tr>`;
@@ -6360,6 +6425,12 @@ const HubEngine = (() => {
     const legend = isPlayIn
       ? `<div class="ol-zone-legend"><span><i class="is-dir"></i>Top ${advCount} qualify for Knockout</span></div>`
       : `<div class="ol-zone-legend"><span><i class="is-dir"></i>Top ${advCount} Direct R16</span><span><i class="is-pi"></i>#${advCount + 1} Second Chance</span></div>`;
+    const headCols = isFull
+      ? `<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col">PL</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col">+/-</th><th scope="col">GD</th><th scope="col">PTS</th>`
+      : `<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">PTS</th>`;
+    const colGroup = isFull
+      ? `<colgroup><col class="ol-rank"><col style="min-width:120px"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat"><col class="ol-stat-xs"><col class="ol-stat-xs"></colgroup>`
+      : `<colgroup><col class="ol-rank"><col><col class="ol-stat"><col class="ol-stat"><col class="ol-stat"></colgroup>`;
     return `<section class="ol-group-table-block" style="--gcol:${accent}"${isPlayIn ? ' data-stage="play_in"' : ''}>
       <header class="ol-grp-head">
         <span class="ol-grp-crest" aria-hidden="true">${_esc(letter)}</span>
@@ -6368,11 +6439,13 @@ const HubEngine = (() => {
           <p>${hint}</p>
         </div>
       </header>
-      <table class="ol-group-table" aria-label="${_esc(group.name)} standings">
-        <colgroup><col class="ol-rank"><col><col class="ol-stat"><col class="ol-stat"><col class="ol-stat"></colgroup>
-        <thead><tr><th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">Pts</th></tr></thead>
-        <tbody>${rows}</tbody>
-      </table>
+      <div class="ol-table-scroll">
+        <table class="ol-group-table${isFull ? ' is-full' : ''}" aria-label="${_esc(group.name)} standings">
+          ${colGroup}
+          <thead><tr>${headCols}</tr></thead>
+          <tbody>${rows}</tbody>
+        </table>
+      </div>
       ${legend}
     </section>`;
   }
@@ -6383,7 +6456,7 @@ const HubEngine = (() => {
     const playInMine = data?.groups?.find(group => group.stage_role === 'play_in' && group.standings?.some(row => row.is_you));
     const mine = playInMine || data?.groups?.find(group => group.standings?.some(row => row.is_you));
     panel.hidden = !mine || _shell?.dataset.participationState !== 'grouped';
-    if (!panel.hidden) panel.innerHTML = _renderGroupTable(mine, true);
+    if (!panel.hidden) panel.innerHTML = _renderGroupTable(mine, true, true);
   }
 
   async function _fetchStandings() {
@@ -6527,6 +6600,10 @@ const HubEngine = (() => {
 
     // Separate Stage 2 (Second Chance Group) cleanly from Stage 1 Groups, putting the player's group first.
     else if (Array.isArray(data.groups) && data.groups.length) {
+      html += `<div class="fm-seg-bar" role="group" aria-label="Table detail level">
+        <button type="button" class="fm-seg-btn${_standingsMode !== 'full' ? ' is-active' : ''}" data-click="HubEngine.setStandingsMode" data-click-args='["short"]'>Short</button>
+        <button type="button" class="fm-seg-btn${_standingsMode === 'full' ? ' is-active' : ''}" data-click="HubEngine.setStandingsMode" data-click-args='["full"]'>Full</button>
+      </div>`;
       const playInGroups = data.groups.filter(g => g.stage_role === 'play_in');
       const primaryGroups = data.groups.filter(g => g.stage_role !== 'play_in');
       if (playInGroups.length) {
@@ -7983,8 +8060,14 @@ const HubEngine = (() => {
     }
   }
 
-  // ── Schedule date tape state ──
-  let _scheduleSelectedDay = null; // null = show all (default: today)
+  // ── Schedule date tape & FotMob group filter state ──
+  let _scheduleSelectedDay = null; // null = show all
+  let _scheduleSelectedGroup = null; // null = all groups
+
+  function scheduleSelectGroup(groupName) {
+    _scheduleSelectedGroup = groupName || null;
+    if (_scheduleMatchesCache) _renderScheduleMatches(_scheduleMatchesCache);
+  }
 
   function _renderScheduleMatches(data) {
     const skeleton = document.getElementById('schedule-match-skeleton');
@@ -8108,8 +8191,8 @@ const HubEngine = (() => {
       }
     }
 
-    // ── Filter matches by selected day ──
-    const displayMatches = _scheduleSelectedDay
+    // ── Filter matches by selected day & optional group pill ──
+    const dayFiltered = _scheduleSelectedDay
       ? sorted.filter(m => {
           if (_scheduleSelectedDay === 'Unscheduled') return !m.scheduled_at;
           const dt = m.scheduled_at ? new Date(m.scheduled_at) : null;
@@ -8117,70 +8200,96 @@ const HubEngine = (() => {
         })
       : sorted;
 
+    const availGroups = Array.from(new Set(
+      sorted.map(m => m.group_name || m.stage_label || '').filter(g => /^group\s+/i.test(g) || /second chance/i.test(g))
+    )).sort();
+
+    const displayMatches = _scheduleSelectedGroup
+      ? dayFiltered.filter(m => (m.group_name || m.stage_label || '') === _scheduleSelectedGroup)
+      : dayFiltered;
+
     if (displayMatches.length === 0) {
       if (list) list.classList.add('hidden');
       if (empty) {
         empty.classList.remove('hidden');
         empty.innerHTML = `
           <i data-lucide="calendar-x" class="w-10 h-10 text-gray-600 mx-auto mb-3"></i>
-          <p class="text-sm text-gray-500">No matches on this day.</p>
+          <p class="text-sm text-gray-500">No matches found for this filter.</p>
         `;
       }
       if (typeof lucide !== 'undefined') lucide.createIcons();
       return;
     }
 
-    // Re-group display matches by day for rendering
+    // Re-group display matches by day for FotMob card rendering
     const displayGroups = {};
     displayMatches.forEach(m => {
       const day = m.scheduled_at
-        ? _formatDate(m.scheduled_at, { weekday: 'long', month: 'short', day: 'numeric', year: 'numeric' })
-        : 'Unscheduled';
+        ? _formatDate(m.scheduled_at, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
+        : 'Time TBD';
       if (!displayGroups[day]) displayGroups[day] = [];
       displayGroups[day].push(m);
     });
 
     let html = _renderIncomingRescheduleInbox(displayMatches);
+    if (availGroups.length > 1) {
+      html += `<div class="fm-filter-pills" role="group" aria-label="Filter fixtures by group">
+        <button type="button" class="fm-pill${!_scheduleSelectedGroup ? ' is-active' : ''}" data-click="HubEngine.scheduleSelectGroup" data-click-args='[null]'>All Groups</button>
+        ${availGroups.map(g => `<button type="button" class="fm-pill${_scheduleSelectedGroup === g ? ' is-active' : ''}" data-click="HubEngine.scheduleSelectGroup" data-click-args='["${_esc(g)}"]'>${_esc(g.replace(/^Group\s+/i, 'Grp '))}</button>`).join('')}
+      </div>`;
+    }
+
     for (const [day, matches] of Object.entries(displayGroups)) {
-      const isToday = day !== 'Unscheduled' && new Date(matches[0].scheduled_at).toDateString() === todayStr;
-      html += `<section class="hub-fixture-day"><h3>${isToday ? 'Today' : _esc(day)}</h3>`;
+      const isToday = day !== 'Time TBD' && matches[0]?.scheduled_at && new Date(matches[0].scheduled_at).toDateString() === todayStr;
+      html += `<section class="fm-day-card"><header class="fm-day-head"><h3>${isToday ? 'Today' : _esc(day)}</h3><span>${matches.length} ${matches.length === 1 ? 'match' : 'matches'}</span></header><div class="fm-day-body">`;
 
       matches.forEach(m => {
-        const clock = m.scheduled_at
-          ? _formatTime(m.scheduled_at, { hour: '2-digit', minute: '2-digit' })
-          : 'Time TBD';
         const isComplete = ['completed', 'forfeit'].includes(m.state);
         const isLive = m.state === 'live';
         const isClosed = m.state === 'scheduled' && m.is_my_match && _resolveLobbyWindow(m).isClosed;
-        const statusLabel = isClosed ? 'Lobby closed' : m.result_state_label || m.state_display || m.state || 'Scheduled';
-        const tone = isLive || isClosed ? 'alert' : isComplete ? 'settled' : 'neutral';
+        const p1Name = m.p1_name || 'TBD';
+        const p2Name = m.p2_name || 'TBD';
+        const p1Win = isComplete && Number(m.p1_score) > Number(m.p2_score);
+        const p2Win = isComplete && Number(m.p2_score) > Number(m.p1_score);
 
-        const entrant = (name, logo, score) => {
-          const label = name || 'To be decided';
-          return `<div class="hub-fixture-entrant">
-            <span class="hub-fixture-avatar" aria-hidden="true">${_renderAvatarInner(label, logo, 'hub-decision-initial', 'hub-decision-image')}</span>
-            <span>${_esc(label)}</span>
-            ${isComplete && score != null ? `<span class="hub-fixture-score">${_esc(String(score))}</span>` : ''}
-          </div>`;
-        };
-        html += `<article class="hub-schedule-fixture" data-tone="${tone}">
-          <header class="hub-fixture-when">
-            <p>${_esc(clock)}</p>
-            <span>${_esc(m.round_name || 'Round')}</span>
-          </header>
-          <div class="hub-fixture-entrants">
-            ${entrant(m.p1_name, m.p1_logo_url, m.p1_score)}
-            ${entrant(m.p2_name, m.p2_logo_url, m.p2_score)}
+        let centerHtml = '';
+        if (isLive) {
+          centerHtml = `<div class="fm-center is-live"><span class="fm-live-badge">LIVE</span><strong class="fm-score">${_esc(String(m.p1_score ?? 0))} - ${_esc(String(m.p2_score ?? 0))}</strong></div>`;
+        } else if (isComplete) {
+          centerHtml = `<div class="fm-center is-done"><strong class="fm-score">${_esc(String(m.p1_score ?? 0))} - ${_esc(String(m.p2_score ?? 0))}</strong><small>${m.state === 'forfeit' ? 'WO' : 'FT'}</small></div>`;
+        } else if (m.scheduled_at) {
+          const clockStr = _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' });
+          const parts = clockStr.split(' ');
+          centerHtml = `<div class="fm-center is-time"><strong>${_esc(parts[0] || clockStr)}</strong>${parts[1] ? `<small>${_esc(parts[1])}</small>` : ''}</div>`;
+        } else {
+          centerHtml = `<div class="fm-center is-tbd"><strong>TBD</strong></div>`;
+        }
+
+        const metaTag = [m.group_name, m.round_name].filter(Boolean).join(' · ');
+        const actionControls = _renderMatchActionControls(m, { compact: true });
+        const reportBtn = isComplete
+          ? `<button type="button" class="fm-mini-btn" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]'>Match Report</button>`
+          : '';
+        const footerBits = [isClosed ? '<span class="fm-closed-tag">Lobby closed</span>' : '', reportBtn, actionControls].filter(Boolean).join('');
+
+        html += `<article class="fm-match-row${m.is_my_match ? ' is-mine' : ''}">
+          ${metaTag ? `<div class="fm-match-meta"><span>${_esc(metaTag)}</span>${m.is_my_match ? '<b class="fm-my-dot">YOUR MATCH</b>' : ''}</div>` : ''}
+          <div class="fm-match-grid">
+            <div class="fm-side fm-side--left${p1Win ? ' is-win' : ''}">
+              <span class="fm-pname">${_esc(p1Name)}</span>
+              <span class="fm-av" aria-hidden="true">${_renderAvatarInner(p1Name, m.p1_logo_url, 'hub-decision-initial', 'hub-decision-image')}</span>
+            </div>
+            ${centerHtml}
+            <div class="fm-side fm-side--right${p2Win ? ' is-win' : ''}">
+              <span class="fm-av" aria-hidden="true">${_renderAvatarInner(p2Name, m.p2_logo_url, 'hub-decision-initial', 'hub-decision-image')}</span>
+              <span class="fm-pname">${_esc(p2Name)}</span>
+            </div>
           </div>
-          <div class="hub-fixture-state">
-            <span>${_esc(statusLabel)}</span>
-            ${isComplete ? `<button type="button" class="hub-event-text-button" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]'>Report</button>` : ''}
-          </div>
-          ${_renderMatchActionControls(m, { compact: true })}
+          ${footerBits ? `<div class="fm-match-actions">${footerBits}</div>` : ''}
         </article>`;
       });
 
-      html += '</section>';
+      html += '</div></section>';
     }
 
     if (list) {
@@ -10268,6 +10377,8 @@ const HubEngine = (() => {
     isWsConnected: () => _ws && _ws.readyState === WebSocket.OPEN,
     refreshScheduleMatches,
     scheduleSelectDay,
+    scheduleSelectGroup,
+    setStandingsMode,
     openMatchLobby,
     openMatchRoom,
     openMatchReport,
