@@ -2675,6 +2675,10 @@
 
   function showToast(msg, type) {
     type = type || 'error';
+    if (window.DCToast && typeof window.DCToast.show === 'function') {
+      window.DCToast.show(msg, type, 3800);
+      return;
+    }
     document.querySelectorAll('.dd-toast').forEach(el => el.remove());
     const toast = document.createElement('div');
     toast.className = 'dd-toast dd-toast-' + type;
