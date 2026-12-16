@@ -29,6 +29,8 @@ import hashlib
 import json
 import logging
 import random
+import re
+from urllib.parse import urlsplit
 import uuid
 
 from channels.db import database_sync_to_async
@@ -40,6 +42,37 @@ from django.utils import timezone
 logger = logging.getLogger(__name__)
 
 DRAW_SESSION_TTL = 60 * 60 * 4  # 4 hours
+
+
+def sanitize_broadcast_config(value):
+    """Public presentation preferences only; never forward arbitrary client data."""
+    value = value if isinstance(value, dict) else {}
+    result = {}
+    accent = value.get("accent_color")
+    if isinstance(accent, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", accent):
+        result["accent_color"] = accent
+    bg = value.get("background_url")
+    if isinstance(bg, str) and len(bg) <= 2048 and not any(c in bg for c in ('"', "'", "(", ")", "\\", "\r", "\n")):
+        try:
+            url = urlsplit(bg)
+            if (url.scheme == "https" and url.hostname and not url.username and not url.password) or (not url.scheme and not url.netloc and bg.startswith("/") and not bg.startswith("//")):
+                result["background_url"] = bg
+        except ValueError:
+            pass
+    audio = value.get("audio")
+    audio = audio if isinstance(audio, dict) else {}
+    def level(key, default, low=0, high=1):
+        v = audio.get(key)
+        return max(low, min(high, v)) if type(v) in (int, float) and low <= v <= high else default
+    result["audio"] = {
+        "music": audio.get("music") is True,
+        "voice": audio.get("voice") is True,
+        "musicVol": level("musicVol", .35),
+        "voiceVol": level("voiceVol", 1),
+        "rate": level("rate", .95, .7, 1.3),
+        "lang": "bn" if audio.get("lang") == "bn" else "en",
+    }
+    return result
 
 
 class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
@@ -208,7 +241,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         pot_config = content.get("pot_config")          # [{pot:1, user_ids:[...]}, ...]
         fill_strategy = content.get("fill_strategy", "round_robin")  # "round_robin" | "sequential"
         prevent_region_clash = content.get("prevent_region_clash", False)
-        broadcast_config = content.get("broadcast_config")  # {accent_color, background_url}
+        broadcast_config = sanitize_broadcast_config(content.get("broadcast_config"))
         org_constraint = content.get("org_constraint")      # {max_per_group: int} or None
         locked_seeds = content.get("locked_seeds")          # [{user_id, group_index, slot_index}] or None
 

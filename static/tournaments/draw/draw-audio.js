@@ -6,9 +6,12 @@
  */
 (function () {
   'use strict';
+  var audience = !!document.querySelector('.spec-draw');
   var STORE = 'ol-draw-audio';
   var prefs = { music: true, voice: true, musicVol: 0.35, voiceVol: 1, rate: 0.95, lang: 'bn', voiceName: '' };
-  try { Object.assign(prefs, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {}
+  if (!audience) { try { Object.assign(prefs, JSON.parse(localStorage.getItem(STORE) || '{}')); } catch (e) {} }
+  else { prefs.music = false; prefs.voice = false; prefs.voiceName = ''; }
+  window.OwnLobbyDrawAudio = { settings: function () { return {music: !!prefs.music, voice: !!prefs.voice, musicVol: prefs.musicVol, voiceVol: prefs.voiceVol, rate: prefs.rate, lang: prefs.lang}; } };
   function save() { try { localStorage.setItem(STORE, JSON.stringify(prefs)); } catch (e) {} }
 
   var synth = window.speechSynthesis || null;
@@ -114,6 +117,19 @@
   });
   document.addEventListener('draw:msg', function (e) {
     var m = e.detail || {};
+    if (audience && (m.type === 'draw_session_open' || m.type === 'draw_session_snapshot')) {
+      var config = m.type === 'draw_session_open' ? m.broadcast_config : (m.session || {}).broadcast_config;
+      var audio = (config || {}).audio || {};
+      prefs.music = audio.music === true; prefs.voice = audio.voice === true;
+      prefs.musicVol = typeof audio.musicVol === 'number' ? audio.musicVol : .35;
+      prefs.voiceVol = typeof audio.voiceVol === 'number' ? audio.voiceVol : 1;
+      prefs.rate = typeof audio.rate === 'number' ? audio.rate : .95;
+      prefs.lang = audio.lang === 'bn' ? 'bn' : 'en';
+      prefs.voiceName = ''; // device-local voice only, never send player names to a vendor
+      if (!prefs.music) stopMusic(.3); else setLevel();
+      if (!prefs.voice) hush();
+      root.hidden = !prefs.music && !prefs.voice;
+    }
     if (m.type === 'draw_session_open') { said.clear(); live = true; startMusic(); }
     // A snapshot is history (late viewer, refresh, reconnect): follow its state, announce nothing.
     else if (m.type === 'draw_session_snapshot') {
@@ -162,10 +178,12 @@
     if (!Ctx) voiceNote.textContent += ' Music is not available in this browser.';
   }
   function paint() {
+    if (audience) { toggle.textContent = enabled ? 'Mute' : 'Enable sound'; toggle.setAttribute('aria-pressed', String(enabled)); return; }
     toggle.textContent = enabled ? '🔊 Sound on' : '🔇 Sound off';
     enableBtn.textContent = enabled ? 'Mute this device' : 'Enable sound on this device';
   }
   toggle.addEventListener('click', function () {
+    if (audience) { enableBtn.click(); return; }
     panel.hidden = !panel.hidden; toggle.setAttribute('aria-expanded', String(!panel.hidden));
     if (!panel.hidden) fillVoices();
   });
@@ -202,8 +220,16 @@
   document.addEventListener('keydown', function (e) {
     if (e.key === 'Escape' && !panel.hidden) { panel.hidden = true; toggle.setAttribute('aria-expanded', 'false'); toggle.focus(); }
   });
-  if (synth && synth.addEventListener) synth.addEventListener('voiceschanged', fillVoices);
-  window.addEventListener('pagehide', hush);
-  document.body.appendChild(root);
+  if (!audience && synth && synth.addEventListener) synth.addEventListener('voiceschanged', fillVoices);
+  window.addEventListener('pagehide', function () { hush(); stopMusic(.1); });
+  if (audience) {
+    root.classList.add('ol-audio--audience');
+    root.hidden = true;
+    panel.remove();
+    toggle.removeAttribute('aria-expanded');
+    toggle.removeAttribute('aria-controls');
+    // The detached enable button still handles the user's playback gesture.
+    document.querySelector('.spec-header-right').appendChild(root);
+  } else document.body.appendChild(root);
   paint();
 })();

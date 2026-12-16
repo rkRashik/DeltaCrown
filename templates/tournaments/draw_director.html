@@ -1490,8 +1490,8 @@
             <div><dt>Advancement</dt><dd id="dd-preflight-advancement">Checking rules</dd></div>
           </dl>
           <section class="dd-preflight-audio" aria-labelledby="dd-audio-title">
-            <h2 class="dd-pref-title" id="dd-audio-title">Audio on this device</h2>
-            <p>Preview music and announcements here. Open the viewer to enable sound there separately.</p>
+            <h2 class="dd-pref-title" id="dd-audio-title">Audience soundtrack</h2>
+            <p>Choose music, voice and language before launch. These settings apply to every viewer. Sound playback may require a tap; spoken voice depends on the device. Changes in the monitor after launch affect only your device.</p>
             <div id="dd-audio-preflight"><p id="dd-audio-fallback">Audio controls are loading.</p></div>
           </section>
         </div>
@@ -1685,15 +1685,15 @@
               <div>
                 <label style="display:block;font-family:'Space Grotesk',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.25);margin-bottom:6px">Accent Hex</label>
                 <div class="bc-color-wrap">
-                  <input type="color" id="cfg-accent-color" value="#00ffaa" data-change="DrawDirector.onAccentChange" data-change-pass="value">
-                  <input type="text" id="cfg-accent-hex" value="#00ffaa" data-change="DrawDirector.onAccentChange" data-change-pass="value">
+                  <input type="color" id="cfg-accent-color" value="#d7b474" data-change="DrawDirector.onAccentChange" data-change-pass="value">
+                  <input type="text" id="cfg-accent-hex" value="#d7b474" data-change="DrawDirector.onAccentChange" data-change-pass="value">
                 </div>
               </div>
               <div>
                 <label style="display:block;font-family:'Space Groteq',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.25);margin-bottom:6px">Cinematic Background Plate</label>
                 <div class="bc-input-wrap">
                   <i data-lucide="image" style="width:15px;height:15px"></i>
-                  <input type="url" id="cfg-bg-url" placeholder="https://assets.deltacrown.com/bg-ucl.jpg" data-input="DrawDirector.onBgPreview" data-input-pass="value">
+                  <input type="url" id="cfg-bg-url" placeholder="https://?/event-artwork.jpg" data-input="DrawDirector.onBgPreview" data-input-pass="value">
                 </div>
                 <div class="dd-broadcast-preview" id="cfg-bg-preview">
                   <span>No background set — uses cinematic default</span>
@@ -2714,8 +2714,8 @@
 
   // ── Game-Theme Engine ──
   function applyGameTheme() {
-    if (!GAME_THEME || !GAME_THEME.primary_color) return;
-    var hex = GAME_THEME.primary_color;
+    var hex = document.getElementById('cfg-accent-color')?.value || '#d7b474';
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) hex = '#d7b474';
     var r = parseInt(hex.slice(1, 3), 16);
     var g = parseInt(hex.slice(3, 5), 16);
     var b = parseInt(hex.slice(5, 7), 16);
@@ -2728,7 +2728,7 @@
     if (accentColor) accentColor.value = hex;
     if (accentHex) accentHex.value = hex;
     // Optionally set default background from game banner
-    if (GAME_THEME.banner_url) {
+    if (GAME_THEME && GAME_THEME.banner_url) {
       var bgInput = document.getElementById('cfg-bg-url');
       if (bgInput && !bgInput.value) {
         bgInput.value = GAME_THEME.banner_url;
@@ -2843,10 +2843,10 @@
       cfgRegionClash = document.getElementById('cfg-region-clash').checked;
 
       // Build broadcast_config
-      var broadcastConfig = {};
+      var broadcastConfig = {audio: window.OwnLobbyDrawAudio ? window.OwnLobbyDrawAudio.settings() : {music: false, voice: false}};
       var accentEl = document.getElementById('cfg-accent-color');
       var bgUrlEl = document.getElementById('cfg-bg-url');
-      if (accentEl && accentEl.value !== '#00ffaa') {
+      if (accentEl && accentEl.value) {
         broadcastConfig.accent_color = accentEl.value;
       }
       if (bgUrlEl && bgUrlEl.value.trim()) {

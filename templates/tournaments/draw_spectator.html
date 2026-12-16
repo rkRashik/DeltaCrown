@@ -826,7 +826,7 @@
       </div>
     </div>
     <div class="spec-header-right">
-      <details class="spec-view-tools"><summary><i data-lucide="settings-2" aria-hidden="true"></i> Viewer tools</summary><div class="spec-tools-menu">
+      <details class="spec-view-tools"><summary aria-label="Viewer tools"><i data-lucide="settings-2" aria-hidden="true"></i> <span class="spec-tools-label">Viewer tools</span></summary><div class="spec-tools-menu">
         <button type="button" id="spec-fullscreen" hidden>Full screen</button>
         <button type="button" id="spec-wake" aria-pressed="false" hidden>Keep screen on</button>
         <a href="?broadcast=1">Clean feed</a>
@@ -868,6 +868,8 @@
       </div>
 
       <div class="spec-brand-card">
+        {% if tournament.banner_image %}<img class="spec-stage-art" src="{{ tournament.banner_image.url }}" alt="" aria-hidden="true">{% endif %}
+
         <div class="spec-pulse-rings">
           <i data-lucide="dice-5" class="icon"></i>
         </div>
@@ -908,6 +910,8 @@
 
       {# Counters #}
       <div class="spec-live-summary">
+        {% if tournament.banner_image %}<img class="spec-stage-art" src="{{ tournament.banner_image.url }}" alt="" aria-hidden="true">{% endif %}
+
       <div class="spec-counters">
         <div style="text-align:center">
           <div class="spec-counter-num" id="spec-drawn">0</div>
@@ -1143,6 +1147,7 @@
   (function initChroma() {
     var params = new URLSearchParams(window.location.search);
     var chroma = params.get('chroma');
+    if (params.get('broadcast') !== '1') return;
     if (chroma === 'true' || chroma === 'green') { applyChroma('green'); }
     else if (chroma === 'magenta' || chroma === 'pink') { applyChroma('magenta'); }
   })();
@@ -1162,21 +1167,8 @@
     if (btn) btn.classList.toggle('active', chromaState !== 'off');
   }
 
-  // URL parameter: ?accent=#ff6600 (custom accent color)
-  (function initCustomAccent() {
-    var params = new URLSearchParams(window.location.search);
-    var accent = params.get('accent');
-    if (accent) {
-      applyAccentColor(accent);
-    }
-    var bg = params.get('bg');
-    if (bg) {
-      applyCustomBackground(bg);
-    }
-  })();
-
   function applyAccentColor(hex) {
-    if (!hex) return;
+    if (typeof hex !== 'string' || !/^#[0-9a-f]{6}$/i.test(hex)) return;
     hex = hex.replace('#', '');
     if (hex.length === 3) hex = hex[0]+hex[0]+hex[1]+hex[1]+hex[2]+hex[2];
     var r = parseInt(hex.substr(0,2), 16);
@@ -1190,7 +1182,7 @@
     if (!url) return;
     var bgEl = document.getElementById('custom-bg');
     if (bgEl) {
-      bgEl.style.backgroundImage = 'url(' + url + ')';
+      try { const parsed = new URL(url, location.origin); if (parsed.protocol !== 'https:' && parsed.origin !== location.origin) return; bgEl.style.backgroundImage = 'url(' + JSON.stringify(parsed.href) + ')'; document.querySelectorAll(".spec-stage-art").forEach(img => { img.src = parsed.href; }); } catch (_) { return; }
       document.body.classList.add('has-custom-bg');
     }
   }
@@ -1565,7 +1557,7 @@
       for (let i = 1; i <= groupSize; i++) {
         slots += '<div class="spec-slot" data-spec-group="' + g + '" data-spec-slot="' + i + '">' +
           '<span class="slot-num">' + i + '</span>' +
-          '<span class="slot-avatar-ph"></span>' +
+          '<span class="slot-avatar-ph" aria-hidden="true"></span>' +
           '<img class="slot-avatar" src="" alt="">' +
           '<div style="flex:1"><span class="player-name">—</span></div>' +
         '</div>';
@@ -1761,7 +1753,7 @@
             const avUrl = p.avatar_url || '';
             const avHtml = avUrl
               ? '<img class="slot-avatar" src="' + drawEscape(avUrl) + '" alt="" style="display:block">'
-              : '<span class="slot-avatar-ph"></span>';
+              : '<span class="slot-avatar-ph" aria-hidden="true"></span>';
             return '<div class="spec-slot filled revealed">' +
               '<span class="slot-num">' + (i + 1) + '</span>' +
               potHtml +
@@ -1894,7 +1886,7 @@
         avatar = '<img src="' + drawEscape(avatarUrl) + '" alt="" style="width:22px;height:22px;border-radius:50%;margin-right:6px;">';
       } else {
         const initial = name.charAt(0).toUpperCase();
-        avatar = '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:linear-gradient(135deg,var(--accent,#6366f1),#a855f7);color:#fff;font-size:11px;font-weight:600;margin-right:6px;">' + drawEscape(initial) + '</span>';
+        avatar = '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#383631;color:#f0e4cc;font-size:11px;font-weight:600;margin-right:6px;">' + drawEscape(initial) + '</span>';
       }
       return '<span class="spec-pending-item" data-pending-id="' + pId + '">' + avatar + drawEscape(name) + '</span>';
     }).join('');

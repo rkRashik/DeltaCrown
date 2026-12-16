@@ -306,6 +306,7 @@ class TOCMatchesService:
         user_id: int,
         winner_side: Optional[Any] = None,
         football_stats: Optional[Dict[str, Any]] = None,
+        admin_note: str = "",
     ) -> Dict[str, Any]:
         # Lock the feeder row so two concurrent corrections serialize (the second sees the first's winner).
         match = Match.objects.select_for_update().get(pk=match_id, tournament=tournament)
@@ -363,7 +364,10 @@ class TOCMatchesService:
         )
         if football_stats is not None:
             cls._persist_football_stats(updated, football_stats, user_id=user_id)
-        cls._record_organizer_action(updated, 'organizer_result', f'Result {p1_score}-{p2_score} recorded.', user_id)
+        detail = f'Result {p1_score}-{p2_score} recorded.'
+        if admin_note:
+            detail += ' Reason: ' + str(admin_note).strip()[:500]
+        cls._record_organizer_action(updated, 'organizer_result', detail, user_id)
         return cls._serialize_match(updated)
 
     @staticmethod

@@ -1126,6 +1126,11 @@
     var btnForce = $('#btn-medic-force');
     var actions = $('#match-action-row');
     if (actions) actions.dataset.matchState = m.state || '';
+    var resultButton = $('#btn-official-result');
+    var resultHint = $('#toc-result-guidance');
+    var canRecord = !!(m.participant1_id && m.participant2_id) && !['cancelled','completed','forfeit','walkover'].includes(m.state);
+    if (resultButton) resultButton.classList.toggle('hidden', !canRecord);
+    if (resultHint) resultHint.hidden = !canRecord;
 
 
     [btnLive, btnPause, btnResume, btnForce].forEach(function (b) { if (b) b.classList.add('hidden'); });
@@ -1157,8 +1162,9 @@
 
     if (labelA) labelA.textContent = m.participant1_name || 'Team A';
     if (labelB) labelB.textContent = m.participant2_name || 'Team B';
-    if (inputA) inputA.value = m.participant1_score || 0;
-    if (inputB) inputB.value = m.participant2_score || 0;
+    var hasResult = ['completed','pending_result','disputed','forfeit','walkover'].includes(m.state) || !!(m.participant1_score || m.participant2_score);
+    if (inputA) inputA.value = hasResult ? (m.participant1_score ?? 0) : '';
+    if (inputB) inputB.value = hasResult ? (m.participant2_score ?? 0) : '';
     if (winnerA) winnerA.textContent = m.participant1_name || 'Team A';
     if (winnerB) winnerB.textContent = m.participant2_name || 'Team B';
     if (winSel) winSel.value = '';
@@ -3601,10 +3607,20 @@
     });
   }
 
+  function openOfficialResult() {
+    switchDetailTab('score');
+    var input = $('#score-input-a');
+    if (input) { input.scrollIntoView({block:'center'}); input.focus(); }
+  }
+  var _officialScoreSaving = false;
   async function submitScore() {
     if (!selectedMatchId) { toast('No match selected', 'error'); return; }
-    var p1 = parseInt($('#score-input-a')?.value) || 0;
-    var p2 = parseInt($('#score-input-b')?.value) || 0;
+    if (_officialScoreSaving) return;
+    var rawA = $('#score-input-a')?.value, rawB = $('#score-input-b')?.value;
+    var p1 = Number(rawA), p2 = Number(rawB);
+    if (!rawA || !rawB || !Number.isInteger(p1) || !Number.isInteger(p2) || p1 < 0 || p2 < 0) {
+      toast('Enter both actual scores as non-negative integers.', 'error'); return;
+    }
     var winner = $('#score-winner')?.value || '';
     var note = $('#score-note')?.value || '';
     var selected = allMatches.find(function (x) { return x.id === selectedMatchId; });
@@ -3640,13 +3656,20 @@
     });
     if (football) body.football_stats = football;
 
+    var matchId = selectedMatchId;
+    _officialScoreSaving = true;
+    var saveButton = document.querySelector('[data-click="TOC.matches.submitScore"]');
+    if (saveButton) saveButton.disabled = true;
     try {
-      await API.post('matches/' + selectedMatchId + '/score/', body);
-      toast('Score submitted', 'success');
-      refresh();
-      selectMatch(selectedMatchId);
+      await API.post('matches/' + matchId + '/score/', body);
+      toast('Official result saved', 'success');
+      await refresh({force:true});
+      if (selectedMatchId === matchId) await selectMatch(matchId);
     } catch (e) {
       toast(e.message || 'Failed to submit score', 'error');
+    } finally {
+      _officialScoreSaving = false;
+      if (saveButton) saveButton.disabled = false;
     }
   }
 
@@ -4482,7 +4505,7 @@
     generateMatchesFromEmptyState: generateMatchesFromEmptyState,
     switchDetailTab: switchDetailTab,
     markLive: markLive, pause: pause, resume: resume, forceComplete: forceComplete,
-    submitScore: submitScore,
+    submitScore: submitScore, openOfficialResult: openOfficialResult,
     openDispute: openDispute, closeDisputeModal: closeDisputeModal, confirmDispute: confirmDispute,
     resetMatch: resetMatch,
     openLobbyEditor: openLobbyEditor, closeLobbyEditor: closeLobbyEditor, saveLobbyInfo: saveLobbyInfo,

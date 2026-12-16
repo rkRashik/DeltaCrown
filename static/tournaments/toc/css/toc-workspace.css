@@ -897,3 +897,9 @@ body.toc-task-app {
  .toc-schedule-preview-pane{position:sticky;top:0;max-height:calc(90dvh - 180px);overflow-y:auto}
 }
 @media(max-width:899px){.toc-schedule-preview-pane{margin-top:24px;padding:16px}}
+
+.toc-schedule-quick{display:flex;align-items:center;gap:16px;justify-content:space-between;background:var(--ws-raised);border-radius:10px;padding:16px}
+.toc-schedule-quick strong{color:var(--ws-ink);font-size:15px}
+.toc-schedule-quick p{font-size:13px;line-height:1.5;color:var(--ws-muted);margin-top:4px}
+.toc-schedule-quick button{flex:none;font-weight:600;color:var(--ws-ink)}
+@media(max-width:420px){.toc-schedule-quick{align-items:stretch;flex-direction:column}.toc-schedule-quick button{width:100%}}

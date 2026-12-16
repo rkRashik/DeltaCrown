@@ -318,7 +318,10 @@ def test_match_reset_endpoint_calls_service(match, tournament, organizer, monkey
     client.force_login(organizer)
     url = reverse('toc_api:match-reset', kwargs={'slug': tournament.slug, 'pk': match.id})
 
-    response = client.post(url, data={}, format='json')
+    rejected = client.post(url, data={}, format='json')
+    assert rejected.status_code == 400
+    assert not called
+    response = client.post(url, data={'confirm_reset': True, 'confirmation_text': 'RESET'}, format='json')
 
     assert response.status_code == 200
     assert called['match_id'] == match.id
@@ -326,7 +329,7 @@ def test_match_reset_endpoint_calls_service(match, tournament, organizer, monkey
 
 
 @pytest.mark.django_db
-def test_reset_match_clears_scores_and_submissions(match, tournament, organizer):
+def test_reset_match_clears_scores_and_archives_submissions(match, tournament, organizer):
     now = timezone.now()
     match.state = Match.COMPLETED
     match.participant1_score = 3
@@ -369,5 +372,19 @@ def test_reset_match_clears_scores_and_submissions(match, tournament, organizer)
     assert match.loser_id is None
     assert match.started_at is None
     assert match.completed_at is None
-    assert MatchResultSubmission.objects.filter(match=match).count() == 0
+    assert MatchResultSubmission.objects.filter(match=match, is_archived=False).count() == 0
+    assert MatchResultSubmission.objects.filter(match=match, is_archived=True).count() == 1
     assert payload['state'] == Match.SCHEDULED
+
+
+@pytest.mark.django_db
+def test_manual_score_reason_reaches_audit(match, tournament, organizer, monkeypatch):
+    captured = {}
+    def audit(cls, match, action, detail, user_id):
+        captured.update(action=action, detail=detail, user_id=user_id)
+    monkeypatch.setattr(TOCMatchesService, "_record_organizer_action", classmethod(audit))
+    TOCMatchesService.submit_score(match.pk, tournament, p1_score=3, p2_score=1,
+                                  user_id=organizer.pk, admin_note="Confirmed in game.")
+    assert captured["action"] == "organizer_result"
+    assert "Confirmed in game." in captured["detail"]
+    assert captured["user_id"] == organizer.pk

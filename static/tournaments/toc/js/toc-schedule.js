@@ -1272,6 +1272,10 @@
         <div class="toc-schedule-body">
           <div class="toc-schedule-settings">
           <h3 class="toc-schedule-pane-title">Scheduling rules</h3>
+          <div class="toc-schedule-quick">
+            <div><strong>Evening matchdays</strong><p>19:00-22:00 / 8 fixtures per day / 20-minute matches / 2 at a time. Adjust for your game.</p></div>
+            <button type="button" data-as-evening>Use preset</button>
+          </div>
           <label>First available kickoff<input id="as-start" type="datetime-local" value="${defaultStart}" required></label>
           <fieldset class="toc-schedule-block">
             <legend>Matchdays</legend>
@@ -1332,6 +1336,14 @@
     let changes = 0;
     for (const [id, name] of entrants) field('#as-unavailable-player').add(new Option(name || String(id), id));
 
+    field('[data-as-evening]').addEventListener('click', () => {
+      const defaults = {'#as-daily-start':'19:00','#as-daily-end':'22:00','#as-daily-cap':'8','#as-concurrent':'2','#as-duration':'20','#as-break':'5','#as-round-break':'15'};
+      for (const [id, value] of Object.entries(defaults)) field(id).value = value;
+      field('#as-start').value = valueDate(field('#as-start').value) + 'T19:00';
+      form.dispatchEvent(new Event('input', {bubbles:true}));
+      status.textContent = 'Preset selected. Review the date and matchdays, then preview.';
+    });
+    function valueDate(value) { return (value || defaultStart).split('T')[0]; }
     form.addEventListener('input', () => {
       changes += 1;
       if (!preview) return;
