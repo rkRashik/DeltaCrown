@@ -162,12 +162,15 @@ class GroupDrawDirectorView(LoginRequiredMixin, TemplateView):
                 arch["advancement_count"] = gs_obj.advancement_count_per_group
         except Exception:
             pass
-        ctx["group_arch_json"] = json.dumps(arch)
-
         from apps.tournaments.services.play_in_stage_service import get_play_in_config, is_play_in_enabled
+        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
         pi_cfg = get_play_in_config(tournament)
+        playoff_cg = is_playoff_cross_group_mode(tournament)
+        arch["playoff_cross_group"] = playoff_cg
+        ctx["group_arch_json"] = json.dumps(arch)
         ctx["play_in_enabled"] = is_play_in_enabled(tournament)
         ctx["play_in_config_json"] = json.dumps(pi_cfg)
+        ctx["playoff_cross_group"] = playoff_cg
 
         return ctx
 

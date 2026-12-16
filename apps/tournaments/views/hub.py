@@ -2504,6 +2504,8 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         PlayInStageService,
         get_play_in_config,
     )
+    from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+    playoff_cross_group = is_playoff_cross_group_mode(tournament)
     current_stage = getattr(tournament, 'get_current_stage', lambda: None)()
     play_in_cfg = get_play_in_config(tournament)
     stage_display = None
@@ -2522,7 +2524,7 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
             stage_status = PlayInStageService.get_participant_stage_status(tournament, pid)
             if stage_status:
                 participant_progression = {
-                    'advanced': stage_status['code'] in ('direct_knockout_waiting', 'knockout_active', 'second_chance', 'champion', 'runner_up'),
+                    'advanced': stage_status['code'] in ('direct_knockout_waiting', 'direct_qf_waiting', 'playoff_round_waiting', 'knockout_active', 'second_chance', 'champion', 'runner_up'),
                     'code': stage_status['code'],
                     'tone': stage_status.get('tone', 'info'),
                     'label': stage_status.get('label', ''),
@@ -2548,6 +2550,7 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         'effective_status_display': effective_status_display,
         'current_stage': current_stage,
         'stage_display': stage_display,
+        'playoff_cross_group': playoff_cross_group,
         'participant_progression': participant_progression,
         'hub_completion_payload': hub_completion_payload,
         'is_post_completion': bool(hub_completion_payload.get('completed')),
@@ -2929,6 +2932,12 @@ def _build_hub_participation(tournament, registration, user, *, check_in=None):
         from apps.tournaments.services.play_in_stage_service import PlayInStageService
         pid = registration.team_id if (tournament.participation_type == Tournament.TEAM and registration.team_id) else getattr(user, 'id', None)
         p_stage = PlayInStageService.get_participant_stage_status(tournament, pid)
+        if p_stage and p_stage.get('code') == 'direct_qf_waiting':
+            return state('grouped', 'success', 'Directly qualified', 'Quarter-Finals',
+                         p_stage.get('detail', 'You skip the Playoff Round and start in the Quarter-Finals.'), '', ('View group standings', 'standings'))
+        if p_stage and p_stage.get('code') == 'playoff_round_waiting':
+            return state('grouped', 'warning', 'Qualified for Playoff', 'Playoff Round',
+                         p_stage.get('detail', 'Playoff Round decides who enters the Quarter-Finals.'), '', ('View group standings', 'standings'))
         if p_stage and p_stage.get('code') == 'direct_knockout_waiting':
             return state('grouped', 'success', 'Directly qualified', 'Round of 16',
                          p_stage.get('detail', 'Waiting for the Second Chance Group to finish.'), '', ('View group standings', 'standings'))
@@ -3251,8 +3260,68 @@ def _group_projection_token(group_name: str) -> str:
     return raw
 
 
-def _build_projected_cross_match_pairs(groups) -> list[dict[str, str]]:
+def _build_group_context_payload(tournament, has_groups, groups_drawn, group_status, group_message, projected_pairs):
+    """Build unified group_context payload for pending / group-stage bracket responses."""
+    from apps.tournaments.services.play_in_stage_service import (
+        get_play_in_config as _get_pi_cfg,
+        get_primary_groups as _get_prim_groups,
+        is_play_in_enabled as _is_pi_on,
+    )
+    from apps.tournaments.services.round_naming import (
+        get_playoff_cross_group_spec,
+        is_playoff_cross_group_mode,
+    )
+    _prim_groups = _get_prim_groups(tournament)
+    _pi_cfg = _get_pi_cfg(tournament)
+    _pi_on = _is_pi_on(tournament)
+    _po_cg_on = is_playoff_cross_group_mode(tournament)
+    _num_groups = len(_prim_groups) or (4 if _po_cg_on else 6)
+    _group_size = _prim_groups[0].max_participants if _prim_groups else (5 if _po_cg_on else 3)
+    _po_cg_payload = {
+        'enabled': _po_cg_on,
+        'num_groups': _num_groups,
+        'group_size': _group_size,
+        'total_matches': (_num_groups * (_group_size * (_group_size - 1) // 2)) + 11 if _po_cg_on else 0,
+        **(get_playoff_cross_group_spec(_prim_groups) if _po_cg_on else {}),
+    }
+    _proj_title = (
+        'Projected Playoff & Quarter-Final Path'
+        if _po_cg_on and projected_pairs
+        else ('Projected Seeding (Cross-Match)' if projected_pairs else '')
+    )
+    return {
+        'has_groups': has_groups,
+        'groups_drawn': groups_drawn,
+        'status': group_status,
+        'message': group_message,
+        'projected_seeding_pairs': [] if _pi_on else projected_pairs,
+        'projected_seeding_title': '' if _pi_on else _proj_title,
+        'playoff_cross_group': _po_cg_payload,
+        'play_in_stage': {
+            'enabled': _pi_on,
+            'name': _pi_cfg.get('name', 'Second Chance Group'),
+            'source_rank': _pi_cfg.get('source_rank', 3),
+            'advancement_count': _pi_cfg.get('advancement_count', 4),
+            'num_groups': len(_prim_groups) or 6,
+            'group_size': _prim_groups[0].max_participants if _prim_groups else 3,
+            'direct_per_group': _prim_groups[0].advancement_count if _prim_groups else 2,
+        },
+    }
+
+
+def _build_projected_cross_match_pairs(groups, tournament=None) -> list[dict[str, str]]:
     """Build projected seeding placeholders for adjacent group cross-matches."""
+    from apps.tournaments.services.round_naming import (
+        get_playoff_cross_group_spec,
+        is_playoff_cross_group_mode,
+    )
+    if tournament is not None and is_playoff_cross_group_mode(tournament) and groups and len(groups) >= 4:
+        spec = get_playoff_cross_group_spec(groups)
+        return [
+            {'p1_label': p['p1'], 'p2_label': p['p2'], 'code': p['code'], 'feeds_qf': p['feeds_qf']}
+            for p in spec['playoff_matches']
+        ]
+
     pairs: list[dict[str, str]] = []
     if not groups or len(groups) < 2:
         return pairs
@@ -4404,7 +4473,7 @@ class HubBracketAPIView(LoginRequiredMixin, View):
             ).exists()
         projected_pairs = []
         if tournament.format == Tournament.GROUP_PLAYOFF and has_groups:
-            projected_pairs = _build_projected_cross_match_pairs(group_rows)
+            projected_pairs = _build_projected_cross_match_pairs(group_rows, tournament=tournament)
 
         # Build rounds data from matches.
         # When a bracket exists we want matches LINKED to it, but legacy
@@ -4455,36 +4524,14 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                     'The bracket will appear here once the organizer generates matchups.'
                 )
 
-            from apps.tournaments.services.play_in_stage_service import (
-                get_play_in_config as _get_pi_cfg,
-                get_primary_groups as _get_prim_groups,
-                is_play_in_enabled as _is_pi_on,
-            )
-            _prim_groups = _get_prim_groups(tournament)
-            _pi_cfg = _get_pi_cfg(tournament)
-            _pi_on = _is_pi_on(tournament)
             return _json_response({
                 'generated': False,
                 'format': tournament.format,
                 'format_display': tournament.get_format_display(),
                 'has_bracket_record': bracket is not None,
-                'group_context': {
-                    'has_groups': has_groups,
-                    'groups_drawn': groups_drawn,
-                    'status': group_status,
-                    'message': group_message,
-                    'projected_seeding_pairs': [] if _pi_on else projected_pairs,
-                    'projected_seeding_title': '' if _pi_on else ('Projected Seeding (Cross-Match)' if projected_pairs else ''),
-                    'play_in_stage': {
-                        'enabled': _pi_on,
-                        'name': _pi_cfg.get('name', 'Second Chance Group'),
-                        'source_rank': _pi_cfg.get('source_rank', 3),
-                        'advancement_count': _pi_cfg.get('advancement_count', 4),
-                        'num_groups': len(_prim_groups) or 6,
-                        'group_size': _prim_groups[0].max_participants if _prim_groups else 3,
-                        'direct_per_group': _prim_groups[0].advancement_count if _prim_groups else 2,
-                    },
-                },
+                'group_context': _build_group_context_payload(
+                    tournament, has_groups, groups_drawn, group_status, group_message, projected_pairs,
+                ),
             }, cache_control='private, max-age=15')
 
         participant_ids = {
@@ -4702,19 +4749,35 @@ class HubBracketAPIView(LoginRequiredMixin, View):
             # created in the database, so the bracket tree renders all columns.
             bs = bracket.bracket_structure or {}
             struct_rounds = bs.get('rounds', [])
+            skip_byes = bool(bs.get('skip_byes_in_display'))
+            po_code_maps = {
+                1: bs.get('playoff_codes') or {},
+                2: bs.get('r2_match_codes') or {},
+                3: bs.get('r3_match_codes') or {},
+                4: bs.get('r4_match_codes') or {},
+            }
 
             node_slots = {}
+            node_parent_match = {}
             slot_participant_ids = set()
-            node_rows = BracketNode.objects.filter(bracket=bracket).only(
+            node_rows = list(BracketNode.objects.filter(bracket=bracket).select_related('parent_node').only(
+                'id',
                 'round_number',
                 'match_number_in_round',
+                'is_bye',
+                'parent_node_id',
+                'parent_node__match_number_in_round',
                 'participant1_id',
                 'participant1_name',
                 'participant2_id',
                 'participant2_name',
-            )
+            ))
             for node in node_rows:
                 slot_key = (node.round_number or 0, node.match_number_in_round or 0)
+                if node.parent_node_id and node.parent_node:
+                    node_parent_match[slot_key] = node.parent_node.match_number_in_round
+                if skip_byes and node.is_bye:
+                    continue
                 node_slots[slot_key] = {
                     'participant1_id': node.participant1_id,
                     'participant1_name': node.participant1_name or '',
@@ -4796,8 +4859,15 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                     if m.get('match_number') is not None
                 }
 
+                round_numbers_for_round = (
+                    sorted(k[1] for k in node_slots if k[0] == rn)
+                    if skip_byes and any(k[0] == rn for k in node_slots)
+                    else list(range(1, match_count + 1))
+                )
+                code_map_for_round = po_code_maps.get(rn, {})
+
                 placeholder_matches = []
-                for mi in range(1, match_count + 1):
+                for mi in round_numbers_for_round:
                     slot_payload = node_slots.get((rn, mi), {})
                     existing_match = existing_matches.get(mi)
                     if existing_match is not None:
@@ -4813,6 +4883,10 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                             slot_payload.get('participant2_id'),
                             slot_payload.get('participant2_name'),
                         )
+                        if str(mi) in code_map_for_round:
+                            existing_match['card_label'] = code_map_for_round[str(mi)]
+                        if (rn, mi) in node_parent_match:
+                            existing_match['parent_match_number'] = node_parent_match[(rn, mi)]
                         continue
 
                     # Before emitting a synthetic TBD placeholder, try to
@@ -4872,6 +4946,8 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                     placeholder_matches.append({
                         'id': None,
                         'match_number': mi,
+                        'card_label': code_map_for_round.get(str(mi), ''),
+                        'parent_match_number': node_parent_match.get((rn, mi)),
                         'state': 'pending',
                         'state_display': 'TBD',
                         'participant1': _slot_participant_payload(
@@ -4943,35 +5019,18 @@ class HubBracketAPIView(LoginRequiredMixin, View):
 
             all_group_matches_complete = bool(matches) and all(m.state in terminal_states for m in matches)
             if has_groups and tournament.format == Tournament.GROUP_PLAYOFF:
-                from apps.tournaments.services.play_in_stage_service import (
-                    get_play_in_config as _get_pi_cfg2,
-                    get_primary_groups as _get_prim_groups2,
-                    is_play_in_enabled as _is_pi_on2,
-                )
-                _prim_groups2 = _get_prim_groups2(tournament)
-                _pi_cfg2 = _get_pi_cfg2(tournament)
-                _pi_on2 = _is_pi_on2(tournament)
-                group_context_payload = {
-                    'has_groups': has_groups,
-                    'groups_drawn': groups_drawn,
-                    'status': 'group_stage_complete' if all_group_matches_complete else 'group_stage_active',
-                    'message': (
+                group_context_payload = _build_group_context_payload(
+                    tournament,
+                    has_groups,
+                    groups_drawn,
+                    'group_stage_complete' if all_group_matches_complete else 'group_stage_active',
+                    (
                         'Group stage complete. Playoff bracket generation is ready.'
                         if all_group_matches_complete
                         else 'Group stage is active. Playoff bracket slots are projected from current group ordering.'
                     ),
-                    'projected_seeding_pairs': [] if _pi_on2 else projected_pairs,
-                    'projected_seeding_title': '' if _pi_on2 else ('Projected Seeding (Cross-Match)' if projected_pairs else ''),
-                    'play_in_stage': {
-                        'enabled': _pi_on2,
-                        'name': _pi_cfg2.get('name', 'Second Chance Group'),
-                        'source_rank': _pi_cfg2.get('source_rank', 3),
-                        'advancement_count': _pi_cfg2.get('advancement_count', 4),
-                        'num_groups': len(_prim_groups2) or 6,
-                        'group_size': _prim_groups2[0].max_participants if _prim_groups2 else 3,
-                        'direct_per_group': _prim_groups2[0].advancement_count if _prim_groups2 else 2,
-                    },
-                }
+                    projected_pairs,
+                )
 
         response_payload = {
             'generated': True,
@@ -5171,8 +5230,15 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                     pts_val = s.points or 0
                     pts_str = str(int(pts_val)) if float(pts_val) == int(float(pts_val)) else str(pts_val)
 
+                    from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+                    _po_cg = is_playoff_cross_group_mode(tournament) and not g_is_play_in
                     if s.is_advancing:
-                        q_zone = 'qualified' if g_is_play_in else 'direct_knockout'
+                        if g_is_play_in:
+                            q_zone = 'qualified'
+                        elif _po_cg:
+                            q_zone = 'direct_qf' if s.rank == 1 else 'playoff_round'
+                        else:
+                            q_zone = 'direct_knockout'
                     elif s.is_eliminated:
                         q_zone = 'eliminated'
                     elif (
@@ -5222,10 +5288,13 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
             effective_status = getattr(tournament, 'get_effective_status', lambda: tournament.status)()
             current_stage = getattr(tournament, 'get_current_stage', lambda: None)()
 
+            from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+            playoff_cg_active = is_playoff_cross_group_mode(tournament)
             return _json_response({
                 'has_standings': True,
                 'standings_type': 'groups',
                 'groups': groups_data,
+                'playoff_cross_group': playoff_cg_active,
                 'play_in_enabled': play_in_active,
                 'play_in_name': play_in_cfg['name'] if play_in_active else '',
                 'advancing_per_group': next((g.advancement_count for g in groups if not is_play_in_group(g)), None),

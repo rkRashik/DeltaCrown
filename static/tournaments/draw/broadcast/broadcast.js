@@ -324,7 +324,11 @@
     const show = (root.dataset.state === 'complete' || state.ceremony?.scene === 'groups') && fmt;
     el.qualStrip.hidden = !show;
     if (!show) return;
-    if (fmt.play_in_enabled) {
+    if (fmt.playoff_cross_group) {
+      el.qualStrip.innerHTML =
+        '<span class="qual-pill qual-pill--ok"><i aria-hidden="true"></i>1st each group → Quarter-Finals (' + fmt.direct_total + ')</span>' +
+        '<span class="qual-pill qual-pill--warn"><i aria-hidden="true"></i>2nd &amp; 3rd → Playoff Round (' + (fmt.playoff_count || 8) + ' → 4 QF)</span>';
+    } else if (fmt.play_in_enabled) {
       el.qualStrip.innerHTML =
         '<span class="qual-pill qual-pill--ok"><i aria-hidden="true"></i>Top ' + fmt.direct_per_group + ' each group → Round of ' + fmt.knockout_size + ' (' + fmt.direct_total + ')</span>' +
         '<span class="qual-pill qual-pill--warn"><i aria-hidden="true"></i>#3 each group → ' + esc(fmt.play_in_name || 'Second Chance') + ' (' + fmt.play_in_count + ' → Top ' + fmt.play_in_advances + ')</span>';
@@ -386,22 +390,32 @@
       const grpCards = letters.map((g, idx) => {
         const slots = Array.from({ length: fmt.group_size }, (_, si) => {
           const rank = si + 1;
-          const cls = rank <= fmt.direct_per_group ? 'fmt-slot fmt-slot--dir' : (fmt.play_in_enabled ? 'fmt-slot fmt-slot--pi' : 'fmt-slot');
-          const mark = rank <= fmt.direct_per_group ? '✓' : (fmt.play_in_enabled ? '↓' : '×');
+          const isDirect = rank <= fmt.direct_per_group;
+          const isPlayoffZone = fmt.playoff_cross_group ? (rank === 2 || rank === 3) : !!fmt.play_in_enabled;
+          const cls = isDirect ? 'fmt-slot fmt-slot--dir' : (isPlayoffZone ? 'fmt-slot fmt-slot--pi' : 'fmt-slot');
+          const mark = isDirect ? '✓' : (isPlayoffZone ? '↓' : '×');
           return '<div class="' + cls + '"><span>' + g + rank + '</span><b>' + mark + '</b></div>';
         }).join('');
         return '<div class="fmt-grp" data-g="' + (idx % 8) + '"><div class="fmt-grp-top">' + badgeHTML(g, idx) + '<span>Group ' + g + '</span></div><div class="fmt-slots">' + slots + '</div></div>';
       }).join('');
-      const stage2Html = fmt.play_in_enabled
+      const stage2Html = fmt.playoff_cross_group
+        ? '<div class="fmt-arrow"><svg viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>Qualification Split</span></div>' +
+          '<div class="fmt-stage" style="--st:1"><div class="fmt-split">' +
+          '<div class="fmt-box fmt-box--ok"><strong class="num">' + fmt.direct_total + ' Direct QF</strong><span>Quarter-Finals</span><small>1st from each group skips Playoffs</small></div>' +
+          '<div class="fmt-box fmt-box--warn"><strong class="num">' + (fmt.playoff_count || 8) + ' → 4 QF</strong><span>Playoff Round (P1–P4)</span><small>2nd &amp; 3rd cross-group · 4th–5th out</small></div>' +
+          '</div></div>'
+        : (fmt.play_in_enabled
         ? '<div class="fmt-arrow"><svg viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>Qualification Split</span></div>' +
           '<div class="fmt-stage" style="--st:1"><div class="fmt-split">' +
           '<div class="fmt-box fmt-box--ok"><strong class="num">' + fmt.direct_total + ' Direct</strong><span>Round of ' + fmt.knockout_size + '</span><small>Top ' + fmt.direct_per_group + ' from each group</small></div>' +
           '<div class="fmt-box fmt-box--warn"><strong class="num">' + fmt.play_in_count + ' → Top ' + fmt.play_in_advances + '</strong><span>' + esc(fmt.play_in_name || 'Second Chance Group') + '</span><small>Fresh 0 pts · Bottom ' + Math.max(0, fmt.play_in_count - fmt.play_in_advances) + ' out</small></div>' +
           '</div></div>'
-        : '';
-      const koRungs = fmt.knockout_size >= 16
+        : '');
+      const koRungs = fmt.playoff_cross_group
+        ? [['Playoff Round', '8 Players · 4 Matches'], ['Quarter-finals', '4 Group #1 + 4 PO Winners'], ['Semi-finals', '4 Players · 2 Matches'], ['Grand Final', 'Champion 🏆']]
+        : (fmt.knockout_size >= 16
         ? [['Round of 16', '16 Players · 8 Matches'], ['Quarter-finals', '8 Players · 4 Matches'], ['Semi-finals', '4 Players · 2 Matches'], ['Final', 'Champion 🏆']]
-        : [['Quarter-finals', '8 Players'], ['Semi-finals', '4 Players'], ['Final', '2 Players'], ['Champion', 'Trophy 🏆']];
+        : [['Quarter-finals', '8 Players'], ['Semi-finals', '4 Players'], ['Final', '2 Players'], ['Champion', 'Trophy 🏆']]);
       el.sceneView.innerHTML =
         '<div class="scene-card">' +
         '<span class="scene-kicker">Tournament Format</span>' +
@@ -410,8 +424,8 @@
         '<div class="fmt-stage" style="--st:0"><div class="fmt-stage-h"><span class="fmt-stage-tag"><b>1</b>Group Stage</span><span class="fmt-stage-meta num">' + fmt.total_players + ' Players · ' + fmt.num_groups + ' Groups × ' + fmt.group_size + '</span></div>' +
         '<div class="fmt-groups">' + grpCards + '</div></div>' +
         stage2Html +
-        '<div class="fmt-arrow"><svg viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>' + (fmt.play_in_enabled ? (fmt.direct_total + ' + ' + fmt.play_in_advances + ' = ' + fmt.knockout_size + ' Players') : (fmt.knockout_size + ' Qualifiers')) + '</span></div>' +
-        '<div class="fmt-stage" style="--st:2"><div class="fmt-stage-h"><span class="fmt-stage-tag"><b>' + (fmt.play_in_enabled ? '3' : '2') + '</b>Knockout Stage</span><span class="fmt-stage-meta num">' + fmt.total_matches + ' Total Matches</span></div>' +
+        '<div class="fmt-arrow"><svg viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>' + (fmt.playoff_cross_group ? ('4 Direct QF + 8 Playoff = 12 in Knockout') : (fmt.play_in_enabled ? (fmt.direct_total + ' + ' + fmt.play_in_advances + ' = ' + fmt.knockout_size + ' Players') : (fmt.knockout_size + ' Qualifiers'))) + '</span></div>' +
+        '<div class="fmt-stage" style="--st:2"><div class="fmt-stage-h"><span class="fmt-stage-tag"><b>' + ((fmt.play_in_enabled || fmt.playoff_cross_group) ? '3' : '2') + '</b>Knockout Stage</span><span class="fmt-stage-meta num">' + fmt.total_matches + ' Total Matches</span></div>' +
         '<div class="fmt-ladder">' + koRungs.map((r, i) => '<div class="fmt-rung' + (i === koRungs.length - 1 ? ' fmt-rung--final' : '') + '"><strong>' + r[0] + '</strong><span>' + r[1] + '</span></div>').join('') + '</div></div>' +
         '</div></div>';
     } else if (scene === 'fixtures') {

@@ -534,7 +534,12 @@ class TOCBracketsService:
                 config = (tournament.config or {}).get("knockout_config", {})
                 seeding = data.get("seeding_method")
                 bracket_format = data.get("bracket_format") or data.get("format")
-                same_seeding = not seeding or seeding == config.get("seeding_method", "group_standings")
+                existing_seeding = config.get("seeding_method", "group_standings")
+                same_seeding = (
+                    not seeding
+                    or seeding == existing_seeding
+                    or (existing_seeding == "playoff_cross_group" and seeding == "group_standings")
+                )
                 same_format = not bracket_format or bracket_format.replace("_", "-") == config.get("format", "single-elimination")
                 if same_seeding and same_format and not {
                     "third_place_match_enabled", "bronze_match_enabled",
@@ -554,9 +559,10 @@ class TOCBracketsService:
             if requested_format or requested_seeding:
                 config = tournament.config or {}
                 knockout_config = dict(config.get("knockout_config") or {})
+                existing_seeding = str(knockout_config.get("seeding_method") or "").strip().lower()
                 if requested_format:
                     knockout_config["format"] = str(requested_format).replace("_", "-")
-                if requested_seeding:
+                if requested_seeding and not (existing_seeding == "playoff_cross_group" and requested_seeding == "group_standings"):
                     knockout_config["seeding_method"] = str(requested_seeding)
                 config["knockout_config"] = knockout_config
                 tournament.config = config
@@ -738,9 +744,12 @@ class TOCBracketsService:
         except Exception:
             viz = {}
 
-        nodes = list(BracketNode.objects.filter(bracket=bracket).select_related(
-            "match"
-        ).order_by("round_number", "match_number_in_round"))
+        bstruct = bracket.bracket_structure or {}
+        skip_byes = bool(bstruct.get("skip_byes_in_display"))
+        nodes_qs = BracketNode.objects.filter(bracket=bracket).select_related(
+            "match", "parent_node"
+        ).order_by("round_number", "match_number_in_round")
+        nodes = [n for n in nodes_qs if not (skip_byes and n.is_bye)]
 
         # Batch-resolve team names & logos for all participant IDs in nodes
         is_team = tournament.participation_type != 'solo'
@@ -811,15 +820,37 @@ class TOCBracketsService:
             else:
                 data["is_gf"] = False
                 data["is_gf_reset"] = False
+            if bstruct.get("seeding_mode") == "playoff_cross_group":
+                rn_key = str(n.match_number_in_round)
+                r1_codes = bstruct.get("playoff_codes") or {}
+                r2_codes = bstruct.get("r2_match_codes") or {}
+                r3_codes = bstruct.get("r3_match_codes") or {}
+                r4_codes = bstruct.get("r4_match_codes") or {}
+                code_map = {1: r1_codes, 2: r2_codes, 3: r3_codes, 4: r4_codes}.get(n.round_number, {})
+                if rn_key in code_map:
+                    data["card_label"] = code_map[rn_key]
+                data["round_name"] = bracket.get_round_name(n.round_number)
+                if n.parent_node_id and getattr(n, "parent_node", None):
+                    data["parent_match_number"] = n.parent_node.match_number_in_round
             return data
 
         current_stage = None
         if hasattr(tournament, 'get_current_stage'):
             current_stage = tournament.get_current_stage()
 
+        round_names = {
+            str(r.get("round_number")): r.get("round_name")
+            for r in (bstruct.get("rounds") or [])
+            if isinstance(r, dict) and r.get("round_number") and r.get("round_name")
+        }
+
         return {
             "exists": True,
-            "bracket": TOCBracketsService._serialize_bracket(bracket),
+            "bracket": {
+                **TOCBracketsService._serialize_bracket(bracket),
+                "seeding_mode": bstruct.get("seeding_mode", ""),
+                "round_names": round_names,
+            },
             "visualization": viz,
             "nodes": [_annotate(n) for n in nodes],
             "current_stage": current_stage,
@@ -994,6 +1025,9 @@ class TOCBracketsService:
         play_in_cfg = get_play_in_config(tournament)
         play_in_grp = get_play_in_group(tournament)
 
+        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+        playoff_cg = is_playoff_cross_group_mode(tournament)
+
         return {
             "exists": True,
             "stage": {
@@ -1009,6 +1043,7 @@ class TOCBracketsService:
                 "matches_completed": total_completed,
             },
             "current_stage": tournament.get_current_stage(),
+            "playoff_cross_group": playoff_cg,
             "play_in_stage": {
                 **play_in_cfg,
                 "has_group": play_in_grp is not None,

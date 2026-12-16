@@ -144,10 +144,54 @@ def stage_label_for_node(node, total_rounds_by_type: Dict[str, int] | None = Non
     return knockout_round_label(rn, wb_total)
 
 
+def is_playoff_cross_group_mode(tournament) -> bool:
+    """Return True when a GROUP_PLAYOFF tournament uses direct-QF + cross-group Playoff seeding."""
+    cfg = getattr(tournament, 'config', None) or {}
+    if not isinstance(cfg, dict):
+        return False
+    ko = cfg.get('knockout_config') or {}
+    if not isinstance(ko, dict):
+        return False
+    seeding = str(ko.get('seeding_method') or '').strip().lower().replace('-', '_')
+    return seeding == 'playoff_cross_group'
+
+
+def get_playoff_cross_group_spec(groups=None) -> Dict:
+    """Canonical specification for 4 groups -> 1st direct QF + 2nd/3rd cross-group Playoff Round."""
+    group_count = len(groups) if groups is not None else 4
+    return {
+        'enabled': True,
+        'num_groups': group_count or 4,
+        'direct_qf_ranks': 1,
+        'playoff_ranks': [2, 3],
+        'eliminated_from_rank': 4,
+        'playoff_matches': [
+            {'code': 'P1', 'p1': 'A2', 'p2': 'B3', 'feeds_qf': 'QF3'},
+            {'code': 'P2', 'p1': 'B2', 'p2': 'A3', 'feeds_qf': 'QF4'},
+            {'code': 'P3', 'p1': 'C2', 'p2': 'D3', 'feeds_qf': 'QF1'},
+            {'code': 'P4', 'p1': 'D2', 'p2': 'C3', 'feeds_qf': 'QF2'},
+        ],
+        'qf_matches': [
+            {'code': 'QF1', 'p1': 'A1', 'p2': 'Winner P3'},
+            {'code': 'QF2', 'p1': 'B1', 'p2': 'Winner P4'},
+            {'code': 'QF3', 'p1': 'C1', 'p2': 'Winner P1'},
+            {'code': 'QF4', 'p1': 'D1', 'p2': 'Winner P2'},
+        ],
+        # R1 BracketNode match_number_in_round (under 16-slot tree) -> display code / target
+        'r1_match_codes': {'2': 'P3', '4': 'P4', '6': 'P1', '8': 'P2'},
+        'r1_parent_qf': {'2': 1, '4': 2, '6': 3, '8': 4},
+        'r2_match_codes': {'1': 'QF1', '2': 'QF2', '3': 'QF3', '4': 'QF4'},
+        'r3_match_codes': {'1': 'SF1', '2': 'SF2'},
+        'r4_match_codes': {'1': 'Grand Final'},
+    }
+
+
 __all__ = [
     'knockout_round_label',
     'double_elim_round_label',
     'round_robin_round_label',
     'swiss_round_label',
     'stage_label_for_node',
+    'is_playoff_cross_group_mode',
+    'get_playoff_cross_group_spec',
 ]

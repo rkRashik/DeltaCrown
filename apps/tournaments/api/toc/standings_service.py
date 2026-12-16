@@ -162,6 +162,8 @@ class TOCStandingsService:
                                 form_map[pid].append("L")
 
             g_is_play_in = is_play_in_group(g)
+            from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+            playoff_cg = is_playoff_cross_group_mode(tournament) and not g_is_play_in
             rows = []
             for s in standings:
                 # Resolve display name from batch map
@@ -176,7 +178,12 @@ class TOCStandingsService:
                 win_rate = round(s["matches_won"] / s["matches_played"] * 100, 1) if s["matches_played"] > 0 else 0
                 form = form_map.get(pid, [])
                 if s["is_advancing"]:
-                    q_zone = "qualified" if g_is_play_in else "direct_knockout"
+                    if g_is_play_in:
+                        q_zone = "qualified"
+                    elif playoff_cg:
+                        q_zone = "direct_qf" if s["rank"] == 1 else "playoff_round"
+                    else:
+                        q_zone = "direct_knockout"
                 elif s["is_eliminated"]:
                     q_zone = "eliminated"
                 elif (

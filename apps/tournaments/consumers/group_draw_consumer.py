@@ -837,6 +837,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             tz_name = "Asia/Dhaka"
         tz_label = "BST (UTC+6)" if tz_name == "Asia/Dhaka" else tz_name
 
+        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+
         confirmed_count = Registration.objects.filter(
             tournament=t, status__in=[Registration.CONFIRMED, Registration.AUTO_APPROVED], is_deleted=False,
         ).count()
@@ -844,17 +846,30 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         play_in_group = get_play_in_group(t)
         play_in_on = is_play_in_enabled(t)
         pi_cfg = get_play_in_config(t)
+        playoff_cg = is_playoff_cross_group_mode(t)
 
-        num_groups = len(primary_groups) if primary_groups else (6 if confirmed_count == 18 else max(2, confirmed_count // 4))
-        group_size = primary_groups[0].max_participants if primary_groups else (3 if confirmed_count == 18 else max(2, confirmed_count // max(1, num_groups)))
-        direct_per_group = primary_groups[0].advancement_count if primary_groups else 2
-        direct_total = num_groups * direct_per_group
-        play_in_count = num_groups if play_in_on else 0
-        play_in_adv = pi_cfg["advancement_count"] if play_in_on else 0
-        knockout_size = direct_total + play_in_adv
-        stage1_matches = num_groups * (group_size * (group_size - 1) // 2)
-        stage2_matches = (play_in_count * (play_in_count - 1) // 2) if play_in_on and play_in_count >= 2 else 0
-        stage3_matches = max(0, knockout_size - 1)
+        num_groups = len(primary_groups) if primary_groups else (4 if playoff_cg else (6 if confirmed_count == 18 else max(2, confirmed_count // 4)))
+        group_size = primary_groups[0].max_participants if primary_groups else (5 if playoff_cg else (3 if confirmed_count == 18 else max(2, confirmed_count // max(1, num_groups))))
+        if playoff_cg:
+            direct_per_group = 1
+            direct_total = num_groups
+            playoff_count = num_groups * 2
+            play_in_count = 0
+            play_in_adv = 0
+            knockout_size = direct_total + playoff_count
+            stage1_matches = num_groups * (group_size * (group_size - 1) // 2)
+            stage2_matches = 0
+            stage3_matches = 11  # 4 Playoff + 4 QF + 2 SF + 1 Grand Final
+        else:
+            direct_per_group = primary_groups[0].advancement_count if primary_groups else 2
+            direct_total = num_groups * direct_per_group
+            playoff_count = 0
+            play_in_count = num_groups if play_in_on else 0
+            play_in_adv = pi_cfg["advancement_count"] if play_in_on else 0
+            knockout_size = direct_total + play_in_adv
+            stage1_matches = num_groups * (group_size * (group_size - 1) // 2)
+            stage2_matches = (play_in_count * (play_in_count - 1) // 2) if play_in_on and play_in_count >= 2 else 0
+            stage3_matches = max(0, knockout_size - 1)
 
         # Published scheduled fixtures (strictly read-only, formatted in tournament local timezone)
         fixtures_qs = (
@@ -903,9 +918,13 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         ko_rounds = []
         bracket = Bracket.objects.filter(tournament=t).first()
         if bracket:
+            bstruct = bracket.bracket_structure or {}
+            skip_byes = bool(bstruct.get("skip_byes_in_display"))
             nodes = list(BracketNode.objects.filter(bracket=bracket).order_by("round_number", "match_number_in_round"))
             by_round = {}
             for n in nodes:
+                if skip_byes and n.is_bye:
+                    continue
                 by_round.setdefault(n.round_number, []).append({
                     "match": n.match_number_in_round,
                     "p1": n.participant1_name or "TBD",
@@ -953,6 +972,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                     "group_size": group_size,
                     "direct_per_group": direct_per_group,
                     "direct_total": direct_total,
+                    "playoff_cross_group": playoff_cg,
+                    "playoff_count": playoff_count,
                     "play_in_enabled": play_in_on,
                     "play_in_name": pi_cfg["name"],
                     "play_in_count": play_in_count,

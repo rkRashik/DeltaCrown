@@ -1169,6 +1169,8 @@ class GroupStageService:
                 group_tiebreakers = ['points', *(r for r in g_cfg['tiebreaker_rules'] if r != 'points')]
             # For primary groups in a play-in tournament, ranks up to source_rank decide
             # direct knockout vs play-in qualification (and are NOT eliminated).
+            from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+            playoff_cg_mode = is_playoff_cross_group_mode(stage.tournament) and not is_play_in_grp
             cut_rank_for_ties = (
                 max(group.advancement_count, play_in_source_rank)
                 if (play_in_enabled and not is_play_in_grp)
@@ -1331,14 +1333,15 @@ class GroupStageService:
                     )
                 elif group.id not in unfinished and start_at < cut_rank_for_ties:
                     # Decides who qualifies directly, enters play-in, or how qualifiers are seeded.
-                    crosses_cut = (
-                        (start_at < group.advancement_count and start_at + len(block) > group.advancement_count)
-                        or (
-                            play_in_enabled
-                            and not is_play_in_grp
-                            and start_at < play_in_source_rank
-                            and start_at + len(block) > play_in_source_rank
-                        )
+                    cut_ranks = [group.advancement_count]
+                    if play_in_enabled and not is_play_in_grp:
+                        cut_ranks.append(play_in_source_rank)
+                    if playoff_cg_mode:
+                        # 1 vs 2 decides Direct QF vs Playoff; 2 vs 3 decides Playoff seeding slot.
+                        cut_ranks.extend([1, 2])
+                    crosses_cut = any(
+                        start_at < cut_r and start_at + len(block) > cut_r
+                        for cut_r in cut_ranks
                     )
                     for row in block:
                         row['tied_unresolved'] = True

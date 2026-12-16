@@ -437,9 +437,14 @@ class TournamentDetailView(DetailView):
         context['match_settings'] = raw_ms
         context['match_settings_display'] = formatted_settings
         context['tournament_config'] = tournament.config or {}
+        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+        playoff_cg = is_playoff_cross_group_mode(tournament)
+        context['playoff_cross_group'] = playoff_cg
         if context.get('play_in_stage', {}).get('enabled'):
             pi_name = context['play_in_stage'].get('name') or 'Second Chance Group'
             context['tournament_format_label'] = f"Groups → {pi_name} → Knockout"
+        elif playoff_cg:
+            context['tournament_format_label'] = "Groups → Playoff Round → Quarter-Finals → Final"
         else:
             context['tournament_format_label'] = tournament.get_format_display()
         context['tournament_platform_label'] = tournament.get_platform_display()
@@ -1545,6 +1550,14 @@ class TournamentDetailView(DetailView):
                         participant_id = "unknown"
 
                     is_advancing = standing.is_advancing
+                    from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+                    _po_cg = is_playoff_cross_group_mode(tournament)
+                    qual_label = ''
+                    if is_advancing:
+                        if _po_cg:
+                            qual_label = 'Direct QF' if standing.rank == 1 else 'Playoff'
+                        else:
+                            qual_label = 'Qualified'
 
                     # Resolve logo/avatar for standings row
                     if standing.team_id:
@@ -1571,6 +1584,7 @@ class TournamentDetailView(DetailView):
                         'losses': standing.matches_lost,
                         'points': int(standing.points),
                         'is_advancing': is_advancing,
+                        'qualification_label': qual_label,
                         'goal_difference': standing.goal_difference if standing.goal_difference != 0 else None,
                         'round_difference': standing.round_difference if standing.round_difference != 0 else None,
                         'kill_difference': standing.total_kills - standing.total_deaths if (standing.total_kills > 0 or standing.total_deaths > 0) else None,

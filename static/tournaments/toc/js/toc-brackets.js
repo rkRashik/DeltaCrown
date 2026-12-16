@@ -454,20 +454,21 @@
     var primaryGroups = groups.filter(function(g) { return g.stage_role !== 'play_in'; });
     var playInGroups = groups.filter(function(g) { return g.stage_role === 'play_in'; });
     var pi = (data && data.play_in_stage) ? data.play_in_stage : {};
-    var piOn = !!pi.enabled;
-    var ng = primaryGroups.length || 6;
-    var gs = (primaryGroups[0] && primaryGroups[0].max_participants) ? primaryGroups[0].max_participants : 3;
-    var adv = (primaryGroups[0] && primaryGroups[0].advancement_count) ? primaryGroups[0].advancement_count : 2;
+    var poCg = !!(data && data.playoff_cross_group);
+    var piOn = !poCg && !!pi.enabled;
+    var ng = primaryGroups.length || (poCg ? 4 : 6);
+    var gs = (primaryGroups[0] && primaryGroups[0].max_participants) ? primaryGroups[0].max_participants : (poCg ? 5 : 3);
+    var adv = poCg ? 1 : ((primaryGroups[0] && primaryGroups[0].advancement_count) ? primaryGroups[0].advancement_count : 2);
     var directTotal = ng * adv;
     var piCount = piOn ? ng : 0;
     var piAdv = piOn ? (parseInt(pi.advancement_count, 10) || 4) : 0;
-    var koSize = directTotal + piAdv;
+    var koSize = poCg ? 12 : (directTotal + piAdv);
     var s1Played = 0, s1Total = 0, s2Played = 0, s2Total = 0;
     primaryGroups.forEach(function(g) { s1Played += (g.matches_completed || 0); s1Total += (g.matches_total || 0); });
     playInGroups.forEach(function(g) { s2Played += (g.matches_completed || 0); s2Total += (g.matches_total || 0); });
     var s1Exp = ng * (gs * (gs - 1) / 2);
     var s2Exp = piOn && piCount >= 2 ? (piCount * (piCount - 1) / 2) : 0;
-    var s3Exp = Math.max(0, koSize - 1);
+    var s3Exp = poCg ? 11 : Math.max(0, koSize - 1);
     var hasBracket = !!(bracketData && bracketData.exists);
     var lockedAfterS1 = playInGroups.length > 0 || hasBracket;
 
@@ -475,10 +476,11 @@
       : (s1Total > 0 && s1Played >= s1Total) ? ['Complete', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
       : s1Total > 0 ? ['Live ' + s1Played + '/' + s1Total, 'border-sky-400/40 text-sky-300 bg-sky-500/10']
       : ['Drawn', 'border-amber-400/40 text-amber-300 bg-amber-500/10'];
-    var s2Status = !piOn ? ['Off', 'border-white/10 text-dc-text/60']
+    var s2Status = poCg ? ['Playoff R1', 'border-amber-400/40 text-amber-300 bg-amber-500/10']
+      : (!piOn ? ['Off', 'border-white/10 text-dc-text/60']
       : !playInGroups.length ? ['Ready after Stage 1', 'border-amber-400/35 text-amber-300 bg-amber-500/10']
       : (s2Total > 0 && s2Played >= s2Total) ? ['Complete', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
-      : ['Live ' + s2Played + '/' + s2Total, 'border-amber-400/45 text-amber-300 bg-amber-500/15'];
+      : ['Live ' + s2Played + '/' + s2Total, 'border-amber-400/45 text-amber-300 bg-amber-500/15']);
     var s3Status = hasBracket ? ['Active', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
       : ['Pending ' + koSize + ' Qualifiers', 'border-white/15 text-dc-text'];
 
@@ -498,28 +500,31 @@
     return '<section class="mb-6 rounded-2xl p-5" style="background:#12141c;border:1px solid rgba(255,255,255,.12);color:#e5e7eb" aria-label="Tournament stage roadmap">'
       + '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">'
       + '<div><p style="color:#f5c65c" class="text-[10px] font-mono uppercase tracking-widest font-bold">Tournament Format Roadmap</p>'
-      + '<h3 style="color:#ffffff" class="text-base font-bold mt-0.5">' + (piOn ? '3-Stage Championship Format' : '2-Stage Group + Knockout Format') + ' <span style="color:#a1a8b8" class="text-xs font-normal ml-2">' + (s1Exp + s2Exp + s3Exp) + ' total matches</span></h3></div>'
+      + '<h3 style="color:#ffffff" class="text-base font-bold mt-0.5">' + (poCg ? 'Group Stage + Playoff Round + Quarter-Finals' : (piOn ? '3-Stage Championship Format' : '2-Stage Group + Knockout Format')) + ' <span style="color:#a1a8b8" class="text-xs font-normal ml-2">' + (s1Exp + s2Exp + s3Exp) + ' total matches</span></h3></div>'
       + actionsHtml + '</div>'
       + '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3">'
       + '<div style="background:#181b26;border:1px solid rgba(255,255,255,.10)" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
       + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">1. Group Stage</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s1Status[1] + '">' + s1Status[0] + '</span></div>'
       + '<div class="flex flex-wrap gap-1.5">' + gChips + '</div>'
-      + '<p style="color:#c2c8d6" class="text-xs">' + ng + ' groups &times; ' + gs + ' players &middot; <strong style="color:#6ee7b7">Top ' + adv + ' direct (' + directTotal + ')</strong> &middot; ' + s1Exp + ' matches</p></div>'
-      + '<div style="background:' + (piOn ? 'rgba(245,158,11,.08)' : '#161922') + ';border:1px solid ' + (piOn ? 'rgba(245,158,11,.42)' : 'rgba(255,255,255,.10)') + '" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
-      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">2. ' + esc(pi.name || 'Second Chance Group') + '</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s2Status[1] + '">' + s2Status[0] + '</span></div>'
-      + (piOn
+      + '<p style="color:#c2c8d6" class="text-xs">' + ng + ' groups &times; ' + gs + ' players &middot; <strong style="color:#6ee7b7">' + (poCg ? '1st/group Direct QF (' + directTotal + ')' : 'Top ' + adv + ' direct (' + directTotal + ')') + '</strong> &middot; ' + s1Exp + ' matches</p></div>'
+      + '<div style="background:' + ((piOn || poCg) ? 'rgba(245,158,11,.08)' : '#161922') + ';border:1px solid ' + ((piOn || poCg) ? 'rgba(245,158,11,.42)' : 'rgba(255,255,255,.10)') + '" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
+      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">2. ' + (poCg ? 'Playoff Round (P1–P4)' : esc(pi.name || 'Second Chance Group')) + '</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s2Status[1] + '">' + s2Status[0] + '</span></div>'
+      + (poCg
+          ? '<div class="flex items-center gap-2 text-xs font-bold"><span style="background:rgba(245,158,11,.18);color:#fde68a;border:1px solid rgba(245,158,11,.38)" class="px-2 py-1 rounded-md">8 (2nd &amp; 3rd)</span><span style="color:#f5c65c">&rarr;</span><span style="background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.38)" class="px-2 py-1 rounded-md">4 QF Slots</span></div>'
+            + '<p style="color:#c2c8d6" class="text-xs">A2vB3 · B2vA3 · C2vD3 · D2vC3 &middot; 4 matches &middot; 4th–5th out</p>'
+          : (piOn
           ? '<div class="flex items-center gap-2 text-xs font-bold"><span style="background:rgba(245,158,11,.18);color:#fde68a;border:1px solid rgba(245,158,11,.38)" class="px-2 py-1 rounded-md">' + piCount + ' × #' + (pi.source_rank || 3) + '</span><span style="color:#f5c65c">&rarr;</span><span style="background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.38)" class="px-2 py-1 rounded-md">Top ' + piAdv + ' Qualify</span></div>'
             + '<p style="color:#c2c8d6" class="text-xs">Fresh 0-pt round-robin &middot; ' + s2Exp + ' matches &middot; Bottom ' + Math.max(0, piCount - piAdv) + ' eliminated</p>'
-          : '<p style="color:#9ca3af" class="text-xs">Disabled. Click <strong style="color:#fff">Customize Stages</strong> to enable Second Chance Group.</p>')
+          : '<p style="color:#9ca3af" class="text-xs">Disabled. Click <strong style="color:#fff">Customize Stages</strong> to enable Second Chance Group.</p>'))
       + '</div>'
       + '<div style="background:linear-gradient(145deg,rgba(245,198,92,.10),#181b26);border:1px solid rgba(245,198,92,.35)" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
-      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">' + (piOn ? '3' : '2') + '. Knockout Stage</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s3Status[1] + '">' + s3Status[0] + '</span></div>'
+      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">' + ((piOn || poCg) ? '3' : '2') + '. Knockout Stage</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s3Status[1] + '">' + s3Status[0] + '</span></div>'
       + '<div class="flex flex-wrap gap-1.5 text-[11px] font-bold">'
-      + (koSize >= 16 ? '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">R16 (8)</span>' : '')
+      + (poCg ? '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">Playoff (4)</span>' : (koSize >= 16 ? '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">R16 (8)</span>' : ''))
       + '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">QF (4)</span>'
       + '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">SF (2)</span>'
       + '<span style="background:rgba(245,198,92,.22);color:#fce39c;border:1px solid rgba(245,198,92,.48)" class="px-2 py-1 rounded-md">Final 🏆</span></div>'
-      + '<p style="color:#c2c8d6" class="text-xs">' + (piOn ? (directTotal + ' direct + ' + piAdv + ' Second Chance = ') : '') + '<strong style="color:#ffffff">' + koSize + ' players</strong> &middot; ' + s3Exp + ' matches</p></div>'
+      + '<p style="color:#c2c8d6" class="text-xs">' + (poCg ? '4 Direct QF + 4 Playoff Winners · 7 QF/SF/Final' : ((piOn ? (directTotal + ' direct + ' + piAdv + ' Second Chance = ') : '') + '<strong style="color:#ffffff">' + koSize + ' players</strong> &middot; ' + s3Exp + ' matches')) + '</p></div>'
       + '</div></section>';
   }
 
@@ -2307,7 +2312,8 @@
         var restore = withSpinner(btn);
         try {
           toast('Generating playoff bracket…', 'info');
-          await API.post('brackets/generate/', { seeding_method: 'group_standings' });
+          var seedingMethod = (groupsData && groupsData.playoff_cross_group) ? 'playoff_cross_group' : 'group_standings';
+          await API.post('brackets/generate/', { seeding_method: seedingMethod });
           toast('Playoff bracket generated!', 'success');
           switchSubTab('bracket');
           refresh();
@@ -2325,6 +2331,18 @@
   }
 
   function buildGroupToKnockoutSeeding(groups, advancePerGroup) {
+    if (groupsData && groupsData.playoff_cross_group && groups && groups.length >= 4) {
+      return [
+        { p1Label: 'P1: A2', p2Label: 'B3 → QF3' },
+        { p1Label: 'P2: B2', p2Label: 'A3 → QF4' },
+        { p1Label: 'P3: C2', p2Label: 'D3 → QF1' },
+        { p1Label: 'P4: D2', p2Label: 'C3 → QF2' },
+        { p1Label: 'QF1: A1', p2Label: 'Winner P3' },
+        { p1Label: 'QF2: B1', p2Label: 'Winner P4' },
+        { p1Label: 'QF3: C1', p2Label: 'Winner P1' },
+        { p1Label: 'QF4: D1', p2Label: 'Winner P2' },
+      ];
+    }
     var pairs = [];
     for (var i = 0; i < groups.length; i += 2) {
       var gA = groups[i]; var gB = groups[i + 1];

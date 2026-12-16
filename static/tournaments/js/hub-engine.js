@@ -5809,8 +5809,15 @@ const HubEngine = (() => {
     window.__fmBkResizeTimer = setTimeout(_scheduleFotMobBracketSvg, 120);
   });
 
-  function _buildVisualBracketTreeHtml(koSize, pi) {
-    const is16 = koSize >= 16;
+  function _buildVisualBracketTreeHtml(koSize, pi, playoffCg) {
+    const isPoCg = !!(playoffCg && playoffCg.enabled);
+    const is16 = !isPoCg && koSize >= 16;
+    const poPairs = [
+      ['C2', 'D3', 'P3 · Feeds QF1'],
+      ['D2', 'C3', 'P4 · Feeds QF2'],
+      ['A2', 'B3', 'P1 · Feeds QF3'],
+      ['B2', 'A3', 'P2 · Feeds QF4'],
+    ];
     const r16Pairs = [
       ['Seed #1', 'Seed #16 (2nd Ch #4)'],
       ['Seed #8', 'Seed #9'],
@@ -5821,12 +5828,19 @@ const HubEngine = (() => {
       ['Seed #3', 'Seed #14 (2nd Ch #2)'],
       ['Seed #6', 'Seed #11'],
     ];
-    const qfPairs = [
-      ['Winner R16 #1', 'Winner R16 #2'],
-      ['Winner R16 #3', 'Winner R16 #4'],
-      ['Winner R16 #5', 'Winner R16 #6'],
-      ['Winner R16 #7', 'Winner R16 #8'],
-    ];
+    const qfPairs = isPoCg
+      ? [
+          ['A1 (Group A #1)', 'Winner P3'],
+          ['B1 (Group B #1)', 'Winner P4'],
+          ['C1 (Group C #1)', 'Winner P1'],
+          ['D1 (Group D #1)', 'Winner P2'],
+        ]
+      : [
+          ['Winner R16 #1', 'Winner R16 #2'],
+          ['Winner R16 #3', 'Winner R16 #4'],
+          ['Winner R16 #5', 'Winner R16 #6'],
+          ['Winner R16 #7', 'Winner R16 #8'],
+        ];
     const sfPairs = [
       ['Winner QF 1', 'Winner QF 2'],
       ['Winner QF 3', 'Winner QF 4'],
@@ -5837,15 +5851,20 @@ const HubEngine = (() => {
         <div class="fm-bk-slot"><span>${_esc(a)}</span><i>–</i></div>
         <div class="fm-bk-slot"><span>${_esc(b)}</span><i>–</i></div>
       </div>`;
-    const r16Col = is16
+    const r16Col = isPoCg
+      ? `<div class="fm-bk-col fm-bk-col--r16" data-col-round="r16">
+           <div class="fm-bk-head">Playoff Round <span>4</span></div>
+           <div class="fm-bk-stack">${poPairs.map(pair => `<div class="fm-bk-node">${renderMatchBox(pair[0], pair[1], pair[2], false)}</div>`).join('')}</div>
+         </div>`
+      : (is16
       ? `<div class="fm-bk-col fm-bk-col--r16" data-col-round="r16">
            <div class="fm-bk-head">Round of 16 <span>8</span></div>
            <div class="fm-bk-stack">${r16Pairs.map((pair, i) => `<div class="fm-bk-node">${renderMatchBox(pair[0], pair[1], `R16 · M${i + 1}`, false)}</div>`).join('')}</div>
          </div>`
-      : '';
+      : '');
     const qfCol = `<div class="fm-bk-col fm-bk-col--qf" data-col-round="qf">
         <div class="fm-bk-head">Quarter-finals <span>4</span></div>
-        <div class="fm-bk-stack">${qfPairs.map((pair, i) => `<div class="fm-bk-node">${renderMatchBox(is16 ? pair[0] : `Seed #${i * 2 + 1}`, is16 ? pair[1] : `Seed #${8 - i * 2}`, `QF ${i + 1}`, false)}</div>`).join('')}</div>
+        <div class="fm-bk-stack">${qfPairs.map((pair, i) => `<div class="fm-bk-node">${renderMatchBox((is16 || isPoCg) ? pair[0] : `Seed #${i * 2 + 1}`, (is16 || isPoCg) ? pair[1] : `Seed #${8 - i * 2}`, `QF ${i + 1}`, false)}</div>`).join('')}</div>
       </div>`;
     const sfCol = `<div class="fm-bk-col fm-bk-col--sf" data-col-round="sf">
         <div class="fm-bk-head">Semi-finals <span>2</span></div>
@@ -5855,7 +5874,7 @@ const HubEngine = (() => {
         <div class="fm-bk-head">Grand Final <span>1 Match</span></div>
         <div class="fm-bk-stack">
           <div class="fm-bk-node">
-            ${renderMatchBox('Winner SF 1', 'Winner SF 2', 'FINAL', true)}
+            ${renderMatchBox('Winner SF 1', 'Winner SF 2', 'GRAND FINAL', true)}
             <div class="fm-bk-trophy">
               <span class="fm-bk-cup" aria-hidden="true"><i data-lucide="trophy" class="w-4 h-4"></i></span>
               <div><strong>Champion</strong><small>Winner of Final</small></div>
@@ -5863,24 +5882,39 @@ const HubEngine = (() => {
           </div>
         </div>
       </div>`;
-    const activeRound = _resolveBracketRound(is16);
+    const activeRound = _resolveBracketRound(is16 || isPoCg);
     const roundPills = [
-      ...(is16 ? [['r16', 'Round of 16']] : []),
+      ...(isPoCg ? [['r16', 'Playoff Round']] : (is16 ? [['r16', 'Round of 16']] : [])),
       ['qf', 'Quarter-finals'],
       ['sf', 'Semi-finals'],
-      ['final', 'Final'],
+      ['final', 'Grand Final'],
       ['all', 'Full Tree'],
     ].map(([k, lbl]) => `<button type="button" class="fm-bk-round-pill${activeRound === k ? ' is-active' : ''}" data-bround="${k}" data-click="HubEngine.bracketSelectRound" data-click-args='["${k}"]'>${lbl}</button>`).join('');
     _scheduleFotMobBracketSvg();
     return `<div class="fm-bk-round-bar" role="group" aria-label="Select bracket round">${roundPills}</div>
       <div class="fm-bk-scroll" role="region" aria-label="Knockout bracket tree">
-        <div class="fm-bk-tree${is16 ? ' is-16' : ' is-8'}" data-round="${_esc(activeRound)}">
+        <div class="fm-bk-tree${(is16 || isPoCg) ? ' is-16' : ' is-8'}" data-round="${_esc(activeRound)}">
           ${r16Col}${qfCol}${sfCol}${finalCol}
         </div>
       </div>`;
   }
 
   function _buildProjectedSeedingPanel(groupContext) {
+    const poCg = groupContext?.playoff_cross_group;
+    if (poCg && poCg.enabled) {
+      const ng = Number(poCg.num_groups || 4);
+      const gs = Number(poCg.group_size || 5);
+      return `<section class="fm-ko-shell mb-6" aria-label="Tournament path and bracket preview">
+        <div class="fm-ko-summary" aria-label="Qualification pathway">
+          <span class="fm-ko-step-pill"><b>1</b> Groups ${ng}×${gs} <small>40 matches</small></span>
+          <span class="fm-ko-sep" aria-hidden="true">→</span>
+          <span class="fm-ko-step-pill is-pi"><b>2</b> Playoff <small>2nd &amp; 3rd (8→4)</small></span>
+          <span class="fm-ko-sep" aria-hidden="true">→</span>
+          <span class="fm-ko-step-pill is-ko"><b>3</b> QF + SF + Final <small>1st Direct QF · 51 total</small></span>
+        </div>
+        ${_buildVisualBracketTreeHtml(12, null, poCg)}
+      </section>`;
+    }
     const pi = groupContext?.play_in_stage;
     if (pi && pi.enabled) {
       const ng = Number(pi.num_groups || 6);
@@ -5897,7 +5931,7 @@ const HubEngine = (() => {
           <span class="fm-ko-sep" aria-hidden="true">→</span>
           <span class="fm-ko-step-pill is-ko"><b>3</b> Knockout <small>${koSize} players</small></span>
         </div>
-        ${_buildVisualBracketTreeHtml(koSize, pi)}
+        ${_buildVisualBracketTreeHtml(koSize, pi, null)}
       </section>`;
     }
     const pairs = Array.isArray(groupContext?.projected_seeding_pairs)
@@ -5908,7 +5942,7 @@ const HubEngine = (() => {
     const koSize = pairs.length * 2;
     return `<section class="fm-ko-shell mb-6" aria-label="Projected knockout bracket">
       <p class="text-xs font-bold text-[color:var(--ol-saffron)] mb-3">${_esc(groupContext?.projected_seeding_title || 'Knockout Bracket Tree')}</p>
-      ${_buildVisualBracketTreeHtml(koSize, null)}
+      ${_buildVisualBracketTreeHtml(koSize, null, null)}
     </section>`;
   }
 
@@ -6460,9 +6494,10 @@ const HubEngine = (() => {
   }
 
   function _renderGroupTable(group, isMine, forceShort) {
-    const settled = group.standings.some(row => row.is_advancing || row.is_eliminated || row.qualification_zone === 'second_chance');
+    const settled = group.standings.some(row => row.is_advancing || row.is_eliminated || row.qualification_zone === 'second_chance' || row.qualification_zone === 'direct_qf' || row.qualification_zone === 'playoff_round');
     const hasResults = group.standings.some(row => row.matches_played);
     const isPlayIn = group.stage_role === 'play_in';
+    const isPoCg = !isPlayIn && !!(group.playoff_cross_group || _standingsCache?.playoff_cross_group);
     const isFull = !forceShort && _standingsMode === 'full';
     const advCount = Number(group.advancement_count || (isPlayIn ? 4 : 2));
     const accent = _groupAccentColor(group.name, isPlayIn);
@@ -6472,13 +6507,17 @@ const HubEngine = (() => {
       : (settled ? 'Final group standings' : hasResults ? 'Qualification pending' : 'Fixtures scheduled — awaiting kickoff');
     const rows = group.standings.map((row, idx) => {
       let status = '';
-      if (row.qualification_zone === 'direct_knockout') status = 'Direct R16';
+      if (row.qualification_zone === 'direct_qf') status = 'Direct QF';
+      else if (row.qualification_zone === 'playoff_round') status = 'Playoff';
+      else if (row.qualification_zone === 'direct_knockout') status = 'Direct R16';
       else if (row.qualification_zone === 'second_chance') status = 'Second Chance';
       else if (row.is_advancing) status = 'Qualified';
       else if (row.is_eliminated) status = 'Eliminated';
       else if (row.tie_pending) status = 'Tie pending';
       const pos = idx + 1;
-      const zone = pos <= advCount ? 'direct' : (!isPlayIn && pos === advCount + 1 ? 'play_in' : 'out');
+      const zone = isPoCg
+        ? (pos === 1 ? 'direct' : (pos <= 3 ? 'play_in' : 'out'))
+        : (pos <= advCount ? 'direct' : (!isPlayIn && pos === advCount + 1 ? 'play_in' : 'out'));
       const gdVal = Number(row.goal_difference || 0);
       const gdTxt = (gdVal > 0 ? '+' : '') + String(gdVal);
       const gf = Number(row.goals_for ?? row.points_for ?? 0);
@@ -6503,7 +6542,9 @@ const HubEngine = (() => {
       : (isMine ? '<span class="ol-grp-tag ol-grp-tag--mine">Your Group</span>' : '');
     const legend = isPlayIn
       ? `<div class="ol-zone-legend"><span><i class="is-dir"></i>Top ${advCount} qualify for Knockout</span></div>`
-      : `<div class="ol-zone-legend"><span><i class="is-dir"></i>Top ${advCount} Direct R16</span><span><i class="is-pi"></i>#${advCount + 1} Second Chance</span></div>`;
+      : (isPoCg
+          ? `<div class="ol-zone-legend"><span><i class="is-dir"></i>1st Direct QF</span><span><i class="is-pi"></i>2nd–3rd Playoff</span></div>`
+          : `<div class="ol-zone-legend"><span><i class="is-dir"></i>Top ${advCount} Direct R16</span><span><i class="is-pi"></i>#${advCount + 1} Second Chance</span></div>`);
     const headCols = isFull
       ? `<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col">PL</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col">+/-</th><th scope="col">GD</th><th scope="col">PTS</th>`
       : `<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">PTS</th>`;

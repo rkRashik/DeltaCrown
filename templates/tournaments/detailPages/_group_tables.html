@@ -21,7 +21,7 @@
               <span>{{ row.name|first|upper }}</span>
               {% if row.logo_url %}<img src="{{ row.logo_url }}" alt="" loading="lazy" data-fallback="hide">{% endif %}
             </span>
-            <span>{{ row.name }}{% if row.is_advancing %}<small>Qualified</small>{% endif %}</span>
+            <span>{{ row.name }}{% if row.is_advancing %}<small>{{ row.qualification_label|default:"Qualified" }}</small>{% endif %}</span>
           </div></th>
           <td>{{ row.matches_played|default:0 }}</td>
           <td>{{ row.goal_difference|default_if_none:0 }}</td>
