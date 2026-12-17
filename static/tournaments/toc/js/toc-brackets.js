@@ -339,7 +339,7 @@
     var published = !!(exists && !nonBracketFmt && bracketData.bracket && bracketData.bracket.is_finalized);
 
     if (genBtn) {
-      if (exists) {
+      if (exists || fmt === 'group_playoff') {
         genBtn.classList.add('hidden');
       } else {
         genBtn.classList.remove('hidden');
@@ -454,33 +454,35 @@
     var primaryGroups = groups.filter(function(g) { return g.stage_role !== 'play_in'; });
     var playInGroups = groups.filter(function(g) { return g.stage_role === 'play_in'; });
     var pi = (data && data.play_in_stage) ? data.play_in_stage : {};
-    var piOn = !!pi.enabled;
-    var ng = primaryGroups.length || 6;
-    var gs = (primaryGroups[0] && primaryGroups[0].max_participants) ? primaryGroups[0].max_participants : 3;
-    var adv = (primaryGroups[0] && primaryGroups[0].advancement_count) ? primaryGroups[0].advancement_count : 2;
+    var poCg = !!(data && data.playoff_cross_group);
+    var piOn = !poCg && !!pi.enabled;
+    var ng = primaryGroups.length || (poCg ? 4 : 6);
+    var gs = (primaryGroups[0] && primaryGroups[0].max_participants) ? primaryGroups[0].max_participants : (poCg ? 5 : 3);
+    var adv = poCg ? 1 : ((primaryGroups[0] && primaryGroups[0].advancement_count) ? primaryGroups[0].advancement_count : 2);
     var directTotal = ng * adv;
     var piCount = piOn ? ng : 0;
     var piAdv = piOn ? (parseInt(pi.advancement_count, 10) || 4) : 0;
-    var koSize = directTotal + piAdv;
+    var koSize = poCg ? 12 : (directTotal + piAdv);
     var s1Played = 0, s1Total = 0, s2Played = 0, s2Total = 0;
     primaryGroups.forEach(function(g) { s1Played += (g.matches_completed || 0); s1Total += (g.matches_total || 0); });
     playInGroups.forEach(function(g) { s2Played += (g.matches_completed || 0); s2Total += (g.matches_total || 0); });
     var s1Exp = ng * (gs * (gs - 1) / 2);
     var s2Exp = piOn && piCount >= 2 ? (piCount * (piCount - 1) / 2) : 0;
-    var s3Exp = Math.max(0, koSize - 1);
+    var s3Exp = poCg ? 11 : Math.max(0, koSize - 1);
     var hasBracket = !!(bracketData && bracketData.exists);
     var lockedAfterS1 = playInGroups.length > 0 || hasBracket;
 
     var s1Status = !primaryGroups.length ? ['Setup', 'border-white/15 text-dc-text']
       : (s1Total > 0 && s1Played >= s1Total) ? ['Complete', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
       : s1Total > 0 ? ['Live ' + s1Played + '/' + s1Total, 'border-sky-400/40 text-sky-300 bg-sky-500/10']
-      : ['Drawn', 'border-amber-400/40 text-amber-300 bg-amber-500/10'];
-    var s2Status = !piOn ? ['Off', 'border-white/10 text-dc-text/60']
+      : [areGroupsDrawn(data) ? 'Drawn' : 'Awaiting draw', 'border-amber-400/40 text-amber-300 bg-amber-500/10'];
+    var s2Status = poCg ? [hasBracket ? 'Bracket generated' : 'After group stage', 'border-amber-400/40 text-amber-300 bg-amber-500/10']
+      : (!piOn ? ['Off', 'border-white/10 text-dc-text/60']
       : !playInGroups.length ? ['Ready after Stage 1', 'border-amber-400/35 text-amber-300 bg-amber-500/10']
       : (s2Total > 0 && s2Played >= s2Total) ? ['Complete', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
-      : ['Live ' + s2Played + '/' + s2Total, 'border-amber-400/45 text-amber-300 bg-amber-500/15'];
+      : ['Live ' + s2Played + '/' + s2Total, 'border-amber-400/45 text-amber-300 bg-amber-500/15']);
     var s3Status = hasBracket ? ['Active', 'border-emerald-400/40 text-emerald-300 bg-emerald-500/10']
-      : ['Pending ' + koSize + ' Qualifiers', 'border-white/15 text-dc-text'];
+      : [poCg ? '8 QF slots' : 'Pending ' + koSize + ' Qualifiers', 'border-white/15 text-dc-text'];
 
     var gColors = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#32ade6', '#ff375f', '#64d2ff', '#ffd60a'];
     var gChips = Array.from({ length: Math.min(ng, 8) }, function(_, idx) {
@@ -488,7 +490,9 @@
       return '<span style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:6px;font-size:11px;font-weight:800;color:#fff;background:' + gColors[idx % gColors.length] + '">' + letter + '</span>';
     }).join('');
 
-    var actionsHtml = !lockedAfterS1
+    var actionsHtml = poCg
+      ? '<span style="background:rgba(16,185,129,.15);color:#6ee7b7;border:1px solid rgba(16,185,129,.35)" class="text-[11px] font-mono px-2.5 py-1 rounded-full">20P Kickoff Format Active</span>'
+      : !lockedAfterS1
       ? '<div class="flex items-center gap-2 flex-wrap">'
         + '<button type="button" data-click="TOC.brackets.openMultiStageFormat" style="background:#1e2230;color:#ffffff;border:1px solid rgba(255,255,255,.18)" class="px-3 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 transition">Customize Stages</button>'
         + '<button type="button" data-click="TOC.brackets.applyKickoffPreset" style="background:rgba(245,198,92,.18);color:#fce39c;border:1px solid rgba(245,198,92,.45)" class="px-3 py-1.5 rounded-lg text-xs font-bold hover:opacity-90 transition">Apply 18P Kickoff Format (6×3 + 2nd Chance)</button>'
@@ -498,28 +502,31 @@
     return '<section class="mb-6 rounded-2xl p-5" style="background:#12141c;border:1px solid rgba(255,255,255,.12);color:#e5e7eb" aria-label="Tournament stage roadmap">'
       + '<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 mb-4">'
       + '<div><p style="color:#f5c65c" class="text-[10px] font-mono uppercase tracking-widest font-bold">Tournament Format Roadmap</p>'
-      + '<h3 style="color:#ffffff" class="text-base font-bold mt-0.5">' + (piOn ? '3-Stage Championship Format' : '2-Stage Group + Knockout Format') + ' <span style="color:#a1a8b8" class="text-xs font-normal ml-2">' + (s1Exp + s2Exp + s3Exp) + ' total matches</span></h3></div>'
+      + '<h3 style="color:#ffffff" class="text-base font-bold mt-0.5">' + (poCg ? 'Group Stage + Playoff Round + Quarter-Finals' : (piOn ? '3-Stage Championship Format' : '2-Stage Group + Knockout Format')) + ' <span style="color:#a1a8b8" class="text-xs font-normal ml-2">' + (s1Exp + s2Exp + s3Exp) + ' total matches</span></h3></div>'
       + actionsHtml + '</div>'
       + '<div class="grid grid-cols-1 lg:grid-cols-3 gap-3">'
       + '<div style="background:#181b26;border:1px solid rgba(255,255,255,.10)" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
       + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">1. Group Stage</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s1Status[1] + '">' + s1Status[0] + '</span></div>'
       + '<div class="flex flex-wrap gap-1.5">' + gChips + '</div>'
-      + '<p style="color:#c2c8d6" class="text-xs">' + ng + ' groups &times; ' + gs + ' players &middot; <strong style="color:#6ee7b7">Top ' + adv + ' direct (' + directTotal + ')</strong> &middot; ' + s1Exp + ' matches</p></div>'
-      + '<div style="background:' + (piOn ? 'rgba(245,158,11,.08)' : '#161922') + ';border:1px solid ' + (piOn ? 'rgba(245,158,11,.42)' : 'rgba(255,255,255,.10)') + '" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
-      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">2. ' + esc(pi.name || 'Second Chance Group') + '</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s2Status[1] + '">' + s2Status[0] + '</span></div>'
-      + (piOn
+      + '<p style="color:#c2c8d6" class="text-xs">' + ng + ' groups &times; ' + gs + ' players &middot; <strong style="color:#6ee7b7">' + (poCg ? '1st/group Direct QF (' + directTotal + ')' : 'Top ' + adv + ' direct (' + directTotal + ')') + '</strong> &middot; ' + s1Exp + ' matches</p></div>'
+      + '<div style="background:' + ((piOn || poCg) ? 'rgba(245,158,11,.08)' : '#161922') + ';border:1px solid ' + ((piOn || poCg) ? 'rgba(245,158,11,.42)' : 'rgba(255,255,255,.10)') + '" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
+      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">2. ' + (poCg ? 'Playoff Round (P1–P4)' : esc(pi.name || 'Second Chance Group')) + '</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s2Status[1] + '">' + s2Status[0] + '</span></div>'
+      + (poCg
+          ? '<div class="flex items-center gap-2 text-xs font-bold"><span style="background:rgba(245,158,11,.18);color:#fde68a;border:1px solid rgba(245,158,11,.38)" class="px-2 py-1 rounded-md">8 (2nd &amp; 3rd)</span><span style="color:#f5c65c">&rarr;</span><span style="background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.38)" class="px-2 py-1 rounded-md">4 QF Slots</span></div>'
+            + '<p style="color:#c2c8d6" class="text-xs">A2vB3 · B2vA3 · C2vD3 · D2vC3 &middot; 4 matches &middot; 4th–5th out</p>'
+          : (piOn
           ? '<div class="flex items-center gap-2 text-xs font-bold"><span style="background:rgba(245,158,11,.18);color:#fde68a;border:1px solid rgba(245,158,11,.38)" class="px-2 py-1 rounded-md">' + piCount + ' × #' + (pi.source_rank || 3) + '</span><span style="color:#f5c65c">&rarr;</span><span style="background:rgba(16,185,129,.18);color:#6ee7b7;border:1px solid rgba(16,185,129,.38)" class="px-2 py-1 rounded-md">Top ' + piAdv + ' Qualify</span></div>'
             + '<p style="color:#c2c8d6" class="text-xs">Fresh 0-pt round-robin &middot; ' + s2Exp + ' matches &middot; Bottom ' + Math.max(0, piCount - piAdv) + ' eliminated</p>'
-          : '<p style="color:#9ca3af" class="text-xs">Disabled. Click <strong style="color:#fff">Customize Stages</strong> to enable Second Chance Group.</p>')
+          : '<p style="color:#9ca3af" class="text-xs">Disabled. Click <strong style="color:#fff">Customize Stages</strong> to enable Second Chance Group.</p>'))
       + '</div>'
       + '<div style="background:linear-gradient(145deg,rgba(245,198,92,.10),#181b26);border:1px solid rgba(245,198,92,.35)" class="rounded-xl p-4 flex flex-col justify-between gap-3">'
-      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">' + (piOn ? '3' : '2') + '. Knockout Stage</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s3Status[1] + '">' + s3Status[0] + '</span></div>'
+      + '<div class="flex items-center justify-between gap-2"><span style="color:#ffffff" class="text-xs font-bold">' + ((piOn || poCg) ? '3' : '2') + (poCg ? '. Quarter-Finals to Final' : '. Knockout Stage') + '</span><span class="px-2 py-0.5 rounded-full border text-[10px] font-semibold ' + s3Status[1] + '">' + s3Status[0] + '</span></div>'
       + '<div class="flex flex-wrap gap-1.5 text-[11px] font-bold">'
-      + (koSize >= 16 ? '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">R16 (8)</span>' : '')
+      + (poCg ? '' : (koSize >= 16 ? '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">R16 (8)</span>' : ''))
       + '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">QF (4)</span>'
       + '<span style="background:rgba(255,255,255,.10);color:#ffffff" class="px-2 py-1 rounded-md">SF (2)</span>'
       + '<span style="background:rgba(245,198,92,.22);color:#fce39c;border:1px solid rgba(245,198,92,.48)" class="px-2 py-1 rounded-md">Final 🏆</span></div>'
-      + '<p style="color:#c2c8d6" class="text-xs">' + (piOn ? (directTotal + ' direct + ' + piAdv + ' Second Chance = ') : '') + '<strong style="color:#ffffff">' + koSize + ' players</strong> &middot; ' + s3Exp + ' matches</p></div>'
+      + '<p style="color:#c2c8d6" class="text-xs">' + (poCg ? '4 Direct QF + 4 Playoff Winners · 7 matches' : ((piOn ? (directTotal + ' direct + ' + piAdv + ' Second Chance = ') : '') + '<strong style="color:#ffffff">' + koSize + ' players</strong> &middot; ' + s3Exp + ' matches')) + '</p></div>'
       + '</div></section>';
   }
 
@@ -781,52 +788,75 @@
       return;
     }
 
+    var btnGen = document.querySelector('#btn-bracket-generate');
+    var btnReset = document.querySelector('#btn-bracket-reset');
+    var btnPub = document.querySelector('#btn-bracket-publish');
+
     // No bracket yet
     if (!data || !data.exists || !data.bracket) {
       if (infoBar)    infoBar.classList.add('hidden');
       if (seedEditor) seedEditor.classList.add('hidden');
+      if (btnGen)     btnGen.classList.toggle('hidden', isGroupPlayoff);
+      if (btnReset)   btnReset.classList.add('hidden');
+      if (btnPub)     btnPub.classList.add('hidden');
 
       var groupsFinalized = gData && gData.groups && gData.groups.every(function(g) { return g.is_finalized; });
       var hasGroups = gData && gData.exists && gData.groups && gData.groups.length > 0;
+      var poCg = !!(gData && gData.playoff_cross_group);
 
       if (isGroupPlayoff && hasGroups && !groupsFinalized) {
-        var advPerGroup = (gData.stage ? gData.stage.advancement_count_per_group : 0) || 2;
+        var advPerGroup = (gData.stage ? gData.stage.advancement_count_per_group : 0) || (poCg ? 3 : 2);
         var totalAdv = (gData.groups ? gData.groups.length : 0) * advPerGroup;
         var seedPairs = buildGroupToKnockoutSeeding(gData.groups, advPerGroup);
-        var pairsHtml = seedPairs.length > 0 ? '<div class="max-w-md w-full"><p class="text-[9px] font-mono text-dc-text/40 uppercase tracking-widest mb-3">Projected Seeding (Cross-Match)</p><div class="grid grid-cols-2 gap-2">'
-          + seedPairs.map(function(p) {
-            return '<div class="flex items-center justify-between bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-xs">'
-              + '<span class="text-white/80 font-semibold">' + p.p1Label + '</span>'
-              + '<span class="text-dc-text/30 text-[9px] mx-1">vs</span>'
-              + '<span class="text-white/80 font-semibold">' + p.p2Label + '</span></div>';
-          }).join('') + '</div></div>' : '';
+        var pairsHtml = '';
+        if (poCg) {
+          pairsHtml = '<div class="max-w-2xl w-full mt-2">'
+            + '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-left">'
+            + '<div class="toc-sched-card"><div class="toc-sched-card-top"><span class="toc-sched-pill toc-sched-pill--amber">Playoff Round (P1–P4)</span><span class="text-[11px] font-mono text-dc-text">2nd &amp; 3rd Place</span></div>'
+            + '<div class="space-y-1.5 text-xs font-semibold"><div class="flex justify-between"><span>P1 · A2 vs B3</span><span class="text-dc-text">&rarr; QF3</span></div><div class="flex justify-between"><span>P2 · B2 vs A3</span><span class="text-dc-text">&rarr; QF4</span></div><div class="flex justify-between"><span>P3 · C2 vs D3</span><span class="text-dc-text">&rarr; QF1</span></div><div class="flex justify-between"><span>P4 · D2 vs C3</span><span class="text-dc-text">&rarr; QF2</span></div></div></div>'
+            + '<div class="toc-sched-card"><div class="toc-sched-card-top"><span class="toc-sched-pill toc-sched-pill--accent">Quarter-Finals (QF1–QF4)</span><span class="text-[11px] font-mono text-dc-text">1st Direct + Winners</span></div>'
+            + '<div class="space-y-1.5 text-xs font-semibold"><div class="flex justify-between"><span>QF1 · A1 vs Winner P3</span><span class="text-dc-text">&rarr; SF1</span></div><div class="flex justify-between"><span>QF2 · B1 vs Winner P4</span><span class="text-dc-text">&rarr; SF1</span></div><div class="flex justify-between"><span>QF3 · C1 vs Winner P1</span><span class="text-dc-text">&rarr; SF2</span></div><div class="flex justify-between"><span>QF4 · D1 vs Winner P2</span><span class="text-dc-text">&rarr; SF2</span></div></div></div>'
+            + '</div></div>';
+        } else if (seedPairs.length > 0) {
+          pairsHtml = '<div class="max-w-md w-full"><p class="text-[10px] font-mono text-dc-text uppercase tracking-widest mb-3">Projected Seeding (Cross-Match)</p><div class="grid grid-cols-2 gap-2">'
+            + seedPairs.map(function(p) {
+              return '<div class="toc-sched-card py-2 px-3 flex-row items-center justify-between text-xs font-semibold">'
+                + '<span>' + p.p1Label + '</span>'
+                + '<span class="text-dc-text text-[10px] mx-1">vs</span>'
+                + '<span>' + p.p2Label + '</span></div>';
+            }).join('') + '</div></div>';
+        }
 
-        container.innerHTML = '<div class="flex flex-col items-center justify-center py-16 text-center">'
-          + '<div class="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-5">'
-          + '<i data-lucide="clock" class="w-8 h-8 text-amber-400/60"></i></div>'
-          + '<h3 class="text-lg font-bold text-white mb-2">Playoff Bracket Pending</h3>'
-          + '<p class="text-sm text-dc-text max-w-md mb-6">Complete the Group Stage to seed the top <span class="text-white font-bold">' + totalAdv + '</span> ' + ((window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams') + ' into the playoff bracket.</p>'
+        container.innerHTML = '<div class="flex flex-col items-center justify-center py-12 text-center">'
+          + '<div class="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-4">'
+          + '<i data-lucide="clock" class="w-7 h-7 text-amber-400"></i></div>'
+          + '<h3 class="text-lg font-bold mb-2">Playoff Bracket Pending</h3>'
+          + '<p class="text-sm text-dc-text max-w-md mb-5">Finish Group Stage matches and confirm standings to advance the top <strong class="font-bold">' + totalAdv + '</strong> ' + ((window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams') + ' into ' + (poCg ? 'Playoffs &amp; Quarter-Finals.' : 'the playoff bracket.') + '</p>'
           + pairsHtml
-          + '<button disabled class="mt-6 px-6 py-2.5 bg-dc-panel border border-dc-border text-dc-text text-xs font-bold uppercase tracking-widest rounded-lg opacity-50 cursor-not-allowed">'
-          + '<i data-lucide="trophy" class="w-3.5 h-3.5 inline mr-1.5"></i>Generate Playoffs</button></div>';
+          + '<button type="button" data-click="TOC.brackets.switchSubTab" data-click-args="[&quot;groups&quot;]" class="mt-6 toc-sched-btn toc-sched-btn--accent px-4 py-2 text-xs">'
+          + '<i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Group Stage</button></div>';
       } else if (isGroupPlayoff && hasGroups && groupsFinalized) {
         container.innerHTML = '<div class="flex flex-col items-center justify-center py-16 text-center">'
           + '<div class="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-5">'
-          + '<i data-lucide="zap" class="w-8 h-8 text-emerald-400/60"></i></div>'
-          + '<h3 class="text-lg font-bold text-white mb-2">Group Stage Complete</h3>'
-          + '<p class="text-sm text-dc-text max-w-md mb-6">All groups finalized. Generate the playoff bracket from group standings.</p>'
-          + '<button data-click="TOC.brackets.generatePlayoffs" class="px-6 py-3 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-xl hover:opacity-90 transition-opacity shadow-lg shadow-theme/20">'
+          + '<i data-lucide="zap" class="w-8 h-8 text-emerald-400"></i></div>'
+          + '<h3 class="text-lg font-bold mb-2">Group Stage Complete</h3>'
+          + '<p class="text-sm text-dc-text max-w-md mb-6">All groups finalized. Generate the knockout bracket directly from confirmed group standings.</p>'
+          + '<button data-click="TOC.brackets.generatePlayoffs" class="px-6 py-3 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-xl hover:opacity-90 transition-opacity shadow-lg">'
           + '<i data-lucide="trophy" class="w-4 h-4 inline mr-2"></i>Generate Playoffs</button></div>';
       } else {
         container.innerHTML = '<div class="flex flex-col items-center justify-center py-16 text-center">'
           + '<div class="w-16 h-16 rounded-2xl bg-dc-panel border border-dc-border flex items-center justify-center mb-5">'
-          + '<i data-lucide="git-branch" class="w-8 h-8 text-dc-text/20"></i></div>'
-          + '<h3 class="text-lg font-bold text-white mb-2">No Bracket Generated</h3>'
-          + '<p class="text-sm text-dc-text max-w-sm mb-6">Click <strong class="text-white">Generate</strong> above to create the bracket from current registrations.</p></div>';
+          + '<i data-lucide="git-branch" class="w-8 h-8 text-dc-text/40"></i></div>'
+          + '<h3 class="text-lg font-bold mb-2">No Bracket Generated</h3>'
+          + '<p class="text-sm text-dc-text max-w-sm mb-6">Click <strong>Generate</strong> above to create the bracket from current registrations.</p></div>';
       }
       iconsRefresh();
       return;
     }
+
+    if (btnGen)   btnGen.classList.add('hidden');
+    if (btnReset) btnReset.classList.remove('hidden');
+    if (btnPub)   btnPub.classList.toggle('hidden', !!data.bracket.is_finalized);
 
     // Bracket exists — show info bar
     var b = data.bracket;
@@ -2160,30 +2190,380 @@
   }
 
   function openGroupConfig() {
-    // Pre-fill from current data if available
-    var cur = groupsData && groupsData.stage ? groupsData.stage : {};
-    var numG = cur.num_groups || 4;
-    var gSize = cur.group_size || 4;
-    var gFmt = cur.format || 'round_robin';
-    var gAdv = cur.advancement_count_per_group || 2;
+    return openFormatAdvisor('group_playoff');
+  }
 
-    var html = '<div class="p-6 space-y-4">'
-      + '<h3 class="font-display font-black text-lg text-white">Configure Groups</h3>'
-      + '<div class="grid grid-cols-2 gap-3">'
-      + '<div><label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Groups</label>'
-      + '<input id="gc-num-groups" type="number" value="' + numG + '" min="2" max="32" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none"></div>'
-      + '<div><label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Group Size</label>'
-      + '<input id="gc-group-size" type="number" value="' + gSize + '" min="2" max="16" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none"></div>'
-      + '<div><label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Format</label>'
-      + '<select id="gc-format" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">'
-      + '<option value="round_robin"' + (gFmt === 'round_robin' ? ' selected' : '') + '>Round Robin</option>'
-      + '<option value="double_round_robin"' + (gFmt === 'double_round_robin' ? ' selected' : '') + '>Double RR</option></select></div>'
-      + '<div><label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Advance Per Group</label>'
-      + '<input id="gc-advance" type="number" value="' + gAdv + '" min="1" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none"></div>'
-      + '</div>'
-      + '<button data-click="TOC.brackets.confirmGroupConfig" class="w-full py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Save Configuration</button>'
+  function _detectGameGenre(meta) {
+    var cat = String(meta.game_category || window.TOC_CONFIG?.gameCategory || '').toLowerCase();
+    var slugG = String(meta.game_slug || window.TOC_CONFIG?.gameSlug || '').toLowerCase();
+    var nameG = String(meta.game_name || window.TOC_CONFIG?.gameName || '').toLowerCase();
+    var hay = cat + ' ' + slugG + ' ' + nameG;
+    if (/battle.?royale|pubg|free.?fire|apex|warzone|fortnite|bgmi/.test(hay)) return 'battle_royale';
+    if (/sports|football|efootball|fifa|fc.?2[4-9]|pes|nba|rocket/.test(hay)) return 'sports';
+    if (/fps|moba|valorant|cs2|csgo|counter|dota|mlbb|mobile.?legends|league|lol|codm/.test(hay)) return 'fps_moba';
+    return 'classic';
+  }
+
+  function _buildAdvisorRecommendations(meta, overrideCount) {
+    var count = Number(overrideCount || meta.confirmed_count || window.TOC_CONFIG?.confirmedCount || 0) || Number(meta.max_participants || 16) || 16;
+    var genre = _detectGameGenre(meta);
+    var unit = (window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams';
+    var recs = [];
+
+    // ── Sports / Football (eFootball, EA FC, FIFA) ──
+    if (count >= 18 && count <= 22) {
+      recs.push({
+        id: 'kickoff_20',
+        cats: ['recommended', 'sports'],
+        genreFit: genre === 'sports',
+        badge: genre === 'sports' ? ('Best for ' + count + ' ' + unit) : 'Balanced 20-Slot Cup',
+        title: '4×5 Groups → Playoff + Direct QF',
+        sub: '4 groups of 5 · 1st Direct QF, 2nd–3rd Playoff (P1–P4) · 51 matches',
+        format: 'group_playoff', mode: 'playoff_cross_group',
+        groups: 4, size: 5, adv: 3, rr: 1,
+        stages: ['4×5 Groups (40)', 'Playoff P1–P4 (4)', 'QF · SF · Final (7)'],
+      });
+    }
+    if (count >= 16 && count <= 20) {
+      recs.push({
+        id: 'cl_6x3_sc',
+        cats: ['recommended', 'sports'],
+        genreFit: genre === 'sports',
+        badge: '3-Stage + Second Chance',
+        title: '6×3 Groups → Second Chance → R16',
+        sub: 'Top 2 direct + 6 third-place Second Chance group → 16-player bracket',
+        format: 'group_playoff', mode: 'play_in_second_chance',
+        groups: 6, size: 3, adv: 2, rr: 1,
+        stages: ['6×3 Groups (18)', 'Second Chance (15)', 'R16 to Final (15)'],
+      });
+    }
+
+    // Dynamic Group + Knockout auto-sized to ANY participant count
+    var gCount = count >= 28 ? 8 : (count >= 12 ? 4 : 2);
+    var gSize = Math.max(3, Math.ceil(count / gCount));
+    var gAdv = gSize >= 4 ? 2 : 1;
+    var gMatches = gCount * ((gSize * (gSize - 1)) / 2);
+    var koSlots = gCount * gAdv;
+    var koMatches = Math.max(1, koSlots - 1);
+    recs.push({
+      id: 'groups_std',
+      cats: ['recommended', 'sports', 'fps_moba'],
+      genreFit: genre === 'sports' || genre === 'fps_moba',
+      badge: genre === 'fps_moba' ? 'GSL / Group Stage + Playoffs' : 'Dynamic Cup (' + count + ' ' + unit + ')',
+      title: gCount + ' Groups × ' + gSize + ' → Top ' + gAdv + ' Knockout',
+      sub: (gMatches + koMatches) + ' total matches · Auto-sized for ' + count + ' ' + unit,
+      format: 'group_playoff', mode: 'standard',
+      groups: gCount, size: gSize, adv: gAdv, rr: 1,
+      stages: [gCount + '×' + gSize + ' Groups (' + gMatches + ')', 'Knockout Top ' + koSlots + ' (' + koMatches + ')'],
+    });
+
+    // ── Tactical FPS & MOBA (Valorant, CS2, Dota 2, MLBB) ──
+    recs.push({
+      id: 'double_elim',
+      cats: ['recommended', 'fps_moba', 'classic'],
+      genreFit: genre === 'fps_moba',
+      badge: genre === 'fps_moba' ? ('Pro ' + (meta.game_name || 'Esports') + ' Standard') : 'Upper + Lower Bracket',
+      title: 'Double Elimination Championship',
+      sub: count + ' ' + unit + ' · ~' + Math.max(2, count * 2 - 2) + ' matches · Two losses to eliminate',
+      format: 'double_elimination', mode: 'standard',
+      groups: 0, size: 0, adv: 0, rr: 1,
+      stages: ['Upper Bracket', 'Lower Bracket', 'Grand Final'],
+    });
+
+    recs.push({
+      id: 'swiss',
+      cats: ['recommended', 'fps_moba', 'sports'],
+      genreFit: genre === 'fps_moba',
+      badge: genre === 'fps_moba' ? 'Major / Worlds Swiss Format' : 'Skill-Matched Rounds',
+      title: 'Swiss System League',
+      sub: Math.min(7, Math.max(3, Math.ceil(Math.log2(Math.max(4, count))))) + ' rounds · Equal-record pairings for ' + count + ' ' + unit,
+      format: 'swiss', mode: 'standard',
+      groups: 0, size: 0, adv: 0, rr: 1,
+      stages: ['Dynamic W-L Pairings', 'Buchholz Tiebreakers'],
+    });
+
+    // ── Battle Royale (PUBG Mobile, Free Fire, Apex) ──
+    var brLobbies = count > 20 ? Math.ceil(count / 16) : 1;
+    recs.push({
+      id: 'br_lobbies',
+      cats: [genre === 'battle_royale' ? 'recommended' : 'battle_royale', 'battle_royale'],
+      genreFit: genre === 'battle_royale',
+      badge: genre === 'battle_royale' ? 'Best for Battle Royale' : 'Battle Royale Points',
+      title: brLobbies > 1 ? (brLobbies + '-Lobby Qualifiers → Finals') : 'Lobby Points Championship Series',
+      sub: count + ' ' + unit + ' · Placement + Kills scoring across 4–6 drops',
+      format: 'battle_royale', mode: 'standard',
+      groups: 0, size: 0, adv: 0, rr: 1,
+      stages: [brLobbies > 1 ? (brLobbies + ' Qualifier Lobbies') : '4–6 Drop Series', 'Cumulative Points Table', 'Finals Crown'],
+    });
+
+    // ── Classic Fast & League Formats ──
+    recs.push({
+      id: 'single_elim',
+      cats: ['recommended', 'fps_moba', 'sports', 'classic'],
+      genreFit: false,
+      badge: 'Fastest (1 Session)',
+      title: 'Single Elimination Knockout',
+      sub: count + ' ' + unit + ' · ' + Math.max(1, count - 1) + ' matches · Instant bracket with auto-byes',
+      format: 'single_elimination', mode: 'standard',
+      groups: 0, size: 0, adv: 0, rr: 1,
+      stages: ['Opening Round (Byes)', 'QF · SF · Final'],
+    });
+
+    recs.push({
+      id: 'round_robin',
+      cats: ['sports', 'classic'],
+      genreFit: count <= 10,
+      badge: count <= 10 ? 'Best for Small League' : 'Full League',
+      title: count <= 8 ? 'Home & Away Round-Robin League' : 'Single Round-Robin League',
+      sub: 'Everyone plays everyone · ' + ((count * (count - 1)) / 2) + ' matches',
+      format: 'round_robin', mode: 'standard',
+      groups: 0, size: 0, adv: 0, rr: count <= 8 ? 2 : 1,
+      stages: ['Full League Table', 'Points & Goal Diff'],
+    });
+
+    // Sort genre-fit presets first
+    recs.sort(function(a, b) { return (b.genreFit ? 1 : 0) - (a.genreFit ? 1 : 0); });
+    return recs;
+  }
+
+  function _renderAdvisorRoadmapHtml(stateObj) {
+    var stages = [];
+    if (stateObj.format === 'group_playoff') {
+      var ng = Math.max(2, Number(stateObj.groups) || 4);
+      var gs = Math.max(2, Number(stateObj.size) || 5);
+      var adv = Math.max(1, Number(stateObj.adv) || 2);
+      var rrMult = stateObj.rr === 2 ? 2 : 1;
+      var s1 = ng * ((gs * (gs - 1)) / 2) * rrMult;
+      if (stateObj.mode === 'playoff_cross_group') {
+        stages = [
+          { step: 'Stage 1', name: ng + '×' + gs + ' Group Stage', detail: s1 + ' matches · 1st Direct QF · 2nd–3rd Playoff' },
+          { step: 'Stage 2', name: 'Playoff Round (P1–P4)', detail: '4 cross-group matches · 4th–5th eliminated' },
+          { step: 'Stage 3', name: 'QF → SF → Grand Final', detail: '7 elimination matches · 51 total matches' },
+        ];
+      } else if (stateObj.mode === 'play_in_second_chance') {
+        var scMatches = (ng * (ng - 1)) / 2;
+        var koTotal = ng * 2 + 4;
+        stages = [
+          { step: 'Stage 1', name: ng + '×' + gs + ' Group Stage', detail: s1 + ' matches · Top 2 direct' },
+          { step: 'Stage 2', name: 'Second Chance Group', detail: scMatches + ' matches · #3 teams play fresh table' },
+          { step: 'Stage 3', name: 'Knockout (' + koTotal + ')', detail: (koTotal - 1) + ' matches to Champion' },
+        ];
+      } else {
+        var advTot = ng * adv;
+        stages = [
+          { step: 'Stage 1', name: ng + '×' + gs + ' Group Stage', detail: s1 + ' matches · Top ' + adv + ' per group qualify' },
+          { step: 'Stage 2', name: 'Knockout (' + advTot + ')', detail: Math.max(1, advTot - 1) + ' elimination matches to Champion' },
+        ];
+      }
+    } else if (stateObj.format === 'single_elimination') {
+      stages = [
+        { step: 'Stage 1', name: 'Single Elimination Bracket', detail: 'Auto-byes to power-of-2 · Lose once = eliminated' },
+        { step: 'Stage 2', name: 'Grand Final', detail: '1 Champion · Fastest schedule' },
+      ];
+    } else if (stateObj.format === 'double_elimination') {
+      stages = [
+        { step: 'Stage 1', name: 'Upper & Lower Brackets', detail: 'Two losses to be eliminated · Fair recovery' },
+        { step: 'Stage 2', name: 'Grand Final', detail: 'Upper Winner vs Lower Winner' },
+      ];
+    } else if (stateObj.format === 'swiss') {
+      stages = [
+        { step: 'Stage 1', name: 'Swiss Rounds', detail: 'Players face opponents with matching W-L record' },
+        { step: 'Stage 2', name: 'Standings Crown', detail: 'Buchholz & head-to-head tiebreakers' },
+      ];
+    } else if (stateObj.format === 'round_robin') {
+      stages = [
+        { step: 'Stage 1', name: 'Full League Table', detail: 'Every participant plays every other participant' },
+        { step: 'Stage 2', name: 'Final Table', detail: 'Highest points wins championship' },
+      ];
+    } else {
+      stages = [
+        { step: 'Stage 1', name: 'Lobby Drop Series', detail: 'Multi-lobby placement + elimination points' },
+        { step: 'Stage 2', name: 'Aggregate Leaderboard', detail: 'Highest series score wins' },
+      ];
+    }
+    return '<div class="toc-fmt-roadmap">'
+      + stages.map(function(st, i) {
+          return (i > 0 ? '<span class="toc-fmt-arrow" aria-hidden="true">&rarr;</span>' : '')
+            + '<div class="toc-fmt-stage"><small>' + st.step + '</small><strong>' + st.name + '</strong><span>' + st.detail + '</span></div>';
+        }).join('')
       + '</div>';
-    showOverlay('group-config-overlay', html);
+  }
+
+  async function openFormatAdvisor(preferredFormat) {
+    var meta = {};
+    try {
+      meta = await API.get('brackets/format-config/');
+    } catch (e) { meta = {}; }
+
+    var curFmt = preferredFormat || meta.tournament_format || (window.TOC_CONFIG || {}).tournamentFormat || 'group_playoff';
+    var curMode = meta.playoff_cross_group ? 'playoff_cross_group' : (meta.play_in_enabled ? 'play_in_second_chance' : 'standard');
+    var gs = meta.group_stage || {};
+    var gCur = groupsData && groupsData.stage ? groupsData.stage : {};
+    var stateObj = {
+      format: curFmt,
+      mode: curMode,
+      groups: Number(gs.num_groups || gCur.num_groups || 4) || 4,
+      size: Number(gs.group_size || gCur.group_size || 5) || 5,
+      adv: Number(gs.advancement_count || gCur.advancement_count_per_group || (curMode === 'playoff_cross_group' ? 3 : 2)) || 2,
+      rr: (gs.format || gCur.format) === 'double_round_robin' ? 2 : 1,
+    };
+
+    var recs = _buildAdvisorRecommendations(meta);
+    var gameLabel = meta.game_name || (window.TOC_CONFIG || {}).gameName || 'Game';
+    var countLabel = (meta.confirmed_count || (window.TOC_CONFIG || {}).confirmedCount || 0) + ' confirmed ' + ((window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams');
+    var locked = !!meta.format_locked;
+    var activeCat = 'recommended';
+
+    function renderRecCards(catKey) {
+      var list = catKey === 'all' ? recs : recs.filter(function(r) { return (r.cats || []).indexOf(catKey) !== -1; });
+      if (!list.length) list = recs;
+      return list.map(function(r) {
+        var active = r.format === stateObj.format && (r.format !== 'group_playoff' || r.mode === stateObj.mode);
+        return '<button type="button" class="toc-fmt-rec' + (active ? ' is-active' : '') + '" data-fmt-rec="' + esc(r.id) + '">'
+          + '<span class="toc-fmt-badge">' + esc(r.badge) + '</span>'
+          + '<strong>' + esc(r.title) + '</strong>'
+          + '<span class="toc-fmt-sub">' + esc(r.sub) + '</span>'
+          + '<div class="toc-fmt-tags">' + r.stages.map(function(s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>'
+          + '</button>';
+      }).join('');
+    }
+
+    var catTabsHtml = [
+      ['recommended', 'Recommended for ' + gameLabel],
+      ['sports', 'Sports & Football'],
+      ['fps_moba', 'FPS & MOBA'],
+      ['battle_royale', 'Battle Royale'],
+      ['all', 'All Formats'],
+    ].map(function(pair) {
+      return '<button type="button" class="toc-fmt-cat-btn' + (pair[0] === activeCat ? ' is-active' : '') + '" data-fmt-cat="' + pair[0] + '">' + esc(pair[1]) + '</button>';
+    }).join('');
+
+    var html = '<div class="toc-fmt-modal">'
+      + '<div class="toc-fmt-head">'
+      + '<div><p class="toc-fmt-eyebrow">' + esc(gameLabel) + ' · ' + esc(countLabel) + '</p>'
+      + '<h3 class="toc-fmt-title">Tournament Format Advisor &amp; Setup</h3></div>'
+      + '<button type="button" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;group-config-overlay&quot;]" class="toc-sched-btn">Close</button>'
+      + '</div>'
+      + (locked ? '<div class="toc-fmt-lock-note">Draws, brackets, or matches already exist. Reset active stages in TOC before switching primary tournament format.</div>' : '')
+      + '<div class="toc-fmt-cats">' + catTabsHtml + '</div>'
+      + '<div id="toc-fmt-recs-host" class="toc-fmt-recs">' + renderRecCards(activeCat) + '</div>'
+      + '<div class="toc-fmt-sec-label">Live Tournament Roadmap Preview</div>'
+      + '<div id="toc-fmt-roadmap-host">' + _renderAdvisorRoadmapHtml(stateObj) + '</div>'
+      + '<div id="toc-fmt-group-fields" class="toc-fmt-fields' + (stateObj.format === 'group_playoff' ? '' : ' hidden') + '">'
+      + '<div><label>Groups</label><input id="fa-groups" type="number" min="2" max="32" value="' + stateObj.groups + '"></div>'
+      + '<div><label>Players / Group</label><input id="fa-size" type="number" min="2" max="16" value="' + stateObj.size + '"></div>'
+      + '<div><label>Advance / Group</label><input id="fa-adv" type="number" min="1" max="16" value="' + stateObj.adv + '"></div>'
+      + '<div><label>Group Matches</label><select id="fa-rr"><option value="round_robin"' + (stateObj.rr === 1 ? ' selected' : '') + '>Single RR</option><option value="double_round_robin"' + (stateObj.rr === 2 ? ' selected' : '') + '>Double RR</option></select></div>'
+      + '<div style="grid-column:1/-1"><label>Qualification Mode</label><select id="fa-mode">'
+      + '<option value="playoff_cross_group"' + (stateObj.mode === 'playoff_cross_group' ? ' selected' : '') + '>1st Direct QF + 2nd &amp; 3rd Cross-Group Playoff (P1–P4)</option>'
+      + '<option value="play_in_second_chance"' + (stateObj.mode === 'play_in_second_chance' ? ' selected' : '') + '>Top N Direct + Second Chance Group Stage</option>'
+      + '<option value="standard"' + (stateObj.mode === 'standard' ? ' selected' : '') + '>Standard Group Top N Direct Knockout</option>'
+      + '</select></div>'
+      + '</div>'
+      + '<div class="toc-fmt-foot">'
+      + '<button type="button" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;group-config-overlay&quot;]" class="toc-sched-btn">Cancel</button>'
+      + '<button type="button" id="fa-save-btn" class="toc-sched-btn toc-sched-btn--accent px-5 py-2.5 text-xs"' + (locked ? ' disabled' : '') + '>Apply Format &amp; Save</button>'
+      + '</div></div>';
+
+    showOverlay('group-config-overlay', html, { maxWidthClass: 'max-w-4xl max-h-[90vh] overflow-y-auto' });
+    var root = document.getElementById('group-config-overlay');
+    if (!root) return;
+
+    function syncPreview() {
+      var roadHost = root.querySelector('#toc-fmt-roadmap-host');
+      var gpBox = root.querySelector('#toc-fmt-group-fields');
+      if (gpBox) gpBox.classList.toggle('hidden', stateObj.format !== 'group_playoff');
+      if (roadHost) roadHost.innerHTML = _renderAdvisorRoadmapHtml(stateObj);
+      root.querySelectorAll('[data-fmt-rec]').forEach(function(btn) {
+        var r = recs.find(function(x) { return x.id === btn.dataset.fmtRec; });
+        var active = r && r.format === stateObj.format && (r.format !== 'group_playoff' || r.mode === stateObj.mode);
+        btn.classList.toggle('is-active', !!active);
+      });
+    }
+
+    function bindRecClicks() {
+      root.querySelectorAll('[data-fmt-rec]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var r = recs.find(function(x) { return x.id === btn.dataset.fmtRec; });
+          if (!r) return;
+          stateObj.format = r.format;
+          stateObj.mode = r.mode;
+          if (r.format === 'group_playoff') {
+            stateObj.groups = r.groups;
+            stateObj.size = r.size;
+            stateObj.adv = r.adv;
+            stateObj.rr = r.rr;
+            root.querySelector('#fa-groups').value = r.groups;
+            root.querySelector('#fa-size').value = r.size;
+            root.querySelector('#fa-adv').value = r.adv;
+            root.querySelector('#fa-rr').value = r.rr === 2 ? 'double_round_robin' : 'round_robin';
+            root.querySelector('#fa-mode').value = r.mode;
+          }
+          syncPreview();
+        });
+      });
+    }
+    bindRecClicks();
+
+    root.querySelectorAll('[data-fmt-cat]').forEach(function(catBtn) {
+      catBtn.addEventListener('click', function() {
+        activeCat = catBtn.dataset.fmtCat || 'recommended';
+        root.querySelectorAll('[data-fmt-cat]').forEach(function(b) {
+          b.classList.toggle('is-active', b.dataset.fmtCat === activeCat);
+        });
+        var recsHost = root.querySelector('#toc-fmt-recs-host');
+        if (recsHost) {
+          recsHost.innerHTML = renderRecCards(activeCat);
+          bindRecClicks();
+        }
+      });
+    });
+
+    ['#fa-groups', '#fa-size', '#fa-adv', '#fa-rr', '#fa-mode'].forEach(function(sel) {
+      var inp = root.querySelector(sel);
+      if (!inp) return;
+      inp.addEventListener('input', function() {
+        stateObj.groups = parseInt(root.querySelector('#fa-groups').value, 10) || 4;
+        stateObj.size = parseInt(root.querySelector('#fa-size').value, 10) || 4;
+        stateObj.adv = parseInt(root.querySelector('#fa-adv').value, 10) || 2;
+        stateObj.rr = root.querySelector('#fa-rr').value === 'double_round_robin' ? 2 : 1;
+        stateObj.mode = root.querySelector('#fa-mode').value || 'standard';
+        syncPreview();
+      });
+    });
+
+    var saveBtn = root.querySelector('#fa-save-btn');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', async function() {
+        saveBtn.disabled = true;
+        try {
+          var body = {
+            tournament_format: stateObj.format,
+            group_playoff_mode: stateObj.mode,
+          };
+          if (stateObj.format === 'group_playoff') {
+            body.group_config = {
+              num_groups: stateObj.groups,
+              group_size: stateObj.size,
+              advancement_count: stateObj.adv,
+              format: stateObj.rr === 2 ? 'double_round_robin' : 'round_robin',
+            };
+          }
+          var res = await API.post('brackets/format-config/', body);
+          toast('Tournament format saved', 'success');
+          closeOverlay('group-config-overlay');
+          if (res && res.format_switched) {
+            window.location.hash = 'brackets';
+            window.location.reload();
+          } else {
+            refresh({ force: true, useCache: false });
+          }
+        } catch (err) {
+          toast(parseError(err), 'error');
+          saveBtn.disabled = false;
+        }
+      });
+    }
   }
 
   async function confirmGroupConfig() {
@@ -2307,7 +2687,8 @@
         var restore = withSpinner(btn);
         try {
           toast('Generating playoff bracket…', 'info');
-          await API.post('brackets/generate/', { seeding_method: 'group_standings' });
+          var seedingMethod = (groupsData && groupsData.playoff_cross_group) ? 'playoff_cross_group' : 'group_standings';
+          await API.post('brackets/generate/', { seeding_method: seedingMethod });
           toast('Playoff bracket generated!', 'success');
           switchSubTab('bracket');
           refresh();
@@ -2325,6 +2706,18 @@
   }
 
   function buildGroupToKnockoutSeeding(groups, advancePerGroup) {
+    if (groupsData && groupsData.playoff_cross_group && groups && groups.length >= 4) {
+      return [
+        { p1Label: 'P1: A2', p2Label: 'B3 → QF3' },
+        { p1Label: 'P2: B2', p2Label: 'A3 → QF4' },
+        { p1Label: 'P3: C2', p2Label: 'D3 → QF1' },
+        { p1Label: 'P4: D2', p2Label: 'C3 → QF2' },
+        { p1Label: 'QF1: A1', p2Label: 'Winner P3' },
+        { p1Label: 'QF2: B1', p2Label: 'Winner P4' },
+        { p1Label: 'QF3: C1', p2Label: 'Winner P1' },
+        { p1Label: 'QF4: D1', p2Label: 'Winner P2' },
+      ];
+    }
     var pairs = [];
     for (var i = 0; i < groups.length; i += 2) {
       var gA = groups[i]; var gB = groups[i + 1];
@@ -2589,21 +2982,29 @@
   /* ================================================================
    *  OVERLAY HELPERS
    * ================================================================ */
-  function showOverlay(id, innerHtml) {
+  function showOverlay(id, innerHtml, opts) {
     var existing = document.getElementById(id);
     if (existing) existing.remove();
+    var widthCls = (opts && opts.maxWidthClass) ? opts.maxWidthClass : 'max-w-md';
     var modal = document.createElement('div');
     modal.id = id;
-    modal.className = 'fixed inset-0 z-[110] flex items-center justify-center';
+    modal.className = 'fixed inset-0 z-[110] flex items-center justify-center p-4';
     modal.innerHTML = '<div class="absolute inset-0 bg-black/80 backdrop-blur-md" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;' + id + '&quot;]"></div>'
-      + '<div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full max-w-md relative z-10 overflow-hidden">'
+      + '<div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full ' + widthCls + ' relative z-10 overflow-hidden" style="background:var(--ws-surface,#141419);color:var(--ws-ink,#f5f3ed)">'
       + '<div class="h-1 w-full bg-theme"></div>' + innerHtml + '</div>';
     document.body.appendChild(modal);
+    modal._escHandler = function(ev) {
+      if (ev.key === 'Escape') closeOverlay(id);
+    };
+    document.addEventListener('keydown', modal._escHandler);
   }
 
   function closeOverlay(id) {
     var el = document.getElementById(id);
-    if (el) el.remove();
+    if (el) {
+      if (el._escHandler) document.removeEventListener('keydown', el._escHandler);
+      el.remove();
+    }
   }
 
   /* --- Match card interaction -------------------------------- */
@@ -2706,10 +3107,10 @@
     if (pointsSys.win != null) items.push({ icon: 'hash', label: 'Points', value: 'W=' + (pointsSys.win || 3) + '  D=' + (pointsSys.draw != null ? pointsSys.draw : 1) + '  L=' + (pointsSys.loss != null ? pointsSys.loss : 0) });
 
     var chips = items.map(function(it) {
-      return '<div class="flex items-center gap-2 px-3 py-2 bg-dc-bg/50 border border-dc-border/30 rounded-lg">'
-        + '<i data-lucide="' + it.icon + '" class="w-3 h-3 text-dc-text/40 flex-shrink-0"></i>'
-        + '<span class="text-[10px] text-dc-text/60 font-bold uppercase tracking-widest">' + it.label + '</span>'
-        + '<span class="text-[11px] text-white/80 font-medium">' + it.value + '</span></div>';
+      return '<div class="flex items-center gap-2 px-3 py-2 border border-dc-border/30 rounded-lg" style="background:var(--ws-raised,rgba(255,255,255,0.03))">'
+        + '<i data-lucide="' + it.icon + '" class="w-3 h-3 flex-shrink-0" style="color:var(--ws-muted)"></i>'
+        + '<span class="text-[10px] font-bold uppercase tracking-widest" style="color:var(--ws-muted)">' + it.label + '</span>'
+        + '<span class="text-[11px] font-semibold" style="color:var(--ws-ink)">' + it.value + '</span></div>';
     }).join('');
 
     return '<div class="mb-5 p-4 glass-box rounded-xl border border-dc-border/30 bg-gradient-to-r from-dc-panel/20 to-transparent">'
@@ -2930,6 +3331,10 @@
   }
 
   async function openMultiStageFormat() {
+    if (groupsData && groupsData.playoff_cross_group) {
+      toast('The 20-player cross-group playoff format is already active. Second Chance is not part of this format.', 'info');
+      return;
+    }
     var pi = (groupsData && groupsData.play_in_stage) ? groupsData.play_in_stage : {};
     var html = '<div class="p-6 space-y-4 max-w-lg">'
       + '<h3 class="text-lg font-bold text-white">Customize Multi-Stage Format</h3>'
@@ -2954,6 +3359,10 @@
   }
 
   async function saveMultiStageFormat() {
+    if (groupsData && groupsData.playoff_cross_group) {
+      toast('Second Chance is incompatible with the active cross-group playoff format.', 'error');
+      return;
+    }
     try {
       var enabled = !!document.getElementById('ms-pi-enabled')?.checked;
       var name = (document.getElementById('ms-pi-name')?.value || 'Second Chance Group').trim();
@@ -2977,6 +3386,10 @@
   }
 
   async function applyKickoffPreset() {
+    if (groupsData && groupsData.playoff_cross_group) {
+      toast('The 20-player Kickoff format is active. The older 18-player preset cannot be applied here.', 'error');
+      return;
+    }
     try {
       if (!groupsData || !groupsData.exists || !groupsData.groups || !groupsData.groups.length) {
         await API.post('groups/configure/', {
@@ -3013,6 +3426,7 @@
     openGroupConfig: openGroupConfig, confirmGroupConfig: confirmGroupConfig,
     openMultiStageFormat: openMultiStageFormat, saveMultiStageFormat: saveMultiStageFormat, applyKickoffPreset: applyKickoffPreset,
     openFormatConfig: openFormatConfig,
+    openFormatAdvisor: openFormatAdvisor,
     confirmFormatConfig: confirmFormatConfig,
     closeFormatConfig: closeFormatConfig,
     drawGroups: drawGroups, resetGroups: resetGroups, generateGroupMatches: generateGroupMatches,

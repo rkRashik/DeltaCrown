@@ -151,6 +151,8 @@
       nodeRounds[rn].push({
         id: m.id || node.match_id || node.id,
         match_number: node.match_number || node.match_number_in_round || m.match_number || idx + 1,
+        card_label: node.card_label || '',
+        parent_match_number: node.parent_match_number || null,
         render_id: 't-' + rn + '-' + (node.match_number || node.match_number_in_round || idx + 1) + '-' + node.id,
         state: m.state || node.state || 'scheduled',
         state_display: m.state_display || '',
@@ -173,11 +175,13 @@
         },
       });
     });
+    var bRoundNames = (data.bracket && data.bracket.round_names) || {};
     var rounds = Object.keys(nodeRounds).sort(function (a, b) { return Number(a) - Number(b); }).map(function (rn) {
       var matches = nodeRounds[rn].sort(function (a, b) { return Number(a.match_number || 0) - Number(b.match_number || 0); });
+      var customName = bRoundNames[String(rn)] || (matches[0] && matches[0].round_name) || '';
       return {
         round_number: Number(rn),
-        round_name: roundName(matches.length * 2, 'Round ' + rn),
+        round_name: customName || roundName(matches.length * 2, 'Round ' + rn),
         matches: matches,
       };
     });
@@ -211,6 +215,20 @@
     return first ? Math.max(2, (first.matches || []).length * 2) : 0;
   }
 
+  function resolveParentMatch(match, mi, curMatches, nextMatches) {
+    if (!nextMatches || !nextMatches.length) return null;
+    if (match && match.parent_match_number) {
+      var byNum = nextMatches.find(function (nm) {
+        return Number(nm.match_number || 0) === Number(match.parent_match_number);
+      });
+      if (byNum) return byNum;
+    }
+    if (curMatches && curMatches.length === nextMatches.length) {
+      return nextMatches[mi] || null;
+    }
+    return nextMatches[Math.floor(mi / 2)] || null;
+  }
+
   function assignStandardNext(rounds, prefix) {
     rounds.forEach(function (round, ri) {
       round.matches.forEach(function (match, mi) {
@@ -218,9 +236,10 @@
         match.side = 'left';
         match.is_final = ri === rounds.length - 1;
         if (ri < rounds.length - 1) {
-          var next = rounds[ri + 1].matches[Math.floor(mi / 2)];
+          var next = resolveParentMatch(match, mi, round.matches, rounds[ri + 1].matches);
           if (next) {
-            next.render_id = next.render_id || (prefix + '-' + (ri + 1) + '-' + Math.floor(mi / 2));
+            var nextIdx = rounds[ri + 1].matches.indexOf(next);
+            next.render_id = next.render_id || (prefix + '-' + (ri + 1) + '-' + (nextIdx >= 0 ? nextIdx : Math.floor(mi / 2)));
             match.next_id = next.render_id;
           }
         }
@@ -298,18 +317,20 @@
       left[ri].matches.forEach(function (m, mi) {
         m.render_id = m.render_id || (prefix + '-l-' + ri + '-' + mi);
         m.side = 'left';
-        var next = ri === wingRounds.length - 1 ? finalMatch : left[ri + 1] && left[ri + 1].matches[Math.floor(mi / 2)];
+        var next = ri === wingRounds.length - 1 ? finalMatch : resolveParentMatch(m, mi, left[ri].matches, left[ri + 1] && left[ri + 1].matches);
         if (next) {
-          next.render_id = next.render_id || (ri === wingRounds.length - 1 ? prefix + '-final' : prefix + '-l-' + (ri + 1) + '-' + Math.floor(mi / 2));
+          var lIdx = left[ri + 1] ? left[ri + 1].matches.indexOf(next) : Math.floor(mi / 2);
+          next.render_id = next.render_id || (ri === wingRounds.length - 1 ? prefix + '-final' : prefix + '-l-' + (ri + 1) + '-' + (lIdx >= 0 ? lIdx : Math.floor(mi / 2)));
           m.next_id = next.render_id;
         }
       });
       right[ri].matches.forEach(function (m, mi) {
         m.render_id = m.render_id || (prefix + '-r-' + ri + '-' + mi);
         m.side = 'right';
-        var next = ri === wingRounds.length - 1 ? finalMatch : right[ri + 1] && right[ri + 1].matches[Math.floor(mi / 2)];
+        var next = ri === wingRounds.length - 1 ? finalMatch : resolveParentMatch(m, mi, right[ri].matches, right[ri + 1] && right[ri + 1].matches);
         if (next) {
-          next.render_id = next.render_id || (ri === wingRounds.length - 1 ? prefix + '-final' : prefix + '-r-' + (ri + 1) + '-' + Math.floor(mi / 2));
+          var rIdx = right[ri + 1] ? right[ri + 1].matches.indexOf(next) : Math.floor(mi / 2);
+          next.render_id = next.render_id || (ri === wingRounds.length - 1 ? prefix + '-final' : prefix + '-r-' + (ri + 1) + '-' + (rIdx >= 0 ? rIdx : Math.floor(mi / 2)));
           m.next_id = next.render_id;
         }
       });
@@ -377,7 +398,7 @@
     var bracketHtml;
     if (rounds.some(function (r) { return r.lane; })) bracketHtml = lanesHtml(rounds, prefix);
     else if (fmt.indexOf('swiss') >= 0) bracketHtml = roundsHtml(rounds, prefix);
-    else if (!hasDouble && teams >= 16 && rounds.length >= 3) bracketHtml = splitHtml(rounds, prefix);
+    else if (!hasDouble && (teams >= 16 || rounds.length >= 4) && rounds.length >= 3) bracketHtml = splitHtml(rounds, prefix);
     else bracketHtml = standardHtml(rounds, prefix);
     root.classList.add('dc-bracket-render-root');
     root.style.transform = 'none';

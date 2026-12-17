@@ -128,9 +128,48 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
         await self._send_snapshot()
 
+    async def _reconcile_unstarted_session(self, session):
+        """Sync unstarted draw_session metadata with current DB groups and roster."""
+        if not session or session.get("finalized"):
+            return session
+        if int(session.get("drawn_count") or 0) > 0 or session.get("draw_log"):
+            return session
+
+        groups_info = await self._get_groups()
+        participants = await self._get_confirmed_participants()
+        changed = False
+
+        if groups_info:
+            new_names = [g["name"] for g in groups_info]
+            new_size = max(g["max_participants"] for g in groups_info)
+            if (
+                session.get("groups_info") != groups_info
+                or session.get("groups") != new_names
+                or session.get("group_size") != new_size
+            ):
+                session["groups_info"] = groups_info
+                session["groups"] = new_names
+                session["group_size"] = new_size
+                session["assignments"] = {g: [] for g in new_names}
+                session["next_group_index"] = 0
+                changed = True
+
+        cur_reg_ids = {p.get("registration_id") for p in session.get("queue", []) if p.get("registration_id")}
+        db_reg_ids = {p.get("registration_id") for p in participants if p.get("registration_id")}
+        if cur_reg_ids != db_reg_ids or session.get("total") != len(participants):
+            random.shuffle(participants)
+            session["queue"] = participants
+            session["total"] = len(participants)
+            changed = True
+
+        if changed:
+            await self._save_session(session)
+        return session
+
     async def _send_snapshot(self):
         session = await self._get_session()
         if session:
+            session = await self._reconcile_unstarted_session(session)
             snapshot = self._sanitize_session(session)
         else:
             snapshot = await self._committed_snapshot()
@@ -172,6 +211,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             "abort_draw": self._handle_abort_draw,
             "update_broadcast": self._handle_update_broadcast,
             "set_scene": self._handle_set_scene,
+            "save_pre_draw_schedule": self._handle_save_pre_draw_schedule,
+            "save_ceremony_copy": self._handle_save_ceremony_copy,
         }
         handler = handlers.get(action)
         if handler is None:
@@ -284,7 +325,9 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
         # ── Parse draw configuration ──
         pot_config = content.get("pot_config")          # [{pot:1, user_ids:[...]}, ...]
-        fill_strategy = content.get("fill_strategy", "round_robin")  # "round_robin" | "sequential"
+        fill_strategy = content.get("fill_strategy", "random")  # "random" | "round_robin" | "sequential"
+        if fill_strategy not in ("random", "round_robin", "sequential"):
+            fill_strategy = "random"
         prevent_region_clash = content.get("prevent_region_clash", False)
         broadcast_config = sanitize_broadcast_config(content.get("broadcast_config"))
         org_constraint = content.get("org_constraint")      # {max_per_group: int} or None
@@ -709,10 +752,16 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             await self._send_snapshot()
             return
 
-        session.update(finalized=True, seed_hash=seed_hash, total_matches=result["total_matches"])
+        session.update(
+            finalized=True,
+            seed_hash=seed_hash,
+            total_matches=result["total_matches"],
+            scheduled_matches=result.get("scheduled_matches", 0),
+        )
         await self._delete_session()
 
         await self._notify_hub_draw_state()
+        fresh_ceremony = await self._build_ceremony_payload()
 
         # The final event is a complete state transfer, even for a client that missed a reveal.
         await self.channel_layer.group_send(self.group_name, {
@@ -721,6 +770,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             "seed_hash": seed_hash,
             "total_assigned": result["total_assigned"],
             "total_matches": result["total_matches"],
+            "scheduled_matches": result.get("scheduled_matches", 0),
+            "ceremony": fresh_ceremony,
         })
 
     async def _handle_update_broadcast(self, content):
@@ -776,7 +827,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
     async def _handle_set_scene(self, content):
         """Presentation-only scene switch (never alters tournament data or seeding)."""
-        allowed = ("waiting", "opening", "format", "draw", "groups", "fixtures", "bracket", "closing")
+        allowed = ("waiting", "starting_soon", "opening", "format", "draw", "groups", "fixtures", "bracket", "closing")
         scene = str(content.get("scene") or "waiting").strip().lower()
         if scene not in allowed:
             await self.send_json({"type": "error", "message": f"Invalid ceremony scene: {scene}"})
@@ -794,6 +845,82 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
     async def group_draw_scene_change(self, event):
         await self.send_json({**event, "type": "scene_change"})
+
+    async def _handle_save_pre_draw_schedule(self, content):
+        """Persist pre-draw auto-schedule blueprint into tournament.config."""
+        raw = content.get("schedule_config")
+        if not isinstance(raw, dict):
+            await self.send_json({"type": "error", "message": "Invalid schedule configuration."})
+            return
+
+        @database_sync_to_async
+        def _save():
+            from apps.tournaments.models import Tournament
+            t = Tournament.objects.get(id=self.tournament_id)
+            cfg = dict(t.config or {}) if isinstance(t.config, dict) else {}
+            matchdays = raw.get("matchdays")
+            if not isinstance(matchdays, list) or not matchdays:
+                matchdays = [0, 1, 2, 3, 4, 5, 6]
+            cleaned = {
+                "enabled": bool(raw.get("enabled", False)),
+                "preset": str(raw.get("preset") or "night_cup")[:40],
+                "start_time": str(raw.get("start_time") or "")[:40],
+                "daily_start": str(raw.get("daily_start") or "21:00")[:8],
+                "daily_end": str(raw.get("daily_end") or "00:30")[:8],
+                "matches_per_day": max(1, min(64, int(raw.get("matches_per_day") or 8))),
+                "max_concurrent": max(1, min(16, int(raw.get("max_concurrent") or 2))),
+                "match_duration_minutes": max(5, min(180, int(raw.get("match_duration_minutes") or 20))),
+                "break_minutes": max(0, min(120, int(raw.get("break_minutes") or 5))),
+                "matchdays": [int(d) for d in matchdays if str(d).isdigit() and 0 <= int(d) <= 6],
+                "notify_participants": bool(raw.get("notify_participants", True)),
+            }
+            cfg["pre_draw_schedule"] = cleaned
+            t.config = cfg
+            t.save(update_fields=["config"])
+            return cleaned
+
+        saved = await _save()
+        ceremony = await self._build_ceremony_payload()
+        await self.send_json({"type": "pre_draw_schedule_saved", "schedule_config": saved, "ceremony": ceremony})
+
+    async def _handle_save_ceremony_copy(self, content):
+        """Persist custom Opening / Closing broadcast slate copy and push live to viewers."""
+        raw = content.get("ceremony_copy")
+        if not isinstance(raw, dict):
+            await self.send_json({"type": "error", "message": "Invalid ceremony copy payload."})
+            return
+
+        @database_sync_to_async
+        def _save():
+            from apps.tournaments.models import Tournament
+            t = Tournament.objects.get(id=self.tournament_id)
+            cfg = dict(t.config or {}) if isinstance(t.config, dict) else {}
+            cleaned = {
+                "opening_kicker": str(raw.get("opening_kicker") or "").strip()[:60],
+                "opening_title": str(raw.get("opening_title") or "").strip()[:120],
+                "opening_subtitle": str(raw.get("opening_subtitle") or "").strip()[:260],
+                "closing_kicker": str(raw.get("closing_kicker") or "").strip()[:60],
+                "closing_title": str(raw.get("closing_title") or "").strip()[:120],
+                "closing_subtitle": str(raw.get("closing_subtitle") or "").strip()[:260],
+                "closing_note": str(raw.get("closing_note") or "").strip()[:200],
+            }
+            cfg["ceremony_copy"] = cleaned
+            t.config = cfg
+            update_fields = ["config"]
+            if "stream_youtube_url" in raw:
+                yt = str(raw.get("stream_youtube_url") or "").strip()[:500]
+                if yt == "" or yt.startswith(("https://", "http://")):
+                    t.stream_youtube_url = yt
+                    update_fields.append("stream_youtube_url")
+            t.save(update_fields=update_fields)
+            return cleaned
+
+        await _save()
+        ceremony = await self._build_ceremony_payload()
+        await self.channel_layer.group_send(self.group_name, {
+            "type": "group_draw.scene_change",
+            "ceremony": ceremony,
+        })
 
     async def _get_scene_state(self):
         data = await database_sync_to_async(cache.get)(f"draw_scene:{self.tournament_id}")
@@ -837,6 +964,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             tz_name = "Asia/Dhaka"
         tz_label = "BST (UTC+6)" if tz_name == "Asia/Dhaka" else tz_name
 
+        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+
         confirmed_count = Registration.objects.filter(
             tournament=t, status__in=[Registration.CONFIRMED, Registration.AUTO_APPROVED], is_deleted=False,
         ).count()
@@ -844,23 +973,36 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         play_in_group = get_play_in_group(t)
         play_in_on = is_play_in_enabled(t)
         pi_cfg = get_play_in_config(t)
+        playoff_cg = is_playoff_cross_group_mode(t)
 
-        num_groups = len(primary_groups) if primary_groups else (6 if confirmed_count == 18 else max(2, confirmed_count // 4))
-        group_size = primary_groups[0].max_participants if primary_groups else (3 if confirmed_count == 18 else max(2, confirmed_count // max(1, num_groups)))
-        direct_per_group = primary_groups[0].advancement_count if primary_groups else 2
-        direct_total = num_groups * direct_per_group
-        play_in_count = num_groups if play_in_on else 0
-        play_in_adv = pi_cfg["advancement_count"] if play_in_on else 0
-        knockout_size = direct_total + play_in_adv
-        stage1_matches = num_groups * (group_size * (group_size - 1) // 2)
-        stage2_matches = (play_in_count * (play_in_count - 1) // 2) if play_in_on and play_in_count >= 2 else 0
-        stage3_matches = max(0, knockout_size - 1)
+        num_groups = len(primary_groups) if primary_groups else (4 if playoff_cg else (6 if confirmed_count == 18 else max(2, confirmed_count // 4)))
+        group_size = primary_groups[0].max_participants if primary_groups else (5 if playoff_cg else (3 if confirmed_count == 18 else max(2, confirmed_count // max(1, num_groups))))
+        if playoff_cg:
+            direct_per_group = 1
+            direct_total = num_groups
+            playoff_count = num_groups * 2
+            play_in_count = 0
+            play_in_adv = 0
+            knockout_size = direct_total + playoff_count
+            stage1_matches = num_groups * (group_size * (group_size - 1) // 2)
+            stage2_matches = 0
+            stage3_matches = 11  # 4 Playoff + 4 QF + 2 SF + 1 Grand Final
+        else:
+            direct_per_group = primary_groups[0].advancement_count if primary_groups else 2
+            direct_total = num_groups * direct_per_group
+            playoff_count = 0
+            play_in_count = num_groups if play_in_on else 0
+            play_in_adv = pi_cfg["advancement_count"] if play_in_on else 0
+            knockout_size = direct_total + play_in_adv
+            stage1_matches = num_groups * (group_size * (group_size - 1) // 2)
+            stage2_matches = (play_in_count * (play_in_count - 1) // 2) if play_in_on and play_in_count >= 2 else 0
+            stage3_matches = max(0, knockout_size - 1)
 
         # Published scheduled fixtures (strictly read-only, formatted in tournament local timezone)
         fixtures_qs = (
             Match.objects.filter(tournament=t, is_deleted=False, scheduled_time__isnull=False)
             .exclude(state=Match.CANCELLED)
-            .order_by("scheduled_time", "round_number", "match_number")[:24]
+            .order_by("scheduled_time", "round_number", "match_number")[:60]
         )
         fixtures = []
         for m in fixtures_qs:
@@ -877,6 +1019,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                 "group_name": lobby.get("group_name") or ("Knockout" if m.bracket_id else ""),
                 "p1": m.participant1_name or "TBD",
                 "p2": m.participant2_name or "TBD",
+                "date_key": local_dt.strftime("%Y-%m-%d"),
                 "date": local_dt.strftime("%a, %d %b"),
                 "time": local_dt.strftime("%I:%M %p"),
                 "state": m.state,
@@ -903,9 +1046,13 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         ko_rounds = []
         bracket = Bracket.objects.filter(tournament=t).first()
         if bracket:
+            bstruct = bracket.bracket_structure or {}
+            skip_byes = bool(bstruct.get("skip_byes_in_display"))
             nodes = list(BracketNode.objects.filter(bracket=bracket).order_by("round_number", "match_number_in_round"))
             by_round = {}
             for n in nodes:
+                if skip_byes and n.is_bye:
+                    continue
                 by_round.setdefault(n.round_number, []).append({
                     "match": n.match_number_in_round,
                     "p1": n.participant1_name or "TBD",
@@ -939,6 +1086,94 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         except Exception:
             pass
 
+        # Projected knockout tree for broadcast Stage & Bracket Reveal before KO is generated
+        projected_bracket = []
+        if not ko_rounds:
+            if playoff_cg:
+                projected_bracket = [
+                    {
+                        "label": "Playoff Round",
+                        "subtitle": "2nd & 3rd Cross-Group",
+                        "matches": [
+                            {"code": "P3", "feeds": "Feeds QF1", "p1": "C2 · Group C #2", "p2": "D3 · Group D #3"},
+                            {"code": "P4", "feeds": "Feeds QF2", "p1": "D2 · Group D #2", "p2": "C3 · Group C #3"},
+                            {"code": "P1", "feeds": "Feeds QF3", "p1": "A2 · Group A #2", "p2": "B3 · Group B #3"},
+                            {"code": "P2", "feeds": "Feeds QF4", "p1": "B2 · Group B #2", "p2": "A3 · Group A #3"},
+                        ],
+                    },
+                    {
+                        "label": "Quarter-Finals",
+                        "subtitle": "Group #1 Direct + Playoff Winners",
+                        "matches": [
+                            {"code": "QF1", "feeds": "Direct QF", "p1": "A1 · Group A #1", "p2": "Winner P3"},
+                            {"code": "QF2", "feeds": "Direct QF", "p1": "B1 · Group B #1", "p2": "Winner P4"},
+                            {"code": "QF3", "feeds": "Direct QF", "p1": "C1 · Group C #1", "p2": "Winner P1"},
+                            {"code": "QF4", "feeds": "Direct QF", "p1": "D1 · Group D #1", "p2": "Winner P2"},
+                        ],
+                    },
+                    {
+                        "label": "Semi-Finals",
+                        "subtitle": "4 Players",
+                        "matches": [
+                            {"code": "SF1", "feeds": "Finalist 1", "p1": "Winner QF1", "p2": "Winner QF2"},
+                            {"code": "SF2", "feeds": "Finalist 2", "p1": "Winner QF3", "p2": "Winner QF4"},
+                        ],
+                    },
+                    {
+                        "label": "Grand Final",
+                        "subtitle": "Championship",
+                        "matches": [
+                            {"code": "GF", "feeds": "Trophy", "p1": "Winner SF1", "p2": "Winner SF2"},
+                        ],
+                    },
+                ]
+            elif play_in_on:
+                projected_bracket = [
+                    {
+                        "label": "Round of 16",
+                        "subtitle": "12 Direct + 4 Second Chance",
+                        "matches": [
+                            {"code": f"R16-{i}", "feeds": f"QF{(i + 1) // 2}", "p1": f"Seed #{i}", "p2": f"Seed #{17 - i}"}
+                            for i in range(1, 9)
+                        ],
+                    },
+                    {
+                        "label": "Quarter-Finals",
+                        "subtitle": "8 Players",
+                        "matches": [{"code": f"QF{i}", "feeds": f"SF{(i + 1) // 2}", "p1": f"Winner R16-{i*2-1}", "p2": f"Winner R16-{i*2}"} for i in range(1, 5)],
+                    },
+                    {
+                        "label": "Semi-Finals",
+                        "subtitle": "4 Players",
+                        "matches": [
+                            {"code": "SF1", "feeds": "Final", "p1": "Winner QF1", "p2": "Winner QF2"},
+                            {"code": "SF2", "feeds": "Final", "p1": "Winner QF3", "p2": "Winner QF4"},
+                        ],
+                    },
+                    {
+                        "label": "Grand Final",
+                        "subtitle": "Championship",
+                        "matches": [{"code": "GF", "feeds": "Trophy", "p1": "Winner SF1", "p2": "Winner SF2"}],
+                    },
+                ]
+            elif knockout_size >= 4:
+                cur_m = max(2, knockout_size // 2)
+                first_matches = [
+                    {"code": f"M{i+1}", "feeds": "Next Round", "p1": f"Seed #{i+1}", "p2": f"Seed #{knockout_size - i}"}
+                    for i in range(cur_m)
+                ]
+                r_lbl = "Round of 16" if cur_m == 8 else ("Quarter-Finals" if cur_m == 4 else "Semi-Finals")
+                projected_bracket.append({"label": r_lbl, "subtitle": f"{knockout_size} Qualifiers", "matches": first_matches})
+                while cur_m > 1:
+                    cur_m //= 2
+                    lbl = "Grand Final" if cur_m == 1 else ("Semi-Finals" if cur_m == 2 else "Quarter-Finals")
+                    projected_bracket.append({
+                        "label": lbl,
+                        "subtitle": "Championship" if cur_m == 1 else f"{cur_m * 2} Players",
+                        "matches": [{"code": f"{lbl[:2].upper()}{j+1}", "feeds": "", "p1": "Winner Prev A", "p2": "Winner Prev B"} for j in range(cur_m)],
+                    })
+
+        t_cfg = t.config if isinstance(t.config, dict) else {}
         return {
             "scene": scene_state["scene"],
             "paused": bool(scene_state.get("paused", False)),
@@ -947,12 +1182,18 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                 "current_stage": t.get_current_stage(),
                 "timezone": tz_name,
                 "timezone_label": tz_label,
+                "ceremony_copy": t_cfg.get("ceremony_copy") or {},
+                "pre_draw_schedule": t_cfg.get("pre_draw_schedule") or {},
+                "stream_youtube_url": (t.stream_youtube_url or "").strip(),
+                "draw_starts_at": (t_cfg.get("draw_starts_at") or ""),
                 "format": {
                     "total_players": confirmed_count or t.max_participants,
                     "num_groups": num_groups,
                     "group_size": group_size,
                     "direct_per_group": direct_per_group,
                     "direct_total": direct_total,
+                    "playoff_cross_group": playoff_cg,
+                    "playoff_count": playoff_count,
                     "play_in_enabled": play_in_on,
                     "play_in_name": pi_cfg["name"],
                     "play_in_count": play_in_count,
@@ -967,6 +1208,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                     "rows": second_chance_rows,
                 } if second_chance_rows else None,
                 "knockout_rounds": ko_rounds,
+                "projected_bracket": projected_bracket,
                 "champion": champion_info,
             },
         }
@@ -1001,6 +1243,23 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                 if p.get("organization_id") == player_org_id
             )
             return count < max_per
+
+        if fill_strategy == "random":
+            non_full = [g for g in groups if len(assignments.get(g, [])) < group_size]
+            if not non_full:
+                return None
+            # If pot seeding is active, randomly pick among groups at the lowest fill tier
+            # so each pot still lands evenly 1-per-group in unpredictable group order.
+            if player and player.get("pot"):
+                min_len = min(len(assignments.get(g, [])) for g in non_full)
+                candidates = [g for g in non_full if len(assignments.get(g, [])) == min_len]
+            else:
+                candidates = non_full
+            if player_org_id:
+                org_safe = [g for g in candidates if _org_ok(g)]
+                if org_safe:
+                    candidates = org_safe
+            return random.choice(candidates)
 
         if fill_strategy == "sequential":
             # Fill Group A completely, then Group B, etc.
@@ -1044,8 +1303,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
     def _advance_group_index(self, session, fill_strategy):
         """Move the group pointer after an assignment."""
-        if fill_strategy == "sequential":
-            return  # sequential just fills first non-full
+        if fill_strategy in ("sequential", "random"):
+            return  # sequential fills first non-full; random picks dynamically each draw
         # round_robin: advance to next group, wrap if needed
         groups = session["groups"]
         assignments = session["assignments"]
@@ -1405,9 +1664,37 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
         # Try to generate matches via the service
         total_matches = 0
+        scheduled_matches = 0
         try:
             from apps.tournaments.api.toc.brackets_service import TOCBracketsService  # same generator as the console
             total_matches = TOCBracketsService.generate_group_matches(tournament, {}, self.user)["generated_matches"]
+            pre_sched = (tournament.config or {}).get("pre_draw_schedule") if isinstance(tournament.config, dict) else None
+            if total_matches > 0 and isinstance(pre_sched, dict) and pre_sched.get("enabled") and pre_sched.get("start_time"):
+                try:
+                    from datetime import time as _dt_time
+
+                    def _parse_hhmm(val, fallback_h, fallback_m):
+                        if isinstance(val, _dt_time):
+                            return val
+                        try:
+                            return _dt_time.fromisoformat(str(val).strip())
+                        except Exception:
+                            return _dt_time(fallback_h, fallback_m)
+
+                    sched_res = TOCBracketsService.auto_schedule(tournament, {
+                        "start_time": pre_sched.get("start_time"),
+                        "daily_start": _parse_hhmm(pre_sched.get("daily_start") or "21:00", 21, 0),
+                        "daily_end": _parse_hhmm(pre_sched.get("daily_end") or "00:30", 0, 30),
+                        "matches_per_day": int(pre_sched.get("matches_per_day") or 8),
+                        "max_concurrent": int(pre_sched.get("max_concurrent") or 2),
+                        "match_duration_minutes": int(pre_sched.get("match_duration_minutes") or 20),
+                        "break_minutes": int(pre_sched.get("break_minutes") or 5),
+                        "matchdays": pre_sched.get("matchdays") or [0, 1, 2, 3, 4, 5, 6],
+                        "notify_participants": bool(pre_sched.get("notify_participants", True)),
+                    }, self.user)
+                    scheduled_matches = int(sched_res.get("scheduled") or 0)
+                except Exception as sched_err:
+                    logger.warning("Pre-draw auto-schedule skipped after draw finalization: %s", sched_err)
         except Exception as e:
             logger.error("Failed to generate group matches: %s", e)
 
@@ -1437,4 +1724,4 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
         except Exception as e:
             logger.warning("Failed to bump TOC caches after draw finalization: %s", e)
 
-        return {"total_assigned": total_assigned, "total_matches": total_matches}
+        return {"total_assigned": total_assigned, "total_matches": total_matches, "scheduled_matches": scheduled_matches}

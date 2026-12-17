@@ -82,11 +82,21 @@ class TOCView(LoginRequiredMixin, TemplateView):
 
         ctx['tournament'] = t
         ctx['game'] = game
+        ctx['game_name'] = getattr(game, 'name', '') if game else ''
         ctx['game_slug'] = game.slug if game else 'default'
         ctx['game_category'] = getattr(game, 'category', 'OTHER') if game else 'OTHER'
         ctx['game_type'] = getattr(game, 'game_type', 'TEAM_VS_TEAM') if game else 'TEAM_VS_TEAM'
         ctx['game_id_label'] = getattr(game, 'game_id_label', 'Game ID') if game else 'Game ID'
         ctx['tournament_mode'] = getattr(t, 'mode', 'online')
+        from apps.tournaments.models.registration import Registration
+        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+        cfg_dict = t.config if isinstance(t.config, dict) else {}
+        play_in_cfg = cfg_dict.get('play_in_stage') if isinstance(cfg_dict.get('play_in_stage'), dict) else {}
+        ctx['playoff_cross_group'] = is_playoff_cross_group_mode(t)
+        ctx['play_in_enabled'] = bool(play_in_cfg.get('enabled'))
+        ctx['confirmed_count'] = Registration.objects.filter(
+            tournament=t, status=Registration.CONFIRMED, is_deleted=False,
+        ).count()
         ctx['game_colors'] = {
             'primary': getattr(game, 'primary_color', '#3B82F6') or '#3B82F6',
             'secondary': getattr(game, 'secondary_color', '#8B5CF6') or '#8B5CF6',

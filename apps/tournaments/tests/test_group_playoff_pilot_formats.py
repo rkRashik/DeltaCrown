@@ -341,7 +341,7 @@ def test_organizer_can_announce_the_draw_once(client, efootball):
     client.logout()
     draw = client.get(f"{live_url}?broadcast=1")
     assert draw.status_code == 200
-    assert b"Add calendar reminder" in draw.content
+    assert b'id="bc-reminder"' in draw.content and b"Add Reminder" in draw.content
 
 
 def test_hub_draw_focus_state_transitions(client, efootball):

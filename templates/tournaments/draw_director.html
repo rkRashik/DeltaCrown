@@ -1366,6 +1366,7 @@
           </div>
         </div>
         <div class="dd-bcr-scenes" id="bcr-scene-pills" role="group" aria-label="Presentation scenes">
+          <button type="button" class="dd-scene-pill" data-scene="starting_soon" data-click="DrawDirector.setScene" data-click-args='["starting_soon"]'>0. Starting Soon</button>
           <button type="button" class="dd-scene-pill" data-scene="opening" data-click="DrawDirector.setScene" data-click-args='["opening"]'>1. Opening</button>
           <button type="button" class="dd-scene-pill" data-scene="format" data-click="DrawDirector.setScene" data-click-args='["format"]'>2. Format Roadmap</button>
           <button type="button" class="dd-scene-pill" data-scene="draw" data-click="DrawDirector.setScene" data-click-args='["draw"]'>3. Live Draw</button>
@@ -1389,6 +1390,7 @@
               <button type="button" class="dd-bcr-btn" id="bcr-pv-wide" data-click="DrawDirector.setPreviewAspect" data-click-args='["wide"]'>Widescreen 16:9</button>
               <select id="bcr-pv-scene" class="dd-bcr-select" aria-label="Safe preview scene">
                 <option value="">Follow Live Broadcast</option>
+                <option value="starting_soon">Safe Preview: Starting Soon</option>
                 <option value="opening">Safe Preview: Opening</option>
                 <option value="format">Safe Preview: Format Roadmap</option>
                 <option value="draw">Safe Preview: Live Draw</option>
@@ -1499,9 +1501,17 @@
         </div>
         <div class="hash" id="draw-hash">Seed Hash: —</div>
         <div class="dd-complete-actions">
-          <a id="btn-goto-matches" class="btn-goto btn-goto-primary" href="{% url 'toc:hub' tournament.slug %}#matches">
-            <i data-lucide="swords" style="width:16px;height:16px"></i>
-            Go to Match Operations
+          <button type="button" id="btn-post-draw-gen-matches" class="btn-goto btn-goto-primary">
+            <i data-lucide="zap" style="width:16px;height:16px"></i>
+            Generate Group Matches
+          </button>
+          <a id="btn-goto-schedule" class="btn-goto btn-goto-secondary" href="{% url 'toc:hub' tournament.slug %}#schedule">
+            <i data-lucide="calendar-clock" style="width:15px;height:15px"></i>
+            Auto-Schedule in TOC
+          </a>
+          <a id="btn-goto-matches" class="btn-goto btn-goto-secondary" href="{% url 'toc:hub' tournament.slug %}#matches">
+            <i data-lucide="swords" style="width:15px;height:15px"></i>
+            Match Operations
           </a>
           <a class="btn-goto btn-goto-secondary" href="{% url 'tournaments:detail' tournament.slug %}">
             <i data-lucide="eye" style="width:14px;height:14px"></i>
@@ -1536,13 +1546,16 @@
         <nav class="wizard-nav" aria-label="Draw setup">
           <button class="wizard-nav-btn active" aria-current="step" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-preflight"]'>Preflight</button>
           <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-structure"]'>
-            <i data-lucide="layout-template"></i> Groups &amp; seeding
+            <i data-lucide="layout-template"></i> Fill &amp; seeding
+          </button>
+          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-schedule"]'>
+            <i data-lucide="calendar-clock"></i> Auto-Schedule
           </button>
           <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-rules"]'>
             <i data-lucide="gavel"></i> Rules
           </button>
           <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-broadcast"]'>
-            <i data-lucide="radio"></i> Broadcast
+            <i data-lucide="radio"></i> Broadcast &amp; Slates
           </button>
         </nav>
 
@@ -1578,49 +1591,56 @@
         </div>
         <div id="tab-structure" class="wizard-tab-panel">
 
-          {# ── Smart Presets ── #}
-          <div class="wiz-section-label">Smart Presets</div>
-          <div id="presets-grid" class="dd-presets-grid" style="margin-bottom:22px">
-            <div style="grid-column:1/-1;font-size:10px;color:rgba(255,255,255,0.12);text-align:center;padding:12px 0">Loading smart presets…</div>
-          </div>
-
-          {# ── Architecture Map + Fill Strategy ── #}
+          {# ── Read-Only Format Blueprint (Authoritative from TOC) + Fill Strategy ── #}
           <div class="dd-setup-grid">
 
-            {# Architecture Map bento card #}
+            {# Authoritative TOC Format Card #}
             <div class="bento-card">
               <div class="bento-glow-line"></div>
               <div class="bento-card-title">
-                <i data-lucide="grid-3x3"></i> Architecture Map
+                <i data-lucide="shield-check"></i> Format Locked from TOC
               </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+              <div class="dd-locked-arch">
                 <div class="arch-input-cell">
-                  <label>Total Groups</label>
-                  <input type="number" id="cfg-num-groups" min="1" max="64" value="0" data-input="DrawDirector.onArchChange">
+                  <label>Groups</label>
+                  <input type="number" id="cfg-num-groups" min="1" max="64" value="0" readonly tabindex="-1">
                 </div>
                 <div class="arch-input-cell">
-                  <label>Size per Group</label>
-                  <input type="number" id="cfg-group-size" min="2" max="32" value="4" data-input="DrawDirector.onArchChange">
+                  <label>Per Group</label>
+                  <input type="number" id="cfg-group-size" min="2" max="32" value="4" readonly tabindex="-1">
                 </div>
                 <div class="arch-input-cell arch-advance">
                   <label>Advance</label>
-                  <input type="number" id="cfg-adv-count" min="1" max="16" value="2" data-input="DrawDirector.onArchChange">
+                  <input type="number" id="cfg-adv-count" min="1" max="16" value="2" readonly tabindex="-1">
                 </div>
               </div>
-              <div id="arch-summary" class="arch-summary-bar" style="display:none"></div>
+              <div id="arch-summary" class="arch-summary-bar" style="display:none;margin-bottom:10px"></div>
+              <div class="dd-toc-link-bar">
+                <span>Tournament format &amp; group structure are managed in TOC.</span>
+                <a href="/toc/{{ tournament.slug }}/#brackets" target="_blank" rel="noopener">Open Format Advisor →</a>
+              </div>
+              <div id="presets-grid" style="display:none"></div>
             </div>
 
             {# Fill Strategy bento card #}
             <div class="bento-card">
               <div class="bento-card-title">
-                <i data-lucide="arrow-down-up"></i> Fill Strategy
+                <i data-lucide="shuffle"></i> Group Fill Strategy
               </div>
-              <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;flex-direction:column;gap:8px">
                 <label style="cursor:pointer;display:block">
-                  <input type="radio" name="cfg-strategy" value="round_robin" class="strategy-radio" checked data-change="DrawDirector.setStrategy" data-change-pass-el>
+                  <input type="radio" name="cfg-strategy" value="random" class="strategy-radio" checked data-change="DrawDirector.setStrategy" data-change-pass-el>
+                  <div class="strategy-option">
+                    <div class="strat-name">Random Group <span style="font-size:10px;color:#e5c178;font-weight:700">· Recommended</span></div>
+                    <div class="strat-desc">Any open group at random — true broadcast suspense</div>
+                    <div class="strategy-dot"></div>
+                  </div>
+                </label>
+                <label style="cursor:pointer;display:block">
+                  <input type="radio" name="cfg-strategy" value="round_robin" class="strategy-radio" data-change="DrawDirector.setStrategy" data-change-pass-el>
                   <div class="strategy-option">
                     <div class="strat-name">Round-Robin</div>
-                    <div class="strat-desc">A1, B1, C1… then A2</div>
+                    <div class="strat-desc">A1, B1, C1, D1… then A2</div>
                     <div class="strategy-dot"></div>
                   </div>
                 </label>
@@ -1628,7 +1648,7 @@
                   <input type="radio" name="cfg-strategy" value="sequential" class="strategy-radio" data-change="DrawDirector.setStrategy" data-change-pass-el>
                   <div class="strategy-option">
                     <div class="strat-name">Sequential</div>
-                    <div class="strat-desc">Group A full, then B</div>
+                    <div class="strat-desc">Fill Group A completely, then B</div>
                     <div class="strategy-dot"></div>
                   </div>
                 </label>
@@ -1679,6 +1699,75 @@
           </div>
 
         </div>{# /tab-structure #}
+
+        {# ── TAB: Pre-Draw Auto-Schedule Blueprint ── #}
+        <div id="tab-schedule" class="wizard-tab-panel">
+          <div class="bento-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px">
+              <div>
+                <div class="bento-card-title" style="margin-bottom:2px">
+                  <i data-lucide="calendar-clock"></i> Auto-Schedule Fixtures After Draw
+                </div>
+                <p style="font-size:12px;color:#9c9aaa;margin:0">Set kickoff timing before going live — when you finalize the draw, matches are scheduled immediately so Scene 5 (Fixtures) goes on air right away.</p>
+              </div>
+              <label class="neon-toggle">
+                <input type="checkbox" class="neon-toggle-input" id="cfg-pre-sched-enable">
+                <div class="neon-toggle-track"><div class="neon-toggle-dot"></div></div>
+              </label>
+            </div>
+
+            <div class="dd-sched-presets">
+              <button type="button" class="dd-sched-preset-btn is-active" data-pre-preset="night_cup" data-click="DrawDirector.applyPreSchedPreset" data-click-args='["night_cup"]'>
+                <strong>Night Cup (Overnight)</strong>
+                <span>21:00–00:30 · 8/night · 2 at once</span>
+              </button>
+              <button type="button" class="dd-sched-preset-btn" data-pre-preset="evening_league" data-click="DrawDirector.applyPreSchedPreset" data-click-args='["evening_league"]'>
+                <strong>Evening League</strong>
+                <span>19:00–22:30 · 8/day · 2 at once</span>
+              </button>
+              <button type="button" class="dd-sched-preset-btn" data-pre-preset="weekend_series" data-click="DrawDirector.applyPreSchedPreset" data-click-args='["weekend_series"]'>
+                <strong>Weekend Series</strong>
+                <span>15:00–23:00 · 12/day · 4 at once</span>
+              </button>
+            </div>
+
+            <div class="dd-sched-grid">
+              <div style="grid-column:1/-1">
+                <label class="dd-field-label" for="cfg-pre-sched-start">First Kickoff (Asia/Dhaka)</label>
+                <input type="datetime-local" id="cfg-pre-sched-start" class="dd-dark-input">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-pre-sched-dstart">Daily Start</label>
+                <input type="time" id="cfg-pre-sched-dstart" class="dd-dark-input" value="21:00">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-pre-sched-dend">Daily End (supports overnight past 12 AM)</label>
+                <input type="time" id="cfg-pre-sched-dend" class="dd-dark-input" value="00:30">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-pre-sched-mpd">Matches per Day</label>
+                <input type="number" id="cfg-pre-sched-mpd" class="dd-dark-input" min="1" max="64" value="8">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-pre-sched-conc">Concurrent Matches</label>
+                <input type="number" id="cfg-pre-sched-conc" class="dd-dark-input" min="1" max="16" value="2">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-pre-sched-dur">Match Length (min)</label>
+                <input type="number" id="cfg-pre-sched-dur" class="dd-dark-input" min="5" max="180" value="20">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-pre-sched-brk">Break Between Matches (min)</label>
+                <input type="number" id="cfg-pre-sched-brk" class="dd-dark-input" min="0" max="120" value="5">
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap">
+              <span id="cfg-pre-sched-status" style="font-size:12px;color:#9c9aaa">Enable above &amp; save so fixtures auto-populate right after draw finalization.</span>
+              <button type="button" class="dd-draw-time-btn" data-click="DrawDirector.savePreDrawSchedule">Save Schedule Blueprint</button>
+            </div>
+          </div>
+        </div>{# /tab-schedule #}
 
         {# ── TAB 2: Rules & Constraints ── #}
         <div id="tab-rules" class="wizard-tab-panel">
@@ -1748,13 +1837,15 @@
 
         {# ── TAB 3: Broadcast Settings ── #}
         <div id="tab-broadcast" class="wizard-tab-panel">
-          <form method="post" class="mb-5 space-y-3">
+          <form method="post" class="dd-draw-time-form">
             {% csrf_token %}
-            {% if draw_schedule_error %}<p role="alert">{{ draw_schedule_error }}</p>{% endif %}
-            <label for="draw-start-time">Announce a draw time ({{ tournament.timezone_name|default:"Asia/Dhaka" }})</label>
-            <input id="draw-start-time" name="draw_starts_at" type="datetime-local" required>
-            <button type="submit" class="rounded-lg bg-white/10 px-4 py-3">Publish draw time</button>
-            {% if draw_starts_at %}<p>Scheduled <time datetime="{{ draw_starts_at|date:'c' }}">{{ draw_starts_at|date:"j M, H:i T" }}</time></p>{% endif %}
+            {% if draw_schedule_error %}<p class="dd-draw-time-saved" style="color:#ff9ba7" role="alert">{{ draw_schedule_error }}</p>{% endif %}
+            <label for="draw-start-time">
+              <span>Announce Draw Start Time ({{ tournament.timezone_name|default:"Asia/Dhaka" }})</span>
+              <input id="draw-start-time" name="draw_starts_at" type="datetime-local" required>
+            </label>
+            <button type="submit" class="dd-draw-time-btn">Publish draw time</button>
+            {% if draw_starts_at %}<p class="dd-draw-time-saved">Scheduled for <time datetime="{{ draw_starts_at|date:'c' }}">{{ draw_starts_at|date:"j M, H:i T" }}</time></p>{% endif %}
           </form>
 
           {# ── Studio Visuals ── #}
@@ -1764,22 +1855,72 @@
             </div>
             <div class="dd-setup-grid dd-visual-grid">
               <div>
-                <label style="display:block;font-family:'Space Grotesk',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.25);margin-bottom:6px">Accent Hex</label>
+                <label style="display:block;font-family:'Space Grotesk',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.45);margin-bottom:6px">Accent Hex</label>
                 <div class="bc-color-wrap">
                   <input type="color" id="cfg-accent-color" value="#d7b474" data-change="DrawDirector.onAccentChange" data-change-pass="value">
                   <input type="text" id="cfg-accent-hex" value="#d7b474" data-change="DrawDirector.onAccentChange" data-change-pass="value">
                 </div>
               </div>
               <div>
-                <label style="display:block;font-family:'Space Groteq',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.25);margin-bottom:6px">Cinematic Background Plate</label>
+                <label style="display:block;font-family:'Space Grotesk',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.45);margin-bottom:6px">Cinematic Background Plate</label>
                 <div class="bc-input-wrap">
                   <i data-lucide="image" style="width:15px;height:15px"></i>
-                  <input type="url" id="cfg-bg-url" placeholder="https://?/event-artwork.jpg" data-input="DrawDirector.onBgPreview" data-input-pass="value">
+                  <input type="url" id="cfg-bg-url" placeholder="https://.../event-artwork.jpg" data-input="DrawDirector.onBgPreview" data-input-pass="value">
                 </div>
                 <div class="dd-broadcast-preview" id="cfg-bg-preview">
                   <span>No background set — uses cinematic default</span>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {# ── Opening & Closing Ceremony Slates ── #}
+          <div class="bento-card" style="margin-bottom:18px">
+            <div class="bento-card-title" style="margin-bottom:10px">
+              <i data-lucide="sparkles"></i> Opening &amp; Closing Broadcast Slates
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px">
+              <span style="font-size:11px;color:rgba(255,255,255,0.45);margin-right:4px">1-Click Presets:</span>
+              <button type="button" class="dd-bcr-btn" data-click="DrawDirector.applySlatePreset" data-click-args='["championship"]'>Championship Gala</button>
+              <button type="button" class="dd-bcr-btn" data-click="DrawDirector.applySlatePreset" data-click-args='["kickoff"]'>Kickoff Night Live</button>
+              <button type="button" class="dd-bcr-btn" data-click="DrawDirector.applySlatePreset" data-click-args='["arena"]'>Esports Arena Finals</button>
+            </div>
+            <div class="dd-slate-grid">
+              <div>
+                <label class="dd-field-label" for="cfg-open-kicker">Opening Badge</label>
+                <input type="text" id="cfg-open-kicker" class="dd-dark-input" placeholder="Official Live Ceremony" maxlength="60">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-open-title">Opening Headline (blank = tournament name)</label>
+                <input type="text" id="cfg-open-title" class="dd-dark-input" placeholder="{{ tournament.name }}" maxlength="120">
+              </div>
+              <div style="grid-column:1/-1">
+                <label class="dd-field-label" for="cfg-open-sub">Opening Subtitle</label>
+                <input type="text" id="cfg-open-sub" class="dd-dark-input" placeholder="Watch live as every player discovers their path to the championship." maxlength="260">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-close-kicker">Closing Badge</label>
+                <input type="text" id="cfg-close-kicker" class="dd-dark-input" placeholder="Ceremony Complete" maxlength="60">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-close-title">Closing Headline</label>
+                <input type="text" id="cfg-close-title" class="dd-dark-input" placeholder="Groups Locked — See You on the Pitch" maxlength="120">
+              </div>
+              <div style="grid-column:1/-1">
+                <label class="dd-field-label" for="cfg-close-sub">Closing Message</label>
+                <input type="text" id="cfg-close-sub" class="dd-dark-input" placeholder="Check your group standings, kickoff times, and match rooms inside the Tournament Hub." maxlength="260">
+              </div>
+              <div style="grid-column:1/-1">
+                <label class="dd-field-label" for="cfg-close-note">Next Step Highlight (e.g. Match Kickoff Time)</label>
+                <input type="text" id="cfg-close-note" class="dd-dark-input" placeholder="Group Stage kicks off tonight at 9:00 PM BST" maxlength="200">
+              </div>
+              <div style="grid-column:1/-1;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08)">
+                <label class="dd-field-label" for="cfg-yt-stream-url">YouTube Live Stream URL (Publishes Live to OwnLobby Arena)</label>
+                <input type="url" id="cfg-yt-stream-url" class="dd-dark-input" placeholder="https://www.youtube.com/watch?v=... or https://youtube.com/live/..." maxlength="300">
+              </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;margin-top:12px">
+              <button type="button" class="dd-draw-time-btn" data-click="DrawDirector.saveCeremonyCopy">Save &amp; Push Slates Live</button>
             </div>
           </div>
 
@@ -1869,7 +2010,7 @@
   let reconnectAttempts = 0;
 
   // ── Configuration state ──
-  let cfgStrategy = 'round_robin';
+  let cfgStrategy = 'random';
   let cfgDelay = 0;            // seconds between draws (0=off, -1=manual)
   let cfgUsePots = false;
   let cfgPots = {};            // { 1: [user_id, ...], 2: [...] }
@@ -2005,12 +2146,16 @@
     console.log('[DrawDirector] ←', msg.type, msg);
     document.dispatchEvent(new CustomEvent('draw:msg', { detail: msg }));
     switch (msg.type) {
-      case 'draw_session_snapshot': onSessionSnapshot(msg.session); if (msg.ceremony) syncCeremonyUI(msg.ceremony); break;
-      case 'scene_change':         if (msg.ceremony) syncCeremonyUI(msg.ceremony); break;
+      case 'draw_session_snapshot': onSessionSnapshot(msg.session); if (msg.ceremony) { syncCeremonyUI(msg.ceremony); hydrateCeremonyForms(msg.ceremony); } break;
+      case 'scene_change':         if (msg.ceremony) { syncCeremonyUI(msg.ceremony); hydrateCeremonyForms(msg.ceremony); } break;
+      case 'pre_draw_schedule_saved':
+        if (msg.ceremony) { syncCeremonyUI(msg.ceremony); hydrateCeremonyForms(msg.ceremony); }
+        showToast('Pre-draw auto-schedule blueprint saved.', 'success');
+        break;
       case 'draw_session_open':    onSessionOpen(msg); break;
       case 'player_drawn':         onPlayerDrawn(msg); break;
       case 'player_override':      onPlayerOverride(msg); break;
-      case 'draw_complete':        onDrawComplete(msg); break;
+      case 'draw_complete':        if (msg.ceremony) syncCeremonyUI(msg.ceremony); onDrawComplete(msg); break;
       case 'draw_aborted':         onDrawAborted(msg); break;
       case 'bulk_drawn':           onBulkDrawn(msg); break;
       case 'draw_undone':          onDrawUndone(msg); break;
@@ -2671,6 +2816,42 @@
     });
 
     if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    var genBtn = document.getElementById('btn-post-draw-gen-matches');
+    if (genBtn) {
+      if (Number(totalMatches || 0) > 0) {
+        genBtn.innerHTML = '<i data-lucide="check-circle-2" style="width:16px;height:16px"></i> ' + Number(totalMatches) + ' Group Matches Ready';
+        genBtn.disabled = true;
+        genBtn.style.opacity = '.75';
+      } else if (!genBtn.dataset.bound) {
+        genBtn.dataset.bound = '1';
+        genBtn.addEventListener('click', async function() {
+          genBtn.disabled = true;
+          genBtn.textContent = 'Generating Matches…';
+          try {
+            var csrfToken = (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '{{ csrf_token }}';
+            var resp = await fetch('/api/toc/{{ tournament.slug }}/groups/generate-matches/', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-CSRFToken': decodeURIComponent(csrfToken) },
+              body: JSON.stringify({}),
+              credentials: 'same-origin',
+            });
+            var payload = await resp.json().catch(function() { return {}; });
+            if (!resp.ok) throw new Error(payload.error || 'Could not generate group matches');
+            var count = payload.matches_created || payload.total_matches || 40;
+            document.getElementById('comp-matches').textContent = count;
+            genBtn.innerHTML = '<i data-lucide="check-circle-2" style="width:16px;height:16px"></i> ' + count + ' Group Matches Ready';
+            showToast(count + ' group matches generated! Open Auto-Schedule in TOC next.', 'success');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+          } catch (err) {
+            genBtn.disabled = false;
+            genBtn.innerHTML = '<i data-lucide="zap" style="width:16px;height:16px"></i> Generate Group Matches';
+            showToast(err.message || 'Match generation failed', 'error');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+          }
+        });
+      }
+    }
   }
 
   function showToast(msg, type) {
@@ -2983,6 +3164,11 @@
         }
       });
 
+      var preSchedEl = document.getElementById('cfg-pre-sched-enable');
+      if (preSchedEl && preSchedEl.checked) {
+        DrawDirector.savePreDrawSchedule(true);
+      }
+
       DrawDirector.closeConfig();
       send({
         action: 'init_draw',
@@ -3000,6 +3186,111 @@
       });
     },
 
+    // ── Pre-Draw Schedule & Broadcast Slates ──
+    applyPreSchedPreset(preset) {
+      var map = {
+        night_cup:      { dstart: '21:00', dend: '00:30', mpd: 8,  conc: 2, dur: 20, brk: 5 },
+        evening_league: { dstart: '19:00', dend: '22:30', mpd: 8,  conc: 2, dur: 20, brk: 5 },
+        weekend_series: { dstart: '15:00', dend: '23:00', mpd: 12, conc: 4, dur: 20, brk: 5 },
+      };
+      var p = map[preset] || map.night_cup;
+      document.querySelectorAll('[data-pre-preset]').forEach(function(b) {
+        b.classList.toggle('is-active', b.dataset.prePreset === preset);
+      });
+      var setVal = function(id, v) { var el = document.getElementById(id); if (el) el.value = v; };
+      setVal('cfg-pre-sched-dstart', p.dstart);
+      setVal('cfg-pre-sched-dend', p.dend);
+      setVal('cfg-pre-sched-mpd', p.mpd);
+      setVal('cfg-pre-sched-conc', p.conc);
+      setVal('cfg-pre-sched-dur', p.dur);
+      setVal('cfg-pre-sched-brk', p.brk);
+      var en = document.getElementById('cfg-pre-sched-enable');
+      if (en) en.checked = true;
+    },
+    savePreDrawSchedule(silent) {
+      var enabled = !!(document.getElementById('cfg-pre-sched-enable') || {}).checked;
+      var startVal = (document.getElementById('cfg-pre-sched-start') || {}).value || '';
+      if (enabled && !startVal) {
+        if (!silent) showToast('Pick a First Kickoff date & time before saving.', 'warn');
+        return;
+      }
+      var isoStart = startVal ? (startVal.length === 16 ? startVal + ':00+06:00' : startVal) : '';
+      var activePresetBtn = document.querySelector('[data-pre-preset].is-active');
+      var payload = {
+        enabled: enabled,
+        preset: activePresetBtn ? activePresetBtn.dataset.prePreset : 'night_cup',
+        start_time: isoStart,
+        daily_start: (document.getElementById('cfg-pre-sched-dstart') || {}).value || '21:00',
+        daily_end: (document.getElementById('cfg-pre-sched-dend') || {}).value || '00:30',
+        matches_per_day: parseInt((document.getElementById('cfg-pre-sched-mpd') || {}).value, 10) || 8,
+        max_concurrent: parseInt((document.getElementById('cfg-pre-sched-conc') || {}).value, 10) || 2,
+        match_duration_minutes: parseInt((document.getElementById('cfg-pre-sched-dur') || {}).value, 10) || 20,
+        break_minutes: parseInt((document.getElementById('cfg-pre-sched-brk') || {}).value, 10) || 5,
+        matchdays: [0, 1, 2, 3, 4, 5, 6],
+        notify_participants: true,
+      };
+      send({ action: 'save_pre_draw_schedule', schedule_config: payload });
+    },
+    applySlatePreset(preset) {
+      var presets = {
+        championship: {
+          open_kicker: 'Official Championship Draw',
+          open_title: '',
+          open_sub: 'The official group stage ceremony — watch live as every contender discovers their path to the trophy.',
+          close_kicker: 'Ceremony Complete',
+          close_title: 'The Groups Are Locked',
+          close_sub: 'Open the Tournament Hub to inspect your group table, kickoff schedule, and match room.',
+          close_note: 'Group Stage kicks off tonight at 9:00 PM BST',
+        },
+        kickoff: {
+          open_kicker: 'Kickoff Night Live',
+          open_title: '',
+          open_sub: '20 Players. 4 Groups. 51 Matches. One Champion.',
+          close_kicker: 'Draw Complete',
+          close_title: 'The Groups Are Set. Let the Game Begin.',
+          close_sub: 'Check your group and match schedule in the Tournament Hub.',
+          close_note: 'Match Kickoff · Tonight at 9:00 PM (BST)',
+        },
+        arena: {
+          open_kicker: 'OwnLobby Arena Live',
+          open_title: '',
+          open_sub: 'Live esports draw broadcast — groups, fixtures, and the road to the Grand Final.',
+          close_kicker: 'Broadcast Complete',
+          close_title: 'See You on the Pitch',
+          close_sub: 'Match lobbies open 15 minutes before kickoff. Stay ready in the Tournament Hub.',
+          close_note: 'First Kickoff · 9:00 PM BST (UTC+6)',
+        },
+      };
+      var p = presets[preset];
+      if (!p) return;
+      var setVal = function(id, v) { var el = document.getElementById(id); if (el) el.value = v; };
+      setVal('cfg-open-kicker', p.open_kicker);
+      setVal('cfg-open-title', p.open_title);
+      setVal('cfg-open-sub', p.open_sub);
+      setVal('cfg-close-kicker', p.close_kicker);
+      setVal('cfg-close-title', p.close_title);
+      setVal('cfg-close-sub', p.close_sub);
+      setVal('cfg-close-note', p.close_note);
+      showToast('Slate preset loaded — click Save & Push Slates Live to broadcast.', 'info');
+    },
+    saveCeremonyCopy() {
+      var val = function(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
+      var ytUrl = val('cfg-yt-stream-url');
+      send({
+        action: 'save_ceremony_copy',
+        ceremony_copy: {
+          opening_kicker: val('cfg-open-kicker'),
+          opening_title: val('cfg-open-title'),
+          opening_subtitle: val('cfg-open-sub'),
+          closing_kicker: val('cfg-close-kicker'),
+          closing_title: val('cfg-close-title'),
+          closing_subtitle: val('cfg-close-sub'),
+          closing_note: val('cfg-close-note'),
+        },
+        stream_youtube_url: ytUrl,
+      });
+      showToast(ytUrl ? 'Slates & OwnLobby Arena YouTube Live link updated.' : 'Broadcast opening & closing slates updated live.', 'success');
+    },
     // ── Original Actions ──
     initDraw() {
       DrawDirector.openConfig();
@@ -3419,9 +3710,9 @@
       });
     }
   })();
-  const SCENE_ORDER = ['waiting', 'opening', 'format', 'draw', 'groups', 'fixtures', 'bracket', 'closing'];
+  const SCENE_ORDER = ['waiting', 'starting_soon', 'opening', 'format', 'draw', 'groups', 'fixtures', 'bracket', 'closing'];
   const SCENE_LABELS = {
-    waiting: 'Waiting', opening: 'Opening', format: 'Format Roadmap', draw: 'Live Draw',
+    waiting: 'Waiting', starting_soon: 'Starting Soon', opening: 'Opening', format: 'Format Roadmap', draw: 'Live Draw',
     groups: 'Final Groups', fixtures: 'Fixtures', bracket: 'Stage & Bracket', closing: 'Closing',
   };
   let curScene = 'waiting';
@@ -3444,6 +3735,48 @@
     });
   }
 
+  function hydrateCeremonyForms(ceremony) {
+    if (!ceremony || !ceremony.context) return;
+    const ctx = ceremony.context;
+    const sched = ctx.pre_draw_schedule || {};
+    const enEl = document.getElementById('cfg-pre-sched-enable');
+    if (enEl && !enEl.dataset.touched) enEl.checked = !!sched.enabled;
+    const setIf = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val && !el.value) el.value = val;
+    };
+    if (sched.start_time) {
+      setIf('cfg-pre-sched-start', String(sched.start_time).slice(0, 16));
+    } else {
+      const startEl = document.getElementById('cfg-pre-sched-start');
+      if (startEl && !startEl.value) {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        startEl.value = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T21:00';
+      }
+    }
+    if (sched.daily_start) setIf('cfg-pre-sched-dstart', sched.daily_start);
+    if (sched.daily_end) setIf('cfg-pre-sched-dend', sched.daily_end);
+    if (sched.matches_per_day) { const el = document.getElementById('cfg-pre-sched-mpd'); if (el) el.value = sched.matches_per_day; }
+    if (sched.max_concurrent) { const el = document.getElementById('cfg-pre-sched-conc'); if (el) el.value = sched.max_concurrent; }
+    if (sched.match_duration_minutes) { const el = document.getElementById('cfg-pre-sched-dur'); if (el) el.value = sched.match_duration_minutes; }
+    if (sched.break_minutes != null) { const el = document.getElementById('cfg-pre-sched-brk'); if (el) el.value = sched.break_minutes; }
+    const stEl = document.getElementById('cfg-pre-sched-status');
+    if (stEl && sched.enabled && sched.start_time) {
+      stEl.style.color = '#7ae2a8';
+      stEl.textContent = 'Active: fixtures auto-schedule from ' + String(sched.start_time).slice(0, 16).replace('T', ' ') + ' (' + (sched.daily_start || '21:00') + '–' + (sched.daily_end || '00:30') + ').';
+    }
+    const copy = ctx.ceremony_copy || {};
+    setIf('cfg-open-kicker', copy.opening_kicker);
+    setIf('cfg-open-title', copy.opening_title);
+    setIf('cfg-open-sub', copy.opening_subtitle);
+    setIf('cfg-close-kicker', copy.closing_kicker);
+    setIf('cfg-close-title', copy.closing_title);
+    setIf('cfg-close-sub', copy.closing_subtitle);
+    setIf('cfg-close-note', copy.closing_note);
+    if (ctx.stream_youtube_url) setIf('cfg-yt-stream-url', ctx.stream_youtube_url);
+  }
+
   function sendScene(scene, paused) {
     if (!ws || ws.readyState !== WebSocket.OPEN) { showToast('Not connected to broadcast room', 'error'); return; }
     ws.send(JSON.stringify({ action: 'set_scene', scene: scene, paused: !!paused }));
@@ -3461,21 +3794,24 @@
     const ng = Math.max(1, parseInt(document.getElementById('cfg-num-groups')?.value, 10) || (GROUP_ARCH.num_groups || ({{ participant_count|default:18 }} === 18 ? 6 : 4)));
     const gs = Math.max(2, parseInt(document.getElementById('cfg-group-size')?.value, 10) || (GROUP_ARCH.group_size || ({{ participant_count|default:18 }} === 18 ? 3 : 4)));
     const adv = Math.max(1, parseInt(document.getElementById('cfg-adv-count')?.value, 10) || (GROUP_ARCH.advancement_count || 2));
-    const directTotal = ng * adv;
-    const piEnabled = !!PLAY_IN_ENABLED && gs > adv;
+    const poCg = !!GROUP_ARCH.playoff_cross_group;
+    const directTotal = poCg ? ng : (ng * adv);
+    const piEnabled = !poCg && !!PLAY_IN_ENABLED && gs > adv;
     const piCount = piEnabled ? ng : 0;
     const piAdv = piEnabled ? Number(PLAY_IN_CFG.advancement_count || 4) : 0;
-    const koTotal = directTotal + piAdv;
+    const koTotal = poCg ? 12 : (directTotal + piAdv);
     const s1Matches = ng * (gs * (gs - 1) / 2);
     const s2Matches = piEnabled && piCount >= 2 ? (piCount * (piCount - 1) / 2) : 0;
-    const s3Matches = Math.max(0, koTotal - 1);
+    const s3Matches = poCg ? 11 : Math.max(0, koTotal - 1);
     const totalMatches = s1Matches + s2Matches + s3Matches;
     const groupColors = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#32ade6', '#ff375f', '#64d2ff', '#ffd60a'];
     const chips = Array.from({ length: Math.min(ng, 8) }, (_, i) => {
       const letter = String.fromCharCode(65 + i);
       const col = groupColors[i % groupColors.length];
       const dots = Array.from({ length: Math.min(gs, 6) }, (_, si) => {
-        const cls = si < adv ? 'is-dir' : (piEnabled && si === adv ? 'is-pi' : 'is-out');
+        const cls = poCg
+          ? (si === 0 ? 'is-dir' : (si <= 2 ? 'is-pi' : 'is-out'))
+          : (si < adv ? 'is-dir' : (piEnabled && si === adv ? 'is-pi' : 'is-out'));
         return '<i class="' + cls + '"></i>';
       }).join('');
       return '<div class="dd-bp-grp"><span class="dd-bp-badge" style="background:' + col + '">' + letter + '</span><span class="dd-bp-dots">' + dots + '</span></div>';
@@ -3483,27 +3819,34 @@
     if (sumEl) {
       sumEl.textContent = (ng * gs) + ' slots · ' + ng + ' groups × ' + gs + ' · ' + totalMatches + ' total tournament matches';
     }
-    const stage2 = piEnabled
+    const stage2 = poCg
+      ? '<div class="dd-bp-arrow" aria-hidden="true">→</div>' +
+        '<div class="dd-bp-stage dd-bp-stage--pi">' +
+        '<div class="dd-bp-kicker">Playoff Round · P1–P4</div>' +
+        '<strong>8 Players → 4 Winners</strong>' +
+        '<span>A2vB3 · B2vA3 · C2vD3 · D2vC3</span>' +
+        '</div>'
+      : (piEnabled
       ? '<div class="dd-bp-arrow" aria-hidden="true">→</div>' +
         '<div class="dd-bp-stage dd-bp-stage--pi">' +
         '<div class="dd-bp-kicker">Stage 2 · Second Chance</div>' +
         '<strong>' + piCount + ' → Top ' + piAdv + ' Qualify</strong>' +
         '<span>All #' + (adv + 1) + ' finishers · Fresh 0 pts · ' + s2Matches + ' matches</span>' +
         '</div>'
-      : '';
+      : '');
     box.innerHTML =
       '<div class="dd-bp-stage">' +
         '<div class="dd-bp-kicker">Stage 1 · Group Stage</div>' +
         '<strong>' + ng + ' Groups × ' + gs + ' Players</strong>' +
         '<div class="dd-bp-grps">' + chips + '</div>' +
-        '<span>Top ' + adv + '/group direct (' + directTotal + ') · ' + s1Matches + ' matches</span>' +
+        '<span>' + (poCg ? ('1st/group Direct QF (' + directTotal + ') · 2nd–3rd Playoff · ' + s1Matches + ' matches') : ('Top ' + adv + '/group direct (' + directTotal + ') · ' + s1Matches + ' matches')) + '</span>' +
       '</div>' +
       stage2 +
       '<div class="dd-bp-arrow" aria-hidden="true">→</div>' +
       '<div class="dd-bp-stage dd-bp-stage--ko">' +
-        '<div class="dd-bp-kicker">Stage ' + (piEnabled ? '3' : '2') + ' · Knockout</div>' +
-        '<strong>' + koTotal + '-Player Bracket</strong>' +
-        '<div class="dd-bp-rungs">' + (koTotal >= 16 ? '<span>R16</span><span>QF</span><span>SF</span><span class="is-fin">Final 🏆</span>' : '<span>QF</span><span>SF</span><span class="is-fin">Final 🏆</span>') + '</div>' +
+        '<div class="dd-bp-kicker">Stage ' + ((piEnabled || poCg) ? '3' : '2') + ' · Knockout</div>' +
+        '<strong>' + (poCg ? 'QF · SF · Grand Final' : (koTotal + '-Player Bracket')) + '</strong>' +
+        '<div class="dd-bp-rungs">' + (poCg ? '<span>Playoff</span><span>QF</span><span>SF</span><span class="is-fin">Grand Final 🏆</span>' : (koTotal >= 16 ? '<span>R16</span><span>QF</span><span>SF</span><span class="is-fin">Final 🏆</span>' : '<span>QF</span><span>SF</span><span class="is-fin">Final 🏆</span>')) + '</div>' +
         '<span>' + s3Matches + ' elimination matches → 1 Champion</span>' +
       '</div>';
   }

@@ -1109,6 +1109,8 @@ class TournamentRewardsReadModel:
                 if third_place_match_exists
                 else cls.NO_BRONZE_REASON
             )
+        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+        no_bronze_allowed = is_playoff_cross_group_mode(ctx['tournament'])
         return {
             'third_place_assignable': not unresolved,
             'bronze_match_enabled': cls._bronze_match_enabled(ctx),
@@ -1116,7 +1118,7 @@ class TournamentRewardsReadModel:
             'third_place_match_exists': third_place_match_exists,
             'third_place_match_completed': third_place_match_completed,
             'third_place_match_id': getattr(third_place_match, 'id', None) if third_place_match else None,
-            'can_create_third_place_match': bool(unresolved and not third_place_match_exists),
+            'can_create_third_place_match': bool(unresolved and not third_place_match_exists and not no_bronze_allowed),
             'payout_blocked_for_ranks': [3, 4] if unresolved else [],
             'message': message,
         }

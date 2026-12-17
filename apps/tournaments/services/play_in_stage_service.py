@@ -905,9 +905,39 @@ class PlayInStageService:
 
         # Stage 1 (group_stage)
         if primary_standing:
+            from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+            playoff_cg = is_playoff_cross_group_mode(tournament)
             group_matches_qs = _matches_for_group_ids(tournament, [primary_standing.group_id])
             group_has_matches = group_matches_qs.exists()
             group_complete = group_has_matches and not group_matches_qs.exclude(state__in=TERMINAL_MATCH_STATES).exists()
+            if group_complete and playoff_cg:
+                if primary_standing.rank == 1 and primary_standing.is_advancing:
+                    return {
+                        "code": "direct_qf_waiting",
+                        "tone": "success",
+                        "label": "Directly Qualified · Quarter-Finals",
+                        "detail": f"Finished #1 in {primary_standing.group.name}. You skip the Playoff Round.",
+                        "group_name": primary_standing.group.name,
+                        "rank": primary_standing.rank,
+                    }
+                if primary_standing.rank in (2, 3) and primary_standing.is_advancing:
+                    return {
+                        "code": "playoff_round_waiting",
+                        "tone": "warning",
+                        "label": "Qualified · Playoff Round",
+                        "detail": f"Finished #{primary_standing.rank} in {primary_standing.group.name}. Playoff winner advances to Quarter-Finals.",
+                        "group_name": primary_standing.group.name,
+                        "rank": primary_standing.rank,
+                    }
+                if primary_standing.is_eliminated:
+                    return {
+                        "code": "eliminated",
+                        "tone": "muted",
+                        "label": "Eliminated",
+                        "detail": f"Finished #{primary_standing.rank} in {primary_standing.group.name}.",
+                        "group_name": primary_standing.group.name,
+                        "rank": primary_standing.rank,
+                    }
             if group_complete and primary_standing.is_advancing:
                 return {
                     "code": "direct_knockout_waiting",
@@ -931,9 +961,13 @@ class PlayInStageService:
                 "tone": "info",
                 "label": f"Group Stage · {primary_standing.group.name}",
                 "detail": (
-                    f"Top {primary_standing.group.advancement_count} qualify directly · #{cfg['source_rank']} enters {cfg['name']}."
-                    if play_in_enabled
-                    else f"Top {primary_standing.group.advancement_count} advance to Knockout."
+                    "1st advances directly to Quarter-Finals · 2nd & 3rd enter Playoff Round."
+                    if playoff_cg
+                    else (
+                        f"Top {primary_standing.group.advancement_count} qualify directly · #{cfg['source_rank']} enters {cfg['name']}."
+                        if play_in_enabled
+                        else f"Top {primary_standing.group.advancement_count} advance to Knockout."
+                    )
                 ),
                 "group_name": primary_standing.group.name,
                 "rank": primary_standing.rank,

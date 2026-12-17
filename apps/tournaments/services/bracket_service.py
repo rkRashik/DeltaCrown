@@ -946,14 +946,42 @@ class BracketService:
             return tuple(key)
 
         seeding_mode = str(seeding_method or "").replace('-', '_').lower()
+        use_playoff_cross_group = seeding_mode == "playoff_cross_group"
         use_cross_match_seeding = (
-            seeding_mode in {"group_standings", "cross_match", "cross_group"}
+            not use_playoff_cross_group
+            and seeding_mode in {"group_standings", "cross_match", "cross_group"}
             and len(ordered_groups) >= 2
             and len(ordered_groups) % 2 == 0
             and all(len(advancers_by_group_name.get(group_name, [])) == 2 for group_name, _ in ordered_groups)
         )
 
-        if use_cross_match_seeding:
+        if use_playoff_cross_group:
+            if len(ordered_groups) != 4 or any(
+                len(advancers_by_group_name.get(group_name, [])) < 3
+                for group_name, _ in ordered_groups
+            ):
+                raise ValidationError(
+                    "Playoff cross-group seeding requires 4 groups with top 3 advancers per group "
+                    "(1st Direct QF + 2nd & 3rd Playoff Round)."
+                )
+            # Fixed cross-group bracket tree (feeds 16-slot _bracket_order):
+            # R1: (A1, BYE), P3=(C2vD3), (B1, BYE), P4=(D2vC3), (C1, BYE), P1=(A2vB3), (D1, BYE), P2=(B2vA3)
+            # R2: QF1=(A1 vs W-P3), QF2=(B1 vs W-P4), QF3=(C1 vs W-P1), QF4=(D1 vs W-P2)
+            seed_matrix = {
+                (0, 0): 1, (2, 0): 2, (3, 0): 3, (1, 0): 4,
+                (3, 1): 5, (1, 1): 6, (0, 1): 7, (2, 1): 8,
+                (3, 2): 9, (1, 2): 10, (0, 2): 11, (2, 2): 12,
+            }
+            selected_advancers: List[Dict] = []
+            for g_idx, (group_name, _) in enumerate(ordered_groups):
+                g_list = advancers_by_group_name.get(group_name, [])[:3]
+                for p_idx, adv in enumerate(g_list):
+                    adv["seed"] = seed_matrix[(g_idx, p_idx)]
+                    selected_advancers.append(adv)
+            advancers = selected_advancers
+            bracket_format = Bracket.SINGLE_ELIMINATION
+
+        elif use_cross_match_seeding:
             # Pair adjacent groups for projected cross-match seeding:
             # A1 vs B2, B1 vs A2, C1 vs D2, D1 vs C2, ...
             next_low_seed = 1
@@ -978,7 +1006,7 @@ class BracketService:
                 next_low_seed += 2
                 next_high_seed -= 2
 
-        if not use_cross_match_seeding:
+        if not use_cross_match_seeding and not use_playoff_cross_group:
             advancers.sort(key=sort_key)
 
             # Assign seeds based on sorted order.
@@ -1227,7 +1255,16 @@ class BracketService:
         bracket_size = 2 ** total_rounds
         
         # Calculate total matches (bracket_size - 1 for single elimination)
-        total_matches = bracket_size - 1
+        from apps.tournaments.services.round_naming import (
+            get_playoff_cross_group_spec,
+            is_playoff_cross_group_mode,
+        )
+        playoff_cg_mode = (
+            is_playoff_cross_group_mode(tournament)
+            and participant_count == 12
+            and bracket_size == 16
+        )
+        total_matches = 11 if playoff_cg_mode else (bracket_size - 1)
         
         # Create bracket structure metadata for JSONB
         bracket_structure = {
@@ -1236,6 +1273,14 @@ class BracketService:
             'bracket_size': bracket_size,
             'rounds': []
         }
+        if playoff_cg_mode:
+            spec = get_playoff_cross_group_spec()
+            bracket_structure['seeding_mode'] = 'playoff_cross_group'
+            bracket_structure['skip_byes_in_display'] = True
+            bracket_structure['playoff_codes'] = spec['r1_match_codes']
+            bracket_structure['r2_match_codes'] = spec['r2_match_codes']
+            bracket_structure['r3_match_codes'] = spec['r3_match_codes']
+            bracket_structure['r4_match_codes'] = spec['r4_match_codes']
         if BracketService._bronze_match_enabled(tournament):
             bracket_structure['third_place_match_enabled'] = True
             bracket_structure['bronze_match_enabled'] = True
@@ -1243,12 +1288,22 @@ class BracketService:
         # Build rounds metadata
         for round_num in range(1, total_rounds + 1):
             matches_in_round = bracket_size // (2 ** round_num)
-            round_name = BracketService._get_round_name(round_num, total_rounds)
+            if playoff_cg_mode:
+                round_name = {
+                    1: 'Playoff Round',
+                    2: 'Quarterfinal',
+                    3: 'Semifinal',
+                    4: 'Grand Final',
+                }.get(round_num, BracketService._get_round_name(round_num, total_rounds))
+                display_matches = 4 if round_num == 1 else matches_in_round
+            else:
+                round_name = BracketService._get_round_name(round_num, total_rounds)
+                display_matches = matches_in_round
             
             bracket_structure['rounds'].append({
                 'round_number': round_num,
                 'round_name': round_name,
-                'matches': matches_in_round
+                'matches': display_matches
             })
         
         # Create Bracket instance
