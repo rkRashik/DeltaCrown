@@ -1,14 +1,37 @@
 from django import forms
 from django.contrib.auth import get_user_model
-from django.contrib.auth.forms import AuthenticationForm
+from django.contrib.auth.forms import AuthenticationForm, PasswordResetForm
 from django.contrib.auth.hashers import make_password
 from django.contrib.auth.password_validation import validate_password
 from django.db import IntegrityError, transaction
 from django.utils import timezone
 
-from .models import EmailOTP, PendingSignup
+from .models import AccountDeletionRequest, EmailOTP, PendingSignup
 
 User = get_user_model()
+
+
+class UnifiedPasswordResetForm(PasswordResetForm):
+    """Allow active verified accounts — including Google/email-code accounts without a password yet —
+    to securely establish or reset an OwnLobby password. Refuses inactive, scheduled-deletion,
+    or ambiguous duplicate-email accounts.
+    """
+
+    def get_users(self, email):
+        normalized = (email or "").strip().lower()
+        if not normalized:
+            return
+        matches = list(User.objects.filter(email__iexact=normalized, is_active=True)[:2])
+        if len(matches) != 1:
+            return
+        user = matches[0]
+        try:
+            deletion = getattr(user, "deletion_request", None)
+            if deletion and deletion.status == AccountDeletionRequest.Status.SCHEDULED:
+                return
+        except AccountDeletionRequest.DoesNotExist:
+            pass
+        yield user
 
 
 class EmailOrUsernameAuthenticationForm(AuthenticationForm):
@@ -67,7 +90,7 @@ class SignUpForm(forms.Form):
         return username
 
     def clean_email(self):
-        email = self.cleaned_data["email"].lower()
+        email = self.cleaned_data["email"].strip().lower()
         if User.objects.filter(email__iexact=email).exists():
             raise forms.ValidationError("This email is already in use.")
         return email

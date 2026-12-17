@@ -74,6 +74,8 @@ class CSPMiddleware:
             "media-src 'self' data: blob:",
             f"connect-src 'self' {analytics} {cdn} ws: wss:",
             f"frame-src 'self' {frames}",
+            "worker-src 'self'",
+            "manifest-src 'self'",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self'",

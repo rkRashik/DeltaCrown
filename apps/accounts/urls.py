@@ -2,7 +2,7 @@ from django.urls import path, reverse_lazy
 from django.contrib.auth import views as auth_views
 from .views import (
     DCLoginView, DCLogoutView, SignUpView, profile_view,
-    VerifyEmailView, ResendOTPView,
+    VerifyEmailView, ResendOTPView, EmailCodeLoginView,
     GoogleLoginStart, GoogleCallback,
     DiscordLinkStart, DiscordCallback, DiscordUnlink,
     SafePasswordResetView,
@@ -17,6 +17,7 @@ app_name = "accounts"
 
 urlpatterns = [
     path("login/", DCLoginView.as_view(), name="login"),
+    path("email-code/", EmailCodeLoginView.as_view(), name="email_code_login"),
     path("logout/", DCLogoutView.as_view(), name="logout"),
     path("signup/", SignUpView.as_view(), name="signup"),
     path("profile/", profile_view, name="profile"),
