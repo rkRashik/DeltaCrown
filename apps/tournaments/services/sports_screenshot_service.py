@@ -74,6 +74,60 @@ __all__ = [
 _MAX_PLAUSIBLE_SCORE = 30
 
 
+def _coerce_optional_int(value: Any, *, minimum: int = 0, maximum: int = 9999) -> int | None:
+    """Coerce an optional stat value (int, float, or '60%' string) to a clamped int."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, str):
+        cleaned = value.strip().rstrip("%").strip()
+        if not cleaned:
+            return None
+        try:
+            num = int(round(float(cleaned)))
+        except ValueError:
+            return None
+    elif isinstance(value, (int, float)):
+        num = int(round(value))
+    else:
+        return None
+    if num < minimum or num > maximum:
+        return None
+    return num
+
+
+def _validate_side_stats(raw_stats: Any) -> Dict[str, int | None]:
+    """Validate optional per-side football stats from Gemini's JSON."""
+    if not isinstance(raw_stats, dict):
+        return {}
+
+    out: Dict[str, int | None] = {}
+    penalties = _coerce_optional_int(raw_stats.get("penalties"), minimum=0, maximum=99)
+    possession_pct = _coerce_optional_int(raw_stats.get("possession_pct"), minimum=0, maximum=100)
+    shots = _coerce_optional_int(raw_stats.get("shots"), minimum=0, maximum=99)
+    shots_on_target = _coerce_optional_int(raw_stats.get("shots_on_target"), minimum=0, maximum=99)
+    passes_attempted = _coerce_optional_int(raw_stats.get("passes_attempted"), minimum=0, maximum=9999)
+    passes_completed = _coerce_optional_int(raw_stats.get("passes_completed"), minimum=0, maximum=9999)
+    pass_accuracy_pct = _coerce_optional_int(raw_stats.get("pass_accuracy_pct"), minimum=0, maximum=100)
+
+    if pass_accuracy_pct is None and passes_completed is not None and passes_attempted and passes_attempted > 0:
+        computed = int(round((passes_completed / passes_attempted) * 100))
+        pass_accuracy_pct = max(0, min(100, computed))
+
+    if penalties is not None:
+        out["penalties"] = penalties
+    if possession_pct is not None:
+        out["possession_pct"] = possession_pct
+    if shots is not None:
+        out["shots"] = shots
+    if shots_on_target is not None:
+        out["shots_on_target"] = shots_on_target
+    if passes_completed is not None:
+        out["passes_completed"] = passes_completed
+    if pass_accuracy_pct is not None:
+        out["pass_accuracy_pct"] = pass_accuracy_pct
+    return out
+
+
 # ── Prompt + response validation ───────────────────────────────────────────
 
 def _build_prompt(
@@ -84,24 +138,57 @@ def _build_prompt(
     p1_line = p1_name.strip() if p1_name else "(unknown)"
     p2_line = p2_name.strip() if p2_name else "(unknown)"
     game_line = game_name.strip() if game_name else "eFootball or EA SPORTS FC 27"
-    return f"""You are reading a 1v1 sports videogame end-of-match result screen.
+    return f"""You are reading a 1v1 sports videogame end-of-match result and stats screen.
 
 Game: {game_line}
 
-The two participants in this fixture are (use these as hints — names on the screen may be club names, manager names, or gamertags that loosely resemble these):
+The two participants in this fixture are (use these as hints — names on the screen may be in-game club names, squad names, manager names, or gamertags that may NOT match these):
 - Team / Player A: {p1_line}
 - Team / Player B: {p2_line}
 
 Extract from the screenshot:
-1. The HOME team / player name (the side displayed on the left, or labelled "HOME").
+1. The HOME team / player name EXACTLY as displayed on the left (or labelled "HOME"). Do NOT replace it with the hint names above unless it actually matches what is written on screen.
 2. The HOME final score (goals — integer).
-3. The AWAY team / player name (the side displayed on the right, or labelled "AWAY").
+3. The AWAY team / player name EXACTLY as displayed on the right (or labelled "AWAY"). Do NOT replace it with the hint names above unless it actually matches what is written on screen.
 4. The AWAY final score (goals — integer).
+5. Optional match stats for HOME and AWAY if visible on screen (return null for any stat not visible):
+   - possession_pct: Possession percentage as integer 0-100 (e.g. "60%" -> 60).
+   - shots: Total Shots as integer.
+   - shots_on_target: Shots on Target as integer.
+   - passes_attempted: Total "Passes" attempted as integer (if shown).
+   - passes_completed: "Successful Passes" or "Passes Completed" as integer.
+   - pass_accuracy_pct: Pass Accuracy % as integer 0-100 (if explicitly shown; otherwise null).
+   - penalties: Penalty shootout score as integer ONLY if a penalty shootout occurred; otherwise null.
+6. has_penalties: true ONLY if the match went to a penalty shootout; otherwise false.
 
-If the screenshot shows penalty-shootout or extra-time totals, use the FINAL score after all of that. If a number is unreadable, return your best-effort integer (do not guess wildly — small ambiguities only).
+If the screenshot shows extra-time goals, use the full match goals in home_score/away_score. If a penalty shootout occurred, put the shootout goals in home_stats.penalties / away_stats.penalties.
 
 Return ONLY a single JSON object with this EXACT shape — no prose, no markdown fences:
-{{"home_team": "<string>", "home_score": <int>, "away_team": "<string>", "away_score": <int>}}
+{{
+  "home_team": "<string>",
+  "home_score": <int>,
+  "away_team": "<string>",
+  "away_score": <int>,
+  "has_penalties": <bool>,
+  "home_stats": {{
+    "penalties": <int|null>,
+    "possession_pct": <int|null>,
+    "shots": <int|null>,
+    "shots_on_target": <int|null>,
+    "passes_attempted": <int|null>,
+    "passes_completed": <int|null>,
+    "pass_accuracy_pct": <int|null>
+  }},
+  "away_stats": {{
+    "penalties": <int|null>,
+    "possession_pct": <int|null>,
+    "shots": <int|null>,
+    "shots_on_target": <int|null>,
+    "passes_attempted": <int|null>,
+    "passes_completed": <int|null>,
+    "pass_accuracy_pct": <int|null>
+  }}
+}}
 """
 
 
@@ -142,11 +229,20 @@ def _validate_response(raw: Any) -> Dict[str, Any]:
             details={"home_score": home_score, "away_score": away_score},
         )
 
+    home_stats = _validate_side_stats(raw.get("home_stats"))
+    away_stats = _validate_side_stats(raw.get("away_stats"))
+    has_penalties = bool(raw.get("has_penalties")) or (
+        "penalties" in home_stats or "penalties" in away_stats
+    )
+
     return {
         "home_team": home_team.strip()[:80],
         "home_score": home_score,
         "away_team": away_team.strip()[:80],
         "away_score": away_score,
+        "has_penalties": has_penalties,
+        "home_stats": home_stats,
+        "away_stats": away_stats,
     }
 
 
@@ -159,16 +255,19 @@ def _map_to_participants(
 ) -> Dict[str, Any]:
     """
     Decide which side of the AI extraction maps to participant1 vs
-    participant2, and return ``(p1_score, p2_score, confidence)``.
+    participant2, and return mapped scores, stats, direction, and confidence.
 
     Strategy: score both possible alignments — (home→p1, away→p2) and
     (home→p2, away→p1) — by summing string-similarity ratios. The winning
     alignment dictates the slot mapping. Confidence is graded by the absolute
     score of the best alignment.
     """
-    out = {
+    out: Dict[str, Any] = {
         "participant1_score": None,
         "participant2_score": None,
+        "participant1_stats": None,
+        "participant2_stats": None,
+        "mapping_direction": "unknown",
         "mapping_confidence": "none",
     }
     if not p1_name and not p2_name:
@@ -195,9 +294,15 @@ def _map_to_participants(
     if align_a >= align_b:
         out["participant1_score"] = parsed["home_score"]
         out["participant2_score"] = parsed["away_score"]
+        out["participant1_stats"] = parsed.get("home_stats") or {}
+        out["participant2_stats"] = parsed.get("away_stats") or {}
+        out["mapping_direction"] = "direct"
     else:
         out["participant1_score"] = parsed["away_score"]
         out["participant2_score"] = parsed["home_score"]
+        out["participant1_stats"] = parsed.get("away_stats") or {}
+        out["participant2_stats"] = parsed.get("home_stats") or {}
+        out["mapping_direction"] = "swapped"
 
     out["mapping_confidence"] = "high" if best >= 1.2 else "low"
     return out
