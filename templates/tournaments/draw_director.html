@@ -1362,6 +1362,7 @@
           <div class="dd-bcr-actions">
             <button type="button" id="bcr-pause-btn" class="dd-bcr-btn" data-click="DrawDirector.toggleScenePause">Pause</button>
             <button type="button" id="bcr-next-btn" class="dd-bcr-btn dd-bcr-btn--primary" data-click="DrawDirector.nextScene">Next Scene &rarr;</button>
+            <button type="button" id="bcr-monitor-btn" class="dd-bcr-btn" data-click="DrawDirector.toggleProgramMonitor">Program Monitor</button>
             <button type="button" id="bcr-preview-btn" class="dd-bcr-btn" data-click="DrawDirector.openPreview">Spectator Preview</button>
           </div>
         </div>
@@ -1374,6 +1375,9 @@
           <button type="button" class="dd-scene-pill" data-scene="fixtures" data-click="DrawDirector.setScene" data-click-args='["fixtures"]'>5. Fixtures</button>
           <button type="button" class="dd-scene-pill" data-scene="bracket" data-click="DrawDirector.setScene" data-click-args='["bracket"]'>6. Stage &amp; Bracket</button>
           <button type="button" class="dd-scene-pill" data-scene="closing" data-click="DrawDirector.setScene" data-click-args='["closing"]'>7. Closing</button>
+        </div>
+        <div id="bcr-inline-monitor" style="display:none;margin-top:12px;border-radius:14px;overflow:hidden;border:1px solid rgba(229,193,120,0.32);background:#07070b;aspect-ratio:16/9;max-height:420px;width:100%;position:relative">
+          <iframe id="bcr-inline-frame" title="Live On-Air Program Monitor" style="width:100%;height:100%;border:0;display:block;background:#07070b" src="about:blank"></iframe>
         </div>
       </section>
 
@@ -3777,11 +3781,29 @@
     if (ctx.stream_youtube_url) setIf('cfg-yt-stream-url', ctx.stream_youtube_url);
   }
 
+  function _setProgramMonitorOpen(open) {
+    const box = document.getElementById('bcr-inline-monitor');
+    const frame = document.getElementById('bcr-inline-frame');
+    const btn = document.getElementById('bcr-monitor-btn');
+    if (!box || !frame) return;
+    box.style.display = open ? 'block' : 'none';
+    if (btn) btn.classList.toggle('active', !!open);
+    if (open) {
+      const target = '{% url "tournaments:live_draw_spectator" tournament.slug %}?embed=1';
+      if (!frame.dataset.loaded) {
+        frame.src = target;
+        frame.dataset.loaded = '1';
+      }
+    }
+  }
+
   function sendScene(scene, paused) {
     if (!ws || ws.readyState !== WebSocket.OPEN) { showToast('Not connected to broadcast room', 'error'); return; }
     ws.send(JSON.stringify({ action: 'set_scene', scene: scene, paused: !!paused }));
     const label = SCENE_LABELS[scene] || scene;
     showToast(paused ? ('Broadcast paused on ' + label) : ('On Air: ' + label + ' (synced live)'), 'success');
+    const isSlate = ['starting_soon', 'opening', 'format', 'fixtures', 'bracket', 'closing'].includes(scene);
+    if (isSlate) _setProgramMonitorOpen(true);
   }
 
   const PLAY_IN_ENABLED = {{ play_in_enabled|yesno:"true,false" }};
@@ -3887,6 +3909,10 @@
       sendScene(nxt, false);
     },
     toggleScenePause() { sendScene(curScene, !scenePaused); },
+    toggleProgramMonitor() {
+      const box = document.getElementById('bcr-inline-monitor');
+      _setProgramMonitorOpen(!box || box.style.display === 'none');
+    },
     openPreview() {
       const m = document.getElementById('bcr-preview-modal');
       if (!m) return;
