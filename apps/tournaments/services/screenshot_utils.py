@@ -5,15 +5,15 @@ Used by:
     apps/tournaments/services/br_screenshot_service.py     (BR lobby OCR)
     apps/tournaments/services/sports_screenshot_service.py (1v1 sports OCR)
 
-We talk to Supabase Storage's REST API directly (no SDK) and configure
-google-generativeai lazily, both to keep the Render container under its 512 MB
-ceiling and to avoid double-importing transitive trees in two services.
+We talk to both Supabase Storage and the Gemini Vision API over REST directly
+using ``requests`` (no heavy SDKs), keeping the Render container well under its
+512 MB ceiling and avoiding missing-package failures in production builds.
 
 Public surface
 ==============
     Errors:
         ScreenshotError                  base
-        ScreenshotConfigError            missing env / package      (HTTP 503)
+        ScreenshotConfigError            missing env / config       (HTTP 503)
         ScreenshotUploadError            Supabase upload failed     (HTTP 502)
         ScreenshotExtractionError        Gemini call failed         (HTTP 422)
 
@@ -24,14 +24,14 @@ Public surface
         delete_screenshot(storage_path, *, bucket='') -> bool
 
     Gemini:
-        get_gemini_model()               -> genai.GenerativeModel
+        get_gemini_model_name()          -> str
         strip_json_fences(text)          -> str
         call_gemini_vision_json(prompt, image_bytes, content_type) -> dict
 
 Env vars
 ========
     GEMINI_API_KEY                  required
-    GEMINI_MODEL                    optional, default 'gemini-1.5-flash'
+    GEMINI_MODEL                    optional, default 'gemini-2.5-flash'
     SUPABASE_URL                    required (e.g. https://xxx.supabase.co)
     SUPABASE_SERVICE_KEY            required (service role JWT)
     SUPABASE_SCREENSHOTS_BUCKET     optional, default 'screenshots'
@@ -39,6 +39,7 @@ Env vars
 
 from __future__ import annotations
 
+import base64
 import json
 import logging
 import os
@@ -222,31 +223,18 @@ def delete_screenshot(storage_path: str, *, bucket: str = "") -> bool:
     return True
 
 
-# ── Gemini Vision (lazy + JSON-strict helper) ──────────────────────────────
+# ── Gemini Vision (direct REST + JSON-strict helper) ──────────────────────
 
-_GEMINI_MODEL_CACHE: Dict[str, Any] = {}
+_GEMINI_API_BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+_DEFAULT_GEMINI_MODEL = "gemini-2.5-flash"
 
 
-def get_gemini_model():
-    """Lazily configure google-generativeai and return a singleton model."""
-    model_name = os.getenv("GEMINI_MODEL", "gemini-1.5-flash")
-    if model_name in _GEMINI_MODEL_CACHE:
-        return _GEMINI_MODEL_CACHE[model_name]
-
-    api_key = require_env("GEMINI_API_KEY")
-    try:
-        import google.generativeai as genai  # type: ignore
-    except ImportError as exc:
-        raise ScreenshotConfigError(
-            "google-generativeai is not installed on this server.",
-            code="missing_package",
-            details={"package": "google-generativeai"},
-        ) from exc
-
-    genai.configure(api_key=api_key)
-    model = genai.GenerativeModel(model_name)
-    _GEMINI_MODEL_CACHE[model_name] = model
-    return model
+def get_gemini_model_name() -> str:
+    """Return the configured Gemini model name without any leading ``models/``."""
+    raw = (os.getenv("GEMINI_MODEL") or _DEFAULT_GEMINI_MODEL).strip()
+    if raw.startswith("models/"):
+        raw = raw[len("models/"):].strip()
+    return raw or _DEFAULT_GEMINI_MODEL
 
 
 _JSON_FENCE_RE = re.compile(r"^```(?:json)?\s*|\s*```$", re.IGNORECASE | re.MULTILINE)
@@ -288,42 +276,101 @@ def call_gemini_vision_json(
     content_type: str,
 ) -> Dict[str, Any]:
     """
-    Call Gemini Vision with ``prompt`` + inline image and parse the response
-    as JSON. Returns the parsed dict.
+    Call the Gemini Vision REST API with ``prompt`` + inline image and parse
+    the response as JSON. Returns the parsed dict.
 
-    Raises ``ScreenshotExtractionError`` on any failure path: SDK error, empty
-    response, malformed JSON. Caller is responsible for further shape /
-    domain validation on the returned dict.
+    Raises ``ScreenshotConfigError`` if ``GEMINI_API_KEY`` is missing, or
+    ``ScreenshotExtractionError`` on transport failure, non-2xx API error,
+    empty response, or malformed JSON. Caller is responsible for further shape
+    / domain validation on the returned dict.
     """
-    model = get_gemini_model()
+    import requests  # already in requirements-prod.txt
+
+    api_key = require_env("GEMINI_API_KEY")
+    model_name = get_gemini_model_name()
+    url = f"{_GEMINI_API_BASE}/{model_name}:generateContent"
+
+    payload = {
+        "contents": [
+            {
+                "parts": [
+                    {"text": prompt},
+                    {
+                        "inline_data": {
+                            "mime_type": content_type or "image/jpeg",
+                            "data": base64.b64encode(image_bytes).decode("ascii"),
+                        }
+                    },
+                ]
+            }
+        ],
+        "generationConfig": {
+            "temperature": 0.1,
+            "responseMimeType": "application/json",
+        },
+    }
+    headers = {
+        "Content-Type": "application/json",
+        "x-goog-api-key": api_key,
+    }
 
     try:
-        response = model.generate_content(
-            [
-                prompt,
-                {"mime_type": content_type or "image/jpeg", "data": image_bytes},
-            ],
-            generation_config={
-                "temperature": 0.1,
-                "response_mime_type": "application/json",
-            },
-        )
-    except Exception as exc:
+        resp = requests.post(url, json=payload, headers=headers, timeout=45)
+    except requests.RequestException as exc:
         raise ScreenshotExtractionError(
-            f"Gemini Vision call failed: {exc}",
+            f"Gemini Vision request failed: {exc}",
             code="gemini_call_failed",
         ) from exc
 
-    text = ""
-    try:
-        text = (response.text or "").strip()
-    except Exception:
-        # Some SDK paths surface text via .candidates[0].content.parts[*].text
+    if resp.status_code >= 300:
+        err_msg = f"HTTP {resp.status_code}"
         try:
-            parts = response.candidates[0].content.parts  # type: ignore[attr-defined]
-            text = "".join(getattr(p, "text", "") for p in parts).strip()
-        except Exception:
-            text = ""
+            err_body = resp.json()
+            if isinstance(err_body, dict):
+                api_err = err_body.get("error")
+                if isinstance(api_err, dict) and api_err.get("message"):
+                    err_msg = f"HTTP {resp.status_code}: {api_err['message']}"
+        except ValueError:
+            pass
+        logger.warning(
+            "screenshot: gemini api failed status=%s model=%s msg=%s",
+            resp.status_code,
+            model_name,
+            err_msg[:200],
+        )
+        raise ScreenshotExtractionError(
+            f"Gemini Vision call failed ({err_msg}).",
+            code="gemini_call_failed",
+            details={"status": resp.status_code, "model": model_name},
+        )
+
+    try:
+        body = resp.json()
+    except ValueError as exc:
+        raise ScreenshotExtractionError(
+            "Gemini API returned a non-JSON HTTP response.",
+            code="invalid_json",
+        ) from exc
+
+    text = ""
+    candidates = body.get("candidates") if isinstance(body, dict) else None
+    if isinstance(candidates, list) and candidates:
+        first = candidates[0] if isinstance(candidates[0], dict) else {}
+        content = first.get("content") if isinstance(first.get("content"), dict) else {}
+        parts = content.get("parts") if isinstance(content.get("parts"), list) else []
+        non_thought = [
+            p.get("text", "")
+            for p in parts
+            if isinstance(p, dict) and p.get("text") and not p.get("thought")
+        ]
+        if non_thought:
+            text = "".join(non_thought).strip()
+        else:
+            text = "".join(
+                p.get("text", "")
+                for p in parts
+                if isinstance(p, dict) and p.get("text")
+            ).strip()
 
     if not text:
         raise ScreenshotExtractionError(
