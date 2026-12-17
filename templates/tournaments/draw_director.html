@@ -3791,8 +3791,9 @@
     box.style.display = open ? 'block' : 'none';
     if (btn) btn.classList.toggle('active', !!open);
     if (open) {
-      const target = '{% url "tournaments:group_draw_live" tournament.slug %}?embed=1';
-      if (!frame.dataset.loaded) {
+      const specHref = document.getElementById('dd-open-spec')?.getAttribute('href') || '';
+      const target = specHref ? (specHref + '?embed=1') : '';
+      if (target && !frame.dataset.loaded) {
         frame.src = target;
         frame.dataset.loaded = '1';
       }
