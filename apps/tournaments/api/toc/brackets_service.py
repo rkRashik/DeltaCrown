@@ -1655,10 +1655,36 @@ class TOCBracketsService:
         concurrent = max(1, data.get("max_concurrent", 1))
         matchdays = set(data.get("matchdays") or range(7))
         opens, closes = data.get("daily_start"), data.get("daily_end")
-        if bool(opens) != bool(closes) or (opens and closes <= opens):
-            raise ValueError("Choose a daily window whose end is after its start.")
-        if opens and datetime.combine(now.date(), closes) - datetime.combine(now.date(), opens) < duration:
-            raise ValueError("The daily time window is shorter than one match.")
+        if bool(opens) != bool(closes):
+            raise ValueError("Provide both a daily start time and daily end time.")
+        if opens and closes == opens:
+            raise ValueError("Choose a daily window whose end time differs from its start time.")
+        spans_midnight = bool(opens and closes < opens)
+        if opens:
+            window_end_date = now.date() + timedelta(days=1) if spans_midnight else now.date()
+            if datetime.combine(window_end_date, closes) - datetime.combine(now.date(), opens) < duration:
+                raise ValueError("The daily time window is shorter than one match.")
+
+        def session_day_for(dt):
+            local_dt = dt.astimezone(local_zone)
+            d = local_dt.date()
+            if spans_midnight and local_dt.time() < closes:
+                return d - timedelta(days=1)
+            return d
+
+        def resolve_window(dt):
+            d = dt.date()
+            if not opens:
+                return d, None, None
+            if spans_midnight and dt.time() < closes:
+                prev_day = d - timedelta(days=1)
+                w_start = datetime.combine(prev_day, opens, local_zone)
+                w_end = datetime.combine(d, closes, local_zone)
+                if prev_day.weekday() in matchdays and day_counts[prev_day] < count_limit and dt + duration <= w_end:
+                    return prev_day, w_start, w_end
+            w_start = datetime.combine(d, opens, local_zone)
+            w_end = datetime.combine(d + (timedelta(days=1) if spans_midnight else timedelta(0)), closes, local_zone)
+            return d, w_start, w_end
 
         busy_until = defaultdict(list)
         for block in data.get("unavailable", []):
@@ -1696,7 +1722,7 @@ class TOCBracketsService:
 
         plan = []
         round_starts = {}
-        day_counts = Counter(match.scheduled_time.astimezone(local_zone).date() for match in fixed)
+        day_counts = Counter(session_day_for(match.scheduled_time) for match in fixed)
         for match in fixed:
             end = match.scheduled_time + timedelta(minutes=TOCBracketsService._schedule_duration(match))
             for participant in (match.participant1_id, match.participant2_id):
@@ -1715,14 +1741,14 @@ class TOCBracketsService:
             while pending:
                 if (current - now).days > 366:
                     raise ValueError("The selected windows offer no available slots in the next year.")
-                day = current.date()
-                if day.weekday() not in matchdays or day_counts[day] >= count_limit:
-                    current = datetime.combine(day + timedelta(days=1), opens or datetime.min.time(), local_zone)
+                session_day, win_start, win_end = resolve_window(current)
+                if session_day.weekday() not in matchdays or day_counts[session_day] >= count_limit:
+                    current = datetime.combine(session_day + timedelta(days=1), opens or datetime.min.time(), local_zone)
                     continue
                 if opens:
-                    current = max(current, datetime.combine(day, opens, local_zone))
-                    if current + duration > datetime.combine(day, closes, local_zone):
-                        current = datetime.combine(day + timedelta(days=1), opens, local_zone)
+                    current = max(current, win_start)
+                    if current + duration > win_end:
+                        current = datetime.combine(session_day + timedelta(days=1), opens, local_zone)
                         continue
                 end = current + duration
                 if deadline and end > deadline:
@@ -1732,7 +1758,7 @@ class TOCBracketsService:
                     and m.scheduled_time + timedelta(minutes=TOCBracketsService._schedule_duration(m)) > current
                     for m in fixed
                 )
-                capacity = min(concurrent - overlapping_fixed, count_limit - day_counts[day])
+                capacity = min(concurrent - overlapping_fixed, count_limit - day_counts[session_day])
                 selected = []
                 for match in pending:
                     if capacity <= 0:
@@ -1745,7 +1771,7 @@ class TOCBracketsService:
                     for side in sides:
                         busy_until[side].append((current, end))
                     plan.append((match, current))
-                    day_counts[day] += 1
+                    day_counts[session_day] += 1
                     round_starts.setdefault(key[1], current.isoformat())
                 for match in selected:
                     pending.remove(match)

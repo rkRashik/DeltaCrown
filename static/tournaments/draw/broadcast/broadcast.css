@@ -427,11 +427,11 @@ a { color: inherit; }
 .drum-row.is-winner { color: #ffffff; }
 
 .drum-window {
-  position: absolute; left: 10px; right: 10px; top: 128px; height: 64px; border-radius: 14px;
+  position: absolute; left: 10px; right: 10px; top: 50%; transform: translateY(-50%); height: 64px; border-radius: 14px;
   border: 1.5px solid rgba(229, 193, 120, .8); background: rgba(229, 193, 120, .09); pointer-events: none;
   transition: border-color .22s, background-color .22s, transform .22s var(--spring);
 }
-.cer[data-phase="lock"] .drum-window { border-color: #ffffff; background: rgba(255, 255, 255, .15); transform: scale(1.02); box-shadow: 0 0 28px rgba(229, 193, 120, .38); }
+.cer[data-phase="lock"] .drum-window { border-color: #ffffff; background: rgba(255, 255, 255, .15); transform: translateY(-50%) scale(1.02); box-shadow: 0 0 28px rgba(229, 193, 120, .38); }
 .drum-tick { position: absolute; top: 50%; width: 6px; height: 22px; margin-top: -11px; border-radius: 3px; background: var(--gold); }
 .drum-tick--l { left: -3px; }
 .drum-tick--r { right: -3px; }
@@ -660,7 +660,7 @@ a { color: inherit; }
   .cer-layer { padding: 14px; gap: 10px; }
   .drum { height: 216px; width: min(76vw, 440px); }
   .drum-row { height: 54px; font-size: 19px; }
-  .drum-window { top: 81px; height: 54px; }
+  .drum-window { top: 50%; height: 54px; }
   .cer-portrait, .cer-portrait .pt { --sz: 104px; width: 104px; height: 104px; }
   .cer-name { font-size: 28px; }
   .cer-group-pill { padding: 8px 18px 8px 10px; }

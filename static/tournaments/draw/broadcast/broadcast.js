@@ -829,9 +829,11 @@
       );
     }).join('');
 
-    const rowH = el.drumStrip.firstElementChild?.getBoundingClientRect().height || 64;
-    const drumH = el.drum?.getBoundingClientRect().height || (rowH * 5);
-    const targetY = winIdx * rowH - (drumH - rowH) / 2;
+    // Measure unscaled CSS layout pixels so @keyframes cerIn scale(.97 -> 1.0) never shifts stop position
+    const winEl = el.drumStrip.children[winIdx];
+    const rowH = winEl?.offsetHeight || el.drumStrip.firstElementChild?.offsetHeight || 64;
+    const drumH = el.drum?.clientHeight || (rowH * 5);
+    const targetY = (winEl ? winEl.offsetTop : winIdx * rowH) - (drumH - rowH) / 2;
 
     // Force initial layout commit so Chromium/Edge/Safari never skips the CSS transform transition
     void el.drumStrip.offsetHeight;

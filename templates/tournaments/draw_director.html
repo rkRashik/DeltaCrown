@@ -1499,9 +1499,17 @@
         </div>
         <div class="hash" id="draw-hash">Seed Hash: —</div>
         <div class="dd-complete-actions">
-          <a id="btn-goto-matches" class="btn-goto btn-goto-primary" href="{% url 'toc:hub' tournament.slug %}#matches">
-            <i data-lucide="swords" style="width:16px;height:16px"></i>
-            Go to Match Operations
+          <button type="button" id="btn-post-draw-gen-matches" class="btn-goto btn-goto-primary">
+            <i data-lucide="zap" style="width:16px;height:16px"></i>
+            Generate Group Matches
+          </button>
+          <a id="btn-goto-schedule" class="btn-goto btn-goto-secondary" href="{% url 'toc:hub' tournament.slug %}#schedule">
+            <i data-lucide="calendar-clock" style="width:15px;height:15px"></i>
+            Auto-Schedule in TOC
+          </a>
+          <a id="btn-goto-matches" class="btn-goto btn-goto-secondary" href="{% url 'toc:hub' tournament.slug %}#matches">
+            <i data-lucide="swords" style="width:15px;height:15px"></i>
+            Match Operations
           </a>
           <a class="btn-goto btn-goto-secondary" href="{% url 'tournaments:detail' tournament.slug %}">
             <i data-lucide="eye" style="width:14px;height:14px"></i>
@@ -1748,13 +1756,15 @@
 
         {# ── TAB 3: Broadcast Settings ── #}
         <div id="tab-broadcast" class="wizard-tab-panel">
-          <form method="post" class="mb-5 space-y-3">
+          <form method="post" class="dd-draw-time-form">
             {% csrf_token %}
-            {% if draw_schedule_error %}<p role="alert">{{ draw_schedule_error }}</p>{% endif %}
-            <label for="draw-start-time">Announce a draw time ({{ tournament.timezone_name|default:"Asia/Dhaka" }})</label>
-            <input id="draw-start-time" name="draw_starts_at" type="datetime-local" required>
-            <button type="submit" class="rounded-lg bg-white/10 px-4 py-3">Publish draw time</button>
-            {% if draw_starts_at %}<p>Scheduled <time datetime="{{ draw_starts_at|date:'c' }}">{{ draw_starts_at|date:"j M, H:i T" }}</time></p>{% endif %}
+            {% if draw_schedule_error %}<p class="dd-draw-time-saved" style="color:#ff9ba7" role="alert">{{ draw_schedule_error }}</p>{% endif %}
+            <label for="draw-start-time">
+              <span>Announce Draw Start Time ({{ tournament.timezone_name|default:"Asia/Dhaka" }})</span>
+              <input id="draw-start-time" name="draw_starts_at" type="datetime-local" required>
+            </label>
+            <button type="submit" class="dd-draw-time-btn">Publish draw time</button>
+            {% if draw_starts_at %}<p class="dd-draw-time-saved">Scheduled for <time datetime="{{ draw_starts_at|date:'c' }}">{{ draw_starts_at|date:"j M, H:i T" }}</time></p>{% endif %}
           </form>
 
           {# ── Studio Visuals ── #}
@@ -1764,17 +1774,17 @@
             </div>
             <div class="dd-setup-grid dd-visual-grid">
               <div>
-                <label style="display:block;font-family:'Space Grotesk',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.25);margin-bottom:6px">Accent Hex</label>
+                <label style="display:block;font-family:'Space Grotesk',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.45);margin-bottom:6px">Accent Hex</label>
                 <div class="bc-color-wrap">
                   <input type="color" id="cfg-accent-color" value="#d7b474" data-change="DrawDirector.onAccentChange" data-change-pass="value">
                   <input type="text" id="cfg-accent-hex" value="#d7b474" data-change="DrawDirector.onAccentChange" data-change-pass="value">
                 </div>
               </div>
               <div>
-                <label style="display:block;font-family:'Space Groteq',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.25);margin-bottom:6px">Cinematic Background Plate</label>
+                <label style="display:block;font-family:'Space Grotesk',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.45);margin-bottom:6px">Cinematic Background Plate</label>
                 <div class="bc-input-wrap">
                   <i data-lucide="image" style="width:15px;height:15px"></i>
-                  <input type="url" id="cfg-bg-url" placeholder="https://?/event-artwork.jpg" data-input="DrawDirector.onBgPreview" data-input-pass="value">
+                  <input type="url" id="cfg-bg-url" placeholder="https://.../event-artwork.jpg" data-input="DrawDirector.onBgPreview" data-input-pass="value">
                 </div>
                 <div class="dd-broadcast-preview" id="cfg-bg-preview">
                   <span>No background set — uses cinematic default</span>
@@ -2671,6 +2681,42 @@
     });
 
     if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    var genBtn = document.getElementById('btn-post-draw-gen-matches');
+    if (genBtn) {
+      if (Number(totalMatches || 0) > 0) {
+        genBtn.innerHTML = '<i data-lucide="check-circle-2" style="width:16px;height:16px"></i> ' + Number(totalMatches) + ' Group Matches Ready';
+        genBtn.disabled = true;
+        genBtn.style.opacity = '.75';
+      } else if (!genBtn.dataset.bound) {
+        genBtn.dataset.bound = '1';
+        genBtn.addEventListener('click', async function() {
+          genBtn.disabled = true;
+          genBtn.textContent = 'Generating Matches…';
+          try {
+            var csrfToken = (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '{{ csrf_token }}';
+            var resp = await fetch('/api/toc/{{ tournament.slug }}/groups/generate-matches/', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-CSRFToken': decodeURIComponent(csrfToken) },
+              body: JSON.stringify({}),
+              credentials: 'same-origin',
+            });
+            var payload = await resp.json().catch(function() { return {}; });
+            if (!resp.ok) throw new Error(payload.error || 'Could not generate group matches');
+            var count = payload.matches_created || payload.total_matches || 40;
+            document.getElementById('comp-matches').textContent = count;
+            genBtn.innerHTML = '<i data-lucide="check-circle-2" style="width:16px;height:16px"></i> ' + count + ' Group Matches Ready';
+            showToast(count + ' group matches generated! Open Auto-Schedule in TOC next.', 'success');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+          } catch (err) {
+            genBtn.disabled = false;
+            genBtn.innerHTML = '<i data-lucide="zap" style="width:16px;height:16px"></i> Generate Group Matches';
+            showToast(err.message || 'Match generation failed', 'error');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+          }
+        });
+      }
+    }
   }
 
   function showToast(msg, type) {

@@ -797,22 +797,29 @@
                 <i data-lucide="git-branch" class="ghost-icon w-[500px] h-[500px] fixed right-[-100px] top-[200px] opacity-[0.012] pointer-events-none"></i>
 
                 {# ── Page title (format-aware) ── #}
-                <div class="relative">
-                    <div class="absolute -left-4 top-1 w-1 h-8 bg-theme rounded-full"></div>
-                    <h2 class="font-display font-black text-2xl text-white tracking-tight">
-                        {% if tournament_format == 'round_robin' %}League Table
-                        {% elif tournament_format == 'swiss' %}Swiss Rounds
-                        {% elif tournament_format == 'battle_royale' %}Lobbies &amp; Scoring
-                        {% else %}Competition{% endif %}
-                    </h2>
-                    <p class="text-xs text-dc-text mt-1 font-mono">
-                        {% if tournament_format == 'round_robin' %}League Table · Fixtures · Standings
-                        {% elif tournament_format == 'swiss' %}Swiss Rounds · Pairings · Standings
-                        {% elif tournament_format == 'battle_royale' %}Lobby Sessions · Score Entry · Leaderboard
-                        {% elif current_stage == 'knockout_stage' %}Knockout Stage Active · Bracket matches in play
-                        {% elif current_stage == 'group_stage' %}Group Stage · Round-robin matches active
-                        {% else %}Draws, fixtures and advancement{% endif %}
-                    </p>
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div class="relative">
+                        <div class="absolute -left-4 top-1 w-1 h-8 bg-theme rounded-full"></div>
+                        <h2 class="font-display font-black text-2xl text-white tracking-tight">
+                            {% if tournament_format == 'round_robin' %}League Table
+                            {% elif tournament_format == 'swiss' %}Swiss Rounds
+                            {% elif tournament_format == 'battle_royale' %}Lobbies &amp; Scoring
+                            {% else %}Competition{% endif %}
+                        </h2>
+                        <p class="text-xs text-dc-text mt-1 font-mono">
+                            {% if tournament_format == 'round_robin' %}League Table · Fixtures · Standings
+                            {% elif tournament_format == 'swiss' %}Swiss Rounds · Pairings · Standings
+                            {% elif tournament_format == 'battle_royale' %}Lobby Sessions · Score Entry · Leaderboard
+                            {% elif current_stage == 'knockout_stage' %}Knockout Stage Active · Bracket matches in play
+                            {% elif current_stage == 'group_stage' %}Group Stage · Round-robin matches active
+                            {% else %}Draws, fixtures and advancement{% endif %}
+                        </p>
+                    </div>
+                    <button type="button" data-click="TOC.brackets.openFormatAdvisor" data-cap-require="manage_brackets"
+                        class="toc-sched-btn toc-sched-btn--accent self-start sm:self-auto px-3.5 py-2 text-xs">
+                        <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+                        <span>Format Advisor &amp; Setup</span>
+                    </button>
                 </div>
 
                 {# CL-05: the phone-sized day-of page #}
@@ -1025,15 +1032,15 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <button data-click="TOC.brackets.generate" id="btn-bracket-generate" data-cap-require="manage_brackets"
-                                class="px-4 py-2 bg-theme text-dc-bg text-[10px] font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1.5">
+                                class="{% if tournament_format == 'group_playoff' %}hidden {% endif %}px-4 py-2 bg-theme text-dc-bg text-[10px] font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1.5">
                                 <i data-lucide="zap" class="w-3.5 h-3.5"></i> Generate
                             </button>
                             <button data-click="TOC.brackets.resetBracket" id="btn-bracket-reset" data-cap-require="manage_brackets"
-                                class="px-4 py-2 bg-dc-danger/10 border border-dc-danger/20 text-dc-danger text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-dc-danger/20 transition-colors flex items-center gap-1.5">
+                                class="hidden px-4 py-2 bg-dc-danger/10 border border-dc-danger/20 text-dc-danger text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-dc-danger/20 transition-colors flex items-center gap-1.5">
                                 <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset
                             </button>
                             <button data-click="TOC.brackets.publish" id="btn-bracket-publish" data-cap-require="manage_brackets"
-                                class="px-4 py-2 bg-dc-success/10 border border-dc-success/20 text-dc-success text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-1.5">
+                                class="hidden px-4 py-2 bg-dc-success/10 border border-dc-success/20 text-dc-success text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-1.5">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i> Publish
                             </button>
                             <button data-click="TOC.brackets.shareBracket" id="btn-bracket-share"
@@ -4756,6 +4763,10 @@
             matchCenterPublicUrlTemplate: '{{ toc_match_center_public_url_template }}',
             status: '{{ status }}',
             tournamentFormat: '{{ tournament.format }}',
+            playoffCrossGroup: {{ playoff_cross_group|yesno:"true,false" }},
+            playInEnabled: {{ play_in_enabled|yesno:"true,false" }},
+            confirmedCount: {{ confirmed_count|default:0 }},
+            gameName: '{{ game_name|default:""|escapejs }}',
             gameSlug: '{{ game_slug }}',
             gameCategory: '{{ game_category }}',
             gameType: '{{ game_type }}',

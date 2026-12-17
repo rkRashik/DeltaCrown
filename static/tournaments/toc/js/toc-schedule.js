@@ -505,6 +505,29 @@
     }).join('');
   }
 
+  function renderMatchActions(m, compact = false) {
+    const roomUrl = m.id ? buildLobbyUrl(m.id, false) : '';
+    const adminRoomUrl = m.id ? buildLobbyUrl(m.id, true) : '';
+    const btns = [];
+    if (canReschedule(m)) {
+      if (m.scheduled_time) {
+        btns.push(`<button type="button" data-click="TOC.schedule.openReschedule" data-click-args="[${m.id},&quot;${m.scheduled_time || ''}&quot;]" class="toc-sched-btn toc-sched-btn--accent">${compact ? 'Edit' : 'Edit Time'}</button>`);
+      } else {
+        btns.push(`<button type="button" data-click="TOC.schedule.openManualSchedule" data-click-args="[${m.id}]" class="toc-sched-btn toc-sched-btn--green">Schedule</button>`);
+      }
+    }
+    if (roomUrl) {
+      btns.push(`<a href="${roomUrl}" target="_blank" rel="noopener" class="toc-sched-btn toc-sched-btn--blue">Lobby</a>`);
+    }
+    if (adminRoomUrl) {
+      btns.push(`<a href="${adminRoomUrl}" target="_blank" rel="noopener" class="toc-sched-btn toc-sched-btn--amber">Admin</a>`);
+    }
+    if (m.stream_url) {
+      btns.push(`<a href="${_esc(m.stream_url)}" target="_blank" rel="noopener" class="toc-sched-btn" title="Watch Stream"><i data-lucide="tv" class="w-3 h-3"></i></a>`);
+    }
+    return btns.join('');
+  }
+
   function renderTimelineCard(m) {
     const si = MATCH_STATES[m.state] || MATCH_STATES.scheduled;
     const hasConflict = state.conflictMatchIds.has(m.id);
@@ -512,51 +535,41 @@
     const duration = getDuration(m);
     const p1Win = m.winner_id && m.winner_id === m.participant1_id;
     const p2Win = m.winner_id && m.winner_id === m.participant2_id;
-    const roomUrl = m.id ? buildLobbyUrl(m.id, false) : '';
-    const adminRoomUrl = m.id ? buildLobbyUrl(m.id, true) : '';
+    const stagePill = m.stage === 'knockout' && m.bracket_round_label
+      ? `<span class="toc-sched-pill toc-sched-pill--amber">${_esc(m.bracket_round_label)}</span>`
+      : m.group_name
+        ? `<span class="toc-sched-pill toc-sched-pill--accent">${_esc(m.group_name)}</span>`
+        : '';
 
     return `
-      <div class="bg-dc-bg border ${hasConflict ? 'border-dc-danger/60 shadow-[0_0_12px_rgba(255,42,85,0.15)]' : 'border-dc-border'} rounded-xl p-4 hover:border-dc-borderLight transition-all group relative" data-match-id="${m.id}">
-        ${hasConflict ? '<div class="absolute -top-1.5 -right-1.5 w-5 h-5 rounded-full bg-dc-danger flex items-center justify-center z-10" title="Scheduling conflict"><i data-lucide="alert-triangle" class="w-3 h-3 text-white"></i></div>' : ''}
-        <div class="flex items-center justify-between mb-3">
-          <div class="flex items-center gap-2">
-            <span class="text-[10px] font-mono font-bold text-dc-text">M${m.match_number || '—'}</span>
-            ${m.stage === 'knockout' && m.bracket_round_label ? '<span class="text-[8px] font-bold text-amber-300 bg-amber-400/10 px-1.5 py-0.5 rounded border border-amber-400/20">' + _esc(m.bracket_round_label) + '</span>' : m.group_name ? '<span class="text-[8px] font-bold text-theme bg-theme/10 px-1.5 py-0.5 rounded border border-theme/20">' + _esc(m.group_name) + '</span>' : ''}
+      <div class="toc-sched-card ${hasConflict ? 'is-conflict' : ''}" data-match-id="${m.id}">
+        ${hasConflict ? '<div class="toc-sched-conflict-dot" title="Scheduling conflict"><i data-lucide="alert-triangle" class="w-3 h-3"></i></div>' : ''}
+        <div class="toc-sched-card-top">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="toc-sched-mnum">M${m.match_number || '—'}</span>
+            ${stagePill}
           </div>
-          <span class="text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${si.color}">${si.label}</span>
+          <span class="toc-sched-status border ${si.color}">${si.label}</span>
         </div>
-        <div class="space-y-1.5 mb-3">
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              <div class="w-1.5 h-1.5 rounded-full ${p1Win ? 'bg-dc-success' : 'bg-dc-border'} shrink-0"></div>
-              <span class="text-xs ${p1Win ? 'text-white font-bold' : 'text-dc-textBright'} truncate">${_esc(m.participant1_name || 'TBD')}</span>
-            </div>
-            <span class="text-sm font-mono font-black ${p1Win ? 'text-dc-success' : 'text-dc-text'} ml-2">${m.participant1_score ?? '—'}</span>
+        <div class="toc-sched-players">
+          <div class="toc-sched-player ${p1Win ? 'is-winner' : ''}">
+            <span class="toc-sched-dot ${p1Win ? 'is-win' : ''}"></span>
+            <span class="toc-sched-name">${_esc(m.participant1_name || 'TBD')}</span>
+            <span class="toc-sched-score">${m.participant1_score ?? '—'}</span>
           </div>
-          <div class="flex items-center justify-between">
-            <div class="flex items-center gap-2 min-w-0 flex-1">
-              <div class="w-1.5 h-1.5 rounded-full ${p2Win ? 'bg-dc-success' : 'bg-dc-border'} shrink-0"></div>
-              <span class="text-xs ${p2Win ? 'text-white font-bold' : 'text-dc-textBright'} truncate">${_esc(m.participant2_name || 'TBD')}</span>
-            </div>
-            <span class="text-sm font-mono font-black ${p2Win ? 'text-dc-success' : 'text-dc-text'} ml-2">${m.participant2_score ?? '—'}</span>
+          <div class="toc-sched-player ${p2Win ? 'is-winner' : ''}">
+            <span class="toc-sched-dot ${p2Win ? 'is-win' : ''}"></span>
+            <span class="toc-sched-name">${_esc(m.participant2_name || 'TBD')}</span>
+            <span class="toc-sched-score">${m.participant2_score ?? '—'}</span>
           </div>
         </div>
-        <div class="flex items-center justify-between pt-2 border-t border-dc-border/50">
-          <div class="flex items-center gap-1.5 text-[9px] text-dc-text">
-            <i data-lucide="clock" class="w-3 h-3"></i>
-            <span class="font-mono">${time}</span>
-            ${duration ? '<span class="text-dc-text/40">· ' + duration + '</span>' : ''}
+        <div class="toc-sched-card-foot">
+          <div class="toc-sched-time">
+            <i data-lucide="clock" class="w-3 h-3 shrink-0"></i>
+            <span>${time}</span>
+            ${duration ? `<span class="toc-sched-dur">· ${duration}</span>` : ''}
           </div>
-          <div class="flex items-center gap-2">
-            ${canReschedule(m)
-              ? (m.scheduled_time
-                ? '<button data-click="TOC.schedule.openReschedule" data-click-args="[' + m.id + ',&quot;' + (m.scheduled_time || '') + '&quot;]" class="px-2 py-1 rounded-md border border-theme/30 bg-theme/10 text-theme text-[9px] font-bold uppercase tracking-wider hover:bg-theme/20 transition-colors">Edit Time</button>'
-                : '<button data-click="TOC.schedule.openManualSchedule" data-click-args="[' + m.id + ']" class="px-2 py-1 rounded-md border border-green-500/30 bg-green-500/10 text-green-300 text-[9px] font-bold uppercase tracking-wider hover:bg-green-500/20 transition-colors">Schedule</button>')
-              : ''}
-            ${roomUrl ? '<a href="' + roomUrl + '" target="_blank" rel="noopener" class="px-2 py-1 rounded-md border border-dc-info/30 bg-dc-info/10 text-dc-info text-[9px] font-bold uppercase tracking-wider hover:bg-dc-info/20 transition-colors">Go to Lobby</a>' : ''}
-            ${adminRoomUrl ? '<a href="' + adminRoomUrl + '" target="_blank" rel="noopener" class="px-2 py-1 rounded-md border border-dc-warning/30 bg-dc-warning/10 text-dc-warning text-[9px] font-bold uppercase tracking-wider hover:bg-dc-warning/20 transition-colors">Enter Admin Lobby</a>' : ''}
-            ${m.stream_url ? '<a href="' + _esc(m.stream_url) + '" target="_blank" class="text-dc-danger hover:text-white transition-colors" title="Watch Stream"><i data-lucide="tv" class="w-3.5 h-3.5"></i></a>' : ''}
-          </div>
+          <div class="toc-sched-btns">${renderMatchActions(m, false)}</div>
         </div>
       </div>`;
   }
@@ -631,16 +644,9 @@
         <td class="px-3 py-3"><span class="text-[8px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ${si.color}">${si.label}</span></td>
         <td class="px-3 py-3 font-mono text-[10px] text-dc-text">${time}</td>
         <td class="px-3 py-3 text-center">
-          <div class="flex items-center justify-center gap-1.5 flex-wrap">
-            ${canReschedule(m)
-              ? (m.scheduled_time
-                ? '<button data-click="TOC.schedule.openReschedule" data-click-args="[' + m.id + ',&quot;' + (m.scheduled_time || '') + '&quot;]" class="px-2 py-1 rounded border border-theme/30 bg-theme/10 text-theme text-[9px] font-bold uppercase tracking-wider hover:bg-theme/20 transition-colors">Edit Time</button>'
-                : '<button data-click="TOC.schedule.openManualSchedule" data-click-args="[' + m.id + ']" class="px-2 py-1 rounded border border-green-500/30 bg-green-500/10 text-green-300 text-[9px] font-bold uppercase tracking-wider hover:bg-green-500/20 transition-colors">Schedule</button>')
-              : ''}
-            ${roomUrl ? '<a href="' + roomUrl + '" target="_blank" rel="noopener" class="px-2 py-1 rounded border border-dc-info/30 bg-dc-info/10 text-dc-info text-[9px] font-bold uppercase tracking-wider hover:bg-dc-info/20 transition-colors">Go to Lobby</a>' : ''}
-            ${adminRoomUrl ? '<a href="' + adminRoomUrl + '" target="_blank" rel="noopener" class="px-2 py-1 rounded border border-dc-warning/30 bg-dc-warning/10 text-dc-warning text-[9px] font-bold uppercase tracking-wider hover:bg-dc-warning/20 transition-colors">Enter Admin Lobby</a>' : ''}
-            ${m.stream_url ? '<a href="' + _esc(m.stream_url) + '" target="_blank" class="p-1 text-dc-text hover:text-dc-danger transition-colors" title="Stream"><i data-lucide="tv" class="w-3.5 h-3.5"></i></a>' : ''}
-            <button data-click="TOC.navigate" data-click-args="[&quot;matches&quot;]" class="p-1 text-dc-text hover:text-white transition-colors rounded" title="View Match Detail"><i data-lucide="external-link" class="w-3.5 h-3.5"></i></button>
+          <div class="flex items-center justify-center gap-1.5 flex-nowrap">
+            ${renderMatchActions(m, false)}
+            <button type="button" data-click="TOC.navigate" data-click-args="[&quot;matches&quot;]" class="toc-sched-btn" title="View Match Detail"><i data-lucide="external-link" class="w-3 h-3"></i></button>
           </div>
         </td>
       </tr>`;
@@ -767,16 +773,10 @@
           <span class="font-mono font-bold text-dc-text">${m.participant1_score ?? '—'} : ${m.participant2_score ?? '—'}</span>
           <span class="text-dc-textBright truncate max-w-[100px] text-right">${_esc(m.participant2_name || 'TBD')}</span>
         </div>
-        <div class="flex items-center justify-between gap-2">
-          <span class="text-[9px] font-mono text-dc-text">${timeOnly}</span>
+        <div class="flex items-center justify-between gap-2 pt-2 border-t border-dc-border/40">
+          <span class="text-[10px] font-mono text-dc-text">${timeOnly}</span>
           <div class="flex items-center gap-1.5 flex-wrap justify-end">
-            ${canReschedule(m)
-              ? (m.scheduled_time
-                ? '<button data-click="TOC.schedule.openReschedule" data-click-args="[' + m.id + ',&quot;' + (m.scheduled_time || '') + '&quot;]" class="px-2 py-1 rounded border border-theme/30 bg-theme/10 text-theme text-[9px] font-bold uppercase tracking-wider hover:bg-theme/20 transition-colors">Edit Time</button>'
-                : '<button data-click="TOC.schedule.openManualSchedule" data-click-args="[' + m.id + ']" class="px-2 py-1 rounded border border-green-500/30 bg-green-500/10 text-green-300 text-[9px] font-bold uppercase tracking-wider hover:bg-green-500/20 transition-colors">Schedule</button>')
-              : ''}
-            ${roomUrl ? '<a href="' + roomUrl + '" target="_blank" rel="noopener" class="px-2 py-1 rounded border border-dc-info/30 bg-dc-info/10 text-dc-info text-[9px] font-bold uppercase tracking-wider hover:bg-dc-info/20 transition-colors">Go to Lobby</a>' : ''}
-            ${adminRoomUrl ? '<a href="' + adminRoomUrl + '" target="_blank" rel="noopener" class="px-2 py-1 rounded border border-dc-warning/30 bg-dc-warning/10 text-dc-warning text-[9px] font-bold uppercase tracking-wider hover:bg-dc-warning/20 transition-colors">Enter Admin Lobby</a>' : ''}
+            ${renderMatchActions(m, true)}
           </div>
         </div>
       </div>`;
@@ -1246,11 +1246,18 @@
     const trigger = document.activeElement;
     const matches = getAllMatches();
     const tz = window.TOC_CONFIG?.tournamentTimezone || 'Asia/Dhaka';
+    const tocCfg = window.TOC_CONFIG || {};
+    const gameCat = String(tocCfg.gameCategory || '').toLowerCase();
+    const gameSlug = String(tocCfg.gameSlug || '').toLowerCase();
+    const isFootball = gameCat.includes('sports') || gameSlug.includes('football') || gameSlug.includes('fc');
+    const isTactical = gameCat.includes('fps') || gameCat.includes('moba');
+    const defaultMatchLen = isFootball ? 20 : (isTactical ? 45 : 30);
+
     const tomorrow = new Date(Date.now() + 86400000);
     const dateParts = new Intl.DateTimeFormat('en', {timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit'})
       .formatToParts(tomorrow);
     const part = type => dateParts.find(item => item.type === type).value;
-    const defaultStart = `${part('year')}-${part('month')}-${part('day')}T10:00`;
+    const defaultStart = `${part('year')}-${part('month')}-${part('day')}T21:00`;
     const rounds = (state.data?.rounds || []).map(row => row.round).sort((a, b) => a - b);
     const days = ['Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
     const entrants = new Map();
@@ -1259,6 +1266,55 @@
       if (match.participant2_id) entrants.set(match.participant2_id, match.participant2_name);
     }
 
+    // Stage-wise breakdown for the organizer right pane
+    const groupMatches = matches.filter(m => m.stage !== 'knockout' && !m.bracket_id);
+    const koMatches = matches.filter(m => m.stage === 'knockout' || !!m.bracket_id);
+    const unschedTotal = matches.filter(m => !m.scheduled_time && m.state !== 'cancelled').length;
+    const isCrossPlayoff = !!tocCfg.playoffCrossGroup || (tocCfg.tournamentFormat === 'group_playoff' && groupMatches.length === 40);
+    const stageBreakdownRows = isCrossPlayoff
+      ? [
+          { label: 'Group Stage (4×5 RR)', count: groupMatches.length || 40, generated: groupMatches.length },
+          { label: 'Playoff Round (P1–P4)', count: 4, generated: koMatches.filter(m => m.round_number === 1).length },
+          { label: 'Quarter-Finals', count: 4, generated: koMatches.filter(m => m.round_number === 2).length },
+          { label: 'Semi-Finals & Final', count: 3, generated: koMatches.filter(m => (m.round_number || 0) >= 3).length },
+        ]
+      : [
+          ...(groupMatches.length ? [{ label: 'Group Stage', count: groupMatches.length, generated: groupMatches.length }] : []),
+          ...(koMatches.length ? [{ label: 'Knockout Bracket', count: koMatches.length, generated: koMatches.length }] : []),
+        ];
+    const projectedTotal = stageBreakdownRows.reduce((acc, r) => acc + r.count, 0) || matches.length;
+
+    const SCHEDULE_PRESETS = {
+      night_cup: {
+        title: 'Night Cup (Overnight)',
+        meta: '21:00–00:30 · 8/night · 2 at once',
+        dailyStart: '21:00', dailyEnd: '00:30', cap: '8', concurrent: '2',
+        duration: String(isFootball ? 20 : defaultMatchLen), brk: '5', roundBreak: '15',
+        days: [0, 1, 2, 3, 4, 5, 6], startTime: '21:00',
+      },
+      evening_league: {
+        title: 'Evening League',
+        meta: '19:00–22:30 · 8/day · 2 at once',
+        dailyStart: '19:00', dailyEnd: '22:30', cap: '8', concurrent: '2',
+        duration: String(isFootball ? 25 : defaultMatchLen), brk: '5', roundBreak: '15',
+        days: [0, 1, 2, 3, 4, 5, 6], startTime: '19:00',
+      },
+      weekend_marathon: {
+        title: 'Weekend Series',
+        meta: 'Fri–Sun · 15:00–23:00 · 4 at once',
+        dailyStart: '15:00', dailyEnd: '23:00', cap: '16', concurrent: '4',
+        duration: String(defaultMatchLen), brk: '5', roundBreak: '15',
+        days: [4, 5, 6], startTime: '15:00',
+      },
+      single_day: {
+        title: 'Single-Day Express',
+        meta: '14:00–23:30 · No cap · 4 at once',
+        dailyStart: '14:00', dailyEnd: '23:30', cap: '', concurrent: '4',
+        duration: String(isFootball ? 15 : defaultMatchLen), brk: '5', roundBreak: '10',
+        days: [0, 1, 2, 3, 4, 5, 6], startTime: '14:00',
+      },
+    };
+
     const dialog = document.createElement('dialog');
     dialog.id = 'auto-schedule-overlay';
     dialog.className = 'toc-schedule-wizard';
@@ -1266,19 +1322,23 @@
     dialog.innerHTML = `
       <form>
         <header class="toc-schedule-head">
-          <div><h2 id="as-title">Auto-schedule fixtures</h2><p>Times shown in ${_esc(tz)}.</p></div>
+          <div><h2 id="as-title">Auto-schedule fixtures</h2><p>Times shown in ${_esc(tz)} · Supports overnight windows past midnight.</p></div>
           <button type="button" data-as-close aria-label="Close scheduling wizard">×</button>
         </header>
         <div class="toc-schedule-body">
           <div class="toc-schedule-settings">
-          <h3 class="toc-schedule-pane-title">Scheduling rules</h3>
-          <div class="toc-schedule-quick">
-            <div><strong>Evening matchdays</strong><p>19:00-22:00 / 8 fixtures per day / 20-minute matches / 2 at a time. Adjust for your game.</p></div>
-            <button type="button" data-as-evening>Use preset</button>
+          <h3 class="toc-schedule-pane-title">Esports schedule presets</h3>
+          <div class="toc-sched-presets" role="group" aria-label="Schedule presets">
+            ${Object.entries(SCHEDULE_PRESETS).map(([key, preset]) => `
+              <button type="button" class="toc-sched-preset-btn" data-as-preset="${key}">
+                <strong>${_esc(preset.title)}</strong>
+                <span>${_esc(preset.meta)}</span>
+              </button>
+            `).join('')}
           </div>
           <label>First available kickoff<input id="as-start" type="datetime-local" value="${defaultStart}" required></label>
           <fieldset class="toc-schedule-block">
-            <legend>Matchdays</legend>
+            <legend>Matchdays &amp; daily window</legend>
             <div id="as-matchdays" class="toc-schedule-days">
               ${days.map((day, index) => `<label>
                 <input type="checkbox" name="matchdays" value="${index}" checked>
@@ -1286,18 +1346,18 @@
               </label>`).join('')}
             </div>
             <div class="toc-schedule-grid">
-              <label>Daily start<input id="as-daily-start" type="time"></label>
-              <label>Daily end<input id="as-daily-end" type="time"></label>
-              <label>Matches per day<input id="as-daily-cap" type="number" min="1" placeholder="No limit"></label>
+              <label>Daily start<input id="as-daily-start" type="time" value="21:00"></label>
+              <label>Daily end (can cross 12 AM)<input id="as-daily-end" type="time" value="00:30"></label>
+              <label>Matches per day<input id="as-daily-cap" type="number" min="1" value="8" placeholder="No limit"></label>
               <label>Concurrent matches<input id="as-concurrent" type="number" value="${matches.length > 16 ? 2 : 1}" min="1" max="32" required></label>
             </div>
           </fieldset>
           <fieldset class="toc-schedule-block">
             <legend>Fixture timing</legend>
             <div class="toc-schedule-grid">
-              <label>Match length (min)<input id="as-duration" type="number" value="60" min="5" required></label>
-              <label>Break between matches (min)<input id="as-break" type="number" value="15" min="0" required></label>
-              <label>Break between rounds (min)<input id="as-round-break" type="number" value="30" min="0" required></label>
+              <label>Match length (min)<input id="as-duration" type="number" value="${defaultMatchLen}" min="5" required></label>
+              <label>Break between matches (min)<input id="as-break" type="number" value="5" min="0" required></label>
+              <label>Break between rounds (min)<input id="as-round-break" type="number" value="15" min="0" required></label>
               <label>Round<select id="as-round"><option value="">All rounds</option>
                 ${rounds.map(round => `<option value="${Number(round)}">Round ${Number(round)}</option>`).join('')}
               </select></label>
@@ -1315,8 +1375,26 @@
           <label class="toc-schedule-check"><input id="as-notify" type="checkbox" checked> Notify participants when published</label>
           </div>
           <aside class="toc-schedule-preview-pane" aria-label="Schedule review">
-          <h3 class="toc-schedule-pane-title">Schedule preview</h3>
-          <p class="toc-schedule-status" role="status">${matches.length ? 'Preview the exact fixtures before publishing.' : 'Generate fixtures before scheduling.'}</p>
+          <h3 class="toc-schedule-pane-title">Stage match summary &amp; preview</h3>
+          <div class="toc-sched-summary-card">
+            <div class="toc-sched-summary-head">
+              <span>Tournament Match Load</span>
+              <strong>${matches.length}${projectedTotal > matches.length ? ' / ' + projectedTotal : ''} fixtures</strong>
+            </div>
+            <div class="toc-sched-summary-rows">
+              ${stageBreakdownRows.map(row => `
+                <div class="toc-sched-summary-row">
+                  <span>${_esc(row.label)}</span>
+                  <span>${row.generated ? row.generated + ' ready' : 'Pending'}${row.count !== row.generated ? ' · ' + row.count + ' planned' : ''}</span>
+                </div>
+              `).join('') || `<div class="toc-sched-summary-row"><span>All active fixtures</span><span>${matches.length} ready</span></div>`}
+            </div>
+            <div class="toc-sched-summary-meta">
+              <span>Unscheduled now: <strong>${unschedTotal}</strong></span>
+              <span id="as-capacity-summary">Calculating window…</span>
+            </div>
+          </div>
+          <p class="toc-schedule-status" role="status">${matches.length ? 'Review stage load & click Preview fixtures to generate slots.' : 'Generate fixtures before scheduling.'}</p>
           <div id="as-server-plan" class="toc-schedule-plan" aria-label="Schedule preview" tabindex="-1" hidden></div>
           </aside>
         </div>
@@ -1332,26 +1410,81 @@
     const button = field('#as-submit');
     const plan = field('#as-server-plan');
     const status = field('[role="status"]');
+    const capSummaryEl = field('#as-capacity-summary');
     let preview = null;
     let changes = 0;
     for (const [id, name] of entrants) field('#as-unavailable-player').add(new Option(name || String(id), id));
 
-    field('[data-as-evening]').addEventListener('click', () => {
-      const defaults = {'#as-daily-start':'19:00','#as-daily-end':'22:00','#as-daily-cap':'8','#as-concurrent':'2','#as-duration':'20','#as-break':'5','#as-round-break':'15'};
-      for (const [id, value] of Object.entries(defaults)) field(id).value = value;
-      field('#as-start').value = valueDate(field('#as-start').value) + 'T19:00';
-      form.dispatchEvent(new Event('input', {bubbles:true}));
-      status.textContent = 'Preset selected. Review the date and matchdays, then preview.';
+    function updateCapacityEstimate() {
+      if (!capSummaryEl) return;
+      const ds = field('#as-daily-start')?.value;
+      const de = field('#as-daily-end')?.value;
+      const dur = Math.max(5, Number(field('#as-duration')?.value || 20));
+      const brk = Math.max(0, Number(field('#as-break')?.value || 5));
+      const conc = Math.max(1, Number(field('#as-concurrent')?.value || 1));
+      const cap = Number(field('#as-daily-cap')?.value || 0);
+      const resched = !!field('#as-reschedule-existing')?.checked;
+      const roundVal = field('#as-round')?.value;
+      const targetCount = matches.filter(m => {
+        if (m.state === 'cancelled') return false;
+        if (roundVal && String(m.round_number) !== String(roundVal)) return false;
+        return resched ? true : !m.scheduled_time;
+      }).length;
+
+      if (ds && de) {
+        const [sh, sm] = ds.split(':').map(Number);
+        const [eh, em] = de.split(':').map(Number);
+        const startMin = sh * 60 + sm;
+        const endMinRaw = eh * 60 + em;
+        if (startMin === endMinRaw) {
+          capSummaryEl.textContent = 'Window start & end cannot match';
+          return;
+        }
+        const overnight = endMinRaw < startMin;
+        const totalMin = (overnight ? 1440 : 0) + endMinRaw - startMin;
+        const hrs = Math.floor(totalMin / 60);
+        const mins = totalMin % 60;
+        const slotsInWin = Math.max(0, Math.floor((totalMin + brk) / (dur + brk))) * conc;
+        const perNight = cap > 0 ? Math.min(cap, slotsInWin) : slotsInWin;
+        const nightsNeeded = perNight > 0 && targetCount > 0 ? Math.ceil(targetCount / perNight) : 0;
+        capSummaryEl.textContent = `${hrs}h${mins ? ' ' + mins + 'm' : ''}${overnight ? ' overnight' : ''} · ${perNight}/day · ~${nightsNeeded || 1} day${nightsNeeded === 1 ? '' : 's'} for ${targetCount} matches`;
+      } else {
+        capSummaryEl.textContent = `Target queue: ${targetCount} match${targetCount === 1 ? '' : 'es'}`;
+      }
+    }
+
+    dialog.querySelectorAll('[data-as-preset]').forEach(presetBtn => {
+      presetBtn.addEventListener('click', () => {
+        const p = SCHEDULE_PRESETS[presetBtn.dataset.asPreset];
+        if (!p) return;
+        dialog.querySelectorAll('[data-as-preset]').forEach(b => b.classList.toggle('is-active', b === presetBtn));
+        field('#as-daily-start').value = p.dailyStart;
+        field('#as-daily-end').value = p.dailyEnd;
+        field('#as-daily-cap').value = p.cap;
+        field('#as-concurrent').value = p.concurrent;
+        field('#as-duration').value = p.duration;
+        field('#as-break').value = p.brk;
+        field('#as-round-break').value = p.roundBreak;
+        field('#as-start').value = valueDate(field('#as-start').value) + 'T' + p.startTime;
+        const daySet = new Set(p.days);
+        dialog.querySelectorAll('#as-matchdays input[type="checkbox"]').forEach(cb => {
+          cb.checked = daySet.has(Number(cb.value));
+        });
+        form.dispatchEvent(new Event('input', {bubbles:true}));
+        status.textContent = `${p.title} preset applied. Click Preview fixtures to generate slots.`;
+      });
     });
     function valueDate(value) { return (value || defaultStart).split('T')[0]; }
     form.addEventListener('input', () => {
       changes += 1;
+      updateCapacityEstimate();
       if (!preview) return;
       preview = null;
       plan.hidden = true;
       button.textContent = 'Preview fixtures';
       status.textContent = 'Settings changed. Preview the updated schedule.';
     });
+    updateCapacityEstimate();
     form.addEventListener('submit', async event => {
       event.preventDefault();
       if (button.disabled) return;

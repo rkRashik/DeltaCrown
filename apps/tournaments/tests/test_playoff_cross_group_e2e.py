@@ -441,3 +441,77 @@ def test_unstarted_draw_session_reconciles_stale_advancement_count():
         assert ceremony_fmt["direct_per_group"] == 1
     finally:
         cache.delete(f"draw_session:{tournament.id}")
+
+
+@pytest.mark.django_db
+def test_public_detail_renders_pre_bracket_and_match_center_for_kickoff(client):
+    User = get_user_model()
+    organizer = User.objects.create_user(
+        username="kickoff-detail-org",
+        email="kickoff-detail-org@example.com",
+        password="pass",
+    )
+    game, _ = Game.objects.get_or_create(
+        slug="efootball-kickoff-detail-qa",
+        defaults={"name": "eFootball", "display_name": "eFootball", "is_active": True},
+    )
+    now = timezone.now()
+    tournament = Tournament.objects.create(
+        name="Kickoff Detail QA",
+        slug="kickoff-detail-qa",
+        organizer=organizer,
+        game=game,
+        format=Tournament.GROUP_PLAYOFF,
+        participation_type=Tournament.SOLO,
+        max_participants=20,
+        status=Tournament.LIVE,
+        registration_start=now - timedelta(days=2),
+        registration_end=now - timedelta(hours=2),
+        tournament_start=now + timedelta(hours=2),
+        config={
+            "knockout_config": {"seeding_method": "playoff_cross_group"},
+            "play_in_stage": {"enabled": False},
+        },
+    )
+    stage = GroupStage.objects.create(
+        tournament=tournament,
+        name="Group Stage",
+        num_groups=4,
+        group_size=5,
+        format="round_robin",
+        advancement_count_per_group=3,
+        state="active",
+    )
+    for idx, letter in enumerate(["A", "B", "C", "D"]):
+        Group.objects.create(
+            tournament=tournament,
+            name=f"Group {letter}",
+            display_order=idx + 1,
+            max_participants=5,
+            advancement_count=3,
+        )
+
+    Match.objects.create(
+        tournament=tournament,
+        round_number=1,
+        match_number=1,
+        participant1_id=501,
+        participant1_name="VeryLongParticipantAlphaName",
+        participant2_id=502,
+        participant2_name="VeryLongParticipantBetaName",
+        state=Match.SCHEDULED,
+        scheduled_time=now + timedelta(hours=3),
+    )
+
+    resp = client.get(f"/tournaments/{tournament.slug}/")
+    assert resp.status_code == 200
+    html = resp.content.decode("utf-8")
+    assert "Projected Knockout Path" in html
+    assert 'id="detail-pre-bracket-tree"' in html
+    assert "Playoff Round" in html
+    assert "Quarter-Finals" in html
+    assert "Grand Final" in html
+    assert "Feeds QF1" in html
+    assert "VeryLongParticipantAlphaName" in html
+    assert "dt-mc-card" in html
+    assert "â€" not in html

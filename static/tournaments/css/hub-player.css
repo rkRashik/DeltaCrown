@@ -1642,19 +1642,29 @@
 @media (min-width: 1024px) {
   .hub-shell .hub-event-hero {
     display: grid !important;
-    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr);
-    gap: 18px;
+    grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr) !important;
+    grid-template-areas: none !important;
+    gap: 18px !important;
     align-items: start;
   }
   .hub-shell .hub-event-cover {
-    grid-column: 1 / -1;
-    min-height: 182px;
+    grid-area: auto !important;
+    grid-column: 1 / -1 !important;
+    min-height: 184px;
     padding: 24px 26px 22px !important;
   }
+  .hub-shell .hub-event-hero-layout {
+    grid-area: auto !important;
+    grid-column: 1 !important;
+    min-width: 0;
+  }
   .hub-shell .hub-event-context {
+    grid-area: auto !important;
+    grid-column: 2 !important;
     display: flex;
     flex-direction: column;
     gap: 14px;
+    min-width: 0;
   }
 }
 
@@ -1924,39 +1934,52 @@
   border-radius: 16px !important;
   box-shadow: none !important;
 }
-.hub-shell .hub-status-card { padding: 16px !important; }
-@media (min-width: 640px) { .hub-shell .hub-status-card { padding: 24px !important; } }
-.hub-shell .hub-status-card[data-tone="success"] {
-  background: linear-gradient(155deg, rgba(52, 211, 153, 0.08) 0%, var(--ol-s1) 50%) !important;
-  border-color: rgba(52, 211, 153, 0.22) !important;
+.hub-shell .hub-status-card,
+.hub-shell .hub-overview-hero-card { padding: 18px 16px !important; }
+@media (min-width: 640px) {
+  .hub-shell .hub-status-card,
+  .hub-shell .hub-overview-hero-card { padding: 22px 24px !important; }
 }
-.hub-shell .hub-status-card[data-tone="info"] {
-  background: linear-gradient(155deg, rgba(216, 179, 106, 0.08) 0%, var(--ol-s1) 50%) !important;
-  border-color: rgba(216, 179, 106, 0.22) !important;
+.hub-shell .hub-overview-hero-grid {
+  padding: 0 !important;
+  gap: 16px !important;
+  align-items: center;
 }
-.hub-shell .hub-status-card[data-tone="warning"] {
-  background: linear-gradient(155deg, rgba(245, 158, 11, 0.08) 0%, var(--ol-s1) 50%) !important;
-  border-color: rgba(245, 158, 11, 0.24) !important;
-}
+.hub-shell .hub-overview-hero-title,
 .hub-shell .hub-status-card-title {
-  font-size: clamp(19px, 4.8vw, 24px) !important;
-  font-weight: 650 !important;
+  font-size: clamp(20px, 4.4vw, 26px) !important;
+  font-weight: 700 !important;
+  line-height: 1.18 !important;
   letter-spacing: -0.02em !important;
-  color: var(--ol-ink) !important;
+  color: var(--ol-ink, #f5f3ed) !important;
 }
+.hub-shell .hub-overview-hero-copy,
+.hub-shell .hub-overview-hero-meta,
 .hub-shell .hub-status-card-message,
 .hub-shell .hub-status-card-next {
   font-size: 14px !important;
-  color: var(--ol-ink-2) !important;
+  color: var(--ol-ink-2, #b6bcc7) !important;
   max-width: 65ch;
+}
+.hub-shell .hub-overview-action-badge {
+  display: inline-block !important;
+  margin-bottom: 6px !important;
+  font-size: 11.5px !important;
+  font-weight: 650 !important;
+  color: var(--ol-gold-hi, #f5dda3) !important;
+}
+.hub-shell .hub-overview-hero-time {
+  color: var(--ol-ink, #f5f3ed) !important;
+  font-size: 20px !important;
+  font-weight: 700 !important;
 }
 .hub-shell .hub-status-card-action,
 .hub-shell .hub-overview-btn.primary {
   min-height: 44px !important;
   padding: 0 20px !important;
   border-radius: 12px !important;
-  background: var(--ol-gold) !important;
-  color: var(--ol-on-accent) !important;
+  background: var(--ol-gold, #e5c178) !important;
+  color: #111115 !important;
   font-size: 14px !important;
   font-weight: 650 !important;
   box-shadow: none !important;
@@ -2360,8 +2383,8 @@
 }
 .hub-shell .fm-bk-round-pill:active { transform: scale(0.97); }
 .hub-shell .fm-bk-round-pill.is-active {
-  background: var(--ol-gold) !important;
-  color: var(--ol-on-accent) !important;
+  background: var(--ol-gold, #e5c178) !important;
+  color: #111115 !important;
   border-color: transparent !important;
 }
 .hub-shell .fm-bk-box {

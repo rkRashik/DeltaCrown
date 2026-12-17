@@ -339,7 +339,7 @@
     var published = !!(exists && !nonBracketFmt && bracketData.bracket && bracketData.bracket.is_finalized);
 
     if (genBtn) {
-      if (exists) {
+      if (exists || fmt === 'group_playoff') {
         genBtn.classList.add('hidden');
       } else {
         genBtn.classList.remove('hidden');
@@ -788,52 +788,75 @@
       return;
     }
 
+    var btnGen = document.querySelector('#btn-bracket-generate');
+    var btnReset = document.querySelector('#btn-bracket-reset');
+    var btnPub = document.querySelector('#btn-bracket-publish');
+
     // No bracket yet
     if (!data || !data.exists || !data.bracket) {
       if (infoBar)    infoBar.classList.add('hidden');
       if (seedEditor) seedEditor.classList.add('hidden');
+      if (btnGen)     btnGen.classList.toggle('hidden', isGroupPlayoff);
+      if (btnReset)   btnReset.classList.add('hidden');
+      if (btnPub)     btnPub.classList.add('hidden');
 
       var groupsFinalized = gData && gData.groups && gData.groups.every(function(g) { return g.is_finalized; });
       var hasGroups = gData && gData.exists && gData.groups && gData.groups.length > 0;
+      var poCg = !!(gData && gData.playoff_cross_group);
 
       if (isGroupPlayoff && hasGroups && !groupsFinalized) {
-        var advPerGroup = (gData.stage ? gData.stage.advancement_count_per_group : 0) || 2;
+        var advPerGroup = (gData.stage ? gData.stage.advancement_count_per_group : 0) || (poCg ? 3 : 2);
         var totalAdv = (gData.groups ? gData.groups.length : 0) * advPerGroup;
         var seedPairs = buildGroupToKnockoutSeeding(gData.groups, advPerGroup);
-        var pairsHtml = seedPairs.length > 0 ? '<div class="max-w-md w-full"><p class="text-[9px] font-mono text-dc-text/40 uppercase tracking-widest mb-3">Projected Seeding (Cross-Match)</p><div class="grid grid-cols-2 gap-2">'
-          + seedPairs.map(function(p) {
-            return '<div class="flex items-center justify-between bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-xs">'
-              + '<span class="text-white/80 font-semibold">' + p.p1Label + '</span>'
-              + '<span class="text-dc-text/30 text-[9px] mx-1">vs</span>'
-              + '<span class="text-white/80 font-semibold">' + p.p2Label + '</span></div>';
-          }).join('') + '</div></div>' : '';
+        var pairsHtml = '';
+        if (poCg) {
+          pairsHtml = '<div class="max-w-2xl w-full mt-2">'
+            + '<div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-left">'
+            + '<div class="toc-sched-card"><div class="toc-sched-card-top"><span class="toc-sched-pill toc-sched-pill--amber">Playoff Round (P1–P4)</span><span class="text-[11px] font-mono text-dc-text">2nd &amp; 3rd Place</span></div>'
+            + '<div class="space-y-1.5 text-xs font-semibold"><div class="flex justify-between"><span>P1 · A2 vs B3</span><span class="text-dc-text">&rarr; QF3</span></div><div class="flex justify-between"><span>P2 · B2 vs A3</span><span class="text-dc-text">&rarr; QF4</span></div><div class="flex justify-between"><span>P3 · C2 vs D3</span><span class="text-dc-text">&rarr; QF1</span></div><div class="flex justify-between"><span>P4 · D2 vs C3</span><span class="text-dc-text">&rarr; QF2</span></div></div></div>'
+            + '<div class="toc-sched-card"><div class="toc-sched-card-top"><span class="toc-sched-pill toc-sched-pill--accent">Quarter-Finals (QF1–QF4)</span><span class="text-[11px] font-mono text-dc-text">1st Direct + Winners</span></div>'
+            + '<div class="space-y-1.5 text-xs font-semibold"><div class="flex justify-between"><span>QF1 · A1 vs Winner P3</span><span class="text-dc-text">&rarr; SF1</span></div><div class="flex justify-between"><span>QF2 · B1 vs Winner P4</span><span class="text-dc-text">&rarr; SF1</span></div><div class="flex justify-between"><span>QF3 · C1 vs Winner P1</span><span class="text-dc-text">&rarr; SF2</span></div><div class="flex justify-between"><span>QF4 · D1 vs Winner P2</span><span class="text-dc-text">&rarr; SF2</span></div></div></div>'
+            + '</div></div>';
+        } else if (seedPairs.length > 0) {
+          pairsHtml = '<div class="max-w-md w-full"><p class="text-[10px] font-mono text-dc-text uppercase tracking-widest mb-3">Projected Seeding (Cross-Match)</p><div class="grid grid-cols-2 gap-2">'
+            + seedPairs.map(function(p) {
+              return '<div class="toc-sched-card py-2 px-3 flex-row items-center justify-between text-xs font-semibold">'
+                + '<span>' + p.p1Label + '</span>'
+                + '<span class="text-dc-text text-[10px] mx-1">vs</span>'
+                + '<span>' + p.p2Label + '</span></div>';
+            }).join('') + '</div></div>';
+        }
 
-        container.innerHTML = '<div class="flex flex-col items-center justify-center py-16 text-center">'
-          + '<div class="w-16 h-16 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-5">'
-          + '<i data-lucide="clock" class="w-8 h-8 text-amber-400/60"></i></div>'
-          + '<h3 class="text-lg font-bold text-white mb-2">Playoff Bracket Pending</h3>'
-          + '<p class="text-sm text-dc-text max-w-md mb-6">Complete the Group Stage to seed the top <span class="text-white font-bold">' + totalAdv + '</span> ' + ((window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams') + ' into the playoff bracket.</p>'
+        container.innerHTML = '<div class="flex flex-col items-center justify-center py-12 text-center">'
+          + '<div class="w-14 h-14 rounded-2xl bg-amber-500/10 border border-amber-500/20 flex items-center justify-center mb-4">'
+          + '<i data-lucide="clock" class="w-7 h-7 text-amber-400"></i></div>'
+          + '<h3 class="text-lg font-bold mb-2">Playoff Bracket Pending</h3>'
+          + '<p class="text-sm text-dc-text max-w-md mb-5">Finish Group Stage matches and confirm standings to advance the top <strong class="font-bold">' + totalAdv + '</strong> ' + ((window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams') + ' into ' + (poCg ? 'Playoffs &amp; Quarter-Finals.' : 'the playoff bracket.') + '</p>'
           + pairsHtml
-          + '<button disabled class="mt-6 px-6 py-2.5 bg-dc-panel border border-dc-border text-dc-text text-xs font-bold uppercase tracking-widest rounded-lg opacity-50 cursor-not-allowed">'
-          + '<i data-lucide="trophy" class="w-3.5 h-3.5 inline mr-1.5"></i>Generate Playoffs</button></div>';
+          + '<button type="button" data-click="TOC.brackets.switchSubTab" data-click-args="[&quot;groups&quot;]" class="mt-6 toc-sched-btn toc-sched-btn--accent px-4 py-2 text-xs">'
+          + '<i data-lucide="arrow-left" class="w-3.5 h-3.5"></i> Back to Group Stage</button></div>';
       } else if (isGroupPlayoff && hasGroups && groupsFinalized) {
         container.innerHTML = '<div class="flex flex-col items-center justify-center py-16 text-center">'
           + '<div class="w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/20 flex items-center justify-center mb-5">'
-          + '<i data-lucide="zap" class="w-8 h-8 text-emerald-400/60"></i></div>'
-          + '<h3 class="text-lg font-bold text-white mb-2">Group Stage Complete</h3>'
-          + '<p class="text-sm text-dc-text max-w-md mb-6">All groups finalized. Generate the playoff bracket from group standings.</p>'
-          + '<button data-click="TOC.brackets.generatePlayoffs" class="px-6 py-3 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-xl hover:opacity-90 transition-opacity shadow-lg shadow-theme/20">'
+          + '<i data-lucide="zap" class="w-8 h-8 text-emerald-400"></i></div>'
+          + '<h3 class="text-lg font-bold mb-2">Group Stage Complete</h3>'
+          + '<p class="text-sm text-dc-text max-w-md mb-6">All groups finalized. Generate the knockout bracket directly from confirmed group standings.</p>'
+          + '<button data-click="TOC.brackets.generatePlayoffs" class="px-6 py-3 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-xl hover:opacity-90 transition-opacity shadow-lg">'
           + '<i data-lucide="trophy" class="w-4 h-4 inline mr-2"></i>Generate Playoffs</button></div>';
       } else {
         container.innerHTML = '<div class="flex flex-col items-center justify-center py-16 text-center">'
           + '<div class="w-16 h-16 rounded-2xl bg-dc-panel border border-dc-border flex items-center justify-center mb-5">'
-          + '<i data-lucide="git-branch" class="w-8 h-8 text-dc-text/20"></i></div>'
-          + '<h3 class="text-lg font-bold text-white mb-2">No Bracket Generated</h3>'
-          + '<p class="text-sm text-dc-text max-w-sm mb-6">Click <strong class="text-white">Generate</strong> above to create the bracket from current registrations.</p></div>';
+          + '<i data-lucide="git-branch" class="w-8 h-8 text-dc-text/40"></i></div>'
+          + '<h3 class="text-lg font-bold mb-2">No Bracket Generated</h3>'
+          + '<p class="text-sm text-dc-text max-w-sm mb-6">Click <strong>Generate</strong> above to create the bracket from current registrations.</p></div>';
       }
       iconsRefresh();
       return;
     }
+
+    if (btnGen)   btnGen.classList.add('hidden');
+    if (btnReset) btnReset.classList.remove('hidden');
+    if (btnPub)   btnPub.classList.toggle('hidden', !!data.bracket.is_finalized);
 
     // Bracket exists — show info bar
     var b = data.bracket;
@@ -2167,30 +2190,328 @@
   }
 
   function openGroupConfig() {
-    // Pre-fill from current data if available
-    var cur = groupsData && groupsData.stage ? groupsData.stage : {};
-    var numG = cur.num_groups || 4;
-    var gSize = cur.group_size || 4;
-    var gFmt = cur.format || 'round_robin';
-    var gAdv = cur.advancement_count_per_group || 2;
+    return openFormatAdvisor('group_playoff');
+  }
 
-    var html = '<div class="p-6 space-y-4">'
-      + '<h3 class="font-display font-black text-lg text-white">Configure Groups</h3>'
-      + '<div class="grid grid-cols-2 gap-3">'
-      + '<div><label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Groups</label>'
-      + '<input id="gc-num-groups" type="number" value="' + numG + '" min="2" max="32" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none"></div>'
-      + '<div><label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Group Size</label>'
-      + '<input id="gc-group-size" type="number" value="' + gSize + '" min="2" max="16" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none"></div>'
-      + '<div><label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Format</label>'
-      + '<select id="gc-format" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none">'
-      + '<option value="round_robin"' + (gFmt === 'round_robin' ? ' selected' : '') + '>Round Robin</option>'
-      + '<option value="double_round_robin"' + (gFmt === 'double_round_robin' ? ' selected' : '') + '>Double RR</option></select></div>'
-      + '<div><label class="text-[9px] font-bold text-dc-text uppercase tracking-widest block mb-1">Advance Per Group</label>'
-      + '<input id="gc-advance" type="number" value="' + gAdv + '" min="1" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2 text-white text-xs focus:border-theme outline-none"></div>'
-      + '</div>'
-      + '<button data-click="TOC.brackets.confirmGroupConfig" class="w-full py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Save Configuration</button>'
+  function _buildAdvisorRecommendations(meta) {
+    var count = Number(meta.confirmed_count || window.TOC_CONFIG?.confirmedCount || 0) || Number(meta.max_participants || 16) || 16;
+    var cat = String(meta.game_category || window.TOC_CONFIG?.gameCategory || '').toLowerCase();
+    var slugG = String(meta.game_slug || window.TOC_CONFIG?.gameSlug || '').toLowerCase();
+    var isBR = cat.includes('battle_royale') || slugG.includes('pubg') || slugG.includes('free-fire') || slugG.includes('apex');
+    var isSports = cat.includes('sports') || slugG.includes('football') || slugG.includes('fc') || slugG.includes('fifa');
+    var isMobaFps = cat.includes('fps') || cat.includes('moba') || slugG.includes('valorant') || slugG.includes('cs') || slugG.includes('dota') || slugG.includes('mlbb');
+    var unit = (window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams';
+    var recs = [];
+
+    if (isBR) {
+      recs.push({
+        id: 'br_lobbies',
+        badge: 'Recommended for Battle Royale',
+        title: 'Lobby Points Series',
+        sub: count + ' ' + unit + ' · Multi-lobby placement + kills leaderboard',
+        format: 'battle_royale',
+        mode: 'standard',
+        groups: 0, size: 0, adv: 0, rr: 1,
+        stages: ['Lobby Series (4–6 drops)', 'Cumulative Points', 'Top 16 Final Lobby'],
+      });
+    }
+
+    if (count >= 18 && count <= 22) {
+      recs.push({
+        id: 'kickoff_20',
+        badge: isSports ? 'Best for ' + count + ' ' + unit : 'Balanced Multi-Stage',
+        title: '4×5 Groups → Playoff + Direct QF',
+        sub: '4 groups of 5 · 1st Direct QF, 2nd–3rd Playoff (P1–P4) · 51 matches',
+        format: 'group_playoff',
+        mode: 'playoff_cross_group',
+        groups: 4, size: 5, adv: 3, rr: 1,
+        stages: ['4×5 Groups (40)', 'Playoff P1–P4 (4)', 'QF · SF · Final (7)'],
+      });
+    }
+
+    if (count >= 16 && count <= 20) {
+      recs.push({
+        id: 'cl_6x3_sc',
+        badge: '3-Stage + Second Chance',
+        title: '6×3 Groups → Second Chance → R16',
+        sub: 'Top 2 direct + Best #3 Second Chance group → 16-player bracket',
+        format: 'group_playoff',
+        mode: 'play_in_second_chance',
+        groups: 6, size: 3, adv: 2, rr: 1,
+        stages: ['6×3 Groups (18)', 'Second Chance (15)', 'R16 to Final (15)'],
+      });
+    }
+
+    // Flexible auto-groups calculation for any player count >= 8
+    var gCount = count >= 28 ? 8 : (count >= 16 ? 4 : (count >= 10 ? 2 : 2));
+    var gSize = Math.max(3, Math.ceil(count / gCount));
+    var gAdv = gSize >= 4 ? 2 : 1;
+    var gMatches = gCount * ((gSize * (gSize - 1)) / 2);
+    var koMatches = Math.max(1, gCount * gAdv - 1);
+    recs.push({
+      id: 'groups_std',
+      badge: 'Classic Cup',
+      title: gCount + ' Groups × ' + gSize + ' → Top ' + gAdv + ' Knockout',
+      sub: (gMatches + koMatches) + ' total matches · Group tables + bracket',
+      format: 'group_playoff',
+      mode: 'standard',
+      groups: gCount, size: gSize, adv: gAdv, rr: 1,
+      stages: [gCount + '×' + gSize + ' Groups (' + gMatches + ')', 'Knockout Top ' + (gCount * gAdv) + ' (' + koMatches + ')'],
+    });
+
+    recs.push({
+      id: 'double_elim',
+      badge: isMobaFps ? 'Pro ' + (meta.game_name || 'Esports') + ' Standard' : 'Second-Life Bracket',
+      title: 'Double Elimination',
+      sub: count + ' ' + unit + ' · Upper + Lower bracket → Grand Final',
+      format: 'double_elimination',
+      mode: 'standard',
+      groups: 0, size: 0, adv: 0, rr: 1,
+      stages: ['Upper Bracket', 'Lower Bracket', 'Grand Final'],
+    });
+
+    recs.push({
+      id: 'single_elim',
+      badge: 'Fastest (1 Session)',
+      title: 'Single Elimination Knockout',
+      sub: count + ' ' + unit + ' · ' + Math.max(1, count - 1) + ' matches · Instant bracket',
+      format: 'single_elimination',
+      mode: 'standard',
+      groups: 0, size: 0, adv: 0, rr: 1,
+      stages: ['Round 1 (with Byes)', 'QF · SF · Final'],
+    });
+
+    recs.push({
+      id: 'swiss',
+      badge: 'Skill-Matched Pairing',
+      title: 'Swiss System League',
+      sub: Math.min(7, Math.max(3, Math.ceil(Math.log2(Math.max(4, count))))) + ' rounds · Equal-score matchups',
+      format: 'swiss',
+      mode: 'standard',
+      groups: 0, size: 0, adv: 0, rr: 1,
+      stages: ['Dynamic Score Pairings', 'Standings Tiebreakers'],
+    });
+
+    recs.push({
+      id: 'round_robin',
+      badge: count <= 10 ? 'Best for Small League' : 'Full League',
+      title: 'Single Round-Robin League',
+      sub: 'Everyone plays everyone · ' + ((count * (count - 1)) / 2) + ' matches',
+      format: 'round_robin',
+      mode: 'standard',
+      groups: 0, size: 0, adv: 0, rr: 1,
+      stages: ['Full League Table', 'Points & Goal Diff'],
+    });
+
+    return recs;
+  }
+
+  function _renderAdvisorRoadmapHtml(stateObj) {
+    var stages = [];
+    if (stateObj.format === 'group_playoff') {
+      var ng = Math.max(2, Number(stateObj.groups) || 4);
+      var gs = Math.max(2, Number(stateObj.size) || 5);
+      var adv = Math.max(1, Number(stateObj.adv) || 2);
+      var rrMult = stateObj.rr === 2 ? 2 : 1;
+      var s1 = ng * ((gs * (gs - 1)) / 2) * rrMult;
+      if (stateObj.mode === 'playoff_cross_group') {
+        stages = [
+          { step: 'Stage 1', name: ng + '×' + gs + ' Group Stage', detail: s1 + ' matches · 1st Direct QF · 2nd–3rd Playoff' },
+          { step: 'Stage 2', name: 'Playoff Round (P1–P4)', detail: '4 cross-group matches · 4th–5th eliminated' },
+          { step: 'Stage 3', name: 'QF → SF → Grand Final', detail: '7 elimination matches · 51 total matches' },
+        ];
+      } else if (stateObj.mode === 'play_in_second_chance') {
+        var scMatches = (ng * (ng - 1)) / 2;
+        var koTotal = ng * 2 + 4;
+        stages = [
+          { step: 'Stage 1', name: ng + '×' + gs + ' Group Stage', detail: s1 + ' matches · Top 2 direct' },
+          { step: 'Stage 2', name: 'Second Chance Group', detail: scMatches + ' matches · #3 teams play fresh table' },
+          { step: 'Stage 3', name: 'Knockout (' + koTotal + ')', detail: (koTotal - 1) + ' matches to Champion' },
+        ];
+      } else {
+        var advTot = ng * adv;
+        stages = [
+          { step: 'Stage 1', name: ng + '×' + gs + ' Group Stage', detail: s1 + ' matches · Top ' + adv + ' per group qualify' },
+          { step: 'Stage 2', name: 'Knockout (' + advTot + ')', detail: Math.max(1, advTot - 1) + ' elimination matches to Champion' },
+        ];
+      }
+    } else if (stateObj.format === 'single_elimination') {
+      stages = [
+        { step: 'Stage 1', name: 'Single Elimination Bracket', detail: 'Auto-byes to power-of-2 · Lose once = eliminated' },
+        { step: 'Stage 2', name: 'Grand Final', detail: '1 Champion · Fastest schedule' },
+      ];
+    } else if (stateObj.format === 'double_elimination') {
+      stages = [
+        { step: 'Stage 1', name: 'Upper & Lower Brackets', detail: 'Two losses to be eliminated · Fair recovery' },
+        { step: 'Stage 2', name: 'Grand Final', detail: 'Upper Winner vs Lower Winner' },
+      ];
+    } else if (stateObj.format === 'swiss') {
+      stages = [
+        { step: 'Stage 1', name: 'Swiss Rounds', detail: 'Players face opponents with matching W-L record' },
+        { step: 'Stage 2', name: 'Standings Crown', detail: 'Buchholz & head-to-head tiebreakers' },
+      ];
+    } else if (stateObj.format === 'round_robin') {
+      stages = [
+        { step: 'Stage 1', name: 'Full League Table', detail: 'Every participant plays every other participant' },
+        { step: 'Stage 2', name: 'Final Table', detail: 'Highest points wins championship' },
+      ];
+    } else {
+      stages = [
+        { step: 'Stage 1', name: 'Lobby Drop Series', detail: 'Multi-lobby placement + elimination points' },
+        { step: 'Stage 2', name: 'Aggregate Leaderboard', detail: 'Highest series score wins' },
+      ];
+    }
+    return '<div class="toc-fmt-roadmap">'
+      + stages.map(function(st, i) {
+          return (i > 0 ? '<span class="toc-fmt-arrow" aria-hidden="true">&rarr;</span>' : '')
+            + '<div class="toc-fmt-stage"><small>' + st.step + '</small><strong>' + st.name + '</strong><span>' + st.detail + '</span></div>';
+        }).join('')
       + '</div>';
-    showOverlay('group-config-overlay', html);
+  }
+
+  async function openFormatAdvisor(preferredFormat) {
+    var meta = {};
+    try {
+      meta = await API.get('brackets/format-config/');
+    } catch (e) { meta = {}; }
+
+    var curFmt = preferredFormat || meta.tournament_format || (window.TOC_CONFIG || {}).tournamentFormat || 'group_playoff';
+    var curMode = meta.playoff_cross_group ? 'playoff_cross_group' : (meta.play_in_enabled ? 'play_in_second_chance' : 'standard');
+    var gs = meta.group_stage || {};
+    var gCur = groupsData && groupsData.stage ? groupsData.stage : {};
+    var stateObj = {
+      format: curFmt,
+      mode: curMode,
+      groups: Number(gs.num_groups || gCur.num_groups || 4) || 4,
+      size: Number(gs.group_size || gCur.group_size || 5) || 5,
+      adv: Number(gs.advancement_count || gCur.advancement_count_per_group || (curMode === 'playoff_cross_group' ? 3 : 2)) || 2,
+      rr: (gs.format || gCur.format) === 'double_round_robin' ? 2 : 1,
+    };
+
+    var recs = _buildAdvisorRecommendations(meta);
+    var gameLabel = meta.game_name || (window.TOC_CONFIG || {}).gameName || 'Game';
+    var countLabel = (meta.confirmed_count || (window.TOC_CONFIG || {}).confirmedCount || 0) + ' confirmed ' + ((window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams');
+    var locked = !!meta.format_locked;
+
+    var recCardsHtml = recs.map(function(r) {
+      var active = r.format === stateObj.format && (r.format !== 'group_playoff' || r.mode === stateObj.mode);
+      return '<button type="button" class="toc-fmt-rec' + (active ? ' is-active' : '') + '" data-fmt-rec="' + esc(r.id) + '">'
+        + '<span class="toc-fmt-badge">' + esc(r.badge) + '</span>'
+        + '<strong>' + esc(r.title) + '</strong>'
+        + '<span class="toc-fmt-sub">' + esc(r.sub) + '</span>'
+        + '<div class="toc-fmt-tags">' + r.stages.map(function(s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>'
+        + '</button>';
+    }).join('');
+
+    var html = '<div class="toc-fmt-modal">'
+      + '<div class="toc-fmt-head">'
+      + '<div><p class="toc-fmt-eyebrow">' + esc(gameLabel) + ' · ' + esc(countLabel) + '</p>'
+      + '<h3 class="toc-fmt-title">Tournament Format Advisor &amp; Setup</h3></div>'
+      + '<button type="button" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;group-config-overlay&quot;]" class="toc-sched-btn">Close</button>'
+      + '</div>'
+      + (locked ? '<div class="toc-fmt-lock-note">Draws, brackets, or matches already exist. Reset active stages in TOC before switching primary tournament format.</div>' : '')
+      + '<div class="toc-fmt-sec-label">Recommended formats for ' + esc(gameLabel) + ' (' + esc(countLabel) + ')</div>'
+      + '<div class="toc-fmt-recs">' + recCardsHtml + '</div>'
+      + '<div class="toc-fmt-sec-label">Live Tournament Roadmap Preview</div>'
+      + '<div id="toc-fmt-roadmap-host">' + _renderAdvisorRoadmapHtml(stateObj) + '</div>'
+      + '<div id="toc-fmt-group-fields" class="toc-fmt-fields' + (stateObj.format === 'group_playoff' ? '' : ' hidden') + '">'
+      + '<div><label>Groups</label><input id="fa-groups" type="number" min="2" max="32" value="' + stateObj.groups + '"></div>'
+      + '<div><label>Players / Group</label><input id="fa-size" type="number" min="2" max="16" value="' + stateObj.size + '"></div>'
+      + '<div><label>Advance / Group</label><input id="fa-adv" type="number" min="1" max="16" value="' + stateObj.adv + '"></div>'
+      + '<div><label>Group Matches</label><select id="fa-rr"><option value="round_robin"' + (stateObj.rr === 1 ? ' selected' : '') + '>Single RR</option><option value="double_round_robin"' + (stateObj.rr === 2 ? ' selected' : '') + '>Double RR</option></select></div>'
+      + '<div style="grid-column:1/-1"><label>Qualification Mode</label><select id="fa-mode">'
+      + '<option value="playoff_cross_group"' + (stateObj.mode === 'playoff_cross_group' ? ' selected' : '') + '>1st Direct QF + 2nd &amp; 3rd Cross-Group Playoff (P1–P4)</option>'
+      + '<option value="play_in_second_chance"' + (stateObj.mode === 'play_in_second_chance' ? ' selected' : '') + '>Top N Direct + Second Chance Group Stage</option>'
+      + '<option value="standard"' + (stateObj.mode === 'standard' ? ' selected' : '') + '>Standard Group Top N Direct Knockout</option>'
+      + '</select></div>'
+      + '</div>'
+      + '<div class="toc-fmt-foot">'
+      + '<button type="button" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;group-config-overlay&quot;]" class="toc-sched-btn">Cancel</button>'
+      + '<button type="button" id="fa-save-btn" class="toc-sched-btn toc-sched-btn--accent px-5 py-2.5 text-xs"' + (locked ? ' disabled' : '') + '>Apply Format &amp; Save</button>'
+      + '</div></div>';
+
+    showOverlay('group-config-overlay', html, { maxWidthClass: 'max-w-4xl max-h-[90vh] overflow-y-auto' });
+    var root = document.getElementById('group-config-overlay');
+    if (!root) return;
+
+    function syncPreview() {
+      var roadHost = root.querySelector('#toc-fmt-roadmap-host');
+      var gpBox = root.querySelector('#toc-fmt-group-fields');
+      if (gpBox) gpBox.classList.toggle('hidden', stateObj.format !== 'group_playoff');
+      if (roadHost) roadHost.innerHTML = _renderAdvisorRoadmapHtml(stateObj);
+      root.querySelectorAll('[data-fmt-rec]').forEach(function(btn) {
+        var r = recs.find(function(x) { return x.id === btn.dataset.fmtRec; });
+        var active = r && r.format === stateObj.format && (r.format !== 'group_playoff' || r.mode === stateObj.mode);
+        btn.classList.toggle('is-active', !!active);
+      });
+    }
+
+    root.querySelectorAll('[data-fmt-rec]').forEach(function(btn) {
+      btn.addEventListener('click', function() {
+        var r = recs.find(function(x) { return x.id === btn.dataset.fmtRec; });
+        if (!r) return;
+        stateObj.format = r.format;
+        stateObj.mode = r.mode;
+        if (r.format === 'group_playoff') {
+          stateObj.groups = r.groups;
+          stateObj.size = r.size;
+          stateObj.adv = r.adv;
+          stateObj.rr = r.rr;
+          root.querySelector('#fa-groups').value = r.groups;
+          root.querySelector('#fa-size').value = r.size;
+          root.querySelector('#fa-adv').value = r.adv;
+          root.querySelector('#fa-rr').value = r.rr === 2 ? 'double_round_robin' : 'round_robin';
+          root.querySelector('#fa-mode').value = r.mode;
+        }
+        syncPreview();
+      });
+    });
+
+    ['#fa-groups', '#fa-size', '#fa-adv', '#fa-rr', '#fa-mode'].forEach(function(sel) {
+      var inp = root.querySelector(sel);
+      if (!inp) return;
+      inp.addEventListener('input', function() {
+        stateObj.groups = parseInt(root.querySelector('#fa-groups').value, 10) || 4;
+        stateObj.size = parseInt(root.querySelector('#fa-size').value, 10) || 4;
+        stateObj.adv = parseInt(root.querySelector('#fa-adv').value, 10) || 2;
+        stateObj.rr = root.querySelector('#fa-rr').value === 'double_round_robin' ? 2 : 1;
+        stateObj.mode = root.querySelector('#fa-mode').value || 'standard';
+        syncPreview();
+      });
+    });
+
+    var saveBtn = root.querySelector('#fa-save-btn');
+    if (saveBtn) {
+      saveBtn.addEventListener('click', async function() {
+        saveBtn.disabled = true;
+        try {
+          var body = {
+            tournament_format: stateObj.format,
+            group_playoff_mode: stateObj.mode,
+          };
+          if (stateObj.format === 'group_playoff') {
+            body.group_config = {
+              num_groups: stateObj.groups,
+              group_size: stateObj.size,
+              advancement_count: stateObj.adv,
+              format: stateObj.rr === 2 ? 'double_round_robin' : 'round_robin',
+            };
+          }
+          var res = await API.post('brackets/format-config/', body);
+          toast('Tournament format saved', 'success');
+          closeOverlay('group-config-overlay');
+          if (res && res.format_switched) {
+            window.location.hash = 'brackets';
+            window.location.reload();
+          } else {
+            refresh({ force: true, useCache: false });
+          }
+        } catch (err) {
+          toast(parseError(err), 'error');
+          saveBtn.disabled = false;
+        }
+      });
+    }
   }
 
   async function confirmGroupConfig() {
@@ -2609,21 +2930,29 @@
   /* ================================================================
    *  OVERLAY HELPERS
    * ================================================================ */
-  function showOverlay(id, innerHtml) {
+  function showOverlay(id, innerHtml, opts) {
     var existing = document.getElementById(id);
     if (existing) existing.remove();
+    var widthCls = (opts && opts.maxWidthClass) ? opts.maxWidthClass : 'max-w-md';
     var modal = document.createElement('div');
     modal.id = id;
-    modal.className = 'fixed inset-0 z-[110] flex items-center justify-center';
+    modal.className = 'fixed inset-0 z-[110] flex items-center justify-center p-4';
     modal.innerHTML = '<div class="absolute inset-0 bg-black/80 backdrop-blur-md" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;' + id + '&quot;]"></div>'
-      + '<div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full max-w-md relative z-10 overflow-hidden">'
+      + '<div class="bg-dc-surface border border-dc-borderLight shadow-[0_20px_60px_rgba(0,0,0,0.8)] rounded-xl w-full ' + widthCls + ' relative z-10 overflow-hidden" style="background:var(--ws-surface,#141419);color:var(--ws-ink,#f5f3ed)">'
       + '<div class="h-1 w-full bg-theme"></div>' + innerHtml + '</div>';
     document.body.appendChild(modal);
+    modal._escHandler = function(ev) {
+      if (ev.key === 'Escape') closeOverlay(id);
+    };
+    document.addEventListener('keydown', modal._escHandler);
   }
 
   function closeOverlay(id) {
     var el = document.getElementById(id);
-    if (el) el.remove();
+    if (el) {
+      if (el._escHandler) document.removeEventListener('keydown', el._escHandler);
+      el.remove();
+    }
   }
 
   /* --- Match card interaction -------------------------------- */
@@ -2726,10 +3055,10 @@
     if (pointsSys.win != null) items.push({ icon: 'hash', label: 'Points', value: 'W=' + (pointsSys.win || 3) + '  D=' + (pointsSys.draw != null ? pointsSys.draw : 1) + '  L=' + (pointsSys.loss != null ? pointsSys.loss : 0) });
 
     var chips = items.map(function(it) {
-      return '<div class="flex items-center gap-2 px-3 py-2 bg-dc-bg/50 border border-dc-border/30 rounded-lg">'
-        + '<i data-lucide="' + it.icon + '" class="w-3 h-3 text-dc-text/40 flex-shrink-0"></i>'
-        + '<span class="text-[10px] text-dc-text/60 font-bold uppercase tracking-widest">' + it.label + '</span>'
-        + '<span class="text-[11px] text-white/80 font-medium">' + it.value + '</span></div>';
+      return '<div class="flex items-center gap-2 px-3 py-2 border border-dc-border/30 rounded-lg" style="background:var(--ws-raised,rgba(255,255,255,0.03))">'
+        + '<i data-lucide="' + it.icon + '" class="w-3 h-3 flex-shrink-0" style="color:var(--ws-muted)"></i>'
+        + '<span class="text-[10px] font-bold uppercase tracking-widest" style="color:var(--ws-muted)">' + it.label + '</span>'
+        + '<span class="text-[11px] font-semibold" style="color:var(--ws-ink)">' + it.value + '</span></div>';
     }).join('');
 
     return '<div class="mb-5 p-4 glass-box rounded-xl border border-dc-border/30 bg-gradient-to-r from-dc-panel/20 to-transparent">'
@@ -3045,6 +3374,7 @@
     openGroupConfig: openGroupConfig, confirmGroupConfig: confirmGroupConfig,
     openMultiStageFormat: openMultiStageFormat, saveMultiStageFormat: saveMultiStageFormat, applyKickoffPreset: applyKickoffPreset,
     openFormatConfig: openFormatConfig,
+    openFormatAdvisor: openFormatAdvisor,
     confirmFormatConfig: confirmFormatConfig,
     closeFormatConfig: closeFormatConfig,
     drawGroups: drawGroups, resetGroups: resetGroups, generateGroupMatches: generateGroupMatches,

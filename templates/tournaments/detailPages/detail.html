@@ -614,6 +614,138 @@
         font-weight: 700;
     }
 
+    .dt-roadmap-strip {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.5rem;
+        align-items: center;
+        padding: 0.75rem 1rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+        background: rgba(255, 255, 255, 0.02);
+    }
+
+    .dt-roadmap-step {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.45rem;
+        padding: 0.35rem 0.7rem;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.09);
+        font-size: 11px;
+        font-weight: 600;
+        color: #f5f3ed;
+    }
+
+    .dt-roadmap-badge {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.24rem 0.6rem;
+        border-radius: 999px;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: #e5c178;
+        background: rgba(229, 193, 120, 0.12);
+        border: 1px solid rgba(229, 193, 120, 0.28);
+    }
+
+    .dt-mc-toolbar {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        justify-content: space-between;
+        gap: 0.75rem;
+        padding: 1rem 1.25rem;
+        border-radius: 1rem;
+        background: #141419;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+    }
+
+    .dt-mc-pills {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 0.375rem;
+    }
+
+    .dt-mc-pill {
+        padding: 0.35rem 0.75rem;
+        border-radius: 999px;
+        font-size: 11px;
+        font-weight: 600;
+        color: #a1a1aa;
+        background: rgba(255, 255, 255, 0.04);
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        cursor: pointer;
+        transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .dt-mc-pill:hover {
+        color: #f5f3ed;
+        background: rgba(255, 255, 255, 0.08);
+    }
+
+    .dt-mc-pill.is-active {
+        color: #111115;
+        background: #e5c178;
+        border-color: #e5c178;
+    }
+
+    .dt-mc-select {
+        background: #1b1b22;
+        color: #f5f3ed;
+        border: 1px solid rgba(255, 255, 255, 0.12);
+        border-radius: 0.625rem;
+        padding: 0.36rem 0.75rem;
+        font-size: 12px;
+        font-weight: 600;
+    }
+
+    .dt-mc-card {
+        border-radius: 1rem;
+        background: #141419;
+        border: 1px solid rgba(255, 255, 255, 0.08);
+        overflow: hidden;
+    }
+
+    .dt-mc-row {
+        padding: 0.9rem 1.1rem;
+        border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+        transition: background 0.15s ease;
+    }
+
+    .dt-mc-row:last-child {
+        border-bottom: none;
+    }
+
+    .dt-mc-row:hover {
+        background: rgba(255, 255, 255, 0.025);
+    }
+
+    .dt-mc-row.is-live {
+        background: linear-gradient(90deg, rgba(239, 68, 68, 0.08), transparent 45%);
+    }
+
+    .dt-mc-grid {
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 78px minmax(0, 1fr);
+        align-items: center;
+        gap: 0.625rem;
+    }
+
+    @media (max-width: 480px) {
+        .dt-mc-row {
+            padding: 0.75rem 0.85rem;
+        }
+        .dt-mc-grid {
+            grid-template-columns: minmax(0, 1fr) 64px minmax(0, 1fr);
+            gap: 0.4rem;
+        }
+    }
+
 {% include "tournaments/detailPages/widgets/_widget_styles.html" %}
 
     .noise-overlay {
@@ -1099,60 +1231,66 @@
                         </div>
 
                         {% if matches %}
+                        {% if match_filter_groups %}
+                        <div class="flex flex-wrap items-center gap-2 mb-3">
+                            <button type="button" class="dt-mc-pill" :class="{ 'is-active': matchGroupFilter === 'all' }" @click="matchGroupFilter = 'all'">All groups</button>
+                            {% for grp in match_filter_groups %}
+                            <button type="button" class="dt-mc-pill" :class="{ 'is-active': matchGroupFilter === '{{ grp|escapejs }}' }" @click="matchGroupFilter = '{{ grp|escapejs }}'">{{ grp }}</button>
+                            {% endfor %}
+                        </div>
+                        {% endif %}
                         {% regroup matches by schedule_day_key as schedule_day_groups %}
                         <div class="space-y-4">
                             {% for day_group in schedule_day_groups %}
-                            <section class="rounded-2xl border border-white/10 bg-[#17171d] overflow-hidden">
-                                <header class="px-5 py-3.5 border-b border-white/[0.07] bg-white/[0.02] flex items-center justify-between">
-                                    <h4 class="text-sm font-bold text-white">{{ day_group.list.0.schedule_day_label|default:'Date TBA' }}</h4>
-                                    <span class="text-xs font-medium text-gray-400">{{ day_group.list|length }} {% if day_group.list|length == 1 %}match{% else %}matches{% endif %}</span>
+                            <section class="dt-mc-card">
+                                <header class="px-4 sm:px-5 py-3 border-b border-white/[0.07] bg-white/[0.02] flex items-center justify-between gap-2">
+                                    <h4 class="text-sm font-bold text-[#f5f3ed]">{{ day_group.list.0.schedule_day_label|default:'Schedule TBA' }}</h4>
+                                    <span class="text-xs font-medium text-gray-400 tabular-nums">{{ day_group.list|length }} {% if day_group.list|length == 1 %}match{% else %}matches{% endif %}</span>
                                 </header>
 
-                                <div class="divide-y divide-white/[0.06]">
+                                <div>
                                     {% for match in day_group.list %}
-                                    {% if match.id and match.ui_status == 'completed' %}
-                                    <article class="px-4 sm:px-5 py-3.5 hover:bg-white/[0.025] transition-colors cursor-pointer"
-                                      data-report-href="{% url 'tournaments:match_detail' tournament.slug match.id %}">
-                                    {% elif match.id and match.ui_status == 'live' %}
-                                    <article class="px-4 sm:px-5 py-3.5 hover:bg-white/[0.025] transition-colors cursor-pointer"
-                                      data-report-href="{% url 'tournaments:match_detail' tournament.slug match.id %}">
-                                    {% else %}
-                                    <article class="px-4 sm:px-5 py-3.5 hover:bg-white/[0.02] transition-colors">
-                                    {% endif %}
+                                    <article class="dt-mc-row {% if match.ui_status == 'live' %}is-live{% endif %} {% if match.id %}cursor-pointer{% endif %}"
+                                      x-show="matchGroupFilter === 'all' || matchGroupFilter === '{{ match.group_name|default:""|escapejs }}'"
+                                      {% if match.id %}data-report-href="{% url 'tournaments:match_detail' tournament.slug match.id %}"{% endif %}>
                                         <div class="flex items-center justify-between gap-2 mb-2">
-                                            <span class="text-[11px] font-medium text-gray-400">{{ match.stage_label|default:match.match_label }}</span>
+                                            <span class="text-[11px] font-medium text-gray-400 truncate">{{ match.stage_label|default:match.match_label }}{% if match.group_name and match.group_name not in match.stage_label %} · {{ match.group_name }}{% endif %}</span>
                                             {% if match.ui_status == 'completed' and match.id %}
-                                            <a href="{% url 'tournaments:match_detail' tournament.slug match.id %}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#f5dda3] hover:underline">
-                                                <i data-lucide="file-text" class="w-3 h-3"></i> Report
+                                            <a href="{% url 'tournaments:match_detail' tournament.slug match.id %}" class="inline-flex items-center gap-1 text-[11px] font-semibold text-[#e5c178] hover:underline shrink-0">
+                                                Report
                                             </a>
                                             {% elif match.ui_status == 'live' and match.id %}
-                                            <a href="{% url 'tournaments:match_detail' tournament.slug match.id %}" class="inline-flex items-center gap-1 text-[11px] font-bold text-red-400 hover:underline">Watch Live</a>
+                                            <a href="{% url 'tournaments:match_detail' tournament.slug match.id %}" class="inline-flex items-center gap-1 text-[11px] font-bold text-red-400 hover:underline shrink-0">Live</a>
                                             {% elif match.starts_at_relative %}
-                                            <span class="text-[11px] text-gray-500">{{ match.starts_at_relative }}</span>
+                                            <span class="text-[11px] text-gray-500 shrink-0">{{ match.starts_at_relative }}</span>
                                             {% endif %}
                                         </div>
 
-                                        <div class="grid items-center gap-3" style="grid-template-columns: minmax(0, 1fr) 84px minmax(0, 1fr);">
-                                            <div class="flex items-center justify-end gap-2.5 min-w-0 text-right">
-                                                <span class="text-sm font-semibold text-white truncate">{{ match.team1_name }}</span>
-                                                <span class="w-7 h-7 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-bold text-gray-200 flex items-center justify-center shrink-0 uppercase">{{ match.team1_name|slice:":2" }}</span>
+                                        <div class="dt-mc-grid">
+                                            <div class="flex items-center justify-end gap-2 min-w-0 text-right">
+                                                <span class="text-xs sm:text-sm font-semibold text-[#f5f3ed] truncate {% if match.ui_status == 'completed' and not match.team1_is_winner %}opacity-60{% endif %}">{{ match.team1_name|default:'TBD' }}</span>
+                                                <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/[0.08] border border-white/10 text-[10px] sm:text-[11px] font-bold text-gray-200 flex items-center justify-center shrink-0 uppercase overflow-hidden">
+                                                    {% if match.team1_logo_url %}<img src="{{ match.team1_logo_url }}" alt="" class="w-full h-full object-cover">{% else %}{{ match.team1_name|default:'?'|slice:":2" }}{% endif %}
+                                                </span>
                                             </div>
 
                                             <div class="flex flex-col items-center justify-center text-center leading-tight tabular-nums">
                                                 {% if match.ui_status == 'live' %}
                                                 <span class="px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 text-[10px] font-bold tracking-wider uppercase mb-0.5">LIVE</span>
-                                                <span class="text-sm font-extrabold text-white">{{ match.score1|default:0 }} - {{ match.score2|default:0 }}</span>
+                                                <span class="text-sm font-extrabold text-[#f5f3ed]">{{ match.score1|default:0 }} - {{ match.score2|default:0 }}</span>
                                                 {% elif match.ui_status == 'completed' %}
-                                                <span class="text-base font-extrabold text-white">{{ match.score1|default:0 }} - {{ match.score2|default:0 }}</span>
+                                                <span class="text-sm sm:text-base font-extrabold text-[#f5f3ed]">{{ match.score1|default:0 }} - {{ match.score2|default:0 }}</span>
                                                 <span class="text-[10px] font-semibold text-gray-400 uppercase mt-0.5">FT</span>
                                                 {% else %}
-                                                <span class="text-sm font-bold text-gray-100">{{ match.start_time_display|default:match.starts_at_display|default:'TBA' }}</span>
+                                                <span class="text-xs sm:text-sm font-bold text-gray-100">{{ match.start_time_display|default:match.starts_at_display|default:'TBA' }}</span>
                                                 {% endif %}
                                             </div>
 
-                                            <div class="flex items-center justify-start gap-2.5 min-w-0 text-left">
-                                                <span class="w-7 h-7 rounded-full bg-white/[0.08] border border-white/10 text-[11px] font-bold text-gray-200 flex items-center justify-center shrink-0 uppercase">{{ match.team2_name|slice:":2" }}</span>
-                                                <span class="text-sm font-semibold text-white truncate">{{ match.team2_name }}</span>
+                                            <div class="flex items-center justify-start gap-2 min-w-0 text-left">
+                                                <span class="w-6 h-6 sm:w-7 sm:h-7 rounded-full bg-white/[0.08] border border-white/10 text-[10px] sm:text-[11px] font-bold text-gray-200 flex items-center justify-center shrink-0 uppercase overflow-hidden">
+                                                    {% if match.team2_logo_url %}<img src="{{ match.team2_logo_url }}" alt="" class="w-full h-full object-cover">{% else %}{{ match.team2_name|default:'?'|slice:":2" }}{% endif %}
+                                                </span>
+                                                <span class="text-xs sm:text-sm font-semibold text-[#f5f3ed] truncate {% if match.ui_status == 'completed' and not match.team2_is_winner %}opacity-60{% endif %}">{{ match.team2_name|default:'TBD' }}</span>
                                             </div>
                                         </div>
                                     </article>
@@ -1616,7 +1754,7 @@
                                                         </div>
                                                         <span class="bk-name" {% if match.team1_name == 'TBD' %}style="color:#4B5563;font-style:italic;"{% endif %}>{{ match.team1_name|default:'TBD' }}</span>
                                                     </div>
-                                                    <span class="bk-sc">{% if match.ui_status == 'live' or match.ui_status == 'completed' %}{{ match.score1|default:'-' }}{% else %}â€"{% endif %}</span>
+                                                    <span class="bk-sc">{% if match.ui_status == 'live' or match.ui_status == 'completed' %}{{ match.score1|default:'-' }}{% else %}–{% endif %}</span>
                                                 </div>
 
                                                 <div class="bk-vs">VS</div>
@@ -1633,7 +1771,7 @@
                                                         </div>
                                                         <span class="bk-name" {% if match.team2_name == 'TBD' %}style="color:#4B5563;font-style:italic;"{% endif %}>{{ match.team2_name|default:'TBD' }}</span>
                                                     </div>
-                                                    <span class="bk-sc">{% if match.ui_status == 'live' or match.ui_status == 'completed' %}{{ match.score2|default:'-' }}{% else %}â€"{% endif %}</span>
+                                                    <span class="bk-sc">{% if match.ui_status == 'live' or match.ui_status == 'completed' %}{{ match.score2|default:'-' }}{% else %}–{% endif %}</span>
                                                 </div>
                                             </article>
                                             {% endfor %}
@@ -1680,7 +1818,7 @@
                                                         </div>
                                                         <span class="bk-name" {% if match.team1_name == 'TBD' %}style="color:#4B5563;font-style:italic;"{% endif %}>{{ match.team1_name|default:'TBD' }}</span>
                                                     </div>
-                                                    <span class="bk-sc">{% if match.ui_status == 'live' or match.ui_status == 'completed' %}{{ match.score1|default:'-' }}{% else %}â€"{% endif %}</span>
+                                                    <span class="bk-sc">{% if match.ui_status == 'live' or match.ui_status == 'completed' %}{{ match.score1|default:'-' }}{% else %}–{% endif %}</span>
                                                 </div>
 
                                                 <div class="bk-vs">VS</div>
@@ -1697,7 +1835,7 @@
                                                         </div>
                                                         <span class="bk-name" {% if match.team2_name == 'TBD' %}style="color:#4B5563;font-style:italic;"{% endif %}>{{ match.team2_name|default:'TBD' }}</span>
                                                     </div>
-                                                    <span class="bk-sc">{% if match.ui_status == 'live' or match.ui_status == 'completed' %}{{ match.score2|default:'-' }}{% else %}â€"{% endif %}</span>
+                                                    <span class="bk-sc">{% if match.ui_status == 'live' or match.ui_status == 'completed' %}{{ match.score2|default:'-' }}{% else %}–{% endif %}</span>
                                                 </div>
                                             </article>
                                             {% endfor %}
@@ -1743,7 +1881,7 @@
                                                         </div>
                                                         <span class="bk-name" {% if match.team1_name == 'TBD' %}style="color:#4B5563;font-style:italic;"{% endif %}>{{ match.team1_name|default:'TBD' }}</span>
                                                     </div>
-                                                    <span class="bk-sc">{% if match.ui_status == 'live' or match.ui_status == 'completed' %}{{ match.score1|default:'-' }}{% else %}â€"{% endif %}</span>
+                                                    <span class="bk-sc">{% if match.ui_status == 'live' or match.ui_status == 'completed' %}{{ match.score1|default:'-' }}{% else %}–{% endif %}</span>
                                                 </div>
 
                                                 <div class="bk-vs">VS</div>
@@ -1760,7 +1898,7 @@
                                                         </div>
                                                         <span class="bk-name" {% if match.team2_name == 'TBD' %}style="color:#4B5563;font-style:italic;"{% endif %}>{{ match.team2_name|default:'TBD' }}</span>
                                                     </div>
-                                                    <span class="bk-sc">{% if match.ui_status == 'live' or match.ui_status == 'completed' %}{{ match.score2|default:'-' }}{% else %}â€"{% endif %}</span>
+                                                    <span class="bk-sc">{% if match.ui_status == 'live' or match.ui_status == 'completed' %}{{ match.score2|default:'-' }}{% else %}–{% endif %}</span>
                                                 </div>
                                             </article>
                                             {% endfor %}
@@ -1771,6 +1909,79 @@
                                 </div>
                                 {% endif %}
                             </div>
+                            {% elif detail_pre_bracket %}
+                            <div class="dt-roadmap-strip">
+                                <span class="dt-roadmap-badge">Projected Knockout Path</span>
+                                {% for step in detail_pre_bracket.steps %}
+                                <span class="dt-roadmap-step">{{ step }}</span>
+                                {% endfor %}
+                                {% if detail_pre_bracket.provisional_from_standings %}
+                                <span class="text-[11px] font-medium text-emerald-300/90 ml-auto">Updated live from current group standings (provisional until finalized)</span>
+                                {% else %}
+                                <span class="text-[11px] text-gray-400 ml-auto">Group leaders fill direct slots; 2nd &amp; 3rd play off</span>
+                                {% endif %}
+                            </div>
+                            <div id="detail-pre-bracket-tree" class="bracket-tree-container">
+                                <div class="bk-section" data-sec="projected">
+                                    {% for rnd in detail_pre_bracket.rounds %}
+                                    <div class="bk-col">
+                                        <div class="bk-col-title">{{ rnd.round_label }}</div>
+                                        <div class="bk-col-body" style="height:{% if rnd.match_count == 1 %}180px{% elif rnd.match_count == 2 %}300px{% elif rnd.match_count == 3 %}420px{% else %}560px{% endif %}">
+                                            {% for node in rnd.matches %}
+                                            <article class="bk-match bk-tbd">
+                                                <div class="bk-match-head">
+                                                    <span class="bk-mnum">{{ node.mnum }}</span>
+                                                    <span class="bk-badge-up bk-badge-tbd">{{ node.label|default:node.tag }}</span>
+                                                </div>
+                                                <div class="bk-team">
+                                                    <div class="bk-team-meta">
+                                                        <div class="bk-team-avatar">
+                                                            <span class="bk-team-avatar-initial">{{ node.team1|slice:":2"|upper }}</span>
+                                                        </div>
+                                                        <span class="bk-name" style="color:#d6d3cb;">{{ node.team1 }}</span>
+                                                    </div>
+                                                    <span class="bk-sc">–</span>
+                                                </div>
+                                                <div class="bk-vs">VS</div>
+                                                <div class="bk-team">
+                                                    <div class="bk-team-meta">
+                                                        <div class="bk-team-avatar">
+                                                            <span class="bk-team-avatar-initial">{{ node.team2|slice:":2"|upper }}</span>
+                                                        </div>
+                                                        <span class="bk-name" style="color:#d6d3cb;">{{ node.team2 }}</span>
+                                                    </div>
+                                                    <span class="bk-sc">–</span>
+                                                </div>
+                                            </article>
+                                            {% endfor %}
+                                        </div>
+                                    </div>
+                                    {% endfor %}
+                                </div>
+                            </div>
+
+                            {% if group_standings_summary and detail_pre_bracket.provisional_from_standings %}
+                            <div class="px-4 sm:px-6 pb-6">
+                                <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-3 mt-4">
+                                    {% for group in group_standings_summary %}
+                                    <article class="rounded-xl border border-white/10 bg-[#141419] p-4">
+                                        <div class="flex items-center justify-between mb-3 pb-2 border-b border-white/[0.07]">
+                                            <h4 class="font-display font-bold text-sm text-[#f5f3ed]">{{ group.name }}</h4>
+                                            <span class="text-[10px] uppercase tracking-wider text-gray-400">{% if group.provisional %}Provisional{% else %}{{ group.advancers|length }} Advancer{{ group.advancers|length|pluralize }}{% endif %}</span>
+                                        </div>
+                                        <div class="space-y-1.5">
+                                            {% for entry in group.advancers %}
+                                            <div class="flex items-center justify-between rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-2.5 py-1.5">
+                                                <span class="text-xs font-semibold text-[#f5f3ed] truncate">{{ entry.name }}</span>
+                                                <span class="text-[11px] font-bold text-emerald-300">#{{ entry.rank }}</span>
+                                            </div>
+                                            {% endfor %}
+                                        </div>
+                                    </article>
+                                    {% endfor %}
+                                </div>
+                            </div>
+                            {% endif %}
                             {% else %}
                             <div class="flex items-center justify-center min-h-[400px]">
                                 <div class="text-center">
@@ -1819,180 +2030,96 @@
                 {% endif %}
 
                 {% if show_matches %}
-                <div x-show="activeTab === 'matches'" x-transition.opacity class="space-y-6" x-cloak>
-                    <div class="glass-extreme rounded-[2rem] border border-white/10 p-5 md:p-6">
-                        <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-                            <div>
-                                <h3 class="font-display font-bold text-2xl text-white">Match Center</h3>
-                                <p class="text-xs text-gray-400 mt-1">Score-first feed focused on live momentum, results, and stage context.</p>
+                <div x-show="activeTab === 'matches'" x-transition.opacity class="space-y-4" x-cloak>
+                    <div class="dt-mc-toolbar">
+                        <div>
+                            <h3 class="font-display font-bold text-xl text-[#f5f3ed]">Matches</h3>
+                            <p class="text-xs text-gray-400 mt-0.5">All fixtures, live scores, and verified results.</p>
+                        </div>
+                        <div class="flex flex-wrap items-center gap-2">
+                            <div class="dt-mc-pills">
+                                <button type="button" class="dt-mc-pill" :class="{ 'is-active': matchStatusFilter === 'all' }" @click="matchStatusFilter = 'all'">All</button>
+                                <button type="button" class="dt-mc-pill" :class="{ 'is-active': matchStatusFilter === 'live' }" @click="matchStatusFilter = 'live'">Live</button>
+                                <button type="button" class="dt-mc-pill" :class="{ 'is-active': matchStatusFilter === 'upcoming' }" @click="matchStatusFilter = 'upcoming'">Upcoming</button>
+                                <button type="button" class="dt-mc-pill" :class="{ 'is-active': matchStatusFilter === 'completed' }" @click="matchStatusFilter = 'completed'">Completed</button>
                             </div>
-                            <div class="inline-flex items-center gap-2 text-[9px] font-bold uppercase tracking-[0.16em] text-gray-400">
-                                <span class="match-context-pill">Live</span>
-                                <span class="match-context-pill">Completed</span>
-                                <span class="match-context-pill">Upcoming</span>
-                            </div>
+                            {% if match_filter_groups %}
+                            <select x-model="matchGroupFilter" aria-label="Filter matches by group" class="dt-mc-select">
+                                <option value="all">All groups</option>
+                                {% for grp in match_filter_groups %}
+                                <option value="{{ grp }}">{{ grp }}</option>
+                                {% endfor %}
+                            </select>
+                            {% endif %}
                         </div>
                     </div>
 
-                    {% if is_live_phase %}
-                    <div class="space-y-4">
-                        {% for match in matches %}
-                        {% if match.is_live %}
-                        <article class="glass-extreme rounded-[2rem] border border-red-500/45 overflow-hidden shadow-[0_20px_50px_rgba(0,0,0,0.6)]">
-                            <div class="px-6 md:px-8 py-5 border-b border-white/10 bg-black/45 flex flex-col md:flex-row md:items-center md:justify-between gap-2">
-                                <p class="text-[10px] font-bold uppercase tracking-widest text-gray-300">{{ match.stage_label|default:match.match_label }}</p>
-                                <div class="flex items-center gap-2">
-                                    {% if match.best_of_label %}<span class="px-2 py-1 rounded-md border border-white/10 bg-black/45 text-[10px] font-bold uppercase tracking-widest text-gray-300">{{ match.best_of_label }}</span>{% endif %}
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest match-state-live">{{ match.status_label|default:'LIVE' }}</span>
-                                </div>
-                            </div>
-
-                            <div class="p-6 md:p-8 grid grid-cols-1 lg:grid-cols-12 gap-4 items-center">
-                                <div class="lg:col-span-4 rounded-xl border border-white/10 bg-black/35 p-4 match-feed-team {% if match.team1_is_winner %}is-winner{% elif match.team2_is_winner %}is-loser{% endif %}">
-                                    <div class="flex items-center gap-3 min-w-0">
-                                        <div class="w-12 h-12 rounded-full overflow-hidden bg-black/50 border border-white/10 flex items-center justify-center text-sm font-bold text-white">
-                                            {% if match.team1_logo_url %}<img src="{{ match.team1_logo_url }}" alt="{{ match.team1_name }}" class="w-full h-full object-cover">{% else %}{{ match.team1_name|default:'TBD'|slice:":1"|upper }}{% endif %}
-                                        </div>
-                                        <div class="min-w-0">
-                                            <p class="text-xs text-gray-500 uppercase tracking-widest">Side A</p>
-                                            <h4 class="font-display font-bold text-xl truncate {% if match.team1_is_winner %}text-white{% else %}text-gray-300{% endif %}">{{ match.team1_name|default:'TBD' }}</h4>
-                                        </div>
-                                    </div>
-                                </div>
-
-                                <div class="lg:col-span-4 text-center">
-                                    <div class="match-score-core">
-                                        <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">Live Scoreline</p>
-                                        <div class="flex items-center justify-center gap-3">
-                                            <span class="font-display font-black text-6xl {% if match.team1_is_winner %}theme-text{% else %}text-white{% endif %}">{{ match.score1|default:'-' }}</span>
-                                            <span class="text-2xl text-gray-600">-</span>
-                                            <span class="font-display font-black text-6xl {% if match.team2_is_winner %}theme-text{% else %}text-white{% endif %}">{{ match.score2|default:'-' }}</span>
-                                        </div>
-                                        <p class="mt-2 text-[11px] font-semibold theme-text">Live now â€¢ score feed active</p>
-                                    </div>
-                                </div>
-
-                                <div class="lg:col-span-4 rounded-xl border border-white/10 bg-black/35 p-4 match-feed-team {% if match.team2_is_winner %}is-winner{% elif match.team1_is_winner %}is-loser{% endif %}">
-                                    <div class="flex items-center gap-3 min-w-0 justify-end lg:justify-start">
-                                        <div class="w-12 h-12 rounded-full overflow-hidden bg-black/50 border border-white/10 flex items-center justify-center text-sm font-bold text-white order-1 lg:order-none">
-                                            {% if match.team2_logo_url %}<img src="{{ match.team2_logo_url }}" alt="{{ match.team2_name }}" class="w-full h-full object-cover">{% else %}{{ match.team2_name|default:'TBD'|slice:":1"|upper }}{% endif %}
-                                        </div>
-                                        <div class="min-w-0 text-right lg:text-left">
-                                            <p class="text-xs text-gray-500 uppercase tracking-widest">Side B</p>
-                                            <h4 class="font-display font-bold text-xl truncate {% if match.team2_is_winner %}text-white{% else %}text-gray-300{% endif %}">{{ match.team2_name|default:'TBD' }}</h4>
-                                        </div>
-                                    </div>
-                                </div>
-                            </div>
-                        </article>
-                        {% endif %}
-                        {% endfor %}
-                    </div>
-                    {% endif %}
-
-                    <div class="space-y-5">
+                    {% if matches %}
+                    <div class="dt-mc-card">
                         {% for match in matches_reversed|default:matches %}
-                        <article class="match-feed-card p-5 md:p-6 {% if match.ui_status == 'live' %}is-live{% elif match.ui_status == 'completed' %}is-completed{% else %}is-upcoming{% endif %}" data-mobile-match-id="{{ match.id }}">
-                            <div class="flex flex-col md:flex-row md:items-center md:justify-between gap-3 pb-4 border-b border-white/10">
-                                <div>
-                                    <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-1">{{ match.stage_label|default:match.match_label }}</p>
-                                    <p class="text-sm font-semibold text-gray-300">{{ match.starts_at_display|default:match.start_time_display|default:'TBA' }}</p>
-                                </div>
-                                <div class="flex items-center gap-2">
-                                    {% if match.best_of_label %}
-                                    {% if not game_spec.slug or 'football' not in game_spec.slug %}
-                                    <span class="px-2 py-1 rounded-md border border-white/10 bg-black/45 text-[10px] font-bold uppercase tracking-widest text-gray-300">{{ match.best_of_label }}</span>
+                        <article class="dt-mc-row {% if match.ui_status == 'live' %}is-live{% endif %} {% if match.id %}cursor-pointer{% endif %}"
+                          x-show="(matchStatusFilter === 'all' || matchStatusFilter === '{{ match.ui_status|default:"upcoming"|escapejs }}') && (matchGroupFilter === 'all' || matchGroupFilter === '{{ match.group_name|default:""|escapejs }}')"
+                          data-mobile-match-id="{{ match.id }}"
+                          {% if match.id %}data-report-href="{% url 'tournaments:match_detail' tournament.slug match.id %}"{% endif %}>
+                            <div class="flex items-center justify-between gap-2 mb-2.5">
+                                <span class="text-[11px] font-medium text-gray-400 truncate">
+                                    {{ match.stage_label|default:match.match_label }}{% if match.group_name and match.group_name not in match.stage_label %} · {{ match.group_name }}{% endif %}
+                                </span>
+                                <div class="flex items-center gap-2 shrink-0">
+                                    {% if match.ui_status == 'live' %}
+                                    <span class="px-2 py-0.5 rounded-full bg-red-500/20 text-red-400 text-[10px] font-bold uppercase tracking-wider">Live</span>
+                                    {% elif match.ui_status == 'completed' %}
+                                    <span class="px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 text-[10px] font-semibold uppercase tracking-wider">FT</span>
+                                    {% else %}
+                                    <span class="px-2 py-0.5 rounded-full bg-white/[0.06] text-gray-300 text-[10px] font-medium uppercase tracking-wider">{{ match.starts_at_display|default:match.start_time_display|default:'Upcoming' }}</span>
                                     {% endif %}
+                                    {% if match.id %}
+                                    <a href="{% url 'tournaments:match_detail' tournament.slug match.id %}" class="text-[11px] font-semibold text-[#e5c178] hover:underline">
+                                        {% if match.ui_status == 'completed' %}Report{% elif match.ui_status == 'live' %}Watch{% else %}Room{% endif %}
+                                    </a>
                                     {% endif %}
-                                    <span class="inline-flex items-center px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest {% if match.ui_status == 'live' %}match-state-live{% elif match.ui_status == 'completed' %}match-state-completed{% else %}match-state-upcoming{% endif %}">{{ match.status_label|default:match.ui_status }}</span>
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 mt-4 items-center">
-                                <div class="lg:col-span-4 rounded-xl border border-white/10 bg-black/35 p-4 match-feed-team {% if match.team1_is_winner %}is-winner{% elif match.team2_is_winner %}is-loser{% endif %}">
-                                    <div class="flex items-center gap-3 min-w-0">
-                                        <div class="w-11 h-11 rounded-full overflow-hidden bg-black/50 border border-white/10 flex items-center justify-center text-xs font-bold text-white">
-                                            {% if match.team1_logo_url %}<img src="{{ match.team1_logo_url }}" alt="{{ match.team1_name }}" class="w-full h-full object-cover">{% else %}{{ match.team1_name|default:'TBD'|slice:":1"|upper }}{% endif %}
-                                        </div>
-                                        <div class="min-w-0">
-                                            <p class="text-xs text-gray-500 uppercase tracking-widest">Side A</p>
-                                            <h4 class="font-bold text-lg truncate {% if match.team1_is_winner %}text-white{% else %}text-gray-300{% endif %}">{{ match.team1_name|default:'TBD' }}</h4>
-                                        </div>
+                            <div class="dt-mc-grid">
+                                <div class="flex items-center justify-end gap-2.5 min-w-0 text-right">
+                                    <div class="min-w-0">
+                                        <p class="text-xs sm:text-sm font-semibold truncate {% if match.team1_is_winner %}text-[#f5f3ed]{% elif match.team2_is_winner %}text-gray-400{% else %}text-gray-100{% endif %}">{{ match.team1_name|default:'TBD' }}</p>
+                                    </div>
+                                    <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden bg-white/[0.07] border {% if match.team1_is_winner %}border-[#e5c178]/50{% else %}border-white/10{% endif %} flex items-center justify-center text-[11px] font-bold text-[#f5f3ed] shrink-0">
+                                        {% if match.team1_logo_url %}<img src="{{ match.team1_logo_url }}" alt="{{ match.team1_name }}" class="w-full h-full object-cover">{% else %}{{ match.team1_name|default:'?'|slice:":1"|upper }}{% endif %}
                                     </div>
                                 </div>
 
-                                <div class="lg:col-span-4 text-center">
-                                    <div class="match-score-core">
-                                        <p class="text-[10px] font-bold uppercase tracking-widest text-gray-500 mb-2">Scoreline</p>
-                                        <div class="flex items-center justify-center gap-3">
-                                            <span class="font-display font-black text-5xl {% if match.team1_is_winner %}theme-text{% else %}text-gray-300{% endif %}">{{ match.score1|default:'-' }}</span>
-                                            <span class="text-xl text-gray-600">-</span>
-                                            <span class="font-display font-black text-5xl {% if match.team2_is_winner %}theme-text{% else %}text-gray-300{% endif %}">{{ match.score2|default:'-' }}</span>
-                                        </div>
-                                        {% if match.ui_status == 'completed' and match.winner_name %}
-                                        <p class="mt-2 text-[11px] font-semibold theme-text">Winner: {{ match.winner_name }}</p>
-                                        {% elif match.ui_status == 'live' %}
-                                        <p class="mt-2 text-[11px] font-semibold theme-text">Live now</p>
-                                        {% else %}
-                                        <p class="mt-2 text-[11px] text-gray-400">{{ match.starts_at_relative|default:'Awaiting kickoff' }}</p>
-                                        {% endif %}
-                                    </div>
+                                <div class="flex flex-col items-center justify-center text-center tabular-nums">
+                                    {% if match.ui_status == 'live' or match.ui_status == 'completed' %}
+                                    <span class="text-base sm:text-lg font-extrabold text-[#f5f3ed] tracking-tight">{{ match.score1|default:0 }} - {{ match.score2|default:0 }}</span>
+                                    {% if match.winner_name %}
+                                    <span class="text-[10px] text-emerald-300/90 truncate max-w-[74px]">{{ match.winner_name }}</span>
+                                    {% endif %}
+                                    {% else %}
+                                    <span class="text-xs font-bold text-gray-300">VS</span>
+                                    {% if match.starts_at_relative %}
+                                    <span class="text-[10px] text-gray-500 mt-0.5 truncate max-w-[74px]">{{ match.starts_at_relative }}</span>
+                                    {% endif %}
+                                    {% endif %}
                                 </div>
 
-                                <div class="lg:col-span-4 rounded-xl border border-white/10 bg-black/35 p-4 match-feed-team {% if match.team2_is_winner %}is-winner{% elif match.team1_is_winner %}is-loser{% endif %}">
-                                    <div class="flex items-center gap-3 min-w-0 justify-end lg:justify-start">
-                                        <div class="w-11 h-11 rounded-full overflow-hidden bg-black/50 border border-white/10 flex items-center justify-center text-xs font-bold text-white order-1 lg:order-none">
-                                            {% if match.team2_logo_url %}<img src="{{ match.team2_logo_url }}" alt="{{ match.team2_name }}" class="w-full h-full object-cover">{% else %}{{ match.team2_name|default:'TBD'|slice:":1"|upper }}{% endif %}
-                                        </div>
-                                        <div class="min-w-0 text-right lg:text-left">
-                                            <p class="text-xs text-gray-500 uppercase tracking-widest">Side B</p>
-                                            <h4 class="font-bold text-lg truncate {% if match.team2_is_winner %}text-white{% else %}text-gray-300{% endif %}">{{ match.team2_name|default:'TBD' }}</h4>
-                                        </div>
+                                <div class="flex items-center justify-start gap-2.5 min-w-0 text-left">
+                                    <div class="w-7 h-7 sm:w-8 sm:h-8 rounded-full overflow-hidden bg-white/[0.07] border {% if match.team2_is_winner %}border-[#e5c178]/50{% else %}border-white/10{% endif %} flex items-center justify-center text-[11px] font-bold text-[#f5f3ed] shrink-0">
+                                        {% if match.team2_logo_url %}<img src="{{ match.team2_logo_url }}" alt="{{ match.team2_name }}" class="w-full h-full object-cover">{% else %}{{ match.team2_name|default:'?'|slice:":1"|upper }}{% endif %}
+                                    </div>
+                                    <div class="min-w-0">
+                                        <p class="text-xs sm:text-sm font-semibold truncate {% if match.team2_is_winner %}text-[#f5f3ed]{% elif match.team1_is_winner %}text-gray-400{% else %}text-gray-100{% endif %}">{{ match.team2_name|default:'TBD' }}</p>
                                     </div>
                                 </div>
-                            </div>
-
-                            <div class="mt-4 rounded-xl border border-white/10 bg-black/35 p-3.5">
-                                {% if game_spec.slug and 'football' in game_spec.slug %}
-                                <div class="flex flex-wrap items-center gap-2 mb-2">
-                                    <span class="match-context-pill">{{ match.stage_label|default:'Match Stage' }}</span>
-                                    <span class="match-context-pill">{{ match.starts_at_display|default:'TBA' }}</span>
-                                    <span class="match-context-pill">{{ match.status_label|default:match.ui_status }}</span>
-                                </div>
-                                {% if match.ui_status == 'completed' and match.winner_name %}
-                                <p class="text-sm font-semibold theme-text">{{ match.winner_name }} secured this result.</p>
-                                {% elif match.ui_status == 'live' %}
-                                <p class="text-sm font-semibold theme-text">Live football match in progress.</p>
-                                {% else %}
-                                <p class="text-sm text-gray-300">Awaiting kickoff. Final lineups and score events appear at match start.</p>
-                                {% endif %}
-                                {% if match.stream_url %}<a href="{{ match.stream_url }}" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1 text-[10px] uppercase tracking-widest text-gray-300 hover:text-white transition-colors"><i data-lucide="play-circle" class="w-3.5 h-3.5"></i> Watch</a>{% endif %}
-                                {% else %}
-                                <div class="flex flex-wrap items-center gap-2 mb-2">
-                                    <span class="match-context-pill">{{ match.stage_label|default:'Match Stage' }}</span>
-                                    {% if match.best_of_label %}<span class="match-context-pill">{{ match.best_of_label }}</span>{% endif %}
-                                </div>
-                                {% if match.map_scores %}
-                                <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                                    {% for mp in match.map_scores|slice:":3" %}
-                                    <div class="rounded-lg border border-white/10 bg-black/45 px-2.5 py-2">
-                                        <p class="text-[10px] uppercase tracking-widest text-gray-500">{{ mp.map_name|default:'Map' }}</p>
-                                        <p class="text-sm font-semibold text-gray-200">{{ mp.p1_score|default:0 }} - {{ mp.p2_score|default:0 }}</p>
-                                    </div>
-                                    {% endfor %}
-                                </div>
-                                {% else %}
-                                <p class="text-sm text-gray-300">Series metadata pending publish.</p>
-                                {% endif %}
-                                {% if match.mvp_name %}<p class="mt-2 text-[11px] font-bold theme-text">MVP: {{ match.mvp_name }}</p>{% endif %}
-                                {% if match.stream_url %}<a href="{{ match.stream_url }}" target="_blank" rel="noopener" class="mt-2 inline-flex items-center gap-1 text-[10px] uppercase tracking-widest text-gray-300 hover:text-white transition-colors"><i data-lucide="play-circle" class="w-3.5 h-3.5"></i> Watch</a>{% endif %}
-                                {% endif %}
                             </div>
                         </article>
-                        {% empty %}
-                        <div class="glass-panel rounded-2xl p-6 text-gray-400 text-sm">No matches are available yet.</div>
                         {% endfor %}
                     </div>
+                    {% else %}
+                    <div class="dt-mc-card p-6 text-gray-400 text-sm">No matches are available yet. Fixtures appear here as soon as groups or brackets are generated.</div>
+                    {% endif %}
                 </div>
                 {% endif %}
             </div>
@@ -2169,6 +2296,8 @@ document.addEventListener('alpine:init', function () {
     Alpine.data('detailPage', function () {
         return {
             activeTab: 'overview',
+            matchStatusFilter: 'all',
+            matchGroupFilter: 'all',
             bracketZoom: 1,
             bracketSynced: false,
             bracketSyncInFlight: false,
@@ -2486,8 +2615,8 @@ document.addEventListener('alpine:init', function () {
                 var p1NameStyle = p1Name === 'TBD' ? ' style="color:#4B5563;font-style:italic;"' : '';
                 var p2NameStyle = p2Name === 'TBD' ? ' style="color:#4B5563;font-style:italic;"' : '';
 
-                var p1Score = (isLive || isDone) ? (p1 && p1.score != null ? String(p1.score) : '-') : 'â€"';
-                var p2Score = (isLive || isDone) ? (p2 && p2.score != null ? String(p2.score) : '-') : 'â€"';
+                var p1Score = (isLive || isDone) ? (p1 && p1.score != null ? String(p1.score) : '-') : '–';
+                var p2Score = (isLive || isDone) ? (p2 && p2.score != null ? String(p2.score) : '-') : '–';
 
                 var p1WinAccent = p1IsWinner && isDone
                     ? '<div style="width:3px;align-self:stretch;border-radius:2px;background:#00FF66;box-shadow:0 0 8px rgba(0,255,102,0.3);flex-shrink:0;"></div>'
@@ -2625,7 +2754,7 @@ document.addEventListener('alpine:init', function () {
 
             bracketZoomIn: function () {
                 this.bracketZoom = Math.min(2, Math.round((this.bracketZoom + 0.2) * 100) / 100);
-                var tree = this.$root.querySelector('#detail-bracket-tree');
+                var tree = this.$root.querySelector('#detail-bracket-tree') || this.$root.querySelector('#detail-pre-bracket-tree');
                 if (tree && typeof tree.__dcBracketZoom === 'function') {
                     tree.__dcBracketZoom(this.bracketZoom);
                     return;
@@ -2642,7 +2771,7 @@ document.addEventListener('alpine:init', function () {
 
             bracketZoomOut: function () {
                 this.bracketZoom = Math.max(0.3, Math.round((this.bracketZoom - 0.2) * 100) / 100);
-                var tree = this.$root.querySelector('#detail-bracket-tree');
+                var tree = this.$root.querySelector('#detail-bracket-tree') || this.$root.querySelector('#detail-pre-bracket-tree');
                 if (tree && typeof tree.__dcBracketZoom === 'function') {
                     tree.__dcBracketZoom(this.bracketZoom);
                     return;
@@ -2658,7 +2787,7 @@ document.addEventListener('alpine:init', function () {
             },
 
             drawBracketConnectors: function () {
-                var tree = this.$root.querySelector('#detail-bracket-tree');
+                var tree = this.$root.querySelector('#detail-bracket-tree') || this.$root.querySelector('#detail-pre-bracket-tree');
                 if (!tree) {
                     return;
                 }
