@@ -956,6 +956,10 @@ body.toc-task-app {
 .toc-fmt-title{font-size:20px;font-weight:750;color:var(--ws-ink);margin:2px 0 0}
 .toc-fmt-lock-note{padding:10px 12px;border-radius:8px;background:var(--ws-amber-bg);color:var(--ws-warning);font-size:12.5px;font-weight:600}
 .toc-fmt-sec-label{font-size:12px;font-weight:700;color:var(--ws-muted)}
+.toc-fmt-cats{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.toc-fmt-cat-btn{padding:5px 11px;border-radius:999px;border:1px solid var(--ws-border);background:var(--ws-surface);color:var(--ws-muted);font-size:11.5px;font-weight:650;cursor:pointer;transition:border-color .15s,background-color .15s,color .15s}
+.toc-fmt-cat-btn:hover{color:var(--ws-ink);border-color:var(--ws-gold)}
+.toc-fmt-cat-btn.is-active{background:var(--ws-amber-bg);color:var(--ws-gold);border-color:var(--ws-gold)}
 .toc-fmt-recs{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px}
 .toc-fmt-rec{display:flex;flex-direction:column;align-items:flex-start;gap:4px;padding:12px;border-radius:10px;border:1px solid var(--ws-border);background:var(--ws-surface);text-align:left;cursor:pointer;transition:border-color .15s,background-color .15s}
 .toc-fmt-rec:hover,.toc-fmt-rec.is-active{border-color:var(--ws-gold);background:var(--ws-raised)}

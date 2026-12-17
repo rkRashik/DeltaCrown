@@ -370,17 +370,23 @@
 
     if (scene === 'opening') {
       const art = document.querySelector('.wait-art')?.getAttribute('src') || '';
+      const copy = ctx.ceremony_copy || {};
+      const kicker = copy.opening_kicker || 'Official Live Ceremony';
+      const title = copy.opening_title || ctx.tournament_name || TOURNAMENT_NAME;
+      const sub = copy.opening_subtitle || 'Official group draw ceremony. Watch live as every player discovers their path to the championship.';
       el.sceneView.innerHTML =
-        '<div class="wait-poster">' +
+        '<div class="wait-poster slate-stage slate-stage--open">' +
         (art ? '<img class="wait-art" src="' + esc(art) + '" alt="">' : '') +
         '<div class="wait-aura" aria-hidden="true"></div>' +
         '<div class="wait-scrim" aria-hidden="true"></div>' +
         '<div class="wait-scan" aria-hidden="true"></div>' +
-        '<div class="wait-body">' +
-        '<span class="wait-kicker"><span class="k-dot" aria-hidden="true"></span>Official Live Ceremony</span>' +
-        '<h1 class="wait-title">' + esc(ctx.tournament_name || TOURNAMENT_NAME) + '</h1>' +
-        '<p class="wait-sub">Official group draw ceremony. Watch live as every player discovers their path to the championship.</p>' +
-        '<div class="wait-stats">' +
+        '<div class="slate-sheen" aria-hidden="true"></div>' +
+        '<div class="wait-body slate-body">' +
+        '<div class="slate-crest" aria-hidden="true"><span>OL</span></div>' +
+        '<span class="wait-kicker slate-anim" style="--d:60ms"><span class="k-dot" aria-hidden="true"></span>' + esc(kicker) + '</span>' +
+        '<h1 class="wait-title slate-anim" style="--d:140ms">' + esc(title) + '</h1>' +
+        '<p class="wait-sub slate-anim" style="--d:220ms">' + esc(sub) + '</p>' +
+        '<div class="wait-stats slate-anim" style="--d:300ms">' +
         '<div class="stat-box"><strong class="num">' + fmt.total_players + '</strong><span>Players</span></div>' +
         '<div class="stat-box"><strong class="num">' + fmt.num_groups + '</strong><span>Groups</span></div>' +
         '<div class="stat-box"><strong class="num">' + fmt.total_matches + '</strong><span>Matches</span></div>' +
@@ -431,17 +437,55 @@
     } else if (scene === 'fixtures') {
       const fx = ctx.fixtures || [];
       const tzLbl = ctx.timezone_label || 'BST (UTC+6)';
-      const body = fx.length
-        ? '<div class="fx-grid">' + fx.map(m => (
-            '<div class="fx-row"><div class="fx-meta"><span>' + esc(m.group_name || ('Round ' + m.round_number)) + '</span><span class="num">' + esc(m.date) + ' · ' + esc(m.time) + '</span></div>' +
-            '<div class="fx-vs"><span>' + esc(m.p1) + '</span><em>vs</em><span>' + esc(m.p2) + '</span></div></div>'
-          )).join('') + '</div>'
-        : '<div class="fmt-stage"><p class="scene-sub">Match kickoff times will appear here as soon as the organizer publishes the schedule in TOC.</p></div>';
-      el.sceneView.innerHTML =
-        '<div class="scene-card">' +
-        '<div style="display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap">' +
-        '<span class="scene-kicker">Published Fixtures</span><span class="fx-tz">All times in ' + esc(tzLbl) + '</span></div>' +
-        '<h2 class="scene-h">Upcoming Matches</h2>' + body + '</div>';
+      if (!fx.length) {
+        el.sceneView.innerHTML =
+          '<div class="scene-card">' +
+          '<div class="fx-head-bar"><span class="scene-kicker">Published Fixtures</span><span class="fx-tz">All times in ' + esc(tzLbl) + '</span></div>' +
+          '<h2 class="scene-h">Match Schedule</h2>' +
+          '<div class="fmt-stage"><p class="scene-sub">Match kickoff times will appear here automatically once finalized with Auto-Schedule or published in TOC.</p></div></div>';
+      } else {
+        const dayMap = new Map();
+        fx.forEach(m => {
+          const dk = m.date_key || m.date || 'TBA';
+          if (!dayMap.has(dk)) dayMap.set(dk, { key: dk, label: m.date || dk, items: [] });
+          dayMap.get(dk).items.push(m);
+        });
+        const days = Array.from(dayMap.values());
+        if (!state.fxDay || !dayMap.has(state.fxDay)) state.fxDay = days[0].key;
+        const activeDay = dayMap.get(state.fxDay) || days[0];
+        const tabsHtml = days.map((d, idx) => (
+          '<button type="button" class="fx-day-tab' + (d.key === activeDay.key ? ' is-active' : '') + '" data-fx-day="' + esc(d.key) + '">' +
+          '<b>Day ' + (idx + 1) + '</b><span>' + esc(d.label) + '</span><em>' + d.items.length + '</em></button>'
+        )).join('');
+        const rowsHtml = activeDay.items.map((m, i) => {
+          const gRaw = String(m.group_name || '');
+          const gLetter = gRaw.replace(/^Group\s+/i, '').trim().slice(0, 2) || ('R' + (m.round_number || 1));
+          const gIdx = Math.max(0, gLetter.charCodeAt(0) - 65) % 8;
+          return (
+            '<div class="fx-bcard slate-anim" style="--d:' + Math.min(i * 45, 360) + 'ms">' +
+            '<div class="fx-bcard-top">' +
+            '<span class="fx-bcard-grp" data-g="' + gIdx + '">' + esc(gRaw || ('Round ' + m.round_number)) + '</span>' +
+            '<span class="fx-bcard-time num">' + esc(m.time) + '</span></div>' +
+            '<div class="fx-bcard-vs">' +
+            '<div class="fx-bside fx-bside--l"><span class="fx-bname">' + esc(m.p1) + '</span><span class="fx-binit" data-tone="' + toneOf(m.p1) + '">' + esc(initialsOf(m.p1)) + '</span></div>' +
+            '<span class="fx-bmid">VS</span>' +
+            '<div class="fx-bside fx-bside--r"><span class="fx-binit" data-tone="' + toneOf(m.p2) + '">' + esc(initialsOf(m.p2)) + '</span><span class="fx-bname">' + esc(m.p2) + '</span></div>' +
+            '</div></div>'
+          );
+        }).join('');
+        el.sceneView.innerHTML =
+          '<div class="scene-card">' +
+          '<div class="fx-head-bar"><div><span class="scene-kicker">Official Matchday Schedule</span><h2 class="scene-h" style="margin-top:4px">' + esc(activeDay.label) + ' · ' + activeDay.items.length + ' Matches</h2></div>' +
+          '<span class="fx-tz">All times in ' + esc(tzLbl) + ' · ' + fx.length + ' total</span></div>' +
+          '<div class="fx-day-tabs">' + tabsHtml + '</div>' +
+          '<div class="fx-bgrid">' + rowsHtml + '</div></div>';
+        el.sceneView.querySelectorAll('[data-fx-day]').forEach(btn => {
+          btn.addEventListener('click', () => {
+            state.fxDay = btn.dataset.fxDay;
+            renderCeremonyScene();
+          });
+        });
+      }
     } else if (scene === 'bracket') {
       let inner = '';
       if (ctx.champion && ctx.champion.champion) {
@@ -454,29 +498,48 @@
             '<div class="fx-row"><div class="fx-vs"><span>#' + r.rank + ' ' + esc(r.name) + '</span><em class="num">' + r.points + ' pts</em></div></div>'
           )).join('') + '</div></div>';
       }
-      if (ctx.knockout_rounds && ctx.knockout_rounds.length) {
-        inner += '<div class="ms-rounds">' + ctx.knockout_rounds.map(rd => (
-          '<div class="ms-col"><h4>' + esc(rd.label) + '</h4>' + rd.matches.map(m => (
-            '<div class="ms-match">' +
-            '<div class="ms-side' + (m.p1 === 'TBD' ? ' is-tbd' : (m.winner && m.winner === m.p1 ? ' is-win' : '')) + '"><span>' + esc(m.p1) + '</span></div>' +
-            '<div class="ms-side' + (m.p2 === 'TBD' ? ' is-tbd' : (m.winner && m.winner === m.p2 ? ' is-win' : '')) + '"><span>' + esc(m.p2) + '</span></div>' +
+      const roundsToShow = (ctx.knockout_rounds && ctx.knockout_rounds.length)
+        ? ctx.knockout_rounds
+        : (ctx.projected_bracket || []);
+      const isProjected = !(ctx.knockout_rounds && ctx.knockout_rounds.length) && roundsToShow.length > 0;
+      if (roundsToShow.length) {
+        const roadmapPills = fmt.playoff_cross_group
+          ? '<div class="bk-road-pills"><span><b>1</b> Groups 4×5 · 40 Matches</span><em>→</em><span class="is-gold"><b>2</b> Playoff P1–P4 · 2nd &amp; 3rd</span><em>→</em><span><b>3</b> QF (1st Direct) · SF · Final</span></div>'
+          : '<div class="bk-road-pills"><span><b>1</b> Group Stage</span><em>→</em><span class="is-gold"><b>2</b> Knockout Tree · ' + fmt.knockout_size + ' Qualifiers</span></div>';
+        inner += roadmapPills + '<div class="ms-tree">' + roundsToShow.map((rd, rIdx) => (
+          '<div class="ms-col slate-anim" style="--d:' + (rIdx * 90) + 'ms">' +
+          '<div class="ms-col-h"><h4>' + esc(rd.label) + '</h4><span>' + esc(rd.subtitle || ((rd.matches || []).length + ' ' + ((rd.matches || []).length === 1 ? 'Match' : 'Matches'))) + '</span></div>' +
+          '<div class="ms-col-cards">' + (rd.matches || []).map(m => (
+            '<div class="ms-match' + (rIdx === roundsToShow.length - 1 ? ' ms-match--final' : '') + '">' +
+            (m.code ? '<div class="ms-match-meta"><b>' + esc(m.code) + '</b><span>' + esc(m.feeds || (isProjected ? 'Projected' : '')) + '</span></div>' : '') +
+            '<div class="ms-side' + (m.p1 === 'TBD' ? ' is-tbd' : (m.winner && m.winner === m.p1 ? ' is-win' : '')) + '"><span>' + esc(m.p1) + '</span><em>–</em></div>' +
+            '<div class="ms-side' + (m.p2 === 'TBD' ? ' is-tbd' : (m.winner && m.winner === m.p2 ? ' is-win' : '')) + '"><span>' + esc(m.p2) + '</span><em>–</em></div>' +
             '</div>'
-          )).join('') + '</div>'
+          )).join('') + '</div></div>'
         )).join('') + '</div>';
       }
       if (!inner) {
-        inner = '<div class="fmt-stage"><p class="scene-sub">Knockout matchups and Second Chance Group standings appear here automatically once confirmed — unknown slots always remain TBD.</p></div>';
+        inner = '<div class="fmt-stage"><p class="scene-sub">Knockout matchups and standings appear here automatically once confirmed.</p></div>';
       }
       el.sceneView.innerHTML =
-        '<div class="scene-card"><span class="scene-kicker">Championship Stage</span><h2 class="scene-h">Stage &amp; Bracket Reveal</h2>' + inner + '</div>';
+        '<div class="scene-card"><div class="fx-head-bar"><div><span class="scene-kicker">' + (isProjected ? 'Championship Path · Projected' : 'Championship Stage') + '</span><h2 class="scene-h" style="margin-top:4px">Stage &amp; Knockout Bracket</h2></div>' +
+        '<span class="fx-tz">' + fmt.total_matches + ' Total Matches</span></div>' + inner + '</div>';
     } else if (scene === 'closing') {
       const hubUrl = root.dataset.hubUrl || '#';
+      const copy = ctx.ceremony_copy || {};
+      const cKicker = copy.closing_kicker || 'Ceremony Complete';
+      const cTitle = copy.closing_title || (ctx.tournament_name || TOURNAMENT_NAME);
+      const cSub = copy.closing_subtitle || 'Groups are locked and the road to the trophy is set. Check your fixtures, standings, and match rooms inside the Tournament Hub.';
+      const cNote = copy.closing_note || (ctx.fixtures && ctx.fixtures.length ? ('First Kickoff: ' + ctx.fixtures[0].date + ' · ' + ctx.fixtures[0].time + ' ' + (ctx.timezone_label || 'BST')) : '');
       el.sceneView.innerHTML =
-        '<div class="scene-card" style="justify-content:center;align-items:center;text-align:center">' +
-        '<span class="scene-kicker" style="align-self:center">Ceremony Complete</span>' +
-        '<h2 class="scene-h">' + esc(ctx.tournament_name || TOURNAMENT_NAME) + '</h2>' +
-        '<p class="scene-sub">Check your group standings, kickoff times, and match rooms inside the Tournament Hub.</p>' +
-        '<div style="margin-top:8px"><a class="btn btn--white" href="' + esc(hubUrl) + '">Open Tournament Hub</a></div>' +
+        '<div class="scene-card slate-stage slate-stage--close">' +
+        '<div class="slate-sheen" aria-hidden="true"></div>' +
+        '<div class="slate-crest slate-crest--gold slate-anim" style="--d:40ms" aria-hidden="true"><span>🏆</span></div>' +
+        '<span class="scene-kicker slate-anim" style="--d:110ms;align-self:center">' + esc(cKicker) + '</span>' +
+        '<h2 class="scene-h slate-anim" style="--d:180ms;font-size:clamp(26px,4vw,44px)">' + esc(cTitle) + '</h2>' +
+        '<p class="scene-sub slate-anim" style="--d:250ms;max-width:56ch">' + esc(cSub) + '</p>' +
+        (cNote ? '<div class="slate-note slate-anim" style="--d:320ms">' + esc(cNote) + '</div>' : '') +
+        '<div class="slate-anim" style="--d:380ms;margin-top:10px"><a class="btn btn--white" href="' + esc(hubUrl) + '">Open Tournament Hub</a></div>' +
         '</div>';
     }
     syncStatusPill();
@@ -1160,7 +1223,7 @@
       case 'player_drawn':          onPlayerDrawn(msg); break;
       case 'player_override':
       case 'draw_undone':           cancelCeremony(); if (msg.session) onSnapshot(msg.session); else state.ws?.send(JSON.stringify({ action: 'snapshot' })); break;
-      case 'draw_complete':         if (state.ceremony) state.ceremony.scene = previewScene || 'groups'; onDrawComplete(msg); renderCeremonyScene(); break;
+      case 'draw_complete':         if (msg.ceremony) applyCeremony(msg.ceremony); if (state.ceremony) state.ceremony.scene = previewScene || 'groups'; onDrawComplete(msg); renderCeremonyScene(); break;
       case 'draw_aborted':          onDrawAborted(); break;
       case 'bulk_drawn':            onBulkDrawn(msg); break;
       case 'viewer_count':          onViewerCount(msg); break;

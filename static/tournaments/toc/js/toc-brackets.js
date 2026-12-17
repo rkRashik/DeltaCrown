@@ -2193,116 +2193,136 @@
     return openFormatAdvisor('group_playoff');
   }
 
-  function _buildAdvisorRecommendations(meta) {
-    var count = Number(meta.confirmed_count || window.TOC_CONFIG?.confirmedCount || 0) || Number(meta.max_participants || 16) || 16;
+  function _detectGameGenre(meta) {
     var cat = String(meta.game_category || window.TOC_CONFIG?.gameCategory || '').toLowerCase();
     var slugG = String(meta.game_slug || window.TOC_CONFIG?.gameSlug || '').toLowerCase();
-    var isBR = cat.includes('battle_royale') || slugG.includes('pubg') || slugG.includes('free-fire') || slugG.includes('apex');
-    var isSports = cat.includes('sports') || slugG.includes('football') || slugG.includes('fc') || slugG.includes('fifa');
-    var isMobaFps = cat.includes('fps') || cat.includes('moba') || slugG.includes('valorant') || slugG.includes('cs') || slugG.includes('dota') || slugG.includes('mlbb');
+    var nameG = String(meta.game_name || window.TOC_CONFIG?.gameName || '').toLowerCase();
+    var hay = cat + ' ' + slugG + ' ' + nameG;
+    if (/battle.?royale|pubg|free.?fire|apex|warzone|fortnite|bgmi/.test(hay)) return 'battle_royale';
+    if (/sports|football|efootball|fifa|fc.?2[4-9]|pes|nba|rocket/.test(hay)) return 'sports';
+    if (/fps|moba|valorant|cs2|csgo|counter|dota|mlbb|mobile.?legends|league|lol|codm/.test(hay)) return 'fps_moba';
+    return 'classic';
+  }
+
+  function _buildAdvisorRecommendations(meta, overrideCount) {
+    var count = Number(overrideCount || meta.confirmed_count || window.TOC_CONFIG?.confirmedCount || 0) || Number(meta.max_participants || 16) || 16;
+    var genre = _detectGameGenre(meta);
     var unit = (window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams';
     var recs = [];
 
-    if (isBR) {
-      recs.push({
-        id: 'br_lobbies',
-        badge: 'Recommended for Battle Royale',
-        title: 'Lobby Points Series',
-        sub: count + ' ' + unit + ' · Multi-lobby placement + kills leaderboard',
-        format: 'battle_royale',
-        mode: 'standard',
-        groups: 0, size: 0, adv: 0, rr: 1,
-        stages: ['Lobby Series (4–6 drops)', 'Cumulative Points', 'Top 16 Final Lobby'],
-      });
-    }
-
+    // ── Sports / Football (eFootball, EA FC, FIFA) ──
     if (count >= 18 && count <= 22) {
       recs.push({
         id: 'kickoff_20',
-        badge: isSports ? 'Best for ' + count + ' ' + unit : 'Balanced Multi-Stage',
+        cats: ['recommended', 'sports'],
+        genreFit: genre === 'sports',
+        badge: genre === 'sports' ? ('Best for ' + count + ' ' + unit) : 'Balanced 20-Slot Cup',
         title: '4×5 Groups → Playoff + Direct QF',
         sub: '4 groups of 5 · 1st Direct QF, 2nd–3rd Playoff (P1–P4) · 51 matches',
-        format: 'group_playoff',
-        mode: 'playoff_cross_group',
+        format: 'group_playoff', mode: 'playoff_cross_group',
         groups: 4, size: 5, adv: 3, rr: 1,
         stages: ['4×5 Groups (40)', 'Playoff P1–P4 (4)', 'QF · SF · Final (7)'],
       });
     }
-
     if (count >= 16 && count <= 20) {
       recs.push({
         id: 'cl_6x3_sc',
+        cats: ['recommended', 'sports'],
+        genreFit: genre === 'sports',
         badge: '3-Stage + Second Chance',
         title: '6×3 Groups → Second Chance → R16',
-        sub: 'Top 2 direct + Best #3 Second Chance group → 16-player bracket',
-        format: 'group_playoff',
-        mode: 'play_in_second_chance',
+        sub: 'Top 2 direct + 6 third-place Second Chance group → 16-player bracket',
+        format: 'group_playoff', mode: 'play_in_second_chance',
         groups: 6, size: 3, adv: 2, rr: 1,
         stages: ['6×3 Groups (18)', 'Second Chance (15)', 'R16 to Final (15)'],
       });
     }
 
-    // Flexible auto-groups calculation for any player count >= 8
-    var gCount = count >= 28 ? 8 : (count >= 16 ? 4 : (count >= 10 ? 2 : 2));
+    // Dynamic Group + Knockout auto-sized to ANY participant count
+    var gCount = count >= 28 ? 8 : (count >= 12 ? 4 : 2);
     var gSize = Math.max(3, Math.ceil(count / gCount));
     var gAdv = gSize >= 4 ? 2 : 1;
     var gMatches = gCount * ((gSize * (gSize - 1)) / 2);
-    var koMatches = Math.max(1, gCount * gAdv - 1);
+    var koSlots = gCount * gAdv;
+    var koMatches = Math.max(1, koSlots - 1);
     recs.push({
       id: 'groups_std',
-      badge: 'Classic Cup',
+      cats: ['recommended', 'sports', 'fps_moba'],
+      genreFit: genre === 'sports' || genre === 'fps_moba',
+      badge: genre === 'fps_moba' ? 'GSL / Group Stage + Playoffs' : 'Dynamic Cup (' + count + ' ' + unit + ')',
       title: gCount + ' Groups × ' + gSize + ' → Top ' + gAdv + ' Knockout',
-      sub: (gMatches + koMatches) + ' total matches · Group tables + bracket',
-      format: 'group_playoff',
-      mode: 'standard',
+      sub: (gMatches + koMatches) + ' total matches · Auto-sized for ' + count + ' ' + unit,
+      format: 'group_playoff', mode: 'standard',
       groups: gCount, size: gSize, adv: gAdv, rr: 1,
-      stages: [gCount + '×' + gSize + ' Groups (' + gMatches + ')', 'Knockout Top ' + (gCount * gAdv) + ' (' + koMatches + ')'],
+      stages: [gCount + '×' + gSize + ' Groups (' + gMatches + ')', 'Knockout Top ' + koSlots + ' (' + koMatches + ')'],
     });
 
+    // ── Tactical FPS & MOBA (Valorant, CS2, Dota 2, MLBB) ──
     recs.push({
       id: 'double_elim',
-      badge: isMobaFps ? 'Pro ' + (meta.game_name || 'Esports') + ' Standard' : 'Second-Life Bracket',
-      title: 'Double Elimination',
-      sub: count + ' ' + unit + ' · Upper + Lower bracket → Grand Final',
-      format: 'double_elimination',
-      mode: 'standard',
+      cats: ['recommended', 'fps_moba', 'classic'],
+      genreFit: genre === 'fps_moba',
+      badge: genre === 'fps_moba' ? ('Pro ' + (meta.game_name || 'Esports') + ' Standard') : 'Upper + Lower Bracket',
+      title: 'Double Elimination Championship',
+      sub: count + ' ' + unit + ' · ~' + Math.max(2, count * 2 - 2) + ' matches · Two losses to eliminate',
+      format: 'double_elimination', mode: 'standard',
       groups: 0, size: 0, adv: 0, rr: 1,
       stages: ['Upper Bracket', 'Lower Bracket', 'Grand Final'],
     });
 
     recs.push({
-      id: 'single_elim',
-      badge: 'Fastest (1 Session)',
-      title: 'Single Elimination Knockout',
-      sub: count + ' ' + unit + ' · ' + Math.max(1, count - 1) + ' matches · Instant bracket',
-      format: 'single_elimination',
-      mode: 'standard',
+      id: 'swiss',
+      cats: ['recommended', 'fps_moba', 'sports'],
+      genreFit: genre === 'fps_moba',
+      badge: genre === 'fps_moba' ? 'Major / Worlds Swiss Format' : 'Skill-Matched Rounds',
+      title: 'Swiss System League',
+      sub: Math.min(7, Math.max(3, Math.ceil(Math.log2(Math.max(4, count))))) + ' rounds · Equal-record pairings for ' + count + ' ' + unit,
+      format: 'swiss', mode: 'standard',
       groups: 0, size: 0, adv: 0, rr: 1,
-      stages: ['Round 1 (with Byes)', 'QF · SF · Final'],
+      stages: ['Dynamic W-L Pairings', 'Buchholz Tiebreakers'],
     });
 
+    // ── Battle Royale (PUBG Mobile, Free Fire, Apex) ──
+    var brLobbies = count > 20 ? Math.ceil(count / 16) : 1;
     recs.push({
-      id: 'swiss',
-      badge: 'Skill-Matched Pairing',
-      title: 'Swiss System League',
-      sub: Math.min(7, Math.max(3, Math.ceil(Math.log2(Math.max(4, count))))) + ' rounds · Equal-score matchups',
-      format: 'swiss',
-      mode: 'standard',
+      id: 'br_lobbies',
+      cats: [genre === 'battle_royale' ? 'recommended' : 'battle_royale', 'battle_royale'],
+      genreFit: genre === 'battle_royale',
+      badge: genre === 'battle_royale' ? 'Best for Battle Royale' : 'Battle Royale Points',
+      title: brLobbies > 1 ? (brLobbies + '-Lobby Qualifiers → Finals') : 'Lobby Points Championship Series',
+      sub: count + ' ' + unit + ' · Placement + Kills scoring across 4–6 drops',
+      format: 'battle_royale', mode: 'standard',
       groups: 0, size: 0, adv: 0, rr: 1,
-      stages: ['Dynamic Score Pairings', 'Standings Tiebreakers'],
+      stages: [brLobbies > 1 ? (brLobbies + ' Qualifier Lobbies') : '4–6 Drop Series', 'Cumulative Points Table', 'Finals Crown'],
+    });
+
+    // ── Classic Fast & League Formats ──
+    recs.push({
+      id: 'single_elim',
+      cats: ['recommended', 'fps_moba', 'sports', 'classic'],
+      genreFit: false,
+      badge: 'Fastest (1 Session)',
+      title: 'Single Elimination Knockout',
+      sub: count + ' ' + unit + ' · ' + Math.max(1, count - 1) + ' matches · Instant bracket with auto-byes',
+      format: 'single_elimination', mode: 'standard',
+      groups: 0, size: 0, adv: 0, rr: 1,
+      stages: ['Opening Round (Byes)', 'QF · SF · Final'],
     });
 
     recs.push({
       id: 'round_robin',
+      cats: ['sports', 'classic'],
+      genreFit: count <= 10,
       badge: count <= 10 ? 'Best for Small League' : 'Full League',
-      title: 'Single Round-Robin League',
+      title: count <= 8 ? 'Home & Away Round-Robin League' : 'Single Round-Robin League',
       sub: 'Everyone plays everyone · ' + ((count * (count - 1)) / 2) + ' matches',
-      format: 'round_robin',
-      mode: 'standard',
-      groups: 0, size: 0, adv: 0, rr: 1,
+      format: 'round_robin', mode: 'standard',
+      groups: 0, size: 0, adv: 0, rr: count <= 8 ? 2 : 1,
       stages: ['Full League Table', 'Points & Goal Diff'],
     });
 
+    // Sort genre-fit presets first
+    recs.sort(function(a, b) { return (b.genreFit ? 1 : 0) - (a.genreFit ? 1 : 0); });
     return recs;
   }
 
@@ -2392,15 +2412,30 @@
     var gameLabel = meta.game_name || (window.TOC_CONFIG || {}).gameName || 'Game';
     var countLabel = (meta.confirmed_count || (window.TOC_CONFIG || {}).confirmedCount || 0) + ' confirmed ' + ((window.TOC_CONFIG || {}).isSolo ? 'players' : 'teams');
     var locked = !!meta.format_locked;
+    var activeCat = 'recommended';
 
-    var recCardsHtml = recs.map(function(r) {
-      var active = r.format === stateObj.format && (r.format !== 'group_playoff' || r.mode === stateObj.mode);
-      return '<button type="button" class="toc-fmt-rec' + (active ? ' is-active' : '') + '" data-fmt-rec="' + esc(r.id) + '">'
-        + '<span class="toc-fmt-badge">' + esc(r.badge) + '</span>'
-        + '<strong>' + esc(r.title) + '</strong>'
-        + '<span class="toc-fmt-sub">' + esc(r.sub) + '</span>'
-        + '<div class="toc-fmt-tags">' + r.stages.map(function(s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>'
-        + '</button>';
+    function renderRecCards(catKey) {
+      var list = catKey === 'all' ? recs : recs.filter(function(r) { return (r.cats || []).indexOf(catKey) !== -1; });
+      if (!list.length) list = recs;
+      return list.map(function(r) {
+        var active = r.format === stateObj.format && (r.format !== 'group_playoff' || r.mode === stateObj.mode);
+        return '<button type="button" class="toc-fmt-rec' + (active ? ' is-active' : '') + '" data-fmt-rec="' + esc(r.id) + '">'
+          + '<span class="toc-fmt-badge">' + esc(r.badge) + '</span>'
+          + '<strong>' + esc(r.title) + '</strong>'
+          + '<span class="toc-fmt-sub">' + esc(r.sub) + '</span>'
+          + '<div class="toc-fmt-tags">' + r.stages.map(function(s) { return '<span>' + esc(s) + '</span>'; }).join('') + '</div>'
+          + '</button>';
+      }).join('');
+    }
+
+    var catTabsHtml = [
+      ['recommended', 'Recommended for ' + gameLabel],
+      ['sports', 'Sports & Football'],
+      ['fps_moba', 'FPS & MOBA'],
+      ['battle_royale', 'Battle Royale'],
+      ['all', 'All Formats'],
+    ].map(function(pair) {
+      return '<button type="button" class="toc-fmt-cat-btn' + (pair[0] === activeCat ? ' is-active' : '') + '" data-fmt-cat="' + pair[0] + '">' + esc(pair[1]) + '</button>';
     }).join('');
 
     var html = '<div class="toc-fmt-modal">'
@@ -2410,8 +2445,8 @@
       + '<button type="button" data-click="TOC.brackets.closeOverlay" data-click-args="[&quot;group-config-overlay&quot;]" class="toc-sched-btn">Close</button>'
       + '</div>'
       + (locked ? '<div class="toc-fmt-lock-note">Draws, brackets, or matches already exist. Reset active stages in TOC before switching primary tournament format.</div>' : '')
-      + '<div class="toc-fmt-sec-label">Recommended formats for ' + esc(gameLabel) + ' (' + esc(countLabel) + ')</div>'
-      + '<div class="toc-fmt-recs">' + recCardsHtml + '</div>'
+      + '<div class="toc-fmt-cats">' + catTabsHtml + '</div>'
+      + '<div id="toc-fmt-recs-host" class="toc-fmt-recs">' + renderRecCards(activeCat) + '</div>'
       + '<div class="toc-fmt-sec-label">Live Tournament Roadmap Preview</div>'
       + '<div id="toc-fmt-roadmap-host">' + _renderAdvisorRoadmapHtml(stateObj) + '</div>'
       + '<div id="toc-fmt-group-fields" class="toc-fmt-fields' + (stateObj.format === 'group_playoff' ? '' : ' hidden') + '">'
@@ -2446,24 +2481,41 @@
       });
     }
 
-    root.querySelectorAll('[data-fmt-rec]').forEach(function(btn) {
-      btn.addEventListener('click', function() {
-        var r = recs.find(function(x) { return x.id === btn.dataset.fmtRec; });
-        if (!r) return;
-        stateObj.format = r.format;
-        stateObj.mode = r.mode;
-        if (r.format === 'group_playoff') {
-          stateObj.groups = r.groups;
-          stateObj.size = r.size;
-          stateObj.adv = r.adv;
-          stateObj.rr = r.rr;
-          root.querySelector('#fa-groups').value = r.groups;
-          root.querySelector('#fa-size').value = r.size;
-          root.querySelector('#fa-adv').value = r.adv;
-          root.querySelector('#fa-rr').value = r.rr === 2 ? 'double_round_robin' : 'round_robin';
-          root.querySelector('#fa-mode').value = r.mode;
+    function bindRecClicks() {
+      root.querySelectorAll('[data-fmt-rec]').forEach(function(btn) {
+        btn.addEventListener('click', function() {
+          var r = recs.find(function(x) { return x.id === btn.dataset.fmtRec; });
+          if (!r) return;
+          stateObj.format = r.format;
+          stateObj.mode = r.mode;
+          if (r.format === 'group_playoff') {
+            stateObj.groups = r.groups;
+            stateObj.size = r.size;
+            stateObj.adv = r.adv;
+            stateObj.rr = r.rr;
+            root.querySelector('#fa-groups').value = r.groups;
+            root.querySelector('#fa-size').value = r.size;
+            root.querySelector('#fa-adv').value = r.adv;
+            root.querySelector('#fa-rr').value = r.rr === 2 ? 'double_round_robin' : 'round_robin';
+            root.querySelector('#fa-mode').value = r.mode;
+          }
+          syncPreview();
+        });
+      });
+    }
+    bindRecClicks();
+
+    root.querySelectorAll('[data-fmt-cat]').forEach(function(catBtn) {
+      catBtn.addEventListener('click', function() {
+        activeCat = catBtn.dataset.fmtCat || 'recommended';
+        root.querySelectorAll('[data-fmt-cat]').forEach(function(b) {
+          b.classList.toggle('is-active', b.dataset.fmtCat === activeCat);
+        });
+        var recsHost = root.querySelector('#toc-fmt-recs-host');
+        if (recsHost) {
+          recsHost.innerHTML = renderRecCards(activeCat);
+          bindRecClicks();
         }
-        syncPreview();
       });
     });
 

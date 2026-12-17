@@ -515,3 +515,85 @@ def test_public_detail_renders_pre_bracket_and_match_center_for_kickoff(client):
     assert "VeryLongParticipantAlphaName" in html
     assert "dt-mc-card" in html
     assert "â€" not in html
+
+
+@pytest.mark.django_db(transaction=True)
+def test_random_group_fill_and_projected_bracket_ceremony_context():
+    from asgiref.sync import async_to_sync
+
+    User = get_user_model()
+    organizer = User.objects.create_user(
+        username="kickoff-rand-org",
+        email="kickoff-rand-org@example.com",
+        password="pass",
+    )
+    game, _ = Game.objects.get_or_create(
+        slug="efootball-kickoff-rand-qa",
+        defaults={"name": "eFootball", "display_name": "eFootball", "is_active": True},
+    )
+    now = timezone.now()
+    tournament = Tournament.objects.create(
+        name="Kickoff Random Draw QA",
+        slug="kickoff-rand-qa",
+        organizer=organizer,
+        game=game,
+        format=Tournament.GROUP_PLAYOFF,
+        participation_type=Tournament.SOLO,
+        max_participants=20,
+        status=Tournament.LIVE,
+        registration_start=now - timedelta(days=2),
+        registration_end=now - timedelta(hours=2),
+        tournament_start=now + timedelta(hours=2),
+        config={
+            "knockout_config": {"seeding_method": "playoff_cross_group"},
+            "play_in_stage": {"enabled": False},
+            "ceremony_copy": {"opening_title": "Grand Kickoff Live", "closing_note": "Matches start 9 PM BST"},
+        },
+    )
+    GroupStage.objects.create(
+        tournament=tournament,
+        name="Group Stage",
+        num_groups=4,
+        group_size=5,
+        format="round_robin",
+        advancement_count_per_group=3,
+        state="pending",
+    )
+    for idx, letter in enumerate(["A", "B", "C", "D"]):
+        Group.objects.create(
+            tournament=tournament,
+            name=f"Group {letter}",
+            display_order=idx + 1,
+            max_participants=5,
+            advancement_count=3,
+        )
+
+    consumer = GroupDrawConsumer()
+    consumer.tournament_id = tournament.id
+    consumer.user = organizer
+    consumer.is_org = True
+
+    session = {
+        "groups": ["A", "B", "C", "D"],
+        "group_size": 5,
+        "assignments": {"A": [], "B": [], "C": [], "D": []},
+        "next_group_index": 0,
+    }
+    picked_order = []
+    for i in range(20):
+        g = consumer._pick_target_group(session, "random", player={"user_id": i + 1})
+        assert g in ("A", "B", "C", "D")
+        session["assignments"][g].append({"user_id": i + 1})
+        picked_order.append(g)
+
+    assert all(len(session["assignments"][g]) == 5 for g in ("A", "B", "C", "D"))
+    assert consumer._pick_target_group(session, "random") is None
+
+    ceremony = async_to_sync(consumer._build_ceremony_payload)()
+    ctx = ceremony["context"]
+    assert ctx["ceremony_copy"]["opening_title"] == "Grand Kickoff Live"
+    assert ctx["ceremony_copy"]["closing_note"] == "Matches start 9 PM BST"
+    pb = ctx["projected_bracket"]
+    assert [r["label"] for r in pb] == ["Playoff Round", "Quarter-Finals", "Semi-Finals", "Grand Final"]
+    assert len(pb[0]["matches"]) == 4
+    assert pb[0]["matches"][0]["code"] == "P3"
