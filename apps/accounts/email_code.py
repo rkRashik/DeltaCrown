@@ -91,7 +91,7 @@ def _send(subject, otp) -> None:
         raise EmailCodeError('email_failed')
 
 
-def start(request, raw_email: str) -> str:
+def start(request, raw_email: str, *, allow_signup: bool = True) -> str:
     """Send a code to ``raw_email`` and bind the flow to the session. Returns the normalized email."""
     from apps.accounts.views import _account_link_blocked
 
@@ -108,6 +108,8 @@ def start(request, raw_email: str) -> str:
     users = list(User.objects.filter(email__iexact=email)[:2])
     if len(users) > 1 or (users and _account_link_blocked(users[0])):
         raise EmailCodeError('account_blocked')
+    if not users and not allow_signup:
+        raise EmailCodeError('account_not_found')
     subject = users[0] if users else _new_pending(email)
     otp = _issue(subject)
     try:

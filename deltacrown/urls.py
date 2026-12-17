@@ -13,6 +13,7 @@ from .lifecycle_cron import lifecycle_cron
 from django.views.generic import TemplateView
 from apps.search import views as search_views
 from apps.siteui import views as site_views
+from apps.siteui.pwa_views import service_worker_view, web_manifest_view
 from apps.tournaments.views.quick_join import QuickJoinView
 from apps.tournaments.views.admin_add_player import add_player_view
 from apps.support import views as support_views
@@ -44,6 +45,8 @@ from apps.user_profile.views.settings_api import get_platform_preferences as _us
 urlpatterns = [
     # Root + health
     path("", include("apps.siteui.urls")),
+    path("manifest.webmanifest", web_manifest_view, name="pwa_manifest"),
+    path("sw.js", service_worker_view, name="pwa_service_worker"),
     path("healthz/", healthz, name="healthz"),
     path("readiness/", readiness, name="readiness"),  # Module 2.4: Security Hardening
 

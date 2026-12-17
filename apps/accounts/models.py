@@ -24,7 +24,8 @@ class UserManager(DjangoUserManager):
                 email = f'{username}@test.deltacrown.local'
             else:
                 raise ValueError("The email address must be provided")
-        email = self.normalize_email(email)
+        # Normalize email consistently (trim + lowercase) without altering Gmail dots/+ aliases.
+        email = self.normalize_email(email).strip().lower()
         extra_fields.setdefault("is_verified", False)
         return super()._create_user(username, email, password, **extra_fields)
 

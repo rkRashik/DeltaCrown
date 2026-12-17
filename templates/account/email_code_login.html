@@ -1,0 +1,87 @@
+{% extends "base.html" %}
+{% load static %}
+{% block title %}Email Code Sign In — {{ brand.name }}{% endblock %}
+
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'siteui/css/auth.css' %}?v={{ STATIC_VERSION|default:'ownlobby-2' }}" />
+{% endblock %}
+
+{% block content %}
+<div class="auth-container">
+    <div class="auth-card">
+        <div class="auth-header">
+            <h1 class="auth-title">Sign in with Email Code</h1>
+            <p class="auth-subtitle">
+                {% if step == 'code' %}
+                Enter the 6-digit code sent to <strong>{{ email_value }}</strong>.
+                {% else %}
+                Enter the email linked to your OwnLobby account. We will send a 6-digit sign-in code.
+                {% endif %}
+            </p>
+        </div>
+
+        {% if error %}
+            <div class="auth-alert auth-alert--error" role="alert">{{ error }}</div>
+        {% endif %}
+        {% if info %}
+            <div class="auth-alert auth-alert--success" role="status">{{ info }}</div>
+        {% endif %}
+
+        {% if step == 'code' %}
+        <form method="post" action="{% url 'account:email_code_login' %}" class="auth-form" data-auth-form>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="verify">
+            {% if safe_next %}<input type="hidden" name="next" value="{{ safe_next }}">{% endif %}
+
+            <div class="form-group">
+                <label for="id_email_code" class="form-label">6-digit code</label>
+                <input type="text" name="code" id="id_email_code" inputmode="numeric" autocomplete="one-time-code"
+                       maxlength="6" minlength="6" required autofocus data-digits-only
+                       class="form-input is-code" placeholder="000000">
+                <div class="form-hint">Check your Gmail inbox (or Spam/Promotions). Code expires in 10 minutes.</div>
+            </div>
+
+            <button type="submit" class="btn-auth" data-busy-text="Verifying…" data-idle-text="Verify &amp; Sign in">Verify &amp; Sign in</button>
+        </form>
+
+        <div class="auth-code-secondary-actions">
+            <form method="post" action="{% url 'account:email_code_login' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="resend">
+                {% if safe_next %}<input type="hidden" name="next" value="{{ safe_next }}">{% endif %}
+                <button type="submit" class="auth-link"{% if resend_wait %} disabled{% endif %}>
+                    {% if resend_wait %}Resend available in {{ resend_wait }}s{% else %}Resend 6-digit code{% endif %}
+                </button>
+            </form>
+            <form method="post" action="{% url 'account:email_code_login' %}">
+                {% csrf_token %}
+                <input type="hidden" name="action" value="change">
+                {% if safe_next %}<input type="hidden" name="next" value="{{ safe_next }}">{% endif %}
+                <button type="submit" class="auth-link">Use another email</button>
+            </form>
+        </div>
+        {% else %}
+        <form method="post" action="{% url 'account:email_code_login' %}" class="auth-form" data-auth-form>
+            {% csrf_token %}
+            <input type="hidden" name="action" value="send">
+            {% if safe_next %}<input type="hidden" name="next" value="{{ safe_next }}">{% endif %}
+
+            <div class="form-group">
+                <label for="id_code_email" class="form-label">Registered Email</label>
+                <input type="email" name="email" id="id_code_email" value="{{ email_value|default:'' }}"
+                       autocomplete="email" inputmode="email" autocapitalize="none" autocorrect="off" spellcheck="false"
+                       required autofocus class="form-input" placeholder="you@gmail.com">
+                <div class="form-hint">Use the same email you used for Google or OwnLobby registration.</div>
+            </div>
+
+            <button type="submit" class="btn-auth" data-busy-text="Sending code…" data-idle-text="Send 6-digit code">Send 6-digit code</button>
+        </form>
+        {% endif %}
+
+        <div class="auth-links">
+            <a href="{{ login_url }}" class="auth-link">&larr; Back to all sign-in options</a>
+            <a href="{% url 'account:signup' %}" class="auth-link">Create account</a>
+        </div>
+    </div>
+</div>
+{% endblock %}

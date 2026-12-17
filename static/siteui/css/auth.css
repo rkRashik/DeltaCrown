@@ -303,3 +303,84 @@
 .auth-link:hover { text-shadow: none; }
 .form-input, .form-input:focus, .auth-form input:focus { box-shadow: none; }
 .form-input:focus, .auth-form input:focus { background: var(--ol-canvas, #0B0C0C); }
+
+/* ── Messenger / In-App Browser Handoff & Email-Code Fallback ─── */
+.auth-handoff {
+    margin-bottom: 1rem;
+    padding: 1rem;
+    border-radius: 12px;
+    background: rgba(226, 183, 97, 0.08);
+    border: 1px solid rgba(226, 183, 97, 0.36);
+}
+.auth-handoff__title {
+    font-size: 0.9375rem;
+    font-weight: 700;
+    color: var(--ol-saffron, #E2B761);
+    margin: 0 0 0.375rem;
+}
+.auth-handoff__text {
+    margin: 0 0 0.5rem;
+    font-size: 0.875rem;
+    line-height: 1.48;
+    color: var(--ol-ivory, #F6F1E7);
+}
+.auth-handoff__bn {
+    margin: 0 0 0.875rem;
+    font-size: 0.8125rem;
+    line-height: 1.55;
+    color: var(--ol-text-muted, #A8A39A);
+}
+.auth-handoff__actions {
+    display: grid;
+    gap: 0.5rem;
+}
+.auth-handoff__primary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+.btn-auth-secondary {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    min-height: 3rem;
+    padding: 0.625rem 1rem;
+    border-radius: 10px;
+    border: 1px solid var(--ol-border-strong, rgba(246, 241, 231, 0.24));
+    background: var(--ol-surface-raised, #202225);
+    color: var(--ol-ivory, #F6F1E7);
+    font: inherit;
+    font-size: 0.9375rem;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+.btn-auth-secondary:hover {
+    border-color: rgba(226, 183, 97, 0.55);
+    background: rgba(246, 241, 231, 0.08);
+}
+.auth-code-btn {
+    margin-top: 0.625rem;
+}
+.auth-fallback-hint {
+    margin: 0.5rem 0 0;
+    text-align: center;
+    font-size: 0.8125rem;
+    line-height: 1.45;
+    color: var(--ol-text-muted, #A8A39A);
+}
+.auth-code-secondary-actions {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.75rem;
+    margin-top: 0.75rem;
+}
+.auth-code-secondary-actions form { margin: 0; }
+.auth-alert--success {
+    border-color: rgba(127, 211, 160, 0.4);
+    color: #9ce6b8;
+}

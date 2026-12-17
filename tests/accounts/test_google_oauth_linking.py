@@ -185,7 +185,9 @@ def test_multiple_users_with_same_email_fails_safely(client, google_settings, mo
     # same email — but case-differing emails can co-exist. Force the
     # ambiguous state and confirm the view refuses to guess.
     u1 = User.objects.create_user(username="amb1", email="amb@example.com", password="Pw!12345")
-    u2 = User.objects.create_user(username="amb2", email="AMB@example.com", password="Pw!12345")
+    # Simulate a legacy pre-normalization duplicate row with uppercase email.
+    u2 = User.objects.create_user(username="amb2", email="amb2-temp@example.com", password="Pw!12345")
+    User.objects.filter(pk=u2.pk).update(email="AMB@example.com")
     assert User.objects.filter(email__iexact="amb@example.com").count() == 2
 
     _start_state(client)
