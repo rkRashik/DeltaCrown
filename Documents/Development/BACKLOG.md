@@ -375,6 +375,8 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 
 ### CL-07
 
+- 2026-12-17 follow-up / VERIFYING: dedicated Kickoff Hub installation and standalone entry, mobile header cleanup and independent expiring Google login transactions. Physical Android/iOS/Messenger installation and login remain owner acceptance gates. Release checks pending; no production mutation or deployment performed by this candidate.
+
 **Mobile sign-in UX — P0 / REVIEW**
 
 - 2026-12-15 follow-up: prioritize external browser handoff, preserve the shareable join destination and recover a lost OAuth session by restarting, without authenticating a different session. Local regression tests passed; physical Android Messenger and iOS/Google acceptance remain open.

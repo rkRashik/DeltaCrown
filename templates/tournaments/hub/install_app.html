@@ -1,0 +1,504 @@
+{% load static branding %}{% brand_config as brand %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Install OwnLobby Hub — {{ tournament_name }}</title>
+  <meta name="theme-color" content="#0B0C0C">
+  <meta name="application-name" content="OwnLobby Hub">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="OL Hub">
+  <link rel="icon" href="{% static brand.favicon %}" sizes="any">
+  <link rel="icon" href="{% static brand.favicon_svg %}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{% static brand.apple_icon %}">
+  <link rel="manifest" href="{{ manifest_url }}">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script nonce="{{ request.csp_nonce }}">
+    // Capture early beforeinstallprompt & standalone launch before anything else renders.
+    (function () {
+      var standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches)
+        || window.navigator.standalone === true;
+      if (standalone) {
+        window.location.replace('{{ launch_url|escapejs }}');
+        return;
+      }
+      window.__olHubInstallPrompt = null;
+      window.addEventListener('beforeinstallprompt', function (e) {
+        e.preventDefault();
+        window.__olHubInstallPrompt = e;
+        window.dispatchEvent(new CustomEvent('ol:hub-install-ready'));
+      });
+    })();
+  </script>
+  <style nonce="{{ request.csp_nonce }}">
+    :root {
+      --bg: #0B0C0C;
+      --surface: #151619;
+      --surface-2: #1D1F23;
+      --border: rgba(246, 241, 231, 0.12);
+      --gold: #E2B761;
+      --gold-soft: rgba(226, 183, 97, 0.14);
+      --ivory: #F6F1E7;
+      --muted: #A8A39A;
+      --ok: #7FD3A0;
+    }
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      min-height: 100%;
+      background: var(--bg);
+      color: var(--ivory);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, sans-serif;
+      -webkit-font-smoothing: antialiased;
+    }
+    body {
+      display: flex;
+      justify-content: center;
+      padding: calc(20px + env(safe-area-inset-top, 0px)) 16px calc(28px + env(safe-area-inset-bottom, 0px));
+      background:
+        radial-gradient(65% 42% at 50% 0%, rgba(226, 183, 97, 0.12), transparent 72%),
+        var(--bg);
+    }
+    .shell {
+      width: 100%;
+      max-width: 440px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+    }
+    .brand-bar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 4px 2px;
+    }
+    .brand-id {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+    }
+    .app-icon {
+      width: 52px;
+      height: 52px;
+      border-radius: 14px;
+      background: var(--surface-2);
+      border: 1px solid rgba(226, 183, 97, 0.34);
+      display: grid;
+      place-items: center;
+      flex: none;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+    }
+    .app-icon svg { width: 30px; height: 30px; display: block; }
+    .app-name {
+      margin: 0;
+      font-size: 18px;
+      font-weight: 800;
+      letter-spacing: -0.02em;
+      color: var(--ivory);
+      line-height: 1.2;
+    }
+    .app-sub {
+      margin: 2px 0 0;
+      font-size: 12.5px;
+      color: var(--muted);
+    }
+    .live-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 10px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      color: var(--ok);
+      background: rgba(127, 211, 160, 0.12);
+      border: 1px solid rgba(127, 211, 160, 0.28);
+      white-space: nowrap;
+    }
+    .live-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+      background: var(--ok);
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      padding: 20px 18px;
+    }
+    .card--gold {
+      border-color: rgba(226, 183, 97, 0.34);
+      background: linear-gradient(180deg, rgba(226, 183, 97, 0.08), var(--surface) 44%);
+    }
+    .kicker {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      color: var(--gold);
+      margin-bottom: 6px;
+    }
+    h1 {
+      margin: 0 0 8px;
+      font-size: 22px;
+      font-weight: 800;
+      line-height: 1.22;
+      letter-spacing: -0.025em;
+      color: var(--ivory);
+    }
+    .lead {
+      margin: 0 0 14px;
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--muted);
+    }
+    .bn {
+      margin: 0 0 14px;
+      font-size: 13.5px;
+      line-height: 1.58;
+      color: #D8D3C9;
+      padding: 10px 12px;
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.035);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+    }
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+      min-height: 48px;
+      padding: 12px 16px;
+      border-radius: 12px;
+      font: inherit;
+      font-size: 15px;
+      font-weight: 700;
+      text-decoration: none;
+      cursor: pointer;
+      border: 1px solid transparent;
+      transition: background-color 0.15s ease, border-color 0.15s ease, opacity 0.15s ease;
+    }
+    .btn--gold {
+      background: var(--gold);
+      color: #0B0C0C;
+    }
+    .btn--gold:hover { background: #E9C67C; }
+    .btn--secondary {
+      background: var(--surface-2);
+      color: var(--ivory);
+      border-color: rgba(246, 241, 231, 0.2);
+    }
+    .btn--secondary:hover { border-color: rgba(226, 183, 97, 0.5); }
+    .btn--ghost {
+      background: transparent;
+      color: var(--muted);
+      border-color: var(--border);
+      font-size: 14px;
+      font-weight: 600;
+    }
+    .btn--ghost:hover { color: var(--ivory); border-color: rgba(246, 241, 231, 0.28); }
+    .stack { display: grid; gap: 10px; }
+    .steps {
+      list-style: none;
+      margin: 0 0 14px;
+      padding: 0;
+      display: grid;
+      gap: 10px;
+    }
+    .steps li {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      font-size: 13.5px;
+      line-height: 1.48;
+      color: var(--ivory);
+    }
+    .step-n {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+      background: var(--gold-soft);
+      border: 1px solid rgba(226, 183, 97, 0.4);
+      color: var(--gold);
+      font-size: 12px;
+      font-weight: 800;
+      display: grid;
+      place-items: center;
+      flex: none;
+      margin-top: 1px;
+    }
+    .feature-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 8px;
+      margin-top: 4px;
+    }
+    .feat {
+      padding: 10px 12px;
+      border-radius: 12px;
+      background: rgba(255, 255, 255, 0.03);
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      font-size: 12.5px;
+      font-weight: 600;
+      color: #DDD8CE;
+    }
+    .feat small {
+      display: block;
+      margin-top: 2px;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--muted);
+    }
+    .status-ok {
+      padding: 12px;
+      border-radius: 12px;
+      background: rgba(127, 211, 160, 0.12);
+      border: 1px solid rgba(127, 211, 160, 0.34);
+      color: #A7ECC1;
+      font-size: 13.5px;
+      font-weight: 600;
+      margin-bottom: 12px;
+    }
+    [hidden] { display: none !important; }
+  </style>
+</head>
+<body>
+  <main class="shell">
+    <header class="brand-bar">
+      <div class="brand-id">
+        <div class="app-icon" aria-hidden="true"><img src="{% static 'ownlobby/icons/icon-192.png' %}" width="48" height="48" alt=""></div>
+        <div>
+          <p class="app-name">OwnLobby Hub</p>
+          <p class="app-sub">{{ tournament_name }}</p>
+        </div>
+      </div>
+      <span class="live-pill"><span class="live-dot"></span>Hub App</span>
+    </header>
+
+    {# ── STATE 1: Messenger / Facebook / Instagram In-App Browser ── #}
+    <section id="panel-embedded" class="card card--gold"{% if not embedded_browser %} hidden{% endif %}>
+      <span class="kicker">Step 1 · Open in Real Browser</span>
+      <h1>Open in {% if device_platform == 'ios' %}Safari{% else %}Chrome{% endif %} to Install</h1>
+      <p class="lead">
+        Messenger's built-in browser cannot install apps or run Google Sign-In. Open this link in
+        <strong>{% if device_platform == 'ios' %}Safari{% else %}Chrome or Samsung Internet{% endif %}</strong> first.
+      </p>
+      <p class="bn" lang="bn">
+        {% if device_platform == 'ios' %}
+        মেসেঞ্জার ব্রাউজার থেকে অ্যাপ ইনস্টল বা Google লগইন করা যায় না। নিচে ডানদিকের <strong>Safari</strong> আইকনে ট্যাপ করুন, অথবা নিচের <strong>Copy Link</strong> দিয়ে Safari-তে খুলুন।
+        {% else %}
+        মেসেঞ্জার ব্রাউজার থেকে অ্যাপ ইনস্টল বা Google লগইন করা যায় না। উপরে <strong>&#8942;</strong> ট্যাপ করে <strong>Open in Chrome</strong> দিন, অথবা নিচের <strong>Copy Link</strong> দিয়ে Chrome-এ খুলুন।
+        {% endif %}
+      </p>
+      <div class="stack">
+        {% if device_platform == 'android' %}
+        <a href="{{ chrome_intent_url }}" class="btn btn--gold">Open in Chrome</a>
+        {% endif %}
+        <button type="button" class="btn btn--secondary" data-copy-install="{{ install_abs_url }}">Copy App Link</button>
+        <a href="{{ launch_url }}" class="btn btn--ghost">Continue in Browser Instead &rarr;</a>
+      </div>
+    </section>
+
+    {# ── STATE 2: Native Android Chrome Install Prompt (shown dynamically when beforeinstallprompt fires) ── #}
+    <section id="panel-native" class="card card--gold" hidden>
+      <span class="kicker">Dedicated Tournament App</span>
+      <h1>Install OwnLobby Hub</h1>
+      <p class="lead">
+        Add <strong>OwnLobby Hub</strong> to your home screen for one-tap access to your group, upcoming matches, Match Lobby, and score reporting.
+      </p>
+      <p class="bn" lang="bn">
+        ফোনের হোম স্ক্রিনে <strong>OwnLobby Hub</strong> ইনস্টল করে নিন — সরাসরি আপনার গ্রুপ, ম্যাচের সময়, Match Lobby এবং স্কোর সাবমিট করতে পারবেন।
+      </p>
+      <div id="native-installed-msg" class="status-ok" hidden>
+        OwnLobby Hub is installed! Open it from your phone home screen, or tap below to enter now.
+      </div>
+      <div class="stack">
+        <button type="button" id="btn-native-install" class="btn btn--gold">Install OwnLobby Hub</button>
+        <a href="{{ launch_url }}" class="btn btn--ghost">Continue in Browser &rarr;</a>
+      </div>
+    </section>
+
+    {# ── STATE 3: iPhone / iPad Safari Guide ── #}
+    <section id="panel-ios" class="card card--gold"{% if embedded_browser or device_platform != 'ios' %} hidden{% endif %}>
+      <span class="kicker">iPhone &amp; iPad · Safari</span>
+      <h1>Add OwnLobby Hub to Home Screen</h1>
+      <ol class="steps">
+        <li><span class="step-n">1</span><span>Tap the <strong>Share</strong> button at the bottom of Safari.</span></li>
+        <li><span class="step-n">2</span><span>Scroll down and tap <strong>Add to Home Screen</strong>.</span></li>
+        <li><span class="step-n">3</span><span>Keep <strong>Open as Web App</strong> on and tap <strong>Add</strong>, then open <strong>OL Hub</strong> from your home screen.</span></li>
+      </ol>
+      <p class="bn" lang="bn">
+        ১. Safari-র নিচে <strong>Share</strong> বাটনে ট্যাপ করুন। ২. <strong>Add to Home Screen</strong> সিলেক্ট করুন। ৩. <strong>Add</strong> দিয়ে হোম স্ক্রিন থেকে <strong>OL Hub</strong> খুলুন।
+      </p>
+      <div class="stack">
+        <a href="{{ launch_url }}" class="btn btn--gold">Open Tournament Hub in Browser &rarr;</a>
+      </div>
+    </section>
+
+    {# ── STATE 4: Samsung Internet / Android / Desktop Browser Fallback (NO dead button!) ── #}
+    <section id="panel-manual" class="card card--gold"{% if embedded_browser or device_platform == 'ios' %} hidden{% endif %}>
+      <span class="kicker">Install OwnLobby Hub</span>
+      <h1>Add to Home Screen</h1>
+      {% if is_samsung_browser %}
+      <ol class="steps">
+        <li><span class="step-n">1</span><span>Tap the <strong>Install (&darr;)</strong> icon in Samsung Internet's address bar — or tap the menu <strong>&#9776;</strong> at the bottom right.</span></li>
+        <li><span class="step-n">2</span><span>Choose <strong>Add page to &rarr; Home screen</strong> (or <strong>Install</strong>) to add <strong>OL Hub</strong>.</span></li>
+        <li><span class="step-n">3</span><span>Open <strong>OL Hub</strong> from your phone home screen and sign in with your registered account.</span></li>
+      </ol>
+      {% else %}
+      <ol class="steps">
+        <li><span class="step-n">1</span><span>Tap the browser menu <strong>&#8942;</strong> (top right) in Chrome or your browser.</span></li>
+        <li><span class="step-n">2</span><span>Tap <strong>Install app</strong> or <strong>Add to Home screen</strong>, then confirm <strong>Install</strong>.</span></li>
+        <li><span class="step-n">3</span><span>Launch <strong>OL Hub</strong> from your home screen and sign in with your registered account.</span></li>
+      </ol>
+      {% endif %}
+      <p class="bn" lang="bn">
+        ব্রাউজারের <strong>Install (&darr;)</strong> আইকন বা মেনু (<strong>&#8942; / &#9776;</strong>) থেকে <strong>Install app / Add to Home screen</strong> দিন। তারপর হোম স্ক্রিন থেকে <strong>OL Hub</strong> খুলে আপনার রেজিস্টার্ড অ্যাকাউন্টে লগইন করুন।
+      </p>
+      <div class="stack">
+        <a href="{{ launch_url }}" class="btn btn--gold">Continue in Browser &rarr;</a>
+        <button type="button" class="btn btn--secondary" data-copy-install="{{ install_abs_url }}">Copy App Link</button>
+      </div>
+    </section>
+
+    {# ── What's Inside the Hub App ── #}
+    <section class="card">
+      <span class="kicker">Inside OwnLobby Hub</span>
+      <div class="feature-grid">
+        <div class="feat">Your Group &amp; Table<small>Live standings &amp; points</small></div>
+        <div class="feat">Match Schedule<small>Kickoff times in BST</small></div>
+        <div class="feat">Match Lobby<small>Check-in &amp; score report</small></div>
+        <div class="feat">Playoff Bracket<small>Live knockout path</small></div>
+      </div>
+      <p class="lead" style="margin:12px 0 0;font-size:12.5px">
+        {% if is_authenticated %}
+        Signed in as <strong style="color:#F6F1E7">{{ username }}</strong>. Installing opens straight into your Tournament Hub.
+        {% else %}
+        No login required to install. After launching <strong>OL Hub</strong>, sign in with your existing Gmail (Google or 6-digit Email Code) or password.
+        {% endif %}
+      </p>
+    </section>
+  </main>
+
+  <script nonce="{{ request.csp_nonce }}">
+    (function () {
+      'use strict';
+      var ua = navigator.userAgent || '';
+      var isInApp = /FBAN|FBAV|FB_IAB|FBIOS|FB4A|Messenger|Instagram|MicroMessenger|Line\/|TikTok|BytedanceWebview|; wv\)/i.test(ua);
+
+      if ('serviceWorker' in navigator && !isInApp) {
+        var secure = location.protocol === 'https:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+        if (secure) {
+          navigator.serviceWorker.register('/sw.js', { scope: '/' }).catch(function () {});
+        }
+      }
+
+      var panelEmbedded = document.getElementById('panel-embedded');
+      var panelNative = document.getElementById('panel-native');
+      var panelIos = document.getElementById('panel-ios');
+      var panelManual = document.getElementById('panel-manual');
+      var installBtn = document.getElementById('btn-native-install');
+      var installedMsg = document.getElementById('native-installed-msg');
+
+      function showNativeInstall() {
+        if (isInApp || !window.__olHubInstallPrompt) return;
+        if (panelEmbedded) panelEmbedded.hidden = true;
+        if (panelIos) panelIos.hidden = true;
+        if (panelManual) panelManual.hidden = true;
+        if (panelNative) panelNative.hidden = false;
+      }
+
+      if (isInApp && panelEmbedded) {
+        panelEmbedded.hidden = false;
+        if (panelNative) panelNative.hidden = true;
+        if (panelIos) panelIos.hidden = true;
+        if (panelManual) panelManual.hidden = true;
+      } else if (window.__olHubInstallPrompt) {
+        showNativeInstall();
+      }
+
+      window.addEventListener('ol:hub-install-ready', showNativeInstall);
+
+      if (installBtn) {
+        installBtn.addEventListener('click', function () {
+          var ev = window.__olHubInstallPrompt;
+          if (!ev) {
+            if (panelNative) panelNative.hidden = true;
+            if (panelManual) panelManual.hidden = false;
+            return;
+          }
+          window.__olHubInstallPrompt = null;
+          installBtn.disabled = true;
+          function manualFallback() {
+            if (panelNative) panelNative.hidden = true;
+            if (panelManual) panelManual.hidden = false;
+            installBtn.disabled = false;
+          }
+          try {
+            Promise.resolve(ev.prompt()).then(function () {
+              return ev.userChoice;
+            }).then(function (choice) {
+              if (choice && choice.outcome === 'accepted') {
+                installBtn.hidden = true;
+                if (installedMsg) installedMsg.hidden = false;
+              } else {
+                manualFallback();
+              }
+            }).catch(manualFallback);
+          } catch (_) {
+            manualFallback();
+          }
+        });
+      }
+
+      window.addEventListener('appinstalled', function () {
+        window.__olHubInstallPrompt = null;
+        if (installBtn) installBtn.hidden = true;
+        if (installedMsg) installedMsg.hidden = false;
+      });
+
+      document.querySelectorAll('[data-copy-install]').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          var url = btn.getAttribute('data-copy-install') || window.location.href;
+          var orig = btn.textContent;
+          function done() {
+            btn.textContent = 'Copied! Paste in Chrome / Safari';
+            setTimeout(function () { btn.textContent = orig; }, 2600);
+          }
+          if (navigator.clipboard && navigator.clipboard.writeText) {
+            navigator.clipboard.writeText(url).then(done).catch(function () {
+              if (fallbackCopy(url)) done();
+              else window.prompt('Copy this link into Chrome or Safari:', url);
+            });
+          } else {
+            if (fallbackCopy(url)) done();
+            else window.prompt('Copy this link into Chrome or Safari:', url);
+          }
+        });
+      });
+
+      function fallbackCopy(text) {
+        var ta = document.createElement('textarea');
+        ta.value = text;
+        ta.setAttribute('readonly', '');
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        var copied = false;
+        try { copied = document.execCommand('copy'); } catch (_) {}
+        document.body.removeChild(ta);
+        return copied;
+      }
+    })();
+  </script>
+</body>
+</html>

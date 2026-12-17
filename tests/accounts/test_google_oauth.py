@@ -20,22 +20,20 @@ def test_google_oauth_creates_user_and_logs_in(client, settings, monkeypatch, lo
     settings.GOOGLE_OAUTH_CLIENT_ID = "id"
     settings.GOOGLE_OAUTH_CLIENT_SECRET = "secret"
 
-    # Simulate login start sets state in session
-    sess = client.session
-    sess["google_oauth_state"] = "abc123"
-    sess.save()
+    client.get(reverse("account:google_login"))
+    state = client.session["google_oauth_state"]
 
     # Monkeypatch exchange to avoid network
     from apps.accounts import oauth
     def fake_exchange(**kwargs):
         return {
-            "sub": "sub123", "email": "guser@example.com", "email_verified": True,
+            "sub": "sub123", "email": "guser@example.com", "email_verified": True, "hd": "example.com",
             "name": "G User", "picture": GOOGLE_PHOTO, "locale": locale,
         }
     monkeypatch.setattr(oauth, "exchange_code_for_userinfo", fake_exchange)
 
     # Call callback with state + code
-    resp = client.get(reverse("account:google_callback"), {"state": "abc123", "code": "dummy"})
+    resp = client.get(reverse("account:google_callback"), {"state": state, "code": "dummy"})
     assert resp.status_code in (302, 301)
     assert resp.url == reverse("siteui:homepage")
     created = User.objects.get(email="guser@example.com")
@@ -54,6 +52,8 @@ def test_google_oauth_syncs_existing_profiles_without_overwriting_user_choices(
     from apps.accounts import oauth
 
     settings.SITE_URL = "http://testserver"
+    settings.GOOGLE_OAUTH_CLIENT_ID = "id"
+    settings.GOOGLE_OAUTH_CLIENT_SECRET = "secret"
     user = User.objects.create_user(username=f"existing-{has_upload}", email="existing@example.com")
     GoogleIdentity.objects.create(user=user, google_sub="existing-sub", email=user.email)
     profile = user.profile
@@ -64,15 +64,14 @@ def test_google_oauth_syncs_existing_profiles_without_overwriting_user_choices(
     profile.save()
 
     def callback(picture):
-        session = client.session
-        session["google_oauth_state"] = "profile-sync"
-        session.save()
+        client.get(reverse("account:google_login"))
+        state = client.session["google_oauth_state"]
         monkeypatch.setattr(oauth, "exchange_code_for_userinfo", lambda **kwargs: {
             "sub": "existing-sub", "email": user.email, "email_verified": True,
             "name": "Google Name", "locale": "bn-BD", "picture": picture,
         })
         with django_capture_on_commit_callbacks(execute=True):
-            return client.get(reverse("account:google_callback"), {"state": "profile-sync", "code": "dummy"})
+            return client.get(reverse("account:google_callback"), {"state": state, "code": "dummy"})
 
     def public_avatar_url():
         return build_public_profile_context_cached(None, user.username, "public", ["basic"])["profile"]["avatar_url"]

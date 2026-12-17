@@ -30,16 +30,16 @@ def google_settings(settings):
     return settings
 
 
-def _start_state(client):
-    sess = client.session
-    sess["google_oauth_state"] = "state-abc"
-    sess.save()
+def _start_state(client, next_url="", keep=False):
+    response = client.get(reverse("account:google_login"), {"next": next_url, "keep": "1" if keep else ""})
+    assert response.status_code == 302
 
 
 def _patch_exchange(monkeypatch, **payload):
     payload.setdefault("sub", "google-sub-default")
     payload.setdefault("email", "default@example.com")
     payload.setdefault("email_verified", True)
+    payload.setdefault("hd", "example.com")
     payload.setdefault("name", "Default User")
 
     def fake_exchange(**_):
@@ -48,7 +48,7 @@ def _patch_exchange(monkeypatch, **payload):
 
 
 def _hit_callback(client):
-    return client.get(reverse("account:google_callback"), {"state": "state-abc", "code": "x"})
+    return client.get(reverse("account:google_callback"), {"state": client.session["google_oauth_state"], "code": "x"})
 
 
 @pytest.mark.django_db
@@ -311,11 +311,7 @@ def test_google_claims_passwordless_organizer_created_account(client, google_set
 @pytest.mark.django_db
 @pytest.mark.parametrize("next_url,keep,remembered", [("/j/some-token/", True, True), ("/j/some-token/", False, False), ("/tournaments/", True, False)])
 def test_google_sign_in_is_remembered_only_when_opted_in_on_quick_join(client, google_settings, monkeypatch, next_url, keep, remembered):
-    _start_state(client)
-    session = client.session
-    session["google_oauth_next"] = next_url
-    session["google_oauth_keep"] = keep
-    session.save()
+    _start_state(client, next_url, keep)
     _patch_exchange(monkeypatch, sub=f"sub-{next_url[1:2]}{keep}", email=f"rem-{next_url[1:2]}{keep}@example.com", name="Remember Me")
 
     assert _hit_callback(client).status_code in (301, 302)
