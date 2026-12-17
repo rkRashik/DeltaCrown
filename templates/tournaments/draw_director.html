@@ -3789,7 +3789,7 @@
     box.style.display = open ? 'block' : 'none';
     if (btn) btn.classList.toggle('active', !!open);
     if (open) {
-      const target = '{% url "tournaments:live_draw_spectator" tournament.slug %}?embed=1';
+      const target = '{% url "tournaments:group_draw_live" tournament.slug %}?embed=1';
       if (!frame.dataset.loaded) {
         frame.src = target;
         frame.dataset.loaded = '1';
