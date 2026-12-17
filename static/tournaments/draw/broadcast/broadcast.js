@@ -369,25 +369,26 @@
       return;
     }
 
-    const OWNLOBBY_MARK_SVG = '<svg class="slate-svg-mark" viewBox="0 0 120 120" fill="none" aria-hidden="true"><path d="M12 92 L24 43 L60 18 L96 43 L108 92 L84 79 L78 49 L60 37 L42 49 L36 79 Z" fill="#F6F1E7"/><path d="M53 57 L68 47 L68 84 L53 93 Z" fill="#E2B761"/></svg>';
-    const TROPHY_SVG = '<svg class="slate-svg-trophy" viewBox="0 0 64 64" fill="none" aria-hidden="true"><path d="M19 11h26v13c0 8.5-5.8 14.5-13 14.5S19 32.5 19 24V11Z" stroke="#E5C178" stroke-width="2.4" fill="rgba(229,193,120,0.14)"/><path d="M19 16h-7c0 7 2.8 11.5 7 12.5M45 16h7c0 7-2.8 11.5-7 12.5" stroke="#E5C178" stroke-width="2.2" stroke-linecap="round"/><path d="M32 38.5v9.5M23 53h18M26 48h12l2 5H24l2-5Z" stroke="#F5DDA3" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+    const OWNLOBBY_WORDMARK_SVG = '<svg class="slate-wordmark" viewBox="0 0 950 240" fill="none" aria-label="OwnLobby"><g transform="translate(0,22.8) scale(1.62)"><path d="M12 92 L24 43 L60 18 L96 43 L108 92 L84 79 L78 49 L60 37 L42 49 L36 79 Z" fill="#F6F1E7"/><path d="M53 57 L68 47 L68 84 L53 93 Z" fill="#E2B761"/></g><g fill="#F6F1E7"><path d="M765 -24C1167 -24 1477 259 1477 744C1477 1230 1167 1514 765 1514C361 1514 52 1230 52 744C52 261 361 -24 765 -24ZM765 290C551 290 414 456 414 744C414 1033 551 1200 765 1200C978 1200 1115 1033 1115 744C1115 456 978 290 765 290Z" transform="translate(204.12,152.4) scale(0.046875,-0.046875)"/><path d="M329 0H684L801 395C824 473 845 556 866 639C887 556 908 473 930 395L1047 0H1402L1727 1056H1359L1280 726C1251 602 1225 470 1199 339C1168 470 1137 603 1105 726L1018 1056H713L626 726C594 603 563 470 532 339C505 470 478 603 448 726L366 1056H4Z" transform="translate(275.79,152.4) scale(0.046875,-0.046875)"/><path d="M440 574C440 718 510 785 619 785C728 785 791 717 791 592V0H1135V664C1135 924 1001 1079 772 1079C613 1079 506 1006 436 885V1056H96V0H440Z" transform="translate(356.985,152.4) scale(0.046875,-0.046875)"/><path d="M96 0H1116V306H456V1490H96Z" transform="translate(414.69,152.4) scale(0.046875,-0.046875)"/><path d="M608 -24C939 -24 1163 193 1163 528C1163 861 939 1080 608 1080C277 1080 52 861 52 528C52 193 277 -24 608 -24ZM608 250C487 250 401 349 401 528C401 706 488 806 608 806C728 806 815 706 815 528C815 349 728 250 608 250Z" transform="translate(468.975,152.4) scale(0.046875,-0.046875)"/><path d="M742 -23C1019 -23 1198 196 1198 530C1198 853 1012 1079 745 1079C608 1079 509 1026 442 914H440V1490H96V0H436V163H438C492 40 603 -23 742 -23ZM645 252C515 252 426 361 426 530C426 697 515 805 645 805C772 805 850 702 850 530C850 356 772 252 645 252Z" transform="translate(525.93,152.4) scale(0.046875,-0.046875)"/><path d="M742 -23C1019 -23 1198 196 1198 530C1198 853 1012 1079 745 1079C608 1079 509 1026 442 914H440V1490H96V0H436V163H438C492 40 603 -23 742 -23ZM645 252C515 252 426 361 426 530C426 697 515 805 645 805C772 805 850 702 850 530C850 356 772 252 645 252Z" transform="translate(584.565,152.4) scale(0.046875,-0.046875)"/><path d="M129 -418H360C537 -418 638 -340 710 -149L1165 1056H809L650 570C627 497 605 423 585 349C564 423 543 497 520 570L364 1056H4L410 2L392 -46C367 -123 347 -151 275 -151H129Z" transform="translate(643.2,152.4) scale(0.046875,-0.046875)"/></g></svg>';
+    const TROPHY_HERO_SVG = '<svg class="slate-hero-trophy" viewBox="0 0 96 96" fill="none" aria-hidden="true"><defs><linearGradient id="olTrophyGrad" x1="18" y1="12" x2="78" y2="84" gradientUnits="userSpaceOnUse"><stop offset="0" stop-color="#FFF2CC"/><stop offset="0.45" stop-color="#E5C178"/><stop offset="1" stop-color="#9E7432"/></linearGradient></defs><path d="M26 16h44v20c0 13.5-9.8 23-22 23s-22-9.5-22-23V16Z" fill="url(#olTrophyGrad)" fill-opacity="0.22" stroke="url(#olTrophyGrad)" stroke-width="2.8" stroke-linejoin="round"/><path d="M26 23H14c0 12 4.8 19.5 12 21M70 23h12c0 12-4.8 19.5-12 21" stroke="url(#olTrophyGrad)" stroke-width="2.6" stroke-linecap="round"/><path d="M48 59v14M34 80h28M38 73h20l3 7H35l3-7Z" stroke="url(#olTrophyGrad)" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/><path d="M36 25h24" stroke="#FFF2CC" stroke-opacity="0.6" stroke-width="1.8" stroke-linecap="round"/></svg>';
 
     if (scene === 'starting_soon') {
       const art = document.querySelector('.wait-art')?.getAttribute('src') || '';
       const copy = ctx.ceremony_copy || {};
       const title = copy.opening_title || ctx.tournament_name || TOURNAMENT_NAME;
       el.sceneView.innerHTML =
-        '<div class="scene-card scene-card--fit slate-stage slate-stage--wait">' +
-        (art ? '<img class="wait-art" src="' + esc(art) + '" alt="" style="opacity:.2">' : '') +
-        '<div class="slate-sheen" aria-hidden="true"></div>' +
-        '<div class="slate-orb-3d" aria-hidden="true"><div class="slate-ring-3d"></div><div class="slate-crest slate-crest--brand slate-crest--3d">' + OWNLOBBY_MARK_SVG + '</div></div>' +
-        '<span class="scene-kicker slate-anim" style="--d:80ms;align-self:center"><span class="k-dot" aria-hidden="true"></span>Stream Starting Soon</span>' +
-        '<h2 class="scene-h slate-anim" style="--d:160ms;font-size:clamp(24px,3.8vw,44px)">' + esc(title) + '</h2>' +
-        '<p class="scene-sub slate-anim" style="--d:230ms;max-width:52ch">The official live group draw is about to begin. Stay tuned — groups and matchday fixtures will be revealed live.</p>' +
-        '<div class="wait-stats slate-anim" style="--d:300ms;justify-content:center">' +
-        '<div class="stat-box"><strong class="num">' + fmt.total_players + '</strong><span>Players</span></div>' +
-        '<div class="stat-box"><strong class="num">' + fmt.num_groups + '</strong><span>Groups</span></div>' +
-        '<div class="stat-box"><strong class="num">' + fmt.total_matches + '</strong><span>Matches</span></div>' +
+        '<div class="scene-card scene-card--fit slate-stage slate-stage--hero">' +
+        (art ? '<img class="wait-art" src="' + esc(art) + '" alt="" style="opacity:.18">' : '') +
+        '<div class="slate-spotlight" aria-hidden="true"></div><div class="slate-sheen" aria-hidden="true"></div>' +
+        '<div class="slate-brand-top slate-anim" style="--d:30ms">' + OWNLOBBY_WORDMARK_SVG + '</div>' +
+        '<span class="scene-kicker slate-anim" style="--d:90ms;align-self:center"><span class="k-dot" aria-hidden="true"></span>Stream Starting Soon</span>' +
+        '<h2 class="slate-display slate-anim" style="--d:160ms">' + esc(title) + '</h2>' +
+        '<div class="slate-rule slate-anim" style="--d:210ms" aria-hidden="true"></div>' +
+        '<p class="slate-lead slate-anim" style="--d:250ms">Official live group draw ceremony begins shortly. Groups and matchday fixtures will be revealed live.</p>' +
+        '<div class="slate-meta-rail slate-anim" style="--d:310ms">' +
+        '<span><strong class="num">' + fmt.total_players + '</strong> Players</span><i></i>' +
+        '<span><strong class="num">' + fmt.num_groups + '</strong> Groups</span><i></i>' +
+        '<span><strong class="num">' + fmt.total_matches + '</strong> Matches</span>' +
         '</div></div>';
     } else if (scene === 'opening') {
       const art = document.querySelector('.wait-art')?.getAttribute('src') || '';
@@ -396,22 +397,19 @@
       const title = copy.opening_title || ctx.tournament_name || TOURNAMENT_NAME;
       const sub = copy.opening_subtitle || 'Official group draw ceremony. Watch live as every player discovers their path to the championship.';
       el.sceneView.innerHTML =
-        '<div class="wait-poster slate-stage slate-stage--open">' +
-        (art ? '<img class="wait-art" src="' + esc(art) + '" alt="">' : '') +
-        '<div class="wait-aura" aria-hidden="true"></div>' +
-        '<div class="wait-scrim" aria-hidden="true"></div>' +
-        '<div class="wait-scan" aria-hidden="true"></div>' +
-        '<div class="slate-sheen" aria-hidden="true"></div>' +
-        '<div class="wait-body slate-body">' +
-        '<div class="slate-orb-3d slate-orb-3d--sm" aria-hidden="true"><div class="slate-ring-3d"></div><div class="slate-crest slate-crest--brand slate-crest--3d">' + OWNLOBBY_MARK_SVG + '</div></div>' +
-        '<span class="wait-kicker slate-anim" style="--d:60ms"><span class="k-dot" aria-hidden="true"></span>' + esc(kicker) + '</span>' +
-        '<h1 class="wait-title slate-anim" style="--d:140ms">' + esc(title) + '</h1>' +
-        '<p class="wait-sub slate-anim" style="--d:220ms">' + esc(sub) + '</p>' +
-        '<div class="wait-stats slate-anim" style="--d:300ms">' +
-        '<div class="stat-box"><strong class="num">' + fmt.total_players + '</strong><span>Players</span></div>' +
-        '<div class="stat-box"><strong class="num">' + fmt.num_groups + '</strong><span>Groups</span></div>' +
-        '<div class="stat-box"><strong class="num">' + fmt.total_matches + '</strong><span>Matches</span></div>' +
-        '</div></div></div>';
+        '<div class="scene-card scene-card--fit slate-stage slate-stage--hero">' +
+        (art ? '<img class="wait-art" src="' + esc(art) + '" alt="" style="opacity:.24">' : '') +
+        '<div class="slate-spotlight" aria-hidden="true"></div><div class="slate-sheen" aria-hidden="true"></div>' +
+        '<div class="slate-brand-top slate-anim" style="--d:30ms">' + OWNLOBBY_WORDMARK_SVG + '</div>' +
+        '<span class="scene-kicker slate-anim" style="--d:90ms;align-self:center"><span class="k-dot" aria-hidden="true"></span>' + esc(kicker) + '</span>' +
+        '<h1 class="slate-display slate-anim" style="--d:160ms">' + esc(title) + '</h1>' +
+        '<div class="slate-rule slate-anim" style="--d:210ms" aria-hidden="true"></div>' +
+        '<p class="slate-lead slate-anim" style="--d:250ms">' + esc(sub) + '</p>' +
+        '<div class="slate-meta-rail slate-anim" style="--d:310ms">' +
+        '<span><strong class="num">' + fmt.total_players + '</strong> Players</span><i></i>' +
+        '<span><strong class="num">' + fmt.num_groups + '</strong> Groups</span><i></i>' +
+        '<span><strong class="num">' + fmt.total_matches + '</strong> Matches</span>' +
+        '</div></div>';
     } else if (scene === 'format') {
       const letters = Array.from({ length: fmt.num_groups }, (_, i) => String.fromCharCode(65 + i));
       const grpCards = letters.map((g, idx) => {
@@ -426,34 +424,31 @@
         return '<div class="fmt-grp" data-g="' + (idx % 8) + '"><div class="fmt-grp-top">' + badgeHTML(g, idx) + '<span>Group ' + g + '</span></div><div class="fmt-slots">' + slots + '</div></div>';
       }).join('');
       const stage2Html = fmt.playoff_cross_group
-        ? '<div class="fmt-arrow"><svg viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>Qualification Split</span></div>' +
-          '<div class="fmt-stage" style="--st:1"><div class="fmt-split">' +
+        ? '<div class="fmt-stage fmt-stage--col" style="--st:1"><div class="fmt-stage-h"><span class="fmt-stage-tag"><b>2</b>Qualification Split</span></div><div class="fmt-split fmt-split--col">' +
           '<div class="fmt-box fmt-box--ok"><strong class="num">' + fmt.direct_total + ' Direct QF</strong><span>Quarter-Finals</span><small>1st from each group skips Playoffs</small></div>' +
           '<div class="fmt-box fmt-box--warn"><strong class="num">' + (fmt.playoff_count || 8) + ' → 4 QF</strong><span>Playoff Round (P1–P4)</span><small>2nd &amp; 3rd cross-group · 4th–5th out</small></div>' +
           '</div></div>'
         : (fmt.play_in_enabled
-        ? '<div class="fmt-arrow"><svg viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>Qualification Split</span></div>' +
-          '<div class="fmt-stage" style="--st:1"><div class="fmt-split">' +
+        ? '<div class="fmt-stage fmt-stage--col" style="--st:1"><div class="fmt-stage-h"><span class="fmt-stage-tag"><b>2</b>Qualification Split</span></div><div class="fmt-split fmt-split--col">' +
           '<div class="fmt-box fmt-box--ok"><strong class="num">' + fmt.direct_total + ' Direct</strong><span>Round of ' + fmt.knockout_size + '</span><small>Top ' + fmt.direct_per_group + ' from each group</small></div>' +
           '<div class="fmt-box fmt-box--warn"><strong class="num">' + fmt.play_in_count + ' → Top ' + fmt.play_in_advances + '</strong><span>' + esc(fmt.play_in_name || 'Second Chance Group') + '</span><small>Fresh 0 pts · Bottom ' + Math.max(0, fmt.play_in_count - fmt.play_in_advances) + ' out</small></div>' +
           '</div></div>'
         : '');
       const koRungs = fmt.playoff_cross_group
-        ? [['Playoff Round', '8 Players · 4 Matches'], ['Quarter-finals', '4 Group #1 + 4 PO Winners'], ['Semi-finals', '4 Players · 2 Matches'], ['Grand Final', 'Champion 🏆']]
+        ? [['Playoff Round', '8 Players · 4 Matches'], ['Quarter-Finals', '4 Group #1 + 4 PO Winners'], ['Semi-Finals', '4 Players · 2 Matches'], ['Grand Final', 'Tournament Champion']]
         : (fmt.knockout_size >= 16
-        ? [['Round of 16', '16 Players · 8 Matches'], ['Quarter-finals', '8 Players · 4 Matches'], ['Semi-finals', '4 Players · 2 Matches'], ['Final', 'Champion 🏆']]
-        : [['Quarter-finals', '8 Players'], ['Semi-finals', '4 Players'], ['Final', '2 Players'], ['Champion', 'Trophy 🏆']]);
+        ? [['Round of 16', '16 Players · 8 Matches'], ['Quarter-Finals', '8 Players · 4 Matches'], ['Semi-Finals', '4 Players · 2 Matches'], ['Grand Final', 'Tournament Champion']]
+        : [['Quarter-Finals', '8 Players'], ['Semi-Finals', '4 Players'], ['Final', '2 Players'], ['Champion', 'Trophy']]);
       el.sceneView.innerHTML =
-        '<div class="scene-card">' +
-        '<span class="scene-kicker">Tournament Format</span>' +
-        '<h2 class="scene-h">Road to the Trophy</h2>' +
-        '<div class="fmt-flow">' +
-        '<div class="fmt-stage" style="--st:0"><div class="fmt-stage-h"><span class="fmt-stage-tag"><b>1</b>Group Stage</span><span class="fmt-stage-meta num">' + fmt.total_players + ' Players · ' + fmt.num_groups + ' Groups × ' + fmt.group_size + '</span></div>' +
-        '<div class="fmt-groups">' + grpCards + '</div></div>' +
+        '<div class="scene-card scene-card--fit scene-card--fmt">' +
+        '<div class="fx-bar-compact"><div class="fx-bar-title"><strong>Road to the Trophy</strong><span>' + fmt.total_players + ' Players · ' + fmt.num_groups + ' Groups × ' + fmt.group_size + '</span></div>' +
+        '<span class="fx-tz">' + fmt.total_matches + ' Total Matches</span></div>' +
+        '<div class="fmt-board">' +
+        '<div class="fmt-stage fmt-stage--col" style="--st:0"><div class="fmt-stage-h"><span class="fmt-stage-tag"><b>1</b>Group Stage</span><span class="fmt-stage-meta num">' + fmt.num_groups + '×' + fmt.group_size + '</span></div>' +
+        '<div class="fmt-groups fmt-groups--2x2">' + grpCards + '</div></div>' +
         stage2Html +
-        '<div class="fmt-arrow"><svg viewBox="0 0 24 24"><path d="M12 5v14m-6-6 6 6 6-6"/></svg><span>' + (fmt.playoff_cross_group ? ('4 Direct QF + 8 Playoff = 12 in Knockout') : (fmt.play_in_enabled ? (fmt.direct_total + ' + ' + fmt.play_in_advances + ' = ' + fmt.knockout_size + ' Players') : (fmt.knockout_size + ' Qualifiers'))) + '</span></div>' +
-        '<div class="fmt-stage" style="--st:2"><div class="fmt-stage-h"><span class="fmt-stage-tag"><b>' + ((fmt.play_in_enabled || fmt.playoff_cross_group) ? '3' : '2') + '</b>Knockout Stage</span><span class="fmt-stage-meta num">' + fmt.total_matches + ' Total Matches</span></div>' +
-        '<div class="fmt-ladder">' + koRungs.map((r, i) => '<div class="fmt-rung' + (i === koRungs.length - 1 ? ' fmt-rung--final' : '') + '"><strong>' + r[0] + '</strong><span>' + r[1] + '</span></div>').join('') + '</div></div>' +
+        '<div class="fmt-stage fmt-stage--col" style="--st:2"><div class="fmt-stage-h"><span class="fmt-stage-tag"><b>' + ((fmt.play_in_enabled || fmt.playoff_cross_group) ? '3' : '2') + '</b>Knockout Path</span><span class="fmt-stage-meta num">' + (fmt.playoff_cross_group ? '12 Qualifiers' : (fmt.knockout_size + ' Qualifiers')) + '</span></div>' +
+        '<div class="fmt-ladder fmt-ladder--col">' + koRungs.map((r, i) => '<div class="fmt-rung' + (i === koRungs.length - 1 ? ' fmt-rung--final' : '') + '"><strong>' + r[0] + '</strong><span>' + r[1] + '</span></div>').join('') + '</div></div>' +
         '</div></div>';
     } else if (scene === 'fixtures') {
       const fx = ctx.fixtures || [];
@@ -552,14 +547,15 @@
       const cSub = copy.closing_subtitle || 'Groups are locked and the road to the trophy is set. Check your fixtures, standings, and match rooms inside the Tournament Hub.';
       const cNote = copy.closing_note || (ctx.fixtures && ctx.fixtures.length ? ('First Kickoff: ' + ctx.fixtures[0].date + ' · ' + ctx.fixtures[0].time + ' ' + (ctx.timezone_label || 'BST')) : '');
       el.sceneView.innerHTML =
-        '<div class="scene-card scene-card--fit slate-stage slate-stage--close">' +
-        '<div class="slate-sheen" aria-hidden="true"></div>' +
-        '<div class="slate-orb-3d slate-anim" style="--d:40ms" aria-hidden="true"><div class="slate-ring-3d"></div><div class="slate-crest slate-crest--gold slate-crest--3d">' + TROPHY_SVG + '</div></div>' +
-        '<span class="scene-kicker slate-anim" style="--d:110ms;align-self:center">' + esc(cKicker) + '</span>' +
-        '<h2 class="scene-h slate-anim" style="--d:180ms;font-size:clamp(24px,3.6vw,42px)">' + esc(cTitle) + '</h2>' +
-        '<p class="scene-sub slate-anim" style="--d:250ms;max-width:54ch">' + esc(cSub) + '</p>' +
-        (cNote ? '<div class="slate-note slate-anim" style="--d:320ms">' + esc(cNote) + '</div>' : '') +
-        '<div class="slate-anim slate-close-foot" style="--d:380ms"><a class="btn btn--white" href="' + esc(hubUrl) + '">Open Tournament Hub</a><span class="slate-brand-sig">' + OWNLOBBY_MARK_SVG + 'OwnLobby Broadcast</span></div>' +
+        '<div class="scene-card scene-card--fit slate-stage slate-stage--hero">' +
+        '<div class="slate-spotlight" aria-hidden="true"></div><div class="slate-sheen" aria-hidden="true"></div>' +
+        '<div class="slate-trophy-wrap slate-anim" style="--d:30ms">' + TROPHY_HERO_SVG + '</div>' +
+        '<span class="scene-kicker slate-anim" style="--d:90ms;align-self:center">' + esc(cKicker) + '</span>' +
+        '<h2 class="slate-display slate-anim" style="--d:160ms">' + esc(cTitle) + '</h2>' +
+        '<div class="slate-rule slate-anim" style="--d:210ms" aria-hidden="true"></div>' +
+        '<p class="slate-lead slate-anim" style="--d:250ms">' + esc(cSub) + '</p>' +
+        (cNote ? '<div class="slate-note slate-anim" style="--d:300ms">' + esc(cNote) + '</div>' : '') +
+        '<div class="slate-anim slate-close-foot" style="--d:350ms"><a class="btn btn--white" href="' + esc(hubUrl) + '">Open Tournament Hub</a><div class="slate-brand-foot">' + OWNLOBBY_WORDMARK_SVG + '</div></div>' +
         '</div>';
     }
     syncStatusPill();
