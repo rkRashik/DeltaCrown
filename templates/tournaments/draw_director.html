@@ -3737,6 +3737,8 @@
     document.querySelectorAll('#bcr-scene-pills .dd-scene-pill').forEach(btn => {
       btn.classList.toggle('active', btn.dataset.scene === curScene);
     });
+    const isSlate = ['starting_soon', 'opening', 'format', 'fixtures', 'bracket', 'closing'].includes(curScene);
+    if (isSlate) _setProgramMonitorOpen(true);
   }
 
   function hydrateCeremonyForms(ceremony) {

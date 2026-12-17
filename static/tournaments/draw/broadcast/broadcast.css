@@ -949,7 +949,53 @@ a { color: inherit; }
   0%, 100% { transform: translateY(0) rotateY(-8deg); }
   50% { transform: translateY(-5px) rotateY(8deg); }
 }
+/* Zero-Scroll 16:9 Horizontal Format Roadmap Board */
+.fmt-board {
+  flex: 1; min-height: 0; display: grid;
+  grid-template-columns: 1.35fr 0.9fr 1fr; gap: 12px; align-items: stretch;
+}
+.fmt-stage--col { display: flex; flex-direction: column; min-height: 0; padding: 12px; }
+.fmt-groups--2x2 { flex: 1; min-height: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 8px; }
+.fmt-split--col { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 10px; }
+.fmt-split--col .fmt-box { flex: 1; justify-content: center; padding: 12px 14px; }
+.fmt-ladder--col { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: space-between; gap: 8px; }
+.fmt-ladder--col .fmt-rung { flex: 1; justify-content: center; text-align: left; padding: 8px 12px; }
+
+/* Broadcast Hero Title Slates (Starting Soon, Opening, Closing) */
+.slate-stage--hero {
+  justify-content: center; align-items: center; text-align: center;
+  background: radial-gradient(70% 55% at 50% 15%, rgba(229, 193, 120, .18), rgba(10, 10, 14, .98) 68%);
+  border-color: rgba(229, 193, 120, .28); gap: 12px !important;
+}
+.slate-spotlight {
+  position: absolute; inset: 0; pointer-events: none;
+  background: radial-gradient(circle at 50% 24%, rgba(229, 193, 120, .14), transparent 52%);
+}
+.slate-brand-top { position: relative; z-index: 2; display: flex; justify-content: center; margin-bottom: 4px; }
+.slate-wordmark { height: clamp(28px, 4.2vw, 42px); width: auto; display: block; filter: drop-shadow(0 4px 18px rgba(0, 0, 0, .55)); }
+.slate-trophy-wrap { position: relative; z-index: 2; display: flex; justify-content: center; animation: crestFloat3D 5.2s ease-in-out infinite; }
+.slate-hero-trophy { width: clamp(58px, 7.5vw, 84px); height: auto; display: block; filter: drop-shadow(0 8px 28px rgba(229, 193, 120, .34)); }
+.slate-display {
+  position: relative; z-index: 2; margin: 0; max-width: 24ch;
+  font: 800 clamp(26px, 4.2vw, 50px)/1.08 var(--ui); letter-spacing: -.035em; color: #f6f1e7;
+  text-shadow: 0 4px 24px rgba(0, 0, 0, .45);
+}
+.slate-rule {
+  position: relative; z-index: 2; width: 72px; height: 2px; border-radius: 99px;
+  background: linear-gradient(90deg, transparent, #e5c178, transparent);
+}
+.slate-lead { position: relative; z-index: 2; margin: 0; max-width: 54ch; font-size: clamp(13px, 1.4vw, 15.5px); line-height: 1.45; color: var(--ink-2); }
+.slate-meta-rail {
+  position: relative; z-index: 2; display: inline-flex; align-items: center; gap: 16px;
+  padding: 9px 22px; border-radius: 999px; background: rgba(255, 255, 255, .04);
+  border: 1px solid rgba(255, 255, 255, .11); font-size: 13px; color: var(--ink-2);
+}
+.slate-meta-rail strong { color: #f6f1e7; font-size: 15px; font-weight: 800; margin-right: 4px; }
+.slate-meta-rail i { width: 1px; height: 14px; background: rgba(255, 255, 255, .18); }
+.slate-brand-foot .slate-wordmark { height: 20px; opacity: .82; }
+
 @media (max-width: 680px) and (orientation: portrait) {
+  .fmt-board { grid-template-columns: 1fr; }
   .scene-card--fit { height: auto; overflow: visible; padding: 14px 12px !important; }
   .fx-bar-compact { flex-wrap: wrap; gap: 8px; }
   .fx-day-tabs { order: 3; flex-basis: 100%; justify-content: flex-start; padding-bottom: 2px; }
@@ -960,6 +1006,21 @@ a { color: inherit; }
   .slate-stage--wait, .slate-stage--close { min-height: 54vh; padding: 20px 16px; }
 }
 @media (orientation: landscape) and (max-height: 539px) {
+  .fmt-board { grid-template-columns: 1.35fr 0.9fr 1fr; gap: 7px; }
+  .fmt-stage--col { padding: 7px 8px; }
+  .fmt-grp { padding: 5px 6px; gap: 2px; }
+  .fmt-slot { font-size: 9px; padding: 1px 4px; }
+  .fmt-box strong { font-size: 15px; }
+  .fmt-box span { font-size: 10.5px; }
+  .fmt-box small { display: none; }
+  .fmt-rung strong { font-size: 11px; }
+  .fmt-rung span { font-size: 9.5px; }
+  .slate-stage--hero { gap: 6px !important; padding: 10px 18px !important; }
+  .slate-wordmark { height: 24px; }
+  .slate-hero-trophy { width: 48px; }
+  .slate-display { font-size: clamp(20px, 3.2vw, 32px); }
+  .slate-lead { font-size: 11.5px; }
+  .slate-meta-rail { padding: 5px 14px; font-size: 11px; gap: 10px; }
   .scene-view { padding: 6px 10px; overflow: hidden; }
   .scene-card--fit { padding: 8px 12px !important; gap: 6px !important; border-radius: 14px; }
   .fx-bar-compact { padding-bottom: 5px; gap: 6px; }
