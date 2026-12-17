@@ -304,6 +304,7 @@
     if (root.dataset.conn === 'down') { el.pillText.textContent = 'Reconnecting…'; return; }
     if (state.ceremony && state.ceremony.paused) { el.pillText.textContent = 'Paused'; return; }
     const sc = state.ceremony ? state.ceremony.scene : 'waiting';
+    if (sc === 'starting_soon') { el.pillText.textContent = 'Starting Soon'; return; }
     if (sc === 'opening') { el.pillText.textContent = 'Opening'; return; }
     if (sc === 'format') { el.pillText.textContent = 'Format'; return; }
     if (sc === 'fixtures') { el.pillText.textContent = 'Schedule'; return; }
@@ -349,7 +350,7 @@
       play_in_advances: 4, knockout_size: 16, total_matches: 48,
     };
 
-    const customScenes = ['opening', 'format', 'fixtures', 'bracket', 'closing'];
+    const customScenes = ['starting_soon', 'opening', 'format', 'fixtures', 'bracket', 'closing'];
     const isCustom = customScenes.includes(scene);
     const isPaused = !!(state.ceremony && state.ceremony.paused);
     root.dataset.paused = isPaused ? '1' : '0';
@@ -368,7 +369,24 @@
       return;
     }
 
-    if (scene === 'opening') {
+    if (scene === 'starting_soon') {
+      const art = document.querySelector('.wait-art')?.getAttribute('src') || '';
+      const copy = ctx.ceremony_copy || {};
+      const title = copy.opening_title || ctx.tournament_name || TOURNAMENT_NAME;
+      el.sceneView.innerHTML =
+        '<div class="scene-card slate-stage slate-stage--wait">' +
+        (art ? '<img class="wait-art" src="' + esc(art) + '" alt="" style="opacity:.22">' : '') +
+        '<div class="slate-sheen" aria-hidden="true"></div>' +
+        '<div class="slate-orb-3d" aria-hidden="true"><div class="slate-ring-3d"></div><div class="slate-crest slate-crest--3d"><span>OL</span></div></div>' +
+        '<span class="scene-kicker slate-anim" style="--d:80ms;align-self:center"><span class="k-dot" aria-hidden="true"></span>Stream Starting Soon</span>' +
+        '<h2 class="scene-h slate-anim" style="--d:160ms;font-size:clamp(26px,4.2vw,46px)">' + esc(title) + '</h2>' +
+        '<p class="scene-sub slate-anim" style="--d:230ms;max-width:54ch">The official live group draw is about to begin. Stay tuned — groups and matchday fixtures will be revealed live.</p>' +
+        '<div class="wait-stats slate-anim" style="--d:300ms;justify-content:center">' +
+        '<div class="stat-box"><strong class="num">' + fmt.total_players + '</strong><span>Players</span></div>' +
+        '<div class="stat-box"><strong class="num">' + fmt.num_groups + '</strong><span>Groups</span></div>' +
+        '<div class="stat-box"><strong class="num">' + fmt.total_matches + '</strong><span>Matches</span></div>' +
+        '</div></div>';
+    } else if (scene === 'opening') {
       const art = document.querySelector('.wait-art')?.getAttribute('src') || '';
       const copy = ctx.ceremony_copy || {};
       const kicker = copy.opening_kicker || 'Official Live Ceremony';
@@ -382,7 +400,7 @@
         '<div class="wait-scan" aria-hidden="true"></div>' +
         '<div class="slate-sheen" aria-hidden="true"></div>' +
         '<div class="wait-body slate-body">' +
-        '<div class="slate-crest" aria-hidden="true"><span>OL</span></div>' +
+        '<div class="slate-orb-3d slate-orb-3d--sm" aria-hidden="true"><div class="slate-ring-3d"></div><div class="slate-crest slate-crest--3d"><span>OL</span></div></div>' +
         '<span class="wait-kicker slate-anim" style="--d:60ms"><span class="k-dot" aria-hidden="true"></span>' + esc(kicker) + '</span>' +
         '<h1 class="wait-title slate-anim" style="--d:140ms">' + esc(title) + '</h1>' +
         '<p class="wait-sub slate-anim" style="--d:220ms">' + esc(sub) + '</p>' +
@@ -534,7 +552,7 @@
       el.sceneView.innerHTML =
         '<div class="scene-card slate-stage slate-stage--close">' +
         '<div class="slate-sheen" aria-hidden="true"></div>' +
-        '<div class="slate-crest slate-crest--gold slate-anim" style="--d:40ms" aria-hidden="true"><span>🏆</span></div>' +
+        '<div class="slate-orb-3d slate-anim" style="--d:40ms" aria-hidden="true"><div class="slate-ring-3d"></div><div class="slate-crest slate-crest--gold slate-crest--3d"><span>🏆</span></div></div>' +
         '<span class="scene-kicker slate-anim" style="--d:110ms;align-self:center">' + esc(cKicker) + '</span>' +
         '<h2 class="scene-h slate-anim" style="--d:180ms;font-size:clamp(26px,4vw,44px)">' + esc(cTitle) + '</h2>' +
         '<p class="scene-sub slate-anim" style="--d:250ms;max-width:56ch">' + esc(cSub) + '</p>' +
@@ -563,7 +581,7 @@
     root.dataset.state = nextState;
     const waiting = nextState === 'waiting';
     const curScene = previewScene || (state.ceremony && state.ceremony.scene) || 'waiting';
-    const isCustomScene = ['opening', 'format', 'fixtures', 'bracket', 'closing'].includes(curScene);
+    const isCustomScene = ['starting_soon', 'opening', 'format', 'fixtures', 'bracket', 'closing'].includes(curScene);
     if (!isCustomScene) {
       if (el.waitView) el.waitView.hidden = !waiting;
       if (el.liveView) el.liveView.hidden = waiting;

@@ -1366,6 +1366,7 @@
           </div>
         </div>
         <div class="dd-bcr-scenes" id="bcr-scene-pills" role="group" aria-label="Presentation scenes">
+          <button type="button" class="dd-scene-pill" data-scene="starting_soon" data-click="DrawDirector.setScene" data-click-args='["starting_soon"]'>0. Starting Soon</button>
           <button type="button" class="dd-scene-pill" data-scene="opening" data-click="DrawDirector.setScene" data-click-args='["opening"]'>1. Opening</button>
           <button type="button" class="dd-scene-pill" data-scene="format" data-click="DrawDirector.setScene" data-click-args='["format"]'>2. Format Roadmap</button>
           <button type="button" class="dd-scene-pill" data-scene="draw" data-click="DrawDirector.setScene" data-click-args='["draw"]'>3. Live Draw</button>
@@ -1389,6 +1390,7 @@
               <button type="button" class="dd-bcr-btn" id="bcr-pv-wide" data-click="DrawDirector.setPreviewAspect" data-click-args='["wide"]'>Widescreen 16:9</button>
               <select id="bcr-pv-scene" class="dd-bcr-select" aria-label="Safe preview scene">
                 <option value="">Follow Live Broadcast</option>
+                <option value="starting_soon">Safe Preview: Starting Soon</option>
                 <option value="opening">Safe Preview: Opening</option>
                 <option value="format">Safe Preview: Format Roadmap</option>
                 <option value="draw">Safe Preview: Live Draw</option>
@@ -1874,8 +1876,14 @@
 
           {# ── Opening & Closing Ceremony Slates ── #}
           <div class="bento-card" style="margin-bottom:18px">
-            <div class="bento-card-title" style="margin-bottom:14px">
+            <div class="bento-card-title" style="margin-bottom:10px">
               <i data-lucide="sparkles"></i> Opening &amp; Closing Broadcast Slates
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px">
+              <span style="font-size:11px;color:rgba(255,255,255,0.45);margin-right:4px">1-Click Presets:</span>
+              <button type="button" class="dd-bcr-btn" data-click="DrawDirector.applySlatePreset" data-click-args='["championship"]'>Championship Gala</button>
+              <button type="button" class="dd-bcr-btn" data-click="DrawDirector.applySlatePreset" data-click-args='["kickoff"]'>Kickoff Night Live</button>
+              <button type="button" class="dd-bcr-btn" data-click="DrawDirector.applySlatePreset" data-click-args='["arena"]'>Esports Arena Finals</button>
             </div>
             <div class="dd-slate-grid">
               <div>
@@ -1905,6 +1913,10 @@
               <div style="grid-column:1/-1">
                 <label class="dd-field-label" for="cfg-close-note">Next Step Highlight (e.g. Match Kickoff Time)</label>
                 <input type="text" id="cfg-close-note" class="dd-dark-input" placeholder="Group Stage kicks off tonight at 9:00 PM BST" maxlength="200">
+              </div>
+              <div style="grid-column:1/-1;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08)">
+                <label class="dd-field-label" for="cfg-yt-stream-url">YouTube Live Stream URL (Publishes Live to OwnLobby Arena)</label>
+                <input type="url" id="cfg-yt-stream-url" class="dd-dark-input" placeholder="https://www.youtube.com/watch?v=... or https://youtube.com/live/..." maxlength="300">
               </div>
             </div>
             <div style="display:flex;justify-content:flex-end;margin-top:12px">
@@ -3219,8 +3231,51 @@
       };
       send({ action: 'save_pre_draw_schedule', schedule_config: payload });
     },
+    applySlatePreset(preset) {
+      var presets = {
+        championship: {
+          open_kicker: 'Official Championship Draw',
+          open_title: '',
+          open_sub: 'The official group stage ceremony — watch live as every contender discovers their path to the trophy.',
+          close_kicker: 'Ceremony Complete',
+          close_title: 'The Groups Are Locked',
+          close_sub: 'Open the Tournament Hub to inspect your group table, kickoff schedule, and match room.',
+          close_note: 'Group Stage kicks off tonight at 9:00 PM BST',
+        },
+        kickoff: {
+          open_kicker: 'Kickoff Night Live',
+          open_title: '',
+          open_sub: '20 Players. 4 Groups. 51 Matches. One Champion.',
+          close_kicker: 'Draw Complete',
+          close_title: 'The Groups Are Set. Let the Game Begin.',
+          close_sub: 'Check your group and match schedule in the Tournament Hub.',
+          close_note: 'Match Kickoff · Tonight at 9:00 PM (BST)',
+        },
+        arena: {
+          open_kicker: 'OwnLobby Arena Live',
+          open_title: '',
+          open_sub: 'Live esports draw broadcast — groups, fixtures, and the road to the Grand Final.',
+          close_kicker: 'Broadcast Complete',
+          close_title: 'See You on the Pitch',
+          close_sub: 'Match lobbies open 15 minutes before kickoff. Stay ready in the Tournament Hub.',
+          close_note: 'First Kickoff · 9:00 PM BST (UTC+6)',
+        },
+      };
+      var p = presets[preset];
+      if (!p) return;
+      var setVal = function(id, v) { var el = document.getElementById(id); if (el) el.value = v; };
+      setVal('cfg-open-kicker', p.open_kicker);
+      setVal('cfg-open-title', p.open_title);
+      setVal('cfg-open-sub', p.open_sub);
+      setVal('cfg-close-kicker', p.close_kicker);
+      setVal('cfg-close-title', p.close_title);
+      setVal('cfg-close-sub', p.close_sub);
+      setVal('cfg-close-note', p.close_note);
+      showToast('Slate preset loaded — click Save & Push Slates Live to broadcast.', 'info');
+    },
     saveCeremonyCopy() {
       var val = function(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
+      var ytUrl = val('cfg-yt-stream-url');
       send({
         action: 'save_ceremony_copy',
         ceremony_copy: {
@@ -3232,8 +3287,9 @@
           closing_subtitle: val('cfg-close-sub'),
           closing_note: val('cfg-close-note'),
         },
+        stream_youtube_url: ytUrl,
       });
-      showToast('Broadcast opening & closing slates updated live.', 'success');
+      showToast(ytUrl ? 'Slates & OwnLobby Arena YouTube Live link updated.' : 'Broadcast opening & closing slates updated live.', 'success');
     },
     // ── Original Actions ──
     initDraw() {
@@ -3654,9 +3710,9 @@
       });
     }
   })();
-  const SCENE_ORDER = ['waiting', 'opening', 'format', 'draw', 'groups', 'fixtures', 'bracket', 'closing'];
+  const SCENE_ORDER = ['waiting', 'starting_soon', 'opening', 'format', 'draw', 'groups', 'fixtures', 'bracket', 'closing'];
   const SCENE_LABELS = {
-    waiting: 'Waiting', opening: 'Opening', format: 'Format Roadmap', draw: 'Live Draw',
+    waiting: 'Waiting', starting_soon: 'Starting Soon', opening: 'Opening', format: 'Format Roadmap', draw: 'Live Draw',
     groups: 'Final Groups', fixtures: 'Fixtures', bracket: 'Stage & Bracket', closing: 'Closing',
   };
   let curScene = 'waiting';
@@ -3718,6 +3774,7 @@
     setIf('cfg-close-title', copy.closing_title);
     setIf('cfg-close-sub', copy.closing_subtitle);
     setIf('cfg-close-note', copy.closing_note);
+    if (ctx.stream_youtube_url) setIf('cfg-yt-stream-url', ctx.stream_youtube_url);
   }
 
   function sendScene(scene, paused) {

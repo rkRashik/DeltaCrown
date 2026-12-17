@@ -884,8 +884,9 @@ a { color: inherit; }
 .ms-side.is-tbd { color: var(--ink-3); font-weight: 500; }
 .ms-side.is-win { color: var(--gold-hi); font-weight: 750; }
 
-/* Cinematic Animated Opening & Closing Broadcast Slates */
+/* Cinematic Animated Opening, Starting Soon & Closing 3D Broadcast Slates */
 .slate-stage { position: relative; overflow: hidden; }
+.slate-stage--wait,
 .slate-stage--close {
   min-height: min(68vh, 520px);
   justify-content: center;
@@ -899,13 +900,25 @@ a { color: inherit; }
   background: linear-gradient(115deg, transparent 42%, rgba(229, 193, 120, .09) 50%, transparent 58%);
   animation: slateSweep 7.5s ease-in-out infinite;
 }
+.slate-orb-3d {
+  position: relative; width: 92px; height: 92px; display: grid; place-items: center;
+  perspective: 900px; margin-bottom: 10px;
+}
+.slate-orb-3d--sm { width: 72px; height: 72px; margin-bottom: 8px; }
+.slate-ring-3d {
+  position: absolute; inset: 0; border-radius: 50%;
+  border: 1.5px solid rgba(229, 193, 120, .48);
+  box-shadow: 0 0 24px rgba(229, 193, 120, .22), inset 0 0 14px rgba(229, 193, 120, .14);
+  animation: ringOrbit3D 8s linear infinite;
+}
 .slate-crest {
   width: 56px; height: 56px; border-radius: 16px; display: grid; place-items: center;
   background: rgba(229, 193, 120, .14); border: 1px solid rgba(229, 193, 120, .42);
   color: var(--gold-hi); font-weight: 900; font-size: 20px; letter-spacing: -.04em;
-  margin-bottom: 10px; box-shadow: 0 10px 30px rgba(229, 193, 120, .16);
+  box-shadow: 0 10px 30px rgba(229, 193, 120, .16);
 }
-.slate-crest--gold { width: 68px; height: 68px; border-radius: 20px; font-size: 30px; }
+.slate-crest--3d { animation: crestFloat3D 5.2s ease-in-out infinite; }
+.slate-crest--gold { width: 64px; height: 64px; border-radius: 18px; font-size: 28px; }
 .slate-note {
   display: inline-flex; align-items: center; gap: 8px; padding: 9px 18px; border-radius: 999px;
   background: rgba(229, 193, 120, .14); border: 1px solid rgba(229, 193, 120, .42);
@@ -914,7 +927,30 @@ a { color: inherit; }
 .slate-anim { animation: slateUp .55s cubic-bezier(.16, 1, .3, 1) both; animation-delay: var(--d, 0ms); }
 @keyframes slateUp { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes slateSweep { 0%, 100% { transform: translateX(-28%); } 50% { transform: translateX(28%); } }
-@media (prefers-reduced-motion: reduce) { .slate-sheen, .slate-anim { animation: none !important; } }
+@keyframes ringOrbit3D {
+  0% { transform: rotateX(62deg) rotateZ(0deg); }
+  100% { transform: rotateX(62deg) rotateZ(360deg); }
+}
+@keyframes crestFloat3D {
+  0%, 100% { transform: translateY(0) rotateY(-8deg); }
+  50% { transform: translateY(-5px) rotateY(8deg); }
+}
+@media (max-width: 640px) {
+  .fx-bcard { padding: 10px 12px; gap: 8px; }
+  .fx-bname { font-size: 13px; }
+  .fx-binit { width: 24px; height: 24px; font-size: 9.5px; }
+  .ms-tree { grid-template-columns: 1fr; gap: 12px; }
+  .slate-stage--wait, .slate-stage--close { min-height: 54vh; padding: 20px 16px; }
+}
+@media (orientation: landscape) and (max-height: 539px) {
+  .fx-bgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 7px; }
+  .fx-bcard { padding: 8px 10px; gap: 5px; }
+  .fx-bname { font-size: 12px; }
+  .ms-tree { grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 8px; }
+  .ms-match { padding: 6px 8px; font-size: 11px; }
+  .slate-stage--wait, .slate-stage--close { min-height: 78dvh; padding: 14px 20px; }
+}
+@media (prefers-reduced-motion: reduce) { .slate-sheen, .slate-anim, .slate-ring-3d, .slate-crest--3d { animation: none !important; } }
 .champ-banner {
   padding: 20px; border-radius: 16px; text-align: center;
   background: radial-gradient(70% 80% at 50% 20%, rgba(229, 193, 120, .24), rgba(19, 19, 23, .95));

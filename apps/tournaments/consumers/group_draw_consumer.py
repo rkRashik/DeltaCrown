@@ -827,7 +827,7 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
 
     async def _handle_set_scene(self, content):
         """Presentation-only scene switch (never alters tournament data or seeding)."""
-        allowed = ("waiting", "opening", "format", "draw", "groups", "fixtures", "bracket", "closing")
+        allowed = ("waiting", "starting_soon", "opening", "format", "draw", "groups", "fixtures", "bracket", "closing")
         scene = str(content.get("scene") or "waiting").strip().lower()
         if scene not in allowed:
             await self.send_json({"type": "error", "message": f"Invalid ceremony scene: {scene}"})
@@ -906,7 +906,13 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
             }
             cfg["ceremony_copy"] = cleaned
             t.config = cfg
-            t.save(update_fields=["config"])
+            update_fields = ["config"]
+            if "stream_youtube_url" in raw:
+                yt = str(raw.get("stream_youtube_url") or "").strip()[:500]
+                if yt == "" or yt.startswith(("https://", "http://")):
+                    t.stream_youtube_url = yt
+                    update_fields.append("stream_youtube_url")
+            t.save(update_fields=update_fields)
             return cleaned
 
         await _save()
@@ -1178,6 +1184,8 @@ class GroupDrawConsumer(AsyncJsonWebsocketConsumer):
                 "timezone_label": tz_label,
                 "ceremony_copy": t_cfg.get("ceremony_copy") or {},
                 "pre_draw_schedule": t_cfg.get("pre_draw_schedule") or {},
+                "stream_youtube_url": (t.stream_youtube_url or "").strip(),
+                "draw_starts_at": (t_cfg.get("draw_starts_at") or ""),
                 "format": {
                     "total_players": confirmed_count or t.max_participants,
                     "num_groups": num_groups,

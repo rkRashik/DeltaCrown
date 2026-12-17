@@ -652,6 +652,55 @@
         border: 1px solid rgba(229, 193, 120, 0.28);
     }
 
+    #detail-pre-bracket-tree .bk-col-title {
+        color: #e5c178 !important;
+        font-weight: 800;
+        letter-spacing: 0.08em;
+    }
+
+    #detail-pre-bracket-tree .bk-match.bk-projected {
+        opacity: 1 !important;
+        background: #17171f !important;
+        border: 1px solid rgba(255, 255, 255, 0.14) !important;
+        box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+    }
+
+    #detail-pre-bracket-tree .bk-match.bk-projected-final {
+        border-color: rgba(229, 193, 120, 0.55) !important;
+        background: linear-gradient(180deg, rgba(229, 193, 120, 0.12), #17171f 75%) !important;
+        box-shadow: 0 12px 32px rgba(229, 193, 120, 0.14);
+    }
+
+    #detail-pre-bracket-tree .bk-mnum {
+        color: #f5dda3 !important;
+        font-weight: 800;
+    }
+
+    #detail-pre-bracket-tree .bk-badge-up {
+        color: #c8c6d2 !important;
+        background: rgba(255, 255, 255, 0.07) !important;
+        border-color: rgba(255, 255, 255, 0.12) !important;
+    }
+
+    #detail-pre-bracket-tree .bk-name {
+        color: #f5f3ed !important;
+        font-weight: 650 !important;
+    }
+
+    #detail-pre-bracket-tree .bk-team-avatar {
+        background: rgba(229, 193, 120, 0.14) !important;
+        border: 1px solid rgba(229, 193, 120, 0.30) !important;
+    }
+
+    #detail-pre-bracket-tree .bk-team-avatar-initial {
+        color: #f5dda3 !important;
+    }
+
+    #detail-pre-bracket-tree .bk-line {
+        stroke: rgba(229, 193, 120, 0.42) !important;
+        stroke-width: 1.75px !important;
+    }
+
     .dt-mc-toolbar {
         display: flex;
         flex-wrap: wrap;
@@ -1928,17 +1977,17 @@
                                         <div class="bk-col-title">{{ rnd.round_label }}</div>
                                         <div class="bk-col-body" style="height:{% if rnd.match_count == 1 %}180px{% elif rnd.match_count == 2 %}300px{% elif rnd.match_count == 3 %}420px{% else %}560px{% endif %}">
                                             {% for node in rnd.matches %}
-                                            <article class="bk-match bk-tbd">
+                                            <article class="bk-match bk-projected {% if forloop.parentloop.last %}bk-projected-final{% endif %}">
                                                 <div class="bk-match-head">
                                                     <span class="bk-mnum">{{ node.mnum }}</span>
-                                                    <span class="bk-badge-up bk-badge-tbd">{{ node.label|default:node.tag }}</span>
+                                                    <span class="bk-badge-up">{{ node.label|default:node.tag }}</span>
                                                 </div>
                                                 <div class="bk-team">
                                                     <div class="bk-team-meta">
                                                         <div class="bk-team-avatar">
                                                             <span class="bk-team-avatar-initial">{{ node.team1|slice:":2"|upper }}</span>
                                                         </div>
-                                                        <span class="bk-name" style="color:#d6d3cb;">{{ node.team1 }}</span>
+                                                        <span class="bk-name">{{ node.team1 }}</span>
                                                     </div>
                                                     <span class="bk-sc">–</span>
                                                 </div>
@@ -1948,7 +1997,7 @@
                                                         <div class="bk-team-avatar">
                                                             <span class="bk-team-avatar-initial">{{ node.team2|slice:":2"|upper }}</span>
                                                         </div>
-                                                        <span class="bk-name" style="color:#d6d3cb;">{{ node.team2 }}</span>
+                                                        <span class="bk-name">{{ node.team2 }}</span>
                                                     </div>
                                                     <span class="bk-sc">–</span>
                                                 </div>
