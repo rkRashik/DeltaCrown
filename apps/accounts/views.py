@@ -3,7 +3,6 @@ from __future__ import annotations
 from deltacrown.branding import brand_copy
 
 import hashlib
-import inspect
 import logging
 import re
 import secrets
@@ -30,7 +29,7 @@ from django.views.generic import FormView
 from django.utils.decorators import method_decorator
 from django.views.decorators.cache import never_cache
 
-from . import email_code, oauth
+from . import email_code, google_transactions, oauth
 from .emails import send_otp_email
 from .forms import (
     SignUpForm,
@@ -641,13 +640,17 @@ class ResendOTPView(View):
 _GOOGLE_RETRY_SALT = "ownlobby.google.quick-join-retry.v1"
 
 
+def _google_authoritative_email(email, email_verified, hosted_domain):
+    return bool(email_verified and (email.endswith("@gmail.com") or hosted_domain))
+
+
 def _quick_join_retry_path(value):
     # Only a local Quick Join route, never an external URL or a bearer credential.
     path = urllib.parse.urlsplit(value).path if isinstance(value, str) and value.startswith("/j/") else ""
     return path if re.fullmatch(r"/j/[A-Za-z0-9_-]{1,128}/", path) else ""
 
 
-def _google_retry(request, state):
+def _google_retry(request, state, *, next_url: str = ""):
     """A signed state can recover navigation, never authenticate a different browser."""
     if state and len(state) <= 2048:
         try:
@@ -655,10 +658,15 @@ def _google_retry(request, state):
             target = _quick_join_retry_path(payload.get("join", "")) if isinstance(payload, dict) else ""
             if target:
                 return redirect(target + "?google_retry=1")
+            hub = payload.get("hub", "") if isinstance(payload, dict) else ""
+            if isinstance(hub, str) and re.fullmatch(r"/tournaments/[A-Za-z0-9_-]+/hub/", hub):
+                if request.user.is_authenticated:
+                    return redirect(hub)
+                next_url = hub
         except (signing.BadSignature, ValueError, TypeError):
             pass
-    messages.error(request, "Invalid sign-in session. Please try again.")
-    return redirect("account:login")
+    messages.error(request, "Google sign-in session expired or could not return to this browser. Try again here, or use Email Code.")
+    return _login_redirect(request, next_url)
 
 
 @method_decorator(never_cache, name="dispatch")
@@ -687,83 +695,95 @@ class GoogleLoginStart(View):
                 next_url = urllib.parse.urlunsplit(("", "", parsed_next.path or "/", parsed_next.query, ""))
             query = urllib.parse.urlencode({"next": next_url, "keep": request.GET.get("keep", "")})
             return redirect(f"{callback_origin.scheme}://{callback_origin.netloc}{reverse('account:google_login')}?{query}")
-        state = get_random_string(24)
-        nonce = get_random_string(24)
+        nonce = get_random_string(32)
+        routing = {"nonce": get_random_string(32)}
         if join_path:
-            # Signed routing hint only: callback still requires exact session state.
-            state = signing.dumps({"nonce": state, "join": join_path}, salt=_GOOGLE_RETRY_SALT)
+            routing["join"] = join_path
+        hub_path = urllib.parse.urlsplit(next_url).path if next_url else ""
+        if re.fullmatch(r"/tournaments/[A-Za-z0-9_-]+/hub/", hub_path):
+            routing["hub"] = hub_path
+        state = signing.dumps(routing, salt=_GOOGLE_RETRY_SALT)
+        keep = request.GET.get("keep") == "1"
+        bind_token = google_transactions.create(state, nonce, next_url, keep)
+
+        # Compatibility/navigation hints only. Authentication never trusts
+        # these single-slot values, which can be overwritten by another tab.
         request.session["google_oauth_state"] = state
         request.session["google_oauth_nonce"] = nonce
         request.session.pop("google_oauth_next", None)
         if next_url:
             request.session["google_oauth_next"] = next_url
-        request.session["google_oauth_keep"] = request.GET.get("keep") == "1"  # opt-in, Quick Join only
-        url = oauth.build_auth_url(client_id, redirect_uri, state, nonce=nonce)
-        return HttpResponseRedirect(url)
+        response = HttpResponseRedirect(oauth.build_auth_url(client_id, redirect_uri, state, nonce=nonce))
+        response.set_cookie(
+            google_transactions.cookie_name(state), bind_token,
+            max_age=google_transactions.TTL, httponly=True,
+            secure=callback_origin.scheme == "https", samesite="Lax",
+            path=reverse("account:google_callback"),
+        )
+        return response
 
 
 @method_decorator(never_cache, name="dispatch")
 class GoogleCallback(View):
+    def dispatch(self, request, *args, **kwargs):
+        response = super().dispatch(request, *args, **kwargs)
+        name = google_transactions.cookie_name(request.GET.get("state", ""))
+        if name:
+            response.delete_cookie(name, path=reverse("account:google_callback"), samesite="Lax")
+        return response
+
     def get(self, request):
-        saved_next = _safe_next_url(request, request.session.get("google_oauth_next"))
-        # Handle user-cancelled OAuth ("access_denied")
-        if request.GET.get("error"):
-            state = request.GET.get("state")
-            if state and state == request.session.get("google_oauth_state") and _quick_join_retry_path(saved_next):
-                request.session.pop("google_oauth_state", None)
-                request.session.pop("google_oauth_nonce", None)
-                return _google_retry(request, state)
-            request.session.pop("google_oauth_state", None)
-            request.session.pop("google_oauth_nonce", None)
-            messages.info(request, "Google sign-in was cancelled. You can try again or sign in with a 6-digit email code.")
-            return _login_redirect(request, saved_next)
-
-        state = request.GET.get("state")
+        state = request.GET.get("state", "")
         code = request.GET.get("code")
-        if not state or not code or state != request.session.get("google_oauth_state"):
-            logger.info("Google OAuth state mismatch: session_present=%s state_present=%s", bool(request.session.get("google_oauth_state")), bool(state))
-            return _google_retry(request, state)
+        error = request.GET.get("error")
+        saved_next = _safe_next_url(request, request.session.get("google_oauth_next"))
+        tx = google_transactions.consume(request, state) if (code or error) else None
 
-        # Consume a matched state & nonce before contacting the provider, including failed exchanges.
-        request.session.pop("google_oauth_state", None)
-        expected_nonce = request.session.pop("google_oauth_nonce", None)
-        client_id = settings.GOOGLE_OAUTH_CLIENT_ID
-        client_secret = settings.GOOGLE_OAUTH_CLIENT_SECRET
-        redirect_uri = _build_google_redirect_uri(request)
+        if request.session.get("google_oauth_state") == state and tx is not None:
+            for key in ("google_oauth_state", "google_oauth_nonce", "google_oauth_next", "google_oauth_keep"):
+                request.session.pop(key, None)
+
+        if tx is None:
+            logger.info("Google OAuth transaction missing, expired, consumed or browser binding unavailable")
+            return _google_retry(request, state, next_url=saved_next)
+
+        tx_next = _safe_next_url(request, tx.get("next"))
+        if error:
+            if _quick_join_retry_path(tx_next):
+                return _google_retry(request, state, next_url=tx_next)
+            messages.info(request, "Google sign-in was cancelled. Try again or use a 6-digit email code.")
+            return _login_redirect(request, tx_next)
 
         try:
-            exchange_kwargs = {
-                "code": code,
-                "client_id": client_id,
-                "client_secret": client_secret,
-                "redirect_uri": redirect_uri,
-            }
-            if expected_nonce:
-                sig = inspect.signature(oauth.exchange_code_for_userinfo)
-                if "expected_nonce" in sig.parameters or any(
-                    p.kind == inspect.Parameter.VAR_KEYWORD for p in sig.parameters.values()
-                ):
-                    exchange_kwargs["expected_nonce"] = expected_nonce
-            info = oauth.exchange_code_for_userinfo(**exchange_kwargs)
-        except Exception as e:
-            logger.error("Google OAuth token exchange failed: %s", e)
-            if _quick_join_retry_path(saved_next):
-                return _google_retry(request, state)
-            messages.error(request, "Google sign-in failed. Please try again, or use 6-digit email code sign-in.")
-            return _login_redirect(request, saved_next)
+            info = oauth.exchange_code_for_userinfo(
+                code=code,
+                client_id=settings.GOOGLE_OAUTH_CLIENT_ID,
+                client_secret=settings.GOOGLE_OAUTH_CLIENT_SECRET,
+                redirect_uri=_build_google_redirect_uri(request),
+                expected_nonce=tx["nonce"],
+            )
+        except Exception as exc:
+            logger.warning("Google OAuth token exchange failed: %s", type(exc).__name__)
+            if _quick_join_retry_path(tx_next):
+                return _google_retry(request, state, next_url=tx_next)
+            messages.error(request, "Google sign-in failed. Try again or use a 6-digit email code.")
+            return _login_redirect(request, tx_next)
 
         sub = (info.get("sub") or "").strip()
         email = (info.get("email") or "").strip().lower()
         email_verified = info.get("email_verified") is True
+        hosted_domain = info.get("hd")
+        hosted_domain = hosted_domain.strip().lower() if isinstance(hosted_domain, str) else ""
+        authoritative_email = _google_authoritative_email(email, email_verified, hosted_domain)
         name = info.get("name") or (email.split("@")[0] if email else "")
 
         if not sub:
             logger.error("Google OAuth callback missing 'sub' claim; refusing login")
             messages.error(request, "Google sign-in failed. Please try again.")
-            return _login_redirect(request, saved_next)
+            return _login_redirect(request, tx_next)
         if not email:
             messages.error(request, "Google did not provide an email address. Please use email/password sign-in.")
-            return _login_redirect(request, saved_next)
+            return _login_redirect(request, tx_next)
 
         user, identity, created = _resolve_google_user(
             request=request,
@@ -771,19 +791,21 @@ class GoogleCallback(View):
             email=email,
             email_verified=email_verified,
             name=name,
+            hosted_domain=hosted_domain,
         )
         if user is None:
-            return _login_redirect(request, saved_next)
+            return _login_redirect(request, tx_next)
 
         # Refresh verification flags now that Google has authenticated this user.
         update_fields = []
-        if not user.is_active:
-            user.is_active = True
-            update_fields.append("is_active")
-        if email_verified and not getattr(user, "is_verified", False):
+        if _account_link_blocked(user):
+            messages.error(request, "This account is not available for sign-in.")
+            return _login_redirect(request, tx_next)
+        email_proven = authoritative_email and user.email.lower() == email
+        if email_proven and not getattr(user, "is_verified", False):
             user.is_verified = True
             update_fields.append("is_verified")
-        if email_verified and not user.email_verified_at:
+        if email_proven and not user.email_verified_at:
             user.email_verified_at = timezone.now()
             update_fields.append("email_verified_at")
         if update_fields:
@@ -804,17 +826,10 @@ class GoogleCallback(View):
             messages.success(request, f"Welcome back, {user.username}!")
 
         login(request, user, backend="apps.accounts.backends.EmailOrUsernameBackend")
-        if request.session.pop("google_oauth_keep", False) and str(request.session.get("google_oauth_next", "")).startswith("/j/"):
+        if tx.get("keep") and _quick_join_retry_path(tx_next):
             from apps.accounts.remember import remember_device
             remember_device(request)
-        request.session.pop("google_oauth_state", None)
-
-        next_url = request.session.pop("google_oauth_next", None) or reverse("siteui:homepage")
-        if not url_has_allowed_host_and_scheme(
-            next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()
-        ):
-            next_url = reverse("siteui:homepage")
-        return redirect(next_url)
+        return redirect(tx_next or reverse("siteui:homepage"))
 
 
 def _account_link_blocked(user) -> str | None:
@@ -830,7 +845,7 @@ def _account_link_blocked(user) -> str | None:
     return None
 
 
-def _resolve_google_user(*, request, sub, email, email_verified, name):
+def _resolve_google_user(*, request, sub, email, email_verified, name, hosted_domain=""):
     """Map a Google ``sub``/``email`` to a DeltaCrown user.
 
     Returns ``(user, GoogleIdentity, created)``. If the lookup fails safely
@@ -898,6 +913,12 @@ def _resolve_google_user(*, request, sub, email, email_verified, name):
                         "An unverified account already uses this email. Sign in with your password and verify your email, or reset your password.",
                     )
                     return (None, None, False)
+                if not _google_authoritative_email(email, email_verified, hosted_domain):
+                    messages.error(
+                        request,
+                        "Verify ownership of this email with your OwnLobby password or 6-digit Email Code.",
+                    )
+                    return (None, None, False)
                 existing_link = GoogleIdentity.objects.filter(user=existing).first()
                 if existing_link is not None:
                     if existing_link.google_sub == sub:
@@ -919,7 +940,7 @@ def _resolve_google_user(*, request, sub, email, email_verified, name):
                 except IntegrityError:
                     # Concurrent race: either same sub linked already or user linked to another sub.
                     by_sub = GoogleIdentity.objects.select_related("user").filter(google_sub=sub).first()
-                    if by_sub is not None:
+                    if by_sub is not None and not _account_link_blocked(by_sub.user):
                         return (by_sub.user, by_sub, False)
                     messages.error(
                         request,
@@ -944,9 +965,19 @@ def _resolve_google_user(*, request, sub, email, email_verified, name):
             )
             return (None, None, False)
 
-    # 3) No existing user — create a fresh account + identity.
+    # 3) Only authoritative verified email ownership may create an account
+    # through Google. Otherwise the email owner must complete local signup.
+    if not _google_authoritative_email(email, email_verified, hosted_domain):
+        messages.error(request, "Verify this email through OwnLobby signup before using Google sign-in.")
+        return (None, None, False)
     try:
-        new_user = create_user_from_email(email, is_active=True)
+        with transaction.atomic():
+            new_user = create_user_from_email(email, is_active=True)
+            if _google_authoritative_email(email, email_verified, hosted_domain):
+                new_user.is_verified = True
+                new_user.email_verified_at = timezone.now()
+                new_user.save(update_fields=["is_verified", "email_verified_at"])
+            identity = GoogleIdentity.objects.create(user=new_user, google_sub=sub, email=email)
     except IntegrityError:
         # Race: another request just created this user. Re-resolve safely under lock.
         logger.warning(
@@ -958,7 +989,7 @@ def _resolve_google_user(*, request, sub, email, email_verified, name):
                 messages.error(request, "Google sign-in failed. Please try again.")
                 return (None, None, False)
             existing = matches[0]
-            if not (email_verified and existing.is_verified) or _account_link_blocked(existing):
+            if not (_google_authoritative_email(email, email_verified, hosted_domain) and existing.is_verified) or _account_link_blocked(existing):
                 messages.error(request, "Google sign-in failed. Please try again.")
                 return (None, None, False)
             existing_link = GoogleIdentity.objects.filter(user=existing).first()
@@ -972,17 +1003,12 @@ def _resolve_google_user(*, request, sub, email, email_verified, name):
                     identity = GoogleIdentity.objects.create(user=existing, google_sub=sub, email=email)
             except IntegrityError:
                 by_sub = GoogleIdentity.objects.select_related("user").filter(google_sub=sub).first()
-                if by_sub is not None:
+                if by_sub is not None and not _account_link_blocked(by_sub.user):
                     return (by_sub.user, by_sub, False)
                 messages.error(request, "Google sign-in failed. Please try again.")
                 return (None, None, False)
             return (existing, identity, False)
 
-    if email_verified:
-        new_user.is_verified = True
-        new_user.email_verified_at = timezone.now()
-        new_user.save(update_fields=["is_verified", "email_verified_at"])
-    identity = GoogleIdentity.objects.create(user=new_user, google_sub=sub, email=email)
     return (new_user, identity, True)
 
 

@@ -13,7 +13,13 @@ from .lifecycle_cron import lifecycle_cron
 from django.views.generic import TemplateView
 from apps.search import views as search_views
 from apps.siteui import views as site_views
-from apps.siteui.pwa_views import service_worker_view, web_manifest_view
+from apps.siteui.pwa_views import (
+    hub_install_view,
+    hub_launch_view,
+    hub_manifest_view,
+    service_worker_view,
+    web_manifest_view,
+)
 from apps.tournaments.views.quick_join import QuickJoinView
 from apps.tournaments.views.admin_add_player import add_player_view
 from apps.support import views as support_views
@@ -43,9 +49,15 @@ from apps.user_profile.views.settings_api import get_platform_preferences as _us
 
 
 urlpatterns = [
-    # Root + health
+    # Root + health + PWA manifests/service worker + Dedicated OwnLobby Hub App
     path("", include("apps.siteui.urls")),
     path("manifest.webmanifest", web_manifest_view, name="pwa_manifest"),
+    path("hub-manifest-kickoff.webmanifest", hub_manifest_view, {"app_key": "kickoff"}, name="hub_pwa_manifest_kickoff"),
+    path("app/kickoff/", hub_install_view, {"app_key": "kickoff"}, name="hub_app_install_kickoff"),
+    path("app/kickoff/launch/", hub_launch_view, {"app_key": "kickoff"}, name="hub_app_launch_kickoff"),
+    path("app/<slug:app_key>/", hub_install_view, name="hub_app_install"),
+    path("app/<slug:app_key>/launch/", hub_launch_view, name="hub_app_launch"),
+    path("app/<slug:app_key>/manifest.webmanifest", hub_manifest_view, name="hub_pwa_manifest"),
     path("sw.js", service_worker_view, name="pwa_service_worker"),
     path("healthz/", healthz, name="healthz"),
     path("readiness/", readiness, name="readiness"),  # Module 2.4: Security Hardening

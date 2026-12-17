@@ -120,6 +120,8 @@ def verify_google_id_token(id_token: str, *, client_id: str, expected_nonce: str
         logger.error("Google ID token verification failed: %s", exc)
         raise ValueError("Invalid Google identity token") from exc
 
+    if not isinstance(claims.get("sub"), str) or not claims["sub"]:
+        raise ValueError("Invalid Google subject")
     if claims.get("iss") not in GOOGLE_ISSUERS:
         raise ValueError("Unexpected Google ID token issuer")
     if expected_nonce:
@@ -137,7 +139,9 @@ def exchange_code_for_userinfo(
     redirect_uri: str,
     expected_nonce: str | None = None,
 ) -> dict:
-    """Exchange OAuth code, cryptographically verify id_token when present, and enrich via userinfo."""
+    """Exchange an authorization code and require a valid nonce-bound ID token."""
+    if not expected_nonce:
+        raise ValueError("Missing expected Google nonce")
     token = _post_json(TOKEN_ENDPOINT, {
         "code": code,
         "client_id": client_id,
@@ -148,31 +152,28 @@ def exchange_code_for_userinfo(
     id_token = token.get("id_token")
     access_token = token.get("access_token")
 
-    verified_claims: dict = {}
-    if id_token:
-        verified_claims = verify_google_id_token(
-            id_token,
-            client_id=client_id,
-            expected_nonce=expected_nonce,
-        )
+    # Fail closed: require a cryptographically verified Google OIDC ID token
+    # (validating RS256 signature, issuer, audience, expiration, subject, and nonce).
+    if not id_token:
+        raise ValueError("Missing Google ID token in OAuth token response")
+    verified_claims = verify_google_id_token(
+        id_token,
+        client_id=client_id,
+        expected_nonce=expected_nonce,
+    )
 
     userinfo: dict = {}
     if access_token:
         try:
             userinfo = _get_json(USERINFO_ENDPOINT, access_token)
         except ValueError:
-            if not verified_claims:
-                raise
+            userinfo = {}
 
-    if not verified_claims and not userinfo:
-        raise ValueError("No verified identity returned from Google")
-
-    # Authoritative identity claims (sub, email, email_verified) come from the verified ID token when present.
-    merged = dict(userinfo)
-    if verified_claims:
-        if userinfo.get("sub") and userinfo.get("sub") != verified_claims.get("sub"):
-            raise ValueError("Google userinfo subject does not match verified ID token")
-        for key in ("sub", "email", "email_verified", "name", "picture", "locale"):
-            if key in verified_claims and verified_claims[key] is not None:
-                merged[key] = verified_claims[key]
+    # Authoritative identity claims (sub, email, email_verified, hd) come from the verified ID token.
+    merged = {key: userinfo[key] for key in ("name", "picture", "locale") if key in userinfo}
+    if userinfo.get("sub") and userinfo.get("sub") != verified_claims.get("sub"):
+        raise ValueError("Google userinfo subject does not match verified ID token")
+    for key in ("sub", "email", "email_verified", "hd", "name", "picture", "locale"):
+        if key in verified_claims and verified_claims[key] is not None:
+            merged[key] = verified_claims[key]
     return merged

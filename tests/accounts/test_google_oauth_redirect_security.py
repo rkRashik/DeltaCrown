@@ -15,6 +15,7 @@ def google_exchange(settings, monkeypatch):
         return_value={
             "sub": "redirect-qa",
             "email": "redirect-qa@example.com",
+            "hd": "example.com",
             "email_verified": True,
         }
     )
@@ -70,12 +71,13 @@ def test_failed_exchange_consumes_state_without_authenticating(client, google_ex
 
 @pytest.mark.django_db
 def test_stale_unsafe_session_next_is_checked_again_at_callback(client, google_exchange):
+    client.get(reverse("account:google_login"))
     session = client.session
-    session["google_oauth_state"] = "local-qa-state"
+    state = session["google_oauth_state"]
     session["google_oauth_next"] = "https://foreign.example/"
     session.save()
     response = client.get(
-        reverse("account:google_callback"), {"state": "local-qa-state", "code": "qa-code"}
+        reverse("account:google_callback"), {"state": state, "code": "qa-code"}
     )
     assert response.url == reverse("siteui:homepage")
 

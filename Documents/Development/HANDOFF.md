@@ -1,5 +1,7 @@
 # Continuation brief
 
+* 2026-12-17 CL-07: continue feature branch feat/hub-pwa-and-oauth-transactions; dedicated entry /app/kickoff/. Confirm CI on exact candidate and physical-device sign-in/installation before launch approval. Preserve production draw and fixtures.
+
 * 2026-12-16: Separate live-draw/TOC follow-up on feature/live-draw-finish. Organizer launch settings are sanitized and sent in the draw session; audience has no music/voice settings panel, only playback activation/mute. A browser-rendered ceremony is not an encoded video stream, and native audio/recording remain device-dependent. TOC evening schedule preset, direct official score path, missing score validation, duplicate click guard and audit note persistence added. Legacy reset tests aligned with the existing confirmation and evidence-archive contract (no production reset logic weakened). Owner review and real multi-device ceremony remain required. Codex Hub worktree untouched.
 
 * [OL-16](BACKLOG.md#ol-16) has a fresh local rehearsal. The private manual dashboard opens the new run by default and can reopen original evidence from the same file. Owner review on physical devices remains open.

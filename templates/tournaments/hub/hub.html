@@ -363,14 +363,6 @@
           {% endif %}
         {% endif %}
 
-        <button type="button"
-                data-pwa-install
-                hidden
-                class="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl bg-[color:var(--ol-surface-raised)] hover:bg-white/10 border border-[#e2b761]/35 text-xs font-semibold text-[#e2b761] transition-colors"
-                title="Install OwnLobby app on your phone">
-          <i data-lucide="download" class="w-3.5 h-3.5"></i>
-          <span>Install App</span>
-        </button>
 
         <a href="{% url 'tournaments:tournament_hub' tournament.slug %}#support"
            class="hidden md:inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[color:var(--ol-surface-raised)] hover:bg-white/10 text-xs font-semibold text-[color:var(--ol-text)] transition-colors"

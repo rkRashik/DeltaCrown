@@ -1,5 +1,7 @@
 # Current status
 
+* 2026-12-17 CL-07 candidate: per-attempt Google authentication state, verified identity claims, dedicated Hub PWA entry and streamlined Hub header. Remote regression CI and physical device sign-off pending; active tournament data unchanged.
+
 ## Change log (2026-12-15)
 
 * **OL-16 independent follow-up.** Validated the clean broadcast URL in release smoke. Hub standings follow the same effective status as the tournament header, with initials available when portraits fail. The TOC scheduling wizard groups the server preview by matchday. A fresh LAN rehearsal has a separate database and evidence workspace.
