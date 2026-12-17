@@ -174,3 +174,79 @@ class TestCallGeminiVisionJson:
         assert parsed["participant1_score"] == 1
         assert parsed["participant2_score"] == 2
         assert parsed["mapping_confidence"] == "high"
+        assert parsed["mapping_direction"] == "swapped"
+
+    def test_sports_extraction_parses_football_stats_and_unmatched_names(self, monkeypatch):
+        monkeypatch.setenv("GEMINI_API_KEY", "test-key-123")
+        fake_resp = _mock_response(
+            200,
+            {
+                "candidates": [
+                    {
+                        "content": {
+                            "parts": [
+                                {
+                                    "text": json.dumps(
+                                        {
+                                            "home_team": "Hunt FC",
+                                            "home_score": 6,
+                                            "away_team": "Let-Me-Cook",
+                                            "away_score": 4,
+                                            "has_penalties": False,
+                                            "home_stats": {
+                                                "penalties": None,
+                                                "possession_pct": "60%",
+                                                "shots": 17,
+                                                "shots_on_target": 12,
+                                                "passes_attempted": 161,
+                                                "passes_completed": 130,
+                                                "pass_accuracy_pct": None,
+                                            },
+                                            "away_stats": {
+                                                "penalties": None,
+                                                "possession_pct": "40%",
+                                                "shots": 8,
+                                                "shots_on_target": 6,
+                                                "passes_attempted": 141,
+                                                "passes_completed": 101,
+                                                "pass_accuracy_pct": None,
+                                            },
+                                        }
+                                    )
+                                }
+                            ]
+                        }
+                    }
+                ]
+            },
+        )
+        with patch("requests.post", return_value=fake_resp):
+            parsed = extract_score_via_gemini(
+                b"fake-jpg",
+                "image/jpeg",
+                participant1_name="Abrar Jahin Prantik",
+                participant2_name="mohammadshijan25",
+                game_name="eFootball",
+            )
+        assert parsed["home_team"] == "Hunt FC"
+        assert parsed["home_score"] == 6
+        assert parsed["away_team"] == "Let-Me-Cook"
+        assert parsed["away_score"] == 4
+        assert parsed["mapping_confidence"] == "none"
+        assert parsed["mapping_direction"] == "unknown"
+        assert parsed["participant1_score"] is None
+        assert parsed["participant2_score"] is None
+        assert parsed["home_stats"] == {
+            "possession_pct": 60,
+            "shots": 17,
+            "shots_on_target": 12,
+            "passes_completed": 130,
+            "pass_accuracy_pct": 81,
+        }
+        assert parsed["away_stats"] == {
+            "possession_pct": 40,
+            "shots": 8,
+            "shots_on_target": 6,
+            "passes_completed": 101,
+            "pass_accuracy_pct": 72,
+        }
