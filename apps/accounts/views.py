@@ -965,7 +965,11 @@ def _resolve_google_user(*, request, sub, email, email_verified, name, hosted_do
             )
             return (None, None, False)
 
-    # 3) No existing user — create a fresh account + identity.
+    # 3) Only authoritative verified email ownership may create an account
+    # through Google. Otherwise the email owner must complete local signup.
+    if not _google_authoritative_email(email, email_verified, hosted_domain):
+        messages.error(request, "Verify this email through OwnLobby signup before using Google sign-in.")
+        return (None, None, False)
     try:
         with transaction.atomic():
             new_user = create_user_from_email(email, is_active=True)

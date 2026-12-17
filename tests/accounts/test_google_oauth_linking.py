@@ -160,7 +160,7 @@ def test_unverified_email_does_not_auto_link_to_existing_user(client, google_set
 
 
 @pytest.mark.django_db
-def test_unverified_email_with_no_existing_user_still_creates_account(client, google_settings, monkeypatch):
+def test_unverified_email_with_no_existing_user_requires_verification(client, google_settings, monkeypatch):
     _start_state(client)
     _patch_exchange(
         monkeypatch,
@@ -173,10 +173,10 @@ def test_unverified_email_with_no_existing_user_still_creates_account(client, go
     resp = _hit_callback(client)
 
     assert resp.status_code in (301, 302)
-    user = User.objects.get(email__iexact="newunv@example.com")
-    # is_verified stays False because Google didn't confirm the email.
-    assert user.is_verified is False
-    assert GoogleIdentity.objects.filter(google_sub="sub-newunv", user=user).exists()
+    assert resp.url.endswith(reverse("account:login"))
+    assert not User.objects.filter(email__iexact="newunv@example.com").exists()
+    assert not GoogleIdentity.objects.filter(google_sub="sub-newunv").exists()
+    assert not client.session.get("_auth_user_id")
 
 
 @pytest.mark.django_db

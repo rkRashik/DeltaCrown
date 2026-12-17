@@ -13,6 +13,7 @@ from django.contrib.sessions.backends.db import SessionStore
 from django.contrib.sessions.models import Session
 from django.db import transaction
 from django.utils import timezone
+from django.utils.crypto import salted_hmac
 
 TTL = 600
 COOKIE_PREFIX = "ol_google_tx_"
@@ -25,7 +26,7 @@ def _digest(value):
 def _key(state):
     # Normal Django session keys are 32 lowercase alphanumeric characters.
     # This separate 40-character namespace is never issued as a session key.
-    return "oauth-" + _digest(state)[:34]
+    return "oauth-" + salted_hmac("ownlobby.google.tx.v1", state, algorithm="sha256").hexdigest()[:34]
 
 
 def cookie_name(state):

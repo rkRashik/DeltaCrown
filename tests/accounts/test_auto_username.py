@@ -40,5 +40,5 @@ def test_retries_when_another_request_takes_the_name(monkeypatch):
 
 def test_google_name_is_the_display_name_not_the_username(rf, monkeypatch):
     user, _identity, created = views._resolve_google_user(
-        request=rf.get("/"), sub="sub-1", email="redwan.r@example.com", email_verified=True, name="Gamer Name")
+        request=rf.get("/"), sub="sub-1", email="redwan.r@example.com", email_verified=True, name="Gamer Name", hosted_domain="example.com")
     assert created and user.username == "redwanr"

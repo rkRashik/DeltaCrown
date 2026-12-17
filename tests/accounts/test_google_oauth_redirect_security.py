@@ -15,6 +15,7 @@ def google_exchange(settings, monkeypatch):
         return_value={
             "sub": "redirect-qa",
             "email": "redirect-qa@example.com",
+            "hd": "example.com",
             "email_verified": True,
         }
     )

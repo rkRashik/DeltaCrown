@@ -99,6 +99,17 @@ def test_third_party_email_cannot_auto_link_passwordless_existing_user(client, e
     assert not client.session.get("_auth_user_id")
 
 
+def test_third_party_email_cannot_reserve_an_unverified_account(client, exchange):
+    exchange.return_value = {
+        "sub": "thirdparty-signup-qa",
+        "email": "new-thirdparty@example.test", "email_verified": True,
+    }
+    state, _ = start(client)
+    assert reverse("account:login") in callback(client, state).url
+    assert not get_user_model().objects.filter(email="new-thirdparty@example.test").exists()
+    assert not client.session.get("_auth_user_id")
+
+
 def test_missing_id_token_and_missing_nonce_rejected(monkeypatch):
     monkeypatch.setattr(oauth, "_post_json", lambda *a, **kw: {"access_token": "qa"})
     kwargs = dict(code="qa", client_id="qa", client_secret="qa", redirect_uri="http://testserver/")
