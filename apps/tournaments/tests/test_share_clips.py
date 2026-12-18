@@ -768,7 +768,7 @@ def test_upload_access_policy_modes_and_midflight_revocation():
 
     # Standalone GET now asks anonymous visitor to sign in
     anon_page = anon.get(guest_url).content.decode("utf-8")
-    assert "Sign in to Upload" in anon_page
+    assert "Players only" in anon_page and "Sign in" in anon_page
     assert "Choose videos" not in anon_page
 
     # In-flight anonymous session cannot complete or upload chunks after switch
@@ -795,7 +795,7 @@ def test_upload_access_policy_modes_and_midflight_revocation():
     # Authenticated non-participant is also blocked in members_only mode (both link & Hub)
     c_out = Client()
     c_out.force_login(outsider)
-    assert "Only registered participants" in c_out.get(guest_url).content.decode("utf-8")
+    assert "not registered in" in c_out.get(guest_url).content.decode("utf-8")
     r_out_link = c_out.post(
         init_url,
         data=json.dumps({
