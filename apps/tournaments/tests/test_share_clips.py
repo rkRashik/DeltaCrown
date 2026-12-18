@@ -1039,3 +1039,21 @@ def test_reaper_keeps_finished_clip_and_discards_unfinished():
     assert sub_a.status == ClipSubmission.STATUS_COMPLETED and sub_a.drive_file_id == "FinishedFileId01234"
     assert sub_b.status == ClipSubmission.STATUS_EXPIRED and sub_b.drive_session_uri == ""
     abort.assert_called_once()
+
+
+def test_client_ip_ignores_spoofed_forwarded_for(rf, settings):
+    settings.CLIPS_TRUSTED_PROXY_HOPS = 1
+    req = rf.get("/", HTTP_X_FORWARDED_FOR="1.1.1.1, 9.9.9.9", REMOTE_ADDR="10.0.0.1")
+    assert clip_svc.client_ip(req) == "9.9.9.9"  # attacker-supplied 1.1.1.1 ignored
+    req2 = rf.get("/", HTTP_X_FORWARDED_FOR="2.2.2.2, 9.9.9.9", REMOTE_ADDR="10.0.0.1")
+    assert clip_svc.hash_client_ip(req) == clip_svc.hash_client_ip(req2)  # rotating the fake entry can't dodge limits
+
+
+def test_client_ip_two_hops_and_fallback(rf, settings):
+    settings.CLIPS_TRUSTED_PROXY_HOPS = 2
+    req = rf.get("/", HTTP_X_FORWARDED_FOR="6.6.6.6, 9.9.9.9, 172.70.0.1", REMOTE_ADDR="10.0.0.1")
+    assert clip_svc.client_ip(req) == "9.9.9.9"
+    short = rf.get("/", HTTP_X_FORWARDED_FOR="6.6.6.6", REMOTE_ADDR="10.0.0.1")
+    assert clip_svc.client_ip(short) == "10.0.0.1"  # header not built by our proxies
+    none = rf.get("/", REMOTE_ADDR="10.0.0.1")
+    assert clip_svc.client_ip(none) == "10.0.0.1"

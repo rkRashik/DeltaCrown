@@ -81,10 +81,24 @@ def get_or_create_clip_settings(tournament: Tournament) -> TournamentClipSetting
     return obj
 
 
+def client_ip(request) -> str:
+    """Client IP that a caller cannot spoof via ``X-Forwarded-For``.
+
+    Each trusted proxy appends the peer it saw, so only the right-hand entries are
+    trustworthy. ``CLIPS_TRUSTED_PROXY_HOPS`` is how many proxies sit in front of the
+    app (Render alone = 1, Cloudflare + Render = 2); the client is the entry just
+    before them. Fewer entries than hops means the header was not set by our proxies,
+    so fall back to ``REMOTE_ADDR``.
+    """
+    hops = max(0, int(getattr(settings, "CLIPS_TRUSTED_PROXY_HOPS", 1)))
+    parts = [p.strip() for p in request.META.get("HTTP_X_FORWARDED_FOR", "").split(",") if p.strip()]
+    if hops and len(parts) >= hops:
+        return parts[-hops][:64]
+    return (request.META.get("REMOTE_ADDR") or "unknown")[:64]
+
+
 def hash_client_ip(request) -> str:
-    xff = request.META.get("HTTP_X_FORWARDED_FOR", "")
-    ip = (xff.split(",")[0].strip() if xff else request.META.get("REMOTE_ADDR", "")) or "unknown"
-    return hashlib.sha256(ip.encode("utf-8")).hexdigest()[:24]
+    return hashlib.sha256(client_ip(request).encode("utf-8")).hexdigest()[:24]
 
 
 def sanitize_video_filename(raw_name: str, *, allowed_extensions: list[str]) -> tuple[str, str]:
