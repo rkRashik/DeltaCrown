@@ -1,0 +1,417 @@
+"""TOC API Views — Media Submissions (Share Clips)."""
+
+from __future__ import annotations
+
+from django.db.models import Q
+from django.shortcuts import get_object_or_404
+from django.urls import reverse
+from rest_framework import status
+from rest_framework.response import Response
+
+from apps.tournaments.api.toc.base import TOCBaseView
+from apps.tournaments.models import Match, Registration
+from apps.tournaments.models.clip import (
+    DEFAULT_ALLOWED_VIDEO_EXTENSIONS,
+    ClipSubmission,
+    GoogleDriveConnection,
+    TournamentClipSettings,
+)
+from apps.tournaments.services import clip_submission_service as clip_svc
+from apps.tournaments.services import google_drive_clips as gdrive
+
+
+def _is_organizer(tournament, user) -> bool:
+    return bool(user and user.is_authenticated and (user.is_superuser or tournament.organizer_id == user.id))
+
+
+def _serialize_submission(sub: ClipSubmission) -> dict:
+    user = sub.submitted_by_user
+    reg = sub.registration
+    match = sub.match
+    match_label = ""
+    if match:
+        match_label = f"R{match.round_number} M{match.match_number} · {match.participant1_name or 'TBD'} vs {match.participant2_name or 'TBD'}"
+
+    return {
+        "session_uuid": str(sub.session_uuid),
+        "original_filename": sub.original_filename,
+        "sanitized_filename": sub.sanitized_filename,
+        "mime_type": sub.mime_type,
+        "file_size_bytes": sub.file_size_bytes,
+        "bytes_uploaded": sub.bytes_uploaded,
+        "upload_mode": sub.upload_mode,
+        "status": sub.status,
+        "source": sub.source,
+        "assignment_status": sub.assignment_status,
+        "submitted_by": getattr(user, "username", "") if user else "",
+        "registration_id": reg.id if reg else None,
+        "match_id": match.id if match else None,
+        "match_label": match_label,
+        "client_note": sub.client_note,
+        "drive_file_id": sub.drive_file_id,
+        "drive_web_view_link": sub.drive_web_view_link,
+        "error_message": sub.error_message,
+        "created_at": sub.created_at.isoformat() if sub.created_at else None,
+        "completed_at": sub.completed_at.isoformat() if sub.completed_at else None,
+    }
+
+
+def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipSettings) -> dict:
+    clip_svc.expire_stale_sessions(tournament)
+    clip_svc.reap_expired_sessions(tournament, limit=3)
+    quota = clip_svc.compute_quota_usage(tournament, clip_settings)
+
+    conn = clip_settings.drive_connection or GoogleDriveConnection.objects.filter(
+        user=tournament.organizer, is_active=True
+    ).first()
+    is_org = _is_organizer(tournament, request.user)
+
+    guest_url = ""
+    if clip_settings.has_active_guest_link:
+        guest_url = request.build_absolute_uri(
+            reverse("share_clips_guest", kwargs={"token": clip_settings.guest_link_token})
+        )
+
+    qs = ClipSubmission.objects.filter(tournament=tournament).select_related("submitted_by_user", "match", "registration")
+    status_filter = str(request.GET.get("status") or "").strip().lower()
+    assign_filter = str(request.GET.get("assignment") or "").strip().lower()
+    q = str(request.GET.get("q") or "").strip()
+
+    all_subs = list(qs.order_by("-created_at")[:250])
+    counts = {
+        "total": len(all_subs),
+        "completed": sum(1 for s in all_subs if s.status == ClipSubmission.STATUS_COMPLETED),
+        "unassigned": sum(
+            1
+            for s in all_subs
+            if s.status == ClipSubmission.STATUS_COMPLETED and s.assignment_status == ClipSubmission.ASSIGNMENT_UNASSIGNED
+        ),
+        "active": sum(1 for s in all_subs if s.status in ClipSubmission.ACTIVE_STATUSES),
+        "failed": sum(
+            1
+            for s in all_subs
+            if s.status in {ClipSubmission.STATUS_FAILED, ClipSubmission.STATUS_EXPIRED, ClipSubmission.STATUS_CANCELLED}
+        ),
+    }
+
+    filtered = all_subs
+    if status_filter and status_filter != "all":
+        filtered = [s for s in filtered if s.status == status_filter]
+    if assign_filter and assign_filter != "all":
+        filtered = [s for s in filtered if s.assignment_status == assign_filter]
+    if q:
+        ql = q.lower()
+        filtered = [
+            s
+            for s in filtered
+            if ql in (s.original_filename or "").lower()
+            or ql in (s.client_note or "").lower()
+            or ql in (getattr(s.submitted_by_user, "username", "") or "").lower()
+        ]
+
+    matches = [
+        {
+            "id": m.id,
+            "label": f"R{m.round_number} M{m.match_number}: {m.participant1_name or 'TBD'} vs {m.participant2_name or 'TBD'}",
+            "state": m.state,
+        }
+        for m in Match.objects.filter(tournament=tournament, is_deleted=False)
+        .order_by("-round_number", "-match_number")[:100]
+    ]
+
+    participants = [
+        {
+            "id": r.id,
+            "label": getattr(r.user, "username", "") or f"Reg #{r.id}",
+        }
+        for r in Registration.objects.filter(tournament=tournament, is_deleted=False)
+        .select_related("user")
+        .order_by("id")[:200]
+    ]
+
+    return {
+        "settings": {
+            "enabled": bool(clip_settings.enabled),
+            "access_policy": clip_settings.access_policy or TournamentClipSettings.ACCESS_ANYONE_WITH_LINK,
+            "drive_folder_id": clip_settings.drive_folder_id or "",
+            "drive_folder_name": clip_settings.drive_folder_name,
+            "max_file_size_mb": clip_settings.max_file_size_mb,
+            "max_files_per_session": clip_settings.max_files_per_session,
+            "max_submissions_per_hour": clip_settings.max_submissions_per_hour,
+            "tournament_quota_gb": clip_settings.tournament_quota_gb,
+            "allowed_extensions": clip_settings.effective_extensions,
+            "publication_notice": clip_settings.effective_publication_notice,
+        },
+        "drive_connection": {
+            "connected": bool(conn and conn.is_usable),
+            "google_email": conn.google_email if conn and conn.is_usable else "",
+            "scopes": conn.scopes if conn and conn.is_usable else "",
+            "last_error": conn.last_error if conn else "",
+            "can_authorize_oauth": is_org,
+            "oauth_start_url": reverse("toc:clips_oauth_start", kwargs={"slug": tournament.slug}) if is_org else "",
+        },
+        "guest_link": {
+            "active": clip_settings.has_active_guest_link,
+            "url": guest_url,
+            "created_at": clip_settings.guest_link_created_at.isoformat() if clip_settings.guest_link_created_at else None,
+        },
+        "ready": clip_svc.drive_ready(clip_settings, tournament),
+        "quota": quota,
+        "stats": counts,
+        "submissions": [_serialize_submission(s) for s in filtered[:100]],
+        "matches": matches,
+        "participants": participants,
+    }
+
+
+class TOCClipsDashboardView(TOCBaseView):
+    """GET /api/toc/<slug>/clips/ — full Media Submissions dashboard."""
+
+    def get(self, request, slug):
+        clip_settings = clip_svc.get_or_create_clip_settings(self.tournament)
+        return Response(_build_dashboard_payload(request, self.tournament, clip_settings))
+
+
+class TOCClipsSettingsUpdateView(TOCBaseView):
+    """POST/PUT /api/toc/<slug>/clips/settings/ — update Media Submissions configuration."""
+
+    required_capabilities = ("edit_settings",)
+
+    def post(self, request, slug):
+        return self._save(request)
+
+    def put(self, request, slug):
+        return self._save(request)
+
+    def _save(self, request):
+        clip_settings = clip_svc.get_or_create_clip_settings(self.tournament)
+        data = request.data or {}
+        was_enabled = bool(clip_settings.enabled)
+        old_policy = clip_settings.access_policy
+
+        if "enabled" in data:
+            clip_settings.enabled = bool(data.get("enabled"))
+
+        if "access_policy" in data:
+            policy = str(data.get("access_policy") or "").strip().lower()
+            valid_policies = {
+                TournamentClipSettings.ACCESS_ANYONE_WITH_LINK,
+                TournamentClipSettings.ACCESS_MEMBERS_ONLY,
+            }
+            if policy not in valid_policies:
+                return Response(
+                    {"error": "Invalid upload access policy.", "code": "invalid_access_policy"},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            clip_settings.access_policy = policy
+
+        if "drive_folder_id" in data:
+            raw_folder = str(data.get("drive_folder_id") or "").strip()
+            try:
+                parsed_id = gdrive.parse_drive_folder_id(raw_folder) if raw_folder else ""
+            except gdrive.GoogleDriveError as exc:
+                return Response({"error": str(exc), "code": exc.code}, status=status.HTTP_400_BAD_REQUEST)
+            if parsed_id != clip_settings.drive_folder_id:
+                clip_settings.drive_folder_name = ""
+            clip_settings.drive_folder_id = parsed_id
+
+        int_limits = {
+            "max_file_size_mb": (10, 5120),
+            "max_files_per_session": (1, 50),
+            "max_submissions_per_hour": (1, 500),
+            "tournament_quota_gb": (1, 2000),
+        }
+        for field, (low, high) in int_limits.items():
+            if field in data:
+                try:
+                    val = int(data.get(field))
+                except (TypeError, ValueError):
+                    return Response({"error": f"Invalid numeric value for {field}."}, status=status.HTTP_400_BAD_REQUEST)
+                if val < low or val > high:
+                    return Response(
+                        {"error": f"{field} must be between {low} and {high}."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                setattr(clip_settings, field, val)
+
+        if "allowed_extensions" in data:
+            raw_exts = data.get("allowed_extensions")
+            if isinstance(raw_exts, str):
+                raw_exts = [x.strip() for x in raw_exts.split(",") if x.strip()]
+            if isinstance(raw_exts, list):
+                valid_set = set(DEFAULT_ALLOWED_VIDEO_EXTENSIONS)
+                cleaned = [str(x).strip().lower().lstrip(".") for x in raw_exts if str(x).strip().lower().lstrip(".") in valid_set]
+                if not cleaned:
+                    return Response(
+                        {"error": "Select at least one supported video extension."},
+                        status=status.HTTP_400_BAD_REQUEST,
+                    )
+                clip_settings.allowed_extensions = sorted(set(cleaned))
+
+        if "publication_notice" in data:
+            clip_settings.publication_notice = str(data.get("publication_notice") or "").strip()[:1000]
+
+        if clip_settings.enabled and not clip_svc.drive_ready(clip_settings, self.tournament):
+            return Response(
+                {"error": "Connect Google Drive and create or verify a folder before turning uploads on.", "code": "drive_not_ready"},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        clip_settings.updated_by = request.user
+        clip_settings.save()
+        # Already-issued Drive upload URLs outlive backend checks, so close in-flight sessions explicitly.
+        if was_enabled and not clip_settings.enabled:
+            clip_svc.cancel_active_sessions(self.tournament, reason="uploads_disabled")
+        elif old_policy != clip_settings.access_policy and clip_settings.access_policy == TournamentClipSettings.ACCESS_MEMBERS_ONLY:
+            clip_svc.cancel_active_sessions(self.tournament, anonymous_only=True, reason="access_tightened")
+        return Response(_build_dashboard_payload(request, self.tournament, clip_settings))
+
+
+class TOCClipsFolderActionView(TOCBaseView):
+    """POST /api/toc/<slug>/clips/folder/ — verify folder access or create a dedicated Drive folder."""
+
+    required_capabilities = ("edit_settings",)
+
+    def post(self, request, slug):
+        clip_settings = clip_svc.get_or_create_clip_settings(self.tournament)
+        conn = clip_settings.drive_connection or GoogleDriveConnection.objects.filter(
+            user=self.tournament.organizer, is_active=True
+        ).first()
+        if not conn or not conn.is_usable:
+            return Response(
+                {"error": "Connect Google Drive as the tournament organizer first."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        action = str((request.data or {}).get("action") or "verify").strip().lower()
+        try:
+            if action == "create":
+                folder_name = str((request.data or {}).get("folder_name") or f"{self.tournament.name} Clips").strip()
+                parent_id = str((request.data or {}).get("parent_folder_id") or "").strip()
+                created = gdrive.create_drive_folder(conn, name=folder_name, parent_folder_id=parent_id)
+                clip_settings.drive_folder_id = created["id"]
+                clip_settings.drive_folder_name = created["name"]
+                clip_settings.updated_by = request.user
+                clip_settings.save(update_fields=["drive_folder_id", "drive_folder_name", "updated_by", "updated_at"])
+                return Response({"ok": True, "folder": created, **_build_dashboard_payload(request, self.tournament, clip_settings)})
+
+            raw_folder = str((request.data or {}).get("drive_folder_id") or clip_settings.drive_folder_id or "")
+            verified = gdrive.verify_folder_access(conn, raw_folder)
+            clip_settings.drive_folder_id = verified["id"]
+            clip_settings.drive_folder_name = verified["name"]
+            clip_settings.updated_by = request.user
+            clip_settings.save(update_fields=["drive_folder_id", "drive_folder_name", "updated_by", "updated_at"])
+            return Response({"ok": True, "folder": verified, **_build_dashboard_payload(request, self.tournament, clip_settings)})
+        except gdrive.GoogleDriveError as exc:
+            return Response({"error": str(exc), "code": exc.code}, status=exc.status_code)
+
+
+class TOCClipsGuestLinkView(TOCBaseView):
+    """POST/DELETE /api/toc/<slug>/clips/guest-link/ — generate or revoke Messenger guest upload link."""
+
+    required_capabilities = ("edit_settings",)
+
+    def post(self, request, slug):
+        clip_settings = clip_svc.get_or_create_clip_settings(self.tournament)
+        if clip_settings.has_active_guest_link:
+            clip_svc.cancel_active_sessions(self.tournament, guest_only=True, reason="link_regenerated")
+        clip_settings.generate_guest_token()
+        clip_settings.updated_by = request.user
+        clip_settings.save(
+            update_fields=["guest_link_token", "guest_link_created_at", "guest_link_revoked_at", "updated_by", "updated_at"]
+        )
+        return Response(_build_dashboard_payload(request, self.tournament, clip_settings))
+
+    def delete(self, request, slug):
+        clip_settings = clip_svc.get_or_create_clip_settings(self.tournament)
+        clip_svc.cancel_active_sessions(self.tournament, guest_only=True, reason="link_revoked")
+        clip_settings.revoke_guest_token()
+        clip_settings.updated_by = request.user
+        clip_settings.save(update_fields=["guest_link_token", "guest_link_revoked_at", "updated_by", "updated_at"])
+        return Response(_build_dashboard_payload(request, self.tournament, clip_settings))
+
+
+class TOCClipsDisconnectDriveView(TOCBaseView):
+    """POST /api/toc/<slug>/clips/oauth/disconnect/ — organizer-only Google Drive disconnect."""
+
+    def post(self, request, slug):
+        if not _is_organizer(self.tournament, request.user):
+            return Response(
+                {"error": "Only the tournament organizer can disconnect Google Drive credentials."},
+                status=status.HTTP_403_FORBIDDEN,
+            )
+        clip_settings = clip_svc.get_or_create_clip_settings(self.tournament)
+        conn = clip_settings.drive_connection or GoogleDriveConnection.objects.filter(
+            user=self.tournament.organizer
+        ).first()
+        clip_svc.cancel_active_sessions(self.tournament, reason="drive_disconnected")
+        if conn:
+            gdrive.revoke_connection(conn)
+        if clip_settings.drive_connection_id:
+            clip_settings.drive_connection = None
+            clip_settings.save(update_fields=["drive_connection", "updated_at"])
+        return Response(_build_dashboard_payload(request, self.tournament, clip_settings))
+
+
+class TOCClipsSubmissionAssignView(TOCBaseView):
+    """POST /api/toc/<slug>/clips/submissions/<uuid>/assign/ — review or assign unassigned guest clips."""
+
+    required_capabilities = ("edit_settings",)
+
+    def post(self, request, slug, session_uuid):
+        submission = get_object_or_404(ClipSubmission, tournament=self.tournament, session_uuid=session_uuid)
+        data = request.data or {}
+
+        if "match_id" in data:
+            raw_match = data.get("match_id")
+            if raw_match in (None, "", 0, "0"):
+                submission.match = None
+            else:
+                try:
+                    match_obj = Match.objects.get(
+                        pk=int(raw_match), tournament=self.tournament, is_deleted=False
+                    )
+                except (Match.DoesNotExist, TypeError, ValueError):
+                    return Response({"error": "Match not found in this tournament."}, status=status.HTTP_404_NOT_FOUND)
+                submission.match = match_obj
+
+        if "registration_id" in data:
+            raw_reg = data.get("registration_id")
+            if raw_reg in (None, "", 0, "0"):
+                submission.registration = None
+            else:
+                try:
+                    reg_obj = Registration.objects.get(
+                        pk=int(raw_reg), tournament=self.tournament, is_deleted=False
+                    )
+                except (Registration.DoesNotExist, TypeError, ValueError):
+                    return Response({"error": "Registration not found."}, status=status.HTTP_404_NOT_FOUND)
+                submission.registration = reg_obj
+
+        requested_status = str(data.get("assignment_status") or "").strip().lower()
+        if requested_status in {
+            ClipSubmission.ASSIGNMENT_ASSIGNED,
+            ClipSubmission.ASSIGNMENT_UNASSIGNED,
+            ClipSubmission.ASSIGNMENT_REVIEWED,
+        }:
+            submission.assignment_status = requested_status
+        elif submission.match_id or submission.registration_id:
+            submission.assignment_status = ClipSubmission.ASSIGNMENT_ASSIGNED
+        else:
+            submission.assignment_status = ClipSubmission.ASSIGNMENT_REVIEWED
+
+        submission.save(update_fields=["match", "registration", "assignment_status", "updated_at"])
+        return Response({"ok": True, "submission": _serialize_submission(submission)})
+
+
+class TOCClipsSubmissionDeleteView(TOCBaseView):
+    """DELETE /api/toc/<slug>/clips/submissions/<uuid>/ — remove submission from TOC list."""
+
+    required_capabilities = ("edit_settings",)
+
+    def delete(self, request, slug, session_uuid):
+        submission = get_object_or_404(ClipSubmission, tournament=self.tournament, session_uuid=session_uuid)
+        if submission.status in ClipSubmission.ACTIVE_STATUSES:
+            clip_svc.cancel_upload_session(submission)
+        submission.delete()
+        return Response({"ok": True})

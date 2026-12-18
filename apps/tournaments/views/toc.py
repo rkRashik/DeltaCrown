@@ -186,6 +186,7 @@ class TOCView(LoginRequiredMixin, TemplateView):
             {'id': 'results-achievements', 'label': 'Results & Achievements', 'icon': 'award', 'group': 'Rewards'},
             {'id': 'public-hub-config', 'label': 'Public page layout', 'icon': 'monitor-smartphone', 'group': 'Event page'},
             {'id': 'streams', 'label': 'Streams', 'icon': 'tv', 'group': 'Event page'},
+            {'id': 'clips', 'label': 'Media Submissions', 'icon': 'film', 'group': 'Event page'},
             {'id': 'rules', 'label': 'Rules & Info', 'icon': 'book-open', 'group': 'Event page'},
             {'id': 'fan-predictions', 'label': 'Fan predictions', 'icon': 'pie-chart', 'group': 'Event page'},
             {'id': 'match-center', 'label': 'Match page layout', 'icon': 'monitor-play', 'group': 'Event page'},

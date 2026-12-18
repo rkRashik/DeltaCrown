@@ -153,6 +153,14 @@ from apps.tournaments.views.draw import (
     smart_group_presets,
 )
 from apps.tournaments.views.create import TournamentCreatePageView
+from apps.tournaments.views.clips import (
+    ClipSessionCancelView,
+    ClipSessionChunkView,
+    ClipSessionCompleteView,
+    ClipSessionInitView,
+    ClipSessionStatusView,
+    OrganizerDriveOAuthCallbackView,
+)
 # [TOC Purge] from apps.tournaments.views.payment_status import (
 #     RegistrationStatusView, PaymentResubmitView, DownloadPaymentProofView,
 # )
@@ -200,6 +208,14 @@ urlpatterns = [
     
     # Tournament Creation Wizard (public hosting)
     path('create/', TournamentCreatePageView.as_view(), name='create'),
+
+    # Share Clips (upload sessions + organizer Drive OAuth callback; must precede <slug:slug>)
+    path('clips/oauth/callback/', OrganizerDriveOAuthCallbackView.as_view(), name='clip_drive_oauth_callback'),
+    path('api/clips/sessions/', ClipSessionInitView.as_view(), name='clip_session_init'),
+    path('api/clips/sessions/<uuid:session_uuid>/status/', ClipSessionStatusView.as_view(), name='clip_session_status'),
+    path('api/clips/sessions/<uuid:session_uuid>/chunk/', ClipSessionChunkView.as_view(), name='clip_session_chunk'),
+    path('api/clips/sessions/<uuid:session_uuid>/complete/', ClipSessionCompleteView.as_view(), name='clip_session_complete'),
+    path('api/clips/sessions/<uuid:session_uuid>/cancel/', ClipSessionCancelView.as_view(), name='clip_session_cancel'),
     
     # ──────────────────────────────────────────────────────────────────
     # [TOC Purge] All organizer/ URL patterns removed.

@@ -6,6 +6,7 @@
 {% block tournament_css %}
 <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Bengali:wght@400;600&amp;display=swap">
+<link rel="stylesheet" href="{% static 'tournaments/css/share-clips.css' %}?v={{ STATIC_VERSION }}">
 <style>
   html,
   body {
@@ -979,6 +980,20 @@
       </div>
     </div>
   </div>
+  <!-- Share Clips Modal (Completed Match Room) -->
+  <div id="mr-clips-modal" class="fixed inset-0 z-[115] bg-black/80 backdrop-blur-sm hidden-state items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="mr-clips-modal-title">
+    <div class="w-full max-w-lg glass-panel rounded-2xl p-5 border border-white/15 max-h-[90vh] overflow-y-auto">
+      <div class="flex items-center justify-between mb-3">
+        <h3 id="mr-clips-modal-title" class="text-base font-bold text-white">
+          Share match clips
+        </h3>
+        <button id="mr-clips-close" type="button" class="text-gray-400 hover:text-white p-1" aria-label="Close Share Clips">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      {% include "tournaments/clips/_uploader_widget.html" with widget_id="mr-clips-uploader" compact=True clips_enabled=room_payload.clips.enabled publication_notice=room_payload.clips.publicationNotice max_files_per_session=room_payload.clips.maxFilesPerSession max_file_size_mb=room_payload.clips.maxFileSizeMb clips_config_json="" %}
+    </div>
+  </div>
 </div>
 
 <input type="hidden" id="match-room-csrf-token" value="{{ csrf_token }}">
@@ -990,6 +1005,7 @@
 {# <script defer src="{% static 'tournaments/js/match-room.js' %}"></script> #}
 
 {# Modular match-room pipeline: core orchestrator + phase modules #}
+<script defer src="{% static 'tournaments/js/share-clips-uploader.js' %}?v={{ STATIC_VERSION }}"></script>
 <script defer src="{% static 'tournaments/js/match-room-core.js' %}?v={{ STATIC_VERSION }}"></script>
 <script defer src="{% static 'tournaments/js/phases/phase-coin-toss.js' %}?v={{ STATIC_VERSION }}"></script>
 <script defer src="{% static 'tournaments/js/phases/phase-direct-ready.js' %}?v={{ STATIC_VERSION }}"></script>

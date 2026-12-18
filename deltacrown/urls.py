@@ -21,6 +21,7 @@ from apps.siteui.pwa_views import (
     web_manifest_view,
 )
 from apps.tournaments.views.quick_join import QuickJoinView
+from apps.tournaments.views.clips import StandaloneClipUploadView
 from apps.tournaments.views.admin_add_player import add_player_view
 from apps.support import views as support_views
 from apps.common import seo_views
@@ -64,6 +65,9 @@ urlpatterns = [
 
     # Community launch Quick Join (CL-02): organizer-shared, revocable tournament entry link
     path("j/<str:token>/", QuickJoinView.as_view(), name="quick_join"),
+
+    # Share Clips: tournament-specific standalone Messenger guest upload link
+    path("clips/<str:token>/", StandaloneClipUploadView.as_view(), name="share_clips_guest"),
     
     # Free-tier lifecycle cron (replaces Celery Beat for critical tasks)
     path("api/lifecycle/cron/", lifecycle_cron, name="lifecycle_cron"),

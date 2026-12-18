@@ -2668,6 +2668,47 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         'hub_recent_alerts': hub_recent_alerts,
         'hub_primary_alert': hub_primary_alert,
     }
+
+    # Share Clips configuration for Hub tab & match history actions
+    try:
+        from apps.tournaments.models.clip import ClipSubmission
+        from apps.tournaments.services import clip_submission_service as clip_svc
+        from apps.tournaments.views.clips import build_clips_client_config
+
+        clip_settings = clip_svc.get_or_create_clip_settings(tournament)
+        drive_ready = clip_svc.drive_ready(clip_settings, tournament)
+        clips_enabled = bool(clip_settings.enabled and drive_ready)
+        if clip_settings.access_policy == clip_settings.ACCESS_MEMBERS_ONLY and not registration:
+            clips_enabled = False
+        participant_matches = clip_svc.get_participant_matches(tournament, user)
+        clips_config = build_clips_client_config(
+            tournament=tournament,
+            clip_settings=clip_settings,
+            source=ClipSubmission.SOURCE_HUB,
+            matches=participant_matches,
+        )
+        clips_config['enabled'] = clips_enabled
+        clips_config['csrfToken'] = ''  # populated client-side from #hub-shell data-csrf-token
+        context.update({
+            'clips_enabled': clips_enabled,
+            'clips_config': clips_config,
+            'clips_config_json': json.dumps(clips_config),
+            'participant_matches': participant_matches,
+            'clips_publication_notice': clip_settings.effective_publication_notice,
+            'clips_max_file_size_mb': clip_settings.max_file_size_mb,
+            'clips_max_files_per_session': clip_settings.max_files_per_session,
+        })
+    except Exception:
+        context.update({
+            'clips_enabled': False,
+            'clips_config': {'enabled': False},
+            'clips_config_json': '{"enabled":false}',
+            'participant_matches': [],
+            'clips_publication_notice': '',
+            'clips_max_file_size_mb': 500,
+            'clips_max_files_per_session': 10,
+        })
+
     return context
 
 

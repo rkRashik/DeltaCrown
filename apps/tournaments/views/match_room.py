@@ -1923,7 +1923,28 @@ def _build_room_payload(
         "websocket": {
             "path": websocket_path,
         },
+        "clips": _build_room_clips_payload(match),
     }
+
+
+def _build_room_clips_payload(match: Match) -> Dict[str, Any]:
+    try:
+        from apps.tournaments.models.clip import ClipSubmission
+        from apps.tournaments.services import clip_submission_service as clip_svc
+        from apps.tournaments.views.clips import build_clips_client_config
+
+        clip_settings = clip_svc.get_or_create_clip_settings(match.tournament)
+        drive_ready = clip_svc.drive_ready(clip_settings, match.tournament)
+        cfg = build_clips_client_config(
+            tournament=match.tournament,
+            clip_settings=clip_settings,
+            source=ClipSubmission.SOURCE_MATCH_ROOM,
+            match_id=match.id,
+        )
+        cfg["enabled"] = bool(clip_settings.enabled and drive_ready)
+        return cfg
+    except Exception:
+        return {"enabled": False}
 
 
 def _broadcast_match_room_event(match: Match, event_name: str, *, message: str = "") -> None:

@@ -1,5 +1,7 @@
 # Current status
 
+* 2026-12-19 Share Clips release candidate on `feat/share-clips-release` (from master `d6d9be11`). New guest page, Hub tab and Match Room modal share one uploader; TOC Media Submissions has a setup path. Security hardening: in-flight Drive URLs are killed on revoke or disable, completion is bound to the session's own Drive file, Drive free space is checked, abandoned files are finalized or trashed, no default Drive folder. Additive migrations `0069` and `0070`. Not deployed: needs production Drive authorization by the organizer. See [integrations](../../docs/operations/integrations.md#share-clips-google-drive).
+
 * 2026-12-17 CL-07 candidate: per-attempt Google authentication state, verified identity claims, dedicated Hub PWA entry and streamlined Hub header. Remote regression CI and physical device sign-off pending; active tournament data unchanged.
 
 ## Change log (2026-12-15)

@@ -26,12 +26,13 @@ const HubEngine = (() => {
   const HUB_TABS = new Set([
     'overview', 'announcements', 'matches', 'squad', 'schedule',
     'bracket', 'standings', 'results-achievements', 'prizes', 'resources',
-    'participants', 'rulebook', 'support', 'lobby',
+    'clips', 'participants', 'rulebook', 'support', 'lobby',
   ]);
   const TAB_ALIASES = {
     disputes: 'support',
     'support-disputes': 'support',
     'hub-tab-support': 'support',
+    'share-clips': 'clips',
     results: 'results-achievements',
     rewards: 'results-achievements',
     'results-rewards': 'results-achievements',
@@ -10495,11 +10496,21 @@ const HubEngine = (() => {
     }
   }
 
+  function openClipsForMatch(matchId) {
+    switchTab('clips');
+    const root = document.getElementById('hub-clips-uploader');
+    if (root && window.OwnLobbyClipUploader) {
+      const ctrl = window.OwnLobbyClipUploader.mount(root, { csrfToken: _shell?.dataset?.csrfToken || '' });
+      if (ctrl && matchId) ctrl.setMatchId(matchId);
+    }
+  }
+
   // ── Public API ──────────────────────────────────────────
   return {
     init,
     destroy,
     switchTab,
+    openClipsForMatch,
     performCheckIn,
     openMobileSidebar,
     closeMobileSidebar,

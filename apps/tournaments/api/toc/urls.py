@@ -24,7 +24,7 @@ from apps.tournaments.api.toc import (
     participants_advanced, payments, brackets, matches, disputes,
     settings, announcements, stats, rbac, audit,
     standings, checkin, streams, analytics, lobby, rules, rosters,
-    notifications as notif_views, performance, match_center, prizes,
+    notifications as notif_views, performance, match_center, prizes, clips,
 )
 
 app_name = 'toc_api'
@@ -363,4 +363,13 @@ urlpatterns = [
     path('<slug:slug>/notifications/auto-rules/', notif_views.NotificationsAutoRulesView.as_view(), name='notifications-auto-rules'),
     path('<slug:slug>/notifications/channels/', notif_views.NotificationsChannelsView.as_view(), name='notifications-channels'),
     path('<slug:slug>/notifications/team-message/', notif_views.NotificationsTeamMessageView.as_view(), name='notifications-team-message'),
+
+    # ── Media Submissions (Share Clips) ──
+    path('<slug:slug>/clips/', clips.TOCClipsDashboardView.as_view(), name='clips'),
+    path('<slug:slug>/clips/settings/', clips.TOCClipsSettingsUpdateView.as_view(), name='clips-settings'),
+    path('<slug:slug>/clips/folder/', clips.TOCClipsFolderActionView.as_view(), name='clips-folder'),
+    path('<slug:slug>/clips/guest-link/', clips.TOCClipsGuestLinkView.as_view(), name='clips-guest-link'),
+    path('<slug:slug>/clips/oauth/disconnect/', clips.TOCClipsDisconnectDriveView.as_view(), name='clips-oauth-disconnect'),
+    path('<slug:slug>/clips/submissions/<uuid:session_uuid>/assign/', clips.TOCClipsSubmissionAssignView.as_view(), name='clips-submission-assign'),
+    path('<slug:slug>/clips/submissions/<uuid:session_uuid>/', clips.TOCClipsSubmissionDeleteView.as_view(), name='clips-submission-delete'),
 ]

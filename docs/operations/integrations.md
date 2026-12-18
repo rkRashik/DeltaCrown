@@ -35,6 +35,17 @@ Selection happens in `deltacrown/settings.py` ("Email" block), first match wins:
 
 Data model: `ProviderAccount(provider, provider_account_id)` is the unique external identity and `GameOAuthConnection` links a game profile to it (`apps/user_profile/models/oauth.py`); tokens are stored encrypted (`FIELD_ENCRYPTION_KEY`, `reencrypt_oauth_tokens`). Existing callback paths and client identities must not change; when adding a new domain register the new callback next to the old one. Google sign-in keeps the validated `next` parameter. Whether the Google client, Riot RSO approval and the other provider applications are correctly configured in production is **unverified here**; a live Google redirect reaching `accounts.google.com` shows the client id exists, not that the redirect URI is authorised.
 
+## Share Clips (Google Drive)
+
+Players upload match videos to a private Google Drive folder owned by the organizer. Videos never touch OwnLobby storage.
+
+* Setup: the organizer opens TOC -> Event page -> Media Submissions, authorizes Google Drive (scope `drive.file` only, so OwnLobby sees only files it creates), presses **New folder**, then turns on **Accept uploads** and creates the player link. There is no default folder; uploads stay off until Drive and a folder exist.
+* Environment: reuses `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET`. The redirect `SITE_URL` + `/tournaments/clips/oauth/callback/` must be an authorised redirect in the Google console. Tokens are encrypted with `FIELD_ENCRYPTION_KEY` (or the key derived from `DJANGO_SECRET_KEY`); do not change either while connections exist. Optional: `CLIPS_TRUSTED_PROXY_HOPS` (default 2 = Cloudflare + Render as in production; 1 if Render only; a wrong value merges or splits rate-limit buckets), `GOOGLE_DRIVE_CLIPS_SESSION_TTL_HOURS` (6), `GOOGLE_DRIVE_CLIPS_PROXY_CHUNK_BYTES` (2 MiB), `GOOGLE_DRIVE_CLIPS_DIRECT_DEFAULT` (1).
+* Upload paths: the browser uploads straight to Google (CSP allows `https://www.googleapis.com` for `connect-src`); browsers that block it fall back to 2 MiB chunks relayed through OwnLobby.
+* Access: "Anyone with the link" or "Registered players only", enforced on every chunk and on completion. Turning uploads off, revoking or regenerating the link, tightening access or disconnecting Drive deletes the Google upload URLs of in-flight sessions and trashes any file that had already finished.
+* Cleanup: abandoned sessions expire after 6 hours; a finished but unconfirmed file is verified and kept, anything else is aborted or trashed the next time that tournament's dashboard or an upload starts.
+* Limits: per-file size, uploads per hour (plus a tournament-wide cap of 20 times that), total GB, and the Drive account's real free space are checked before each upload starts.
+
 ## Media storage
 
 The mode and flags below are **code defaults**. The values actually set in production (mode, `*_VERIFIED` flags, `OWNLOBBY_PUBLIC_DERIVATIVES`, `OWNLOBBY_PUBLIC_CDN`) are unverified in this repository; read the Render environment before assuming a mode.

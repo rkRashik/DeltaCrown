@@ -3208,6 +3208,8 @@
                 </details>
             </div>
 
+            {% include "tournaments/toc/_tab_clips.html" %}
+
             {# ════════════════════════════════════════════════════════════════ #}
             {# ██  ANALYTICS & INSIGHTS TAB (Sprint 28)                      ██ #}
             {# ════════════════════════════════════════════════════════════════ #}
@@ -4814,6 +4816,7 @@
     <script defer src="{% static 'tournaments/toc/js/toc-standings.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-checkin.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-streams.js' %}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-clips.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-analytics.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-fan-predictions.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-match-center.js' %}?v={{ STATIC_VERSION }}"></script>
