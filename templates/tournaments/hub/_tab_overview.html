@@ -222,6 +222,13 @@
             <span>My matches</span>
           </button>
 
+          {% if clips_enabled %}
+          <button id="hub-overview-clips-btn" type="button" class="hub-overview-btn tertiary" data-click="HubEngine.switchTab" data-click-args='["clips"]'>
+            <i data-lucide="film" class="w-4 h-4" aria-hidden="true"></i>
+            <span>Share Clips</span>
+          </button>
+          {% endif %}
+
           <button id="hub-overview-spotlight-btn" type="button" class="hub-overview-btn tertiary hub-overview-btn-reveal hidden" data-click="HubEngine.openOutcomeSpotlight">
             <i data-lucide="sparkles" class="w-4 h-4"></i>
             <span>Reveal</span>

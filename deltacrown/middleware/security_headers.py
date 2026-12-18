@@ -39,6 +39,10 @@ class CSPMiddleware:
         "https://www.facebook.com",
     )
 
+    GOOGLE_UPLOAD_SOURCES = (
+        "https://www.googleapis.com",
+    )
+
     def __init__(self, get_response):
         self.get_response = get_response
 
@@ -62,6 +66,7 @@ class CSPMiddleware:
         fonts = " ".join(self.FONT_SOURCES)
         analytics = " ".join(self.ANALYTICS_SOURCES)
         frames = " ".join(self.FRAME_SOURCES)
+        google_uploads = " ".join(self.GOOGLE_UPLOAD_SOURCES)
 
         eval_token = " 'unsafe-eval'" if unsafe_eval else ""
         directives = [
@@ -72,7 +77,7 @@ class CSPMiddleware:
             f"font-src 'self' {fonts} {cdn}",
             f"img-src 'self' data: blob: https:",
             "media-src 'self' data: blob:",
-            f"connect-src 'self' {analytics} {cdn} ws: wss:",
+            f"connect-src 'self' {analytics} {cdn} {google_uploads} ws: wss:",
             f"frame-src 'self' {frames}",
             "worker-src 'self'",
             "manifest-src 'self'",

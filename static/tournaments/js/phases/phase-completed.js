@@ -86,6 +86,11 @@
       var roundLabel = match.round_label || (groupMatch ? 'Group stage' : '');
       var status = match.state === 'forfeit' ? 'Walkover' : 'Official result';
 
+      var clipsCfg = c.asObject(c.state.room.clips);
+      var clipsBtn = clipsCfg.enabled
+        ? '<button type="button" data-action="open-share-clips">Share clips</button>'
+        : '';
+
       return '<section class="room-result-board" aria-labelledby="room-result-heading">' +
         '<header><p>' + c.esc(status + (roundLabel ? ' · ' + roundLabel : '')) + '</p>' +
         '<h2 id="room-result-heading">' + c.esc(outcome) + '</h2></header>' +
@@ -93,9 +98,28 @@
         _teamRow(c, p2, p2Score, winnerSide === 2) + '</ul>' +
         _seriesGames(c, c.asObject(workflow.series), p1.name, p2.name) +
         '<div class="room-result-actions"><a class="room-primary-action" href="' + c.esc(next) + '">' + nextLabel + '</a>' +
-        '<a href="' + c.esc(urls.match_detail || urls.hub) + '">Match report</a></div></section>';
+        '<a href="' + c.esc(urls.match_detail || urls.hub) + '">Match report</a>' + clipsBtn + '</div></section>';
     },
 
-    onAction: async function () { return false; }
+    onAction: async function (action, trigger, c) {
+      if (action !== 'open-share-clips') return false;
+      var modal = document.getElementById('mr-clips-modal');
+      var root = document.getElementById('mr-clips-uploader');
+      if (!modal || !root) return false;
+      var cfg = Object.assign({}, c.asObject(c.state.room.clips));
+      var csrfEl = document.getElementById('match-room-csrf-token');
+      cfg.csrfToken = csrfEl ? csrfEl.value : '';
+      if (window.OwnLobbyClipUploader) window.OwnLobbyClipUploader.mount(root, cfg);
+      modal.classList.remove('hidden-state');
+      modal.classList.add('flex');
+      var closeBtn = document.getElementById('mr-clips-close');
+      if (closeBtn && !closeBtn.dataset.boundClips) {
+        closeBtn.dataset.boundClips = '1';
+        var close = function () { modal.classList.add('hidden-state'); modal.classList.remove('flex'); };
+        closeBtn.addEventListener('click', close);
+        modal.addEventListener('click', function (ev) { if (ev.target === modal) close(); });
+      }
+      return true;
+    }
   });
 })();

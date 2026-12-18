@@ -1,5 +1,7 @@
 # Continuation brief
 
+* 2026-12-19 Share Clips: PR from `feat/share-clips-release`. Release order: merge, take a Supabase backup note, run `python manage.py migrate tournaments` (0069 and 0070 are additive), Manual Deploy, then the organizer authorizes Drive in TOC -> Media Submissions, makes a folder, uploads one real clip, and only then accepts uploads and shares the link. Real-device checks (Messenger WebView, iOS Safari, Android Chrome) remain owner checks. Rollback: redeploy the previous commit; the new tables can stay.
+
 * 2026-12-17 CL-07: continue feature branch feat/hub-pwa-and-oauth-transactions; dedicated entry /app/kickoff/. Confirm CI on exact candidate and physical-device sign-in/installation before launch approval. Preserve production draw and fixtures.
 
 * 2026-12-16: Separate live-draw/TOC follow-up on feature/live-draw-finish. Organizer launch settings are sanitized and sent in the draw session; audience has no music/voice settings panel, only playback activation/mute. A browser-rendered ceremony is not an encoded video stream, and native audio/recording remain device-dependent. TOC evening schedule preset, direct official score path, missing score validation, duplicate click guard and audit note persistence added. Legacy reset tests aligned with the existing confirmation and evidence-archive contract (no production reset logic weakened). Owner review and real multi-device ceremony remain required. Codex Hub worktree untouched.

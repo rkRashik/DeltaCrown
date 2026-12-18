@@ -1,0 +1,103 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="color-scheme" content="dark light">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% if tournament and not dead %}Share your clips · {{ tournament.name }} | OwnLobby{% else %}Upload link closed | OwnLobby{% endif %}</title>
+  {% if tournament and not dead %}
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="Share your clips · {{ tournament.name }}">
+  <meta property="og:description" content="Upload your match videos in original quality. No sign-in needed.">
+  <meta property="og:url" content="{{ self_url }}">
+  <meta property="og:image" content="{{ og_image }}">
+  {% endif %}
+  {% include "partials/brand_head.html" %}
+  <link rel="stylesheet" href="{% static 'tournaments/css/share-clips.css' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}">
+  <script nonce="{{ request.csp_nonce }}">
+    (function () {
+      var t = null;
+      try { t = localStorage.getItem('ol-clips-theme'); } catch (e) {}
+      if (!t) t = window.matchMedia && matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+      document.documentElement.setAttribute('data-theme', t);
+    })();
+  </script>
+  <script src="{% static 'tournaments/js/share-clips-uploader.js' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}" defer></script>
+</head>
+<body class="oc-standalone-body">
+  <main class="oc-standalone-shell">
+    <header class="oc-standalone-header">
+      <a href="/" aria-label="OwnLobby home"><span class="oc-logo-dark">{% include "partials/brand_logo.html" with surface="dark" %}</span><span class="oc-logo-light">{% include "partials/brand_logo.html" with surface="light" %}</span></a>
+      <button type="button" class="oc-theme-btn" id="oc-theme-toggle" aria-label="Switch light or dark theme">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/></svg>
+      </button>
+    </header>
+
+    {% if dead %}
+      <div class="oc-state" role="status">
+        <span class="oc-seal is-quiet" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M10 14a4 4 0 0 0 5.7 0l3-3a4 4 0 0 0-5.7-5.7l-1 1"/><path d="M14 10a4 4 0 0 0-5.7 0l-3 3a4 4 0 0 0 5.7 5.7l1-1"/><path d="M4 4l16 16"/></svg>
+        </span>
+        <h2>This link is closed</h2>
+        <p>It may have expired or been replaced. Ask the organizer for a new upload link.</p>
+      </div>
+    {% else %}
+      <div class="oc-standalone-title">
+        <h1>Share your clips</h1>
+        <p>Pick your match videos and we will do the rest.</p>
+        <span class="oc-event"><i></i><span>{{ tournament.name }}</span></span>
+      </div>
+
+      {% if not drive_ready %}
+        <div class="oc-state" role="status">
+          <span class="oc-seal is-quiet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg></span>
+          <h2>Not ready yet</h2>
+          <p>Uploads are being set up. Please try again in a little while.</p>
+        </div>
+      {% elif members_only and not request.user.is_authenticated %}
+        <div class="oc-state" role="status">
+          <span class="oc-seal is-quiet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+          <h2>Players only</h2>
+          <p>Only registered players of this tournament can upload. Sign in to continue.</p>
+          <a href="{{ login_url }}" class="oc-btn oc-btn-primary" style="text-decoration:none">Sign in</a>
+        </div>
+      {% elif members_only and not is_member %}
+        <div class="oc-state" role="status">
+          <span class="oc-seal is-quiet" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg></span>
+          <h2>Players only</h2>
+          <p>This account is not registered in {{ tournament.name }}. Sign in with the account you registered with.</p>
+        </div>
+      {% else %}
+        <div style="margin-top:.5rem">
+        {% include "tournaments/clips/_uploader_widget.html" with widget_id="standalone-clips-uploader" clips_enabled=clips_config.enabled publication_notice=clips_config.publicationNotice max_files_per_session=clips_config.maxFilesPerSession max_file_size_mb=clips_config.maxFileSizeMb clips_config_json="" %}
+        </div>
+      {% endif %}
+
+      <input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}">
+      {{ clips_config|json_script:"standalone-clips-config" }}
+      <script nonce="{{ request.csp_nonce }}">
+        document.addEventListener('DOMContentLoaded', function () {
+          var cfgEl = document.getElementById('standalone-clips-config');
+          var root = document.getElementById('standalone-clips-uploader');
+          if (!cfgEl || !root || !window.OwnLobbyClipUploader) return;
+          var cfg = JSON.parse(cfgEl.textContent || '{}');
+          cfg.csrfToken = (document.querySelector('input[name="csrfmiddlewaretoken"]') || {}).value || '';
+          window.OwnLobbyClipUploader.mount(root, cfg);
+        });
+      </script>
+    {% endif %}
+  </main>
+  <script nonce="{{ request.csp_nonce }}">
+    document.addEventListener('DOMContentLoaded', function () {
+      var h = document.documentElement;
+      var btn = document.getElementById('oc-theme-toggle');
+      if (btn) btn.addEventListener('click', function () {
+        var next = h.getAttribute('data-theme') === 'light' ? 'dark' : 'light';
+        h.setAttribute('data-theme', next);
+        try { localStorage.setItem('ol-clips-theme', next); } catch (e) {}
+      });
+    });
+  </script>
+</body>
+</html>

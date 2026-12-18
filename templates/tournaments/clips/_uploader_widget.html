@@ -1,0 +1,94 @@
+{# Share Clips uploader. One component for the guest page, Hub tab and Match Room. #}
+<div class="oc-clips-root{% if compact %} is-compact is-embedded{% endif %}"
+     {% if widget_id %}id="{{ widget_id }}"{% endif %}
+     data-clip-uploader-root
+     data-clips-config="{{ clips_config_json|escape }}">
+
+  {% if not clips_enabled %}
+    <div class="oc-state" role="status">
+      <span class="oc-seal is-quiet" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="9" rx="2.5"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+      </span>
+      <h2>Uploads are closed</h2>
+      <p>The organizer is not taking clips right now. Please check back later.</p>
+    </div>
+  {% else %}
+    <div class="oc-up" data-clips-stage="idle">
+      {% if not compact %}
+      <div class="oc-hero" aria-hidden="true">
+        <svg class="oc-hero-art" viewBox="0 0 240 170" fill="none">
+          <defs>
+            <linearGradient id="ocGold" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style="stop-color:var(--oc-gold-1)"/><stop offset="0.6" style="stop-color:var(--oc-gold-2)"/><stop offset="1" style="stop-color:var(--oc-gold-3)"/>
+            </linearGradient>
+            <linearGradient id="ocCard" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0" style="stop-color:var(--oc-card-a)"/><stop offset="1" style="stop-color:var(--oc-card-b)"/>
+            </linearGradient>
+            <radialGradient id="ocHalo" cx="50%" cy="50%" r="50%">
+              <stop offset="0" style="stop-color:var(--oc-glow)"/><stop offset="1" stop-opacity="0" style="stop-color:var(--oc-glow)"/>
+            </radialGradient>
+          </defs>
+          <ellipse cx="120" cy="86" rx="110" ry="74" fill="url(#ocHalo)"/>
+          <ellipse cx="120" cy="154" rx="64" ry="8" style="fill:#000" opacity="0.28"/>
+          <g class="oc-float">
+            <g transform="translate(120 90) rotate(-10)">
+              <rect x="-62" y="-40" width="124" height="80" rx="14" fill="url(#ocCard)" style="stroke:var(--oc-line)" stroke-width="1" opacity="0.5"/>
+            </g>
+            <g transform="translate(120 90) rotate(6)">
+              <rect x="-64" y="-42" width="128" height="84" rx="15" fill="url(#ocCard)" style="stroke:var(--oc-line)" stroke-width="1" opacity="0.8"/>
+            </g>
+            <g transform="translate(120 92)">
+              <rect x="-68" y="-44" width="136" height="88" rx="16" fill="url(#ocCard)" style="stroke:var(--oc-line)" stroke-width="1.2"/>
+              <circle cx="0" cy="-4" r="19" fill="url(#ocGold)"/>
+              <path d="M-5 -14 L10 -4 L-5 6 Z" style="fill:var(--oc-on-gold)"/>
+              <rect x="-50" y="26" width="100" height="4" rx="2" style="fill:var(--oc-fill-2)"/>
+              <rect x="-50" y="26" width="60" height="4" rx="2" fill="url(#ocGold)"/>
+            </g>
+            <g class="oc-pulse">
+              <circle cx="190" cy="40" r="17" fill="url(#ocGold)"/>
+              <path d="M190 48 V33 M183.5 39 L190 32.5 L196.5 39" style="stroke:var(--oc-on-gold)" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>
+            </g>
+          </g>
+        </svg>
+      </div>
+      {% endif %}
+
+      <div class="oc-pick" data-clips-dropzone>
+        <label class="oc-btn oc-btn-primary">
+          <input type="file" accept="video/*" multiple data-clips-input aria-label="Choose videos from your phone">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/></svg>
+          <span data-clips-pick-label>Choose videos</span>
+        </label>
+        <p class="oc-hint" data-clips-hint>Original quality. Up to {{ max_files_per_session|default:10 }} videos at a time, {{ max_file_size_mb|default:500 }} MB each.</p>
+      </div>
+
+      {% if show_match_selector and participant_matches %}
+      <label class="oc-field">
+        <span>Which match? <em style="font-style:normal;opacity:.7">(optional)</em></span>
+        <select class="oc-select" data-clips-match>
+          <option value="">Not sure / general</option>
+          {% for m in participant_matches %}<option value="{{ m.id }}">{{ m.label }}</option>{% endfor %}
+        </select>
+      </label>
+      {% endif %}
+
+      <details class="oc-more">
+        <summary>Add your name or a note</summary>
+        <input type="text" maxlength="200" class="oc-input" data-clips-note autocomplete="nickname" placeholder="Your in-game name (optional)">
+      </details>
+
+      <p class="oc-alert hidden" data-clips-alert role="alert"></p>
+      <p class="oc-live hidden" data-clips-summary aria-live="polite"></p>
+      <div class="oc-done hidden" data-clips-done role="status">
+        <span class="oc-seal" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg></span>
+        <h2 data-clips-done-title>All done</h2>
+        <p>Thank you! The organizers will see your clips.</p>
+        <button type="button" class="oc-btn oc-btn-quiet" data-clips-more>Upload more</button>
+      </div>
+
+      <ul class="oc-queue" data-clips-queue aria-live="polite"></ul>
+
+      <p class="oc-notice" data-clips-notice>{{ publication_notice }}</p>
+    </div>
+  {% endif %}
+</div>
