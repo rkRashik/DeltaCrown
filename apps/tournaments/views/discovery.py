@@ -18,6 +18,19 @@ from apps.common.seo import breadcrumb_schema, build_seo
 
 
 
+def game_rgb(game):
+    """'R, G, B' of the game's brand colour; a near-black primary falls back to its accent, then gold."""
+    for hex_color in (getattr(game, 'primary_color', None), getattr(game, 'accent_color', None)):
+        h = (hex_color or '').lstrip('#')
+        try:
+            r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+        except (ValueError, IndexError):
+            continue
+        if (0.299 * r + 0.587 * g + 0.114 * b) > 48:
+            return f'{r}, {g}, {b}'
+    return '226, 183, 97'
+
+
 def spotlight_events(now=None, limit=3):
     """Hero spotlight: events a visitor can still act on, never a finished or stale one.
 
@@ -34,7 +47,15 @@ def spotlight_events(now=None, limit=3):
         status__in=['registration_open', 'registration_closed', 'published'],
         tournament_start__gte=now,
     )
-    base = Tournament.objects.select_related('game').filter(eligible)
+    base = Tournament.objects.select_related('game').filter(eligible).annotate(
+        registration_count=Count(
+            'registrations',
+            filter=Q(
+                registrations__status__in=['pending', 'payment_submitted', 'confirmed'],
+                registrations__is_deleted=False,
+            ),
+        )
+    )
     order = (_activity_rank(), 'tournament_start')
     return list(base.filter(is_featured=True).order_by(*order)[:limit]) or list(base.order_by(*order)[:limit])
 
@@ -122,6 +143,7 @@ class TournamentListView(ListView):
         # T3-2: Annotate effective status efficiently — only GROUP_PLAYOFF
         # + completed need the method call; all others are identity.
         for t in context['tournament_list']:
+            t.game_rgb = game_rgb(t.game)
             if t.format == Tournament.GROUP_PLAYOFF and t.status == Tournament.COMPLETED:
                 t.effective_status = t.get_effective_status()
             else:
@@ -265,6 +287,7 @@ class TournamentListView(ListView):
             return [
                 {
                     'slug': game.slug,
+                    'rgb': game_rgb(game),
                     'name': game.display_name,
                     'icon': icon_url(game.icon) if game.icon else None,
                     'logo': icon_url(game.logo) if game.logo else None,
@@ -273,7 +296,7 @@ class TournamentListView(ListView):
                 }
                 for game in game_service.list_active_games()
             ]
-        context['games'] = public_cache_get_or_set('discovery:games:v2', _games_payload, 900)
+        context['games'] = public_cache_get_or_set('discovery:games:v3', _games_payload, 900)
 
         context['current_game'] = self.request.GET.get('game', '')
         context['current_status'] = self.request.GET.get('status', '')
@@ -328,6 +351,7 @@ class TournamentListView(ListView):
         )
         for tournament in context['featured_tournaments']:
             tournament.effective_status = tournament.status  # the spotlight never holds a completed event; templates read this
+            tournament.game_rgb = game_rgb(tournament.game)
             tournament.discovery_eligibility = featured_eligibility.get(
                 tournament.id, {'can_register': False, 'status': 'unknown'}
             )

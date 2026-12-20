@@ -46,6 +46,7 @@ REVIEWED_URL_TAGS = {
     # the rail links your events to their hub or page, and hosting goes to the creation wizard.
     "templates/tournaments/list.html": [
         "{% url 'tournaments:detail' t.slug %}",
+        "{% url 'tournaments:detail' t.slug %}",
         "{% url 'tournaments:tournament_hub' mt.slug %}",
         "{% url 'tournaments:detail' mt.slug %}",
         "{% url 'tournaments:detail' t.slug %}",
