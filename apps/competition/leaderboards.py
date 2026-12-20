@@ -2,7 +2,7 @@
 import json
 from django.conf import settings
 from django.http import JsonResponse
-from django.shortcuts import render, get_object_or_404
+from django.shortcuts import redirect, render, get_object_or_404
 from django.template.response import TemplateResponse
 from django.utils.safestring import mark_safe
 from apps.competition.models import GameRankingConfig
@@ -92,6 +92,7 @@ def _get_game_configs_with_colors(user=None):
             icon_url = _icon(game.icon) if game.icon else None
             logo_url = _icon(game.logo) if game.logo else None
             meta = {
+                'game_pk': game.id,
                 'color': game.primary_color or '#64748b',
                 'icon_url': icon_url or logo_url,   # fallback icon→logo
                 'logo_url': logo_url,
@@ -123,6 +124,7 @@ def _get_game_configs_with_colors(user=None):
         config.icon_url = meta.get('icon_url') if meta else None
         config.logo_url = meta.get('logo_url') if meta else None
         config.display_name = meta.get('display_name', config.game_name) if meta else config.game_name
+        config.game_pk = meta.get('game_pk') if meta else None
 
     # ── Smart sorting ──
     # Determine user's game priorities
@@ -134,7 +136,7 @@ def _get_game_configs_with_colors(user=None):
                 seen = set()
                 for t in highlights['teams']:
                     # team dicts may have game_id
-                    gid = t.get('game_id')
+                    gid = t.get('game_pk')
                     if gid and gid not in seen:
                         user_game_ids.append(gid)
                         seen.add(gid)
@@ -147,13 +149,15 @@ def _get_game_configs_with_colors(user=None):
 
     def sort_key(cfg):
         cid = cfg.game_id
-        if cid in user_game_ids:
-            return (0, user_game_ids.index(cid))
+        if cfg.game_pk in user_game_ids:
+            return (0, user_game_ids.index(cfg.game_pk))
         if cid in TRENDING_ORDER:
             return (1, TRENDING_ORDER.index(cid))
         return (2, cfg.game_name)
 
     configs.sort(key=sort_key)
+    for cfg in configs:
+        cfg.is_mine = cfg.game_pk in user_game_ids
     return configs
 
 
@@ -209,6 +213,13 @@ def leaderboard_global(request):
     page = max(1, int(request.GET.get('page', '1') or '1'))
     offset = (page - 1) * PAGE_SIZE
 
+    # A signed-in player lands on the ranking of their own game; "All games" (?all=1) opts out.
+    game_configs = _get_game_configs_with_colors(user=request.user)
+    if request.user.is_authenticated and not request.GET.get('all') and request.method == 'GET':
+        mine = next((cfg for cfg in game_configs if cfg.is_mine), None)
+        if mine:
+            return redirect('competition:leaderboard_game', game_id=mine.game_id)
+
     # Use service layer
     response = CompetitionService.get_global_rankings(
         tier=tier_filter if tier_filter else None,
@@ -257,9 +268,6 @@ def leaderboard_global(request):
     except Exception:
         pass
 
-    # Game configs for the game selector tabs
-    game_configs = _get_game_configs_with_colors(user=request.user)
-
     # Build sidebar games list from the Game model (only truly active games).
     sidebar_games = []
     try:
@@ -299,6 +307,7 @@ def leaderboard_global(request):
         _user_slugs = {t.get('team_slug', '') for t in user_teams_display}
     for _e in response.entries:
         _e.is_user_team = (_e.team_slug in _user_slugs) if _user_slugs else False
+    my_entry = next((e for e in response.entries if e.is_user_team), None)
 
     # Build per-game sections for the global view (top 5 per game)
     game_sections = []
@@ -353,6 +362,7 @@ def leaderboard_global(request):
         'max_score': max_score,
         'selected_game': None,
         'selected_game_name': None,
+        'my_entry': my_entry,
         'tier_details': TIER_DETAILS,
         'current_page': page,
         'has_next_page': (offset + PAGE_SIZE) < response.total_count,
@@ -472,6 +482,11 @@ def leaderboard_game(request, game_id):
         _e.game_short = _meta[1] if _meta else (_gn[:4].upper() if _gn else '')
     for _cfg in game_configs:
         _cfg.team_count = _counts.get(_cfg.game_name, 0)
+    _user_slugs = {t.get('team_slug', '') for t in user_teams_display}
+    for _e in response.entries:
+        _e.is_user_team = _e.team_slug in _user_slugs
+        _e.game_name = game_config.game_name
+    my_entry = next((e for e in response.entries if e.is_user_team), None)
 
     # AJAX load-more: return JSON
     if request.GET.get('format') == 'json' and request.headers.get('X-Requested-With') == 'XMLHttpRequest':
@@ -501,6 +516,7 @@ def leaderboard_game(request, game_id):
         'max_score': max_score,
         'selected_game': game_id,
         'selected_game_name': game_config.game_name,
+        'my_entry': my_entry,
         'tier_details': TIER_DETAILS,
         'current_page': page,
         'has_next_page': (offset + PAGE_SIZE) < response.total_count,

@@ -27,6 +27,8 @@ OFFICIAL_IG = "https://www.instagram.com/ownlobbygg/"
     ("/account/login/", "legal"), ("/account/signup/", "legal"), ("/account/verify/otp/", "legal"),
     ("/dashboard/competitive/", "none"), ("/wallet/", "none"), ("/me/settings/", "none"), ("/notifications/", "none"),
     ("/api/tournaments/", "none"), ("/teams/protocol-v/manage/", "none"), ("/orgs/x/control-plane/", "none"),
+    ("/teams/", "legal"), ("/teams/find/", "legal"), ("/tournaments/some-cup/", "none"), ("/teams/protocol-v/", "none"),
+    ("/competition/leaderboards/val/", "none"),
 ])
 def test_footer_mode_by_path(path, mode):
     assert site_footer(RequestFactory().get(path))["site_footer_mode"] == mode

@@ -21,67 +21,54 @@
 {% block content %}
 {% include "partials/hm_icons.html" %}
 <div class="th tl" data-th data-lb>
-  <i class="th-aura" aria-hidden="true"></i>
 
   <header class="th-hero th-hero--lb">
-    <i class="th-floor" aria-hidden="true"></i><i class="th-orb th-orb--a" aria-hidden="true"></i><i class="th-orb th-orb--b" aria-hidden="true"></i>
+    {% include "organizations/hub/_hero_deck.html" with entries=entries %}
     <div class="th-hero__copy">
-      <span class="th-kicker"><svg class="tl-i" aria-hidden="true"><use href="#hm-trending-up"/></svg>{% if active_season %}{{ active_season.name }}{% else %}All time{% endif %}</span>
-      <h1>{% if selected_game_name %}{{ selected_game_name }}{% else %}Team{% endif %} <em>rankings</em>.</h1>
+      <a class="th-crumb" href="/teams/"><svg class="tl-i" aria-hidden="true"><use href="#hm-arrow-left"/></svg>Teams</a>
+      <span class="th-kicker"><svg class="tl-i" aria-hidden="true"><use href="#hm-trending-up"/></svg>{% if selected_game_name %}{{ selected_game_name }}{% else %}Every game{% endif %} · {% if active_season %}{{ active_season.name }}{% else %}All time{% endif %}</span>
+      <h1>Team <em>rankings</em>.</h1>
       <p>{{ brand.features.ranking_points }} decide the tiers. Win matches, climb the board.</p>
       <dl class="th-stats">
         <div><dt><svg class="tl-i" aria-hidden="true"><use href="#hm-users"/></svg><span class="sr-only">Teams ranked</span></dt><dd>{{ total_count|intcomma }}</dd></div>
         {% if entries %}<div><dt><svg class="tl-i" aria-hidden="true"><use href="#hm-trophy"/></svg><span class="sr-only">Top points</span></dt><dd>{{ max_score|intcomma }} RP</dd></div>{% endif %}
       </dl>
     </div>
-    {% if entries %}
-    <div class="th-deck" data-th-reel aria-roledescription="carousel" aria-label="Top five teams">
-      {% for e in entries|slice:":5" %}
-      <a class="th-spot tier-{{ e.tier|default:'rookie'|slugify }}" href="{{ e.team_url|default:'#' }}" data-th-slide data-pos="{% if forloop.first %}0{% else %}1{% endif %}">
-        <span class="th-spot__art">{% if e.team_banner_url %}<img src="{{ e.team_banner_url }}" alt="" decoding="async">{% endif %}</span>
-        <i class="th-spot__scan" aria-hidden="true"></i>
-        <span class="th-spot__no" aria-hidden="true">{{ e.rank }}</span>
-        <span class="th-spot__body">
-          <span class="th-spot__crest">{% if e.team_logo_url %}<img src="{{ e.team_logo_url }}" alt="" decoding="async">{% else %}{{ e.team_tag|default:e.team_name|slice:":3"|upper }}{% endif %}<i class="th-tierchip" title="{{ e.tier|title }}">{% include "partials/hm_tier_icon.html" with name=e.tier|title %}</i></span>
-          <span class="th-spot__txt"><b>{{ e.team_name }}</b><small>{% if e.game_name %}{{ e.game_name }}{% else %}{{ e.tier|title }}{% endif %}</small></span>
-          <span class="th-spot__rp">{{ e.score|intcomma }}<small>RP</small></span>
-        </span>
-      </a>
-      {% endfor %}
-      {% if entries|length > 1 %}
-      <div class="th-thumbs" role="tablist" aria-label="Choose team">{% for e in entries|slice:":5" %}<button type="button" role="tab" aria-label="{{ e.team_name }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}" data-th-dot>{% if e.team_logo_url %}<img src="{{ e.team_logo_url }}" alt="" decoding="async">{% else %}{{ e.team_tag|default:e.team_name|slice:":2"|upper }}{% endif %}</button>{% endfor %}</div>
-      {% endif %}
-    </div>
-    {% endif %}
   </header>
 
-  <div class="th-bar th-bar--lb">
-    <button type="button" class="th-pickbtn" data-th-open aria-haspopup="dialog">
-      <span class="th-logo" data-th-cur-logo><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span>
-      <span class="th-pickbtn__t"><small>Game</small><b data-th-cur-name>{% if selected_game_name %}{{ selected_game_name }}{% else %}All games{% endif %}</b></span>
-      <svg class="tl-i" aria-hidden="true"><use href="#hm-chevron-down"/></svg>
-    </button>
-    <label class="th-search"><svg class="tl-i" aria-hidden="true"><use href="#hm-search"/></svg><input type="search" placeholder="Search teams" aria-label="Search teams" autocomplete="off" data-lb-search></label>
-  </div>
-  <nav class="th-tiers" aria-label="Filter by tier">
-    <a href="{{ request.path }}" class="{% if not tier_filter %}is-on{% endif %}">All tiers</a>
-    {% for t in available_tiers %}<a href="?tier={{ t }}" class="tier-{{ t|cut:'THE_'|lower }}{% if tier_filter == t %} is-on{% endif %}"><i class="th-tdot"></i>{{ t|cut:'THE_'|title }}</a>{% endfor %}
+  <div class="th-gwrap">
+  <nav class="th-games" aria-label="Choose a game" data-lb-games>
+    <a class="th-gchip{% if not selected_game %} is-on{% endif %}" href="{% url 'competition:leaderboard_global' %}?all=1"{% if not selected_game %} aria-current="page"{% endif %}><span class="th-logo"><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><b>All games</b></a>
+    {% for cfg in game_configs %}
+    <a class="th-gchip{% if selected_game == cfg.game_id %} is-on{% endif %}{% if cfg.is_mine %} is-mine{% endif %}" style="--gc:{{ cfg.color }}" href="{% url 'competition:leaderboard_game' cfg.game_id %}"{% if selected_game == cfg.game_id %} aria-current="page"{% endif %}>
+      <span class="th-logo">{% if cfg.icon_url %}<img src="{{ cfg.icon_url }}" alt="" loading="lazy" decoding="async">{% else %}{{ cfg.display_name|slice:":2"|upper }}{% endif %}</span><b>{{ cfg.display_name }}</b>{% if cfg.is_mine %}<i class="th-mydot" title="Your game"></i>{% endif %}
+    </a>
+    {% endfor %}
   </nav>
+  <button type="button" class="th-gnext" data-lb-next aria-label="Show more games"><svg class="tl-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></button>
+  </div>
 
-  <dialog class="th-pick" data-th-pick aria-labelledby="th-pick-h">
-    <header><h2 id="th-pick-h">Choose a game</h2><button type="button" class="th-x" data-th-close aria-label="Close"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
-    <nav class="th-tiles" aria-label="Games">
-      <a class="th-tile is-on" href="{% url 'competition:leaderboard_global' %}" data-lb-game="" data-name="All games"><span class="th-logo"><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><b>All games</b></a>
-      {% for g in sidebar_games %}
-      <a class="th-tile" href="{% url 'competition:leaderboard_global' %}?game={{ g.short_code|urlencode }}" data-lb-game="{{ g.display_name }}" data-name="{{ g.display_name }}" style="--gc:{{ g.color }}"><span class="th-logo">{% if g.icon_url %}<img src="{{ g.icon_url }}" alt="" loading="lazy" decoding="async">{% else %}<svg class="tl-i" aria-hidden="true"><use href="#hm-gamepad-2"/></svg>{% endif %}</span><b>{{ g.display_name }}</b></a>
-      {% endfor %}
+  <div class="th-lbbar">
+    <label class="th-search"><svg class="tl-i" aria-hidden="true"><use href="#hm-search"/></svg><input type="search" placeholder="Search teams" aria-label="Search teams" autocomplete="off" data-lb-search></label>
+    <nav class="th-tiers" aria-label="Filter by tier">
+      <a href="{{ request.path }}" class="{% if not tier_filter %}is-on{% endif %}">All tiers</a>
+      {% for t in available_tiers %}<a href="?tier={{ t }}" class="tier-{{ t|cut:'THE_'|lower }}{% if tier_filter == t %} is-on{% endif %}"><i class="th-tdot"></i>{{ t|cut:'THE_'|title }}</a>{% endfor %}
     </nav>
-  </dialog>
+  </div>
+
+  {% if my_entry %}
+  <a class="th-me tier-{{ my_entry.tier|default:'rookie'|slugify }}" href="{{ my_entry.team_url|default:'#' }}">
+    <span class="th-crest th-crest--s">{% if my_entry.team_logo_url %}<img src="{{ my_entry.team_logo_url }}" alt="" decoding="async">{% else %}{{ my_entry.team_tag|default:my_entry.team_name|slice:":3"|upper }}{% endif %}</span>
+    <span class="th-nm"><small>Your team</small><b>{{ my_entry.team_name }}</b></span>
+    <span class="th-me__rank">#{{ my_entry.rank }}</span>
+    <span class="th-rp">{{ my_entry.score|intcomma }}<small>RP</small></span>
+  </a>
+  {% endif %}
 
   {% if entries %}
   <ol class="th-board th-board--lb" data-lb-list>
     {% for e in entries %}
-    <li class="tier-{{ e.tier|default:'rookie'|slugify }}{% if forloop.counter <= 3 and current_page == 1 %} is-top{% endif %}{% if e.is_user_team %} is-you{% endif %}" style="--w:{% widthratio e.score max_score 100 %}%" data-name="{{ e.team_name|lower }} {{ e.team_tag|lower }}" data-game="{{ e.game_name|default:'' }}">
+    <li class="tier-{{ e.tier|default:'rookie'|slugify }}{% if forloop.counter <= 3 and current_page == 1 %} is-top{% endif %}{% if e.is_user_team %} is-you{% endif %}" style="--w:{% widthratio e.score max_score 100 %}%" data-name="{{ e.team_name|lower }} {{ e.team_tag|lower }}">
       <a href="{{ e.team_url|default:'#' }}">
         <span class="th-rk r{% if current_page == 1 %}{{ forloop.counter }}{% endif %}">{{ e.rank }}</span>
         <span class="th-crest th-crest--s">{% if e.team_logo_url %}<img src="{{ e.team_logo_url }}" alt="" loading="lazy" decoding="async">{% else %}{{ e.team_tag|default:e.team_name|slice:":3"|upper }}{% endif %}<i class="th-tierchip" title="{{ e.tier|title }}">{% include "partials/hm_tier_icon.html" with name=e.tier|title %}</i></span>
@@ -92,7 +79,7 @@
     </li>
     {% endfor %}
   </ol>
-  <p class="th-empty" data-lb-empty hidden><svg class="tl-i" aria-hidden="true"><use href="#hm-search"/></svg>No teams match. Try another game or search.</p>
+  <p class="th-empty" data-lb-empty hidden><svg class="tl-i" aria-hidden="true"><use href="#hm-search"/></svg>No team on this page matches your search.</p>
   {% if has_prev_page or has_next_page %}
   <nav class="th-pager" aria-label="Pages">
     {% if has_prev_page %}<a class="th-btn" href="?page={{ current_page|add:'-1' }}{% if tier_filter %}&amp;tier={{ tier_filter }}{% endif %}">Previous</a>{% endif %}

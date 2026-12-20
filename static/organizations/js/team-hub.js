@@ -3,19 +3,21 @@
   var root = document.querySelector('[data-th]');
   if (!root) return;
 
-  // Spotlight deck: the centre card is live, its neighbours sit behind it. Auto-advances, pauses on hover or touch.
+  // Coverflow: the card in front is live and the hero backdrop follows it. Auto-advances, pauses on hover or touch.
   var deck = root.querySelector('[data-th-reel]');
   if (deck) {
     var slides = [].slice.call(deck.querySelectorAll('[data-th-slide]'));
     var dots = [].slice.call(deck.querySelectorAll('[data-th-dot]'));
+    var bgs = [].slice.call(root.querySelectorAll('[data-th-bg]'));
     var at = 0, timer = null, n = slides.length;
     var place = function () {
       slides.forEach(function (s, k) {
         var d = ((k - at) % n + n) % n; if (d > n / 2) d -= n;
-        s.setAttribute('data-pos', Math.abs(d) > 1 ? 2 : d);
+        s.setAttribute('data-pos', Math.abs(d) > 2 ? 3 : d);
         s.tabIndex = d === 0 ? 0 : -1;
       });
       dots.forEach(function (d, k) { d.setAttribute('aria-selected', k === at ? 'true' : 'false'); });
+      bgs.forEach(function (b, k) { b.classList.toggle('is-on', k === at); });
     };
     var show = function (i) { at = (i + n) % n; place(); };
     var stop = function () { if (timer) clearInterval(timer); timer = null; };
@@ -37,15 +39,6 @@
       var dx = e.changedTouches[0].clientX - sx; sx = null;
       if (Math.abs(dx) > 40) show(at + (dx < 0 ? 1 : -1));
     }, { passive: true });
-    // Pointer tilt on the live card (desktop only).
-    if (matchMedia('(hover: hover)').matches && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      deck.addEventListener('mousemove', function (e) {
-        var r = deck.getBoundingClientRect();
-        deck.style.setProperty('--ry', ((e.clientX - r.left) / r.width - .5) * 14 + 'deg');
-        deck.style.setProperty('--rx', (.5 - (e.clientY - r.top) / r.height) * 10 + 'deg');
-      });
-      deck.addEventListener('mouseleave', function () { deck.style.setProperty('--ry', '0deg'); deck.style.setProperty('--rx', '0deg'); });
-    }
     play();
   }
 

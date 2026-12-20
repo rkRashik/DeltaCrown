@@ -582,6 +582,7 @@ class CompetitionService:
                 'team_id': team.id,
                 'team_name': team.name,
                 'team_slug': team.slug,
+                'game_pk': team.game_id,
                 'rank': rank,
                 'tier': tier,
                 'score': score,

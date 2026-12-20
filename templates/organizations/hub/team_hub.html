@@ -26,9 +26,9 @@
 
   {# ───────── Hero ───────── #}
   <header class="th-hero">
-    <i class="th-floor" aria-hidden="true"></i><i class="th-orb th-orb--a" aria-hidden="true"></i><i class="th-orb th-orb--b" aria-hidden="true"></i>
+    {% include "organizations/hub/_hero_deck.html" with entries=rankings_preview %}
     <div class="th-hero__copy">
-      <span class="th-kicker"><svg class="tl-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Top 5 right now</span>
+      <a class="th-kicker th-kicker--link" href="{% url 'competition:leaderboard_global' %}"><svg class="tl-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Top 5 right now<svg class="tl-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
       <h1>Find your <em>squad</em>.</h1>
       <p>Join a roster, scout rivals, or build your own and climb the ranks.</p>
       <div class="th-cta">
@@ -44,28 +44,6 @@
       </dl>
     </div>
 
-    {% if rankings_preview %}
-    <div class="th-deck" data-th-reel aria-roledescription="carousel" aria-label="Top five teams">
-      {% for e in rankings_preview|slice:":5" %}
-      <a class="th-spot tier-{{ e.tier|default:'rookie'|slugify }}" href="{{ e.team_url|default:'#' }}" data-th-slide data-pos="{% if forloop.first %}0{% else %}1{% endif %}">
-        <span class="th-spot__art">{% if e.team_banner_url %}<img src="{{ e.team_banner_url }}" alt="" decoding="async">{% endif %}</span>
-        <i class="th-spot__scan" aria-hidden="true"></i>
-        <span class="th-spot__no" aria-hidden="true">{{ e.rank }}</span>
-        <span class="th-spot__body">
-          <span class="th-spot__crest">{% if e.team_logo_url %}<img src="{{ e.team_logo_url }}" alt="" decoding="async">{% else %}{{ e.team_tag|default:e.team_name|slice:":3"|upper }}{% endif %}<i class="th-tierchip" title="{{ e.tier|title }}">{% include "partials/hm_tier_icon.html" with name=e.tier|title %}</i></span>
-          <span class="th-spot__txt">
-            <b>{{ e.team_name }}</b>
-            <small>{% if e.game_name %}{{ e.game_name }}{% else %}{{ e.tier|title }}{% endif %}</small>
-          </span>
-          <span class="th-spot__rp">{{ e.score|intcomma }}<small>RP</small></span>
-        </span>
-      </a>
-      {% endfor %}
-      {% if rankings_preview|length > 1 %}
-      <div class="th-thumbs" role="tablist" aria-label="Choose team">{% for e in rankings_preview|slice:":5" %}<button type="button" role="tab" aria-label="{{ e.team_name }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}" data-th-dot>{% if e.team_logo_url %}<img src="{{ e.team_logo_url }}" alt="" decoding="async">{% else %}{{ e.team_tag|default:e.team_name|slice:":2"|upper }}{% endif %}</button>{% endfor %}</div>
-      {% endif %}
-    </div>
-    {% endif %}
   </header>
 
   {# ───────── Game picker ───────── #}
@@ -142,17 +120,17 @@
     <aside class="th-side">
       {# ── My teams ── #}
       <section class="th-card{% if not user.is_authenticated %} th-guest{% endif %}">
-        <h2><svg class="tl-i" aria-hidden="true"><use href="#hm-shield-check"/></svg>My teams</h2>
+        <h2><i class="th-ic"><svg class="tl-i" aria-hidden="true"><use href="#hm-shield-check"/></svg></i>My teams</h2>
         {% if not user.is_authenticated %}
         <p class="th-note">Sign in to see your squads.</p>
         <a class="th-btn th-btn--go" href="/account/login/?next=/teams/">Sign in</a>
         {% elif user_teams %}
         <ul class="th-mine">
           {% for m in user_teams %}
-          <li><a href="{{ m.team.get_absolute_url }}">
+          <li><a href="{{ m.team.get_absolute_url }}"{% if m.team.banner %} style="--bn:url('{% image_url m.team.banner 'card' %}')"{% endif %}>
             <span class="th-crest th-crest--s">{% if m.team.logo %}<img src="{% image_url m.team.logo 'thumb' %}" alt="" loading="lazy" decoding="async">{% else %}{{ m.team.tag|default:m.team.name|slice:":3"|upper }}{% endif %}</span>
             <span class="th-nm"><b>{{ m.team.name }}</b><small>{{ m.team.get_game_display|default:"Esports" }}</small></span>
-            {% if m.team_id == user_profile_primary_team.id %}<svg class="tl-i th-pin" aria-label="Pinned" role="img"><use href="#hm-crown"/></svg>{% endif %}
+            {% if m.team_id == user_profile_primary_team.id %}<svg class="tl-i th-pin" aria-label="Pinned" role="img"><use href="#hm-crown"/></svg>{% else %}<svg class="tl-i th-go" aria-hidden="true"><use href="#hm-arrow-right"/></svg>{% endif %}
           </a></li>
           {% endfor %}
         </ul>
@@ -164,13 +142,12 @@
 
       {% if top_organizations %}
       <section class="th-card">
-        <h2><svg class="tl-i" aria-hidden="true"><use href="#hm-layers"/></svg>Organizations</h2>
-        <ul class="th-mine">
+        <h2><i class="th-ic"><svg class="tl-i" aria-hidden="true"><use href="#hm-layers"/></svg></i>Organizations</h2>
+        <ul class="th-orgs">
           {% for org in top_organizations %}
           <li><a href="{% url 'organizations:organization_detail' org.slug %}">
-            <span class="th-crest th-crest--s">{% if org.logo %}<img src="{% image_url org.logo 'thumb' %}" alt="" loading="lazy" decoding="async">{% else %}{{ org.name|slice:":2"|upper }}{% endif %}</span>
-            <span class="th-nm"><b>{{ org.name }}</b></span>
-            {% if org.is_verified %}<svg class="tl-i th-ok" aria-label="Verified" role="img"><use href="#hm-shield-check"/></svg>{% endif %}
+            <span class="th-org__logo">{% if org.logo %}<img src="{% image_url org.logo 'thumb' %}" alt="" loading="lazy" decoding="async">{% else %}{{ org.name|slice:":2"|upper }}{% endif %}{% if org.is_verified %}<i class="th-org__ok" title="Verified"><svg class="tl-i" aria-hidden="true"><use href="#hm-shield-check"/></svg></i>{% endif %}</span>
+            <b>{{ org.name }}</b>
           </a></li>
           {% endfor %}
         </ul>
@@ -178,9 +155,9 @@
       {% endif %}
 
       <a class="th-card th-arena" href="/arena/">
-        <svg class="tl-i" aria-hidden="true"><use href="#hm-swords"/></svg>
-        <span><b>Arena</b><small>Matches, scores and streams</small></span>
-        <svg class="tl-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg>
+        <i class="th-ic th-ic--live"><svg class="tl-i" aria-hidden="true"><use href="#hm-swords"/></svg></i>
+        <span><b>Arena</b><small>Live scores, streams and replays</small></span>
+        <svg class="tl-i th-go" aria-hidden="true"><use href="#hm-arrow-right"/></svg>
       </a>
     </aside>
   </div>

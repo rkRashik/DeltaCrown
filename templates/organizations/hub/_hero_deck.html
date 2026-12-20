@@ -1,0 +1,22 @@
+{% load humanize %}{% comment %}Hero stage for the team list and the rankings page: a blurred banner backdrop that follows the card in front, and a coverflow of the top five teams. Needs `entries`.{% endcomment %}
+<div class="th-hero__bg" aria-hidden="true">
+  {% for e in entries|slice:":5" %}<i class="th-bg tier-{{ e.tier|default:'rookie'|slugify }}{% if forloop.first %} is-on{% endif %}" data-th-bg>{% if e.team_banner_url %}<img src="{{ e.team_banner_url }}" alt="" decoding="async">{% endif %}</i>{% endfor %}
+</div>
+{% if entries %}
+<div class="th-deck" data-th-reel aria-roledescription="carousel" aria-label="Top five teams">
+  {% for e in entries|slice:":5" %}
+  <a class="th-spot tier-{{ e.tier|default:'rookie'|slugify }}" href="{{ e.team_url|default:'#' }}" data-th-slide data-pos="{% if forloop.first %}0{% else %}1{% endif %}">
+    <span class="th-spot__art">{% if e.team_banner_url %}<img src="{{ e.team_banner_url }}" alt="" decoding="async">{% endif %}</span>
+    <span class="th-spot__rank {% if e.rank <= 3 %}r{{ e.rank }}{% endif %}">#{{ e.rank }}</span>
+    <span class="th-spot__rp">{{ e.score|intcomma }}<small>RP</small></span>
+    <span class="th-spot__body">
+      <span class="th-spot__crest">{% if e.team_logo_url %}<img src="{{ e.team_logo_url }}" alt="" decoding="async">{% else %}{{ e.team_tag|default:e.team_name|slice:":3"|upper }}{% endif %}<i class="th-tierchip" title="{{ e.tier|title }}">{% include "partials/hm_tier_icon.html" with name=e.tier|title %}</i></span>
+      <span class="th-spot__txt"><b>{{ e.team_name }}</b><small>{% if e.game_name %}{{ e.game_name }}{% else %}{{ e.tier|title }}{% endif %}</small></span>
+    </span>
+  </a>
+  {% endfor %}
+  {% if entries|length > 1 %}
+  <div class="th-dots" role="tablist" aria-label="Choose team">{% for e in entries|slice:":5" %}<button type="button" role="tab" aria-label="{{ e.team_name }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}" data-th-dot></button>{% endfor %}</div>
+  {% endif %}
+</div>
+{% endif %}
