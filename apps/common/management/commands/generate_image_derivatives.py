@@ -29,6 +29,9 @@ class Command(BaseCommand):
         parser.add_argument("--limit", type=int, default=20, help="Max records per run (default 20).")
         parser.add_argument("--after-pk", type=int, default=0, help="Resume after this primary key.")
         parser.add_argument("--max-seconds", type=int, default=120, help="Stop starting new records after this long.")
+        parser.add_argument("--max-source-mb", type=float, default=0,
+                            help="Stop after reading this many MB of originals (0 = no cap): bounds storage egress per run.")
+        parser.add_argument("--sleep", type=float, default=0, help="Pause this many seconds between records.")
 
     def handle(self, *args, **options):
         if not enabled():
@@ -56,8 +59,10 @@ class Command(BaseCommand):
                               "(dry run: nothing was written; use --apply --model)")
             return
         counts, done, cursor, more = Counter(), 0, options["after_pk"], False
+        budget = int(options["max_source_mb"] * 1024 * 1024)
+        read = 0
         for obj in rows.iterator(chunk_size=50):
-            if done >= options["limit"] or time.monotonic() > deadline:
+            if done >= options["limit"] or time.monotonic() > deadline or (budget and read >= budget):
                 more = True
                 break
             done += 1
@@ -65,7 +70,17 @@ class Command(BaseCommand):
             for name in names:
                 blob = getattr(obj, name)
                 if blob:
+                    if budget:
+                        try:
+                            read += blob.size  # upper bound: an image whose derivatives already exist is not re-read
+                        except Exception:
+                            counts["error"] += 1
+                            continue
                     counts[derivatives.generate(blob)] += 1
+            if options["sleep"]:
+                time.sleep(options["sleep"])
+        if budget:
+            self.stdout.write(f"{model._meta.label}: originals counted against the read budget: {read / 1048576:.1f} MB")
         for status, n in sorted(counts.items()):
             self.stdout.write(f"{model._meta.label} {status}: {n}")
         self.stdout.write(f"{model._meta.label}: processed {done} record(s); "
