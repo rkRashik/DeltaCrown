@@ -201,3 +201,24 @@ class PlayerResultSubmissionTests(SimpleTestCase):
             self.save(self._submission(error=ValueError("db bug")))
         with self.assertRaises(ClientError):
             self.save(self._submission(error=_s3_error("400")))
+
+
+class EvidenceHoldTests(SimpleTestCase):
+    """Required evidence cannot be bypassed by matching scores when the image was dropped."""
+
+    def setUp(self):
+        from apps.tournaments.views.match_room import _evidence_missing
+        self.missing = _evidence_missing
+
+    def test_required_and_missing_holds(self):
+        with_file = SimpleNamespace(proof_screenshot="a.png", proof_screenshot_url="")
+        without = SimpleNamespace(proof_screenshot=None, proof_screenshot_url="")
+        self.assertTrue(self.missing(True, with_file, without))
+        self.assertTrue(self.missing(True, with_file, None))
+
+    def test_not_required_or_complete_does_not_hold(self):
+        with_file = SimpleNamespace(proof_screenshot="a.png", proof_screenshot_url="")
+        link_only = SimpleNamespace(proof_screenshot=None, proof_screenshot_url="https://x/y.png")
+        without = SimpleNamespace(proof_screenshot=None, proof_screenshot_url="")
+        self.assertFalse(self.missing(False, with_file, without))
+        self.assertFalse(self.missing(True, with_file, link_only))

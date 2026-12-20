@@ -2087,6 +2087,12 @@ def _broadcast_match_room_event(match: Match, event_name: str, payload: Dict[str
 
 
 
+def _evidence_missing(required: bool, *submissions) -> bool:
+    return bool(required) and any(
+        not (sub and (sub.proof_screenshot or sub.proof_screenshot_url)) for sub in submissions
+    )
+
+
 def _save_tolerating_storage_outage(submission) -> bool:
     """Save a result submission; if the evidence image cannot be stored (provider outage) save the score without it.
 
@@ -3149,6 +3155,12 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 sub_1 = _latest_submission_for_side(1)
                 sub_2 = _latest_submission_for_side(2)
 
+                # Required evidence that never got stored (storage outage) must not be skipped by matching scores:
+                # hold for organizer approval instead of auto-finalizing.
+                evidence_hold = mirrored and _evidence_missing(require_match_evidence, sub_1, sub_2)
+                if evidence_hold:
+                    mirrored = False
+
                 if mirrored:
                     p1_score = int(side_1.get("score_for", 0))
                     p2_score = int(side_1.get("score_against", 0))
@@ -3340,13 +3352,17 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                             DisputeRecord.OPEN, DisputeRecord.UNDER_REVIEW, DisputeRecord.ESCALATED]).exists():
                         DisputeRecord.objects.create(
                             submission=sub_2 or sub_1, opened_by_user_id=access.get("user_id"),
-                            reason_code=DisputeRecord.REASON_SCORE_MISMATCH,
-                            description="The two players reported different scores.")
+                            reason_code=(DisputeRecord.REASON_OTHER if evidence_hold
+                                         else DisputeRecord.REASON_SCORE_MISMATCH),
+                            description=("Scores match, but required result evidence is missing (upload unavailable). "
+                                         "Organizer must verify before the result counts." if evidence_hold
+                                         else "The two players reported different scores."))
 
                     workflow["result_status"] = "mismatch"
                     workflow["phase"] = "results"
                     match.state = Match.PENDING_RESULT
-                    message = "Score mismatch detected. Awaiting staff resolution."
+                    message = ("Scores match. Required evidence is missing, so an organizer must approve the result."
+                               if evidence_hold else "Score mismatch detected. Awaiting staff resolution.")
 
             if getattr(submission, "_proof_dropped", False):
                 message = f"{message} {origin.UPLOAD_UNAVAILABLE}"
