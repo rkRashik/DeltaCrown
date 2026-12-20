@@ -161,7 +161,7 @@ def get_followers_list(request, username):
             # Check if viewer follows this person
             is_followed_by_viewer = follower_user.id in viewer_follows_ids
             
-            avatar_url = follower_profile.get_avatar_url() if follower_profile else None
+            avatar_url = follower_profile.get_avatar_url("icon") if follower_profile else None
             
             followers_data.append({
                 'username': follower_user.username,
@@ -258,7 +258,7 @@ def get_following_list(request, username):
             # Check if viewer follows this person
             is_followed_by_viewer = followed_user.id in viewer_follows_ids
             
-            avatar_url = followed_profile.get_avatar_url() if followed_profile else None
+            avatar_url = followed_profile.get_avatar_url("icon") if followed_profile else None
             
             following_data.append({
                 'username': followed_user.username,

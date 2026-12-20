@@ -530,10 +530,20 @@ class UserProfile(models.Model):
     
     # ===== MEDIA HELPER METHODS =====
     
-    def get_avatar_url(self):
-        """Resolve the uploaded avatar before the Google sign-in fallback."""
+    def get_avatar_url(self, variant="thumb"):
+        """Resolve the uploaded avatar before the Google sign-in fallback.
+
+        Returns the governed WebP derivative (`icon` 128 px, `thumb` 320 px, `card` 640 px) when derivatives are
+        enabled, otherwise the original; `variant=None` forces the original. Never a provider call.
+        """
         from apps.common.media_urls import safe_game_image_url
 
+        if variant and self.avatar:
+            try:
+                from apps.common.media import derivatives
+                return derivatives.variant_url(self.avatar, variant) or self.google_avatar_url or None
+            except Exception:
+                pass
         return safe_game_image_url(self.avatar) or self.google_avatar_url or None
     
     def get_banner_url(self):

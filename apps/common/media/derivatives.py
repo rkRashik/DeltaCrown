@@ -47,6 +47,14 @@ POLICY = {
     **{("tournaments.tournamentsponsor", f): REVALIDATE for f in ("logo", "banner_image")},
     **{("user_profile.userprofile", f): REVALIDATE for f in ("avatar", "banner")},
 }
+# Fields that only render small (list avatars never exceed ~160 css px) keep fewer files: less storage, faster backfill.
+FIELD_VARIANTS = {("user_profile.userprofile", "avatar"): ("icon", "thumb", "card")}
+
+
+def variants_for(label, field_name):
+    return FIELD_VARIANTS.get((label, field_name), tuple(VARIANTS))
+
+
 ALLOWED = frozenset(POLICY)
 assert ALLOWED <= PUBLIC_FIELDS  # fail closed: private/unclassified fields can never be added by accident
 CACHE_CONTROL = {STABLE: "private, max-age=900, must-revalidate", REVALIDATE: "private, no-cache"}
@@ -83,6 +91,35 @@ def cache_control(field):
     return cache_control_for(field.model._meta.concrete_model._meta.label_lower, field.name)
 
 
+# MED-05: a bounded freshness window for visibility-dependent artwork that is *currently* public. After it the
+# browser must revalidate (authorization runs first, then 304 or bytes), so a revocation is visible within this
+# window at worst. Anything not plainly public keeps the strict `no-cache`.
+BOUNDED_CACHE = "private, max-age=120, must-revalidate"
+
+
+def _plainly_public(obj, label):
+    if label == "user_profile.userprofile":
+        privacy = getattr(obj, "privacy_settings", None)
+        return bool(privacy and not privacy.is_private_account and str(privacy.visibility_preset).upper() != "PRIVATE")
+    if label == "organizations.team":
+        return obj.status == "ACTIVE" and obj.visibility == "PUBLIC"
+    if label == "tournaments.tournament":
+        return obj.status not in {"draft", "pending_approval"}
+    if label == "tournaments.tournamentsponsor":
+        return bool(obj.is_active) and obj.tournament.status not in {"draft", "pending_approval"}
+    return False
+
+
+def response_cache_control(obj, label, field_name):
+    """Cache-Control for one authorized derivative response."""
+    if (label, field_name) not in POLICY:
+        return "private, no-cache"
+    base = cache_control_for(label, field_name)
+    if POLICY[(label, field_name)] == REVALIDATE and _plainly_public(obj, label):
+        return BOUNDED_CACHE
+    return base
+
+
 def version(name):
     return hashlib.sha256(("v1:" + name).encode()).hexdigest()[:12]
 
@@ -107,7 +144,7 @@ def variant_url(blob, variant):
         hit = cdn.url(blob, variant)
         if hit:
             return hit
-        if active() and blob.instance.pk and allowed(blob.field):
+        if active() and blob.instance.pk and allowed(blob.field) and variant in variants_for(*_identity(blob)[:2]):
             return url(blob, variant)
     except AttributeError:  # not a governed FieldFile: leave it exactly as it was
         pass
@@ -176,10 +213,11 @@ def generate(blob, max_pixels=None, max_bytes=None):
         storage, name = blob.storage, blob.name
         label, field_name, pk = _identity(blob)
         ver = version(name)
-        keys = {v: storage_key(label, field_name, pk, ver, v) for v in VARIANTS}
+        wanted = variants_for(label, field_name)
+        keys = {v: storage_key(label, field_name, pk, ver, v) for v in wanted}
         if not storage.exists(name):
             return "missing"
-        todo = [v for v in VARIANTS if not storage.exists(keys[v])]
+        todo = [v for v in wanted if not storage.exists(keys[v])]
         if not todo:
             return "exists"
         status, image = load(blob, max_pixels, max_bytes)
@@ -187,7 +225,7 @@ def generate(blob, max_pixels=None, max_bytes=None):
             return status
         alpha = "A" in image.getbands() or "transparency" in image.info
         image = image.convert("RGBA" if alpha else "RGB")
-        for variant in sorted(VARIANTS, key=VARIANTS.get, reverse=True):  # each step shrinks the previous one
+        for variant in sorted(wanted, key=VARIANTS.get, reverse=True):  # each step shrinks the previous one
             edge = VARIANTS[variant]
             image.thumbnail((edge, edge), Image.LANCZOS)
             if variant not in todo:

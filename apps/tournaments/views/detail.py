@@ -1019,7 +1019,7 @@ class TournamentDetailView(DetailView):
                     })
                     roster_avatars.append({
                         'name': m_name,
-                        'avatar': (m_profile.get_avatar_url() or None) if m_profile else None,
+                        'avatar': (m_profile.get_avatar_url("icon") or None) if m_profile else None,
                     })
 
                 is_current_user_team = False
@@ -1079,7 +1079,7 @@ class TournamentDetailView(DetailView):
                     'name': display_name,
                     'display_name': display_name,
                     'username': reg.user.username,
-                    'avatar': (profile.get_avatar_url() or None) if profile else None,
+                    'avatar': (profile.get_avatar_url("icon") or None) if profile else None,
                     'game_id': game_id,
                     'region': region,
                     'sub_label': region if region else "",
@@ -1147,7 +1147,7 @@ class TournamentDetailView(DetailView):
             from apps.user_profile.models_main import UserProfile
             for up in UserProfile.objects.filter(user_id__in=all_participant_ids).select_related('user').only('user_id', 'avatar', 'google_avatar_url'):
                 try:
-                    teams_logo_map[up.user_id] = up.get_avatar_url() or None
+                    teams_logo_map[up.user_id] = up.get_avatar_url("icon") or None
                 except Exception:
                     teams_logo_map[up.user_id] = None
 
@@ -1727,7 +1727,7 @@ class TournamentDetailView(DetailView):
                     elif standing.user:
                         try:
                             profile = standing.user.profile if hasattr(standing.user, 'profile') else None
-                            row_logo = (profile.get_avatar_url() or '') if profile else ''
+                            row_logo = (profile.get_avatar_url("icon") or '') if profile else ''
                         except Exception:
                             row_logo = ''
                     else:
@@ -1762,7 +1762,7 @@ class TournamentDetailView(DetailView):
                     elif standing.user:
                         try:
                             profile = standing.user.profile if hasattr(standing.user, 'profile') else None
-                            summary_logo = (profile.get_avatar_url() or '') if profile else ''
+                            summary_logo = (profile.get_avatar_url("icon") or '') if profile else ''
                         except Exception:
                             summary_logo = ''
 
