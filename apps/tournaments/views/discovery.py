@@ -53,7 +53,7 @@ class TournamentListView(ListView):
     FE-T-001: Tournament List/Discovery Page
 
     URL: /tournaments/
-    Template: templates/tournaments/list_redesigned.html
+    Template: templates/tournaments/list.html
 
     Features:
     - Tournament cards with key info (game, format, prize, date, slots)

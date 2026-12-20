@@ -119,10 +119,10 @@ class DesignFoundationTests(TestCase):
             for phrase in self.BANNED:
                 self.assertNotIn(phrase, text, "%s still contains %r" % (rel, phrase))
 
-    def test_tournament_list_uses_shared_buttons_and_plain_empty_state(self):
+    def test_tournament_list_has_a_plain_empty_state(self):
         html = self.client.get("/tournaments/").content.decode()
         self.assertIn("ol-btn", html)
-        self.assertIn("No tournaments found", html)
+        self.assertIn("Nothing matches", html)
         self.assertNotIn("Clear Scanners", html)
 
 
