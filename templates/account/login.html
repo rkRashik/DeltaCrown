@@ -7,9 +7,9 @@
 {% endblock %}
 
 {% block content %}
-<div class="auth-container has-stage">
-    {% include "account/_auth_stage.html" %}
+<div class="auth-container has-aura">
     <div class="auth-card">
+        <img class="auth-mark" src="{% static 'ownlobby/logos/primary-horizontal-dark.svg' %}" alt="{{ brand.name }}" width="150" height="34">
         <div class="auth-header">
             <h1 class="auth-title">{% if is_hub_destination %}Sign in to Tournament Hub{% else %}Sign in{% endif %}</h1>
             <p class="auth-subtitle">

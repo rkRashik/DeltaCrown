@@ -150,14 +150,15 @@
 .hm-tiers li { display: grid; grid-template-columns: 46px 1fr auto; align-items: center; gap: 14px; padding: 10px 14px 10px 10px; border-radius: 16px; background: var(--olc-high); margin-left: calc((6 - var(--n)) * 0px); border: 1px solid var(--olc-rule); }
 .hm-tiers li b { font-size: 16px; font-weight: 800; }
 .hm-tiers li small { font-size: 12px; font-weight: 600; color: var(--olc-muted); font-variant-numeric: tabular-nums; }
-.hm-tiers li { --tc-rgb: 148 163 184; }
-.hm-tiers .tier-rookie { --tc: var(--ol-tier-rookie, #94a3b8); --tc-rgb: var(--ol-tier-rookie-rgb, 148, 163, 184); }
-.hm-tiers .tier-challenger { --tc: var(--ol-tier-challenger, #2dd4bf); --tc-rgb: var(--ol-tier-challenger-rgb, 45, 212, 191); }
-.hm-tiers .tier-elite { --tc: var(--ol-tier-elite, #a78bfa); --tc-rgb: var(--ol-tier-elite-rgb, 167, 139, 250); }
-.hm-tiers .tier-master { --tc: var(--ol-tier-master, #f472b6); --tc-rgb: var(--ol-tier-master-rgb, 244, 114, 182); }
-.hm-tiers .tier-legend { --tc: var(--ol-tier-legend, #fb923c); --tc-rgb: var(--ol-tier-legend-rgb, 251, 146, 60); }
-.hm-tiers .tier-the-crown { --tc: var(--ol-tier-crown, #f4c65b); --tc-rgb: var(--ol-tier-crown-rgb, 244, 198, 91); }
-.hm-tiers .hm-glyph { color: var(--tc); background: rgba(var(--tc-rgb), .14); border-color: rgba(var(--tc-rgb), .3); }
+.hm-tiers li, .hm-top li { --tc-rgb: 148, 163, 184; }
+.hm-tiers .tier-rookie, .hm-top .tier-rookie { --tc: var(--ol-tier-rookie, #94a3b8); --tc-rgb: var(--ol-tier-rookie-rgb, 148, 163, 184); }
+.hm-tiers .tier-challenger, .hm-top .tier-challenger { --tc: var(--ol-tier-challenger, #2dd4bf); --tc-rgb: var(--ol-tier-challenger-rgb, 45, 212, 191); }
+.hm-tiers .tier-elite, .hm-top .tier-elite { --tc: var(--ol-tier-elite, #a78bfa); --tc-rgb: var(--ol-tier-elite-rgb, 167, 139, 250); }
+.hm-tiers .tier-master, .hm-top .tier-master { --tc: var(--ol-tier-master, #f472b6); --tc-rgb: var(--ol-tier-master-rgb, 244, 114, 182); }
+.hm-tiers .tier-legend, .hm-top .tier-legend { --tc: var(--ol-tier-legend, #fb923c); --tc-rgb: var(--ol-tier-legend-rgb, 251, 146, 60); }
+.hm-tiers .tier-the-crown, .hm-top .tier-the-crown { --tc: var(--ol-tier-crown, #f4c65b); --tc-rgb: var(--ol-tier-crown-rgb, 244, 198, 91); }
+.hm-tiers .hm-glyph { color: #fff; background: linear-gradient(145deg, var(--tc), rgba(var(--tc-rgb), .55)); border-color: rgba(var(--tc-rgb), .6); box-shadow: 0 8px 18px -8px rgba(var(--tc-rgb), .8), inset 0 1px 0 rgba(255,255,255,.35); }
+.hm-tiers li { background: linear-gradient(90deg, rgba(var(--tc-rgb), .12), var(--olc-high) 60%); border-color: rgba(var(--tc-rgb), .28); }
 .hm-tiers li b { color: var(--tc); }
 .hm-tiers .is-crown { border-color: rgb(226 183 97 / .45); background: linear-gradient(90deg, var(--olc-accent-soft), var(--olc-high)); }
 .hm-top { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
@@ -274,3 +275,14 @@ html:not(.js) .hm-rv { transform: none; }
 .hm-livecard { color: var(--olc-ink); }
 .hm-livecard__go { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 800; color: var(--olc-accent-text); }
 .hm-livecard:hover { border-color: var(--olc-accent); }
+
+/* Filled icon tiles: one saturated colour per meaning, white glyph, soft glow */
+.hm-glyph.g-info, .hm-glyph.g-ok, .hm-glyph.g-warn, .hm-glyph.g-gold { color: #fff; border-color: transparent; box-shadow: 0 10px 22px -10px var(--gl), inset 0 1px 0 rgba(255,255,255,.35); }
+.hm-glyph.g-info { --gl: #3b8cff; background: linear-gradient(145deg, #6fb2ff, #2f6fe0); }
+.hm-glyph.g-ok { --gl: #22c27a; background: linear-gradient(145deg, #4fe0a0, #12935a); }
+.hm-glyph.g-warn { --gl: #ff8a3d; background: linear-gradient(145deg, #ffb066, #e8590c); }
+.hm-glyph.g-gold { --gl: #e2b761; background: linear-gradient(145deg, #f6d98f, #c98a1b); color: #2a1b04; }
+.hm-top .hm-av { position: relative; overflow: visible; box-shadow: 0 0 0 2px rgba(var(--tc-rgb), .75); }
+.hm-top .hm-av img { border-radius: inherit; }
+.hm-tierchip { position: absolute; right: -6px; bottom: -6px; display: grid; place-items: center; width: 22px; height: 22px; border-radius: 8px; background: linear-gradient(145deg, var(--tc, #94a3b8), rgba(var(--tc-rgb), .6)); color: #fff; border: 2px solid var(--olc-high); }
+.hm-tierchip .hm-i { width: 12px; height: 12px; }

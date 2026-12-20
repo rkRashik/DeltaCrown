@@ -174,7 +174,7 @@
         <header class="hm-head hm-head--in"><h2>The ladder</h2><a class="hm-more" href="/competition/ranking/about/">How points work<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
         <ol class="hm-tiers">
           {% for t in v3.tier_rail %}
-          <li class="tier-{{ t.name|slugify }}{% if t.is_crown %} is-crown{% endif %}"><span class="hm-glyph"><svg class="hm-i" aria-hidden="true"><use href="#hm-{% if t.name == 'Rookie' %}sprout{% elif t.name == 'Challenger' %}swords{% elif t.name == 'Elite' %}flame{% elif t.name == 'Master' %}gem{% elif t.name == 'Legend' %}medal{% else %}crown{% endif %}"/></svg></span><b>{{ t.name }}</b><small>{{ t.range }}</small></li>
+          <li class="tier-{{ t.name|slugify }}{% if t.is_crown %} is-crown{% endif %}"><span class="hm-glyph">{% include "partials/hm_tier_icon.html" with name=t.name %}</span><b>{{ t.name }}</b><small>{{ t.range }}</small></li>
           {% endfor %}
         </ol>
       </div>
@@ -184,9 +184,9 @@
         <header class="hm-head hm-head--in"><h2>Top squads</h2><a class="hm-more" href="/teams/">All teams<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
         <ol class="hm-top">
           {% for t in v3.top_teams %}
-          <li><a href="{{ t.team_url }}">
+          <li class="tier-{{ t.tier_label|slugify }}"><a href="{{ t.team_url }}">
             <span class="hm-rank r-{{ t.rank }}">{{ t.rank }}</span>
-            <span class="hm-av">{% if t.team_logo %}<img src="{{ t.team_logo }}" alt="" loading="lazy" decoding="async">{% else %}{{ t.team_name|slice:":2"|upper }}{% endif %}</span>
+            <span class="hm-av">{% if t.team_logo %}<img src="{{ t.team_logo }}" alt="" loading="lazy" decoding="async">{% else %}{{ t.team_name|slice:":2"|upper }}{% endif %}<span class="hm-tierchip" title="{{ t.tier_label }}">{% include "partials/hm_tier_icon.html" with name=t.tier_label %}</span></span>
             <span class="hm-top__n"><b>{{ t.team_name }}</b><small>{{ t.meta }}</small></span>
             <span class="hm-top__p">{{ t.cp_label }}<small>CP</small></span>
           </a></li>

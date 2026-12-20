@@ -8511,3 +8511,24 @@ window.HubEngine = HubEngine;
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
 })();
+
+/* Reschedule dialog: quick time picks fill the date field (local time, rounded up to 5 minutes). */
+(function () {
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-resc-quick]');
+    if (!b) return;
+    var input = document.getElementById('hub-reschedule-modal-datetime');
+    if (!input) return;
+    var d = new Date(), k = b.getAttribute('data-resc-quick');
+    if (k === '30m') d.setMinutes(d.getMinutes() + 30);
+    else if (k === '1h') d.setHours(d.getHours() + 1);
+    else if (k === 'tonight') { d.setHours(21, 0, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); }
+    else d.setDate(d.getDate() + 1);
+    d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    input.value = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    b.parentElement.querySelectorAll('button').forEach(function (x) { x.classList.toggle('is-on', x === b); });
+  });
+})();
+

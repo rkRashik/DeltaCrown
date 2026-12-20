@@ -41,6 +41,31 @@ window.dcToast = (msg) => {
     });
   });
 
+  // Signup: live password strength line (length, mixed case, digit, symbol).
+  document.querySelectorAll('[data-auth-meter]').forEach(function (wrap) {
+    var input = wrap.querySelector('input');
+    if (!input) return;
+    var meter = document.createElement('div');
+    meter.className = 'auth-meter';
+    meter.setAttribute('aria-live', 'polite');
+    meter.innerHTML = '<svg viewBox="0 0 400 10" preserveAspectRatio="none" aria-hidden="true"><path/></svg><p class="auth-meter__t"></p>';
+    wrap.insertAdjacentElement('afterend', meter);
+    var text = meter.querySelector('.auth-meter__t');
+    var words = ['', 'Weak. Make it longer.', 'Getting there. Add a number or symbol.', 'Strong. Long beats clever.'];
+    input.addEventListener('input', function () {
+      var v = input.value, n = 0;
+      if (!v) { meter.classList.remove('is-on'); meter.removeAttribute('data-s'); text.textContent = ''; return; }
+      if (v.length >= 8) n++;
+      if (/[a-z]/.test(v) && /[A-Z]/.test(v)) n++;
+      if (/\d/.test(v)) n++;
+      if (/[^A-Za-z0-9]/.test(v) || v.length >= 12) n++;
+      var s = v.length < 8 ? 1 : n >= 4 ? 3 : n >= 3 ? 2 : 1;
+      meter.classList.add('is-on');
+      meter.setAttribute('data-s', s);
+      text.textContent = words[s];
+    });
+  });
+
   document.querySelectorAll('form[data-auth-form]').forEach(function (form) {
     form.addEventListener('submit', function () {
       var btn = form.querySelector('button[type="submit"].btn-auth');
