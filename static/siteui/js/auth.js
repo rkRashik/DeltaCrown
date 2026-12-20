@@ -66,6 +66,25 @@ window.dcToast = (msg) => {
     });
   });
 
+  // Live check mark once a field looks valid; the form card also gets a "ready" glow when all required fields are.
+  document.querySelectorAll('form[data-auth-form] .form-group').forEach(function (group) {
+    var input = group.querySelector('input:not([type=hidden]):not([type=checkbox])');
+    if (!input || !input.required) return;
+    var tick = document.createElement('span');
+    tick.className = 'auth-tick';
+    tick.setAttribute('aria-hidden', 'true');
+    tick.innerHTML = '<svg viewBox="0 0 20 20"><path d="M4 10.5l4 4 8-9"/></svg>';
+    group.appendChild(tick);
+    var form = input.form;
+    var check = function () {
+      var ok = input.checkValidity() && input.value.length > 0;
+      group.classList.toggle('is-valid', ok);
+      form.classList.toggle('is-ready', Array.prototype.every.call(form.querySelectorAll('input[required]:not([type=checkbox])'), function (i) { return i.checkValidity() && i.value; }));
+    };
+    input.addEventListener('input', check);
+    check();
+  });
+
   document.querySelectorAll('form[data-auth-form]').forEach(function (form) {
     form.addEventListener('submit', function () {
       var btn = form.querySelector('button[type="submit"].btn-auth');

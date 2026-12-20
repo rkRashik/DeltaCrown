@@ -414,3 +414,46 @@
 @keyframes auth-turn { to { rotate: 360deg; } }
 @keyframes auth-pop { from { opacity: 0; transform: translateY(24px) scale(.97); } }
 @media (prefers-reduced-motion: reduce) { .has-aura::before, .has-aura .auth-card, .btn-auth[aria-busy="true"]::before { animation: none !important; } }
+
+/* Motion: staggered entrance, floating mark, drifting glyphs, focus glow, button sheen */
+.auth-float { position: absolute; inset: 0; z-index: -1; pointer-events: none; overflow: hidden; }
+.af { position: absolute; width: 4rem; height: 4rem; fill: none; stroke: rgba(246,241,231,.5); stroke-width: 1.4; stroke-linecap: round; stroke-linejoin: round; opacity: .16; animation: af-drift 14s ease-in-out infinite; }
+.af1 { left: 8%; top: 14%; width: 5rem; height: 5rem; stroke: #f4c65b; opacity: .3; }
+.af2 { left: 18%; bottom: 12%; stroke: #ff8a80; opacity: .26; animation-delay: -3s; }
+.af3 { right: 10%; top: 18%; width: 4.5rem; height: 4.5rem; stroke: #7dbbff; opacity: .28; animation-delay: -6s; }
+.af4 { right: 16%; bottom: 14%; stroke: #5ed497; opacity: .26; animation-delay: -9s; }
+.af5 { left: 40%; top: 5%; width: 3rem; height: 3rem; animation-delay: -4s; }
+.af6 { right: 36%; bottom: 4%; width: 3rem; height: 3rem; animation-delay: -11s; }
+@keyframes af-drift { 0%, 100% { transform: translateY(0) rotate(-6deg); } 50% { transform: translateY(-26px) rotate(8deg); } }
+.has-aura .auth-card > * { animation: auth-rise .55s cubic-bezier(.2, .8, .2, 1) both; }
+.has-aura .auth-card > :nth-child(2) { animation-delay: .08s; }
+.has-aura .auth-card > :nth-child(3) { animation-delay: .16s; }
+.has-aura .auth-card > :nth-child(4) { animation-delay: .24s; }
+.has-aura .auth-card > :nth-child(5) { animation-delay: .32s; }
+.has-aura .auth-card > :nth-child(6) { animation-delay: .4s; }
+.has-aura .auth-form .form-group { animation: auth-rise .5s cubic-bezier(.2, .8, .2, 1) both; }
+.has-aura .auth-form .form-group:nth-of-type(1) { animation-delay: .3s; }
+.has-aura .auth-form .form-group:nth-of-type(2) { animation-delay: .38s; }
+.has-aura .auth-form .form-group:nth-of-type(3) { animation-delay: .46s; }
+.has-aura .auth-form .form-group:nth-of-type(4) { animation-delay: .54s; }
+@keyframes auth-rise { from { opacity: 0; transform: translateY(14px); } }
+.auth-mark { animation: auth-rise .55s both, auth-float 5s ease-in-out .6s infinite; filter: drop-shadow(0 6px 18px rgba(226,183,97,.35)); }
+@keyframes auth-float { 50% { transform: translateY(-4px); } }
+.has-aura .form-input:focus, .has-aura .auth-form input:focus { outline: none; border-color: var(--ol-saffron, #E2B761); box-shadow: 0 0 0 3px rgba(226,183,97,.22), 0 0 24px -4px rgba(226,183,97,.45); }
+.has-aura .btn-auth { position: relative; overflow: hidden; transition: transform .2s, box-shadow .2s; }
+.has-aura .btn-auth::after { content: ""; position: absolute; inset: 0; background: linear-gradient(110deg, transparent 30%, rgba(255,255,255,.45) 50%, transparent 70%); transform: translateX(-120%); animation: auth-sheen 3.6s ease-in-out 1.2s infinite; }
+.has-aura .btn-auth:hover { transform: translateY(-2px); box-shadow: 0 14px 30px -10px rgba(226,183,97,.6); }
+.has-aura .btn-auth:active { transform: scale(.98); }
+@keyframes auth-sheen { 45%, 100% { transform: translateX(120%); } }
+@media (prefers-reduced-motion: reduce) { .af, .auth-mark, .has-aura .auth-card > *, .has-aura .auth-form .form-group, .has-aura .btn-auth::after { animation: none !important; } }
+
+/* Field check marks and the ready state */
+.has-aura .form-group { position: relative; }
+.auth-tick { position: absolute; right: 12px; top: 39px; width: 22px; height: 22px; border-radius: 50%; background: #1f9d63; display: grid; place-items: center; transform: scale(0); transition: transform .35s cubic-bezier(.3, 1.6, .5, 1); pointer-events: none; }
+.auth-tick svg { width: 14px; height: 14px; fill: none; stroke: #fff; stroke-width: 2.4; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 20; stroke-dashoffset: 20; transition: stroke-dashoffset .3s .15s; }
+.form-group.is-valid .auth-tick { transform: scale(1); }
+.form-group.is-valid .auth-tick svg { stroke-dashoffset: 0; }
+.form-group.is-valid .auth-pw__toggle { right: 42px; }
+.auth-form.is-ready .btn-auth { box-shadow: 0 10px 28px -8px rgba(226,183,97,.7); }
+.has-aura .btn-auth[aria-busy="true"] { border-radius: 999px; }
+@media (prefers-reduced-motion: reduce) { .auth-tick, .auth-tick svg { transition: none; } }

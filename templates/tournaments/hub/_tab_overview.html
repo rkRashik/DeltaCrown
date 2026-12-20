@@ -155,6 +155,8 @@
           data-click="HubEngine.performCheckIn"
         {% elif hub_command_center.cta_action == 'enter_lobby' and hub_command_center.cta_url %}
           data-click-href="{{ hub_command_center.cta_url }}"
+        {% elif hub_command_center.cta_action == 'request_reschedule' and hub_command_center.match_id %}
+          data-click="HubEngine.requestExpiredLobbyReschedule" data-click-args='["{{ hub_command_center.match_id }}"]'
         {% elif hub_command_center.cta_action == 'respond_reschedule' and hub_command_center.match_id %}
           data-click="HubEngine.respondReschedule" data-click-args='["{{ hub_command_center.match_id }}"]'
         {% elif hub_command_center.cta_action == 'open_organizer' %}

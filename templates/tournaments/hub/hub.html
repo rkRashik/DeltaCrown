@@ -321,8 +321,9 @@
         <div id="hub-reschedule-modal-current-wrap" class="hx-kv"><small>Current time</small><b id="hub-reschedule-modal-current">--</b></div>
         <div id="hub-reschedule-modal-proposed-wrap" class="hx-kv hx-kv--wait hidden"><small>Opponent proposed</small><b id="hub-reschedule-modal-proposed">--</b></div>
         <div id="hub-reschedule-modal-datetime-wrap" class="hx-lbl">
-          <label for="hub-reschedule-modal-datetime">New time</label>
-          <div class="hx-quick" role="group" aria-label="Quick picks">
+          <label for="hub-reschedule-modal-datetime">New time <span class="hx-quick__or">or pick your own</span></label>
+          <div id="hub-reschedule-slots" class="hx-quick hidden" role="group" aria-label="Free times for both of you"></div>
+          <div id="hub-reschedule-quick" class="hx-quick" role="group" aria-label="Quick picks">
             <button type="button" data-resc-quick="30m">In 30 min</button>
             <button type="button" data-resc-quick="1h">In 1 hour</button>
             <button type="button" data-resc-quick="tonight">Tonight 9 PM</button>

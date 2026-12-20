@@ -202,3 +202,56 @@ def test_reschedule_propose_and_accept_flow_sets_pending_visibility_and_updates_
 
     request_obj = RescheduleRequest.objects.get(id=request_id)
     assert request_obj.status == RescheduleRequest.APPROVED
+
+
+def _expired_match(tournament, p1, p2, number=11, hours_ago=1):
+    return Match.objects.create(
+        tournament=tournament, round_number=1, match_number=number,
+        participant1_id=p1.id, participant1_name='Player One',
+        participant2_id=p2.id, participant2_name='Player Two',
+        state=Match.SCHEDULED, scheduled_time=timezone.now() - timedelta(hours=hours_ago),
+    )
+
+
+def test_expired_match_can_be_rescheduled_by_a_player(client, hub_tournament, hub_users, hub_registrations):
+    _, p1, p2 = hub_users
+    hub_tournament.config = {'participant_rescheduling': {'allow_participant_rescheduling': True}}
+    hub_tournament.save(update_fields=['config'])
+    match = _expired_match(hub_tournament, p1, p2)
+    url = reverse('tournaments:hub_match_reschedule_propose_api', kwargs={'slug': hub_tournament.slug, 'match_id': match.id})
+    client.force_login(p1)
+    resp = client.post(url, data=json.dumps({'new_time': (timezone.now() + timedelta(hours=3)).isoformat()}), content_type='application/json')
+    assert resp.status_code == 200 and resp.json()['success'] is True
+
+
+def test_reschedule_slots_skip_busy_times_and_stay_in_the_future(client, hub_tournament, hub_users, hub_registrations):
+    _, p1, p2 = hub_users
+    match = _expired_match(hub_tournament, p1, p2)
+    busy_at = (timezone.now() + timedelta(hours=5)).replace(minute=0, second=0, microsecond=0)
+    Match.objects.create(
+        tournament=hub_tournament, round_number=1, match_number=12,
+        participant1_id=p1.id, participant1_name='Player One',
+        participant2_id=999999, participant2_name='Other',
+        state=Match.SCHEDULED, scheduled_time=busy_at,
+    )
+    url = reverse('tournaments:hub_match_reschedule_slots_api', kwargs={'slug': hub_tournament.slug, 'match_id': match.id})
+    client.force_login(p1)
+    resp = client.get(url)
+    assert resp.status_code == 200
+    from datetime import datetime
+    for slot in resp.json()['slots']:
+        at = datetime.fromisoformat(slot['at'].replace('Z', '+00:00'))
+        assert at > timezone.now()
+        assert abs((at - busy_at).total_seconds()) >= 90 * 60
+
+
+def test_ask_organizer_notifies_and_rejects_outsiders(client, hub_tournament, hub_users, hub_registrations):
+    organizer, p1, p2 = hub_users
+    match = _expired_match(hub_tournament, p1, p2)
+    url = reverse('tournaments:hub_match_reschedule_admin_api', kwargs={'slug': hub_tournament.slug, 'match_id': match.id})
+    outsider = User.objects.create_user(username='hub-outsider', email='o@test.com', password='pass123')
+    client.force_login(outsider)
+    assert client.post(url, data='{}', content_type='application/json').status_code in (403, 404)
+    client.force_login(p1)
+    resp = client.post(url, data=json.dumps({'reason': 'Internet down'}), content_type='application/json')
+    assert resp.status_code == 200 and resp.json()['success'] is True and resp.json()['notified'] >= 1

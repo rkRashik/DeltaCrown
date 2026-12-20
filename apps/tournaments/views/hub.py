@@ -20,6 +20,7 @@ from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.cache import cache
+from django.contrib.auth import get_user_model
 from django.db import models
 from django.db.models import Q
 from django.http import JsonResponse
@@ -1612,7 +1613,7 @@ def _resolve_hub_command_center_core(
         countdown_text = 'EXPIRED'
         countdown_target = ''
         if lobby_can_reschedule:
-            cta_action = 'open_matches'
+            cta_action = 'request_reschedule'
             cta_label = 'Request Reschedule'
         else:
             cta_action = 'open_matches'
@@ -6062,7 +6063,9 @@ class HubMatchRescheduleProposalAPIView(LoginRequiredMixin, View):
 
         now = timezone.now()
         deadline_at = match.scheduled_time - timedelta(minutes=policy['deadline_minutes_before'])
-        if now > deadline_at:
+        # An expired match (its time already passed) can always be re-proposed: that is the point of the request.
+        expired = match.scheduled_time <= now
+        if now > deadline_at and not expired:
             return _json_response({'error': 'proposal_deadline_passed', 'deadline_at': deadline_at.isoformat()}, status=400, cache_control='no-store')
 
         existing_pending = RescheduleRequest.objects.filter(
@@ -6110,7 +6113,7 @@ class HubMatchRescheduleProposalAPIView(LoginRequiredMixin, View):
             new_time=new_time,
             reason=reason,
             status=RescheduleRequest.PENDING,
-            expires_at=match.scheduled_time,
+            expires_at=(now + timedelta(hours=24)) if expired else match.scheduled_time,
         )
 
         target_participant_id = match.participant2_id if actor_side == 1 else match.participant1_id
@@ -6143,6 +6146,84 @@ class HubMatchRescheduleProposalAPIView(LoginRequiredMixin, View):
             'request': _serialize_reschedule_request(proposal),
             'deadline_at': deadline_at.isoformat(),
         }, cache_control='no-store')
+
+
+def _reschedule_match_for_player(request, slug, match_id):
+    """Shared guard for the slot and organizer endpoints: returns (tournament, match, side) or a JSON error response."""
+    tournament = get_object_or_404(Tournament.objects.select_related('game', 'lobby'), slug=slug)
+    registration = _get_user_registration(request.user, tournament)
+    match = get_object_or_404(Match, id=match_id, tournament=tournament, is_deleted=False)
+    side = _resolve_user_match_side(request.user, tournament, match, registration)
+    if side not in (1, 2):
+        return _json_response({'error': 'not_match_participant'}, status=403, cache_control='no-store')
+    return tournament, match, side
+
+
+class HubMatchRescheduleSlotsAPIView(LoginRequiredMixin, View):
+    """GET free kick-off times for both sides of a match, inside the next 72 hours (never past the event's end)."""
+
+    def get(self, request, slug, match_id):
+        found = _reschedule_match_for_player(request, slug, match_id)
+        if not isinstance(found, tuple):
+            return found
+        tournament, match, _side = found
+        now = timezone.now()
+        start = now + timedelta(minutes=30)
+        end = now + timedelta(hours=72)
+        if tournament.tournament_end and tournament.tournament_end < end:
+            end = tournament.tournament_end
+        sides = [pid for pid in (match.participant1_id, match.participant2_id) if pid]
+        busy = list(
+            Match.objects.filter(
+                tournament=tournament, is_deleted=False,
+                state__in=[Match.SCHEDULED, Match.CHECK_IN, Match.READY, Match.LIVE],
+                scheduled_time__gte=start - timedelta(hours=2), scheduled_time__lte=end + timedelta(hours=2),
+            ).exclude(id=match.id).filter(
+                models.Q(participant1_id__in=sides) | models.Q(participant2_id__in=sides)
+            ).values_list('scheduled_time', flat=True)
+        )
+        slots = []
+        t = timezone.localtime(start).replace(minute=0, second=0, microsecond=0) + timedelta(hours=1)
+        while t <= end and len(slots) < 8:
+            if 12 <= t.hour <= 22 and all(abs((t - b).total_seconds()) >= 90 * 60 for b in busy):
+                slots.append({'at': t.isoformat(), 'label': t.strftime('%a %d %b, %I:%M %p').replace(' 0', ' ')})
+            t += timedelta(hours=1)
+        return _json_response({'slots': slots, 'window_end': end.isoformat()}, cache_control='no-store')
+
+
+class HubMatchRescheduleAdminAPIView(LoginRequiredMixin, View):
+    """POST: ask the organizer to reschedule (no shared slot worked). Notifies the organizer and staff in-app and by email."""
+
+    def post(self, request, slug, match_id):
+        found = _reschedule_match_for_player(request, slug, match_id)
+        if not isinstance(found, tuple):
+            return found
+        tournament, match, _side = found
+        try:
+            body = json.loads(request.body or '{}')
+        except (json.JSONDecodeError, ValueError):
+            body = {}
+        reason = (body.get('reason') or '').strip()[:500] if isinstance(body, dict) else ''
+        staff_ids = set(TournamentStaffAssignment.objects.filter(tournament=tournament, is_active=True).values_list('user_id', flat=True))
+        if tournament.organizer_id:
+            staff_ids.add(tournament.organizer_id)
+        recipients = list(get_user_model().objects.filter(id__in=staff_ids))
+        title = f"Reschedule request: {match.participant1_name or 'Player 1'} vs {match.participant2_name or 'Player 2'}"
+        text = f"{request.user.get_username()} asked for a new time for match #{match.match_number or match.id} in {tournament.name}." + (f" Reason: {reason}" if reason else '')
+        url = f'/toc/{tournament.slug}/'
+        try:
+            from apps.notifications.services import notify
+            notify(recipients, event='match_reschedule_admin_request', title=title, body=text, url=url, tournament=tournament, match=match, dedupe=False)
+        except Exception:
+            logger.exception('reschedule admin notify failed')
+        emails = [u.email for u in recipients if u.email]
+        if emails:
+            try:
+                from django.core.mail import send_mail
+                send_mail(title, text + f"\n\nOpen the TOC: {request.build_absolute_uri(url)}", None, emails, fail_silently=True)
+            except Exception:
+                logger.exception('reschedule admin email failed')
+        return _json_response({'success': True, 'notified': len(recipients)}, cache_control='no-store')
 
 
 class HubMatchRescheduleRespondAPIView(LoginRequiredMixin, View):
