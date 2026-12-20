@@ -1,9 +1,8 @@
 """Fail-closed database and integration isolation (OL-ISO-01).
 
 Hosted databases are reachable only from the production runtime (Render sets ``RENDER``). Everywhere else
-(laptops, pytest, CI, scripts, agents) the connection is refused *before* a socket is opened. The single
-escape hatch for deliberate read-only ops work is ``OWNLOBBY_ALLOW_HOSTED_DB=<exact host>``; it is never
-honoured in a test, CI or QA context. Pure functions: no Django import, so tests need no database.
+(laptops, pytest, CI, scripts, agents) the connection is refused *before* a socket is opened. There is no
+override: hosted databases are reached only from the Render runtime. Pure functions: no Django import, so tests need no database.
 """
 from __future__ import annotations
 
@@ -16,7 +15,11 @@ _TEST_MARKERS = ("test", "qa", "uat", "smoke")
 # Credentials for real providers: a test run must never see them.
 SCRUB_PREFIXES = (
     "SUPABASE_", "CLOUDINARY", "AWS_", "S3_", "EMAIL_HOST", "RESEND_", "DISCORD_", "SENTRY_", "GOOGLE_",
-    "GEMINI_", "RIOT_", "STEAM_", "REDIS_", "CELERY_BROKER", "SMTP_", "MEDIA_PUBLIC_", "MEDIA_PRIVATE_", "OWNLOBBY_ALLOW_HOSTED_DB",
+    "GEMINI_", "RIOT_", "STEAM_", "REDIS_", "CELERY_BROKER", "SMTP_", "MEDIA_PUBLIC_", "MEDIA_PRIVATE_",
+    # legacy / project-specific names
+    "DeltaCrown", "EPIC_", "NEON_", "R2_", "CLOUDFLARE_", "DB_HOST", "DB_USER", "DB_PASSWORD", "DB_NAME", "DB_PORT",
+    "DATABASE_URL_AUDIT", "OWNLOBBY_MEDIA_MODE", "MEDIA_STORAGE_VERIFIED", "MEDIA_RESTORE_VERIFIED",
+    "MEDIA_LEGACY_PRIVACY_VERIFIED", "ENABLE_PAYMENT_GATEWAY",
 )
 
 
@@ -41,42 +44,23 @@ def is_test_context(env=None, argv=None, modules=None) -> bool:
     )
 
 
-_READ_FIRST = {"select", "show", "explain", "begin", "commit", "rollback", "savepoint", "release", "set", "reset", "start", "end"}
-_WRITE_WORDS = re.compile(r"\b(insert|update|delete|merge|truncate|drop|alter|create|grant|revoke|copy|call|do|vacuum)\b", re.I)
-
-
-def assert_read_only_sql(sql) -> None:
-    """Raise HostedDatabaseRefused unless ``sql`` is a read statement (hosted override sessions)."""
-    text = re.sub(r"--[^\n]*|/\*.*?\*/", " ", str(sql), flags=re.S).strip().lower()
-    first = text.split(None, 1)[0] if text else ""
-    if first not in _READ_FIRST and first != "with":
-        raise HostedDatabaseRefused("Hosted database override is read-only; refused statement: %s" % first)
-    if first in ("select", "with", "explain") and _WRITE_WORDS.search(re.sub(r"'[^']*'", "''", text)):
-        raise HostedDatabaseRefused("Hosted database override is read-only; write keyword in query")
-
-
-def check_connection(host, name="", env=None, argv=None, modules=None):
-    """Raise HostedDatabaseRefused unless connecting to ``host`` is safe; returns 'read_only' for an override."""
+def check_connection(host, name="", env=None, argv=None, modules=None) -> None:
+    """Raise HostedDatabaseRefused unless connecting to ``host`` is safe in this process."""
     env = os.environ if env is None else env
     if is_local_host(host):
         return
     testing = is_test_context(env, argv, modules)
     if env.get("RENDER") and not testing:
         return
-    allowed = (env.get("OWNLOBBY_ALLOW_HOSTED_DB") or "").strip().lower()
-    if allowed and allowed == str(host).strip().lower() and not testing:
-        sys.stderr.write(f"[db-guard] hosted database override active for {host}: read-only\n")
-        return "read_only"
     where = "a test/CI/QA context" if testing else "a non-production environment"
     raise HostedDatabaseRefused(
         f"Refusing to connect to hosted database host {host!r} from {where}. Use the local Postgres "
-        "(ops/docker-compose.test.yml). Deliberate read-only ops work outside tests: set "
-        "OWNLOBBY_ALLOW_HOSTED_DB to the exact host."
+        "(ops/docker-compose.test.yml); see .env.example."
     )
 
 
 def scrub_integration_env(env=None) -> list[str]:
-    """Drop real provider credentials from ``env`` for test runs; returns the removed names."""
+    """Drop real provider credentials from ``env`` (tests and local development); returns the removed names."""
     env = os.environ if env is None else env
     removed = [k for k in list(env) if k.startswith(SCRUB_PREFIXES)]
     for k in removed:
