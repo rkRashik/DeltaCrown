@@ -155,3 +155,7 @@ These are **SAFE** for local testing. They match `settings_test.py` expectations
                └─► Pytest Execution
                    └─► Uses DATABASE_URL_TEST
 ```
+
+## Database isolation guard (OL ISO-01)
+
+Outside the Render production runtime the app refuses to open a connection to any non-local database (`deltacrown/db_guard.py`), and tests/CI never honour an override. Use the local Postgres from `docker-compose.test.yml` (`DATABASE_URL_TEST=postgresql://dcadmin:dcpass123@localhost:5433/ownlobby_test`). For deliberate read-only ops work outside tests, set `OWNLOBBY_ALLOW_HOSTED_DB` to the exact hostname for that one shell.

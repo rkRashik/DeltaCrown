@@ -646,6 +646,10 @@ if is_pooled_database:
         os.getenv('DB_DISABLE_SERVER_SIDE_CURSORS', 'True').lower() == 'true'
     )
 
+# OL-ISO-01: guarded backend refuses hosted databases outside the Render production runtime.
+if db_config.get('ENGINE') == 'django.db.backends.postgresql':
+    db_config['ENGINE'] = 'deltacrown.db_backend'
+
 DATABASES = {
     'default': db_config
 }
