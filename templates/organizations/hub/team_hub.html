@@ -28,7 +28,7 @@
   <header class="th-hero">
     <i class="th-floor" aria-hidden="true"></i><i class="th-orb th-orb--a" aria-hidden="true"></i><i class="th-orb th-orb--b" aria-hidden="true"></i>
     <div class="th-hero__copy">
-      <span class="th-kicker"><svg class="tl-i" aria-hidden="true"><use href="#hm-shield-check"/></svg>Team hub</span>
+      <span class="th-kicker"><svg class="tl-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Top 5 right now</span>
       <h1>Find your <em>squad</em>.</h1>
       <p>Join a roster, scout rivals, or build your own and climb the ranks.</p>
       <div class="th-cta">
@@ -44,23 +44,25 @@
       </dl>
     </div>
 
-    {% if spotlight_teams %}
-    <div class="th-deck" data-th-reel aria-roledescription="carousel" aria-label="Spotlight teams">
-      {% for item in spotlight_teams %}
-      <a class="th-spot" href="{{ item.team.get_absolute_url }}" data-th-slide {% if not forloop.first %}data-pos="1"{% else %}data-pos="0"{% endif %}>
-        <span class="th-spot__art">{% if item.team.banner %}<img src="{% image_url item.team.banner 'card' %}" alt="" decoding="async">{% endif %}</span>
+    {% if rankings_preview %}
+    <div class="th-deck" data-th-reel aria-roledescription="carousel" aria-label="Top five teams">
+      {% for e in rankings_preview|slice:":5" %}
+      <a class="th-spot tier-{{ e.tier|default:'rookie'|slugify }}" href="{{ e.team_url|default:'#' }}" data-th-slide data-pos="{% if forloop.first %}0{% else %}1{% endif %}">
+        <span class="th-spot__art">{% if e.team_banner_url %}<img src="{{ e.team_banner_url }}" alt="" decoding="async">{% endif %}</span>
+        <i class="th-spot__scan" aria-hidden="true"></i>
+        <span class="th-spot__no" aria-hidden="true">{{ e.rank }}</span>
         <span class="th-spot__body">
-          <span class="th-spot__crest">{% if item.team.logo %}<img src="{% image_url item.team.logo 'thumb' %}" alt="" decoding="async">{% else %}{{ item.team.tag|default:item.team.name|slice:":3"|upper }}{% endif %}</span>
+          <span class="th-spot__crest">{% if e.team_logo_url %}<img src="{{ e.team_logo_url }}" alt="" decoding="async">{% else %}{{ e.team_tag|default:e.team_name|slice:":3"|upper }}{% endif %}<i class="th-tierchip" title="{{ e.tier|title }}">{% include "partials/hm_tier_icon.html" with name=e.tier|title %}</i></span>
           <span class="th-spot__txt">
-            <span class="th-chip"><svg class="tl-i" aria-hidden="true"><use href="#hm-{% if item.badge_text == 'Recruiting' %}user-plus{% elif item.badge_text == 'Just Launched' %}sparkles{% else %}crown{% endif %}"/></svg>{{ item.badge_text }}</span>
-            <b>{{ item.team.name }}</b>
-            <small>{{ item.team.get_game_display|default:"Esports" }}</small>
+            <b>{{ e.team_name }}</b>
+            <small>{% if e.game_name %}{{ e.game_name }}{% else %}{{ e.tier|title }}{% endif %}</small>
           </span>
+          <span class="th-spot__rp">{{ e.score|intcomma }}<small>RP</small></span>
         </span>
       </a>
       {% endfor %}
-      {% if spotlight_teams|length > 1 %}
-      <div class="th-dots" role="tablist" aria-label="Choose spotlight">{% for item in spotlight_teams %}<button type="button" role="tab" aria-label="{{ item.team.name }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}" data-th-dot></button>{% endfor %}</div>
+      {% if rankings_preview|length > 1 %}
+      <div class="th-thumbs" role="tablist" aria-label="Choose team">{% for e in rankings_preview|slice:":5" %}<button type="button" role="tab" aria-label="{{ e.team_name }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}" data-th-dot>{% if e.team_logo_url %}<img src="{{ e.team_logo_url }}" alt="" decoding="async">{% else %}{{ e.team_tag|default:e.team_name|slice:":2"|upper }}{% endif %}</button>{% endfor %}</div>
       {% endif %}
     </div>
     {% endif %}

@@ -131,7 +131,7 @@
 
     {# ───────── Numbers ───────── #}
     <section class="db-stats" aria-label="Your numbers">
-      <a class="db-stat db-tier tier-{{ rank.tier|default:'Rookie'|slugify }}" href="/leaderboards/" style="--tc:{{ rank.tier_color|default:'#94A3B8' }}">
+      <a class="db-stat db-stat--rank db-tier tier-{{ rank.tier|default:'Rookie'|slugify }}" href="/leaderboards/" style="--tc:{{ rank.tier_color|default:'#94A3B8' }}">
         <span class="db-glyph">{% include "partials/hm_tier_icon.html" with name=rank.tier|default:"Rookie" %}</span>
         <span class="db-stat__t"><small>Rank</small><b>{{ rank.tier|default:"Rookie" }}</b><i>{% if rank.cp %}{{ rank.cp }} pts{% else %}Unranked{% endif %}</i></span>
       </a>
@@ -139,11 +139,11 @@
         <span class="db-pie" style="--p:{{ match_stats.win_rate }}"><b>{{ match_stats.win_rate }}%</b></span>
         <span class="db-stat__t"><small>Win rate</small><b>{{ match_stats.wins }}<em>W</em> {{ match_stats.losses }}<em>L</em></b><i>{{ match_stats.total }} played</i></span>{% if form %}<span class="db-form" aria-label="Last {{ form|length }} results">{% for r in form %}<em class="is-{{ r }}" title="{% if r == 'W' %}Win{% elif r == 'L' %}Loss{% else %}Draw{% endif %}">{{ r }}</em>{% endfor %}</span>{% endif %}
       </div>
-      <a class="db-stat" href="{% url 'tournaments:browse' %}">
+      <a class="db-stat db-stat--ev" href="{% url 'tournaments:browse' %}">
         <span class="db-glyph db-glyph--gold"><svg class="tl-i db-i ic-trophy" aria-hidden="true"><use href="#hm-trophy"/></svg></span>
         <span class="db-stat__t"><small>Events</small><b>{{ tournament_count }}</b><i>{{ platform_tournament_count }} on the platform</i></span>
       </a>
-      <div class="db-stat">
+      <div class="db-stat db-stat--coin">
         <span class="db-glyph db-glyph--amber"><svg class="tl-i db-i ic-coin" aria-hidden="true"><use href="#hm-coins"/></svg></span>
         <span class="db-stat__t"><small>Coins</small><b id="dbCoins">{{ wallet.balance|floatformat:0|intcomma }}</b><i>{% if dr %}{{ dr.best_streak }} day best streak{% else %}Wallet balance{% endif %}</i></span>
       </div>
