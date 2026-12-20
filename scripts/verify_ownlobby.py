@@ -127,6 +127,15 @@ REVIEWED_URL_TAGS = {
     "templates/Arena.html": [
         "{% url 'siteui:arena_data' %}",
     ],
+    # Dashboard rewrite: one responsive page; the phone and desktop copies and their hard-coded team links became one set.
+    "templates/dashboard/index.html": [
+        "{% url 'user_profile:profile' username=request.user.username %}",
+        "{% url 'tournaments:browse' %}",
+        "{% url 'tournaments:browse' %}",
+        "{% url 'tournaments:browse' %}",
+        "{% url 'organizations:team_directory' %}",
+        "{% url 'organizations:team_create' %}",
+    ],
     # Hub rewrite: the bottom dock links to the leaderboard and the two support links became one header button.
     "templates/tournaments/hub/hub.html": [
         "{% url 'tournaments:detail' slug=tournament.slug %}",
@@ -149,12 +158,6 @@ def url_contract_changed(name, before, source):
     if name in REVIEWED_URL_TAGS:
         return current != REVIEWED_URL_TAGS[name]
     expected = url_routes(before)
-    if name == "templates/dashboard/index.html":
-        expected = [
-            "{% url 'user_profile:profile_settings_section' section='game-passports' %}"
-            if route == "{% url 'user_profile:settings' %}" else route
-            for route in expected
-        ]
     return expected != current
 
 
