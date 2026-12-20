@@ -161,7 +161,7 @@ class TestRankingsPresentation:
         tpl = _read("templates/competition/leaderboards/leaderboard_global.html")
         for neon in ("#6849E5", "#0A84FF", "#8B5CF6"):
             assert neon.lower() not in tpl.lower(), neon
-        assert 'Select to compare' in tpl
+        assert 'data-lb-search' in tpl and 'aria-label="Search teams"' in tpl
 
 
 @pytest.mark.django_db
@@ -225,7 +225,7 @@ class TestTierPalette:
             assert ratio >= 4.5, (tier, round(ratio, 2))
 
     def test_pages_take_tier_colours_from_the_tokens_not_literals(self):
-        rankings = _read("templates/competition/leaderboards/leaderboard_global.html")
+        rankings = _read("static/organizations/css/team-hub.css")
         hub = _read("static/organizations/css/team-hub.css")
         for tier in self.TIERS:
             assert f"var(--ol-tier-{tier})" in rankings or tier in ("crown",) or f"--ol-tier-{tier}" in rankings

@@ -169,9 +169,9 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        self.assertIn("Live Scouting Network", html)
+        self.assertIn("Recruiting now", html)
         self.assertIn("Scouting Grounds", html)
-        self.assertIn("Build your roster. Find your team.", html)
+        self.assertIn("Find your squad. Fill the roster.", html)
         self.assertIn("LFP", html)
         self.assertIn("LFT", html)
         self.assertIn("Directory IGL", html)
@@ -190,9 +190,9 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        self.assertIn("Live Scouting Network", html)
+        self.assertIn("Recruiting now", html)
         self.assertIn("Scouting Grounds", html)
-        self.assertIn("Build your roster. Find your team.", html)
+        self.assertIn("Find your squad. Fill the roster.", html)
         self.assertIn("Browse all games", html)
         self.assertIn("Find Route Controller", html)
         self.assertIn("Controller role from clean route.", html)
@@ -210,7 +210,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        self.assertIn("Live Scouting Network", html)
+        self.assertIn("Recruiting now", html)
         self.assertIn("Legacy Route IGL", html)
         self.assertIn("Old query URL still works.", html)
 
@@ -467,7 +467,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
         html = response.content.decode()
         self.assertIn("Team Directory", html)
         self.assertNotIn("Players Looking For Team", html)
-        self.assertNotIn("Live Scouting Network", html)
+        self.assertNotIn("Recruiting now", html)
 
     def test_recruiting_directory_platform_filter_matches_recruitment_position(self):
         pc_team = self._team("PC Protocol", "pc-protocol")

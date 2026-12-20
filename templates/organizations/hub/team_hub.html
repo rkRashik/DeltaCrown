@@ -95,7 +95,7 @@
       <section class="th-sec" aria-labelledby="th-rank-h">
         <header class="th-sec__h">
           <h2 id="th-rank-h"><svg class="tl-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Top teams{% if selected_game %} <small>{{ selected_game.display_name }}</small>{% endif %}</h2>
-          <a class="th-more" href="{% if selected_game %}{% url 'competition:leaderboard_game' selected_game.slug %}{% else %}{% url 'competition:leaderboard_global' %}{% endif %}">Full ranking<svg class="tl-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></a>
+          <a class="th-more" href="{% url 'competition:leaderboard_global' %}{% if selected_game %}?game={{ selected_game.short_code|urlencode }}{% endif %}">Full ranking<svg class="tl-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></a>
         </header>
         {% if rankings_preview %}
         {% with top=rankings_preview.0.score %}

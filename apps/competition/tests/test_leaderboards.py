@@ -20,7 +20,7 @@ class TestLeaderboardViews:
         """Should show leaderboard when feature enabled."""
         response = client.get(reverse('competition:leaderboard_global'))
         assert response.status_code == 200
-        assert b'global leaderboard' in response.content.lower()
+        assert b"team rankings" in response.content.lower()
     
     @override_settings(COMPETITION_APP_ENABLED=True)
     def test_leaderboard_global_tier_filter(self, client):

@@ -36,6 +36,7 @@
   -webkit-font-smoothing:antialiased;
   padding-bottom:40px;
 }
+html[data-ol-theme="light"] .dc-find-v2,
 .dc-find-v2[data-theme="light"]{
   --dc-bg:var(--dc-ink-50); --dc-surface-1:var(--dc-ink-0); --dc-surface-2:var(--dc-ink-25); --dc-surface-3:var(--dc-ink-75);
   --dc-overlay:rgba(8,9,12,0.40);
@@ -61,16 +62,17 @@
    We reset the properties our own rules don't already set, so nothing
    bleeds through. Our scoped rules below still win on everything they set. */
 .dc-find-v2 .btn,.dc-find-v2 .chip,.dc-find-v2 .glass,.dc-find-v2 .card{ border:0; background-image:none; }
+.dc-find-v2 .glass{ background-image:none !important; } /* site tailwind .glass paints a dark gradient on top of the theme surface */
 .dc-find-v2 .chip{ background:transparent; }
 .dc-find-v2 .drawer{ border-right:0; }
 
 /* ---------- atmospheric background ---------- */
 .dc-find-v2 .aurora{ position:absolute; inset:0; z-index:0; overflow:hidden; pointer-events:none; }
 .dc-find-v2 .aurora b{ position:absolute; display:block; border-radius:50%; filter:blur(90px); opacity:.55; will-change:transform; }
-.dc-find-v2 .aurora .a1{ width:680px; height:680px; left:-160px; top:-220px; background:radial-gradient(circle at 30% 30%,rgba(104,73,229,.55),transparent 70%); animation:dcft-drift1 26s ease-in-out infinite; }
-.dc-find-v2 .aurora .a2{ width:720px; height:720px; right:-200px; top:-260px; background:radial-gradient(circle at 70% 30%,rgba(10,132,255,.45),transparent 70%); animation:dcft-drift2 32s ease-in-out infinite; }
+.dc-find-v2 .aurora .a1{ width:680px; height:680px; left:-160px; top:-220px; background:radial-gradient(circle at 30% 30%,rgba(104,73,229,.32),transparent 70%); animation:dcft-drift1 26s ease-in-out infinite; }
+.dc-find-v2 .aurora .a2{ width:720px; height:720px; right:-200px; top:-260px; background:radial-gradient(circle at 70% 30%,rgba(207,167,90,.22),transparent 70%); animation:dcft-drift2 32s ease-in-out infinite; }
 .dc-find-v2 .aurora .a3{ width:560px; height:560px; left:38%; top:8%; background:radial-gradient(circle,rgba(207,167,90,.16),transparent 70%); animation:dcft-drift3 38s ease-in-out infinite; }
-.dc-find-v2[data-theme="light"] .aurora b{ opacity:.4; }
+html[data-ol-theme="light"] .dc-find-v2 .aurora b{ opacity:.4; }
 @keyframes dcft-drift1{ 0%,100%{ transform:translate(0,0) scale(1);} 50%{ transform:translate(80px,60px) scale(1.12);} }
 @keyframes dcft-drift2{ 0%,100%{ transform:translate(0,0) scale(1);} 50%{ transform:translate(-90px,40px) scale(1.08);} }
 @keyframes dcft-drift3{ 0%,100%{ transform:translate(0,0) scale(1);} 50%{ transform:translate(-40px,80px) scale(1.15);} }
@@ -91,7 +93,7 @@
 /* glass */
 .dc-find-v2 .glass{ position:relative; background:color-mix(in srgb,var(--dc-surface-1) 86%,transparent); backdrop-filter:blur(20px) saturate(150%); -webkit-backdrop-filter:blur(20px) saturate(150%); border-radius:22px; box-shadow:var(--dc-shadow-2),inset 0 1px 0 rgba(255,255,255,.04); }
 .dc-find-v2 .glass::after{ content:''; position:absolute; inset:0; border-radius:inherit; padding:1px; background:linear-gradient(160deg,rgba(255,255,255,.16),rgba(255,255,255,.02) 40%,transparent 70%); -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; pointer-events:none; }
-.dc-find-v2[data-theme="light"] .glass::after{ background:linear-gradient(160deg,rgba(255,255,255,.9),rgba(0,0,0,.04) 50%,transparent); }
+html[data-ol-theme="light"] .dc-find-v2 .glass::after{ background:linear-gradient(160deg,rgba(255,255,255,.9),rgba(0,0,0,.04) 50%,transparent); }
 
 /* ============================================================ ROLE / THEME BAR */
 .dc-find-v2 .ft-toolbar{ display:flex; align-items:center; gap:14px; padding:18px 0 0; flex-wrap:wrap; }
@@ -114,12 +116,12 @@
 .dc-find-v2 .btn i{ font-size:15px; }
 .dc-find-v2 .btn-sm{ height:38px; padding:0 15px; font-size:13px; border-radius:12px; }
 .dc-find-v2 .btn-block{ width:100%; }
-.dc-find-v2 .btn-primary{ background:linear-gradient(180deg,#2997FF,#0A84FF); color:#fff; box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 12px 28px -12px rgba(10,132,255,.7),0 1px 2px rgba(4,6,10,.2); }
-.dc-find-v2 .btn-primary:hover{ box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 16px 34px -12px rgba(10,132,255,.85); }
+.dc-find-v2 .btn-primary{ background:linear-gradient(180deg,#E8C47A,#CFA75A); color:#1a1204; box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 12px 28px -12px rgba(207,167,90,.7),0 1px 2px rgba(4,6,10,.2); }
+.dc-find-v2 .btn-primary:hover{ box-shadow:inset 0 1px 0 rgba(255,255,255,.3),0 16px 34px -12px rgba(207,167,90,.85); }
 .dc-find-v2 .btn-secondary{ background:rgba(255,255,255,.06); color:var(--dc-fg); backdrop-filter:blur(20px); box-shadow:inset 0 0 0 1px var(--dc-stroke),inset 0 1px 0 rgba(255,255,255,.06); }
-.dc-find-v2[data-theme="light"] .btn-secondary{ background:rgba(255,255,255,.72); box-shadow:inset 0 0 0 1px var(--dc-stroke); }
+html[data-ol-theme="light"] .dc-find-v2 .btn-secondary{ background:rgba(255,255,255,.72); box-shadow:inset 0 0 0 1px var(--dc-stroke); }
 .dc-find-v2 .btn-violet{ background:rgba(132,112,238,.16); color:#B8A6F2; box-shadow:inset 0 0 0 1px rgba(132,112,238,.26); }
-.dc-find-v2[data-theme="light"] .btn-violet{ background:rgba(104,73,229,.08); color:#4F33C2; box-shadow:inset 0 0 0 1px rgba(104,73,229,.18); }
+html[data-ol-theme="light"] .dc-find-v2 .btn-violet{ background:rgba(104,73,229,.08); color:#4F33C2; box-shadow:inset 0 0 0 1px rgba(104,73,229,.18); }
 .dc-find-v2 .btn-ghost{ background:var(--dc-surface-3); color:var(--dc-fg); }
 .dc-find-v2 .btn-ghost:hover{ background:var(--dc-stroke); }
 .dc-find-v2 .btn-gold{ background:linear-gradient(180deg,#E2C588,#CFA75A); color:#2A1F08; box-shadow:inset 0 1px 0 rgba(255,255,255,.4),0 10px 24px -12px rgba(207,167,90,.7); }
@@ -137,7 +139,7 @@
 .dc-find-v2 .pulse-dot::after{ content:''; position:absolute; inset:0; border-radius:999px; background:inherit; animation:dcft-ping 1.8s cubic-bezier(0,0,.2,1) infinite; }
 @keyframes dcft-ping{ 75%,100%{ transform:scale(2.6); opacity:0; } }
 
-.dc-find-v2 .hero h1{ font-family:var(--dc-font-display); font-weight:800; font-size:clamp(36px,5vw,60px); line-height:1; letter-spacing:-.035em; margin:22px 0 0; color:var(--dc-fg); }
+.dc-find-v2 .hero h1{ font-family:var(--dc-font-display); font-weight:800; font-size:clamp(32px,4.2vw,50px); line-height:1; letter-spacing:-.035em; margin:22px 0 0; color:var(--dc-fg); }
 .dc-find-v2 .hero .sub{ font-size:clamp(15px,1.6vw,19px); line-height:1.5; color:var(--dc-fg-muted); max-width:600px; margin:18px 0 0; }
 
 .dc-find-v2 .command-bar{ display:flex; flex-wrap:wrap; gap:11px; margin-top:28px; padding:9px; border-radius:20px; background:color-mix(in srgb,var(--dc-surface-1) 82%,transparent); backdrop-filter:blur(18px); border:1px solid var(--dc-stroke); box-shadow:var(--dc-shadow-2); }
@@ -212,7 +214,7 @@
 
 .dc-find-v2 .rail-card{ position:relative; background:color-mix(in srgb,var(--dc-surface-1) 84%,transparent); backdrop-filter:blur(18px) saturate(150%); -webkit-backdrop-filter:blur(18px) saturate(150%); border-radius:20px; padding:20px; box-shadow:var(--dc-shadow-2); contain:layout style; }
 .dc-find-v2 .rail-card::after{ content:''; position:absolute; inset:0; border-radius:inherit; padding:1px; background:linear-gradient(160deg,rgba(255,255,255,.14),transparent 60%); -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; pointer-events:none; }
-.dc-find-v2[data-theme="light"] .rail-card::after{ background:linear-gradient(160deg,rgba(255,255,255,.9),transparent 60%); }
+html[data-ol-theme="light"] .dc-find-v2 .rail-card::after{ background:linear-gradient(160deg,rgba(255,255,255,.9),transparent 60%); }
 
 /* sticky rails — wheel friendly */
 .dc-find-v2 .filter-rail,.dc-find-v2 .insights-rail{ position:sticky; top:88px; align-self:start; max-height:calc(100vh - 104px); overflow-y:auto; display:flex; flex-direction:column; gap:18px; padding-right:8px; margin-right:-8px; scrollbar-width:thin; scrollbar-color:transparent transparent; scroll-behavior:smooth; }
@@ -305,11 +307,11 @@
 .dc-find-v2 .afilter{ display:inline-flex; align-items:center; gap:6px; padding:6px 7px 6px 12px; border-radius:999px; background:var(--dc-tint-azure); border:1px solid color-mix(in srgb,var(--dc-azure-500) 30%,transparent); color:var(--dc-azure-400); font-size:12px; font-weight:600; }
 .dc-find-v2 .afilter button{ border:none; background:color-mix(in srgb,var(--dc-azure-500) 20%,transparent); color:inherit; width:17px; height:17px; border-radius:999px; display:inline-flex; align-items:center; justify-content:center; font-size:10px; }
 
-.dc-find-v2 .card-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(340px,1fr)); gap:20px; }
+.dc-find-v2 .card-grid{ display:grid; grid-template-columns:repeat(auto-fill,minmax(270px,1fr)); gap:16px; }
 @media (max-width:500px){ .dc-find-v2 .card-grid{ grid-template-columns:1fr; } }
 
 /* ===================== SCOUTING CARDS ===================== */
-.dc-find-v2 .scard{ --g:var(--dc-azure-500); position:relative; background:color-mix(in srgb,var(--dc-surface-1) 88%,transparent); backdrop-filter:blur(14px); border:1px solid var(--dc-hair); border-radius:22px; padding:20px; box-shadow:var(--dc-shadow-2); display:flex; flex-direction:column; gap:14px; overflow:hidden; transition:transform .2s var(--dc-ease-out),box-shadow .2s,border-color .2s; }
+.dc-find-v2 .scard{ --g:var(--dc-gold-500); position:relative; background:color-mix(in srgb,var(--dc-surface-1) 88%,transparent); backdrop-filter:blur(14px); border:1px solid var(--dc-hair); border-radius:22px; padding:20px; box-shadow:var(--dc-shadow-2); display:flex; flex-direction:column; gap:14px; overflow:hidden; transition:transform .2s var(--dc-ease-out),box-shadow .2s,border-color .2s; }
 .dc-find-v2 .scard::before{ content:''; position:absolute; inset:0; border-radius:inherit; padding:1px; background:linear-gradient(150deg,color-mix(in srgb,var(--g) 40%,transparent),transparent 55%); -webkit-mask:linear-gradient(#000 0 0) content-box,linear-gradient(#000 0 0); -webkit-mask-composite:xor; mask-composite:exclude; pointer-events:none; opacity:.6; transition:opacity .2s; }
 .dc-find-v2 .scard:hover{ transform:translateY(-4px); box-shadow:var(--dc-shadow-3),0 0 0 1px color-mix(in srgb,var(--g) 30%,transparent); }
 .dc-find-v2 .scard:hover::before{ opacity:1; }

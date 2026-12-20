@@ -5,6 +5,7 @@
 {% block title %}{% if is_recruiting_filter %}Find Team - Scouting Grounds{% else %}Team Directory{% endif %} | {{ brand.name }}{% endblock %}
 {% block og_title %}{% if is_recruiting_filter %}Find Team - Scouting Grounds{% else %}Team Directory{% endif %} | {{ brand.name }}{% endblock %}
 
+{% block ol_theme %}{% if is_recruiting_filter %}{% include "partials/ol_theme_boot.html" %}{% endif %}{% endblock %}
 {% block extra_css %}
 {% if is_recruiting_filter %}{% include "partials/mobile_sheet_assets.html" %}{% endif %}
 <style>
