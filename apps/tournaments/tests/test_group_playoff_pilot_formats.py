@@ -320,6 +320,57 @@ def test_the_event_cannot_be_drawn_or_go_live_below_its_minimum(efootball, monke
     assert 'at least 8' in consumer.send_json.await_args.args[0]['message']
 
 
+def _outage_match(efootball, require_evidence):
+    from django.db.models import Sum
+    _, t = _event(efootball, players=4, groups=2)
+    Tournament.objects.filter(pk=t.pk).update(config={'lobby_policy': {'require_match_evidence': require_evidence}})
+    a, b = [r.user for r in Registration.objects.filter(tournament=t)[:2]]
+    match = Match.objects.create(tournament=t, round_number=1, match_number=1, state=Match.LIVE,
+                                 participant1_id=a.id, participant2_id=b.id, scheduled_time=timezone.now())
+    played = GroupStanding.objects.aggregate(n=Sum('matches_played'))['n']
+    return t, match, a, b, reverse('tournaments:match_room_workflow', args=[t.slug, match.id]), played
+
+
+def _report_with_proof(client, url, user, mine, theirs):
+    from django.core.files.uploadedfile import SimpleUploadedFile
+    client.force_login(user)
+    proof = SimpleUploadedFile('proof.png', b'\x89PNG\r\n\x1a\n' + b'0' * 64, content_type='image/png')
+    r = client.post(url, {'action': 'submit_result', 'score_for': mine, 'score_against': theirs, 'proof': proof})
+    assert r.status_code == 200, r.content
+    return r.json()
+
+
+@pytest.mark.django_db
+def test_storage_outage_cannot_bypass_required_evidence(efootball, client):
+    """Matching scores, evidence required, image could not be stored: held for the organizer, nothing finalized."""
+    from unittest.mock import patch
+    from django.db.models import Sum
+    from apps.tournaments.models.dispute import DisputeRecord
+    t, match, a, b, url, played = _outage_match(efootball, require_evidence=True)
+    with patch('apps.common.media.origin.is_open', return_value=True):
+        _report_with_proof(client, url, a, 2, 0)
+        reply = _report_with_proof(client, url, b, 0, 2)  # exactly mirrored
+    assert 'organizer must approve' in reply['message']
+    match.refresh_from_db()
+    assert match.state == Match.PENDING_RESULT and match.winner_id is None
+    assert [d.status for d in DisputeRecord.objects.filter(submission__match=match)] == [DisputeRecord.OPEN]
+    assert not any(s.proof_screenshot for s in match.result_submissions.all())
+    assert GroupStanding.objects.aggregate(n=Sum('matches_played'))['n'] == played
+    assert not _knockout(t).exists()
+
+
+@pytest.mark.django_db
+def test_storage_outage_still_finalizes_when_evidence_is_optional(efootball, client):
+    from unittest.mock import patch
+    t, match, a, b, url, _ = _outage_match(efootball, require_evidence=False)
+    with patch('apps.common.media.origin.is_open', return_value=True):
+        _report_with_proof(client, url, a, 2, 0)
+        reply = _report_with_proof(client, url, b, 0, 2)
+    assert 'temporarily unavailable' in reply['message']
+    match.refresh_from_db()
+    assert match.state == Match.COMPLETED and match.winner_id == a.id
+
+
 def test_organizer_can_announce_the_draw_once(client, efootball):
     from apps.tournaments.models.announcement import TournamentAnnouncement
 
