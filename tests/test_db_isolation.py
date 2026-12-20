@@ -59,7 +59,33 @@ class ConnectionGuard(unittest.TestCase):
         self.assertEqual(len(removed), 6)
 
 
+class HostedOverrideIsReadOnly(unittest.TestCase):
+    def test_override_reports_read_only(self):
+        self.assertEqual(g.check_connection(HOSTED, env={"OWNLOBBY_ALLOW_HOSTED_DB": HOSTED}, argv=["x"], modules=set()), "read_only")
+        self.assertIsNone(g.check_connection("localhost", env={}, argv=["x"], modules=set()))
+
+    def test_reads_pass_and_writes_fail(self):
+        for sql in ("SELECT 1", "  select * from t where a='delete'", "SHOW server_version", "BEGIN", "SET default_transaction_read_only = on",
+                    "WITH x AS (SELECT 1) SELECT * FROM x", "EXPLAIN SELECT created_at, updated_at FROM t", "-- c\nSELECT 1"):
+            g.assert_read_only_sql(sql)
+        for sql in ("INSERT INTO t VALUES (1)", "update t set a=1", "DELETE FROM t", "DROP TABLE t", "TRUNCATE t",
+                    "WITH d AS (DELETE FROM t RETURNING *) SELECT * FROM d", "/* x */ UPDATE t SET a=1", "ALTER TABLE t ADD c int",
+                    "COPY t TO PROGRAM 'x'", "CREATE TABLE t(a int)", "SELECT 1; DROP TABLE t", ""):
+            with self.assertRaises(g.HostedDatabaseRefused, msg=sql):
+                g.assert_read_only_sql(sql)
+
+    def test_backend_installs_the_read_only_wrapper(self):
+        src = (ROOT / "deltacrown/db_backend/base.py").read_text(encoding="utf-8")
+        self.assertIn("execute_wrappers.append(_read_only_wrapper)", src)
+        self.assertIn("default_transaction_read_only", src)
+
+
 class BackendWiring(unittest.TestCase):
+    def test_scrub_runs_after_dotenv_in_runtime_settings(self):
+        src = (ROOT / "deltacrown/settings.py").read_text(encoding="utf-8")
+        self.assertLess(src.index("load_dotenv(dotenv_path"), src.index("scrub_integration_env()"))
+        self.assertIn("is_test_context()", src)
+
     def test_guarded_backend_checks_before_connecting(self):
         src = (ROOT / "deltacrown/db_backend/base.py").read_text(encoding="utf-8")
         self.assertLess(src.index("check_connection("), src.index("super().get_new_connection"))

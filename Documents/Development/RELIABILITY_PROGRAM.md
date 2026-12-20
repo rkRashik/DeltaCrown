@@ -4,6 +4,10 @@ Opened 2026-12-20. Context: the Supabase Free org exceeded its uncached-egress q
 
 Status key: **Confirmed** = proven from code or provider data; **Hypothesis** = plausible, not yet measured.
 
+## Provider-verified facts (ChatGPT, 2026-12-20)
+
+Egress 8.125 GB (peak pooler usage 2026-12-17 to 12-19); 6,876 expired sessions not cleaned; 50 tables without RLS; 50 duplicate-index findings; Data API disabled; **no confirmed bot attack**. These raise: EGR-02 (add expired-session cleanup, `clearsessions`, as its first step), SEC-01 (RLS on the 50 tables must be reviewed against the disabled Data API before any change), and a new P2 task **DB-01** (drop duplicate indexes: needs a migration, owner approval, off-hours and a rollback plan).
+
 ## Findings so far (read-only source audit, 2026-12-20)
 
 | # | Finding | Confidence |
@@ -24,8 +28,8 @@ Priorities: P0 do now, P1 next, P2 later, P3 optional. Each task is split audit 
 
 | ID | Task | Pri | Phase | Confidence / evidence | Proposed solution | Depends | Acceptance and tests | Expected benefit | Rollout / rollback |
 |---|---|---|---|---|---|---|---|---|---|
-| ISO-01 | Fail-closed dev/test/CI database and integration isolation | P0 | 0 | F1, F2 Confirmed | Guarded Postgres backend (`deltacrown/db_backend`) refuses non-local hosts unless `RENDER` and not a test/CI context; override needs the exact host and never works in tests; `settings_test` scrubs provider credentials and forces locmem email | none | `tests/test_db_isolation.py` (12 tests, runs in the focused CI job); local suites pass on the guarded backend | Removes the path by which dev/test traffic reaches the hosted DB or providers | Ships as code; Render keeps working because `RENDER` is set. Rollback: revert the PR. Verify first deploy `/healthz/` and one DB page |
-| ISO-02 | Move hard-coded local credentials out of scripts; add `.env.example` with a local-only DB URL and a one-command local DB recipe | P1 | 0 | F8 Confirmed | env vars, document `ops/docker-compose.test.yml` | ISO-01 | grep test for literal passwords; docs | Hygiene | docs/scripts only |
+| ISO-01 | Fail-closed dev/test/CI database and integration isolation | P0 | 0 | F1, F2 Confirmed | Guarded Postgres backend (`deltacrown/db_backend`) refuses non-local hosts unless `RENDER` and not a test/CI context; override needs the exact host, never works in tests and is read-only (client-side statement filter + server default); credential scrub runs after `.env` loads; `settings_test` scrubs provider credentials and forces locmem email | none | `tests/test_db_isolation.py` (12 tests, runs in the focused CI job); local suites pass on the guarded backend | Removes the path by which dev/test traffic reaches the hosted DB or providers | Ships as code; Render keeps working because `RENDER` is set. Rollback: revert the PR. Verify first deploy `/healthz/` and one DB page |
+| ISO-02 | (`.env.example` with local-only URLs added in ISO-01) Move hard-coded local credentials out of scripts; add `.env.example` with a local-only DB URL and a one-command local DB recipe | P1 | 0 | F8 Confirmed | env vars, document `ops/docker-compose.test.yml` | ISO-01 | grep test for literal passwords; docs | Hygiene | docs/scripts only |
 | ISO-03 | Guard destructive commands (`ops_reset_neon_schema`, `verify_clean_migrate`, restore drill) | P1 | 0 | A: already guarded by backend; commands also read `DATABASE_URL` directly | require `RENDER` absent + local host or an explicit typed confirmation | ISO-01 | unit tests per command | Defence in depth | code only |
 | EGR-01 | Measure per-endpoint DB bytes on a synthetic tournament workload (Home, Arena, Detail, Hub, Match Room, TOC, notifications) | P0 | 1 | F5 Hypothesis | Local PG + `pg_stat_statements` + response-size logging; separate rows returned from execution time | ISO-01 | table of bytes per request and per query; top 10 | Replaces guesses with numbers | none (local) |
 | EGR-02 | Cut session-row traffic (F3): cache-backed sessions only with a persistent shared cache, or shrink the session payload and avoid `save` on anonymous/static-like requests | P1 | 1 | F3 | Decide after EGR-01; `cached_db` was deliberately removed (revocation), so keep DB truth and reduce payload | EGR-01 | session size histogram; auth tests | Fewer pooler bytes per request | Config + code; rollback revert |

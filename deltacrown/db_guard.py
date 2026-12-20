@@ -8,6 +8,7 @@ honoured in a test, CI or QA context. Pure functions: no Django import, so tests
 from __future__ import annotations
 
 import os
+import re
 import sys
 
 LOCAL_HOSTS = frozenset({"", "localhost", "127.0.0.1", "::1", "db", "postgres", "host.docker.internal"})
@@ -40,8 +41,22 @@ def is_test_context(env=None, argv=None, modules=None) -> bool:
     )
 
 
-def check_connection(host, name="", env=None, argv=None, modules=None) -> None:
-    """Raise HostedDatabaseRefused unless connecting to ``host`` is safe in this process."""
+_READ_FIRST = {"select", "show", "explain", "begin", "commit", "rollback", "savepoint", "release", "set", "reset", "start", "end"}
+_WRITE_WORDS = re.compile(r"\b(insert|update|delete|merge|truncate|drop|alter|create|grant|revoke|copy|call|do|vacuum)\b", re.I)
+
+
+def assert_read_only_sql(sql) -> None:
+    """Raise HostedDatabaseRefused unless ``sql`` is a read statement (hosted override sessions)."""
+    text = re.sub(r"--[^\n]*|/\*.*?\*/", " ", str(sql), flags=re.S).strip().lower()
+    first = text.split(None, 1)[0] if text else ""
+    if first not in _READ_FIRST and first != "with":
+        raise HostedDatabaseRefused("Hosted database override is read-only; refused statement: %s" % first)
+    if first in ("select", "with", "explain") and _WRITE_WORDS.search(re.sub(r"'[^']*'", "''", text)):
+        raise HostedDatabaseRefused("Hosted database override is read-only; write keyword in query")
+
+
+def check_connection(host, name="", env=None, argv=None, modules=None):
+    """Raise HostedDatabaseRefused unless connecting to ``host`` is safe; returns 'read_only' for an override."""
     env = os.environ if env is None else env
     if is_local_host(host):
         return
@@ -50,8 +65,8 @@ def check_connection(host, name="", env=None, argv=None, modules=None) -> None:
         return
     allowed = (env.get("OWNLOBBY_ALLOW_HOSTED_DB") or "").strip().lower()
     if allowed and allowed == str(host).strip().lower() and not testing:
-        sys.stderr.write(f"[db-guard] hosted database override active for {host} (read-only ops only)\n")
-        return
+        sys.stderr.write(f"[db-guard] hosted database override active for {host}: read-only\n")
+        return "read_only"
     where = "a test/CI/QA context" if testing else "a non-production environment"
     raise HostedDatabaseRefused(
         f"Refusing to connect to hosted database host {host!r} from {where}. Use the local Postgres "

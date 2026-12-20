@@ -21,6 +21,11 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Deterministic .env loading - explicit path, no override
 load_dotenv(dotenv_path=BASE_DIR / ".env", override=False)
 
+# OL-ISO-01: .env is loaded here, so test runs must drop provider credentials *after* it (never before).
+from .db_guard import is_test_context, scrub_integration_env
+if is_test_context():
+    scrub_integration_env()
+
 # Coordinated adapter/wrappers are opt-in; enabled budgets have no production defaults.
 OWNLOBBY_ASGI_LIFECYCLE = LifecycleConfig.from_environ(os.environ)
 
