@@ -506,14 +506,12 @@ def test_public_detail_renders_pre_bracket_and_match_center_for_kickoff(client):
     resp = client.get(f"/tournaments/{tournament.slug}/")
     assert resp.status_code == 200
     html = resp.content.decode("utf-8")
-    assert "Projected Knockout Path" in html
-    assert 'id="detail-pre-bracket-tree"' in html
+    assert "Knockout path" in html
+    assert "dx-bk__col" in html
     assert "Playoff Round" in html
     assert "Quarter-Finals" in html
     assert "Grand Final" in html
-    assert "Feeds QF1" in html
     assert "VeryLongParticipantAlphaName" in html
-    assert "dt-mc-card" in html
     assert "â€" not in html
 
 

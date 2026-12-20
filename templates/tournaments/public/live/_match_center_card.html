@@ -32,7 +32,7 @@
         <b class="mcc-name" data-mc-team1-name>{{ core.participant1_name }}</b>
         {% if w and w == p1 %}<span class="mcc-crown"><i data-lucide="crown"></i>Winner</span>{% endif %}
       </div>
-      <div>
+      <div class="mcc-mid">
         {% if core.state == 'live' or core.state == 'pending_result' or core.state == 'disputed' or core.is_finished %}
         <div class="mcc-score" aria-label="Score">
           <span id="mc-score1"{% if w and w != p1 %} class="is-dim"{% endif %}>{{ core.participant1_score }}</span>
