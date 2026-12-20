@@ -21,6 +21,14 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # Deterministic .env loading - explicit path, no override
 load_dotenv(dotenv_path=BASE_DIR / ".env", override=False)
 
+# OL-ISO-01: .env is loaded here, so provider credentials are dropped *after* it, for tests and for every
+# local run. Only the Render runtime keeps them; local development uses local-filesystem media.
+from .db_guard import is_test_context, scrub_integration_env
+if is_test_context() or not os.getenv("RENDER"):
+    scrub_integration_env()
+    if not is_test_context():
+        os.environ["OWNLOBBY_MEDIA_MODE"] = "local"
+
 # Coordinated adapter/wrappers are opt-in; enabled budgets have no production defaults.
 OWNLOBBY_ASGI_LIFECYCLE = LifecycleConfig.from_environ(os.environ)
 
@@ -645,6 +653,10 @@ if is_pooled_database:
     db_config['DISABLE_SERVER_SIDE_CURSORS'] = (
         os.getenv('DB_DISABLE_SERVER_SIDE_CURSORS', 'True').lower() == 'true'
     )
+
+# OL-ISO-01: guarded backend refuses hosted databases outside the Render production runtime.
+if db_config.get('ENGINE') == 'django.db.backends.postgresql':
+    db_config['ENGINE'] = 'deltacrown.db_backend'
 
 DATABASES = {
     'default': db_config

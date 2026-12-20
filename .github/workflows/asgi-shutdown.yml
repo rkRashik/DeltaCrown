@@ -52,3 +52,4 @@ jobs:
           timeout 120s python -m unittest discover -s tests -p test_lifecycle_admission.py -v
           timeout 120s python -m unittest discover -s tests -p test_daphne_shutdown.py -v
           timeout 60s python -m unittest discover -s tests -p test_release_contracts.py -v
+          timeout 60s python -m unittest discover -s tests -p test_db_isolation.py -v

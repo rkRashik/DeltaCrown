@@ -25,6 +25,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 | [OL-14](#ol-14) | Tournament experience and organizer workspace | P1 | IN PROGRESS | Complete refinement and rehearse the pilot before owner acceptance |
 | [OL-16](#ol-16) | Tournament Experience 2.0, Phases 1–5 | P1 | IN REVIEW | Consolidated owner review of entry, rewards and the player Hub |
 | [TUI](#tournament-interface-redesign-tui) | Tournament interface redesign: Hub, Detail, Match Center, Arena | P1 | IN PROGRESS | Build all work packages on `feat/tournament-ui-redesign`, test, then owner review; no deploy while a live event runs |
+| [ISO-01..SEC-06](RELIABILITY_PROGRAM.md) | Zero-cost reliability, isolation, egress, bot and security hardening program | P0 | IN REVIEW | ISO-01 database/integration isolation is the first review PR; provider evidence CHK-1..8 pending; no deploy without owner approval |
 
 ## OL-INC-01
 

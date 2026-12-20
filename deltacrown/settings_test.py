@@ -7,6 +7,11 @@ Never run tests against production database or SQLite (incompatible with Postgre
 
 import os
 import sys
+from .db_guard import scrub_integration_env
+
+# OL-ISO-01: tests never see real provider credentials (storage, email, Discord, Sentry, Redis...).
+scrub_integration_env()
+
 from .settings import *
 
 # Default to docker test DB if not explicitly set (Phase 15 fix)
@@ -72,6 +77,8 @@ if 'test' not in db_name.lower():
         "Test database name must contain 'test' to prevent accidental\n"
         "production database usage. Examples: deltacrown_test, testdb, test_db\n"
     )
+
+DATABASES['default']['ENGINE'] = 'deltacrown.db_backend'  # OL-ISO-01 connect-time guard
 
 # Test optimizations
 PASSWORD_HASHERS = [
@@ -147,3 +154,6 @@ TEAM_LEGACY_WRITE_BYPASS_ENABLED = True
 print(f"\n{'=' * 70}")
 print(f"TEST DATABASE: {DATABASES['default']['NAME']} @ {DATABASES['default']['HOST']}")
 print(f"{'=' * 70}\n")
+
+# OL-ISO-01: never deliver real email or write to a hosted object store from a test run.
+EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'

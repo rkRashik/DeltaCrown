@@ -155,3 +155,7 @@ These are **SAFE** for local testing. They match `settings_test.py` expectations
                └─► Pytest Execution
                    └─► Uses DATABASE_URL_TEST
 ```
+
+## Database isolation guard (ISO-01)
+
+Outside the Render production runtime the app refuses to open a connection to any non-local database (`deltacrown/db_guard.py`) and drops provider credentials from the environment after `.env` loads. There is no override. Local development and tests use the Postgres from `docker-compose.test.yml` (see `.env.example`); media is local-filesystem.
