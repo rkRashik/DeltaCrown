@@ -31,6 +31,8 @@ class TOCStandingsService:
         return sorted(
             rows,
             key=lambda row: (
+                # The persisted rank already applies the game's tiebreak order (head-to-head included).
+                _num(row.get("rank"), 0) if _num(row.get("rank"), 0) > 0 else 10 ** 6,
                 -_num(row.get("points"), 0),
                 -_num(row.get("wins"), 0),
                 -_num(row.get("goal_difference"), 0),

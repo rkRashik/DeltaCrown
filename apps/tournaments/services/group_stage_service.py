@@ -979,7 +979,8 @@ class GroupStageService:
             'goals_for': 'goals_for', 'goals_scored': 'goals_for', 'score_for': 'goals_for',
         }
         if not any(rule in head_to_head for rule in rules):
-            rules = [*rules, 'head_to_head']
+            # Points, then the players' own meeting(s), then goal difference and goals scored.
+            rules = [rules[0], 'head_to_head', *rules[1:]] if rules and rules[0] == 'points' else ['head_to_head', *rules]
         tied = []
 
         def mini_table(block):

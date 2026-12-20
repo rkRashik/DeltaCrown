@@ -50,6 +50,11 @@
       <img {% image_attrs dx.game_art "card,large,hero" "(min-width: 768px) 46vw, 100vw" %} alt="{{ game_spec.display_name }} artwork">
       <span class="dx-poster__spec" aria-hidden="true"></span>
     </button>
+    {% elif dx.thumb %}
+    <button type="button" class="dx-poster" data-dx-zoom="{% image_url dx.thumb 'hero' %}" aria-label="View the {{ tournament.name }} image full size">
+      <img {% image_attrs dx.thumb "card,large,hero" "(min-width: 768px) 46vw, 100vw" %} alt="{{ tournament.name }}">
+      <span class="dx-poster__spec" aria-hidden="true"></span>
+    </button>
     {% else %}
     <div class="dx-poster dx-art k-{{ dx.kind }}" role="img" aria-label="{{ game_spec.display_name|default:tournament.game.name }}">
       <span class="dx-art__bg" aria-hidden="true"></span>
