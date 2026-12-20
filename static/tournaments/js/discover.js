@@ -8,16 +8,14 @@
   document.documentElement.classList.add('js');
   if (!root) return;
 
-  /* Scroll reveal */
-  var items = root.querySelectorAll('.tl-rv');
-  if (reduce || !('IntersectionObserver' in window)) {
-    items.forEach(function (el) { el.classList.add('is-in'); });
-  } else {
-    var io = new IntersectionObserver(function (entries) {
-      entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
-    }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
-    items.forEach(function (el) { io.observe(el); });
-  }
+  /* Scroll reveal (also used for cards that arrive later) */
+  var io = reduce || !('IntersectionObserver' in window) ? null : new IntersectionObserver(function (entries) {
+    entries.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } });
+  }, { rootMargin: '0px 0px -6% 0px', threshold: 0.06 });
+  var reveal = function (scope) {
+    scope.querySelectorAll('.tl-rv:not(.is-in)').forEach(function (el) { if (io) io.observe(el); else el.classList.add('is-in'); });
+  };
+  reveal(root);
 
   /* Spotlight */
   var hero = root.querySelector('[data-tl-hero]');
@@ -85,8 +83,10 @@
   }
 
   /* Card tilt, glare and the page glow that takes the game's colour */
-  if (hover && !reduce) {
-    root.querySelectorAll('[data-tl-card]').forEach(function (card) {
+  var tilt = function (scope) {
+    if (!hover || reduce) return;
+    scope.querySelectorAll('[data-tl-card]:not([data-bound])').forEach(function (card) {
+      card.setAttribute('data-bound', '');
       var raf = 0;
       card.addEventListener('pointermove', function (e) {
         if (raf) return;
@@ -103,19 +103,97 @@
       card.addEventListener('pointerenter', function () { root.style.setProperty('--aura', getComputedStyle(card).getPropertyValue('--gc')); });
       card.addEventListener('pointerleave', function () { card.style.setProperty('--rx', '0deg'); card.style.setProperty('--ry', '0deg'); });
     });
-  }
+  };
+  tilt(root);
 
-  /* Filter bar shadow once it sticks, and the chosen game scrolled into view */
-  var bar = root.querySelector('[data-tl-bar]');
-  if (bar && 'IntersectionObserver' in window) {
+  /* Filter bar shadow once it sticks (the bar itself is swapped by filters, so the sentinel watches its parent) */
+  var layout = root.querySelector('.tl-layout');
+  if (layout && 'IntersectionObserver' in window) {
     var sentinel = document.createElement('i');
     sentinel.style.cssText = 'position:absolute;height:1px;width:1px;pointer-events:none';
-    bar.parentNode.insertBefore(sentinel, bar);
-    new IntersectionObserver(function (e) { bar.classList.toggle('is-stuck', !e[0].isIntersecting && e[0].boundingClientRect.top < 0); }).observe(sentinel);
+    layout.insertBefore(sentinel, layout.firstChild);
+    new IntersectionObserver(function (e) {
+      var b = root.querySelector('[data-tl-bar]');
+      if (b) b.classList.toggle('is-stuck', !e[0].isIntersecting && e[0].boundingClientRect.top < 0);
+    }).observe(sentinel);
   }
-  var games = root.querySelector('[data-tl-games]');
-  var on = games && games.querySelector('.is-on');
-  if (on && games.scrollWidth > games.clientWidth) games.scrollLeft = Math.max(0, on.offsetLeft - 16);
+
+  /* Filters, search and sort apply in place: fetch the page, swap the parts that change, keep the URL honest */
+  var swapParts = ['.tl-filters', '.tl-grid', '.tl-more', '.tl-num'];
+  var busy = 0;
+  var closeSheet = function () { var g = root.querySelector('[data-tl-gblock]'); if (g) g.classList.remove('is-open'); root.classList.remove('is-sheet'); document.documentElement.style.overflow = ''; };
+  var load = function (url, push, append) {
+    var ticket = ++busy;
+    root.classList.add('is-busy');
+    return fetch(url, { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } }).then(function (res) {
+      if (!res.ok) throw new Error(res.status);
+      return res.text();
+    }).then(function (html) {
+      if (ticket !== busy) return;
+      var doc = new DOMParser().parseFromString(html, 'text/html');
+      if (append) {
+        var cards = doc.querySelectorAll('.tl-grid > .tl-card');
+        var grid = root.querySelector('.tl-grid');
+        cards.forEach(function (c) { grid.appendChild(document.importNode(c, true)); });
+        var oldMore = root.querySelector('.tl-more'), newMore = doc.querySelector('.tl-more');
+        if (oldMore) { if (newMore) oldMore.replaceWith(document.importNode(newMore, true)); else oldMore.remove(); }
+      } else {
+        swapParts.forEach(function (sel) {
+          var cur = root.querySelector(sel), next = doc.querySelector(sel);
+          if (cur && next) cur.replaceWith(document.importNode(next, true));
+          else if (cur && !next) cur.remove();
+          else if (!cur && next && sel === '.tl-more') root.querySelector('.tl-grid').after(document.importNode(next, true));
+        });
+        var form = root.querySelector('[data-tl-form]'), nform = doc.querySelector('[data-tl-form]');
+        if (form && nform) {
+          form.querySelectorAll('input[type=hidden]').forEach(function (i) { i.remove(); });
+          nform.querySelectorAll('input[type=hidden]').forEach(function (i) { form.insertBefore(document.importNode(i, true), form.firstChild); });
+        }
+        var num = root.querySelector('[data-count]'); if (num) num.textContent = num.getAttribute('data-count');
+      }
+      if (push) history.pushState(null, '', url);
+      reveal(root); tilt(root); closeSheet();
+    }).catch(function () { window.location.href = url; }).then(function () { if (ticket === busy) root.classList.remove('is-busy'); });
+  };
+  var formUrl = function () {
+    var f = root.querySelector('[data-tl-form]');
+    var q = new URLSearchParams(new FormData(f));
+    Array.from(q.keys()).forEach(function (k) { if (!q.get(k)) q.delete(k); });
+    var str = q.toString();
+    return window.location.pathname + (str ? '?' + str : '');
+  };
+  root.addEventListener('click', function (e) {
+    var a = e.target.closest('.tl-seg a, .tl-games a, .tl-more');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    load(a.href, true, a.classList.contains('tl-more'));
+    if (a.closest('.tl-seg') || a.closest('.tl-games')) {
+      var top = root.querySelector('.tl-layout').getBoundingClientRect().top + window.scrollY - parseFloat(getComputedStyle(root).getPropertyValue('--tl-top') || 0) - 8;
+      if (window.scrollY > top + 40 && window.innerWidth < 1000) window.scrollTo({ top: top, behavior: reduce ? 'auto' : 'smooth' });
+    }
+  });
+  var timer = 0;
+  root.addEventListener('input', function (e) {
+    if (!e.target.closest('.tl-search__f')) return;
+    clearTimeout(timer);
+    timer = setTimeout(function () { load(formUrl(), true); }, 320);
+  });
+  root.addEventListener('submit', function (e) {
+    if (!e.target.closest('[data-tl-form]')) return;
+    e.preventDefault(); clearTimeout(timer); load(formUrl(), true);
+    if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  });
+  root.addEventListener('change', function (e) { if (e.target.closest('[data-tl-sort]')) load(formUrl(), true); });
+  window.addEventListener('popstate', function () { load(window.location.href, false); });
+
+  /* Game picker sheet (phones) */
+  root.addEventListener('click', function (e) {
+    var g = root.querySelector('[data-tl-gblock]');
+    if (!g) return;
+    if (e.target.closest('[data-tl-gopen]')) { g.classList.add('is-open'); root.classList.add('is-sheet'); document.documentElement.style.overflow = 'hidden'; }
+    else if (e.target.closest('[data-tl-gclose]')) closeSheet();
+  });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
 
   /* Result count rolls up once */
   var num = root.querySelector('[data-count]');

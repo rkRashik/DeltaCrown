@@ -20,6 +20,7 @@
 
 {% block content %}
 {% include "partials/hm_icons.html" %}
+{% include "partials/game_glyphs.html" %}
 <div class="tl" data-tl>
   <i class="tl-aura" aria-hidden="true"></i>
 
@@ -34,11 +35,11 @@
         <div class="tl-wrap tl-slide__in">
           <div class="tl-slide__copy">
             <span class="tl-st tl-anim {% if t.effective_status == 'live' %}is-live{% elif t.effective_status == 'registration_open' %}is-ok{% endif %}" style="--d:0">
-              {% if t.effective_status == 'live' %}<span class="tl-eq" aria-hidden="true"><i></i><i></i><i></i></span>Live now{% elif t.effective_status == 'registration_open' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>Registration open{% else %}<svg class="tl-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>Coming up{% endif %}
+              {% if t.effective_status == 'live' %}<span class="tl-live" aria-hidden="true"></span>Live now{% elif t.effective_status == 'registration_open' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>Registration open{% else %}<svg class="tl-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>Coming up{% endif %}
             </span>
             <h2 class="tl-anim" style="--d:1">{{ t.name }}</h2>
             <p class="tl-slide__game tl-anim" style="--d:2">
-              <span class="tl-logo">{% if t.game.icon %}<img {% image_attrs t.game.icon "icon" %} alt="" decoding="async">{% else %}{{ t.game.display_name|initials }}{% endif %}</span>
+              <span class="tl-logo">{% if t.game.icon %}<img {% image_attrs t.game.icon "icon" %} alt="" decoding="async">{% else %}<svg class="tl-i" aria-hidden="true"><use href="#{{ t.game|game_glyph }}"/></svg>{% endif %}</span>
               <b>{{ t.game.display_name|default:t.game.name }}</b>
               <span>{{ t|tournament_entry_type }}</span>
               {% if t.effective_status != 'live' %}<span><svg class="tl-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>{{ t.tournament_start|date:"M j, g:i A" }}</span>{% endif %}
@@ -96,21 +97,28 @@
           {% for opt in status_options %}
           <a href="?{% if current_game %}game={{ current_game|urlencode }}&{% endif %}{% if current_search %}search={{ current_search|urlencode }}&{% endif %}{% if current_sort %}sort={{ current_sort|urlencode }}&{% endif %}status={{ opt.value }}"
              class="{% if current_status == opt.value %}is-on{% endif %}"{% if current_status == opt.value %} aria-current="true"{% endif %}>
-            {% if opt.value == 'live' %}<span class="tl-eq" aria-hidden="true"><i></i><i></i><i></i></span>{% elif opt.value == 'registration_open' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>{% elif opt.value == 'registration_closed' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-lock"/></svg>{% elif opt.value == 'published' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>{% elif opt.value == 'completed' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-flag-triangle-right"/></svg>{% else %}<svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg>{% endif %}
+            {% if opt.value == 'live' %}<span class="tl-live" aria-hidden="true"></span>{% elif opt.value == 'registration_open' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>{% elif opt.value == 'registration_closed' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-lock"/></svg>{% elif opt.value == 'published' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>{% elif opt.value == 'completed' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-flag-triangle-right"/></svg>{% else %}<svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg>{% endif %}
             <span>{% if opt.value == 'registration_open' %}Open{% elif opt.value == 'registration_closed' %}Closed{% elif opt.value == 'published' %}Soon{% elif opt.value == 'completed' %}Ended{% else %}{{ opt.label }}{% endif %}</span>
           </a>
           {% endfor %}
         </div>
       </div>
-      <div class="tl-fblock">
+      <div class="tl-fblock tl-fblock--games" data-tl-gblock>
         <h2 class="tl-fh">Games</h2>
+        <button type="button" class="tl-gsel" data-tl-gopen aria-haspopup="dialog">
+          {% for game in games %}{% if current_game == game.slug %}<span class="tl-logo" style="--gc:{{ game.rgb }}">{% if game.icon %}<img src="{{ game.icon }}" alt="" width="28" height="28" decoding="async">{% else %}<svg class="tl-i" aria-hidden="true"><use href="#{{ game|game_glyph }}"/></svg>{% endif %}</span><b>{{ game.name }}</b>{% endif %}{% endfor %}
+          {% if not current_game %}<span class="tl-logo" style="--gc:226, 183, 97"><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><b>All games</b>{% endif %}
+          <svg class="tl-i tl-gsel__chev" aria-hidden="true"><use href="#hm-chevron-down"/></svg>
+        </button>
+        <div class="tl-sheetbg" data-tl-gclose></div>
         <div class="tl-games" role="group" aria-label="Game" data-tl-games>
+          <div class="tl-sheet__h"><b>Choose a game</b><button type="button" class="tl-sheet__x" data-tl-gclose aria-label="Close"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button></div>
           <a href="?{% if current_status %}status={{ current_status|urlencode }}&{% endif %}{% if current_search %}search={{ current_search|urlencode }}&{% endif %}{% if current_sort %}sort={{ current_sort|urlencode }}{% endif %}" class="{% if not current_game %}is-on{% endif %}" style="--gc:226, 183, 97">
             <span class="tl-logo"><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><span>All games</span>
           </a>
           {% for game in games %}
           <a href="?game={{ game.slug }}{% if current_status %}&status={{ current_status|urlencode }}{% endif %}{% if current_search %}&search={{ current_search|urlencode }}{% endif %}{% if current_sort %}&sort={{ current_sort|urlencode }}{% endif %}" class="{% if current_game == game.slug %}is-on{% endif %}" style="--gc:{{ game.rgb }}">
-            <span class="tl-logo">{% if game.icon %}<img src="{{ game.icon }}" alt="" width="28" height="28" loading="lazy" decoding="async">{% else %}{{ game.name|initials }}{% endif %}</span><span>{{ game.name }}</span>
+            <span class="tl-logo">{% if game.icon %}<img src="{{ game.icon }}" alt="" width="28" height="28" loading="lazy" decoding="async">{% else %}<svg class="tl-i" aria-hidden="true"><use href="#{{ game|game_glyph }}"/></svg>{% endif %}</span><span>{{ game.name }}</span>
           </a>
           {% endfor %}
         </div>
@@ -118,21 +126,20 @@
     </nav>
 
     {# ───────── Cards ───────── #}
-    <main class="tl-main">
+    <div class="tl-main">
       <div class="tl-head">
         <h1>Tournaments <span class="tl-num" data-count="{{ paginator.count }}">{{ paginator.count }}</span></h1>
-        <form method="get" role="search" class="tl-search">
+        <form method="get" role="search" class="tl-search" data-tl-form>
           {% if current_game %}<input type="hidden" name="game" value="{{ current_game }}">{% endif %}
           {% if current_status %}<input type="hidden" name="status" value="{{ current_status }}">{% endif %}
-          {% if current_sort %}<input type="hidden" name="sort" value="{{ current_sort }}">{% endif %}
           <label class="tl-search__f">
             <svg class="tl-i" aria-hidden="true"><use href="#hm-search"/></svg>
             <span class="tl-sr">Search tournaments</span>
-            <input type="search" name="search" value="{{ current_search }}" placeholder="Search tournaments" autocomplete="off" enterkeyhint="search">
+            <input type="search" name="search" value="{{ current_search }}" placeholder="Search tournaments" autocomplete="off" spellcheck="false" enterkeyhint="search">
           </label>
           <label class="tl-sort">
             <span class="tl-sr">Sort</span>
-            <select data-change-search="?sort={value}{% if current_game %}&game={{ current_game|urlencode }}{% endif %}{% if current_status %}&status={{ current_status|urlencode }}{% endif %}{% if current_search %}&search={{ current_search|urlencode }}{% endif %}">
+            <select name="sort" data-tl-sort>
               <option value="">Latest</option>
               <option value="soonest"{% if current_sort == 'soonest' %} selected{% endif %}>Starting soonest</option>
               <option value="prize"{% if current_sort == 'prize' %} selected{% endif %}>Biggest prize</option>
@@ -147,7 +154,7 @@
         <div class="tl-mine__row">
           {% for mt in my_tournaments_sidebar %}
           <a href="{% if mt.status == 'live' %}{% url 'tournaments:tournament_hub' mt.slug %}{% else %}{% url 'tournaments:detail' mt.slug %}{% endif %}" class="tl-mine__c{% if mt.status == 'live' %} is-live{% endif %}">
-            {% if mt.status == 'live' %}<span class="tl-eq" aria-hidden="true"><i></i><i></i><i></i></span>{% else %}<svg class="tl-i" aria-hidden="true"><use href="#hm-trophy"/></svg>{% endif %}
+            {% if mt.status == 'live' %}<span class="tl-live" aria-hidden="true"></span>{% else %}<svg class="tl-i" aria-hidden="true"><use href="#hm-trophy"/></svg>{% endif %}
             <b>{{ mt.name }}</b><small>{{ mt.game_name }}</small>
           </a>
           {% endfor %}
@@ -163,12 +170,12 @@
           <span class="tl-card__art">
             <img {% if t.banner_image %}{% image_attrs t.banner_image "thumb,card,large,hero" "(min-width: 1100px) 30vw, (min-width: 700px) 50vw, 100vw" %}{% elif t.game.banner %}{% image_attrs t.game.banner "thumb,card,large,hero" "(min-width: 1100px) 30vw, (min-width: 700px) 50vw, 100vw" %}{% elif t.game.card_image %}{% image_attrs t.game.card_image "thumb,card,large,hero" "(min-width: 1100px) 30vw, (min-width: 700px) 50vw, 100vw" %}{% else %}src="{{ t|tournament_fallback_art }}"{% endif %} alt="{{ t.name }}" loading="{% if forloop.counter <= 4 %}eager{% else %}lazy{% endif %}" decoding="async">
             <span class="tl-st {% if st == 'live' %}is-live{% elif st == 'registration_open' %}is-ok{% endif %}">
-              {% if st == 'live' %}<span class="tl-eq" aria-hidden="true"><i></i><i></i><i></i></span>Live{% elif st == 'registration_open' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>Open{% elif st == 'completed' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-flag-triangle-right"/></svg><span class="tl-sr">Ended</span>{% elif st == 'registration_closed' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-lock"/></svg><span class="tl-sr">Registration closed</span>{% else %}<svg class="tl-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg><span class="tl-sr">Upcoming</span>{% endif %}
+              {% if st == 'live' %}<span class="tl-live" aria-hidden="true"></span>Live{% elif st == 'registration_open' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>Open{% elif st == 'completed' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-flag-triangle-right"/></svg><span class="tl-sr">Ended</span>{% elif st == 'registration_closed' %}<svg class="tl-i" aria-hidden="true"><use href="#hm-lock"/></svg><span class="tl-sr">Registration closed</span>{% else %}<svg class="tl-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg><span class="tl-sr">Upcoming</span>{% endif %}
             </span>
             {% if t.id in organizer_tournaments %}<span class="tl-me" title="You manage this event"><svg class="tl-i" aria-hidden="true"><use href="#hm-settings"/></svg><span class="tl-sr">You manage this event</span></span>
             {% elif t.id in user_registered_tournaments %}<span class="tl-me is-in" title="You are registered"><svg class="tl-i" aria-hidden="true"><use href="#hm-check"/></svg><span class="tl-sr">You are registered</span></span>{% endif %}
             <span class="tl-card__game">
-              <span class="tl-logo">{% if t.game.icon %}<img {% image_attrs t.game.icon "icon" %} alt="" loading="lazy" decoding="async">{% else %}{{ t.game.display_name|initials }}{% endif %}</span>
+              <span class="tl-logo">{% if t.game.icon %}<img {% image_attrs t.game.icon "icon" %} alt="" loading="lazy" decoding="async">{% else %}<svg class="tl-i" aria-hidden="true"><use href="#{{ t.game|game_glyph }}"/></svg>{% endif %}</span>
             </span>
           </span>
           <span class="tl-card__body">
@@ -215,7 +222,7 @@
         <span><b>Host your own</b><small>Set the prize, open registration.</small></span>
         <svg class="tl-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg>
       </a>
-    </main>
+    </div>
 
     {# ───────── Right rail (wide screens) ───────── #}
     <aside class="tl-rail">
@@ -225,7 +232,7 @@
         <ul class="tl-list">
           {% for mt in my_tournaments_sidebar %}
           <li><a href="{% if mt.status == 'live' %}{% url 'tournaments:tournament_hub' mt.slug %}{% else %}{% url 'tournaments:detail' mt.slug %}{% endif %}">
-            <span class="tl-list__ic">{% if mt.status == 'live' %}<span class="tl-eq" aria-hidden="true"><i></i><i></i><i></i></span>{% else %}<svg class="tl-i" aria-hidden="true"><use href="#hm-trophy"/></svg>{% endif %}</span>
+            <span class="tl-list__ic">{% if mt.status == 'live' %}<span class="tl-live" aria-hidden="true"></span>{% else %}<svg class="tl-i" aria-hidden="true"><use href="#hm-trophy"/></svg>{% endif %}</span>
             <span class="tl-list__t"><b>{{ mt.name }}</b><small>{{ mt.game_name }}</small></span>
             {% if mt.reg_status == 'confirmed' %}<span class="tl-tick" title="Confirmed"><svg class="tl-i" aria-hidden="true"><use href="#hm-check"/></svg><span class="tl-sr">Confirmed</span></span>{% elif mt.reg_status == 'waitlisted' %}<span class="tl-tick is-wait" title="Waitlisted"><svg class="tl-i" aria-hidden="true"><use href="#hm-clock"/></svg><span class="tl-sr">Waitlisted</span></span>{% endif %}
           </a></li>

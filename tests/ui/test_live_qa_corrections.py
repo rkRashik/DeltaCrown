@@ -169,7 +169,7 @@ def test_bounty_cache_is_isolated_per_role_and_per_user(profile_user, django_use
     assert cache.get(key(profile_user, "owner")) is None  # owners never populate or read the shared entry
 
 
-@pytest.mark.parametrize("path,keep", [("/", True), ("/tournaments/", True), ("/teams/", True), ("/about/", True),
+@pytest.mark.parametrize("path,keep", [("/", True), ("/tournaments/", False), ("/teams/", False), ("/about/", False),
                                        ("/tournaments/some-cup/", False), ("/arena/", False)])
-def test_phone_footer_only_on_discovery_pages(path, keep):
+def test_phone_footer_only_on_the_home_page(path, keep):
     assert site_footer(RequestFactory().get(path))["site_footer_phone"] is keep

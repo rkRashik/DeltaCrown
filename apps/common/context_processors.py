@@ -46,7 +46,7 @@ _FOOTER_NONE_PREFIXES = (
 _FOOTER_NONE_SEGMENTS = ("/manage/", "/control-plane/", "/hub/")
 
 
-_FOOTER_PHONE_PATHS = ("", "/tournaments", "/teams", "/about", "/about-us")
+_FOOTER_PHONE_PATHS = ("",)
 
 
 def site_footer(request):
@@ -62,7 +62,7 @@ def site_footer(request):
         mode = "none"
     else:
         mode = "full"
-    # Phones keep the footer only on the discovery pages; elsewhere it just lengthens the page.
+    # Phones keep the footer on the home page only; elsewhere it just lengthens the page.
     keep = path.rstrip("/") in _FOOTER_PHONE_PATHS
     return {"site_footer_mode": mode, "site_footer_phone": keep}
 

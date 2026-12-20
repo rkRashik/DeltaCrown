@@ -1431,9 +1431,24 @@ def _to_arena_match_contract(match):
         "stream_url": match.get("stream_url") or "",
         "embed_url": match.get("embed_url") or "",
         "game_icon_url": match.get("game_icon_url") or "",
+        "game_slug": match.get("game_slug") or "",
+        "game_glyph": match.get("game_glyph") or "gl-pad",
+        "game_rgb": match.get("game_rgb") or "226, 183, 97",
+        "tournament_name": match.get("tournament_name") or "",
+        "thumbnail_url": match.get("thumbnail_url") or "",
+        "round_number": match.get("round_number"),
         "details": match.get("details") or "",
         "subtext": match.get("details") or "",
     }
+
+
+def _arena_stage(live_matches, limit=4):
+    """The on-air strip above the feed: the top live matches, whatever tab is open.
+
+    Matches with a stream and two known teams lead, since the first one gets the big card."""
+    def rank(m):
+        return (not (m.get("embed_url") or m.get("stream_url")), "TBD" in (m.get("team_a"), m.get("team_b")))
+    return [_to_arena_match_contract(m) for m in sorted(live_matches or [], key=rank)[:limit]]
 
 
 def _build_arena_async_payload(
@@ -1517,7 +1532,19 @@ def _build_arena_async_payload(
     except Exception:
         pass
 
+    if selected_tab == "live":
+        stage_matches = tab_matches
+    else:
+        stage_matches = _fetch_arena_matches(
+            request,
+            selected_game=selected_game,
+            search_query=search_query,
+            include_logos=True,
+            only_tab="live",
+        )["live_matches"]
+
     return {
+        "stage": _arena_stage(stage_matches),
         "groups": _group_matches_by_tournament(tab_matches),
         "has_results_for_date": has_results_for_date,
         "completed_groups": completed_groups,
@@ -1792,6 +1819,8 @@ def _serialize_match_for_arena(match, request, logo_payload=None):
         game_name = "Esports"
     game_icon_url = _absolute_media_url(request, getattr(game, "icon", None)) if game else ""
     from apps.tournaments.views.live import _detect_game_family
+    from apps.tournaments.views.discovery import game_rgb
+    from apps.tournaments.templatetags.tournament_filters import game_glyph
 
     has_score = match.state in ARENA_LIVE_STATES or match.state in ARENA_RESULT_STATES
     tournament_url = _safe_reverse("tournaments:detail", slug=match.tournament.slug)
@@ -1826,6 +1855,8 @@ def _serialize_match_for_arena(match, request, logo_payload=None):
         "game_slug": game_slug,
         "family": _detect_game_family(game),
         "game_icon_url": game_icon_url,
+        "game_rgb": game_rgb(game) if game else "226, 183, 97",
+        "game_glyph": game_glyph(game_slug),
         "team_a": match.participant1_name or "TBD",
         "team_b": match.participant2_name or "TBD",
         "team_a_tag": _derive_team_tag(match.participant1_name or "TBD"),
@@ -2296,6 +2327,7 @@ def _refresh_widget_cached_vote_fields(widget):
 
 def _arena_games_payload():
     from apps.games.models.game import Game
+    from apps.tournaments.views.discovery import game_rgb
 
     try:
         qs = Game.objects.filter(is_active=True).filter(
@@ -2325,6 +2357,7 @@ def _arena_games_payload():
             "primary_color": g.primary_color,
             "icon": g.icon,
             "art": g.card_image or g.banner,
+            "rgb": game_rgb(g),
         }
         for g in games
     ]
@@ -2400,7 +2433,7 @@ def watch(request):
         "games": games,
         "selected_game": selected_game,
         "selected_tab": selected_tab,
-        "arena_initial": {"groups": _group_matches_by_tournament(selected_tab_matches)},
+        "arena_initial": {"stage": _arena_stage(live_matches), "groups": _group_matches_by_tournament(selected_tab_matches)},
         "search_query": search_query,
         "selected_date": selected_date,
         "arena_stats": {
