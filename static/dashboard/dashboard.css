@@ -48,7 +48,7 @@ html[data-ol-theme="light"] .db-aura { opacity: .35; }
 @keyframes db-sheen { 55%, 100% { transform: translateX(120%); } }
 .db-btn--wide { width: 100%; margin-top: 14px; }
 .db-state { display: inline-flex; align-items: center; gap: 6px; min-height: 26px; padding: 0 11px 0 9px; border-radius: 999px; font-size: 12px; font-weight: 800; letter-spacing: .02em; background: var(--olc-glass); color: var(--olc-ink-2); }
-.db-state--live { background: rgb(255 77 63 / .16); color: var(--db-live); } .db-state--open { background: rgb(94 212 151 / .15); color: var(--db-ok); } .db-state--gold { background: rgb(226 183 97 / .18); color: var(--db-gold); padding: 0 8px; }
+.db-state--live { background: rgb(255 77 63 / .16); color: var(--db-live); } .db-state--open { background: rgb(94 212 151 / .15); color: var(--db-ok); } .db-state--amber { background: rgb(243 166 87 / .16); color: var(--db-warn); } .db-state--gold { background: rgb(226 183 97 / .18); color: var(--db-gold); padding: 0 8px; }
 .db-dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; animation: db-beat 1.3s ease-in-out infinite; }
 @keyframes db-beat { 50% { transform: scale(1.5); box-shadow: 0 0 0 5px rgb(255 77 63 / .18); } }
 .db-pill { display: inline-flex; align-items: center; gap: 5px; min-height: 28px; padding: 0 10px; border-radius: 999px; background: var(--olc-glass); font-size: 12px; font-weight: 800; color: var(--olc-ink-2); }
@@ -201,6 +201,21 @@ a.db-row:hover { background: var(--olc-higher, var(--olc-high)); } a.db-row:acti
 .db-modes .db-sec__h { margin-bottom: 12px; } .db-more-i { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 12px; background: var(--olc-glass); }
 .db-modes__g { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
 .db-modes__g li { display: grid; justify-items: center; gap: 4px; padding: 10px 0 8px; border-radius: 16px; background: var(--olc-high); font-size: 20px; } .db-modes__g b { font-size: 13px; font-weight: 800; }
+
+/* ── Calendar, form guide, run desk, pinned squad ────────── */
+.db-cal { display: flex; gap: 6px; flex-wrap: wrap; justify-content: flex-end; }
+.db-cal button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; padding: 0 14px; border: 1px solid var(--olc-rule); border-radius: 14px; background: var(--olc-glass); font-size: 13px; font-weight: 700; color: var(--olc-ink-2); transition: transform .15s, border-color .2s; }
+.db-cal button:hover { border-color: var(--olc-accent); } .db-cal button:active { transform: scale(.95); }
+.db-form { display: flex; gap: 3px; margin-top: 5px; } .db-form em { display: grid; place-items: center; width: 19px; height: 19px; border-radius: 6px; font-style: normal; font-size: 10.5px; font-weight: 800; color: #fff; }
+.db-form .is-W { background: var(--db-ok); color: #06301c; } .db-form .is-L { background: var(--db-live); } .db-form .is-D { background: var(--db-warn); color: #3a2200; }
+.db-pill--red { background: rgb(255 77 63 / .16); color: var(--db-live); } .db-tri { display: flex; gap: 5px; }
+.db-team { padding: 0; } .db-team__a { flex: 1; min-width: 0; display: flex; align-items: center; gap: 13px; min-height: 64px; padding: 9px 4px 9px 9px; border-radius: 18px; }
+.db-team__a:active { transform: scale(.985); }
+.db-pin { display: grid; place-items: center; flex: none; width: 44px; height: 44px; margin-right: 8px; border: 0; border-radius: 14px; background: transparent; color: var(--olc-muted); font-size: 19px; transition: transform .15s, background .2s, color .2s; }
+.db-pin:hover { background: var(--olc-glass); color: var(--db-gold); } .db-pin:active { transform: scale(.88); }
+.db-pin[aria-pressed="true"] { color: var(--db-gold); background: rgb(226 183 97 / .16); }
+.db-team.is-pinned { box-shadow: inset 0 0 0 1.5px rgb(226 183 97 / .4); }
+.db-checked { display: inline-flex; align-items: center; gap: 8px; min-height: 48px; padding: 0 18px; border-radius: 16px; background: rgb(94 212 151 / .16); color: var(--db-ok); font-weight: 800; }
 
 /* ── Responsive: phones (default) → tablets → laptops → large screens ── */
 @media (min-width: 700px) and (max-width: 1023px) {

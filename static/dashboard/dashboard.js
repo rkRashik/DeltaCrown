@@ -87,6 +87,49 @@
     pick(first);
   }
 
+  /* Check in for the next match without opening the Hub. The room link replaces the button once it works. */
+  var ci = document.getElementById("dbCheckin");
+  if (ci) ci.addEventListener("click", function () {
+    ci.disabled = true;
+    post(ci.dataset.url).then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { return { ok: r.ok && d.success !== false, d: d }; }); }).then(function (x) {
+      if (!x.ok) { ci.disabled = false; var e = x.d.error || ""; say("error", e === "check_in_not_open" ? "Check-in has not opened yet." : e === "check_in_closed" ? "Check-in is closed for this match." : e === "lobby_not_open" ? "The lobby opens closer to kick-off." : "Could not check in. Open the room instead."); return; }
+      say("success", "You are checked in");
+      ci.outerHTML = '<a class="db-btn db-btn--go" href="' + ci.dataset.room + '"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-swords"/></svg>Enter match room</a>';
+    }).catch(function () { ci.disabled = false; say("error", "Could not check in. Open the room instead."); });
+  });
+
+  /* Add the next match to a calendar. The file carries a 15 minute alarm, so the phone itself does the reminding. */
+  var cal = root.querySelector(".db-cal");
+  if (cal) cal.addEventListener("click", function (e) {
+    var b = e.target.closest("[data-cal]"); if (!b) return;
+    var s = new Date(cal.dataset.start), en = new Date(s.getTime() + 60 * 60000);
+    var f = function (d) { return d.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, ""); };
+    var link = location.origin + cal.dataset.url, text = (cal.dataset.title || "Match") + " · " + (cal.dataset.where || "");
+    if (isNaN(s)) return;
+    if (b.dataset.cal === "google") {
+      window.open("https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(text) + "&dates=" + f(s) + "/" + f(en) + "&details=" + encodeURIComponent("Open the match: " + link), "_blank", "noopener");
+      return;
+    }
+    var esc = function (v) { return String(v).replace(/[\\;,]/g, "\\$&").replace(/\n/g, "\\n"); };
+    var ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//OwnLobby//Dashboard//EN", "BEGIN:VEVENT", "UID:match-" + s.getTime() + "@ownlobby", "DTSTAMP:" + f(new Date()),
+      "DTSTART:" + f(s), "DTEND:" + f(en), "SUMMARY:" + esc(text), "DESCRIPTION:" + esc("Open the match: " + link), "URL:" + link,
+      "BEGIN:VALARM", "TRIGGER:-PT15M", "ACTION:DISPLAY", "DESCRIPTION:" + esc(text + " starts in 15 minutes"), "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" })); a.download = "ownlobby-match.ics";
+    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
+    say("success", "Saved. Open it to add the match with a 15 minute reminder.");
+  });
+
+  /* Pin a squad: it leads the Dashboard from now on. */
+  root.addEventListener("click", function (e) {
+    var pin = e.target.closest("[data-pin]"); if (!pin || pin.getAttribute("aria-pressed") === "true") return;
+    var body = new FormData(); body.append("team_id", pin.dataset.pin);
+    fetch("/dashboard/pin-team/", { method: "POST", body: body, headers: { "X-CSRFToken": csrf(), "X-Requested-With": "XMLHttpRequest" }, credentials: "same-origin" })
+      .then(function (r) { if (!r.ok) throw 0; root.querySelectorAll("[data-pin]").forEach(function (b) { b.setAttribute("aria-pressed", "false"); b.closest(".db-team").classList.remove("is-pinned"); });
+        var li = pin.closest(".db-team"); pin.setAttribute("aria-pressed", "true"); li.classList.add("is-pinned"); li.parentNode.insertBefore(li, li.parentNode.firstChild); say("success", "Main squad set"); })
+      .catch(function () { say("error", "Could not change your main squad."); });
+  });
+
   /* Mark all read */
   var all = document.getElementById("dbReadAll");
   if (all) all.addEventListener("click", function () {

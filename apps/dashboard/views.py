@@ -13,8 +13,8 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ImproperlyConfigured
 from django.db import models
-from django.db.models import Q, Count, Sum
-from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.db.models import Case, Count, Q, Sum, When
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
@@ -26,6 +26,7 @@ from .helpers import (
 )
 
 from django.utils.timesince import timesince as _timesince
+from django.views.decorators.http import require_POST
 
 logger = __import__("logging").getLogger(__name__)
 
@@ -1443,20 +1444,48 @@ def _up_next(next_match, imminent):
     lobby = imminent if imminent and imminent.get("match_id") == nm["match_id"] else nm
     state = nm.get("state") or nm.get("match_state") or ""
     room_open = state in ("live", "check_in", "ready") or bool(lobby.get("lobby_open"))
-    hint = ("Your match is live. Jump in." if state == "live" else
+    when = nm.get("scheduled_time")
+    overdue = state == "scheduled" and when and when < timezone.now() - timedelta(hours=2)
+    hint = ("This match is past its time. Open the Hub to reschedule." if overdue else
+            "Your match is live. Jump in." if state == "live" else
             "Check-in is open. Confirm you are ready." if state == "check_in" else
             "The room is open." if room_open else "The room opens close to kick-off.")
+    slug = nm.get("tournament_slug", "")
     return {
+        "can_check_in": state == "check_in",
+        "check_in_url": "/tournaments/%s/matches/%s/room/check-in/" % (slug, nm["match_id"]),
         "tournament_name": nm.get("tournament_name", ""),
         "opponent_name": nm.get("opponent_name", ""),
         "scheduled_time": nm.get("scheduled_time"),
         "is_live": state == "live",
+        "overdue": bool(overdue),
         "hint": hint,
         "room_open": room_open,
         "room_url": nm.get("match_room_url", ""),
-        "hub_url": "/tournaments/%s/hub/" % nm.get("tournament_slug", ""),
+        "hub_url": "/tournaments/%s/hub/" % slug,
         "game_icon": nm.get("game_icon") or "",
     }
+
+
+@login_required
+@require_POST
+def pin_team(request: HttpRequest) -> JsonResponse:
+    """Pin one of your squads so it leads the Dashboard. Only teams you are an active member of can be pinned."""
+    from apps.organizations.choices import MembershipStatus
+    from apps.organizations.models.membership import TeamMembership
+
+    try:
+        team_id = int(request.POST.get("team_id", ""))
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False}, status=400)
+    if not TeamMembership.objects.filter(user=request.user, team_id=team_id, status=MembershipStatus.ACTIVE).exists():
+        return JsonResponse({"ok": False}, status=403)
+    profile = getattr(request.user, "profile", None)
+    if profile is None:
+        return JsonResponse({"ok": False}, status=404)
+    profile.primary_team_id = team_id
+    profile.save(update_fields=["primary_team"])
+    return JsonResponse({"ok": True})
 
 
 @login_required
@@ -1855,10 +1884,13 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
                     q_participant |= Q(participant1_id__in=user_reg_ids) | Q(participant2_id__in=user_reg_ids)
             except Exception:
                 user_reg_ids = []
+            # A match well past its time that never started is stale: a real upcoming one outranks it.
+            stale = Case(When(state="scheduled", scheduled_time__lt=now - timedelta(hours=2), then=1), default=0, output_field=models.IntegerField())
             nm = (
                 Match.objects.filter(q_participant, state__in=upcoming_states, is_deleted=False)
                 .select_related("tournament")
-                .order_by("scheduled_time", "round_number", "match_number")
+                .annotate(_stale=stale)
+                .order_by("_stale", "scheduled_time", "round_number", "match_number")
                 .first()
             )
             if nm:
@@ -2048,6 +2080,10 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
     # Merge secondary data (wallet, badges, notifications, social, etc.)
     context.update(secondary)
 
+    # Solo players have no team reports: fall back to their tournament results for the win rate.
+    if not context["match_stats"].get("total") and (context.get("tm_stats") or {}).get("total"):
+        context["match_stats"] = context["tm_stats"]
+    my_teams.sort(key=lambda t: not t.get("is_primary"))   # the pinned team leads (stable, so the rest keep their order)
     context["up_next"] = _up_next(next_match_info, imminent_lobby_alert)
     hour = timezone.localtime(now).hour
     context["greeting"] = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"

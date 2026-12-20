@@ -49,8 +49,9 @@
       <div class="db-next__body">
         <p class="db-next__tag">
           {% if up_next.is_live %}<span class="db-state db-state--live"><i class="db-dot"></i>Live now</span>
-          {% elif up_next.room_open %}<span class="db-state db-state--open"><svg class="db-i" aria-hidden="true"><use href="#hm-ticket"/></svg>Room open</span>
-          {% else %}<span class="db-state"><svg class="db-i" aria-hidden="true"><use href="#hm-clock"/></svg>Up next</span>{% endif %}
+          {% elif up_next.overdue %}<span class="db-state db-state--amber"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-clock"/></svg>Needs a new time</span>
+          {% elif up_next.room_open %}<span class="db-state db-state--open"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-ticket"/></svg>Room open</span>
+          {% else %}<span class="db-state"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-clock"/></svg>Up next</span>{% endif %}
           {% if up_next.game_icon %}<img class="db-gico" src="{{ up_next.game_icon }}" alt="" width="20" height="20" decoding="async">{% endif %}
         </p>
         <h2>{{ up_next.opponent_name|default:"Opponent to be set" }}</h2>
@@ -58,15 +59,23 @@
         <p class="db-next__hint">{{ up_next.hint }}</p>
       </div>
       <div class="db-next__go">
-        {% if up_next.scheduled_time and not up_next.is_live %}
+        {% if up_next.scheduled_time and not up_next.is_live and not up_next.overdue %}
         <div class="db-count" data-ts="{{ up_next.scheduled_time|date:'c' }}" aria-live="off">
           <b data-count>--:--</b><small>{{ up_next.scheduled_time|date:"D j M · g:i A" }}</small>
         </div>
         {% endif %}
-        {% if up_next.room_open %}
-        <a class="db-btn db-btn--go" href="{{ up_next.room_url }}"><svg class="db-i" aria-hidden="true"><use href="#hm-swords"/></svg>Enter match room</a>
+        {% if up_next.can_check_in %}
+        <button type="button" class="db-btn db-btn--go" id="dbCheckin" data-url="{{ up_next.check_in_url }}" data-room="{{ up_next.room_url }}"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-shield-check"/></svg>I am ready · check in</button>
+        {% elif up_next.room_open %}
+        <a class="db-btn db-btn--go" href="{{ up_next.room_url }}"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-swords"/></svg>Enter match room</a>
         {% else %}
-        <a class="db-btn" href="{{ up_next.hub_url }}"><svg class="db-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg>Open tournament Hub</a>
+        <a class="db-btn" href="{{ up_next.hub_url }}"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg>Open tournament Hub</a>
+        {% endif %}
+        {% if up_next.scheduled_time and not up_next.is_live and not up_next.overdue %}
+        <div class="db-cal" data-title="{{ profile.display_name }} vs {{ up_next.opponent_name }}" data-where="{{ up_next.tournament_name }}" data-start="{{ up_next.scheduled_time|date:'c' }}" data-url="{{ up_next.hub_url }}">
+          <button type="button" data-cal="google"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>Google</button>
+          <button type="button" data-cal="ics"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-clock"/></svg>Reminder file</button>
+        </div>
         {% endif %}
       </div>
     </section>
@@ -79,7 +88,7 @@
       <ol class="db-steps">
         {% for s in onboarding_steps %}
         <li class="{% if s.done %}is-done{% endif %}"><a href="{{ s.url|default:'#' }}"{% if s.done %} tabindex="-1"{% endif %}>
-          <span class="db-step__i">{% if s.done %}<svg class="db-i" aria-hidden="true"><use href="#hm-check"/></svg>{% else %}{{ forloop.counter }}{% endif %}</span>
+          <span class="db-step__i">{% if s.done %}<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-check"/></svg>{% else %}{{ forloop.counter }}{% endif %}</span>
           <span class="db-step__t"><b>{{ s.label }}</b><small>{{ s.desc }}</small></span>
           <svg class="tl-i db-i db-chev" aria-hidden="true"><use href="#hm-chevron-right"/></svg>
         </a></li>
@@ -93,12 +102,12 @@
         <h2>No match on the calendar</h2>
         <p class="db-next__sub">{% if active_tournaments %}Your next match shows up here the moment it is scheduled.{% else %}Join a tournament and your matches will line up here.{% endif %}</p>
       </div>
-      <div class="db-next__go"><a class="db-btn db-btn--go" href="{% url 'tournaments:browse' %}"><svg class="db-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Find a tournament</a></div>
+      <div class="db-next__go"><a class="db-btn db-btn--go" href="{% url 'tournaments:browse' %}"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Find a tournament</a></div>
     </section>
     {% endif %}
 
     {# ───────── Needs you ───────── #}
-    {% if pending_invites or dr.today_claimable or unread_notif_count or has_team_requests or proposal %}
+    {% if pending_invites or dr.today_claimable or unread_notif_count or has_team_requests or proposal or organizer_desk.total %}
     <section class="db-needs" aria-label="Needs your attention">
       {% if dr.today_claimable %}
       <button type="button" class="db-need db-need--gold" id="dbClaim"><span class="db-need__i"><svg class="tl-i db-i ic-gift" aria-hidden="true"><use href="#hm-sparkles"/></svg></span><b>Claim today</b><small>+{{ dr.today_xp }} XP{% if dr.today_dc %} · +{{ dr.today_dc }} coins{% endif %}</small></button>
@@ -106,11 +115,14 @@
       {% if proposal %}
       <a class="db-need db-need--amber" href="{{ proposal.url|default:'/notifications/' }}"><span class="db-need__i"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-clock"/></svg></span><b>New match time</b><small>Review the proposal</small></a>
       {% endif %}
+      {% if organizer_desk.total %}
+      <a class="db-need db-need--gold" href="#db-desk"><span class="db-need__i"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-clipboard-list"/></svg></span><b>{{ organizer_desk.total }} to review</b><small>Your events</small></a>
+      {% endif %}
       {% if pending_invites %}
       <a class="db-need db-need--blue" href="#db-invites"><span class="db-need__i"><svg class="tl-i db-i ic-mail" aria-hidden="true"><use href="#hm-user-plus"/></svg></span><b>{{ invite_count }} invite{{ invite_count|pluralize }}</b><small>Teams want you</small></a>
       {% endif %}
       {% if has_team_requests %}
-      <a class="db-need db-need--green" href="#db-squads"><span class="db-need__i"><svg class="db-i" aria-hidden="true"><use href="#hm-users"/></svg></span><b>{{ team_request_count }} request{{ team_request_count|pluralize }}</b><small>To join your squad</small></a>
+      <a class="db-need db-need--green" href="#db-squads"><span class="db-need__i"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-users"/></svg></span><b>{{ team_request_count }} request{{ team_request_count|pluralize }}</b><small>To join your squad</small></a>
       {% endif %}
       {% if unread_notif_count %}
       <a class="db-need db-need--red" href="#db-alerts"><span class="db-need__i"><svg class="tl-i db-i ic-bell" aria-hidden="true"><use href="#hm-megaphone"/></svg></span><b>{{ unread_notif_count }} unread</b><small>Latest alerts</small></a>
@@ -126,7 +138,7 @@
       </a>
       <div class="db-stat">
         <span class="db-pie" style="--p:{{ match_stats.win_rate }}"><b>{{ match_stats.win_rate }}%</b></span>
-        <span class="db-stat__t"><small>Win rate</small><b>{{ match_stats.wins }}<em>W</em> {{ match_stats.losses }}<em>L</em></b><i>{{ match_stats.total }} played</i></span>
+        <span class="db-stat__t"><small>Win rate</small><b>{{ match_stats.wins }}<em>W</em> {{ match_stats.losses }}<em>L</em></b><i>{{ match_stats.total }} played</i>{% if form %}<span class="db-form" aria-label="Last {{ form|length }} results">{% for r in form %}<em class="is-{{ r }}" title="{% if r == 'W' %}Win{% elif r == 'L' %}Loss{% else %}Draw{% endif %}">{{ r }}</em>{% endfor %}</span>{% endif %}</span>
       </div>
       <a class="db-stat" href="{% url 'tournaments:browse' %}">
         <span class="db-glyph db-glyph--gold"><svg class="tl-i db-i ic-trophy" aria-hidden="true"><use href="#hm-trophy"/></svg></span>
@@ -141,17 +153,37 @@
     <div class="db-grid">
       <div class="db-main">
 
+        {# ───────── Organizer desk ───────── #}
+        {% if organizer_desk %}
+        <section class="db-sec db-desk" id="db-desk" aria-labelledby="db-h-desk">
+          <header class="db-sec__h"><h2 id="db-h-desk"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-clipboard-list"/></svg>Run desk</h2>{% if not organizer_desk.total %}<span class="db-pill db-pill--green"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-check"/></svg>All clear</span>{% endif %}</header>
+          <ul class="db-list">
+            {% for r in organizer_desk.rows %}
+            <li><a class="db-row" href="/toc/{{ r.slug }}/">
+              <span class="db-logo db-logo--sm">{% if r.live %}<i class="db-dot" style="color:var(--db-live)"></i>{% else %}<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-ticket"/></svg>{% endif %}</span>
+              <span class="db-row__t"><b>{{ r.name }}</b><small>{% if r.live %}Live{% else %}Registration open{% endif %}</small></span>
+              <span class="db-tri">
+                <span class="db-pill{% if r.results %} db-pill--amber{% endif %}" title="Results to confirm"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-flag-triangle-right"/></svg>{{ r.results }}</span>
+                <span class="db-pill{% if r.registrations %} db-pill--green{% endif %}" title="Registrations to review"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>{{ r.registrations }}</span>
+                <span class="db-pill{% if r.disputes %} db-pill--red{% endif %}" title="Open disputes"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-shield-check"/></svg>{{ r.disputes }}</span>
+              </span>
+            </a></li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+
         {# ───────── Your events ───────── #}
         {% if active_tournaments %}
         <section class="db-sec" aria-labelledby="db-h-events">
-          <header class="db-sec__h"><h2 id="db-h-events"><svg class="db-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Your events</h2><a href="{% url 'tournaments:browse' %}">Browse<svg class="db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
+          <header class="db-sec__h"><h2 id="db-h-events"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Your events</h2><a href="{% url 'tournaments:browse' %}">Browse<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
           <div class="db-rail">
             {% for t in active_tournaments %}
             <a class="db-ev{% if t.is_live %} is-live{% endif %}" href="/tournaments/{{ t.slug }}/hub/">
               <span class="db-ev__art">{% with art=t.banner_url|default:t.thumbnail_url %}{% if art %}<img src="{{ art }}" alt="" loading="lazy" decoding="async" width="320" height="180">{% endif %}{% endwith %}</span>
               <span class="db-ev__top">
-                {% if t.is_live %}<span class="db-state db-state--live"><i class="db-dot"></i>Live</span>{% elif t.status == 'registration_open' or t.status == 'Registration Open' %}<span class="db-state db-state--open"><svg class="db-i" aria-hidden="true"><use href="#hm-ticket"/></svg>Open</span>{% endif %}
-                {% if t.can_manage %}<span class="db-state db-state--gold" title="You run this event"><svg class="db-i" aria-hidden="true"><use href="#hm-settings"/></svg></span>{% endif %}
+                {% if t.is_live %}<span class="db-state db-state--live"><i class="db-dot"></i>Live</span>{% elif t.status == 'registration_open' or t.status == 'Registration Open' %}<span class="db-state db-state--open"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-ticket"/></svg>Open</span>{% endif %}
+                {% if t.can_manage %}<span class="db-state db-state--gold" title="You run this event"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-settings"/></svg></span>{% endif %}
               </span>
               <span class="db-ev__bot">
                 {% if t.game_icon %}<img class="db-gico" src="{{ t.game_icon }}" alt="" width="22" height="22" loading="lazy" decoding="async">{% endif %}
@@ -166,20 +198,23 @@
 
         {# ───────── Squads ───────── #}
         <section class="db-sec" id="db-squads" aria-labelledby="db-h-squads">
-          <header class="db-sec__h"><h2 id="db-h-squads"><svg class="db-i" aria-hidden="true"><use href="#hm-users"/></svg>Your squads</h2><a href="{% url 'organizations:team_directory' %}">Find teams<svg class="db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
+          <header class="db-sec__h"><h2 id="db-h-squads"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-users"/></svg>Your squads</h2><a href="{% url 'organizations:team_directory' %}">Find teams<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
           {% if my_teams %}
           <ul class="db-list">
             {% for t in my_teams %}
-            <li><a class="db-row" href="/teams/{{ t.slug }}/">
-              <span class="db-logo">{% if t.logo_url %}<img src="{{ t.logo_url }}" alt="" width="46" height="46" loading="lazy" decoding="async">{% else %}{{ t.tag|default:t.name|slice:":2"|upper }}{% endif %}</span>
-              <span class="db-row__t"><b>{{ t.name }}</b><small>{{ t.game_name }} · {{ t.role|title }}</small></span>
-              {% if t.pending_jr_count %}<span class="db-pill db-pill--green" title="Join requests"><svg class="db-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>{{ t.pending_jr_count }}</span>{% endif %}
-              <span class="db-pill" title="Members"><svg class="db-i" aria-hidden="true"><use href="#hm-users"/></svg>{{ t.member_count }}</span>
-            </a></li>
+            <li class="db-row db-team{% if t.is_primary %} is-pinned{% endif %}" data-team="{{ t.id }}">
+              <a class="db-team__a" href="/teams/{{ t.slug }}/">
+                <span class="db-logo">{% if t.logo_url %}<img src="{{ t.logo_url }}" alt="" width="46" height="46" loading="lazy" decoding="async">{% else %}{{ t.tag|default:t.name|slice:":2"|upper }}{% endif %}</span>
+                <span class="db-row__t"><b>{{ t.name }}</b><small>{{ t.game_name }} · {{ t.role|title }}</small></span>
+                {% if t.pending_jr_count %}<span class="db-pill db-pill--green" title="Join requests"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>{{ t.pending_jr_count }}</span>{% endif %}
+                <span class="db-pill" title="Members"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-users"/></svg>{{ t.member_count }}</span>
+              </a>
+              {% if my_teams|length > 1 %}<button type="button" class="db-pin" data-pin="{{ t.id }}" aria-pressed="{% if t.is_primary %}true{% else %}false{% endif %}" aria-label="{% if t.is_primary %}Main squad{% else %}Make main squad{% endif %}" title="Main squad"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-crown"/></svg></button>{% endif %}
+            </li>
             {% endfor %}
           </ul>
           {% else %}
-          <div class="db-empty"><span class="db-glyph"><svg class="db-i" aria-hidden="true"><use href="#hm-shield-check"/></svg></span><p>No squad yet. Start one or join one to enter team events.</p><a class="db-btn" href="{% url 'organizations:team_create' %}"><svg class="db-i" aria-hidden="true"><use href="#hm-plus-circle"/></svg>Create a team</a></div>
+          <div class="db-empty"><span class="db-glyph"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-shield-check"/></svg></span><p>No squad yet. Start one or join one to enter team events.</p><a class="db-btn" href="{% url 'organizations:team_create' %}"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-plus-circle"/></svg>Create a team</a></div>
           {% endif %}
           {% if my_organizations %}
           <ul class="db-list db-list--sub">
@@ -197,7 +232,7 @@
             <li class="db-row db-invite" data-invite-id="{{ inv.id }}" data-team="{{ inv.team_name }}">
               <span class="db-logo">{% if inv.team_logo %}<img src="{{ inv.team_logo }}" alt="" width="46" height="46" loading="lazy" decoding="async">{% else %}{{ inv.team_name|slice:":2"|upper }}{% endif %}</span>
               <span class="db-row__t"><b>{{ inv.team_name }}</b><small>{{ inv.inviter }} asked you to join as {{ inv.role|title }}</small></span>
-              <span class="db-acts"><button type="button" class="db-ic db-ic--no" data-invite="decline" aria-label="Decline"><svg class="db-i" aria-hidden="true"><use href="#hm-x"/></svg></button><button type="button" class="db-ic db-ic--ok" data-invite="accept" aria-label="Accept"><svg class="db-i" aria-hidden="true"><use href="#hm-check"/></svg></button></span>
+              <span class="db-acts"><button type="button" class="db-ic db-ic--no" data-invite="decline" aria-label="Decline"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-x"/></svg></button><button type="button" class="db-ic db-ic--ok" data-invite="accept" aria-label="Accept"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-check"/></svg></button></span>
             </li>
             {% endfor %}
           </ul>
@@ -207,15 +242,15 @@
         {# ───────── My applications ───────── #}
         {% if join_requests %}
         <section class="db-sec" aria-labelledby="db-h-jr">
-          <header class="db-sec__h"><h2 id="db-h-jr"><svg class="db-i" aria-hidden="true"><use href="#hm-handshake"/></svg>Your applications</h2></header>
+          <header class="db-sec__h"><h2 id="db-h-jr"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-handshake"/></svg>Your applications</h2></header>
           <ul class="db-list" id="dbApps">
             {% for jr in join_requests %}
             <li class="db-row db-app" data-jr-id="{{ jr.id }}" data-team="{{ jr.team_name }}">
               <span class="db-logo db-logo--sm">{% if jr.team_logo %}<img src="{{ jr.team_logo }}" alt="" width="34" height="34" loading="lazy" decoding="async">{% else %}{{ jr.team_name|slice:":2"|upper }}{% endif %}</span>
               <span class="db-row__t"><b>{{ jr.team_name }}</b><small>{{ jr.game_name }}{% if jr.role %} · {{ jr.role }}{% endif %}</small></span>
-              {% if jr.status == 'PENDING' %}<span class="db-pill db-pill--amber" title="Waiting for a reply"><svg class="db-i" aria-hidden="true"><use href="#hm-clock"/></svg></span><button type="button" class="db-ic db-ic--no" data-withdraw aria-label="Withdraw application"><svg class="db-i" aria-hidden="true"><use href="#hm-x"/></svg></button>
-              {% elif jr.status == 'ACCEPTED' or jr.status == 'APPROVED' %}<span class="db-pill db-pill--green" title="Accepted"><svg class="db-i" aria-hidden="true"><use href="#hm-check"/></svg></span>
-              {% else %}<span class="db-pill" title="{{ jr.status|title }}"><svg class="db-i" aria-hidden="true"><use href="#hm-x"/></svg></span>{% endif %}
+              {% if jr.status == 'PENDING' %}<span class="db-pill db-pill--amber" title="Waiting for a reply"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-clock"/></svg></span><button type="button" class="db-ic db-ic--no" data-withdraw aria-label="Withdraw application"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-x"/></svg></button>
+              {% elif jr.status == 'ACCEPTED' or jr.status == 'APPROVED' %}<span class="db-pill db-pill--green" title="Accepted"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-check"/></svg></span>
+              {% else %}<span class="db-pill" title="{{ jr.status|title }}"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-x"/></svg></span>{% endif %}
             </li>
             {% endfor %}
           </ul>
@@ -265,13 +300,13 @@
             {% for d in dr.week_schedule %}
             <li class="{% if d.claimed %}is-done{% elif d.is_today %}is-today{% elif d.missed %}is-missed{% endif %}"{% if d.is_today %} id="dbToday"{% endif %}>
               <small>{{ d.day }}</small>
-              <span>{% if d.claimed %}<svg class="db-i" aria-hidden="true"><use href="#hm-check"/></svg>{% elif d.missed %}<svg class="db-i" aria-hidden="true"><use href="#hm-x"/></svg>{% elif d.is_today %}<svg class="db-i" aria-hidden="true"><use href="#hm-sparkles"/></svg>{% else %}<svg class="db-i" aria-hidden="true"><use href="#hm-lock"/></svg>{% endif %}</span>
+              <span>{% if d.claimed %}<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-check"/></svg>{% elif d.missed %}<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-x"/></svg>{% elif d.is_today %}<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-sparkles"/></svg>{% else %}<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-lock"/></svg>{% endif %}</span>
               <em>{{ d.xp }}</em>
             </li>
             {% endfor %}
           </ol>
-          {% if dr.today_claimable %}<button type="button" class="db-btn db-btn--go db-btn--wide" id="dbClaim2"><svg class="db-i" aria-hidden="true"><use href="#hm-zap"/></svg>Claim +{{ dr.today_xp }} XP</button>
-          {% else %}<p class="db-fine"><svg class="db-i" aria-hidden="true"><use href="#hm-check"/></svg>Claimed today{% if dr.next_milestone %} · {{ dr.next_milestone.label }} at day {{ dr.next_milestone.streak_days }}{% endif %}</p>{% endif %}
+          {% if dr.today_claimable %}<button type="button" class="db-btn db-btn--go db-btn--wide" id="dbClaim2"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-zap"/></svg>Claim +{{ dr.today_xp }} XP</button>
+          {% else %}<p class="db-fine"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-check"/></svg>Claimed today{% if dr.next_milestone %} · {{ dr.next_milestone.label }} at day {{ dr.next_milestone.streak_days }}{% endif %}</p>{% endif %}
         </section>
         {% endif %}
 
@@ -281,12 +316,12 @@
           <ul class="db-feed" id="dbFeed">
             {% for n in recent_notifications|slice:":6" %}
             <li class="{% if not n.is_read %}is-new{% endif %}"><a href="{{ n.url|default:'/notifications/' }}">
-              <span class="db-feed__i"><svg class="db-i" aria-hidden="true"><use href="#hm-{% if 'match' in n.type %}swords{% elif 'team' in n.type or 'invite' in n.type or 'roster' in n.type %}users{% elif 'pay' in n.type or 'coin' in n.type or 'wallet' in n.type or 'reward' in n.type %}coins{% elif 'tournament' in n.type or 'regist' in n.type %}trophy{% else %}megaphone{% endif %}"/></svg></span>
+              <span class="db-feed__i"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-{% if 'match' in n.type %}swords{% elif 'team' in n.type or 'invite' in n.type or 'roster' in n.type %}users{% elif 'pay' in n.type or 'coin' in n.type or 'wallet' in n.type or 'reward' in n.type %}coins{% elif 'tournament' in n.type or 'regist' in n.type %}trophy{% else %}megaphone{% endif %}"/></svg></span>
               <span class="db-feed__t"><b>{{ n.title }}</b><small>{{ n.created_at|naturaltime }}</small></span>
             </a></li>
             {% endfor %}
           </ul>
-          <a class="db-more" href="/notifications/">All alerts<svg class="db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+          <a class="db-more" href="/notifications/">All alerts<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
           {% else %}
           <p class="db-fine">You are all caught up.</p>
           {% endif %}
@@ -304,7 +339,7 @@
 
         {% if leaderboard_data %}
         <section class="db-sec" aria-labelledby="db-h-lb">
-          <header class="db-sec__h"><h2 id="db-h-lb"><svg class="db-i" aria-hidden="true"><use href="#hm-crown"/></svg>Standing</h2><a href="/leaderboards/">Leaderboard<svg class="db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
+          <header class="db-sec__h"><h2 id="db-h-lb"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-crown"/></svg>Standing</h2><a href="/leaderboards/">Leaderboard<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
           <ul class="db-list">
             {% for e in leaderboard_data %}<li class="db-row db-row--sm"><span class="db-rk">#{{ e.rank }}</span><span class="db-row__t"><b>{{ e.points }} pts</b><small>{{ e.leaderboard_type|title }}</small></span></li>{% endfor %}
           </ul>

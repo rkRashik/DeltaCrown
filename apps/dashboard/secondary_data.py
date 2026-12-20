@@ -60,6 +60,8 @@ def load_secondary_data(
     data.update(_load_ops_counts(user, team_ids))
     data.update(_load_daily_reward(profile))
     data.update(_load_week_schedule(user, team_ids, now, week_offset=week_offset))
+    data.update(_load_form(user, team_ids))
+    data.update(_load_organizer_desk(user))
     data.update(_load_join_requests(user, game_detail_map))
 
     return data
@@ -543,6 +545,15 @@ def _load_daily_reward(profile) -> dict:
 
 # ── Section 22: This-Week schedule ──────────────────────────────────────
 
+def _participant_ids(user, team_ids) -> set:
+    """Every id a match can name you by: your user id, your teams, and your registrations."""
+    ids = {user.id, *team_ids}
+    Registration = _safe_model("tournaments.Registration")
+    if Registration:
+        ids.update(Registration.objects.filter(user=user, is_deleted=False).values_list("id", flat=True))
+    return ids
+
+
 def _load_week_schedule(user, team_ids: list, now, *, week_offset: int = 0) -> dict:
     """Seven days from today (shifted by whole weeks): your matches, with who and where, plus invites about to expire.
 
@@ -569,11 +580,8 @@ def _load_week_schedule(user, team_ids: list, now, *, week_offset: int = 0) -> d
 
     try:
         Match = _safe_model("tournaments.Match")
-        Registration = _safe_model("tournaments.Registration")
         if Match:
-            ids = {user.id, *team_ids}
-            if Registration:
-                ids.update(Registration.objects.filter(user=user, is_deleted=False).values_list("id", flat=True))
+            ids = _participant_ids(user, team_ids)
             matches = (
                 Match.objects.filter(
                     Q(participant1_id__in=ids) | Q(participant2_id__in=ids),
@@ -618,6 +626,76 @@ def _load_week_schedule(user, team_ids: list, now, *, week_offset: int = 0) -> d
         logger.debug("Dashboard: week invites failed", exc_info=True)
 
     return {"week_schedule": week, "week_range": (start, end - timedelta(days=1))}
+
+
+# ── Section 22b: Form guide ─────────────────────────────────────────────
+
+def _load_form(user, team_ids: list) -> dict:
+    """Results of your finished tournament matches: the last five as W / D / L (newest first) and the totals."""
+    out = {"form": [], "tm_stats": {"wins": 0, "losses": 0, "draws": 0, "total": 0, "win_rate": 0}}
+    try:
+        Match = _safe_model("tournaments.Match")
+        if not Match:
+            return out
+        ids = _participant_ids(user, team_ids)
+        done = (
+            Match.objects.filter(Q(participant1_id__in=ids) | Q(participant2_id__in=ids), state="completed", is_deleted=False)
+            .only("winner_id", "participant1_id", "participant2_id").order_by("-scheduled_time", "-id")[:200]
+        )
+        stats = out["tm_stats"]
+        for m in done:
+            if m.winner_id is None:
+                res = "D"
+            elif m.winner_id in ids:
+                res = "W"
+            else:
+                res = "L"
+            if len(out["form"]) < 5:
+                out["form"].append(res)
+            stats["total"] += 1
+            stats[{"W": "wins", "L": "losses", "D": "draws"}[res]] += 1
+        if stats["total"]:
+            stats["win_rate"] = round(stats["wins"] / stats["total"] * 100)
+    except Exception:
+        logger.debug("Dashboard: form guide failed", exc_info=True)
+    return out
+
+
+# ── Section 22c: Organizer desk ─────────────────────────────────────────
+
+def _load_organizer_desk(user) -> dict:
+    """For people who run events: what is waiting for them, per event. None when they run nothing that is still going."""
+    try:
+        Tournament = _safe_model("tournaments.Tournament")
+        if not Tournament:
+            return {"organizer_desk": None}
+        events = list(
+            Tournament.objects.filter(organizer=user, status__in=["registration_open", "live"], is_deleted=False)
+            .only("id", "name", "slug", "status").order_by("-id")[:6]
+        )
+        if not events:
+            return {"organizer_desk": None}
+        ids = [e.id for e in events]
+        Match, Registration, Dispute = _safe_model("tournaments.Match"), _safe_model("tournaments.Registration"), _safe_model("tournaments.DisputeRecord")
+        def per(qs, key):
+            counts = {}
+            for tid in qs.values_list(key, flat=True):
+                counts[tid] = counts.get(tid, 0) + 1
+            return counts
+        results = per(Match.objects.filter(tournament_id__in=ids, state="pending_result", is_deleted=False), "tournament_id") if Match else {}
+        regs = per(Registration.objects.filter(tournament_id__in=ids, status="pending", is_deleted=False), "tournament_id") if Registration else {}
+        disputes = per(Dispute.objects.filter(
+            submission__match__tournament_id__in=ids, status__in=["open", "under_review", "escalated"]), "submission__match__tournament_id") if Dispute else {}
+        rows = [{
+            "name": e.name, "slug": e.slug, "live": e.status == "live",
+            "results": results.get(e.id, 0), "registrations": regs.get(e.id, 0), "disputes": disputes.get(e.id, 0),
+        } for e in events]
+        total = sum(r["results"] + r["registrations"] + r["disputes"] for r in rows)
+        return {"organizer_desk": {"rows": rows, "total": total, "results": sum(r["results"] for r in rows),
+                                   "registrations": sum(r["registrations"] for r in rows), "disputes": sum(r["disputes"] for r in rows)}}
+    except Exception:
+        logger.debug("Dashboard: organizer desk failed", exc_info=True)
+        return {"organizer_desk": None}
 
 
 # ── Section 23: Join Requests (sent by the user) ─────────────────────────
