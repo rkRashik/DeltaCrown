@@ -34,7 +34,7 @@ html[data-ol-theme="light"] .tl-aura { opacity: .12; }
 /* Game logo plate: the game's own colour behind its mark */
 .tl-logo { display: inline-grid; place-items: center; width: 34px; height: 34px; border-radius: 11px; flex: none; overflow: hidden; font-size: 12px; font-weight: 800; color: #fff;
   background: linear-gradient(145deg, rgba(var(--gc), .95), rgba(var(--gc), .55)); box-shadow: 0 4px 14px -4px rgba(var(--gc), .7), inset 0 0 0 1px rgb(255 255 255 / .18); }
-.tl-logo img { width: 78%; height: 78%; object-fit: contain; }
+.tl-logo img { width: 100%; height: 100%; object-fit: cover; }
 .tl-logo .tl-i { width: 58%; height: 58%; stroke-width: 1.8; }
 
 /* ── Hero ────────────────────────────────────────────────── */
@@ -173,7 +173,7 @@ html[data-ol-theme="light"] .tl-aura { opacity: .12; }
 .tl-games a:active { transform: scale(.95); }
 .tl-games a > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .tl-games .tl-logo { width: 56px; height: 56px; border-radius: 18px; background: rgba(var(--gc), .14); color: rgb(var(--gc)); box-shadow: inset 0 0 0 1.5px rgba(var(--gc), .3); transition: transform .3s var(--olc-spring, ease), box-shadow .2s, background .2s; }
-.tl-games .tl-logo img { width: 62%; height: 62%; }
+.tl-games .tl-logo img { width: 100%; height: 100%; }
 .tl-games a.is-on { color: var(--olc-ink); background: rgba(var(--gc), .12); }
 .tl-games a.is-on .tl-logo { background: linear-gradient(145deg, rgba(var(--gc), .95), rgba(var(--gc), .6)); color: #fff; box-shadow: 0 8px 20px -6px rgba(var(--gc), .8), inset 0 0 0 1px rgb(255 255 255 / .2); }
 @media (min-width: 1000px) {

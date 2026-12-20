@@ -645,3 +645,22 @@ class TestExportStandings:
             json.dumps(json_data)
         except TypeError as e:
             pytest.fail(f"Export is not JSON-serializable: {e}")
+
+
+def test_football_order_is_points_then_head_to_head_then_goal_difference():
+    """Level on points: the two who met are split by that match before goal difference counts."""
+    from types import SimpleNamespace as M
+    from apps.tournaments.services.group_stage_service import GroupStageService
+
+    def row(pid, pts, gd, gf):
+        return {'participant_id': pid, 'points': pts, 'wins': 0, 'goal_diff': gd, 'goals_for': gf}
+
+    rows = [row(1, 6, 9, 12), row(2, 6, 2, 5), row(3, 0, -11, 1)]
+    meeting = M(participant1_id=1, participant2_id=2, participant1_score=0, participant2_score=1, winner_id=2)
+    ordered, tied = GroupStageService._order_group(
+        rows, [meeting], ['points', 'goal_difference', 'goals_scored'], {'win': 3, 'draw': 1, 'loss': 0})
+    assert [r['participant_id'] for r in ordered] == [2, 1, 3] and not tied
+    # Never met and level on every figure: reported as tied, not silently ordered.
+    ordered, tied = GroupStageService._order_group(
+        [row(1, 6, 5, 8), row(2, 6, 5, 8)], [], ['points', 'goal_difference', 'goals_scored'], {'win': 3, 'draw': 1, 'loss': 0})
+    assert len(tied) == 1

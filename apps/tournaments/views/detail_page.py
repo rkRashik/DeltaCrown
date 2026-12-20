@@ -721,11 +721,9 @@ def build(tournament, context, user):
         tabs.append(('players', terms['units'], ''))
     tabs += [('rules', 'Rules', ''), ('prizes', 'Prizes', '')]
 
-    poster = None
-    for field in ('banner_image', 'thumbnail_image'):
-        if getattr(tournament, field, None):
-            poster = getattr(tournament, field)
-            break
+    # The hero is wide: only the banner belongs there. A listing thumbnail (often a square logo) is the last resort.
+    poster = getattr(tournament, 'banner_image', None) or None
+    thumb = getattr(tournament, 'thumbnail_image', None) or None
 
     prize_total = configured_placement_rewards(tournament)
     step = _step(context, matches, groups, viewer_ids, terms, tournament.slug, page_phase)
@@ -741,7 +739,7 @@ def build(tournament, context, user):
     rule_keys, rule_steps = _rule_keys(tournament, matches, kind)
     return {
         'kind': kind, 'terms': terms, 'phase': page_phase, 'tabs': tabs, 'tab_keys': [t[0] for t in tabs],
-        'poster': poster, 'step': step, 'layout': layout,
+        'poster': poster, 'thumb': thumb, 'step': step, 'layout': layout,
         'game_art': getattr(tournament.game, 'card_image', None) or getattr(tournament.game, 'banner', None) or None,
         'game_logo': getattr(tournament.game, 'logo', None) or getattr(tournament.game, 'icon', None) or None,
         'pre_bracket': _pre_bracket(context.get('detail_pre_bracket')) if not bracket else None,
@@ -757,5 +755,5 @@ def build(tournament, context, user):
         'slots_pct': round(filled * 100 / total) if total else 0,
         'slots_off': 100 - (round(filled * 100 / total) if total else 0),
         'start_off': _start_offset(tournament, now),
-        'viewer_is_participant': bool(viewer_ids), 'has_media': bool(poster) or bool(context.get('announcements')),
+        'viewer_is_participant': bool(viewer_ids), 'has_media': bool(poster or thumb) or bool(context.get('announcements')),
     }
