@@ -1,0 +1,12 @@
+{% comment %}Switch between the views of one competition (table, bracket, fixtures); only the ones this format has.{% endcomment %}
+{% if tournament.format != 'battle_royale' %}
+<nav class="hx-seg hx-seg--views" aria-label="Competition views">
+  {% if tournament.format == 'round_robin' or tournament.format == 'swiss' or tournament.format == 'group_playoff' %}
+  <button type="button" class="{% if active == 'standings' %}is-on{% endif %}" data-click="HubEngine.switchTab" data-click-args='["standings"]'{% if active == 'standings' %} aria-current="page"{% endif %}>{% if tournament.format == 'group_playoff' %}Groups{% else %}{{ hub_terms.table|default:"Table" }}{% endif %}</button>
+  {% endif %}
+  {% if tournament.format != 'round_robin' %}
+  <button type="button" class="{% if active == 'bracket' %}is-on{% endif %}" data-click="HubEngine.switchTab" data-click-args='["bracket"]'{% if active == 'bracket' %} aria-current="page"{% endif %}>{% if tournament.format == 'swiss' %}Rounds{% elif tournament.format == 'group_playoff' %}Knockout{% else %}Bracket{% endif %}</button>
+  {% endif %}
+  <button type="button" class="{% if active == 'schedule' %}is-on{% endif %}" data-click="HubEngine.switchTab" data-click-args='["schedule"]'{% if active == 'schedule' %} aria-current="page"{% endif %}>{{ hub_terms.fixtures|default:"Fixtures" }}</button>
+</nav>
+{% endif %}

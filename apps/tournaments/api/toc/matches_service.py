@@ -44,6 +44,10 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+# Full-time screen stats beyond the form's own fields; read from the result screenshot and shown in the Match Center.
+_FOOTBALL_EXTRA_STATS = ('passes_attempted', 'fouls', 'offsides', 'corner_kicks', 'free_kicks', 'crosses',
+                         'interceptions', 'tackles', 'saves')
+
 
 _PURE_KNOCKOUT_FORMATS = frozenset({
     'single_elimination',
@@ -402,6 +406,8 @@ class TOCMatchesService:
                 'shots_on_target': _int_clamped(side_payload.get('shots_on_target'), maximum=99),
                 'passes_completed': _int_clamped(side_payload.get('passes_completed'), maximum=9999),
                 'pass_accuracy_pct': _int_clamped(side_payload.get('pass_accuracy_pct'), maximum=100),
+                **{key: _int_clamped(side_payload[key], maximum=9999 if key == 'passes_attempted' else 999)
+                   for key in _FOOTBALL_EXTRA_STATS if key in side_payload},
             }
 
         team1 = _team(payload.get('team1'), match.participant1_score or 0)

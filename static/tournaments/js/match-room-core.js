@@ -921,9 +921,11 @@
     if (!elements.rulesList) return;
     var rules = asList(asObject(state.room.game).match_rules);
     if (!rules.length) { elements.rulesList.innerHTML = ''; return; }
+    // Short facts sit two to a row; a long note takes the full width.
     elements.rulesList.innerHTML = rules.map(function (item) {
       var r = asObject(item);
-      return '<div class="p-3 rounded-xl bg-white/5 border border-white/10"><p class="text-[10px] font-black uppercase tracking-widest text-gray-500 mb-1">' + esc(r.title) + '</p><p class="text-xs text-white leading-relaxed break-words">' + esc(r.value) + '</p></div>';
+      var wide = String(r.value || '').length > 26 ? ' col-span-2' : '';
+      return '<div class="min-w-0' + wide + '"><p class="text-[11px] text-gray-500 leading-tight">' + esc(r.title) + '</p><p class="text-[13px] font-semibold text-white leading-snug break-words">' + esc(r.value) + '</p></div>';
     }).join('');
   }
 

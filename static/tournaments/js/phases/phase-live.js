@@ -33,6 +33,9 @@
         var value = String(lobby[key] || creds[key] || '');
         return credentialRow(c, label, value);
       }).filter(Boolean).join('');
+      // No number at all until the host enters the in-game room number.
+      var hasRoom = String(lobby.lobby_code || creds.lobby_code || '').trim() !== '';
+      if (!hasRoom) rows = '<p class="room-credential-wait">Waiting for the host to share the room number.</p>';
 
       var proceed = '';
       if (isParticipant) {
@@ -46,8 +49,7 @@
 
       return '<section class="room-stage room-live-access" aria-labelledby="room-access-heading">' +
         '<header><h3 id="room-access-heading">Game lobby</h3><p>Use these details in game.</p></header>' +
-        '<dl class="room-credentials">' +
-        (rows || credentialRow(c, 'Lobby Code', lobby.lobby_code)) + '</dl>' +
+        (hasRoom ? '<dl class="room-credentials">' + rows + '</dl>' : rows) +
         proceed + '</section>';
     },
 

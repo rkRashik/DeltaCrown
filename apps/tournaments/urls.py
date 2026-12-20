@@ -84,6 +84,7 @@ from apps.tournaments.views.player import (
 from apps.tournaments.views.live import (
     TournamentBracketView,
     MatchDetailView,
+    match_center_card,
     match_center_fan_pulse_vote,
     match_center_state,
     TournamentResultsView,
@@ -301,6 +302,7 @@ urlpatterns = [
     # FE-T-009: Match Watch / Match Detail Page
     path('<slug:slug>/matches/<int:match_id>/', MatchDetailView.as_view(), name='match_detail'),
     path('<slug:slug>/matches/<int:match_id>/state/', match_center_state, name='match_center_state'),
+    path('<slug:slug>/matches/<int:match_id>/card/', match_center_card, name='match_center_card'),
     path('<slug:slug>/matches/<int:match_id>/fan-pulse/vote/', match_center_fan_pulse_vote, name='match_center_fan_pulse_vote'),
     # Match Room / Battlefield (Participant-only interactive room)
     path('<slug:slug>/matches/<int:match_id>/room/', lobby_guard(MatchRoomView.as_view()), name='match_room'),
@@ -320,7 +322,7 @@ urlpatterns = [
     path('<slug:slug>/leaderboard/', TournamentLeaderboardView.as_view(), name='leaderboard'),
     
     # Sprint 5: Check-In & Tournament Lobby (FE-T-007)
-    # /lobby/ redirects to The Hub (v3) — see checkin.TournamentLobbyView
+    # /lobby/ redirects to The Hub — see checkin.TournamentLobbyView
     path('<slug:slug>/lobby/', checkin.TournamentLobbyView.as_view(), name='lobby'),
     path('<slug:slug>/check-in/', checkin.CheckInActionView.as_view(), name='check_in'),
     
@@ -339,7 +341,7 @@ urlpatterns = [
     # Sprint 11: Public Spectator View (FE-T-006)
     path('<slug:slug>/spectate/', PublicSpectatorView.as_view(), name='spectate'),
     
-    # Sprint 12: The Hub — Unified Participant Mission Control (v3)
+    # Sprint 12: The Hub — Unified Participant Mission Control
     path('<slug:slug>/hub/', HubMainView.as_view(), name='tournament_hub'),
     path('<slug:slug>/hub/api/unified/', HubUnifiedAPIView.as_view(), name='hub_unified_api'),
     path('<slug:slug>/hub/api/state/', HubStateAPIView.as_view(), name='hub_state_api'),

@@ -1,0 +1,192 @@
+/* Match Center card: one component shared by the Match Center page and the Hub match sheet; Arena rows open the Match Center page.
+   Calm monochrome surfaces; colour only carries meaning (live, winner, your team). */
+.mcc {
+  --mcc-bg: var(--olc-canvas, #111214);
+  --mcc-card: var(--olc-raised, #17181b);
+  --mcc-card-2: var(--olc-high, #1e1f23);
+  --mcc-line: var(--olc-rule, rgb(246 241 231 / .08));
+  --mcc-line-2: var(--olc-rule-strong, rgb(246 241 231 / .14));
+  --mcc-text: var(--olc-ink, #f6f1e7);
+  --mcc-text-2: var(--olc-ink-2, #cfc8bc);
+  --mcc-text-3: var(--olc-muted, #9a9387);
+  --mcc-accent: var(--olc-accent-text, #e7c06f);
+  --mcc-live: var(--olc-danger, #ff6b5f);
+  --mcc-ok: var(--olc-success, #5ed497);
+  --mcc-radius: 18px;
+  color: var(--mcc-text);
+  font-variant-numeric: tabular-nums;
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+}
+.mcc *, .mcc *::before, .mcc *::after { box-sizing: border-box; }
+.mcc-panel { background: var(--mcc-card); border: 1px solid var(--mcc-line); border-radius: var(--mcc-radius); overflow: hidden; min-width: 0; }
+.mcc-panel__h { display: flex; align-items: center; gap: 10px; padding: 14px 16px 10px; }
+.mcc-panel__h h3 { margin: 0; font-size: 13px; font-weight: 700; letter-spacing: .01em; color: var(--mcc-text); }
+.mcc-panel__h .mcc-sub { margin-left: auto; font-size: 11px; color: var(--mcc-text-3); }
+.mcc-ic { width: 16px; height: 16px; flex: none; color: var(--mcc-text-3); }
+
+/* ── Scoreboard ─────────────────────────────────────────────── */
+/* The one dark moment on the page, in both themes: each game family gets its own stage. */
+.mcc-board { --mcc-text: #f6f1e7; --mcc-text-2: #d8d1c5; --mcc-text-3: #b3ac9f; --mcc-card-2: rgb(255 255 255 / .09); --mcc-line-2: rgb(255 255 255 / .2); --mcc-accent: #f2c14e;
+  position: relative; isolation: isolate; padding: 20px 16px 18px; background: #131416; color: var(--mcc-text); }
+.mcc-board > * { position: relative; z-index: 1; }
+.mcc-board > .mcc-board__art { position: absolute; inset: 0; z-index: 0; pointer-events: none; }
+.mcc-board[data-family="efootball"] > .mcc-board__art { background:
+  radial-gradient(circle at 50% 50%, transparent 54px, rgb(255 255 255 / .12) 55px, rgb(255 255 255 / .12) 56.5px, transparent 57.5px),
+  linear-gradient(90deg, transparent calc(50% - .75px), rgb(255 255 255 / .12) calc(50% - .75px), rgb(255 255 255 / .12) calc(50% + .75px), transparent calc(50% + .75px)),
+  repeating-linear-gradient(90deg, rgb(255 255 255 / .035) 0 46px, transparent 46px 92px), linear-gradient(180deg, #0f4d2e, #093420); }
+.mcc-board[data-family="br"] > .mcc-board__art { background: radial-gradient(80% 100% at 88% 0%, rgb(242 193 78 / .2), transparent 60%), repeating-radial-gradient(circle at 88% 6%, rgb(255 255 255 / .05) 0 1px, transparent 1px 22px), #131416; }
+.mcc-board[data-family="vs"] > .mcc-board__art { background: radial-gradient(60% 130% at 0% 45%, rgb(77 141 255 / .32), transparent 70%), radial-gradient(60% 130% at 100% 45%, rgb(255 90 90 / .3), transparent 70%), repeating-linear-gradient(135deg, rgb(255 255 255 / .025) 0 1px, transparent 1px 12px), #11131b; }
+.mcc-board[data-family="efootball"] .mcc-score { background: #f6f1e7; color: #0b0c0c; padding: 6px 16px; border-radius: 14px; box-shadow: 0 12px 26px -12px rgb(0 0 0 / .6); }
+.mcc-board[data-family="efootball"] .mcc-score .is-dim, .mcc-board[data-family="efootball"] .mcc-score__sep { color: #6b665c; }
+.mcc-board .mcc-logo { box-shadow: 0 10px 24px -12px rgb(0 0 0 / .7); background: rgb(255 255 255 / .1); }
+.mcc-board .mcc-state { background: rgb(255 255 255 / .1); color: #e8e2d6; }
+.mcc-board .mcc-state[data-tone="live"] { background: rgb(255 107 95 / .2); color: #ff9d94; }
+.mcc-board .mcc-state[data-tone="wait"] { background: rgb(243 166 87 / .18); color: #f7bd86; }
+.mcc-board__top { display: flex; align-items: center; justify-content: center; gap: 8px; margin-bottom: 14px; font-size: 11px; color: var(--mcc-text-3); text-align: center; flex-wrap: wrap; }
+.mcc-state { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 10px; border-radius: 999px; background: rgb(246 241 231 / .06); color: var(--mcc-text-2); font-size: 11px; font-weight: 600; }
+.mcc-state i, .mcc-state svg { width: 13px; height: 13px; }
+.mcc-state[data-tone="live"] { background: rgb(255 107 95 / .14); color: #ff8b81; }
+.mcc-state[data-tone="done"] { background: rgb(246 241 231 / .06); color: var(--mcc-text-2); }
+.mcc-state[data-tone="wait"] { background: rgb(243 166 87 / .12); color: #f3b47a; }
+.mcc-dot { width: 7px; height: 7px; border-radius: 50%; background: currentColor; flex: none; }
+.mcc-state[data-tone="live"] .mcc-dot { animation: mcc-pulse 1.6s ease-in-out infinite; }
+@keyframes mcc-pulse { 50% { opacity: .35; transform: scale(.8); } }
+
+.mcc-vs { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: center; gap: 10px; }
+.mcc-side { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; }
+.mcc-logo { width: 64px; height: 64px; border-radius: 18px; background: var(--mcc-card-2); border: 1px solid var(--mcc-line-2); display: grid; place-items: center; overflow: hidden; font-weight: 800; font-size: 18px; color: var(--mcc-text-2); }
+.mcc-logo img { width: 100%; height: 100%; object-fit: cover; }
+.mcc-name { font-size: 14px; font-weight: 700; line-height: 1.25; max-width: 100%; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.mcc-side.is-win .mcc-logo { border-color: rgb(231 192 111 / .55); }
+.mcc-side.is-lose .mcc-name, .mcc-side.is-lose .mcc-logo { color: var(--mcc-text-3); }
+.mcc-side.is-lose .mcc-logo img { opacity: .6; }
+.mcc-crown { display: inline-flex; align-items: center; gap: 4px; font-size: 10px; font-weight: 700; color: var(--mcc-accent); }
+.mcc-crown i, .mcc-crown svg { width: 12px; height: 12px; }
+.mcc-score { display: flex; align-items: center; gap: 10px; font-size: 40px; font-weight: 800; line-height: 1; letter-spacing: -.02em; }
+.mcc-score .is-dim { color: var(--mcc-text-3); }
+.mcc-score__sep { font-size: 20px; color: var(--mcc-text-3); font-weight: 600; }
+.mcc-score__pen { display: block; margin-top: 6px; font-size: 11px; font-weight: 600; color: var(--mcc-text-3); text-align: center; letter-spacing: 0; }
+.mcc-kick { font-size: 24px; font-weight: 800; letter-spacing: -.01em; }
+.mcc-kick small { display: block; margin-top: 4px; font-size: 11px; font-weight: 600; color: var(--mcc-text-3); text-align: center; }
+.mcc-chips { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin-top: 14px; }
+.mcc-chip { display: inline-flex; align-items: center; gap: 5px; height: 26px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--mcc-line); font-size: 11px; font-weight: 600; color: var(--mcc-text-2); white-space: nowrap; }
+.mcc-chip i, .mcc-chip svg { width: 12px; height: 12px; color: var(--mcc-text-3); }
+
+/* ── Watch + highlights ─────────────────────────────────────── */
+.mcc-watch { position: relative; aspect-ratio: 16 / 9; background: #000; }
+.mcc-watch iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.mcc-watch__tag { position: absolute; z-index: 2; top: 10px; left: 10px; }
+.mcc-hl { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(200px, 46%); gap: 10px; padding: 0 16px 16px; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; }
+.mcc-hl::-webkit-scrollbar { display: none; }
+/* A single clip is the feature: full width, 16:9. */
+.mcc-hl:has(> :only-child) { grid-auto-columns: 100%; }
+.mcc-hl:has(> :only-child) .mcc-hl__item { aspect-ratio: 16 / 9; }
+.mcc-hl:has(> :only-child) .mcc-hl__play { width: 64px; height: 64px; margin: -32px 0 0 -32px; }
+.mcc-hl__item { scroll-snap-align: start; display: block; position: relative; aspect-ratio: 16 / 10; border-radius: 14px; overflow: hidden; background: var(--mcc-card-2); border: 1px solid var(--mcc-line); color: var(--mcc-text); text-decoration: none; cursor: pointer; padding: 0; font: inherit; text-align: left; }
+.mcc-hl__item img { width: 100%; height: 100%; object-fit: cover; transition: transform .4s cubic-bezier(.2, .8, .2, 1); }
+.mcc-hl__item:hover img { transform: scale(1.04); }
+.mcc-hl__item::after { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, transparent 45%, rgb(0 0 0 / .72)); pointer-events: none; }
+.mcc-hl__play { position: absolute; z-index: 1; top: 50%; left: 50%; width: 44px; height: 44px; margin: -22px 0 0 -22px; border-radius: 50%; display: grid; place-items: center; background: rgb(246 241 231 / .92); color: #111; box-shadow: 0 8px 24px rgb(0 0 0 / .35); }
+.mcc-hl__play i, .mcc-hl__play svg { width: 18px; height: 18px; margin-left: 2px; }
+.mcc-hl__cap { position: absolute; z-index: 1; left: 10px; right: 10px; bottom: 8px; font-size: 12px; font-weight: 600; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcc-hl__src { position: absolute; z-index: 1; top: 8px; right: 8px; height: 20px; padding: 0 8px; border-radius: 999px; background: rgb(0 0 0 / .55); font-size: 10px; font-weight: 600; line-height: 20px; color: #e9e3d8; }
+.mcc-hl__art { position: absolute; inset: 0; background:
+  radial-gradient(80% 80% at 30% 20%, rgb(231 192 111 / .14), transparent 60%),
+  linear-gradient(135deg, #1d1e22, #121315); }
+.mcc-dialog { width: min(960px, 94vw); padding: 0; border: 0; border-radius: 18px; background: #000; color: #fff; overflow: hidden; }
+.mcc-dialog::backdrop { background: rgb(0 0 0 / .78); }
+.mcc-dialog__frame { position: relative; aspect-ratio: 16 / 9; }
+.mcc-dialog__frame iframe, .mcc-dialog__frame img { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; object-fit: contain; background: #000; }
+.mcc-dialog__close { position: absolute; z-index: 2; top: 10px; right: 10px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: rgb(0 0 0 / .6); color: #fff; font-size: 22px; line-height: 40px; cursor: pointer; }
+
+/* ── Football stats ─────────────────────────────────────────── */
+.mcc-poss { padding: 4px 16px 14px; }
+.mcc-poss__lbl { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin-bottom: 6px; }
+.mcc-poss__lbl span:nth-child(2) { font-weight: 600; color: var(--mcc-text-3); }
+.mcc-poss__bar { display: flex; height: 8px; border-radius: 999px; overflow: hidden; background: var(--mcc-card-2); gap: 2px; }
+.mcc-poss__bar b { display: block; height: 100%; }
+.mcc-a { background: var(--mcc-accent); }
+.mcc-b { background: #6aa8ff; }
+.mcc-duel { display: flex; justify-content: space-between; gap: 12px; padding: 2px 16px 12px; font-size: 13px; font-weight: 700; }
+.mcc-duel span { display: inline-flex; align-items: center; gap: 8px; min-width: 0; }
+.mcc-duel span:last-child { flex-direction: row-reverse; text-align: right; }
+.mcc-duel i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+.mcc-poss__lbl span:first-child, .mcc-poss__lbl span:last-child { font-size: 18px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mcc-rows { list-style: none; margin: 0; padding: 0 16px 14px; display: grid; gap: 12px; }
+.mcc-row { display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; gap: 10px; }
+.mcc-row__v { font-size: 16px; font-weight: 800; font-variant-numeric: tabular-nums; }
+.mcc-row__v:last-child { text-align: right; }
+.mcc-row__v.is-lead { color: var(--mcc-text); }
+.mcc-row__v:not(.is-lead) { color: var(--mcc-text-3); }
+.mcc-row__mid { display: grid; gap: 6px; }
+.mcc-row__lbl { font-size: 12px; font-weight: 650; color: var(--mcc-text-2); text-align: center; }
+.mcc-row__bars { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
+.mcc-row__bars span { height: 5px; border-radius: 999px; background: var(--mcc-card-2); overflow: hidden; display: flex; }
+.mcc-row__bars span:first-child { justify-content: flex-end; }
+.mcc-row__bars b { display: block; height: 100%; border-radius: 999px; }
+
+/* ── FPS / MOBA ─────────────────────────────────────────────── */
+.mcc-maps { list-style: none; margin: 0; padding: 0 16px 14px; display: grid; gap: 8px; }
+.mcc-map { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; background: var(--mcc-card-2); }
+.mcc-map__n { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; font-size: 11px; font-weight: 700; color: var(--mcc-text-3); border: 1px solid var(--mcc-line); }
+.mcc-map__name { font-size: 13px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcc-map__name small { display: block; font-size: 11px; font-weight: 500; color: var(--mcc-text-3); }
+.mcc-map__sc { font-size: 15px; font-weight: 800; white-space: nowrap; }
+.mcc-map__sc .is-dim { color: var(--mcc-text-3); font-weight: 600; }
+.mcc-mvp { display: flex; align-items: center; gap: 12px; margin: 0 16px 14px; padding: 12px; border-radius: 14px; background: linear-gradient(90deg, rgb(231 192 111 / .10), transparent 70%), var(--mcc-card-2); }
+.mcc-mvp .mcc-logo { width: 44px; height: 44px; border-radius: 12px; font-size: 15px; }
+.mcc-mvp__who { min-width: 0; flex: 1; }
+.mcc-mvp__who b { display: block; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcc-mvp__who span { font-size: 11px; color: var(--mcc-accent); font-weight: 600; }
+.mcc-mvp__k { display: flex; gap: 14px; text-align: right; }
+.mcc-mvp__k b { display: block; font-size: 14px; }
+.mcc-mvp__k span { font-size: 10px; color: var(--mcc-text-3); font-weight: 600; }
+.mcc-tbl-wrap { overflow-x: auto; overscroll-behavior-x: contain; border-top: 1px solid var(--mcc-line); }
+.mcc-tbl { width: 100%; min-width: 520px; border-collapse: collapse; font-size: 12px; }
+.mcc-tbl th { padding: 9px 8px; font-size: 10px; font-weight: 700; color: var(--mcc-text-3); text-align: right; white-space: nowrap; }
+.mcc-tbl td { padding: 9px 8px; text-align: right; border-top: 1px solid var(--mcc-line); white-space: nowrap; color: var(--mcc-text-2); }
+.mcc-tbl th:first-child, .mcc-tbl td:first-child { text-align: left; padding-left: 16px; position: sticky; left: 0; background: var(--mcc-card); }
+.mcc-tbl td:first-child { color: var(--mcc-text); font-weight: 600; max-width: 170px; overflow: hidden; text-overflow: ellipsis; }
+.mcc-tbl td.is-strong { color: var(--mcc-text); font-weight: 700; }
+.mcc-tbl__team th { padding-top: 14px; text-align: left !important; font-size: 11px; color: var(--mcc-text); }
+.mcc-star { color: var(--mcc-accent); font-size: 11px; margin-left: 4px; }
+
+/* ── Battle royale ──────────────────────────────────────────── */
+.mcc-brwin { display: flex; align-items: center; gap: 12px; margin: 0 16px 14px; padding: 14px; border-radius: 14px; background: linear-gradient(90deg, rgb(231 192 111 / .12), transparent 75%), var(--mcc-card-2); }
+.mcc-brwin__ic { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; background: rgb(231 192 111 / .16); color: var(--mcc-accent); flex: none; }
+.mcc-brwin__ic i, .mcc-brwin__ic svg { width: 22px; height: 22px; }
+.mcc-brwin b { display: block; font-size: 15px; }
+.mcc-brwin span { font-size: 12px; color: var(--mcc-text-3); }
+.mcc-place { list-style: none; margin: 0; padding: 0 16px 14px; display: grid; gap: 6px; }
+.mcc-place li { display: grid; grid-template-columns: 32px minmax(0, 1fr) 48px 52px; align-items: center; gap: 8px; min-height: 44px; padding: 0 12px; border-radius: 12px; background: var(--mcc-card-2); font-size: 13px; }
+.mcc-place li.is-head { min-height: 24px; background: none; font-size: 10px; font-weight: 700; color: var(--mcc-text-3); }
+.mcc-place__rk { font-weight: 800; color: var(--mcc-text-3); }
+.mcc-place li:nth-child(2) .mcc-place__rk { color: var(--mcc-accent); }
+.mcc-place__nm { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mcc-place__k, .mcc-place__t { text-align: right; }
+.mcc-place__t { font-weight: 800; }
+
+/* ── Empty + misc ───────────────────────────────────────────── */
+.mcc-empty { display: flex; align-items: center; gap: 12px; padding: 4px 16px 16px; color: var(--mcc-text-3); font-size: 13px; }
+.mcc-empty__ic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--mcc-card-2); flex: none; }
+.mcc-empty__ic i, .mcc-empty__ic svg { width: 18px; height: 18px; }
+.mcc-src { display: inline-flex; align-items: center; gap: 4px; margin-left: auto; font-size: 10px; font-weight: 600; color: var(--mcc-text-3); }
+.mcc-src i, .mcc-src svg { width: 12px; height: 12px; }
+.mcc-open { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; border-radius: 14px; background: var(--mcc-text); color: #111 !important; font-size: 14px; font-weight: 700; text-decoration: none; }
+.mcc-open i, .mcc-open svg { width: 16px; height: 16px; }
+
+@media (min-width: 720px) {
+  .mcc-board { padding: 30px 28px 26px; }
+  .mcc-logo { width: 96px; height: 96px; border-radius: 26px; font-size: 30px; }
+  .mcc-name { font-size: 16px; }
+  .mcc-score { font-size: 56px; gap: 14px; }
+  .mcc-kick { font-size: 30px; }
+  .mcc-vs { gap: 24px; }
+  .mcc-hl { grid-auto-columns: minmax(220px, 32%); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .mcc-state[data-tone="live"] .mcc-dot { animation: none; }
+  .mcc-hl__item img { transition: none; }
+}

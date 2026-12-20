@@ -37,6 +37,7 @@ class CSPMiddleware:
         "https://player.twitch.tv",
         "https://clips.twitch.tv",
         "https://www.facebook.com",
+        "https://drive.google.com",
     )
 
     GOOGLE_UPLOAD_SOURCES = (

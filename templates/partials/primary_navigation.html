@@ -101,9 +101,10 @@
   class="md:hidden fixed top-0 left-0 right-0 flex items-center justify-between"
   style="height:56px;z-index:100;background:rgba(8,9,13,0.97);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.06);transition:transform .3s ease;padding:0 16px;padding-top:env(safe-area-inset-top);">
   <a href="/" class="flex items-center" aria-label="{{ brand.name }} home" style="gap:7px;flex:1;min-width:0;">
-    {% include "partials/brand_logo.html" %}
+    {% include "partials/brand_logo.html" with surface="auto" %}
   </a>
   <div class="flex items-center" style="gap:2px;">
+    {% include "partials/ol_theme_toggle.html" with cls="dcv4-micon" %}
     <button id="dc-mobile-search-btn" class="dcv4-micon" aria-label="Search">
       <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4"></circle><path d="M10 10L13.5 13.5"></path></svg>
     </button>
@@ -136,7 +137,7 @@
 
     <!-- Column 1: Logo (left, fixed width) -->
     <a href="/" class="flex items-center gap-3 focus:outline-none shrink-0" style="flex:0 0 auto;" aria-label="{{ brand.name }} Home">
-      {% include "partials/brand_logo.html" %}
+      {% include "partials/brand_logo.html" with surface="auto" %}
     </a>
 
     <!-- Column 2: Center — menus (default) / FeedTabs portal (on scroll) -->
@@ -219,7 +220,7 @@
 
     <!-- Logo -->
     <a href="/" class="dcv4-brand" aria-label="{{ brand.name }} Home">
-      {% include "partials/brand_logo.html" %}
+      {% include "partials/brand_logo.html" with surface="auto" %}
     </a>
 
     <!-- Center links -->
@@ -270,6 +271,7 @@
 
     <!-- Right actions -->
     <div class="dcv4-actions">
+      {% include "partials/ol_theme_toggle.html" with cls="dcv4-icon-btn" %}
       {% if request.user.is_authenticated %}
       <div class="relative">
         <button id="dc-notif-btn" class="dcv4-icon-btn" aria-label="Notifications" aria-haspopup="dialog" aria-controls="dc-notif-menu" aria-expanded="false" style="position:relative;">

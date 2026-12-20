@@ -698,7 +698,7 @@ def test_toc_organizer_controls_and_hub_match_room_integration():
     assert r_hub.status_code == 200
     hub_html = r_hub.content.decode("utf-8")
     assert "hub-tab-clips" in hub_html
-    assert "Share Clips" in hub_html
+    assert "Share clips" in hub_html
 
     # Match Room payload exposes Share Clips config for completed match
     from apps.tournaments.views.match_room import _build_room_clips_payload

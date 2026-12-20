@@ -25,9 +25,10 @@
   -webkit-font-smoothing: antialiased;
 }
 
-/* Light theme (guest page only; Hub and Match Room are dark) */
+/* Light theme: the guest page and the Hub (the Match Room is dark only) */
 html[data-theme="light"] .oc-standalone-body,
-html[data-theme="light"] .oc-standalone-body .oc-clips-root {
+html[data-theme="light"] .oc-standalone-body .oc-clips-root,
+.hub-shell[data-theme="light"] .oc-clips-root {
   --oc-text: #1a160d;
   --oc-muted: rgba(26, 22, 13, 0.62);
   --oc-faint: rgba(26, 22, 13, 0.4);

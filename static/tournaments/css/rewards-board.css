@@ -100,7 +100,7 @@
   --olc-detail-muted: #b2b7c0;
   display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px;
   padding: 0 0 12px; margin: 12px 16px 0; border-bottom: 1px solid #2e3239;
-  color: var(--olc-detail-text); font-family: "DM Sans", "Noto Sans Bengali", system-ui, sans-serif;
+  color: var(--olc-detail-text); font-family: var(--olc-ui, Inter), "Noto Sans Bengali", system-ui, sans-serif;
 }
 .ol-rewards-mobile-facts > div { min-width: 0; }
 .ol-rewards-mobile-facts .ol-rewards-mobile-pool { grid-column: 1 / -1; }

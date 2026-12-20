@@ -240,6 +240,7 @@ class TestCallGeminiVisionJson:
             "possession_pct": 60,
             "shots": 17,
             "shots_on_target": 12,
+            "passes_attempted": 161,
             "passes_completed": 130,
             "pass_accuracy_pct": 81,
         }
@@ -247,6 +248,7 @@ class TestCallGeminiVisionJson:
             "possession_pct": 40,
             "shots": 8,
             "shots_on_target": 6,
+            "passes_attempted": 141,
             "passes_completed": 101,
             "pass_accuracy_pct": 72,
         }

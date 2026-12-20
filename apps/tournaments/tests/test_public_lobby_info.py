@@ -1,0 +1,13 @@
+from apps.tournaments.services.match_lobby_service import public_lobby_info
+
+
+def test_auto_generated_code_is_blanked():
+    info = {"lobby_code": "URAD040077E1D", "code": "URAD040077E1D", "auto_created": True, "password": "x"}
+    shown = public_lobby_info(info)
+    assert shown["lobby_code"] == "" and shown["code"] == "" and shown["password"] == "x"
+    assert info["lobby_code"] == "URAD040077E1D"  # stored data untouched
+
+
+def test_host_entered_number_is_kept():
+    assert public_lobby_info({"lobby_code": "483920", "auto_created": True})["lobby_code"] == "483920"
+    assert public_lobby_info({"lobby_code": "URAD040077E1D", "auto_created": False})["lobby_code"] == "URAD040077E1D"

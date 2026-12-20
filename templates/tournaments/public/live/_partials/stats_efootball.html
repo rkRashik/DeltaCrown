@@ -1,35 +1,46 @@
-{% with t1=match_stats.team1|first t2=match_stats.team2|first %}
-{% if t1 or t2 %}
-<div class="overflow-x-auto no-scrollbar">
-    <div class="grid grid-cols-3 p-4 md:p-6 gap-y-6 gap-x-2 md:gap-4 min-w-[300px]">
-        <div class="text-center font-black text-lg md:text-xl text-white truncate px-1">{{ t1.display_name|default:match_core.participant1_name|default:"Team A" }}</div>
-        <div class="text-center text-[10px] md:text-xs font-bold text-gray-500 uppercase tracking-widest pt-2">Team Stats</div>
-        <div class="text-center font-black text-lg md:text-xl text-white truncate px-1">{{ t2.display_name|default:match_core.participant2_name|default:"Team B" }}</div>
-
-        <div class="text-center text-cyan-300 font-bold text-base md:text-lg bg-black/30 py-2 rounded">{{ t1.goals|default_if_none:0 }}</div>
-        <div class="text-center text-[9px] md:text-[10px] text-gray-400 uppercase tracking-widest flex items-center justify-center">Goals</div>
-        <div class="text-center text-white font-bold text-base md:text-lg bg-black/30 py-2 rounded">{{ t2.goals|default_if_none:0 }}</div>
-
-        {% if t1.penalties or t2.penalties %}
-        <div class="text-center text-cyan-300 font-bold text-base md:text-lg bg-black/30 py-2 rounded">{{ t1.penalties|default_if_none:0 }}</div>
-        <div class="text-center text-[9px] md:text-[10px] text-gray-400 uppercase tracking-widest flex items-center justify-center">Penalties</div>
-        <div class="text-center text-white font-bold text-base md:text-lg bg-black/30 py-2 rounded">{{ t2.penalties|default_if_none:0 }}</div>
-        {% endif %}
-
-        <div class="text-center text-cyan-300 font-bold text-base md:text-lg bg-black/30 py-2 rounded">{{ t1.possession_pct|default_if_none:0|floatformat:0 }}%</div>
-        <div class="text-center text-[9px] md:text-[10px] text-gray-400 uppercase tracking-widest flex items-center justify-center">Possession</div>
-        <div class="text-center text-white font-bold text-base md:text-lg bg-black/30 py-2 rounded">{{ t2.possession_pct|default_if_none:0|floatformat:0 }}%</div>
-
-        <div class="text-center text-cyan-300 font-bold text-base md:text-lg bg-black/30 py-2 rounded">{{ t1.shots|default_if_none:0 }} ({{ t1.shots_on_target|default_if_none:0 }})</div>
-        <div class="text-center text-[9px] md:text-[10px] text-gray-400 uppercase tracking-widest flex items-center justify-center">Shots (On Target)</div>
-        <div class="text-center text-white font-bold text-base md:text-lg bg-black/30 py-2 rounded">{{ t2.shots|default_if_none:0 }} ({{ t2.shots_on_target|default_if_none:0 }})</div>
-
-        <div class="text-center text-cyan-300 font-bold text-base md:text-lg bg-black/30 py-2 rounded">{{ t1.passes_completed|default_if_none:0 }}{% if t1.pass_accuracy_pct %} <span class="text-[9px] text-gray-400">({{ t1.pass_accuracy_pct }}%)</span>{% endif %}</div>
-        <div class="text-center text-[9px] md:text-[10px] text-gray-400 uppercase tracking-widest flex items-center justify-center">Passes (Accuracy)</div>
-        <div class="text-center text-white font-bold text-base md:text-lg bg-black/30 py-2 rounded">{{ t2.passes_completed|default_if_none:0 }}{% if t2.pass_accuracy_pct %} <span class="text-[9px] text-gray-400">({{ t2.pass_accuracy_pct }}%)</span>{% endif %}</div>
-    </div>
-</div>
-{% else %}
-<div class="p-8 text-center text-gray-500 text-sm">No team analytics uploaded yet.</div>
+{# eFootball / EA FC match stats: possession split, then head-to-head bars. Data: lobby_info.football_stats via _football_compare_rows. #}
+{% if maps|length > 1 %}
+<section class="mcc-panel" aria-label="Games">
+  <div class="mcc-panel__h"><i data-lucide="layers" class="mcc-ic"></i><h3>Games</h3></div>
+  <ol class="mcc-maps">
+    {% for g in maps %}
+    <li class="mcc-map">
+      <span class="mcc-map__n">{{ forloop.counter }}</span>
+      <span class="mcc-map__name">{{ g.map_name|default:"Game" }} {{ forloop.counter }}</span>
+      <span class="mcc-map__sc"><span{% if g.team1_rounds < g.team2_rounds %} class="is-dim"{% endif %}>{{ g.team1_rounds }}</span> – <span{% if g.team2_rounds < g.team1_rounds %} class="is-dim"{% endif %}>{{ g.team2_rounds }}</span></span>
+    </li>
+    {% endfor %}
+  </ol>
+</section>
 {% endif %}
-{% endwith %}
+<section class="mcc-panel" aria-label="Match stats">
+  <div class="mcc-panel__h">
+    <i data-lucide="bar-chart-3" class="mcc-ic"></i><h3>Match stats</h3>
+    {% if football %}<span class="mcc-src" data-mc-source-badge>{% if match_stats.source == 'api' %}<i data-lucide="badge-check"></i>Verified data{% else %}<i data-lucide="pencil-line"></i>Organizer entry{% endif %}</span>{% endif %}
+  </div>
+  {% if football %}
+    <div class="mcc-duel" aria-hidden="true"><span><i class="mcc-a"></i>{{ core.participant1_name }}</span><span><i class="mcc-b"></i>{{ core.participant2_name }}</span></div>
+    {% if football.possession %}
+    <div class="mcc-poss">
+      <div class="mcc-poss__lbl"><span>{{ football.possession.a }}%</span><span>Possession</span><span>{{ football.possession.b }}%</span></div>
+      <div class="mcc-poss__bar" role="img" aria-label="Possession {{ football.possession.a }} to {{ football.possession.b }}"><b class="mcc-a" style="width:{{ football.possession.a }}%"></b><b class="mcc-b" style="width:{{ football.possession.b }}%"></b></div>
+    </div>
+    {% endif %}
+    {% if football.rows %}
+    <ul class="mcc-rows">
+      {% for r in football.rows %}
+      <li class="mcc-row">
+        <span class="mcc-row__v{% if r.lead == 'a' %} is-lead{% endif %}">{{ r.a }}</span>
+        <div class="mcc-row__mid">
+          <span class="mcc-row__lbl">{{ r.label }}</span>
+          <div class="mcc-row__bars" aria-hidden="true"><span><b class="mcc-a" style="width:{{ r.a_share }}%"></b></span><span><b class="mcc-b" style="width:{{ r.b_share }}%"></b></span></div>
+        </div>
+        <span class="mcc-row__v{% if r.lead == 'b' %} is-lead{% endif %}">{{ r.b }}</span>
+      </li>
+      {% endfor %}
+    </ul>
+    {% endif %}
+  {% else %}
+  <div class="mcc-empty"><span class="mcc-empty__ic"><i data-lucide="bar-chart-3"></i></span><span>Possession, shots and passing appear here once the result screenshot is processed.</span></div>
+  {% endif %}
+</section>

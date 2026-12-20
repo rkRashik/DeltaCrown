@@ -1,0 +1,116 @@
+{# Match Center card — the one result component. Rendered by the Match Center page and, as a fragment, by the Hub match sheet. #}
+{% with core=match_core md=match_metadata %}
+<div class="mcc" data-mcc data-match-id="{{ core.id }}" data-state="{{ core.state }}">
+  <section class="mcc-panel mcc-board" data-family="{{ core.game_family|default:'vs' }}" aria-label="Scoreboard"><span class="mcc-board__art" aria-hidden="true"></span>
+    <div class="mcc-board__top">
+      {% if core.state == 'live' %}
+      <span class="mcc-state" data-tone="live" id="mc-state-pill"><span class="mcc-dot"></span>Live</span>
+      {% elif core.is_finished %}
+      <span class="mcc-state" data-tone="done" id="mc-state-pill"><i data-lucide="flag"></i>{% if core.state == 'forfeit' %}Walkover{% elif is_br_layout %}Lobby finished{% elif core.game_family == 'efootball' %}Full time{% else %}Final{% endif %}</span>
+      {% elif core.state == 'pending_result' or core.state == 'disputed' %}
+      <span class="mcc-state" data-tone="wait" id="mc-state-pill"><i data-lucide="hourglass"></i>{% if core.state == 'disputed' %}Under review{% else %}Result coming{% endif %}</span>
+      {% else %}
+      <span class="mcc-state" id="mc-state-pill"><i data-lucide="calendar-clock"></i>{{ core.state_display }}</span>
+      {% endif %}
+      <span data-mc-subline>{% if group_label %}{{ group_label }} · {% endif %}{{ core.round_label }}{% if core.match_number %} · Match {{ core.match_number }}{% endif %}</span>
+    </div>
+
+    {% if is_br_layout %}
+    <div class="mcc-vs" style="grid-template-columns:1fr">
+      <div class="mcc-side">
+        <div class="mcc-logo"><i data-lucide="crosshair"></i></div>
+        <b class="mcc-name">Lobby {{ core.session_number|default:core.match_number }}</b>
+        {% if core.map_name %}<span class="mcc-crown" style="color:var(--mcc-text-3)">{{ core.map_name }}</span>{% endif %}
+      </div>
+    </div>
+    {% else %}
+    {% with w=core.winner_id p1=core.participant1_id p2=core.participant2_id %}
+    <div class="mcc-vs">
+      <div class="mcc-side{% if w and w == p1 %} is-win{% elif w %} is-lose{% endif %}">
+        <div class="mcc-logo">{% if match_assets.team1_logo_url %}<img src="{{ match_assets.team1_logo_url }}" alt="" loading="lazy">{% else %}{{ core.participant1_name|slice:":1"|upper }}{% endif %}</div>
+        <b class="mcc-name" data-mc-team1-name>{{ core.participant1_name }}</b>
+        {% if w and w == p1 %}<span class="mcc-crown"><i data-lucide="crown"></i>Winner</span>{% endif %}
+      </div>
+      <div>
+        {% if core.state == 'live' or core.state == 'pending_result' or core.state == 'disputed' or core.is_finished %}
+        <div class="mcc-score" aria-label="Score">
+          <span id="mc-score1"{% if w and w != p1 %} class="is-dim"{% endif %}>{{ core.participant1_score }}</span>
+          <span class="mcc-score__sep">–</span>
+          <span id="mc-score2"{% if w and w != p2 %} class="is-dim"{% endif %}>{{ core.participant2_score }}</span>
+        </div>
+        {% if football.penalties %}<span class="mcc-score__pen">{{ football.penalties.0 }}–{{ football.penalties.1 }} on penalties</span>{% endif %}
+        {% elif core.scheduled_time %}
+        <div class="mcc-kick">{{ core.scheduled_time|date:"g:i A" }}<small>{{ core.scheduled_time|date:"D, M j" }}</small></div>
+        {% else %}
+        <div class="mcc-kick">TBD<small>Time not set</small></div>
+        {% endif %}
+      </div>
+      <div class="mcc-side{% if w and w == p2 %} is-win{% elif w %} is-lose{% endif %}">
+        <div class="mcc-logo">{% if match_assets.team2_logo_url %}<img src="{{ match_assets.team2_logo_url }}" alt="" loading="lazy">{% else %}{{ core.participant2_name|slice:":1"|upper }}{% endif %}</div>
+        <b class="mcc-name" data-mc-team2-name>{{ core.participant2_name }}</b>
+        {% if w and w == p2 %}<span class="mcc-crown"><i data-lucide="crown"></i>Winner</span>{% endif %}
+      </div>
+    </div>
+    {% endwith %}
+    {% endif %}
+
+    {% if md.best_of > 1 or md.map or md.server or md.game_mode %}
+    <div class="mcc-chips">
+      {% if md.best_of > 1 %}<span class="mcc-chip">Best of {{ md.best_of }}</span>{% endif %}
+      {% if md.map and not is_br_layout %}<span class="mcc-chip"><i data-lucide="map"></i>{{ md.map }}</span>{% endif %}
+      {% if md.server %}<span class="mcc-chip"><i data-lucide="server"></i>{{ md.server }}</span>{% endif %}
+      {% if md.game_mode %}<span class="mcc-chip">{{ md.game_mode }}</span>{% endif %}
+    </div>
+    {% endif %}
+  </section>
+
+  {% if match_presentation.show_media and match_media.stream.has_stream %}
+  <section class="mcc-panel" data-mc-stream-wrap aria-label="{% if core.state == 'live' %}Watch live{% else %}Watch{% endif %}">
+    <div class="mcc-panel__h">
+      <i data-lucide="{% if core.state == 'live' %}radio{% else %}play-circle{% endif %}" class="mcc-ic"></i>
+      <h3>{% if core.state == 'live' %}Watch live{% elif core.is_finished %}Full replay{% else %}Stream{% endif %}</h3>
+      {% if match_media.stream.platform_label %}<span class="mcc-sub">{{ match_media.stream.platform_label }}</span>{% endif %}
+    </div>
+    <div class="mcc-watch">
+      {% if core.state == 'live' %}<span class="mcc-state mcc-watch__tag" data-tone="live"><span class="mcc-dot"></span>Live</span>{% endif %}
+      <iframe src="{{ match_media.stream.embed_url }}" title="Match stream" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen referrerpolicy="{{ match_media.stream.iframe_referrer_policy|default:'strict-origin-when-cross-origin' }}"></iframe>
+    </div>
+  </section>
+  {% endif %}
+
+  {% if match_presentation.show_media and match_media.highlights or match_presentation.show_media and match_media.gallery %}
+  <section class="mcc-panel" aria-label="Highlights">
+    <div class="mcc-panel__h"><i data-lucide="clapperboard" class="mcc-ic"></i><h3>Highlights</h3><span class="mcc-sub">{{ match_media.count }}</span></div>
+    <div class="mcc-hl">
+      {% for item in match_media.highlights %}
+      {% if item.embed_url %}
+      <button type="button" class="mcc-hl__item" data-mcc-play="{{ item.embed_url }}" aria-label="Play {{ item.description|default:'highlight' }}">
+        {% if item.thumb_url %}<img src="{{ item.thumb_url }}" alt="" loading="lazy" decoding="async">{% else %}<span class="mcc-hl__art"></span>{% endif %}<span class="mcc-hl__play"><i data-lucide="play"></i></span>
+        {% if item.platform_label %}<span class="mcc-hl__src">{{ item.platform_label }}</span>{% endif %}
+        <span class="mcc-hl__cap">{{ item.description|default:"Highlight" }}</span>
+      </button>
+      {% else %}
+      <a class="mcc-hl__item" href="{{ item.url }}" target="_blank" rel="noopener noreferrer">
+        <span class="mcc-hl__art"></span><span class="mcc-hl__play"><i data-lucide="play"></i></span>
+        <span class="mcc-hl__cap">{{ item.description|default:item.media_type|title }}</span>
+      </a>
+      {% endif %}
+      {% endfor %}
+      {% for item in match_media.gallery %}
+      <button type="button" class="mcc-hl__item" data-mcc-image="{{ item.url }}" aria-label="Open {{ item.description|default:'image' }}">
+        <img src="{{ item.url }}" alt="" loading="lazy">
+        {% if item.description %}<span class="mcc-hl__cap">{{ item.description }}</span>{% endif %}
+      </button>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {# Before kick-off there is nothing to show; an empty stats box would only be noise. #}
+  {% if match_presentation.show_stats and core.state != 'scheduled' and core.state != 'check_in' and core.state != 'ready' %}{% include match_stats.partial %}{% endif %}
+
+  {% if mcc_in_sheet %}
+  <a class="mcc-open" href="{% url 'tournaments:match_detail' tournament.slug core.id %}">Open Match Center<i data-lucide="arrow-up-right"></i></a>
+  {% endif %}
+</div>
+{% endwith %}

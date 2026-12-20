@@ -4,21 +4,15 @@
 {% endcomment %}
 {% load tournament_filters %}
 
-<div class="p-4 md:p-8 lg:p-10 max-w-[1000px] mx-auto space-y-8">
+<div class="hx-page">
 
-  {% comment %}── Header ──────────────────────────────────────────────────{% endcomment %}
-  <div class="flex items-center justify-between border-b border-white/5 pb-6">
+  <header class="hx-head">
     <div>
-      <h2 class="font-black text-2xl lg:text-3xl text-white">Rulebook</h2>
-      <p class="text-sm text-gray-400 mt-1">Official tournament rules and guidelines.</p>
+      <h2>Rulebook</h2>
+      <p>Official rules for this tournament.</p>
     </div>
-    {% if tournament.rules_pdf %}
-    <a href="{{ tournament.rules_pdf.url }}" target="_blank" rel="noopener"
-       class="flex items-center gap-2 px-4 py-2 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-white transition-all">
-      <i data-lucide="download" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i> Download PDF
-    </a>
-    {% endif %}
-  </div>
+    {% if tournament.rules_pdf %}<a href="{{ tournament.rules_pdf.url }}" target="_blank" rel="noopener" class="hx-btn hx-btn--quiet"><i data-lucide="download" aria-hidden="true"></i>PDF</a>{% endif %}
+  </header>
 
   {% comment %}── Rules Content ───────────────────────────────────────────{% endcomment %}
   {% if tournament.rules_pdf %}

@@ -1,5 +1,5 @@
 """
-Tournament Hub — Participant Dashboard & Match Lobby (v3).
+Tournament Hub — Participant Dashboard & Match Lobby.
 
 The Hub is the player's unified "Mission Control" combining:
 - Command Center (overview, countdown, announcements)
@@ -52,7 +52,7 @@ from apps.tournaments.models.prize import PrizeTransaction
 from apps.tournaments.services.lobby_service import LobbyService
 from apps.tournaments.views.detail import participant_checkin
 from apps.tournaments.services.rich_text import render_rich_text
-from apps.tournaments.services.match_lobby_service import ensure_match_lobby_info, hydrate_match_lobby_info
+from apps.tournaments.services.match_lobby_service import ensure_match_lobby_info, hydrate_match_lobby_info, public_lobby_info
 from apps.common.display_time import format_local
 
 logger = logging.getLogger(__name__)
@@ -1658,8 +1658,10 @@ def _resolve_hub_command_center_core(
         except Bracket.DoesNotExist:
             match_round_name = f'Round {target.round_number}'
     else:
-        # Bracket-less matches are only a group stage when the format has groups.
-        match_stage_label = 'Group Stage' if tournament.format == Tournament.GROUP_PLAYOFF else ''
+        # Bracket-less matches are only a group stage when the format has groups; name the group when known.
+        lobby = target.lobby_info if isinstance(target.lobby_info, dict) else {}
+        group_name = str(lobby.get('group_label') or lobby.get('group_name') or '').strip()
+        match_stage_label = (group_name or 'Group Stage') if tournament.format == Tournament.GROUP_PLAYOFF else ''
         match_round_name = f'Round {target.round_number}' if target.round_number else ''
 
     payload_match_id = target.id if target else None
@@ -1696,6 +1698,44 @@ def _resolve_hub_command_center_core(
     return payload
 
 
+# Match-day tracker: which of Check in / Room / Play / Result the participant is on, by command state.
+_MATCH_DAY_STEPS = (
+    ('check_in', 'Check in', 'shield-check'),
+    ('room', 'Room', 'door-open'),
+    ('play', 'Play', 'swords'),
+    ('result', 'Result', 'flag'),
+)
+_MATCH_DAY_STEP_AT = {
+    'scheduled': 0, 'awaiting_schedule': 0, 'opponent_pending': 0, 'check_in': 0,
+    'ready': 1, 'live': 2, 'result_pending': 3, 'disputed': 3, 'lobby_expired': 1,
+}
+
+
+# Words the Hub uses for the same thing in each family of game (tab names in the dock and sidebar).
+_HUB_TERMS = {
+    'efootball': {'fixtures': 'Fixtures', 'table': 'Table'},
+    'br': {'fixtures': 'Lobbies', 'table': 'Standings'},
+    'vs': {'fixtures': 'Matches', 'table': 'Standings'},
+}
+
+
+def hub_terms(game):
+    from apps.tournaments.views.live import _detect_game_family
+    return _HUB_TERMS[_detect_game_family(game)]
+
+
+def _match_day_steps(state_key):
+    """Four-step tracker for the match pass; empty when the state has no match-day journey."""
+    at = _MATCH_DAY_STEP_AT.get(state_key)
+    if at is None:
+        return []
+    return [
+        {'key': key, 'label': label, 'icon': icon,
+         'status': 'done' if idx < at else 'now' if idx == at else 'todo'}
+        for idx, (key, label, icon) in enumerate(_MATCH_DAY_STEPS)
+    ]
+
+
 def _resolve_hub_command_center(*args, **kwargs):
     """Persisted-state presentation of the participant's situation, with an explicit `state_key`.
 
@@ -1712,6 +1752,7 @@ def _resolve_hub_command_center(*args, **kwargs):
         else:
             payload['state_key'] = 'no_match'
     payload.setdefault('opponent_known', False)
+    payload['steps'] = _match_day_steps(payload['state_key']) if payload.get('show') else []
 
     # Attendance check-in usually opens before any match exists; it is then the player's next step.
     registration = args[1] if len(args) > 1 else kwargs.get('registration')
@@ -1726,6 +1767,7 @@ def _resolve_hub_command_center(*args, **kwargs):
             countdown_label='Check-in', countdown_text='Open',
             cta_label='Check in now', cta_action='check_in', cta_url='',
             cta_disabled=bool(kwargs.get('hub_critical_locked')),
+            steps=_match_day_steps('check_in'),
         )
     return payload
 
@@ -2573,6 +2615,7 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         'hub_has_bracket': Bracket.objects.filter(tournament=tournament).exists(),
         'hub_participation': _build_hub_participation(tournament, registration, request.user, check_in=check_in) if registration else None,
         'hub_lifecycle_pipeline': hub_lifecycle_pipeline,
+        'hub_terms': hub_terms(tournament.game),
         'hub_official_pass': hub_official_pass,
         'hub_has_claimable_prize': hub_has_claimable_prize,
 
@@ -5606,6 +5649,29 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
         if matches_needing_save:
             Match.objects.bulk_update(matches_needing_save, ['lobby_info'], batch_size=50)
 
+        # Card signals: group label, a watchable stream (Streams tab or Match Center override), published highlights.
+        from apps.tournaments.models import Group, MatchCenterConfig
+        from apps.tournaments.models.match_operations import MatchMedia
+        listed_ids = [m.id for m in user_matches]
+        group_name_by_id = dict(Group.objects.filter(tournament=tournament, is_deleted=False).values_list('id', 'name'))
+        highlight_ids = set(
+            MatchMedia.objects.filter(match_id__in=listed_ids, is_evidence=False)
+            .exclude(media_type=MatchMedia.SCREENSHOT).values_list('match_id', flat=True)
+        ) if listed_ids else set()
+        mc_config = MatchCenterConfig.objects.filter(tournament=tournament).only('match_overrides').first()
+        mc_overrides = mc_config.match_overrides if mc_config and isinstance(mc_config.match_overrides, dict) else {}
+        stream_override_ids = {
+            int(key) for key, value in mc_overrides.items()
+            if str(key).isdigit() and isinstance(value, dict) and str(value.get('stream_url') or '').strip()
+        }
+
+        def _group_label(match_obj):
+            info = lobby_info_cache.get(match_obj.id) or {}
+            label = str(info.get('group_label') or info.get('group_name') or '').strip()
+            if not label and str(info.get('group_id') or '').isdigit():
+                label = group_name_by_id.get(int(info['group_id']), '')
+            return label
+
         for m in user_matches:
             is_my_match = bool(my_ids and (m.participant1_id in my_ids or m.participant2_id in my_ids))
             my_side = None
@@ -5694,8 +5760,10 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
                     raw_gs = json.loads(raw_gs)
                 except (json.JSONDecodeError, TypeError):
                     raw_gs = []
+            # The match row is the source of truth; a hard-coded 3 labelled every BO1 fixture "Best of 3".
+            best_of = int(getattr(m, 'best_of', 0) or 1)
             if isinstance(raw_gs, dict) and 'maps' in raw_gs:
-                best_of = raw_gs.get('best_of', 3)
+                best_of = int(raw_gs.get('best_of') or best_of)
                 raw_gs = [
                     {
                         'map_name': mp.get('map_name', ''),
@@ -5705,8 +5773,6 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
                     }
                     for mp in raw_gs.get('maps', [])
                 ]
-            else:
-                best_of = 3
             if not isinstance(raw_gs, list):
                 raw_gs = []
 
@@ -5795,6 +5861,10 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
                 'phase': 'group_stage' if not is_knockout_match else 'knockout_stage',
                 'stage': 'knockout' if is_knockout_match else 'group',
                 'is_knockout': is_knockout_match,
+                'group_name': '' if is_knockout_match else _group_label(m),
+                'has_stream': bool((m.stream_url or '').strip()) or m.id in stream_override_ids,
+                'has_highlights': m.id in highlight_ids,
+                'card_url': reverse('tournaments:match_center_card', kwargs={'slug': tournament.slug, 'match_id': m.id}),
                 'p1_id': canon_p1_id,
                 'p2_id': canon_p2_id,
                 'p1_name': canon_p1_name or 'TBD',
@@ -5811,7 +5881,7 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
                 'winner_logo_url': winner_logo_url,
                 'is_staff_view': show_full_matchup,
                 'is_my_match': is_my_match,
-                'lobby_info': lobby_info,
+                'lobby_info': public_lobby_info(lobby_info),
                 'match_room_url': match_room_url if (is_my_match or is_staff_view) else '',
                 'match_url': match_detail_url,
                 'scheduled_at': m.scheduled_time.isoformat() if m.scheduled_time else None,

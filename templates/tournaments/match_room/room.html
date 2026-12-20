@@ -5,7 +5,7 @@
 
 {% block tournament_css %}
 <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Semi+Condensed:wght@500;600;700&amp;family=DM+Sans:wght@400;500;600;700&amp;family=Noto+Sans+Bengali:wght@400;600&amp;display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+Bengali:wght@400;600&amp;display=swap">
 <link rel="stylesheet" href="{% static 'tournaments/css/share-clips.css' %}?v={{ STATIC_VERSION }}">
 <style>
   html,
@@ -837,7 +837,7 @@
 
         <div id="side-intel" class="flex-1 min-h-0 overflow-y-auto p-6 hidden-state hide-scroll">
           <h3 class="text-[10px] font-black text-gray-500 uppercase tracking-widest mb-4">Match Configuration</h3>
-          <div class="space-y-3" id="rules-list"></div>
+          <div class="grid grid-cols-2 gap-x-4 gap-y-3 p-4 rounded-2xl bg-white/5 border border-white/10" id="rules-list"></div>
         </div>
 
         <div id="side-admin" class="flex-1 min-h-0 overflow-y-auto p-6 hidden-state hide-scroll">
@@ -1002,7 +1002,6 @@
 
 {% block tournament_js %}
 {# Legacy monolith retained for rollback — swap comment to revert #}
-{# <script defer src="{% static 'tournaments/js/match-room.js' %}"></script> #}
 
 {# Modular match-room pipeline: core orchestrator + phase modules #}
 <script defer src="{% static 'tournaments/js/share-clips-uploader.js' %}?v={{ STATIC_VERSION }}"></script>

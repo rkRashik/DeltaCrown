@@ -203,7 +203,7 @@ def derive_tournament_events(tournament, *, now=None) -> List[Dict[str, Any]]:
             events.append(_evt(
                 EVENT_SCHEDULE_PUBLISHED,
                 'Schedule Published',
-                'Match schedule is available. Check the Matches tab for dates and times.',
+                'Match schedule is available. Open Fixtures for dates and times.',
                 timestamp=_first_non_null(
                     latest_schedule_update,
                     latest_scheduled_time,

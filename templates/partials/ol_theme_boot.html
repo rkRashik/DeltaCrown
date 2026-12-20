@@ -1,0 +1,17 @@
+{% load static %}<script nonce="{{ request.csp_nonce }}">
+(function () {
+  var root = document.documentElement, theme;
+  try { theme = localStorage.getItem('ol-theme') || localStorage.getItem('ol-hub-theme'); } catch (e) {}
+  if (theme !== 'light') theme = 'dark';
+  root.setAttribute('data-ol-theme', theme);
+  root.style.colorScheme = theme;
+  window.olSetTheme = function (next) {
+    root.setAttribute('data-ol-theme', next);
+    root.style.colorScheme = next;
+    try { localStorage.setItem('ol-theme', next); } catch (e) {}
+    document.dispatchEvent(new CustomEvent('ol:theme', { detail: next }));
+  };
+  window.olToggleTheme = function () { window.olSetTheme(root.getAttribute('data-ol-theme') === 'light' ? 'dark' : 'light'); };
+})();
+</script>
+<link rel="stylesheet" href="{% static 'siteui/css/ol-theme.css' %}?v={{ STATIC_VERSION }}">

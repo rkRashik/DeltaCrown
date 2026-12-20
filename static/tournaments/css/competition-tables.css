@@ -1,117 +1,73 @@
+/* Shared table skin: group tables on the Detail page and in the Hub.
+   Colours come from the --olc-* tokens (the fallbacks are the dark theme, so Detail works without them). */
 .ol-group-tables {
   display: grid;
-  gap: 16px;
+  gap: 14px;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 324px), 1fr));
 }
 .ol-group-table-block {
-  color: var(--olc-ink, #F5F4F0);
-  background: #13151A;
-  border: 1px solid rgba(255, 255, 255, 0.06);
-  border-radius: 16px;
-  padding: 16px 12px 12px;
   min-width: 0;
-  margin-block-end: 0;
+  padding: 14px 12px 10px;
+  color: var(--olc-ink, #f4f1ea);
+  background: var(--olc-raised, #161719);
+  border: 1px solid var(--olc-rule, rgb(255 255 255 / .07));
+  border-radius: 22px;
+  box-shadow: var(--olc-shadow-card, none);
 }
-.ol-group-table-block header {
-  padding: 0 4px 12px;
-}
-.ol-group-table-block h3 {
-  color: inherit;
-  font-size: 1rem;
-  line-height: 1.25;
-  font-weight: 650;
-}
-.ol-group-table-block header span {
-  color: var(--olc-accent, #D8B36A);
-  font-size: .75rem;
-}
-.ol-group-table-block header p,
-.ol-group-identity small {
-  color: var(--olc-muted, #A8ADB8);
-  font-size: .75rem;
-  font-weight: 400;
-}
-.ol-group-table {
-  table-layout: fixed;
-  width: 100%;
-  border-collapse: collapse;
-  font-size: .875rem;
-  font-variant-numeric: tabular-nums;
-}
-.ol-group-table th,
-.ol-group-table td {
-  border-block-end: 1px solid rgba(255, 255, 255, 0.06);
-  padding: 10px 4px;
-  text-align: center;
-}
-.ol-group-table tbody tr:last-child th,
-.ol-group-table tbody tr:last-child td {
-  border-block-end: 0;
-}
-.ol-group-table thead th {
-  color: #6E7482;
-  font-size: .75rem;
-  font-weight: 550;
-  padding: 6px 4px 8px;
-}
-.ol-group-table th:nth-child(2) {
-  text-align: start;
-}
-.ol-group-table .ol-rank { width: 24px; }
-.ol-group-table .ol-stat { width: 34px; }
-.ol-group-table tbody td:last-child { font-weight: 700; color: #F5F4F0; }
-.ol-group-table [data-mine] { background: rgba(216, 179, 106, 0.08); }
-.ol-group-identity {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 28px;
-  min-width: 0;
-  width: 100%;
-  overflow: hidden;
-  font-weight: 600;
-}
-.ol-group-identity > span:not(.ol-avatar),
-.ol-group-identity .ol-player-name {
-  display: block;
-  flex: 0 1 auto;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-.ol-group-identity small { display: inline-block; flex: none; }
-.ol-group-avatar {
-  inline-size: 24px;
-  block-size: 24px;
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  object-fit: cover;
-  flex: none;
-  overflow: hidden;
-  font-size: .6875rem;
-  background: rgba(255, 255, 255, 0.08);
-}
+.ol-group-table-block > header { padding: 0 4px 10px; }
+.ol-group-table-block h3 { margin: 0; color: inherit; font-size: 1rem; line-height: 1.25; font-weight: 700; letter-spacing: -.01em; }
+.ol-group-table-block header p { margin: 2px 0 0; color: var(--olc-muted, #a8a196); font-size: .78rem; }
 
-.ol-avatar {
-  position: relative;
-  display: grid;
-  place-items: center;
-  overflow: hidden;
-  flex: none;
-  border-radius: 50%;
-  color: var(--olc-ink);
-  background: var(--olc-raised);
-  font-weight: 600;
-}
-.ol-avatar img {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  background: var(--olc-raised);
-}
+/* Hub header with a letter tile. */
+.ol-grp-head { display: flex; align-items: center; gap: 12px; }
+.ol-grp-crest { display: grid; place-items: center; flex: none; width: 38px; height: 38px; border-radius: 12px; background: var(--gcol, var(--olc-accent, #e2b761)); color: #101010; font-size: 15px; font-weight: 800; }
+.ol-grp-title-wrap { min-width: 0; flex: 1; }
+.ol-grp-title-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ol-grp-tag { padding: 2px 9px; border-radius: 999px; background: var(--olc-accent-soft, rgb(226 183 97 / .14)); color: var(--olc-accent-text, #e2b761); font-size: .72rem; font-weight: 700; }
+
+.ol-table-scroll { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; }
+.ol-table-scroll::-webkit-scrollbar { display: none; }
+.ol-group-table { table-layout: fixed; width: 100%; border-collapse: collapse; font-size: .9rem; font-variant-numeric: tabular-nums; }
+.ol-group-table th,
+.ol-group-table td { padding: 8px 2px; text-align: center; border-block-end: 1px solid var(--olc-rule, rgb(255 255 255 / .07)); }
+.ol-group-table tbody tr:last-child > * { border-block-end: 0; }
+.ol-group-table thead th { padding: 4px 2px 8px; color: var(--olc-muted, #a8a196); font-size: .72rem; font-weight: 600; }
+.ol-group-table th:nth-child(2) { text-align: start; }
+.ol-group-table .ol-rank { width: 28px; }
+.ol-group-table .ol-stat { width: 34px; }
+.ol-group-table tbody td:first-child { color: var(--olc-muted, #a8a196); font-weight: 600; }
+.ol-group-table tbody td:last-child { color: var(--olc-ink, #f4f1ea); font-weight: 760; }
+.ol-group-table [data-mine] { background: var(--olc-accent-soft, rgb(226 183 97 / .14)); }
+/* The coloured bar on the left is the qualification zone; the key under the table says what each colour means. */
+.ol-group-table tbody tr[data-zone="direct"] td:first-child { box-shadow: inset 3px 0 0 var(--olc-success, #5ed497); }
+.ol-group-table tbody tr[data-zone="play_in"] td:first-child { box-shadow: inset 3px 0 0 var(--olc-warning, #e0a24b); }
+/* Out-of-zone rows recede by colour, not opacity, so their numbers keep readable contrast. */
+.ol-group-table tbody tr[data-out] > * { color: var(--olc-muted); }
+.ol-group-table tbody tr[data-out] :is(img, .ol-avatar) { opacity: .62; }
+
+.ol-group-identity { display: flex; align-items: center; gap: 10px; min-width: 0; width: 100%; min-height: 40px; overflow: hidden; font-weight: 620; }
+.ol-group-identity > span:not(.ol-avatar) { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ol-group-identity small { display: inline-block; flex: none; color: var(--olc-muted, #a8a196); font-size: .72rem; font-weight: 500; }
+.ol-group-identity .ol-you-pill { padding: 1px 7px; border-radius: 999px; background: var(--olc-accent, #e2b761); color: var(--olc-on-accent, #1a1305); font-size: .68rem; font-weight: 800; }
+.ol-group-avatar { inline-size: 28px; block-size: 28px; font-size: .68rem; flex: none; }
+.ol-group-table .ol-gfga { color: var(--olc-muted, #a8a196); font-size: .75rem; white-space: nowrap; }
+.ol-group-table.is-full { min-width: 320px; font-size: .82rem; }
+.ol-group-table.is-full .ol-rank { width: 22px; }
+.ol-group-table.is-full .ol-stat-xs { width: 24px; }
+.ol-group-table.is-full .ol-stat-w { width: 46px; }
+.ol-group-table.is-full .ol-stat { width: 32px; }
+.ol-group-table.is-full .ol-group-identity { gap: 6px; }
+@media (max-width: 479px) { .ol-group-table.is-full .ol-group-avatar { display: none; } }
+.ol-group-table .ol-md { display: none; }
+@media (min-width: 640px) { .ol-group-table .ol-md { display: table-cell; } }
+
+.ol-zone-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 4px 2px; color: var(--olc-muted, #a8a196); font-size: .75rem; }
+.ol-zone-legend span { display: inline-flex; align-items: center; gap: 6px; }
+.ol-zone-legend i { width: 8px; height: 8px; border-radius: 50%; }
+.ol-zone-legend i.is-dir { background: var(--olc-success, #5ed497); }
+.ol-zone-legend i.is-pi { background: var(--olc-warning, #e0a24b); }
+
+.ol-avatar { position: relative; display: grid; place-items: center; overflow: hidden; flex: none; border-radius: 50%; color: var(--olc-ink, #f4f1ea); background: var(--olc-high, #202226); font-weight: 650; }
+.ol-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; background: var(--olc-high, #202226); }
 .hub-header-avatar { width: 40px; height: 40px; font-size: .75rem; }
 #hub-standings-playoff[hidden] { display: none; }

@@ -37,11 +37,16 @@
       '  right: 20px; bottom: 20px; width: min(400px, calc(100vw - 32px));',
       '  font-family: -apple-system, BlinkMacSystemFont, "Inter", "Segoe UI", system-ui, sans-serif;',
       '}',
+      /* Phones: native-style notification that drops in from the top; swipe up to dismiss. */
       '@media (max-width: 640px) {',
       '  #dc-toast-container {',
-      '    left: 12px; right: 12px; width: auto;',
-      '    bottom: calc(76px + env(safe-area-inset-bottom, 0px));',
+      '    left: 10px; right: 10px; width: auto; bottom: auto; flex-direction: column;',
+      '    top: calc(8px + env(safe-area-inset-top, 0px)); gap: 8px;',
       '  }',
+      '  .ol-toast { border-radius: 22px; padding: 11px 10px 11px 12px; align-items: center; transform: translate3d(0, -22px, 0) scale(0.96); }',
+      '  .ol-toast.is-open { transform: translate3d(0, 0, 0) scale(1); }',
+      '  .ol-toast__body { padding-top: 0; }',
+      '  .ol-toast__bar { display: none; }',
       '}',
       '.ol-toast {',
       '  position: relative; overflow: hidden; pointer-events: auto;',
@@ -59,10 +64,6 @@
       '.ol-toast.is-open { transform: translate3d(0, 0, 0) scale(1); opacity: 1; }',
       '.ol-toast.is-dragging { transition: none !important; cursor: grabbing; }',
       '.ol-toast.is-closing { opacity: 0; pointer-events: none; transition: transform 0.22s ease, opacity 0.2s ease; }',
-      '.ol-toast--success { border-color: rgba(48, 209, 88, 0.34); }',
-      '.ol-toast--error   { border-color: rgba(255, 69, 58, 0.38); }',
-      '.ol-toast--warning { border-color: rgba(255, 159, 10, 0.38); }',
-      '.ol-toast--info    { border-color: rgba(229, 193, 120, 0.32); }',
       '.ol-toast__ico {',
       '  flex: none; width: 28px; height: 28px; border-radius: 999px;',
       '  display: grid; place-items: center; margin-top: 1px;',
@@ -75,6 +76,11 @@
       '.ol-toast__body { flex: 1; min-width: 0; padding-top: 2px; }',
       '.ol-toast__title { font-size: 13.5px; font-weight: 700; color: #ffffff; line-height: 1.25; margin-bottom: 2px; }',
       '.ol-toast__msg { font-size: 13px; font-weight: 500; color: #dcdce6; line-height: 1.42; word-break: break-word; }',
+      '.ol-toast__act {',
+      '  flex: none; min-height: 36px; padding: 0 14px; margin: -4px 0; border: 0; border-radius: 999px;',
+      '  background: #e2b761; color: #1a1305; font: inherit; font-size: 13px; font-weight: 700; cursor: pointer;',
+      '}',
+      '.ol-toast__act:active { transform: scale(0.95); }',
       '.ol-toast__close {',
       '  flex: none; width: 32px; height: 32px; margin: -4px -2px -4px 2px;',
       '  border-radius: 10px; border: 0; background: rgba(255, 255, 255, 0.06);',
@@ -88,10 +94,7 @@
       '  position: absolute; left: 0; right: 0; bottom: 0; height: 2.5px;',
       '  transform-origin: left center; opacity: 0.75;',
       '}',
-      '.ol-toast--success .ol-toast__bar { background: #30d158; }',
-      '.ol-toast--error   .ol-toast__bar { background: #ff5a52; }',
-      '.ol-toast--warning .ol-toast__bar { background: #ff9f0a; }',
-      '.ol-toast--info    .ol-toast__bar { background: #e5c178; }',
+      '.ol-toast__bar { background: rgba(255, 255, 255, 0.22); }',
       '@keyframes olToastShrink { from { transform: scaleX(1); } to { transform: scaleX(0); } }',
       '@media (prefers-reduced-motion: reduce) { .ol-toast, .ol-toast__bar { transition: none !important; animation: none !important; } }',
     ].join('\n');
@@ -122,7 +125,7 @@
     return c;
   };
 
-  ToastManager.prototype.show = function (message, type, duration, title, closeable) {
+  ToastManager.prototype.show = function (message, type, duration, title, closeable, action) {
     if (typeof message === 'object' && message !== null) {
       var opts = message;
       return this.show(
@@ -130,7 +133,8 @@
         opts.type || 'info',
         opts.duration,
         opts.title || '',
-        opts.close !== false
+        opts.close !== false,
+        opts.action
       );
     }
     var msgText = String(message == null ? '' : message).trim();
@@ -179,6 +183,20 @@
     toast.appendChild(body);
 
     var self = this;
+    if (action && action.label && typeof action.onClick === 'function') {
+      var actBtn = document.createElement('button');
+      actBtn.type = 'button';
+      actBtn.className = 'ol-toast__act';
+      actBtn.textContent = String(action.label);
+      actBtn.addEventListener('pointerdown', function (e) { e.stopPropagation(); });
+      actBtn.addEventListener('click', function (e) {
+        e.preventDefault();
+        e.stopPropagation();
+        self.remove(toast, 'fade');
+        action.onClick();
+      });
+      toast.appendChild(actBtn);
+    }
     if (showClose) {
       var closeBtn = document.createElement('button');
       closeBtn.type = 'button';
@@ -239,11 +257,14 @@
       pauseTimer();
       toast.classList.add('is-dragging');
     }
+    // Toasts sit at the top on phones (swipe up to dismiss) and at the bottom elsewhere (swipe down).
+    var fromTop = window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
+    var sign = fromTop ? -1 : 1;
     function onMove(clientX, clientY) {
       if (!dragging) return;
       dx = clientX - startX;
-      dy = Math.max(-16, clientY - startY); // allow downward swipe, gentle resistance upward
-      var dist = Math.max(Math.abs(dx), Math.max(0, dy) * 1.4);
+      dy = sign * Math.max(-16, sign * (clientY - startY)); // free toward the edge, gentle resistance away from it
+      var dist = Math.max(Math.abs(dx), Math.max(0, sign * dy) * 1.4);
       var op = Math.max(0.18, 1 - dist / 180);
       toast.style.transform = 'translate3d(' + dx + 'px, ' + dy + 'px, 0)';
       toast.style.opacity = String(op);
@@ -253,11 +274,12 @@
       dragging = false;
       toast.classList.remove('is-dragging');
       var elapsed = Math.max(1, Date.now() - startT);
+      var edge = sign * dy; // distance moved toward the toast's own screen edge
       var vx = Math.abs(dx) / elapsed;
-      var vy = dy / elapsed;
-      if (Math.abs(dx) > 64 || dy > 42 || vx > 0.55 || vy > 0.45) {
-        var exitX = Math.abs(dx) >= dy ? (dx >= 0 ? 320 : -320) : 0;
-        var exitY = Math.abs(dx) >= dy ? dy : 120;
+      var vy = edge / elapsed;
+      if (Math.abs(dx) > 64 || edge > 42 || vx > 0.55 || vy > 0.45) {
+        var exitX = Math.abs(dx) >= edge ? (dx >= 0 ? 320 : -320) : 0;
+        var exitY = Math.abs(dx) >= edge ? dy : sign * 120;
         toast.style.transition = 'transform 0.2s ease, opacity 0.18s ease';
         toast.style.transform = 'translate3d(' + exitX + 'px, ' + exitY + 'px, 0)';
         toast.style.opacity = '0';
@@ -304,7 +326,8 @@
     toast.classList.remove('is-open');
     toast.classList.add('is-closing');
     if (mode !== 'swipe') {
-      toast.style.transform = 'translate3d(0, 14px, 0) scale(0.96)';
+      var up = window.matchMedia && window.matchMedia('(max-width: 640px)').matches;
+      toast.style.transform = 'translate3d(0, ' + (up ? -14 : 14) + 'px, 0) scale(0.96)';
       toast.style.opacity = '0';
     }
     setTimeout(function () {

@@ -1387,6 +1387,10 @@ def _to_arena_match_contract(match):
         "team_a": match.get("team_a") or "TBD",
         "team_b": match.get("team_b") or "TBD",
         "game_name": match.get("game_name") or "",
+        "family": match.get("family") or "vs",
+        "bo_label": match.get("bo_label") or "",
+        "map": match.get("map") or "",
+        "result_state_label": match.get("result_state_label") or "",
         "team_a_logo": match.get("team_a_logo") or "",
         "team_b_logo": match.get("team_b_logo") or "",
         "team_a_tag": match.get("team_a_tag") or "A",
@@ -1759,6 +1763,7 @@ def _serialize_match_for_arena(match, request, logo_payload=None):
     if not game_name:
         game_name = "Esports"
     game_icon_url = _absolute_media_url(request, getattr(game, "icon", None)) if game else ""
+    from apps.tournaments.views.live import _detect_game_family
 
     has_score = match.state in ARENA_LIVE_STATES or match.state in ARENA_RESULT_STATES
     tournament_url = _safe_reverse("tournaments:detail", slug=match.tournament.slug)
@@ -1791,6 +1796,7 @@ def _serialize_match_for_arena(match, request, logo_payload=None):
         "match_url": match_url,
         "game_name": game_name,
         "game_slug": game_slug,
+        "family": _detect_game_family(game),
         "game_icon_url": game_icon_url,
         "team_a": match.participant1_name or "TBD",
         "team_b": match.participant2_name or "TBD",
@@ -2290,6 +2296,7 @@ def _arena_games_payload():
             "name": g.display_name or g.name,
             "primary_color": g.primary_color,
             "icon": g.icon,
+            "art": g.card_image or g.banner,
         }
         for g in games
     ]
@@ -2346,12 +2353,10 @@ def watch(request):
         else:
             selected_tab = "live"
 
-    if selected_tab == "upcoming":
-        selected_tab_matches = upcoming_matches
-    elif selected_tab == "results":
-        selected_tab_matches = result_matches
-    else:
-        selected_tab_matches = live_matches
+    selected_tab_matches = {
+        "upcoming": upcoming_matches,
+        "results": result_matches,
+    }.get(selected_tab, live_matches)
 
     top_live_streams = _fetch_top_live_streams(
         request,
@@ -2362,15 +2367,12 @@ def watch(request):
 
     context = {
         "top_live_streams": top_live_streams,
-        "live_matches": live_matches,
-        "upcoming_matches": upcoming_matches,
-        "result_matches": result_matches,
         "arena_highlights": _fetch_arena_highlights(request),
         "arena_poll_widget": _active_arena_widget_context(request),
         "games": games,
         "selected_game": selected_game,
         "selected_tab": selected_tab,
-        "selected_tab_matches": selected_tab_matches,
+        "arena_initial": {"groups": _group_matches_by_tournament(selected_tab_matches)},
         "search_query": search_query,
         "selected_date": selected_date,
         "arena_stats": {

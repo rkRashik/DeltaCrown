@@ -4,37 +4,28 @@
   Follows demo template style: 4-col grid, glass cards, stacked avatars
 {% endcomment %}
 
-<div class="p-4 md:p-8 lg:p-10 max-w-[1600px] mx-auto space-y-8">
+<div class="hx-page hx-page--wide">
 
-  {% comment %}── Header ──────────────────────────────────────────────────{% endcomment %}
-  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between border-b border-white/5 pb-6 gap-4">
+  <header class="hx-head">
     <div>
-      <h2 class="font-black text-2xl lg:text-3xl text-white">
-        {% if is_team %}Teams{% else %}Players{% endif %}
-      </h2>
-      <p class="text-sm text-gray-400 mt-1">
-        <span id="participants-count" class="font-bold text-white">{{ reg_count }}</span>
-        confirmed
-        {% if tournament.max_participants %}<span class="text-gray-600">&middot; {{ tournament.max_participants }} max</span>{% endif %}
-      </p>
+      <h2>{% if is_team %}Teams{% else %}Players{% endif %}</h2>
+      <p><b id="participants-count">{{ reg_count }}</b> confirmed{% if tournament.max_participants %} · {{ tournament.max_participants }} max{% endif %}</p>
     </div>
-    <div class="flex w-full sm:w-auto items-center gap-2">
-      <label for="participants-sort" class="sr-only">Sort participants</label>
-      <select id="participants-sort"
-              class="w-40 px-3 py-2.5 rounded-xl bg-black/50 border border-white/10 text-xs text-gray-200 focus:outline-none focus:border-white/15 transition-colors">
-        <option value="joined_desc">Newest Joined</option>
-        <option value="joined_asc">Oldest Joined</option>
-        <option value="seed_asc">Seed: High Priority</option>
-        <option value="seed_desc">Seed: Low Priority</option>
+  </header>
+  <div class="hx-tools">
+    <label class="hx-field hx-field--search">
+      <i data-lucide="search" aria-hidden="true"></i>
+      <input type="search" id="participants-search" aria-label="Search participants" placeholder="Search {% if is_team %}teams{% else %}players{% endif %}" autocomplete="off" data-input="HubEngine.filterParticipants" data-input-pass="value">
+    </label>
+    <label class="hx-field hx-field--select">
+      <span class="sr-only">Sort participants</span>
+      <select id="participants-sort">
+        <option value="joined_desc">Newest</option>
+        <option value="joined_asc">Oldest</option>
+        <option value="seed_asc">Top seeds</option>
+        <option value="seed_desc">Low seeds</option>
       </select>
-      <div class="relative w-full sm:w-64">
-        <i data-lucide="search" class="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500"></i>
-        <input type="text" id="participants-search" aria-label="Search participants"
-               class="w-full pl-10 pr-4 py-2.5 rounded-xl bg-black/50 border border-white/10 text-sm text-white placeholder-gray-500 focus:outline-none focus:border-white/15 transition-colors"
-               placeholder="Search {% if is_team %}teams{% else %}participants{% endif %}..." autocomplete="off"
-               data-input="HubEngine.filterParticipants" data-input-pass="value">
-      </div>
-    </div>
+    </label>
   </div>
 
   {% comment %}── Loading Skeleton ────────────────────────────────────────{% endcomment %}

@@ -1,0 +1,20 @@
+{% load tournament_filters %}
+{% if participants %}
+<label class="dx-search"><i data-lucide="search" aria-hidden="true"></i><input type="search" placeholder="Find a {{ dx.terms.unit|lower }}" data-dx-search aria-label="Find a {{ dx.terms.unit|lower }}" autocomplete="off"></label>
+<div class="dx-card dx-plist dx-plgrid">
+  {% for p in participants %}
+  <div class="dx-pl" data-name="{{ p.name|lower }}">
+    {% dx_av p.name p.image 40 %}
+    <span><b>{{ p.name }}</b>{% if p.is_current_user %}<span class="dx-you">You</span>{% endif %}{% if p.sub_label %}<small>{{ p.sub_label }}</small>{% elif p.region %}<small>{{ p.region }}</small>{% endif %}</span>
+    {% if p.roster_avatars %}<span class="dx-stack">{% for a in p.roster_avatars|slice:":4" %}{% dx_av a.name a.avatar 26 tip=1 %}{% endfor %}</span>{% endif %}
+    {% if p.checked_in %}<span class="dx-pl__st t-ok" title="Checked in"><i data-lucide="check-check" aria-hidden="true"></i><span class="sr-only">Checked in</span></span>
+    {% elif p.status == 'confirmed' %}<span class="dx-pl__st t-ok" title="Confirmed"><i data-lucide="check" aria-hidden="true"></i><span class="sr-only">Confirmed</span></span>
+    {% else %}<span class="dx-pl__st t-warn" title="Waiting for approval"><i data-lucide="clock" aria-hidden="true"></i><span class="sr-only">Waiting for approval</span></span>{% endif %}
+  </div>
+  {% endfor %}
+</div>
+<div class="dx-empty" data-dx-noresult hidden><b>No match</b><p>Nobody by that name yet.</p></div>
+<p class="dx-fine dx-legend"><span class="dx-pl__st t-ok" aria-hidden="true"><i data-lucide="check"></i></span>In<span class="dx-pl__st t-ok" aria-hidden="true"><i data-lucide="check-check"></i></span>Ready<span class="dx-pl__st t-warn" aria-hidden="true"><i data-lucide="clock"></i></span>Waiting</p>
+{% else %}
+<div class="dx-empty"><span class="dx-glyph g-accent" style="--gs:56px" aria-hidden="true"><i data-lucide="users"></i></span><b>No {{ dx.terms.units|lower }} yet</b><p>{% if dx.phase == 'registration' %}Be the first to sign up.{% else %}The list appears once registration opens.{% endif %}</p></div>
+{% endif %}

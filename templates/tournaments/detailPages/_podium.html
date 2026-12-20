@@ -1,0 +1,11 @@
+{% load tournament_filters %}
+<div class="dx-podium{% if small %} dx-podium--sm{% endif %}">
+  {% for p in dx.podium %}
+  <div class="dx-pod dx-pod--{{ p.rank }}">
+    {% if p.winner %}<div class="dx-pod__who">{% if small %}{% dx_av p.winner p.image 32 tip=1 %}{% else %}{% dx_av p.winner p.image 52 tip=1 %}{% endif %}<b>{{ p.winner }}</b></div>
+    {% elif p.group %}<div class="dx-pod__who"><span class="dx-pod__pair">{% for g in p.group %}{% if small %}{% dx_av g.name g.image 32 tip=1 %}{% else %}{% dx_av g.name g.image 46 tip=1 %}{% endif %}{% endfor %}</span>{% if not small %}<b>Semi-finalists</b>{% endif %}</div>{% endif %}
+    <div class="dx-pod__amt">{{ p.amount|default:'—' }}<small>{{ p.title|default:p.label }}</small></div>
+    <div class="dx-pod__blk" aria-hidden="true">{{ p.rank }}</div>
+  </div>
+  {% endfor %}
+</div>

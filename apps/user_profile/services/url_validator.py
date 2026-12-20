@@ -28,6 +28,7 @@ HIGHLIGHT_DOMAINS = {
     'twitch': ['twitch.tv', 'www.twitch.tv', 'clips.twitch.tv'],
     'medal': ['medal.tv', 'www.medal.tv'],
     'facebook': ['facebook.com', 'www.facebook.com', 'fb.watch'],
+    'drive': ['drive.google.com'],
 }
 
 STREAM_DOMAINS = {
@@ -128,6 +129,14 @@ def validate_highlight_url(url: str) -> Dict[str, any]:
         if '/clip/' in parsed.path or '/clips/' in parsed.path:
             video_id = parsed.path.split('/')[-1]
     
+    elif platform == 'drive':
+        # Google Drive video shared with "anyone with the link": https://drive.google.com/file/d/FILE_ID/view
+        parts = [p for p in parsed.path.split('/') if p]
+        if len(parts) >= 3 and parts[0] == 'file' and parts[1] == 'd':
+            video_id = parts[2]
+        else:
+            return {'valid': False, 'error': 'Google Drive link must be a shared file (drive.google.com/file/d/...)'}
+
     elif platform == 'facebook':
         # Facebook video formats:
         # - https://www.facebook.com/watch/?v=VIDEO_ID
@@ -365,6 +374,8 @@ def _construct_embed_url(platform: str, video_id: str, original_url: str = None)
         return f"https://clips.twitch.tv/embed?clip={video_id}&parent=localhost&parent=127.0.0.1&parent={TWITCH_PARENT_DOMAIN}"
     elif platform == 'medal':
         return f"https://medal.tv/clip/{video_id}?embed=true"
+    elif platform == 'drive':
+        return f"https://drive.google.com/file/d/{video_id}/preview"
     elif platform == 'facebook':
         # Facebook Video Plugin - MUST use the original URL for proper permissions
         # Format: https://www.facebook.com/plugins/video.php?href=<encoded_url>
