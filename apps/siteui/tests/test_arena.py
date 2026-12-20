@@ -9,7 +9,7 @@ class ArenaPageTests(TestCase):
     def test_page_has_one_main_landmark_and_the_scoreboard_hooks(self):
         html = self.client.get("/arena/").content.decode()
         self.assertEqual(len(re.findall(r"<main\b", html)), 1)
-        for hook in ('id="arena-seg"', 'id="arena-games"', "data-tl-gopen", 'id="arena-days"', 'id="arena-air"', 'id="arena-player"'):
+        for hook in ('id="arena-seg"', 'id="arena-games"', "data-tl-gopen", 'id="arena-days"', 'id="arena-air"', 'id="arena-sheet"'):
             self.assertIn(hook, html)
 
     def test_page_has_no_footer(self):

@@ -46,6 +46,12 @@
           <span class="tl-logo" id="arena-gsel-logo" style="--gc:226, 183, 97"><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><b id="arena-gsel-name">All games</b>
           <svg class="tl-i tl-gsel__chev" aria-hidden="true"><use href="#hm-chevron-down"/></svg>
         </button>
+        <label class="tl-search__f ar-qs">
+          <svg class="tl-i" aria-hidden="true"><use href="#hm-search"/></svg>
+          <span class="tl-sr">Search matches, teams and tournaments</span>
+          <input data-ar-q type="search" placeholder="Search" value="{{ search_query }}" enterkeyhint="search" autocomplete="off" spellcheck="false">
+        </label>
+        <button type="button" class="ar-cust" data-sheet-open aria-haspopup="dialog"><svg class="tl-i" aria-hidden="true"><use href="#hm-settings"/></svg><span>Customize</span></button>
         <div class="tl-sheetbg" data-tl-gclose></div>
         <div class="tl-games" role="group" aria-label="Game" id="arena-games">
           <div class="tl-sheet__h"><b>Choose a game</b><button type="button" class="tl-sheet__x" data-tl-gclose aria-label="Close"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button></div>
@@ -69,7 +75,7 @@
           <label class="tl-search__f">
             <svg class="tl-i" aria-hidden="true"><use href="#hm-search"/></svg>
             <span class="tl-sr">Search matches, teams and tournaments</span>
-            <input id="arena-search" type="search" placeholder="Search teams or tournaments" value="{{ search_query }}" enterkeyhint="search" autocomplete="off" spellcheck="false">
+            <input data-ar-q type="search" placeholder="Search teams or tournaments" value="{{ search_query }}" enterkeyhint="search" autocomplete="off" spellcheck="false">
           </label>
         </form>
       </div>
@@ -112,18 +118,25 @@
     </aside>
   </div>
 
-  {# ───────── Player: a bottom sheet on phones, a centred dialog on desktop ───────── #}
-  <div class="ar-pl" id="arena-player" hidden>
-    <div class="ar-pl__bg" data-pl-close></div>
-    <div class="ar-pl__box" role="dialog" aria-modal="true" aria-labelledby="arena-pl-title">
-      <i class="ar-pl__grab" aria-hidden="true"></i>
-      <div class="ar-pl__h">
-        <strong id="arena-pl-title">Player</strong>
-        <a id="arena-pl-match" class="ar-ib" href="#" aria-label="Open the match"><svg class="tl-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
-        <a id="arena-pl-ext" class="ar-ib" href="#" target="_blank" rel="noopener" aria-label="Open on the streaming site"><svg class="tl-i" aria-hidden="true"><use href="#hm-radio"/></svg></a>
-        <button type="button" class="ar-ib" data-pl-close aria-label="Close"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button>
+  {# ───────── Customise: layout, favourite games and teams (kept on this device) ───────── #}
+  <div class="ar-sh" id="arena-sheet" hidden>
+    <div class="ar-sh__bg" data-sheet-close></div>
+    <div class="ar-sh__box" role="dialog" aria-modal="true" aria-labelledby="arena-sh-title">
+      <i class="ar-sh__grab" aria-hidden="true"></i>
+      <div class="ar-sh__h"><strong id="arena-sh-title">Make the Arena yours</strong><button type="button" class="ar-ib" data-sheet-close aria-label="Close"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button></div>
+      <div class="ar-sh__b">
+        <h3>Match layout</h3>
+        <div class="ar-lay" role="radiogroup" aria-label="Match layout">
+          <button type="button" role="radio" data-layout="center"><i class="ar-lay__c"><b></b><b></b><b></b></i><span>Centred</span></button>
+          <button type="button" role="radio" data-layout="list"><i class="ar-lay__l"><b></b><b></b></i><span>List</span></button>
+        </div>
+        <h3>My games</h3>
+        <div class="ar-chips" id="arena-fav-games"></div>
+        <h3>My teams</h3>
+        <div class="ar-chips" id="arena-fav-teams"></div>
+        <label class="ar-only"><input type="checkbox" id="arena-only"><span>Show only my games and teams</span></label>
+        <p class="ar-sh__n">Your picks stay on this device. They move to the top and get a star.</p>
       </div>
-      <div class="ar-pl__v"><iframe id="arena-pl-frame" title="Player" referrerpolicy="origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
     </div>
   </div>
 </div>

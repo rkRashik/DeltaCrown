@@ -1757,6 +1757,15 @@ class MatchDetailView(DetailView):
             'team2_tag': _safe_text((context.get('team2') or {}).get('tag') if isinstance(context.get('team2'), dict) else '', fallback='', max_length=24),
         }
 
+        from apps.tournaments.views.discovery import game_rgb
+
+        game = getattr(tournament, 'game', None)
+        try:
+            game_icon = game.icon.url if game and game.icon else ''
+        except ValueError:
+            game_icon = ''
+        context['match_game'] = {'rgb': game_rgb(game) if game else '226, 183, 97', 'name': getattr(game, 'display_name', '') or getattr(game, 'name', ''), 'icon_url': game_icon}
+
         context['viewer_login_url'] = f"{settings.LOGIN_URL}?next={self.request.path}"
 
         return context

@@ -43,7 +43,7 @@ _FOOTER_NONE_PREFIXES = (
     "/payment-methods/", "/pin/", "/fortress/", "/admin/", "/notifications/", "/toc/", "/api/",
     "/user/", "/arena/",
 )
-_FOOTER_NONE_SEGMENTS = ("/manage/", "/control-plane/", "/hub/")
+_FOOTER_NONE_SEGMENTS = ("/manage/", "/control-plane/", "/hub/", "/matches/")
 
 
 _FOOTER_PHONE_PATHS = ("",)

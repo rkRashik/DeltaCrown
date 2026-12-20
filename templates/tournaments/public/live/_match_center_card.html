@@ -1,8 +1,9 @@
 {# Match Center card — the one result component. Rendered by the Match Center page and, as a fragment, by the Hub match sheet. #}
 {% with core=match_core md=match_metadata %}
 <div class="mcc" data-mcc data-match-id="{{ core.id }}" data-state="{{ core.state }}">
-  <section class="mcc-panel mcc-board" data-family="{{ core.game_family|default:'vs' }}" aria-label="Scoreboard"><span class="mcc-board__art" aria-hidden="true"></span>
+  <section class="mcc-panel mcc-board" data-family="{{ core.game_family|default:'vs' }}" style="--gc:{{ match_game.rgb|default:'226, 183, 97' }}" aria-label="Scoreboard"><span class="mcc-board__art" aria-hidden="true"></span>
     <div class="mcc-board__top">
+      <span class="mcc-game"><span class="mcc-game__mark">{% if match_game.icon_url %}<img src="{{ match_game.icon_url }}" alt="" width="28" height="28">{% else %}<i data-lucide="gamepad-2"></i>{% endif %}</span><b>{{ tournament.name }}</b></span>
       {% if core.state == 'live' %}
       <span class="mcc-state" data-tone="live" id="mc-state-pill"><span class="mcc-dot"></span>Live</span>
       {% elif core.is_finished %}
@@ -12,8 +13,8 @@
       {% else %}
       <span class="mcc-state" id="mc-state-pill"><i data-lucide="calendar-clock"></i>{{ core.state_display }}</span>
       {% endif %}
-      <span data-mc-subline>{% if group_label %}{{ group_label }} · {% endif %}{{ core.round_label }}{% if core.match_number %} · Match {{ core.match_number }}{% endif %}</span>
     </div>
+    <p class="mcc-stage" data-mc-subline>{% if group_label %}{{ group_label }} · {% endif %}{{ core.round_label }}{% if core.match_number %} · Match {{ core.match_number }}{% endif %}</p>
 
     {% if is_br_layout %}
     <div class="mcc-vs" style="grid-template-columns:1fr">
