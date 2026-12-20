@@ -73,4 +73,37 @@ window.dcToast = (msg) => {
       if (clean !== input.value) input.value = clean;
     });
   });
+
+  document.querySelectorAll('[data-copy-link]').forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      var url = btn.getAttribute('data-copy-link') || window.location.href;
+      var copiedLabel = btn.getAttribute('data-copied-text') || 'Link copied!';
+      var original = btn.textContent;
+      function done() {
+        btn.textContent = copiedLabel;
+        setTimeout(function () { btn.textContent = original; }, 2600);
+      }
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(url).then(done).catch(function () {
+          fallbackCopy(url);
+          done();
+        });
+      } else {
+        fallbackCopy(url);
+        done();
+      }
+    });
+  });
+
+  function fallbackCopy(text) {
+    var ta = document.createElement('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try { document.execCommand('copy'); } catch (_) {}
+    document.body.removeChild(ta);
+  }
 })();

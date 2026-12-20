@@ -1,0 +1,109 @@
+/* OwnLobby competition design tokens: the one source for the tournament page, Hub, rewards, match room, Match Center
+   and Arena. Dark is the platform default. Light comes from the saved preference: data-ol-theme="light" on <html>
+   (set before paint in base.html), mirrored on the Hub shell as data-theme="light".
+   Colour carries meaning only: gold = your move, green = good / open, red = live, amber = waiting, grey = done. */
+:where(.hub-shell, .ol-rewards, #match-room-shell, .ar, .dx, .mcp) {
+  --olc-canvas: #0b0c0c;
+  --olc-raised: #161719;
+  --olc-high: #1d1e21;
+  --olc-higher: #26272b;
+  --olc-ink: #f6f1e7;
+  --olc-ink-2: #cfc8bc;
+  --olc-muted: #a8a196;
+  --olc-rule: rgb(246 241 231 / .10);
+  --olc-rule-strong: rgb(246 241 231 / .18);
+  --olc-rule-3: rgb(246 241 231 / .24);
+  --olc-boundary: #5d5e63;
+  --olc-accent: #e2b761;
+  --olc-accent-hi: #edc57a;
+  --olc-accent-text: #e7c06f;
+  --olc-accent-soft: rgb(226 183 97 / .14);
+  --olc-on-accent: #17120a;
+  --olc-success: #5ed497;
+  --olc-warning: #f3a657;
+  --olc-danger: #ff6b5f;
+  --olc-info: #7dbbff;
+  --olc-gold: #f4c65b;
+  --olc-glass: rgb(255 255 255 / .07);
+  --olc-glass-line: rgb(255 255 255 / .1);
+  --olc-glyph-idle: #484b52;
+  --olc-glyph-idle-ink: #ece7dd;
+  --olc-av-l: 30%;
+  --olc-av-t: 84%;
+  --olc-av-s: 34%;
+  --olc-seg: rgb(246 241 231 / .07);
+  --olc-seg-thumb: #33343a;
+  --olc-bar: rgb(13 14 15 / .86);
+  --olc-sheet: #1a1b1e;
+  --olc-shadow-card: inset 0 1px 0 rgb(255 255 255 / .035);
+  --olc-shadow-pop: 0 24px 60px -20px rgb(0 0 0 / .75), 0 0 0 1px rgb(255 255 255 / .07);
+  --olc-ui: Inter, ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Bengali", "Nirmala UI", sans-serif;
+  --olc-display: var(--olc-ui);
+  --olc-mono: "JetBrains Mono", ui-monospace, "SFMono-Regular", Consolas, monospace;
+  --olc-radius: 16px;
+  --olc-radius-lg: 24px;
+  --olc-control: 44px;
+  --olc-ease: cubic-bezier(.2, .8, .2, 1);
+  --olc-spring: cubic-bezier(.2, .9, .25, 1.04);
+  color-scheme: dark;
+}
+@supports (transition-timing-function: linear(0, 1)) {
+  :where(.hub-shell, .ol-rewards, #match-room-shell, .ar, .dx, .mcp) {
+    --olc-spring: linear(0, .006, .025 2.8%, .101 6.1%, .539 18.9%, .721 25.3%, .849 31.5%, .937 38.1%, .968 41.8%, .991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001);
+  }
+}
+
+/* Light: warm canvas, white cards. Text colours are the ones that pass AA on these surfaces. */
+html[data-ol-theme="light"] :where(.ar, .dx, .mcp, .ol-rewards),
+.hub-shell[data-theme="light"],
+.hub-shell[data-theme="light"] .ol-rewards {
+  --olc-canvas: #f2f1ee;
+  --olc-raised: #ffffff;
+  --olc-high: #f7f6f3;
+  --olc-higher: #efede8;
+  --olc-ink: #121314;
+  --olc-ink-2: #3f3b35;
+  --olc-muted: #6a645b;
+  --olc-rule: rgb(18 19 20 / .09);
+  --olc-rule-strong: rgb(18 19 20 / .16);
+  --olc-rule-3: rgb(18 19 20 / .24);
+  --olc-boundary: #b8b3aa;
+  --olc-accent-hi: #d9a94a;
+  --olc-accent-text: #7d5518;
+  --olc-accent-soft: rgb(226 183 97 / .26);
+  --olc-success: #146c37;
+  --olc-warning: #a34a0b;
+  --olc-danger: #a61d12;
+  --olc-info: #1f6fd0;
+  --olc-gold: #8a5f00;
+  --olc-glass: rgb(18 19 20 / .05);
+  --olc-glass-line: rgb(18 19 20 / .1);
+  --olc-glyph-idle: #e4e1da;
+  --olc-glyph-idle-ink: #4a453e;
+  --olc-av-l: 88%;
+  --olc-av-t: 28%;
+  --olc-av-s: 52%;
+  --olc-seg: rgb(18 19 20 / .06);
+  --olc-seg-thumb: #ffffff;
+  --olc-bar: rgb(248 247 244 / .88);
+  --olc-sheet: #ffffff;
+  --olc-shadow-card: 0 1px 2px rgb(18 19 20 / .04), 0 12px 32px -20px rgb(18 19 20 / .22);
+  --olc-shadow-pop: 0 24px 60px -20px rgb(18 19 20 / .35), 0 0 0 1px rgb(18 19 20 / .07);
+  /* Platform variables that the Hub's older rules still read. */
+  --ol-canvas: #f2f1ee;
+  --ol-surface: #ffffff;
+  --ol-surface-raised: #f7f6f3;
+  --ol-ivory: #121314;
+  --ol-text: #121314;
+  --ol-ink: #121314;
+  --ol-ink-2: #3f3b35;
+  --ol-ink-3: #6a645b;
+  --ol-text-muted: #6a645b;
+  --ol-hairline: #e3e0d9;
+  --ol-saffron: #7d5518;
+  --ol-gold: #7d5518;
+  --ol-gold-hi: #7d5518;
+  --ol-ok: #146c37;
+  --ol-warn: #a34a0b;
+  color-scheme: light;
+}

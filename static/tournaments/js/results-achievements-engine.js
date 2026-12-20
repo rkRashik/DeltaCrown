@@ -40,7 +40,7 @@
     prize = prize || {};
     var parts = [];
     if (Number(prize.fiat || 0)) parts.push(money(data, prize.fiat));
-    if (Number(prize.coins || 0)) parts.push(fmt(prize.coins) + ' DC');
+    if (Number(prize.coins || 0)) parts.push(fmt(prize.coins) + ' OwnLobby Coins');
     return parts.length ? parts.join(' + ') : '\u2013';
   }
 
@@ -154,7 +154,7 @@
           winner ? '<h4 class="mt-2 truncate font-display text-lg font-semibold text-white">' + esc(winner) + '</h4>' : '',
           unresolved ? (mode === 'toc' ? '<p class="mt-2 text-xs font-bold text-[#FFB800]">Placement unresolved</p>' : '<h4 class="mt-2 font-display text-base font-semibold text-slate-200">Shared by the semi-finalists</h4><p class="mt-1 text-xs text-slate-400">No third-place match was played.</p>') : '',
           '<p class="mt-5 font-display text-2xl font-semibold text-white">' + money(data, tier.fiat) + '</p>',
-          tier.coins ? '<p class="mt-1 text-xs text-[color:var(--ol-saffron)]">' + fmt(tier.coins) + ' DC</p>' : '',
+          tier.coins ? '<p class="mt-1 text-xs text-[color:var(--ol-saffron)]">' + fmt(tier.coins) + ' OwnLobby Coins</p>' : '',
           '</div>',
         ].join('');
       }).join(''),
@@ -191,7 +191,7 @@
           '</div>',
           '</div>',
           '<div class="col-span-6 sm:col-span-3 text-sm font-display font-semibold text-white">' + money(data, prize.fiat) + '</div>',
-          '<div class="col-span-6 sm:col-span-3 text-right text-xs text-[color:var(--ol-saffron)]">' + fmt(prize.coins || 0) + ' DC</div>',
+          '<div class="col-span-6 sm:col-span-3 text-right text-xs text-[color:var(--ol-saffron)]">' + fmt(prize.coins || 0) + ' OwnLobby Coins</div>',
           '</div>',
         ].join('');
       }).join(''),
@@ -217,7 +217,7 @@
       '<div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">',
       rows.map(function (item) {
         var row = item.row || {};
-        var reward = row.reward_text || (row.fiat ? money(data, row.fiat) : '') || (row.coins ? fmt(row.coins) + ' DC' : 'Award');
+        var reward = row.reward_text || (row.fiat ? money(data, row.fiat) : '') || (row.coins ? fmt(row.coins) + ' OwnLobby Coins' : 'Award');
         var recipient = row.recipient_name || (row.awaiting_recipient ? 'Awaiting assignment' : '');
         return [
           '<article class="rounded-2xl border border-white/10 bg-black/30 p-5">',
@@ -365,7 +365,7 @@
   function poolLabel(data) {
     var parts = [];
     if (Number(data.fiat_pool || 0)) parts.push((data.currency || 'BDT') + ' ' + fmt(data.fiat_pool));
-    if (Number(data.coin_pool || 0)) parts.push(fmt(data.coin_pool) + ' DC');
+    if (Number(data.coin_pool || 0)) parts.push(fmt(data.coin_pool) + ' OwnLobby Coins');
     return parts.join(' + ');
   }
 
@@ -415,7 +415,7 @@
         var rank = Number(tier.rank) || 0;
         var parts = [];
         if (Number(tier.fiat || 0)) parts.push(money(data, tier.fiat));
-        if (Number(tier.coins || 0)) parts.push(fmt(tier.coins) + ' DC');
+        if (Number(tier.coins || 0)) parts.push(fmt(tier.coins) + ' OwnLobby Coins');
         return '<div class="flex items-center justify-between gap-4 px-6 py-3"><span class="flex items-center gap-3"><span class="flex h-8 w-8 items-center justify-center rounded-lg text-sm font-semibold ' + toneForRank(rank) + '">' + rank + '</span><span class="text-sm text-slate-200">' + ordinal(rank) + ' place</span></span><span class="text-sm font-semibold text-white">' + esc(parts.join(' + ')) + '</span></div>';
       }).join(''),
       '</div>',
@@ -686,7 +686,7 @@
 
   function init() {
     document.querySelectorAll('[data-results-achievements-engine]').forEach(function (root) {
-      if (root.__raReady || root.closest('[data-tab-content].hidden-view')) return;
+      if (root.__raReady || root.closest('[data-tab-content].hidden-view, .hub-tab-content:not(.active)')) return;
       root.__raReady = true;
       wire(root);
       load(root);
@@ -695,7 +695,7 @@
 
   function reloadAll() {
     document.querySelectorAll('[data-results-achievements-engine]').forEach(function (root) {
-      load(root);
+      if (root.__raReady) load(root);
     });
   }
 

@@ -1,138 +1,52 @@
 {% comment %}
-  Tab: Match Lobby — Premium redesign
+  Tab: My matches (and lobbies for battle royale). Cards are drawn by hub-engine.js.
   Dynamic data via hub-engine.js renders into container IDs.
 {% endcomment %}
 
-<div class="p-4 md:p-8 lg:p-10 max-w-[1300px] mx-auto">
+<div class="hx-page">
 
-  {% comment %}── Header ────────────────────────{% endcomment %}
-  <div class="flex flex-col md:flex-row items-start md:items-end justify-between border-b border-white/10 pb-6 mb-8 gap-6">
+  <header class="hx-head">
     <div>
-      <h2 class="font-semibold text-3xl text-white">{% if tournament.format == 'round_robin' %}Fixtures{% elif tournament.format == 'swiss' %}Pairings{% elif tournament.format == 'battle_royale' %}My lobbies{% else %}My matches{% endif %}</h2>
-      <p class="text-xs text-gray-400 mt-3 max-w-2xl leading-relaxed">
-        {% if current_stage == 'knockout_stage' %}Knockout stage is live. Your bracket matches appear below.
-        {% elif current_stage == 'group_stage' %}Group stage matches and standings are active.
-        {% elif tournament.format == 'battle_royale' %}Every squad plays every lobby session. Room details and your placement appear here as each lobby is set up and finishes.
-        {% else %}Your matches in play order. Live matches come first, then the closest kickoff.{% endif %}
-      </p>
-      <p class="text-xs text-gray-500 mt-2" data-hub-timezone></p>
+      <h2>{% if tournament.format == 'battle_royale' %}My lobbies{% else %}My matches{% endif %}</h2>
+      <p data-hub-timezone></p>
     </div>
-    <div class="flex flex-wrap gap-2 shrink-0">
-      {% if stage_display %}
-      <span class="inline-flex items-center gap-1.5 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-black text-[color:var(--ol-saffron)]">
-        <i data-lucide="layers" class="w-3.5 h-3.5"></i> {{ stage_display }}
-      </span>
-      {% endif %}
-    </div>
-  </div>
+  </header>
 
-  {% comment %}── Check-In Card ─{% endcomment %}
-  {% if check_in_status != 'not_configured' %}
-  <div class="premium-card p-6 md:p-8 mb-10 overflow-hidden relative">
+  <section id="hub-mm-ribbon" class="hx-rib" aria-label="Your results so far" hidden></section>
+
+  {% comment %}── Check-in ─{% endcomment %}
+  {% if check_in_status == 'open' or check_in_status == 'not_open' %}
+  <section class="hx-card hx-banner">
+    <span class="hx-glyph" data-tone="{% if is_checked_in %}success{% elif check_in_status == 'open' %}warning{% else %}info{% endif %}"><i data-lucide="{% if is_checked_in %}circle-check-big{% elif check_in_status == 'open' %}hand{% else %}clock-3{% endif %}" aria-hidden="true"></i></span>
+    <p><b>{% if is_checked_in %}You're checked in{% elif check_in_status == 'open' %}Check in now{% else %}Check-in opens soon{% endif %}</b></p>
     {% if check_in_status == 'open' and not is_checked_in %}
-    <div class="absolute left-0 top-0 bottom-0 w-1.5 bg-[color:var(--ol-saffron)]"></div>
-    <div class="absolute inset-0 from-[#E2B761]/10 to-transparent pointer-events-none opacity-80"></div>
+    <button id="hub-checkin-btn-lobby" class="hx-btn hx-btn--primary" {% if hub_critical_locked %}disabled{% endif %} data-click="HubEngine.performCheckIn"><i data-lucide="check-circle" aria-hidden="true"></i>Check in</button>
+    {% elif is_checked_in %}
+    <span class="hx-glyph" data-tone="success"><i data-lucide="check" aria-hidden="true"></i></span>
     {% endif %}
-    <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-6 relative z-10">
-      <div class="flex-1">
-        <div class="flex items-center gap-3 mb-3">
-          {% if check_in_status == 'open' %}
-          <span class="hub-badge bg-white/10 text-[color:var(--ol-saffron)] border border-white/15">
-            <span class="w-2 h-2 rounded-full bg-[color:var(--ol-saffron)] animate-pulse" style="box-shadow:0 0 8px #E2B761"></span> Check-In Open
-          </span>
-          {% elif check_in_status == 'closed' %}
-          <span class="hub-badge hub-badge-danger">Check-In Closed</span>
-          {% elif check_in_status == 'not_open' %}
-          <span class="hub-badge hub-badge-neutral">Awaiting Check-In</span>
-          {% endif %}
-        </div>
-        {% if is_checked_in %}
-        <h3 class="font-black text-2xl text-white mb-2">You're Checked In</h3>
-        <p class="text-sm text-gray-300 max-w-xl">Stand by for matches. The bracket will be generated once check-in closes.</p>
-        {% elif check_in_status == 'open' %}
-        <h3 class="font-black text-2xl text-white mb-2">Pre-Match Verification</h3>
-        <p class="text-sm text-gray-300 max-w-xl">Confirm your presence for the upcoming round. Failure to check in before the timer expires results in an automatic walkover.</p>
-        {% elif check_in_status == 'not_open' %}
-        <h3 class="font-black text-2xl text-white mb-2">Check-In Window</h3>
-        <p class="text-sm text-gray-300 max-w-xl">Check-in hasn't opened yet. Watch the countdown on the Overview tab.</p>
-        {% else %}
-        <h3 class="font-black text-2xl text-white mb-2">Check-In Closed</h3>
-        <p class="text-sm text-gray-300 max-w-xl">The check-in window has ended.</p>
-        {% endif %}
-      </div>
-      <div class="flex flex-col items-end gap-3 w-full md:w-auto shrink-0">
-        {% if check_in_status == 'open' and not is_checked_in %}
-        <button id="hub-checkin-btn-lobby"
-                class="w-full md:w-auto px-10 py-4 rounded-xl btn-solid-primary font-black text-sm flex items-center justify-center gap-2"
-                {% if hub_critical_locked %}disabled{% endif %}
-                data-click="HubEngine.performCheckIn">
-          <i data-lucide="check-circle" class="w-5 h-5"></i> Check In Now
-        </button>
-        {% elif is_checked_in %}
-        <div class="w-full md:w-auto px-10 py-4 rounded-xl bg-[#7fd3a0]/15 border border-[#7fd3a0]/30 text-[#7fd3a0] font-black text-sm flex items-center justify-center gap-2">
-          <i data-lucide="check" class="w-5 h-5"></i> Confirmed
-        </div>
-        {% endif %}
-      </div>
-    </div>
-  </div>
+  </section>
   {% endif %}
 
-  {% comment %}── Active Matches ──────────────{% endcomment %}
-  <div class="mb-10">
-    <div class="flex items-center gap-3 mb-6">
-      <h3 class="text-sm font-black text-white flex items-center gap-2">
-        <i data-lucide="crosshair" class="w-5 h-5 text-[color:var(--ol-saffron)]"></i> {% if tournament.format == 'battle_royale' %}Lobbies{% else %}Current matches{% endif %}
-      </h3>
-      <div class="h-px flex-1 from-white/20 to-transparent"></div>
-    </div>
-
-    <div id="matches-skeleton" class="space-y-4">
-      {% for _ in "12" %}
-      <div class="premium-card p-6 animate-pulse">
-        <div class="flex items-center justify-between">
-          <div class="space-y-2 flex-1">
-            <div class="h-3 bg-white/10 rounded w-1/4"></div>
-            <div class="h-4 bg-white/10 rounded w-1/2"></div>
-          </div>
-          <div class="w-16 h-8 bg-white/10 rounded"></div>
-        </div>
-      </div>
-      {% endfor %}
-    </div>
-
-    <div id="hub-match-cards" class="space-y-4 hidden"></div>
-
-    <div id="matches-empty" class="premium-card p-10 flex flex-col items-center justify-center text-center hidden">
-      <div class="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
-        <i data-lucide="crosshair" class="w-8 h-8 text-gray-600"></i>
-      </div>
-      <h3 class="text-lg font-bold text-white mb-2">No Active Matches</h3>
-      <p class="text-sm text-gray-500 max-w-md">When the tournament goes live and matches are scheduled, your matchups will appear here.</p>
-    </div>
-  </div>
-
-  {% comment %}── Match History ──────────────{% endcomment %}
-  <div>
-    <div class="flex items-center gap-3 mb-6">
-      <h3 class="text-sm font-black text-gray-400 flex items-center gap-2">
-        <i data-lucide="history" class="w-5 h-5 text-gray-500"></i> Match History
-      </h3>
-      <div class="h-px flex-1 from-white/10 to-transparent"></div>
-    </div>
-    <div id="hub-match-history" class="space-y-3">
-      <div id="match-history-empty" class="text-center py-8 hidden">
-        <p class="text-sm text-gray-600">No completed matches yet.</p>
+  {% comment %}── Active ─{% endcomment %}
+  <section class="hx-mmwrap">
+    {% if tournament.format == 'battle_royale' %}<div class="hx-card__h"><h2>Lobbies</h2></div>{% endif %}
+    <div id="matches-skeleton" class="hx-skel" aria-hidden="true"><span></span><span></span></div>
+    <div id="hub-match-cards" class="hx-stack hidden"></div>
+    <div id="matches-empty" class="hx-empty hidden">
+      <span class="hx-empty__g"><i data-lucide="swords" aria-hidden="true"></i></span>
+      <p><b>Waiting for a match</b>Your matchup appears here once it's confirmed.</p>
+      <div class="hx-empty__a">
+        <button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.switchTab" data-click-args='["rulebook"]'>Rulebook</button>
+        <button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Fixtures</button>
       </div>
     </div>
-  </div>
+  </section>
 
-  <div class="lg:hidden mt-8">
-    <h3 class="text-xs font-black text-gray-400 mb-4 flex items-center gap-2">
-      <i data-lucide="calendar-clock" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i>
-      Full Match Schedule
-    </h3>
-    <div id="hub-mobile-matches-schedule" class="space-y-3"></div>
-  </div>
-
+  {% comment %}── History ─{% endcomment %}
+  <section>
+    <div class="hx-card__h"><h2>Played</h2></div>
+    <div id="hub-match-history" class="hx-stack">
+      <div id="match-history-empty" class="hx-empty hidden"><p>No finished matches yet.</p></div>
+    </div>
+  </section>
 </div>

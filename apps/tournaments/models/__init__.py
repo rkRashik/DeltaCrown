@@ -188,6 +188,11 @@ from .hosting_config import (
     PromoType,                # Promotion type choices enum
 )
 from .hosting_fee_payment import TournamentHostingFeePayment
+from .clip import (
+    GoogleDriveConnection,
+    TournamentClipSettings,
+    ClipSubmission,
+)
 
 __all__ = [
     'Game',
@@ -291,4 +296,8 @@ __all__ = [
     # Hosting & Pricing Configuration (admin-controlled)
     'TournamentHostingConfig',
     'TournamentHostingFeePayment',
+    # Share Clips (Google Drive gameplay clip submissions)
+    'GoogleDriveConnection',
+    'TournamentClipSettings',
+    'ClipSubmission',
 ]

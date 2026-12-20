@@ -1,0 +1,18 @@
+{% load tournament_filters %}
+<div class="dx-narrow">
+  {% if dx.podium or dx.prize_rows or dx.awards %}
+  {% if dx.prize_total %}<div class="dx-sech"><h2><i data-lucide="trophy" aria-hidden="true"></i>{{ dx.prize_total }} in prizes</h2></div>{% endif %}
+  {% if dx.podium %}<div class="dx-card dx-pad dx-rv">{% include "tournaments/detailPages/_podium.html" %}</div>{% endif %}
+  {% if dx.prize_rows %}<div class="dx-places dx-rv">{% for r in dx.prize_rows %}<div class="dx-place"{% if r.pct %} style="--w:{{ r.pct }}%"{% endif %}><span class="dx-medal num">{{ r.rank|default:'–' }}</span><span>{{ r.title|default:r.label }}{% if r.winner %}<small>{{ r.winner }}</small>{% endif %}</span>{% if r.amount %}<b class="dx-acct">{{ r.amount }}</b>{% endif %}</div>{% endfor %}</div>{% endif %}
+  {% if dx.awards %}
+  <div class="dx-sech" style="margin-top:22px"><h2><i data-lucide="sparkles" aria-hidden="true"></i>Special awards</h2></div>
+  <div class="dx-awards dx-rv">{% for a in dx.awards %}
+    <div class="dx-award"><span class="dx-glyph g-gold" style="--gs:44px" aria-hidden="true"><i data-lucide="{{ a.icon }}"></i></span><b>{{ a.title }}</b>{% if a.text %}<small>{{ a.text }}</small>{% else %}<small>&nbsp;</small>{% endif %}
+      {% if a.amount or a.who %}<div class="dx-award__amt">{% if a.who %}{% dx_av a.who a.image 24 %}{% endif %}{% if a.amount %}{{ a.amount }}{% endif %}{% if a.who %}<span>{{ a.who }}</span>{% endif %}</div>{% endif %}
+    </div>{% endfor %}</div>
+  {% endif %}
+  <p class="dx-fine"><i data-lucide="info" aria-hidden="true"></i>Prizes are paid once the organizer confirms the final results.</p>
+  {% else %}
+  <div class="dx-empty"><span class="dx-glyph g-gold" style="--gs:56px" aria-hidden="true"><i data-lucide="trophy"></i></span><b>Playing for the title</b><p>This event has no prize pool.</p></div>
+  {% endif %}
+</div>

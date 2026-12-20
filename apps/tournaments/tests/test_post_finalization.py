@@ -324,7 +324,7 @@ class TestHubCommandCenterCompletedState:
         assert payload['show'] is True
         assert payload['outcome_state'] == 'champion'
         assert payload['countdown_text'] == 'COMPLETED'
-        assert 'Champion' in payload['title']
+        assert 'champion' in payload['title'].lower()
         # No opponent assignment
         assert payload['opponent_name'] == ''
 
@@ -354,7 +354,7 @@ class TestHubCommandCenterCompletedState:
         assert payload['show'] is True
         assert payload['lobby_state'] == 'completed'
         assert 'Awaiting opponent' not in payload.get('subtitle', '')
-        assert payload['cta_label'] == 'View Final Standings'
+        assert payload['cta_action'] == 'open_results'
 
     def test_runner_up_card_for_runner_up_participant(
         self, organizer, game, player_one, player_two,
@@ -668,7 +668,7 @@ class TestAutoConvergenceWhenStatusStillLive:
         for payload in (payload_winner, payload_runner):
             assert payload['show'] is True
             assert payload['lobby_state'] == 'completed'
-            assert payload['cta_label'] == 'View Final Standings'
+            assert payload['cta_action'] == 'open_results'
             blob = (
                 str(payload.get('title', '')) + ' ' +
                 str(payload.get('subtitle', '')) + ' ' +
@@ -904,14 +904,14 @@ class TestHubOverviewTemplate:
 
         html = self._render_overview_tab(t, registration=w, user=player_one)
 
-        # The completed card links to the results tab and the bracket (it no longer carries separate standings/prize buttons).
-        assert 'View Hall of Champions' in html
-        assert 'View Bracket' in html
+        # The completed card links to the results tab (prizes and final standings) and the bracket.
+        assert 'Claim prize' in html or 'Hall of champions' in html
+        assert 'data-click-args=\'["bracket"]\'' in html
 
-    def test_pre_completion_overview_still_renders_target_intel(
+    def test_pre_completion_overview_renders_the_match_pass(
         self, organizer, game, player_one, player_two,
     ):
-        """Sanity: live tournaments still show the legacy widget."""
+        """Sanity: a live tournament renders the match pass and no final-result card."""
         t = _make_tournament(organizer, game, slug='hub-tpl-3')
         # No TournamentResult, no completed match → still LIVE.
         w = _make_registration(t, player_one)
@@ -924,5 +924,6 @@ class TestHubOverviewTemplate:
 
         html = self._render_overview_tab(t, registration=w, user=player_one)
 
-        assert 'id="hub-overview-intel-card"' in html
+        assert 'id="hub-overview-action-card"' in html
+        assert 'hub-overview-final-result-card' not in html
         assert 'hub-overview-final-result-card' not in html

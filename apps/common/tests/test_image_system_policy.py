@@ -23,11 +23,11 @@ ON = override_settings(OWNLOBBY_PUBLIC_DERIVATIVES=True)
 EDITED_TEMPLATES = [
     "organizations/teams/team_directory.html", "organizations/teams/partials/find_team_v2.html",
     "teams/partials/_card.html", "organizations/org/org_directory.html", "tournaments/components/_tournament_card.html",
-    "tournaments/detailPages/_detail_mobile.html", "tournaments/detailPages/detail.html", "tournaments/list.html",
+    "tournaments/detailPages/_hero.html", "tournaments/detailPages/detail.html", "tournaments/list.html",
     "tournaments/mobile/feed.html", "tournaments/public/player/my_tournaments.html", "tournaments/hub/hub.html",
     "ecommerce/product_list.html", "ecommerce/category_detail.html", "ecommerce/product_detail.html",
     "ecommerce/cart.html", "user_profile/profile/public_profile.html", "user_profile/profile/public_profile_mobile.html",
-    "siteui/_arena_mobile.html", "Arena.html", "players/detail.html",
+    "Arena.html", "players/detail.html",
 ]
 
 

@@ -30,6 +30,7 @@ from typing import Dict, Any, List
 from apps.tournaments.models import Tournament, TournamentAnnouncement, TournamentFanPredictionVote
 from apps.tournaments.services.registration_service import RegistrationService
 from apps.tournaments.services.public_presentation import public_description
+from apps.tournaments.views import detail_page
 from apps.games.services import game_service
 from apps.common.game_poster_preview import static_poster
 from apps.common.seo import absolute_url, breadcrumb_schema, build_seo, truncate_meta
@@ -300,12 +301,22 @@ class TournamentDetailView(DetailView):
 
         # Multi-stage tournament context
         if tournament.format == Tournament.GROUP_PLAYOFF:
+            from apps.tournaments.services.play_in_stage_service import (
+                get_play_in_config,
+                is_play_in_enabled,
+            )
+            play_in_cfg = get_play_in_config(tournament)
+            play_in_enabled = is_play_in_enabled(tournament)
             context['is_multi_stage'] = True
+            context['play_in_stage'] = play_in_cfg
             current_stage = tournament.get_current_stage()
             context['current_stage'] = current_stage
-            context['current_stage_label'] = (
-                current_stage.replace('_', ' ').title() if current_stage else ''
-            )
+            if current_stage == Tournament.STAGE_PLAY_IN:
+                context['current_stage_label'] = play_in_cfg.get('name') or 'Second Chance Group'
+            else:
+                context['current_stage_label'] = (
+                    current_stage.replace('_', ' ').title() if current_stage else ''
+                )
             config = tournament.config or {}
             context['stages'] = config.get('stages', [])
 
@@ -427,7 +438,16 @@ class TournamentDetailView(DetailView):
         context['match_settings'] = raw_ms
         context['match_settings_display'] = formatted_settings
         context['tournament_config'] = tournament.config or {}
-        context['tournament_format_label'] = tournament.get_format_display()
+        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+        playoff_cg = is_playoff_cross_group_mode(tournament)
+        context['playoff_cross_group'] = playoff_cg
+        if context.get('play_in_stage', {}).get('enabled'):
+            pi_name = context['play_in_stage'].get('name') or 'Second Chance Group'
+            context['tournament_format_label'] = f"Groups → {pi_name} → Knockout"
+        elif playoff_cg:
+            context['tournament_format_label'] = "Groups → Playoff Round → Quarter-Finals → Final"
+        else:
+            context['tournament_format_label'] = tournament.get_format_display()
         context['tournament_platform_label'] = tournament.get_platform_display()
         context['tournament_mode_label'] = tournament.get_mode_display()
         context['tournament_participation_label'] = tournament.get_participation_type_display()
@@ -450,7 +470,9 @@ class TournamentDetailView(DetailView):
             viewer=user,
         )
         context['detail_widgets'] = detail_widgets
-        context['can_manage_detail_widgets'] = _viewer_can_manage_tournament(tournament, user)
+        context['can_manage_detail_widgets'] = (
+            _viewer_can_manage_tournament(tournament, user) and not context.get('view_as_spectator')
+        )
         context['detail_widgets_save_url'] = reverse(
             'tournaments:detail_widgets_save',
             kwargs={'slug': tournament.slug},
@@ -460,7 +482,165 @@ class TournamentDetailView(DetailView):
             kwargs={'slug': tournament.slug},
         )
 
+        context['detail_pre_bracket'] = self._build_detail_pre_bracket(tournament, context)
+        matches_for_filters = context.get('matches') or []
+        seen_groups = []
+        for m in matches_for_filters:
+            gn = (m.get('group_name') or '').strip()
+            if gn and gn not in seen_groups:
+                seen_groups.append(gn)
+        context['match_filter_groups'] = sorted(seen_groups)
+        context['dx'] = detail_page.build(tournament, context, user)
+
         return context
+
+    def _build_detail_pre_bracket(self, tournament: Tournament, ctx: Dict[str, Any]) -> Dict[str, Any] | None:
+        """Build projected pre-bracket tree for Group + Playoff tournaments before knockout matches exist."""
+        if tournament.format != Tournament.GROUP_PLAYOFF or ctx.get('has_bracket_rounds'):
+            return None
+        from apps.tournaments.models.group import Group, GroupStanding
+        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+
+        groups = list(Group.objects.filter(tournament=tournament, is_deleted=False).order_by('display_order', 'id'))
+        if not groups:
+            return None
+
+        po_cg = is_playoff_cross_group_mode(tournament)
+        pi_cfg = (tournament.config or {}).get('play_in_stage') if isinstance(tournament.config, dict) else {}
+        pi_on = bool(pi_cfg and pi_cfg.get('enabled'))
+
+        # Index live group standings by letter -> rank (used only when group has results or is finalized)
+        standings_by_group = {}
+        any_group_activity = False
+        for row in (ctx.get('standings_primary') or []):
+            gn = (row.get('group_name') or '').replace('Group ', '').strip()
+            rk = row.get('rank') or 0
+            if gn and rk:
+                played = bool(row.get('matches_played'))
+                if played:
+                    any_group_activity = True
+                standings_by_group.setdefault(gn, {})[rk] = {
+                    'name': row.get('name') or f'{gn}{rk}',
+                    'played': played,
+                }
+
+        def slot_name(code: str, fallback: str) -> str:
+            letter = code[:1]
+            try:
+                rank = int(code[1:])
+            except ValueError:
+                return fallback
+            entry = (standings_by_group.get(letter) or {}).get(rank)
+            if entry and any_group_activity:
+                return f"{code} · {entry['name']}"
+            return fallback
+
+        def make_node(mnum: str, label: str, t1: str, t2: str, tag: str = 'PROJECTED') -> Dict[str, Any]:
+            return {
+                'mnum': mnum,
+                'label': label,
+                'team1': t1,
+                'team2': t2,
+                'tag': tag,
+            }
+
+        if po_cg:
+            rounds = [
+                {
+                    'round_label': 'Playoff Round',
+                    'match_count': 4,
+                    'matches': [
+                        make_node('P3', 'Feeds QF1', slot_name('C2', 'C2 · Group C #2'), slot_name('D3', 'D3 · Group D #3')),
+                        make_node('P4', 'Feeds QF2', slot_name('D2', 'D2 · Group D #2'), slot_name('C3', 'C3 · Group C #3')),
+                        make_node('P1', 'Feeds QF3', slot_name('A2', 'A2 · Group A #2'), slot_name('B3', 'B3 · Group B #3')),
+                        make_node('P2', 'Feeds QF4', slot_name('B2', 'B2 · Group B #2'), slot_name('A3', 'A3 · Group A #3')),
+                    ],
+                },
+                {
+                    'round_label': 'Quarter-Finals',
+                    'match_count': 4,
+                    'matches': [
+                        make_node('QF1', 'Direct + Winner P3', slot_name('A1', 'A1 · Group A #1'), 'Winner P3'),
+                        make_node('QF2', 'Direct + Winner P4', slot_name('B1', 'B1 · Group B #1'), 'Winner P4'),
+                        make_node('QF3', 'Direct + Winner P1', slot_name('C1', 'C1 · Group C #1'), 'Winner P1'),
+                        make_node('QF4', 'Direct + Winner P2', slot_name('D1', 'D1 · Group D #1'), 'Winner P2'),
+                    ],
+                },
+                {
+                    'round_label': 'Semi-Finals',
+                    'match_count': 2,
+                    'matches': [
+                        make_node('SF1', 'Finalist Path 1', 'Winner QF1', 'Winner QF2'),
+                        make_node('SF2', 'Finalist Path 2', 'Winner QF3', 'Winner QF4'),
+                    ],
+                },
+                {
+                    'round_label': 'Grand Final',
+                    'match_count': 1,
+                    'matches': [
+                        make_node('GF', 'Championship', 'Winner SF1', 'Winner SF2'),
+                    ],
+                },
+            ]
+            steps = ['1. Groups (4×5 · 40 matches)', '2. Playoff P1–P4 (2nd & 3rd)', '3. Quarter-Finals (1st Direct) → SF → Final']
+        elif pi_on:
+            rounds = [
+                {
+                    'round_label': 'Round of 16',
+                    'match_count': 8,
+                    'matches': [
+                        make_node('R16-1', 'Match 1', 'Seed #1', 'Seed #16 (2nd Ch #4)'),
+                        make_node('R16-2', 'Match 2', 'Seed #8', 'Seed #9'),
+                        make_node('R16-3', 'Match 3', 'Seed #4', 'Seed #13 (2nd Ch #1)'),
+                        make_node('R16-4', 'Match 4', 'Seed #5', 'Seed #12'),
+                        make_node('R16-5', 'Match 5', 'Seed #2', 'Seed #15 (2nd Ch #3)'),
+                        make_node('R16-6', 'Match 6', 'Seed #7', 'Seed #10'),
+                        make_node('R16-7', 'Match 7', 'Seed #3', 'Seed #14 (2nd Ch #2)'),
+                        make_node('R16-8', 'Match 8', 'Seed #6', 'Seed #11'),
+                    ],
+                },
+                {
+                    'round_label': 'Quarter-Finals',
+                    'match_count': 4,
+                    'matches': [make_node(f'QF{i}', 'QF', f'Winner R16-{i*2-1}', f'Winner R16-{i*2}') for i in range(1, 5)],
+                },
+                {
+                    'round_label': 'Semi-Finals',
+                    'match_count': 2,
+                    'matches': [make_node('SF1', 'SF', 'Winner QF1', 'Winner QF2'), make_node('SF2', 'SF', 'Winner QF3', 'Winner QF4')],
+                },
+                {
+                    'round_label': 'Grand Final',
+                    'match_count': 1,
+                    'matches': [make_node('GF', 'Championship', 'Winner SF1', 'Winner SF2')],
+                },
+            ]
+            steps = ['1. Group Stage', f"2. {pi_cfg.get('name') or 'Second Chance Group'}", '3. Round of 16 → QF → SF → Final']
+        else:
+            ng = len(groups)
+            adv = max(1, groups[0].advancement_count or 2)
+            total_adv = max(2, ng * adv)
+            r1_matches = []
+            for idx in range(0, total_adv, 2):
+                r1_matches.append(make_node(f'M{idx//2 + 1}', 'Opening Round', f'Seed #{idx + 1}', f'Seed #{total_adv - idx}' if idx + 1 < total_adv else 'TBD'))
+            rounds = [{'round_label': f'Round of {total_adv}' if total_adv > 8 else ('Quarter-Finals' if total_adv == 8 else ('Semi-Finals' if total_adv == 4 else 'Final')), 'match_count': len(r1_matches), 'matches': r1_matches}]
+            cur = len(r1_matches)
+            while cur > 1:
+                nxt = max(1, cur // 2)
+                lbl = 'Grand Final' if nxt == 1 else ('Semi-Finals' if nxt == 2 else ('Quarter-Finals' if nxt == 4 else f'Round of {nxt * 2}'))
+                rounds.append({
+                    'round_label': lbl,
+                    'match_count': nxt,
+                    'matches': [make_node(f'K{j+1}', lbl, 'Winner Prev A', 'Winner Prev B') for j in range(nxt)],
+                })
+                cur = nxt
+            steps = [f'1. {ng} Groups (Top {adv}/group)', f'2. Knockout ({total_adv} Qualifiers)']
+
+        return {
+            'steps': steps,
+            'rounds': rounds,
+            'provisional_from_standings': any_group_activity,
+        }
 
     def _get_phase_context(self, tournament, user):
         """Build phase-specific context for the dynamic detail view."""
@@ -515,12 +695,16 @@ class TournamentDetailView(DetailView):
         # Round Robin and Battle Royale never have a bracket tree — those formats
         # surface their competition data in Standings (League Table / Leaderboard)
         # instead. Hiding the Bracket tab keeps the detail page coherent per format.
+        from apps.tournaments.models import Bracket as _DetailBracket, Group as _DetailGroup, Match as _DetailMatch
         _BRACKET_FORMATS = {'single_elimination', 'double_elimination', 'group_playoff', 'swiss'}
         _STANDINGS_FORMATS = {'group_playoff', 'round_robin', 'swiss', 'battle_royale'}
+        _has_drawn_groups = _DetailGroup.objects.filter(tournament=tournament, is_deleted=False).exists()
+        _has_published_bracket = _DetailBracket.objects.filter(tournament=tournament).exists()
+        _has_generated_matches = _DetailMatch.objects.filter(tournament=tournament, is_deleted=False).exists()
         _has_data_phase = status in ['live', 'completed', 'archived']
-        phase_ctx['show_bracket']   = _has_data_phase and tournament.format in _BRACKET_FORMATS
-        phase_ctx['show_matches']   = _has_data_phase
-        phase_ctx['show_standings'] = _has_data_phase and tournament.format in _STANDINGS_FORMATS
+        phase_ctx['show_bracket']   = (_has_data_phase or _has_published_bracket or _has_drawn_groups) and tournament.format in _BRACKET_FORMATS
+        phase_ctx['show_matches']   = _has_data_phase or _has_generated_matches
+        phase_ctx['show_standings'] = (_has_data_phase or _has_drawn_groups) and tournament.format in _STANDINGS_FORMATS
         phase_ctx['show_streams'] = status in ['live']
         phase_ctx['show_checkin_info'] = status == 'registration_closed'
         phase_ctx['is_pre_registration'] = status in ['draft', 'pending_approval', 'published']
@@ -835,7 +1019,7 @@ class TournamentDetailView(DetailView):
                     })
                     roster_avatars.append({
                         'name': m_name,
-                        'avatar': m_profile.avatar.url if m_profile and m_profile.avatar else None,
+                        'avatar': (m_profile.get_avatar_url() or None) if m_profile else None,
                     })
 
                 is_current_user_team = False
@@ -895,7 +1079,7 @@ class TournamentDetailView(DetailView):
                     'name': display_name,
                     'display_name': display_name,
                     'username': reg.user.username,
-                    'avatar': profile.avatar.url if profile and profile.avatar else None,
+                    'avatar': (profile.get_avatar_url() or None) if profile else None,
                     'game_id': game_id,
                     'region': region,
                     'sub_label': region if region else "",
@@ -961,9 +1145,9 @@ class TournamentDetailView(DetailView):
         elif tournament.participation_type == 'solo' and all_participant_ids:
             # Fetch user avatars for solo tournaments
             from apps.user_profile.models_main import UserProfile
-            for up in UserProfile.objects.filter(user_id__in=all_participant_ids).select_related('user').only('user_id', 'avatar'):
+            for up in UserProfile.objects.filter(user_id__in=all_participant_ids).select_related('user').only('user_id', 'avatar', 'google_avatar_url'):
                 try:
-                    teams_logo_map[up.user_id] = up.avatar.url if up.avatar else None
+                    teams_logo_map[up.user_id] = up.get_avatar_url() or None
                 except Exception:
                     teams_logo_map[up.user_id] = None
 
@@ -1510,10 +1694,11 @@ class TournamentDetailView(DetailView):
                 group_standings = GroupStanding.objects.filter(
                     group=group,
                     is_deleted=False
-                ).select_related('user').order_by('rank')
+                ).select_related('user', 'user__profile').order_by('rank', 'id')
 
                 advancers = []
                 others = []
+                has_results = any(standing.matches_played for standing in group_standings)
 
                 for idx, standing in enumerate(group_standings, start=1):
                     if standing.team_id:
@@ -1526,7 +1711,15 @@ class TournamentDetailView(DetailView):
                         participant_name = "Unknown"
                         participant_id = "unknown"
 
-                    is_advancing = idx <= group.advancement_count
+                    is_advancing = standing.is_advancing
+                    from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+                    _po_cg = is_playoff_cross_group_mode(tournament)
+                    qual_label = ''
+                    if is_advancing:
+                        if _po_cg:
+                            qual_label = 'Direct QF' if standing.rank == 1 else 'Playoff'
+                        else:
+                            qual_label = 'Qualified'
 
                     # Resolve logo/avatar for standings row
                     if standing.team_id:
@@ -1534,7 +1727,7 @@ class TournamentDetailView(DetailView):
                     elif standing.user:
                         try:
                             profile = standing.user.profile if hasattr(standing.user, 'profile') else None
-                            row_logo = profile.avatar.url if profile and profile.avatar else ''
+                            row_logo = (profile.get_avatar_url() or '') if profile else ''
                         except Exception:
                             row_logo = ''
                     else:
@@ -1542,6 +1735,7 @@ class TournamentDetailView(DetailView):
 
                     row = {
                         'rank': standing.rank or idx,
+                        'rank_is_visible': has_results,
                         'name': participant_name,
                         'participant_id': participant_id,
                         'logo_url': row_logo,
@@ -1552,6 +1746,7 @@ class TournamentDetailView(DetailView):
                         'losses': standing.matches_lost,
                         'points': int(standing.points),
                         'is_advancing': is_advancing,
+                        'qualification_label': qual_label,
                         'goal_difference': standing.goal_difference if standing.goal_difference != 0 else None,
                         'round_difference': standing.round_difference if standing.round_difference != 0 else None,
                         'kill_difference': standing.total_kills - standing.total_deaths if (standing.total_kills > 0 or standing.total_deaths > 0) else None,
@@ -1567,12 +1762,12 @@ class TournamentDetailView(DetailView):
                     elif standing.user:
                         try:
                             profile = standing.user.profile if hasattr(standing.user, 'profile') else None
-                            summary_logo = profile.avatar.url if profile and profile.avatar else ''
+                            summary_logo = (profile.get_avatar_url() or '') if profile else ''
                         except Exception:
                             summary_logo = ''
 
                     summary_entry = {
-                        'rank': idx,
+                        'rank': standing.rank or idx,
                         'name': participant_name,
                         'logo_url': summary_logo
                     }
@@ -2590,6 +2785,11 @@ def _viewer_can_manage_tournament(tournament, user):
     return bool(getattr(user, 'is_staff', False) or getattr(user, 'is_superuser', False))
 
 
+def _can_withdraw_on_detail(registration):
+    from apps.tournaments.services.registration_service import RegistrationService
+    return RegistrationService.can_withdraw(registration)[0]
+
+
 def _resolve_user_registration_for_detail(tournament, user):
     """Return viewer registration row when one exists for this tournament."""
     if not user or not user.is_authenticated:
@@ -2749,6 +2949,7 @@ def _build_detail_action_input_context(tournament, user, *, base_context=None, n
         'is_organizer': viewer_can_manage,
         'is_registered': registration is not None,
         'user_registration': registration,
+        'can_withdraw_registration': bool(registration and _can_withdraw_on_detail(registration)),
         'can_register': bool(eligibility.get('can_register')),
         'registration_status_reason': eligibility.get('reason') or (
             'Registration is currently open.' if eligibility.get('can_register') else 'Registration is currently closed.'
@@ -3131,7 +3332,7 @@ def participant_checkin(request, slug):
     except Registration.DoesNotExist:
         return JsonResponse({'success': False, 'error': 'Registration not found'}, status=404)
 
-    if registration.status != 'confirmed':
+    if registration.status not in (Registration.CONFIRMED, Registration.AUTO_APPROVED):
         return JsonResponse({'success': False, 'error': 'Registration must be confirmed before check-in'}, status=400)
 
     if registration.checked_in:

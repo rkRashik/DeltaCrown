@@ -29,7 +29,7 @@
             <div class="lg:col-span-4 space-y-8">
                 <!-- Logo & Brand -->
                 <div class="space-y-6">
-                    <a href="/" aria-label="{{ brand.name }} home">{% include "partials/brand_logo.html" %}</a>
+                    <a href="/" aria-label="{{ brand.name }} home">{% include "partials/brand_logo.html" with surface="auto" %}</a>
                     <p class="text-sm text-gray-400">{{ brand.tagline }}</p>
                     
                     <p class="text-gray-300 text-lg leading-relaxed font-light">

@@ -9,7 +9,6 @@ its password on first code sign-in, because whoever set that password never prov
 from __future__ import annotations
 
 import logging
-import secrets
 
 from django.contrib.auth import get_user_model, login
 from django.contrib.auth.hashers import make_password
@@ -35,10 +34,23 @@ _BACKEND = 'apps.accounts.backends.EmailOrUsernameBackend'
 class EmailCodeError(Exception):
     """``code`` is a copy key; ``minutes`` is set for throttling."""
 
-    def __init__(self, code: str, minutes: int = 0):
+    def __init__(self, code: str, minutes: int = 0, hint: str = ''):
         super().__init__(code)
         self.code = code
         self.minutes = minutes
+        self.hint = hint
+
+
+# Mistyped mail domains bounce, so the player waits for a code that can never arrive (shortcut: exact matches only).
+_TYPO_DOMAINS = {
+    'gamil.com': 'gmail.com', 'gmial.com': 'gmail.com', 'gmai.com': 'gmail.com', 'gmali.com': 'gmail.com',
+    'gamail.com': 'gmail.com', 'gmaill.com': 'gmail.com', 'gmail.con': 'gmail.com', 'gmail.co': 'gmail.com',
+    'gmail.cm': 'gmail.com', 'gmail.om': 'gmail.com', 'gmail.comm': 'gmail.com', 'gnail.com': 'gmail.com',
+    'gmil.com': 'gmail.com', 'gmaul.com': 'gmail.com', 'gemail.com': 'gmail.com',
+    'yahho.com': 'yahoo.com', 'yaho.com': 'yahoo.com', 'yahoo.con': 'yahoo.com', 'yhoo.com': 'yahoo.com',
+    'hotmial.com': 'hotmail.com', 'hotmai.com': 'hotmail.com', 'hotmail.con': 'hotmail.com',
+    'outlok.com': 'outlook.com', 'outlook.con': 'outlook.com',
+}
 
 
 def _throttled(request, scope: str, limit: int, window: int) -> None:
@@ -50,14 +62,11 @@ def _throttled(request, scope: str, limit: int, window: int) -> None:
 def _new_pending(email: str) -> PendingSignup:
     from apps.accounts.views import unique_username_from
     PendingSignup.objects.filter(email__iexact=email).delete()  # never reuse a stranger's half-finished signup
-    base = unique_username_from(email.split('@')[0])
-    for attempt in range(3):
-        username = base if attempt == 0 else f"{base}{secrets.randbelow(9000) + 1000}"
-        if User.objects.filter(username__iexact=username).exists():
-            continue
+    for _ in range(5):
         try:
             with transaction.atomic():
-                return PendingSignup.objects.create(email=email, username=username, password_hash=make_password(None))
+                return PendingSignup.objects.create(
+                    email=email, username=unique_username_from(email), password_hash=make_password(None))
         except IntegrityError:
             continue
     raise EmailCodeError('email_failed')
@@ -82,7 +91,7 @@ def _send(subject, otp) -> None:
         raise EmailCodeError('email_failed')
 
 
-def start(request, raw_email: str) -> str:
+def start(request, raw_email: str, *, allow_signup: bool = True) -> str:
     """Send a code to ``raw_email`` and bind the flow to the session. Returns the normalized email."""
     from apps.accounts.views import _account_link_blocked
 
@@ -91,11 +100,16 @@ def start(request, raw_email: str) -> str:
         validate_email(email)
     except ValidationError:
         raise EmailCodeError('email_invalid')
+    suggestion = _TYPO_DOMAINS.get(email.rsplit('@', 1)[-1])
+    if suggestion:
+        raise EmailCodeError('email_typo', hint=f"{email.rsplit('@', 1)[0]}@{suggestion}")
     _throttled(request, 'email_code_start', 6, 600)
 
     users = list(User.objects.filter(email__iexact=email)[:2])
     if len(users) > 1 or (users and _account_link_blocked(users[0])):
         raise EmailCodeError('account_blocked')
+    if not users and not allow_signup:
+        raise EmailCodeError('account_not_found')
     subject = users[0] if users else _new_pending(email)
     otp = _issue(subject)
     try:

@@ -137,14 +137,22 @@ class CompletionPipeline:
             from apps.tournaments.services.group_stage_service import GroupStageService
             from apps.tournaments.models.group import Group
 
-            # For group playoff format, recalculate group standings
+            # For group playoff format, recalculate group standings per-group (stage-isolated)
             if tournament.format == Tournament.GROUP_PLAYOFF:
+                from apps.tournaments.models.group import GroupStage
+                stage = GroupStage.objects.filter(tournament=tournament).first()
                 groups = Group.objects.filter(tournament=tournament, is_deleted=False)
-                for group in groups:
-                    GroupStageService.calculate_standings(
-                        group_id=group.id,
-                        game_slug=tournament.game.slug,
+                if stage:
+                    GroupStageService.calculate_group_standings(
+                        stage.id,
+                        include_scored_data=False,
                     )
+                else:
+                    for group in groups:
+                        GroupStageService.calculate_standings(
+                            group_id=group.id,
+                            game_slug=tournament.game.slug,
+                        )
                 report.standings_count += groups.count()
 
             # Overall standings from bracket/matches

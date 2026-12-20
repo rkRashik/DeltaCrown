@@ -111,7 +111,7 @@
           '</div>' +
           '<div class="flex-1 min-w-0">' +
             '<p class="text-sm font-black text-green-300 uppercase tracking-widest">Result Verified</p>' +
-            '<p class="text-xs text-gray-200 mt-1">Match report archived. The bracket is being updated.</p>' +
+            '<p class="text-xs text-gray-200 mt-1">Result saved. The bracket is being updated.</p>' +
           '</div>' +
         '</div>' +
         _nextStepCTAs(c) +
@@ -223,13 +223,12 @@
         '<i data-lucide="shield-check" class="w-3 h-3"></i></div>' +
         '<span class="text-[10px] font-bold ' + (step1Done && step2Done ? 'text-emerald-400' : 'text-gray-500') + ' uppercase tracking-wider">Verify</span></div></div>';
 
-      return '<section class="rounded-2xl p-5 md:p-7 border border-white/10">' +
-        '<p class="text-[10px] font-black uppercase tracking-widest text-gray-500">Result Phase</p>' +
-        '<h3 class="text-xl md:text-2xl font-black text-white mt-1">Submit Final Score</h3>' +
-        '<p class="text-xs text-gray-500 mt-1">Blind submit — scores are hidden until both sides submit.</p>' +
+      return '<section class="room-stage room-score-stage" aria-labelledby="room-score-heading">' +
+        '<header><h3 id="room-score-heading">' + (hasSubmitted ? 'Score report submitted' : 'Report the final score') + '</h3>' +
+        '<p>Scores stay private until both players submit.</p></header>' +
         '<div class="mt-5">' + stepHtml + '</div>' +
 
-        '<div class="grid grid-cols-1 lg:grid-cols-2 gap-4">' +
+        '<div class="room-score-reports">' +
 
         // My submission
         '<form id="result-submit-form" class="rounded-xl border border-white/[0.08] bg-black/30 p-4">' +
@@ -241,12 +240,12 @@
         // Score card
         '<div class="flex items-center justify-center gap-4 py-3 px-2 rounded-xl bg-white/[0.02] border border-white/[0.05]">' +
         '<div class="flex-1 text-center">' +
-        '<p class="text-[9px] text-gray-500 uppercase tracking-wider mb-1">You</p>' +
+        '<label class="block text-sm text-gray-400 mb-1" for="result-score-for">You</label>' +
         '<input id="result-score-for" type="number" min="0" value="' + c.esc(String(scoreFor)) + '" ' + (canSubmit ? '' : 'disabled') +
         ' class="w-16 mx-auto block text-center text-2xl font-display font-black text-white bg-transparent border-b-2 border-white/20 focus:border-ac outline-none pb-1 tabular-nums" /></div>' +
         '<span class="text-sm font-black text-gray-600 pt-4">vs</span>' +
         '<div class="flex-1 text-center">' +
-        '<p class="text-[9px] text-gray-500 uppercase tracking-wider mb-1">Opponent</p>' +
+        '<label class="block text-sm text-gray-400 mb-1" for="result-score-against">Opponent</label>' +
         '<input id="result-score-against" type="number" min="0" value="' + c.esc(String(scoreAgainst)) + '" ' + (canSubmit ? '' : 'disabled') +
         ' class="w-16 mx-auto block text-center text-2xl font-display font-black text-white bg-transparent border-b-2 border-white/20 focus:border-ac outline-none pb-1 tabular-nums" /></div></div>' +
 
@@ -265,7 +264,7 @@
         '<button type="submit" class="px-5 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider transition-all ' +
         (hasSubmitted ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/25 cursor-default' : (submitDisabled ? 'bg-white/[0.05] text-gray-500 border border-white/10 cursor-not-allowed' : 'bg-ac text-black hover:bg-ac/90 active:scale-95')) + '" ' +
         (submitDisabled || hasSubmitted ? 'disabled' : '') + '>' +
-        (hasSubmitted ? '<i data-lucide="check" class="w-3.5 h-3.5 inline mr-1"></i>Submitted' : 'Submit Score') + '</button></div></form>' +
+        (hasSubmitted ? '<i data-lucide="check" class="w-3.5 h-3.5 inline mr-1"></i>Submitted' : 'Submit score report') + '</button></div></form>' +
 
         // Opponent panel
         '<div class="rounded-xl border border-white/[0.08] bg-black/30 p-4">' +

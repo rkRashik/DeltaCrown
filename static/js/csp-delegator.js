@@ -307,9 +307,8 @@
   }, false);
 
   // ── IMAGE FALLBACK (error does not bubble — use capture) ──────────
-  document.addEventListener('error', function(e) {
-    if (e.target.tagName !== 'IMG') return;
-    var img = e.target;
+  function applyImageFallback(img) {
+    if (img.tagName !== 'IMG') return;
     if (img.hasAttribute('data-fallback-src')) {
       var fallback = img.getAttribute('data-fallback-src');
       if (img.src !== fallback && !img._cspFallbackApplied) {
@@ -334,8 +333,19 @@
         ? img.getAttribute('data-fallback-class')
         : img.className;
       img.replaceWith(span);
+    } else if (/^https:\/\/lh\d+\.googleusercontent\.com\//i.test(img.src)) {
+      img.removeAttribute('srcset');
+      img.src = '/static/img/user_avatar/default-avatar.png';
     }
+  }
+  document.addEventListener('error', function(e) {
+    applyImageFallback(e.target);
   }, true);
+
+  // Parser-loaded portraits can fail before this deferred listener is installed.
+  document.querySelectorAll('.ol-avatar img[data-fallback="hide"]').forEach(function(img) {
+    if (img.complete && !img.naturalWidth) applyImageFallback(img);
+  });
 
   // ── GLOBAL HELPERS (used via data-click) ──────────────────────────
   /**

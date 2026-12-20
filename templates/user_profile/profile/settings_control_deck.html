@@ -1018,6 +1018,14 @@
             display: none !important;
         }
 
+        #tab-identity .dc-cover-change {
+            display: block !important;
+            margin: 44px auto 0;
+            color: #0A84FF;
+            font-size: 15px;
+            font-weight: 700;
+        }
+
         #tab-identity [class*="group/avatar"]::before {
             content: "\f030";
             position: absolute;
@@ -2562,6 +2570,7 @@
                                 </div>
                                 <input type="file" id="avatar-upload" class="hidden" accept="image/*">
                             </div>
+                            <button type="button" class="dc-cover-change hidden">Change cover photo</button>
                         </div>
                     </div>
 
@@ -8867,12 +8876,12 @@
                 document.getElementById('banner-upload').click();
             });
         }
-        const avatarTrigger = document.querySelector('.group\\/avatar .cursor-pointer');
-        if (avatarTrigger) avatarTrigger.addEventListener('click', function() {
-            document.getElementById('avatar-upload').click();
+        const avatarTrigger = document.querySelector('.group\\/avatar');
+        if (avatarTrigger) avatarTrigger.addEventListener('click', function(e) {
+            if (e.target.id !== 'avatar-upload') document.getElementById('avatar-upload').click();
         });
 
-        const bannerUpload = document.getElementById('banner-upload');
+        const bannerUpload = document.getElementById('banner-upload'); document.querySelector('.dc-cover-change')?.addEventListener('click', () => bannerUpload?.click());
         if (bannerUpload) bannerUpload.addEventListener('change', function() { openImageCropper(this, 'banner'); });
 
         const avatarUpload = document.getElementById('avatar-upload');

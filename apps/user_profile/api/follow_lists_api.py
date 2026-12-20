@@ -161,18 +161,12 @@ def get_followers_list(request, username):
             # Check if viewer follows this person
             is_followed_by_viewer = follower_user.id in viewer_follows_ids
             
-            # Get avatar URL
-            avatar_url = '/static/img/user_avatar/default-avatar.png'
-            if follower_profile and follower_profile.avatar:
-                try:
-                    avatar_url = follower_profile.avatar.url
-                except Exception:
-                    pass
+            avatar_url = follower_profile.get_avatar_url() if follower_profile else None
             
             followers_data.append({
                 'username': follower_user.username,
                 'display_name': follower_profile.display_name if follower_profile else follower_user.username,
-                'avatar_url': avatar_url,
+                'avatar_url': avatar_url or '/static/img/user_avatar/default-avatar.png',
                 'is_followed_by_viewer': is_followed_by_viewer,
                 'is_viewer': viewer_user == follower_user if viewer_user else False,
                 'profile_url': f'/@{follower_user.username}/'
@@ -264,18 +258,12 @@ def get_following_list(request, username):
             # Check if viewer follows this person
             is_followed_by_viewer = followed_user.id in viewer_follows_ids
             
-            # Get avatar URL
-            avatar_url = '/static/img/user_avatar/default-avatar.png'
-            if followed_profile and followed_profile.avatar:
-                try:
-                    avatar_url = followed_profile.avatar.url
-                except Exception:
-                    pass
+            avatar_url = followed_profile.get_avatar_url() if followed_profile else None
             
             following_data.append({
                 'username': followed_user.username,
                 'display_name': followed_profile.display_name if followed_profile else followed_user.username,
-                'avatar_url': avatar_url,
+                'avatar_url': avatar_url or '/static/img/user_avatar/default-avatar.png',
                 'is_followed_by_viewer': is_followed_by_viewer,
                 'is_viewer': viewer_user == followed_user if viewer_user else False,
                 'profile_url': f'/@{followed_user.username}/'

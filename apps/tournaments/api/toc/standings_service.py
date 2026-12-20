@@ -123,12 +123,47 @@ class TOCStandingsService:
                     all_user_ids.add(s["user_id"])
                     all_participant_ids.add(s["user_id"])
 
-        # Batch resolve names (1-2 queries) and form (1 query)
+        # Batch resolve names (1-2 queries)
         name_map = TOCStandingsService._build_name_map(all_team_ids, all_user_ids)
-        form_map = TOCStandingsService._batch_recent_form(tournament, all_participant_ids)
+        from apps.tournaments.services.play_in_stage_service import (
+            get_play_in_config,
+            is_play_in_enabled,
+            is_play_in_group,
+        )
+        play_in_active = is_play_in_enabled(tournament)
+        play_in_cfg = get_play_in_config(tournament)
 
         group_standings = []
         for g, standings in all_standings_by_group.items():
+            # Scope recent form strictly to matches inside THIS group so Stage 1 results
+            # never leak into Stage 2 (Second Chance Group) form.
+            g_pids = [s["team_id"] or s["user_id"] for s in standings if (s["team_id"] or s["user_id"])]
+            form_map = {pid: [] for pid in g_pids}
+            if g_pids:
+                g_matches = (
+                    Match.objects.filter(
+                        tournament=tournament,
+                        bracket__isnull=True,
+                        state="completed",
+                        is_deleted=False,
+                    )
+                    .filter(Q(lobby_info__group_id=g.id) | Q(lobby_info__group_id=str(g.id)))
+                    .order_by("-completed_at")
+                    .values("participant1_id", "participant2_id", "winner_id")
+                )
+                for m in g_matches:
+                    for pid in (m["participant1_id"], m["participant2_id"]):
+                        if pid in form_map and len(form_map[pid]) < 5:
+                            if m["winner_id"] == pid:
+                                form_map[pid].append("W")
+                            elif m["winner_id"] is None:
+                                form_map[pid].append("D")
+                            else:
+                                form_map[pid].append("L")
+
+            g_is_play_in = is_play_in_group(g)
+            from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+            playoff_cg = is_playoff_cross_group_mode(tournament) and not g_is_play_in
             rows = []
             for s in standings:
                 # Resolve display name from batch map
@@ -142,6 +177,24 @@ class TOCStandingsService:
                 pid = s["team_id"] or s["user_id"]
                 win_rate = round(s["matches_won"] / s["matches_played"] * 100, 1) if s["matches_played"] > 0 else 0
                 form = form_map.get(pid, [])
+                if s["is_advancing"]:
+                    if g_is_play_in:
+                        q_zone = "qualified"
+                    elif playoff_cg:
+                        q_zone = "direct_qf" if s["rank"] == 1 else "playoff_round"
+                    else:
+                        q_zone = "direct_knockout"
+                elif s["is_eliminated"]:
+                    q_zone = "eliminated"
+                elif (
+                    play_in_active
+                    and not g_is_play_in
+                    and s["rank"] == play_in_cfg["source_rank"]
+                    and s["matches_played"] > 0
+                ):
+                    q_zone = "second_chance"
+                else:
+                    q_zone = "active"
 
                 rows.append({
                     "id": s["id"],
@@ -170,6 +223,7 @@ class TOCStandingsService:
                     "game_stats": s["game_stats"] or {},
                     "is_advancing": s["is_advancing"],
                     "is_eliminated": s["is_eliminated"],
+                    "qualification_zone": q_zone,
                     "win_rate": win_rate,
                     "form": form,
                 })
@@ -184,6 +238,7 @@ class TOCStandingsService:
             group_standings.append({
                 "group_id": g.id,
                 "group_name": g.name,
+                "stage_role": "play_in" if g_is_play_in else "primary",
                 "qualify_count": qualify_count,
                 "points_system": config.get("points_system", {"win": 3, "draw": 1, "loss": 0}),
                 "tiebreaker_rules": config.get("tiebreaker_rules", ["goal_difference", "goals_for", "head_to_head"]),

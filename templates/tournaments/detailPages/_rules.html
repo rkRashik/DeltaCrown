@@ -1,0 +1,43 @@
+{% load tournament_filters %}
+<div class="dx-narrow">
+  <section class="dx-card dx-tl dx-rv" aria-label="Match day timeline">
+    <h3>On match day</h3>
+    <ol>{% for s in dx.rule_steps %}<li class="g-{{ s.tone }}"><small>{{ s.at }}</small><span class="dx-glyph g-{{ s.tone }}" style="--gs:42px" aria-hidden="true"><i data-lucide="{{ s.icon }}"></i></span><b>{{ s.title }}</b><span>{{ s.text }}</span></li>{% endfor %}</ol>
+  </section>
+  <div class="dx-keys">{% for k in dx.rule_keys %}{% if not k.when %}<div class="dx-card dx-key dx-rv" style="--i:{{ forloop.counter0 }}"><span class="dx-glyph g-{{ k.tone }}" style="--gs:38px" aria-hidden="true"><i data-lucide="{{ k.icon }}"></i></span><b>{{ k.value }}</b><span>{{ k.label }}</span></div>{% endif %}{% endfor %}</div>
+  <div class="dx-acc">
+    <details class="dx-card" open>
+      <summary><span class="dx-glyph g-accent" style="--gs:36px" aria-hidden="true"><i data-lucide="book-open"></i></span><b>Rulebook</b><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+      <div class="dx-prose tournament-prose">
+        {% if tournament.rules_text %}{{ tournament.rules_text|render_rulebook }}{% else %}
+        <ul>
+          {% if tournament.enable_check_in %}<li><b>Check in on time.</b> Missing check-in can count as a no-show.</li>{% endif %}
+          <li><b>Rosters lock</b> when registration closes.</li>
+          <li><b>Send the score</b> with a clear screenshot of the final screen.</li>
+          <li><b>Report problems fast</b> through the match room, with evidence.</li>
+        </ul>{% endif %}
+      </div>
+    </details>
+    <details class="dx-card">
+      <summary><span class="dx-glyph g-warn" style="--gs:36px" aria-hidden="true"><i data-lucide="shield-alert"></i></span><b>Disputes and fair play</b><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+      <div class="dx-prose"><ul>
+        <li>Disagree with a score? Open a dispute from the match room before the organizer confirms it.</li>
+        <li>Add screenshots or a clip. Disputes without evidence are usually closed.</li>
+        <li>Cheating, account sharing or abuse can mean a forfeit, a ban or a withheld prize.</li>
+      </ul></div>
+    </details>
+    {% if tournament.has_entry_fee %}
+    <details class="dx-card">
+      <summary><span class="dx-glyph g-info" style="--gs:36px" aria-hidden="true"><i data-lucide="receipt"></i></span><b>Refunds · {{ tournament.get_refund_policy_display }}</b><i data-lucide="chevron-down" aria-hidden="true"></i></summary>
+      <div class="dx-prose tournament-prose">{% if tournament.refund_policy_text %}{{ tournament.refund_policy_text|render_rulebook }}{% else %}<p>Entry fees follow the policy above. If the organizer cancels, approved refunds go back to your wallet or the original payment method.</p>{% endif %}</div>
+    </details>
+    {% endif %}
+  </div>
+  {% if tournament.rules_pdf or tournament.terms_pdf %}
+  <div class="dx-card dx-list" style="margin-top:12px">
+    {% if tournament.rules_pdf %}<a class="dx-li" href="{{ tournament.rules_pdf.url }}" target="_blank" rel="noopener"><span class="dx-glyph" style="--gs:36px" aria-hidden="true"><i data-lucide="file-text"></i></span><span>Official rulebook<small>PDF</small></span><i data-lucide="download" aria-hidden="true"></i></a>{% endif %}
+    {% if tournament.terms_pdf %}<a class="dx-li" href="{{ tournament.terms_pdf.url }}" target="_blank" rel="noopener"><span class="dx-glyph" style="--gs:36px" aria-hidden="true"><i data-lucide="shield"></i></span><span>Terms and conditions<small>PDF</small></span><i data-lucide="download" aria-hidden="true"></i></a>{% endif %}
+  </div>
+  {% endif %}
+  <p class="dx-fine"><i data-lucide="info" aria-hidden="true"></i>By registering you agree to the {{ brand.name }} terms and this organizer's rules.</p>
+</div>

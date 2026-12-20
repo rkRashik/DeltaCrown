@@ -1,0 +1,46 @@
+{# Organizer-only: the optional Overview sections. Saves the same widget config the TOC reads. #}
+<dialog class="dx-dlg" id="dx-customize" aria-labelledby="dx-customize-t" data-widget-save-url="{{ detail_widgets_save_url }}">
+  <button type="button" class="dx-ib dx-dlg__x" data-dx-close aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+  <form class="dx-dlg__in" id="widget-editor" data-dx-custom>
+    <h2 class="dx-dlg__t" id="dx-customize-t">Customize page</h2>
+    <p class="dx-dlg__s">Optional sections for the Overview. A section only shows when it is switched on and filled in.</p>
+
+    <label class="dx-check"><input type="checkbox" name="sponsor.enabled">Presenting partner</label>
+    <div class="dx-form-grid">
+      <label class="dx-field">Name<input name="sponsor.title" maxlength="80"></label>
+      <label class="dx-field">Tagline<input name="sponsor.subtitle" maxlength="120"></label>
+      <label class="dx-field dx-field--wide">Logo link<input name="sponsor.logo_url" type="url" placeholder="https://"></label>
+    </div>
+
+    <label class="dx-check"><input type="checkbox" name="talent.enabled">Casters and hosts</label>
+    <label class="dx-field dx-field--wide">One per line: name, role<textarea name="talent.items" rows="3" placeholder="Rafi, Caster"></textarea></label>
+
+    <label class="dx-check"><input type="checkbox" name="bounty.enabled">Bounty</label>
+    <div class="dx-form-grid">
+      <label class="dx-field">Title<input name="bounty.title" maxlength="80"></label>
+      <label class="dx-field">Reward (coins)<input name="bounty.reward" type="number" min="0" step="1"></label>
+      <label class="dx-field dx-field--wide">Task<input name="bounty.task" maxlength="160"></label>
+    </div>
+
+    <label class="dx-check"><input type="checkbox" name="bottom_board.enabled">Partner board</label>
+    <div class="dx-form-grid">
+      <label class="dx-field">Title<input name="bottom_board.title" maxlength="120"></label>
+      <label class="dx-field">Banner link<input name="bottom_board.banner_url" type="url" placeholder="https://"></label>
+      <label class="dx-field dx-field--wide">Partner names, comma separated<input name="bottom_board.logos"></label>
+    </div>
+
+    <label class="dx-check"><input type="checkbox" name="socials.enabled">Community links</label>
+    <div class="dx-form-grid">
+      <label class="dx-field">Discord<input name="socials.discord" type="url" placeholder="https://"></label>
+      <label class="dx-field">Facebook<input name="socials.facebook" type="url" placeholder="https://"></label>
+      <label class="dx-field">YouTube<input name="socials.youtube" type="url" placeholder="https://"></label>
+      <label class="dx-field">Instagram<input name="socials.instagram" type="url" placeholder="https://"></label>
+    </div>
+
+    <p class="dx-fine"><i data-lucide="vote" aria-hidden="true"></i>Fan predictions are set up in the Tournament Operations Center.</p>
+    <div class="dx-dlg__a">
+      <button type="button" class="dx-btn dx-btn--secondary" data-dx-close>Cancel</button>
+      <button type="submit" class="dx-btn dx-btn--primary">Save</button>
+    </div>
+  </form>
+</dialog>

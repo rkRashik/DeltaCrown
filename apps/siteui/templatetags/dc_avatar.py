@@ -105,14 +105,16 @@ def _avatar_candidates(user):
     for name in ("avatar", "photo", "image", "picture", "avatar_url"):
         _append_candidate(candidates, _get(user, name))
 
+    if profile:
+        _append_candidate(candidates, _get(profile, "google_avatar_url"))
+
     return candidates
 
 @register.simple_tag
 def user_avatar_url(user, default=None):
     """
     Returns avatar URL for a user, or generates modern esports-style initials avatar.
-    - If user has uploaded avatar: returns avatar URL
-    - If no avatar: returns colorful SVG with user initials (like Facebook/Discord)
+    Uses an uploaded avatar, a Google photo, or the default initials avatar.
     Never raises; always returns a usable string.
     """
     if not user:
@@ -125,6 +127,13 @@ def user_avatar_url(user, default=None):
 
     # No usable avatar found - generate modern initials avatar.
     return default or _generate_initials_avatar(user)
+
+
+@register.simple_tag
+def user_default_avatar_url(user):
+    """Return the initials avatar for use when a chosen image fails to load."""
+    return _generate_initials_avatar(user)
+
 
 # Legacy constant for backward compatibility
 DEFAULT_AVATAR_DATA_URI = _generate_initials_avatar(type('User', (), {'id': 0, 'username': 'U', 'is_authenticated': False})())

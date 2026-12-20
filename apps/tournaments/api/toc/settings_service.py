@@ -26,6 +26,7 @@ from typing import Any
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from deltacrown.branding import BRAND
+from apps.common.validators import validate_image_upload
 from django.core.exceptions import ValidationError as DjangoValidationError
 from django.core.validators import URLValidator, validate_email
 from django.db import transaction
@@ -873,6 +874,7 @@ class TOCSettingsService:
             data,
             lobby_capabilities=lobby_capabilities,
             existing_dates={field: getattr(tournament, field) for field in date_fields},
+            existing={field: getattr(tournament, field, None) for field in ("entry_fee_amount", "no_show_timeout_minutes")},
         )
         if field_errors or section_errors:
             return {
@@ -1125,8 +1127,18 @@ class TOCSettingsService:
             except Exception:
                 pass  # Non-fatal — next cron tick will pick it up.
 
+        # A newly published event can open registration at once; report the real status so the form never resends a stale one.
+        if "status" in changed:
+            try:
+                from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
+                TournamentLifecycleService.auto_advance(tournament)
+                tournament.refresh_from_db(fields=["status", "updated_at"])
+            except Exception:
+                logger.warning("auto_advance after settings save failed", exc_info=True)
+
         current_version = getattr(tournament, "updated_at", None)
         return {
+            "status": tournament.status,
             "updated_fields": sorted(set(changed)),
             "settings_version": current_version.isoformat() if current_version else None,
         }
@@ -1137,6 +1149,7 @@ class TOCSettingsService:
         *,
         lobby_capabilities: dict[str, Any] | None = None,
         existing_dates: dict[str, Any] | None = None,
+        existing: dict[str, Any] | None = None,
     ) -> tuple[dict[str, list[str]], dict[str, list[str]]]:
         field_errors: dict[str, list[str]] = {}
         section_errors: dict[str, list[str]] = {}
@@ -1208,6 +1221,7 @@ class TOCSettingsService:
             "venue_map_url",
             "social_discord",
             "discord_webhook_url",
+            "social_twitter",
             "social_facebook",
             "social_tiktok",
             "social_instagram",
@@ -1275,14 +1289,15 @@ class TOCSettingsService:
             elif max_participants is not None and fee_waiver_top_n > max_participants:
                 add_field_error("fee_waiver_top_n_teams", "Fee waiver teams cannot exceed max participants.")
 
-        entry_fee_amount = _as_float(data.get("entry_fee_amount"))
+        existing = existing or {}
+        entry_fee_amount = _as_float(data.get("entry_fee_amount", existing.get("entry_fee_amount")))
         if data.get("has_entry_fee") is True:
             if entry_fee_amount is None:
                 add_field_error("entry_fee_amount", "Entry fee amount is required when entry fee is enabled.")
             elif entry_fee_amount < 0:
                 add_field_error("entry_fee_amount", "Entry fee amount cannot be negative.")
 
-        no_show_timeout_minutes = _as_int(data.get("no_show_timeout_minutes"))
+        no_show_timeout_minutes = _as_int(data.get("no_show_timeout_minutes", existing.get("no_show_timeout_minutes")))
         max_waitlist_size = _as_int(data.get("max_waitlist_size"))
         if "no_show_timeout_minutes" in data and no_show_timeout_minutes is None:
             add_field_error("no_show_timeout_minutes", "No-show timeout must be a number.")
@@ -2132,8 +2147,15 @@ class TOCSettingsService:
         if not hasattr(tournament, field_name):
             return {"error": f"Tournament model has no field '{field_name}'."}
 
+        if field_name in {"banner_image", "thumbnail_image"}:
+            try:
+                validate_image_upload(uploaded_file)
+            except DjangoValidationError as exc:
+                return {"error": "Use a JPG, PNG, GIF or WebP image." if exc.code == "invalid_file_type" else " ".join(exc.messages)}
+
         file_field = getattr(tournament, field_name)
-        file_field.save(uploaded_file.name, uploaded_file, save=True)
+        file_field.save(uploaded_file.name, uploaded_file, save=False)
+        tournament.save(update_fields=[field_name, "updated_at"])
 
         return {
             "field": field_name,

@@ -101,9 +101,10 @@
   class="md:hidden fixed top-0 left-0 right-0 flex items-center justify-between"
   style="height:56px;z-index:100;background:rgba(8,9,13,0.97);backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);border-bottom:1px solid rgba(255,255,255,.06);transition:transform .3s ease;padding:0 16px;padding-top:env(safe-area-inset-top);">
   <a href="/" class="flex items-center" aria-label="{{ brand.name }} home" style="gap:7px;flex:1;min-width:0;">
-    {% include "partials/brand_logo.html" %}
+    {% include "partials/brand_logo.html" with surface="auto" %}
   </a>
   <div class="flex items-center" style="gap:2px;">
+    {% include "partials/ol_theme_toggle.html" with cls="dcv4-micon" %}
     <button id="dc-mobile-search-btn" class="dcv4-micon" aria-label="Search">
       <svg width="18" height="18" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><circle cx="6.5" cy="6.5" r="4"></circle><path d="M10 10L13.5 13.5"></path></svg>
     </button>
@@ -136,7 +137,7 @@
 
     <!-- Column 1: Logo (left, fixed width) -->
     <a href="/" class="flex items-center gap-3 focus:outline-none shrink-0" style="flex:0 0 auto;" aria-label="{{ brand.name }} Home">
-      {% include "partials/brand_logo.html" %}
+      {% include "partials/brand_logo.html" with surface="auto" %}
     </a>
 
     <!-- Column 2: Center — menus (default) / FeedTabs portal (on scroll) -->
@@ -219,7 +220,7 @@
 
     <!-- Logo -->
     <a href="/" class="dcv4-brand" aria-label="{{ brand.name }} Home">
-      {% include "partials/brand_logo.html" %}
+      {% include "partials/brand_logo.html" with surface="auto" %}
     </a>
 
     <!-- Center links -->
@@ -270,6 +271,7 @@
 
     <!-- Right actions -->
     <div class="dcv4-actions">
+      {% include "partials/ol_theme_toggle.html" with cls="dcv4-icon-btn" %}
       {% if request.user.is_authenticated %}
       <div class="relative">
         <button id="dc-notif-btn" class="dcv4-icon-btn" aria-label="Notifications" aria-haspopup="dialog" aria-controls="dc-notif-menu" aria-expanded="false" style="position:relative;">
@@ -280,14 +282,15 @@
       </div>
       <div style="width:1px;height:18px;background:rgba(255,255,255,0.1);margin:0 8px;"></div>
       {% user_avatar_url request.user as avatar_url %}
+      {% user_default_avatar_url request.user as avatar_fallback %}
       <div style="position:relative;display:flex;align-items:center;">
         <button id="dc-profile-btn" class="dcv4-avatar-btn" aria-label="Profile menu" aria-haspopup="true" aria-expanded="false">
-          <img src="{{ avatar_url }}" width="32" height="32" decoding="async" alt="{{ request.user.username }}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;">
+          <img src="{{ avatar_url }}" data-fallback-src="{{ avatar_fallback }}" width="32" height="32" decoding="async" alt="{{ request.user.username }}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;">
           <svg id="dc-profile-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#8E8E93" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .2s;"><polyline points="2,3.5 5,6.5 8,3.5"></polyline></svg>
         </button>
         <div id="dc-profile-menu" class="dcv4-menu" style="right:0;min-width:224px;">
           <div style="display:flex;align-items:center;gap:10px;padding:10px 12px 12px;">
-            <img src="{{ avatar_url }}" width="34" height="34" loading="lazy" decoding="async" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0;">
+            <img src="{{ avatar_url }}" data-fallback-src="{{ avatar_fallback }}" width="34" height="34" loading="lazy" decoding="async" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0;">
             <div style="min-width:0;">
               <div style="font:600 14px/1.3 'Inter',sans-serif;color:#F4F6FA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ request.user.get_full_name|default:request.user.username }}</div>
               <div style="font:400 12px/1.2 'Inter',sans-serif;color:#A7A198;">@{{ request.user.username }}</div>
@@ -395,10 +398,11 @@
   style="position:fixed;top:0;right:0;width:82%;max-width:340px;height:100%;z-index:160;transform:translateX(100%);transition:transform .3s cubic-bezier(.16,1,.3,1),box-shadow .3s;overflow-y:auto;background:#161618;border-left:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;">
   {% if request.user.is_authenticated %}
   {% user_avatar_url request.user as drawer_avatar %}
+  {% user_default_avatar_url request.user as drawer_avatar_fallback %}
   <!-- User header -->
   <div style="padding:20px 20px 16px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;gap:12px;">
     <div style="flex:1;display:flex;align-items:center;gap:12px;min-width:0;">
-      <img src="{{ drawer_avatar }}" width="44" height="44" loading="lazy" decoding="async" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;">
+      <img src="{{ drawer_avatar }}" data-fallback-src="{{ drawer_avatar_fallback }}" width="44" height="44" loading="lazy" decoding="async" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;">
       <div style="min-width:0;">
         <div style="font:600 15px/1.2 'Inter',sans-serif;color:#F4F6FA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ request.user.get_full_name|default:request.user.username }}</div>
         <div style="font:400 13px/1.2 'Inter',sans-serif;color:#A7A198;">@{{ request.user.username }}</div>

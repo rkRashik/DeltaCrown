@@ -167,21 +167,115 @@ class BracketFormatConfigView(TOCBaseView):
     }
 
     def get(self, request, slug):
-        config = (self.tournament.config or {}) if isinstance(self.tournament.config, dict) else {}
+        from apps.tournaments.models import Bracket, GroupStage, GroupStanding, Match, Registration, Tournament
+        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+
+        t = self.tournament
+        config = (t.config or {}) if isinstance(t.config, dict) else {}
+        play_in_cfg = config.get('play_in_stage') if isinstance(config.get('play_in_stage'), dict) else {}
+        stage = GroupStage.objects.filter(tournament=t).first()
+        confirmed_count = Registration.objects.filter(
+            tournament=t, status=Registration.CONFIRMED, is_deleted=False,
+        ).count()
+        format_locked = (
+            Match.objects.filter(tournament=t, is_deleted=False).exists()
+            or Bracket.objects.filter(tournament=t).exists()
+            or GroupStanding.objects.filter(group__tournament=t, is_deleted=False).exists()
+            or (stage is not None and stage.state in ('active', 'completed'))
+        )
+        game = getattr(t, 'game', None)
         return Response({
-            'tournament_format': self.tournament.format,
+            'tournament_format': t.format,
             'format_options': config.get('format_options') or {},
+            'playoff_cross_group': is_playoff_cross_group_mode(t),
+            'play_in_enabled': bool(play_in_cfg.get('enabled')),
+            'format_locked': format_locked,
+            'confirmed_count': confirmed_count,
+            'max_participants': t.max_participants,
+            'game_name': getattr(game, 'name', '') if game else '',
+            'game_slug': getattr(game, 'slug', 'default') if game else 'default',
+            'game_category': getattr(game, 'category', 'OTHER') if game else 'OTHER',
+            'group_stage': {
+                'num_groups': stage.num_groups if stage else 0,
+                'group_size': stage.group_size if stage else 0,
+                'advancement_count': stage.advancement_count_per_group if stage else 2,
+                'format': stage.format if stage else 'round_robin',
+            },
         })
 
     def post(self, request, slug):
+        from apps.tournaments.models import Bracket, Group, GroupStage, GroupStanding, Match, Tournament
+        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+
         body = request.data if isinstance(request.data, dict) else {}
-        fmt = self.tournament.format
+        t = self.tournament
+        config = dict(t.config or {}) if isinstance(t.config, dict) else {}
+
+        # Check if changing top-level format or group playoff mode
+        requested_fmt = body.get('tournament_format')
+        requested_mode = body.get('group_playoff_mode')  # 'standard' | 'playoff_cross_group' | 'play_in_second_chance'
+        valid_formats = {choice[0] for choice in Tournament.FORMAT_CHOICES}
+        valid_formats.discard('free_for_all')  # normalize legacy alias if unused
+        valid_formats.update({'single_elimination', 'double_elimination', 'round_robin', 'swiss', 'group_playoff', 'battle_royale'})
+
+        target_fmt = requested_fmt or t.format
+        if requested_fmt and requested_fmt not in valid_formats:
+            return Response({"error": f"Unsupported tournament format: {requested_fmt}."}, status=status.HTTP_400_BAD_REQUEST)
+
+        stage = GroupStage.objects.filter(tournament=t).first()
+        format_locked = (
+            Match.objects.filter(tournament=t, is_deleted=False).exists()
+            or Bracket.objects.filter(tournament=t).exists()
+            or GroupStanding.objects.filter(group__tournament=t, is_deleted=False).exists()
+            or (stage is not None and stage.state in ('active', 'completed'))
+        )
+
+        switching_format = bool(requested_fmt and requested_fmt != t.format)
+        switching_mode = bool(requested_mode and requested_fmt == 'group_playoff')
+        if switching_format and format_locked:
+            return Response(
+                {"error": "Reset active draws, groups, brackets, or matches before changing the tournament format."},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+
+        if switching_format:
+            t.format = target_fmt
+            if target_fmt != Tournament.GROUP_PLAYOFF:
+                # Clear group shells if switching away from group_playoff pre-draw
+                GroupStage.objects.filter(tournament=t).delete()
+                Group.objects.filter(tournament=t).delete()
+
+        if requested_mode and target_fmt == Tournament.GROUP_PLAYOFF:
+            if format_locked and (
+                (requested_mode == 'playoff_cross_group') != is_playoff_cross_group_mode(t)
+                or (requested_mode == 'play_in_second_chance') != bool((config.get('play_in_stage') or {}).get('enabled'))
+            ):
+                return Response(
+                    {"error": "Reset active draws or matches before switching qualification mode."},
+                    status=status.HTTP_400_BAD_REQUEST,
+                )
+            ko_cfg = dict(config.get('knockout_config') or {})
+            play_in_cfg = dict(config.get('play_in_stage') or {})
+            if requested_mode == 'playoff_cross_group':
+                ko_cfg['seeding_method'] = 'playoff_cross_group'
+                play_in_cfg['enabled'] = False
+            elif requested_mode == 'play_in_second_chance':
+                if ko_cfg.get('seeding_method') == 'playoff_cross_group':
+                    ko_cfg['seeding_method'] = 'cross_group'
+                play_in_cfg['enabled'] = True
+            else:
+                if ko_cfg.get('seeding_method') == 'playoff_cross_group':
+                    ko_cfg['seeding_method'] = 'cross_group'
+                play_in_cfg['enabled'] = False
+            config['knockout_config'] = ko_cfg
+            config['play_in_stage'] = play_in_cfg
+
+        fmt = t.format
         allowed = self.ALLOWED_KEYS.get(fmt, set())
 
-        # Filter to whitelist
+        # Filter format_options to whitelist
         cleaned = {k: v for k, v in body.items() if k in allowed}
 
-        # Coerce rounds to int 1..2 for RR, else reject
         if fmt == 'round_robin' and 'rounds' in cleaned:
             try:
                 rounds = int(cleaned['rounds'])
@@ -203,18 +297,48 @@ class BracketFormatConfigView(TOCBaseView):
         if 'is_screenshot_required' in cleaned:
             cleaned['is_screenshot_required'] = bool(cleaned['is_screenshot_required'])
 
-        config = dict(self.tournament.config or {})
         existing = dict(config.get('format_options') or {})
         existing.update(cleaned)
         config['format_options'] = existing
-        self.tournament.config = config
-        self.tournament.save(update_fields=['config'])
+        t.config = config
+        t.save(update_fields=['format', 'config'] if switching_format else ['config'])
 
-        bump_toc_scopes(self.tournament.id, 'brackets', 'overview')
+        # Optional group configuration alongside format setup
+        group_cfg = body.get('group_config')
+        if target_fmt == Tournament.GROUP_PLAYOFF and isinstance(group_cfg, dict) and not format_locked:
+            num_groups = int(group_cfg.get('num_groups', 4) or 4)
+            group_size = int(group_cfg.get('group_size', 5) or 5)
+            match_fmt = group_cfg.get('format', 'round_robin')
+            adv_count = int(group_cfg.get('advancement_count', 3 if requested_mode == 'playoff_cross_group' else 2) or 2)
+            confirmed_cnt = t.registrations.filter(status='confirmed', is_deleted=False).count()
+            if confirmed_cnt >= num_groups * 2:
+                TOCBracketsService.configure_groups(t, {
+                    'num_groups': num_groups,
+                    'group_size': group_size,
+                    'format': match_fmt,
+                    'advancement_count': adv_count,
+                }, request.user)
+            else:
+                GroupStage.objects.update_or_create(
+                    tournament=t,
+                    defaults={
+                        'name': 'Group Stage',
+                        'num_groups': num_groups,
+                        'group_size': group_size,
+                        'format': match_fmt,
+                        'state': 'pending',
+                        'advancement_count_per_group': adv_count,
+                    },
+                )
+
+        bump_toc_scopes(t.id, 'brackets', 'matches', 'overview', 'analytics')
         return Response({
-            'tournament_format': fmt,
+            'tournament_format': t.format,
+            'playoff_cross_group': is_playoff_cross_group_mode(t),
+            'play_in_enabled': bool((config.get('play_in_stage') or {}).get('enabled')),
             'format_options': existing,
             'updated_keys': list(cleaned.keys()),
+            'format_switched': switching_format,
         })
 
 
@@ -879,10 +1003,13 @@ class ScheduleAutoGenerateView(TOCBaseView):
     def post(self, request, slug):
         ser = AutoScheduleInputSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        data = TOCBracketsService.auto_schedule(
-            self.tournament, ser.validated_data, request.user
-        )
-        bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'overview', 'analytics')
+        try:
+            data = TOCBracketsService.auto_schedule(self.tournament, ser.validated_data, request.user)
+        except ValueError as exc:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"schedule": str(exc)}) from exc
+        if not data["preview"] and data["scheduled"]:
+            bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'overview', 'analytics')
         return Response(data)
 
 
@@ -950,9 +1077,13 @@ class ScheduleAddBreakView(TOCBaseView):
     def post(self, request, slug):
         ser = BreakInsertInputSerializer(data=request.data)
         ser.is_valid(raise_exception=True)
-        data = TOCBracketsService.add_break(
-            self.tournament, ser.validated_data, request.user
-        )
+        try:
+            data = TOCBracketsService.add_break(
+                self.tournament, ser.validated_data, request.user
+            )
+        except ValueError as exc:
+            from rest_framework.exceptions import ValidationError
+            raise ValidationError({"schedule": str(exc)}) from exc
         bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'overview', 'analytics')
         return Response(data)
 
@@ -1233,3 +1364,85 @@ class SwissAdvanceRoundView(TOCBaseView):
             "standings": standings,
             "message": f"Advanced to Round {structure.get('current_round', '?')}",
         })
+
+
+# ------------------------------------------------------------------
+# Play-In / Second Chance Group & Knockout Preview endpoints
+# ------------------------------------------------------------------
+
+class GroupPlayInConfigView(TOCBaseView):
+    """GET/POST /api/toc/<slug>/groups/play-in/config/"""
+
+    def get(self, request, slug):
+        from apps.tournaments.services.play_in_stage_service import get_play_in_config
+        return Response({"play_in_stage": get_play_in_config(self.tournament)})
+
+    def post(self, request, slug):
+        from apps.tournaments.services.play_in_stage_service import PlayInStageService
+        body = request.data if isinstance(request.data, dict) else {}
+        try:
+            cfg = PlayInStageService.configure(self.tournament, body)
+            bump_toc_scopes(self.tournament.id, 'brackets', 'standings', 'overview')
+            return Response({"play_in_stage": cfg})
+        except ValidationError as exc:
+            msg = exc.messages[0] if getattr(exc, "messages", None) else str(exc)
+            return Response({"error": msg}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class GroupPlayInPreviewView(TOCBaseView):
+    """GET /api/toc/<slug>/groups/play-in/preview/"""
+
+    def get(self, request, slug):
+        from apps.tournaments.services.play_in_stage_service import PlayInStageService
+        try:
+            data = PlayInStageService.preview_play_in_stage(self.tournament.id)
+            return Response(data)
+        except ValidationError as exc:
+            msg = exc.messages[0] if getattr(exc, "messages", None) else str(exc)
+            return Response({"error": msg}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class GroupPlayInGenerateView(TOCBaseView):
+    """POST /api/toc/<slug>/groups/play-in/generate/"""
+
+    def post(self, request, slug):
+        from apps.tournaments.services.play_in_stage_service import PlayInStageService
+        try:
+            data = PlayInStageService.generate_play_in_stage(self.tournament.id)
+            bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'standings', 'overview', 'analytics')
+            return Response(data, status=status.HTTP_201_CREATED)
+        except ValidationError as exc:
+            msg = exc.messages[0] if getattr(exc, "messages", None) else str(exc)
+            return Response({"error": msg}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class GroupPlayInResetView(TOCBaseView):
+    """POST /api/toc/<slug>/groups/play-in/reset/"""
+
+    def post(self, request, slug):
+        from apps.tournaments.services.play_in_stage_service import PlayInStageService
+        body = request.data if isinstance(request.data, dict) else {}
+        try:
+            data = PlayInStageService.reset_play_in_stage(
+                self.tournament.id,
+                force=bool(body.get("force")),
+                actor=request.user,
+            )
+            bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'standings', 'overview', 'analytics')
+            return Response(data)
+        except ValidationError as exc:
+            msg = exc.messages[0] if getattr(exc, "messages", None) else str(exc)
+            return Response({"error": msg}, status=status.HTTP_400_BAD_REQUEST)
+
+
+class BracketKnockoutPreviewView(TOCBaseView):
+    """GET /api/toc/<slug>/brackets/knockout-preview/"""
+
+    def get(self, request, slug):
+        from apps.tournaments.services.play_in_stage_service import PlayInStageService
+        try:
+            data = PlayInStageService.preview_knockout_qualifiers(self.tournament.id)
+            return Response(data)
+        except ValidationError as exc:
+            msg = exc.messages[0] if getattr(exc, "messages", None) else str(exc)
+            return Response({"error": msg}, status=status.HTTP_400_BAD_REQUEST)

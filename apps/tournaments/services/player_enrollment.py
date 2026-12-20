@@ -32,7 +32,7 @@ def find_or_create_player(username: str, email: str):
 
     The account stays unverified: whoever owns the email proves it on first sign-in by email code.
     """
-    from apps.accounts.views import unique_username_from
+    from apps.accounts.views import create_user_from_email
     User = get_user_model()
     username, email = (username or '').strip(), (email or '').strip().lower()
     if not username and not email:
@@ -52,7 +52,7 @@ def find_or_create_player(username: str, email: str):
         except ValidationError as exc:
             raise EnrollError(_message(exc))
     else:
-        username = unique_username_from(email.split('@')[0])
+        return create_user_from_email(email), True
     user = User.objects.create_user(
         username=username, email=email or f'player-{secrets.token_hex(6)}@{NO_EMAIL_DOMAIN}', password=None,
     )

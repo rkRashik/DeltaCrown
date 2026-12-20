@@ -73,3 +73,19 @@ class DisputeService:
         dispute.save()
         
         return dispute
+
+    @staticmethod
+    def close_score_mismatch(match, actor_id, reason):
+        """An official score settles the mismatch without closing unrelated complaints."""
+        from apps.tournaments.models.dispute import DisputeRecord
+
+        return DisputeRecord.objects.filter(
+            submission__match=match,
+            reason_code=DisputeRecord.REASON_SCORE_MISMATCH,
+            status__in=[DisputeRecord.OPEN, DisputeRecord.UNDER_REVIEW, DisputeRecord.ESCALATED],
+        ).update(
+            status=DisputeRecord.RESOLVED_CUSTOM,
+            resolved_by_user_id=actor_id,
+            resolved_at=timezone.now(),
+            resolution_notes=reason,
+        )

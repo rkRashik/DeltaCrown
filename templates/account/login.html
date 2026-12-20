@@ -3,22 +3,61 @@
 {% block title %}Sign in — {{ brand.name }}{% endblock %}
 
 {% block extra_css %}
-<link rel="stylesheet" href="{% static 'siteui/css/auth.css' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}" />
+<link rel="stylesheet" href="{% static 'siteui/css/auth.css' %}?v={{ STATIC_VERSION|default:'ownlobby-2' }}" />
 {% endblock %}
 
 {% block content %}
 <div class="auth-container">
     <div class="auth-card">
         <div class="auth-header">
-            <h1 class="auth-title">Sign in</h1>
-            <p class="auth-subtitle">Use your OwnLobby account to join tournaments and manage your team.</p>
+            <h1 class="auth-title">{% if is_hub_destination %}Sign in to Tournament Hub{% else %}Sign in{% endif %}</h1>
+            <p class="auth-subtitle">
+                {% if is_hub_destination %}
+                Sign in with the same account you used to register. You will go straight to your Tournament Hub.
+                {% else %}
+                Use your OwnLobby account to join tournaments and manage your team.
+                {% endif %}
+            </p>
         </div>
 
-        {% if google_oauth_enabled %}
+        {% if embedded_browser %}
+        <div class="auth-handoff" role="region" aria-label="Open in external browser">
+            <div class="auth-handoff__title">Open in Chrome or Safari for Google Sign-In</div>
+            <p class="auth-handoff__text">
+                Messenger's built-in browser blocks Google Sign-In.
+                {% if device_platform == 'ios' %}
+                Tap the <strong>Safari / Compass</strong> icon at the bottom right, or copy the link below and open it in Safari.
+                {% else %}
+                Tap <strong>&#8942;</strong> at the top right and choose <strong>Open in Chrome / External browser</strong>, or copy the link below.
+                {% endif %}
+            </p>
+            <p class="auth-handoff__bn" lang="bn">
+                {% if device_platform == 'ios' %}
+                মেসেঞ্জার ব্রাউজারে Google লগইন কাজ করে না। নিচে ডানদিকে Safari আইকনে ট্যাপ করুন, অথবা Copy Link দিয়ে Safari-তে খুলুন।
+                {% else %}
+                মেসেঞ্জার ব্রাউজারে Google লগইন কাজ করে না। উপরে <strong>&#8942;</strong> ট্যাপ করে <strong>Open in Chrome</strong> দিন, অথবা নিচে Copy Link দিয়ে Chrome-এ খুলুন।
+                {% endif %}
+            </p>
+            <div class="auth-handoff__actions">
+                {% if device_platform == 'android' %}
+                <a href="{{ chrome_intent_url }}" class="btn-auth auth-handoff__primary">Open in Chrome</a>
+                {% endif %}
+                <button type="button" class="btn-auth-secondary" data-copy-link="{{ share_target_url }}" data-copied-text="Link copied — paste in Chrome / Safari">Copy Link</button>
+            </div>
+        </div>
+        {% elif google_oauth_enabled %}
         {% url 'account:google_login' as google_url %}
-        {% include "account/_google_button.html" with href=google_url next=request.GET.next %}
-        <div class="auth-divider"><span>or use your email</span></div>
+        {% include "account/_google_button.html" with href=google_url next=safe_next %}
         {% endif %}
+
+        <a href="{{ email_code_url }}" class="btn-auth-secondary auth-code-btn">Sign in with 6-digit Email Code</a>
+        {% if not embedded_browser and google_oauth_enabled %}
+        <p class="auth-fallback-hint">
+            Google passkey issue or no password yet? Use <strong>6-digit Email Code</strong> with the same Gmail — no password needed.
+        </p>
+        {% endif %}
+
+        <div class="auth-divider"><span>or sign in with password</span></div>
 
         <form method="post" action="{% url 'account:login' %}" class="auth-form" data-auth-form>
             {% csrf_token %}
@@ -26,8 +65,8 @@
             {# Preserve the 'next' parameter for redirect after login #}
             {% if redirect_field_value %}
                 <input type="hidden" name="{{ redirect_field_name }}" value="{{ redirect_field_value }}">
-            {% elif request.GET.next %}
-                <input type="hidden" name="next" value="{{ request.GET.next }}">
+            {% elif safe_next %}
+                <input type="hidden" name="next" value="{{ safe_next }}">
             {% endif %}
 
             {% if form.non_field_errors %}
@@ -58,7 +97,7 @@
         </form>
 
         <div class="auth-links">
-            <a href="{% url 'account:password_reset' %}" class="auth-link">Forgot password?</a>
+            <a href="{% url 'account:password_reset' %}" class="auth-link">Forgot or set password?</a>
             <a href="{% url 'account:signup' %}" class="auth-link">Create account</a>
         </div>
     </div>

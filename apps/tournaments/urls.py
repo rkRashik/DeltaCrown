@@ -84,6 +84,7 @@ from apps.tournaments.views.player import (
 from apps.tournaments.views.live import (
     TournamentBracketView,
     MatchDetailView,
+    match_center_card,
     match_center_fan_pulse_vote,
     match_center_state,
     TournamentResultsView,
@@ -149,9 +150,18 @@ from apps.tournaments.views.withdrawal import (
 from apps.tournaments.views.draw import (
     GroupDrawDirectorView,
     GroupDrawPublicView,
+    draw_sound_blob,
     smart_group_presets,
 )
 from apps.tournaments.views.create import TournamentCreatePageView
+from apps.tournaments.views.clips import (
+    ClipSessionCancelView,
+    ClipSessionChunkView,
+    ClipSessionCompleteView,
+    ClipSessionInitView,
+    ClipSessionStatusView,
+    OrganizerDriveOAuthCallbackView,
+)
 # [TOC Purge] from apps.tournaments.views.payment_status import (
 #     RegistrationStatusView, PaymentResubmitView, DownloadPaymentProofView,
 # )
@@ -199,6 +209,14 @@ urlpatterns = [
     
     # Tournament Creation Wizard (public hosting)
     path('create/', TournamentCreatePageView.as_view(), name='create'),
+
+    # Share Clips (upload sessions + organizer Drive OAuth callback; must precede <slug:slug>)
+    path('clips/oauth/callback/', OrganizerDriveOAuthCallbackView.as_view(), name='clip_drive_oauth_callback'),
+    path('api/clips/sessions/', ClipSessionInitView.as_view(), name='clip_session_init'),
+    path('api/clips/sessions/<uuid:session_uuid>/status/', ClipSessionStatusView.as_view(), name='clip_session_status'),
+    path('api/clips/sessions/<uuid:session_uuid>/chunk/', ClipSessionChunkView.as_view(), name='clip_session_chunk'),
+    path('api/clips/sessions/<uuid:session_uuid>/complete/', ClipSessionCompleteView.as_view(), name='clip_session_complete'),
+    path('api/clips/sessions/<uuid:session_uuid>/cancel/', ClipSessionCancelView.as_view(), name='clip_session_cancel'),
     
     # ──────────────────────────────────────────────────────────────────
     # [TOC Purge] All organizer/ URL patterns removed.
@@ -284,6 +302,7 @@ urlpatterns = [
     # FE-T-009: Match Watch / Match Detail Page
     path('<slug:slug>/matches/<int:match_id>/', MatchDetailView.as_view(), name='match_detail'),
     path('<slug:slug>/matches/<int:match_id>/state/', match_center_state, name='match_center_state'),
+    path('<slug:slug>/matches/<int:match_id>/card/', match_center_card, name='match_center_card'),
     path('<slug:slug>/matches/<int:match_id>/fan-pulse/vote/', match_center_fan_pulse_vote, name='match_center_fan_pulse_vote'),
     # Match Room / Battlefield (Participant-only interactive room)
     path('<slug:slug>/matches/<int:match_id>/room/', lobby_guard(MatchRoomView.as_view()), name='match_room'),
@@ -303,7 +322,7 @@ urlpatterns = [
     path('<slug:slug>/leaderboard/', TournamentLeaderboardView.as_view(), name='leaderboard'),
     
     # Sprint 5: Check-In & Tournament Lobby (FE-T-007)
-    # /lobby/ redirects to The Hub (v3) — see checkin.TournamentLobbyView
+    # /lobby/ redirects to The Hub — see checkin.TournamentLobbyView
     path('<slug:slug>/lobby/', checkin.TournamentLobbyView.as_view(), name='lobby'),
     path('<slug:slug>/check-in/', checkin.CheckInActionView.as_view(), name='check_in'),
     
@@ -313,7 +332,8 @@ urlpatterns = [
     # path('organizer/<slug:slug>/groups/draw/', GroupDrawView.as_view(), name='group_draw'),
     path('<slug:slug>/groups/standings/', GroupStandingsView.as_view(), name='group_standings'),
     
-    # Group Draw Ceremony — Director (organizer) and Public (spectator) views
+    # Group Draw Ceremony — Director (organizer), Public (spectator), and Web Audio sound stream
+    path('draw/sound/<slug:track>/', draw_sound_blob, name='group_draw_sound_blob'),
     path('<slug:slug>/draw/director/', GroupDrawDirectorView.as_view(), name='group_draw_director'),
     path('<slug:slug>/draw/live/', GroupDrawPublicView.as_view(), name='group_draw_live'),
     path('<slug:slug>/draw/presets/', smart_group_presets, name='smart_group_presets'),
@@ -321,7 +341,7 @@ urlpatterns = [
     # Sprint 11: Public Spectator View (FE-T-006)
     path('<slug:slug>/spectate/', PublicSpectatorView.as_view(), name='spectate'),
     
-    # Sprint 12: The Hub — Unified Participant Mission Control (v3)
+    # Sprint 12: The Hub — Unified Participant Mission Control
     path('<slug:slug>/hub/', HubMainView.as_view(), name='tournament_hub'),
     path('<slug:slug>/hub/api/unified/', HubUnifiedAPIView.as_view(), name='hub_unified_api'),
     path('<slug:slug>/hub/api/state/', HubStateAPIView.as_view(), name='hub_state_api'),

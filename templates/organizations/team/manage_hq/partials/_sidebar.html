@@ -253,8 +253,8 @@ Drawer on mobile, fixed on desktop.
                 {% for m in members|slice:":5" %}
                 <div class="h-7 w-7 rounded-full border-2 border-[var(--bg0)] bg-white/10 overflow-hidden grid place-items-center"
                      title="{{ m.user.username }}">
-                    {% if m.user.profile.avatar %}
-                    <img src="{{ m.user.profile.avatar.url }}" alt="" class="w-full h-full object-cover">
+                    {% if m.user.profile.get_avatar_url %}
+                    <img src="{{ m.user.profile.get_avatar_url }}" alt="" class="w-full h-full object-cover">
                     {% else %}
                     <span class="text-[10px] font-bold">{{ m.user.username|make_list|first|upper }}</span>
                     {% endif %}

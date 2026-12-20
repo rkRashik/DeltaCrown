@@ -39,6 +39,7 @@
     4003: 'Connection rejected: invalid origin.',
     4004: 'Match voided or not found.',
     4008: 'Rate limited. Reconnecting shortly.',
+    4403: 'Live connection unavailable for this match.',
     1006: 'Connection lost, retrying…',
     1001: 'Server shutting down, retrying…',
     1011: 'Unexpected server error.',
@@ -75,6 +76,8 @@
     chatIds: new Set(),
     seenAnnouncements: new Set(),
     requestBusy: false,
+    refreshInFlight: null,
+    refreshRequested: false,
     lastToastAt: 0,
     lastToastText: '',
     localPresenceHoldUntilMs: 0,
@@ -136,7 +139,7 @@
     chatUnreadBadge: byId('chat-unread-badge'),
     chatTypingIndicator: byId('chat-typing-indicator'),
     roomToast: byId('room-toast'),
-    overrideModal: byId('admin-override-modal'),
+    overrideModal: byId('override-modal'),
     overrideP1: byId('override-p1'),
     overrideP2: byId('override-p2'),
     overrideNote: byId('override-note'),
@@ -649,12 +652,12 @@
 
   function applyRoom(nextRoom) {
     var normalized = ensureRoomShape(nextRoom);
-    // Broadcasts are built with the requester's access context — never let them
-    // overwrite this viewer's 'me' (side, is_host, urls, etc.).
-    var currentMe = state.room && asObject(state.room.me);
-    if (currentMe && currentMe.user_id) {
-      normalized.me = currentMe;
-      normalized.urls = asObject(state.room.urls);
+    // Only authenticated snapshots for this viewer may update the room.
+    var currentMe = asObject(state.room.me);
+    if (normalized.me.user_id !== currentMe.user_id ||
+        bool(normalized.me.admin_mode, false) !== bool(currentMe.admin_mode, false)) {
+      window.location.reload();
+      return;
     }
     if (state.socketPresence && typeof state.socketPresence === 'object') {
       normalized.presence = mergePresenceSnapshots(normalized.presence, state.socketPresence);
@@ -762,22 +765,31 @@
     if (elements.navP2Score) elements.navP2Score.textContent = String(toInt(p2.score, 0));
     if (elements.navBestOf) elements.navBestOf.textContent = 'BO' + String(toInt(match.best_of, 1));
     if (elements.navGameBadge) elements.navGameBadge.textContent = String(asObject(state.room.game).name || canonicalGameKey()).toUpperCase();
-    if (elements.navBackLink) elements.navBackLink.setAttribute('href', String(asObject(state.room.urls).hub || '#'));
-    renderLogo(elements.navP1Logo, p1, 1);
-    renderLogo(elements.navP2Logo, p2, 2);
+    if (elements.navBackLink) elements.navBackLink.setAttribute('href', String(asObject(state.room.urls).match_manager || asObject(state.room.urls).hub || '#'));
+    renderLogo(elements.navP1Logo, p1);
+    renderLogo(elements.navP2Logo, p2);
     // Hero VS section
     if (elements.heroTeamAName) elements.heroTeamAName.textContent = String(p1.name || 'TBD');
     if (elements.heroTeamBName) elements.heroTeamBName.textContent = String(p2.name || 'TBD');
+    var adminMode = bool(asObject(state.room.me).admin_mode, false);
+    var fixture = elements.heroTeamAName?.closest('.room-fixture');
+    if (fixture) fixture.hidden = !adminMode && currentPhase() === 'completed';
+    if (elements.helpSignalBtn) elements.helpSignalBtn.hidden = adminMode;
+    if (adminMode && elements.navBackLink) {
+      elements.navBackLink.setAttribute('aria-label', 'Back to Match Manager');
+      var backLabel = elements.navBackLink.querySelector('span');
+      if (backLabel) backLabel.textContent = 'Match Manager';
+    }
     var youTag = '<span class="text-ac font-black">YOU</span>';
     if (elements.heroTeamAMeta) {
-      elements.heroTeamAMeta.innerHTML = '<span class="host-badge">HOST</span>' + (mySide() === 1 ? ' ' + youTag : '');
+      elements.heroTeamAMeta.innerHTML = adminMode ? 'Side 1' : '<span class="host-badge">HOST</span>' + (mySide() === 1 ? ' ' + youTag : '');
     }
     if (elements.heroTeamBMeta) {
-      elements.heroTeamBMeta.innerHTML = mySide() === 2 ? youTag : 'Away';
+      elements.heroTeamBMeta.innerHTML = adminMode ? 'Side 2' : (mySide() === 2 ? youTag : 'Away');
     }
     if (elements.heroFormatLabel) elements.heroFormatLabel.textContent = 'BO' + String(toInt(match.best_of, 1));
-    renderLogo(elements.heroTeamALogo, p1, 1);
-    renderLogo(elements.heroTeamBLogo, p2, 2);
+    renderLogo(elements.heroTeamALogo, p1);
+    renderLogo(elements.heroTeamBLogo, p2);
     renderHeaderCommandBadges();
     renderHeaderPresenceMeta();
   }
@@ -818,11 +830,12 @@
     var match = asObject(state.room.match);
     var matchState = String(match.state || '').toLowerCase();
     var phase = currentPhase();
-    var isLive = matchState === 'live' || matchState === 'pending_result' || phase === 'live' || phase === 'results';
+    var isLive = phase === 'live' && matchState !== 'pending_result';
+    if (elements.shell) elements.shell.dataset.matchPhase = phase;
 
     // Format badge — DIRECT or VETO
     if (elements.navFormatBadge) {
-      var label = phase1Kind() === 'direct' ? 'DIRECT' : 'VETO';
+      var label = phase1Kind() === 'direct' ? 'Direct play' : 'Map veto';
       var fmtSpan = elements.navFormatBadge.querySelector('span');
       if (fmtSpan) fmtSpan.textContent = label;
       else elements.navFormatBadge.textContent = label;
@@ -833,11 +846,16 @@
       var kickoffSpan = elements.navKickoffBadge.querySelector('span');
       if (isLive) {
         var startedAt = String(match.started_at || '');
-        if (!_navLobbyTimerHandle) startNavLobbyTimer(startedAt || null);
+        if (startedAt && Number.isFinite(Date.parse(startedAt))) {
+          if (!_navLobbyTimerHandle) startNavLobbyTimer(startedAt);
+        } else {
+          stopNavLobbyTimer();
+          if (kickoffSpan) kickoffSpan.textContent = '';
+        }
       } else {
         stopNavLobbyTimer();
         var scheduled = match.scheduled_time;
-        var kickoffText = 'Kickoff --:--';
+        var kickoffText = '';
         if (scheduled) {
           try {
             var dt = new Date(scheduled);
@@ -881,15 +899,19 @@
     if (heroDot2) { heroDot2.className = p2On ? heroOnCls : heroOffCls; heroDot2.setAttribute('title', p2On ? 'Side 2 online' : 'Side 2 offline'); }
   }
 
-  function renderLogo(node, participant, side) {
+  function renderLogo(node, participant) {
     if (!node) return;
     var url = String(participant.logo_url || '').trim();
-    if (url) {
-      node.innerHTML = '<img src="' + esc(url) + '" alt="' + esc(String(participant.name || '')) + '" class="w-full h-full object-cover" loading="lazy" />';
-    } else {
-      var tone = side === 1 ? 'bg-cyan-500/20 text-cyan-200' : 'bg-rose-500/20 text-rose-200';
-      node.innerHTML = '<span class="text-xs font-bold ' + tone + '">' + esc(initials(participant.name)) + '</span>';
-    }
+    var fallback = initials(participant.name);
+    if (!url) { node.textContent = fallback; return; }
+    var avatar = document.createElement('img');
+    avatar.alt = '';
+    avatar.className = 'w-full h-full object-cover';
+    avatar.addEventListener('error', function () {
+      if (node.contains(avatar)) node.textContent = fallback;
+    }, { once: true });
+    avatar.src = url;
+    node.replaceChildren(avatar);
   }
 
   // =====================================================================
@@ -899,9 +921,11 @@
     if (!elements.rulesList) return;
     var rules = asList(asObject(state.room.game).match_rules);
     if (!rules.length) { elements.rulesList.innerHTML = ''; return; }
+    // Short facts sit two to a row; a long note takes the full width.
     elements.rulesList.innerHTML = rules.map(function (item) {
       var r = asObject(item);
-      return '<div class="p-3 rounded-xl bg-white/5 border border-white/10"><p class="text-[10px] font-black uppercase tracking-widest text-gray-500 mb-1">' + esc(r.title) + '</p><p class="text-xs text-white leading-relaxed break-words">' + esc(r.value) + '</p></div>';
+      var wide = String(r.value || '').length > 26 ? ' col-span-2' : '';
+      return '<div class="min-w-0' + wide + '"><p class="text-[11px] text-gray-500 leading-tight">' + esc(r.title) + '</p><p class="text-[13px] font-semibold text-white leading-snug break-words">' + esc(r.value) + '</p></div>';
     }).join('');
   }
 
@@ -926,18 +950,12 @@
     var order = phaseOrder();
     var activePhase = currentPhase();
     var activeIndex = Math.max(0, order.indexOf(activePhase));
-    var html = '';
-    order.forEach(function (phase, index) {
-      var done = index < activeIndex;
-      var active = index === activeIndex;
-      var dotClass = done ? 'phase-dot done' : (active ? 'phase-dot active' : 'phase-dot');
-      var textClass = done ? 'text-[10px] font-bold text-green-300 uppercase tracking-wide' : (active ? 'text-[10px] font-bold text-white uppercase tracking-wide' : 'text-[10px] font-bold text-gray-500 uppercase tracking-wide');
-      html += '<div class="phase-step' + (active ? ' is-active' : '') + ' flex flex-col items-center gap-1"' + (active ? ' aria-current="step"' : '') + '><div class="' + dotClass + '">' + (done ? '<i data-lucide="check" class="w-4 h-4"></i>' : esc(String(index + 1))) + '</div><span class="' + textClass + '">' + esc(phaseLabel(phase)) + '</span></div>';
-      if (index < order.length - 1) {
-        var lineClass = index < activeIndex ? 'phase-line done flex-1 max-w-[72px]' : (index === activeIndex ? 'phase-line active flex-1 max-w-[72px]' : 'phase-line flex-1 max-w-[72px]');
-        html += '<div class="' + lineClass + '"><span></span></div>';
-      }
-    });
+    var html = order.map(function (phase, index) {
+      var stepClass = index < activeIndex ? ' is-complete' : '';
+      return '<li class="room-phase-segment' + stepClass + '"' +
+        (index === activeIndex ? ' aria-current="step"' : '') + '>' +
+        '<span class="sr-only">' + esc(phaseLabel(phase)) + '</span></li>';
+    }).join('');
     elements.phaseTracker.innerHTML = html;
   }
 
@@ -1061,10 +1079,14 @@
     var metaBlock = renderMetadataStrip();
     if (metaBlock) blocks.push(metaBlock);
     // Direct-ready matches show readiness in the phase panel itself; no second check-in card.
-    var showCheckInGate = phase1Kind() !== 'direct' && (phase === 'coin_toss' || phase === 'phase1' || phase === 'lobby_setup');
+    var showCheckInGate = !bool(asObject(state.room.me).admin_mode, false) && phase1Kind() !== 'direct' && (phase === 'coin_toss' || phase === 'phase1' || phase === 'lobby_setup');
     if (showCheckInGate) blocks.push(renderCheckInBlock());
 
-    blocks.push('<div data-active-phase="' + esc(phase) + '">' + renderPhaseBlock(phase) + '</div>');
+    if (bool(asObject(state.room.me).admin_mode, false)) {
+      blocks.push(renderOrganizerMatch());
+    } else {
+      blocks.push('<div data-active-phase="' + esc(phase) + '">' + renderPhaseBlock(phase) + '</div>');
+    }
 
     elements.engineContainer.innerHTML = blocks.join('');
     // Fade-in animation only on phase change (not every render)
@@ -1079,6 +1101,31 @@
     maybeRunIcons();
     // Start countdown if check-in block is now in the DOM
     startCheckInCountdown();
+  }
+
+  function renderOrganizerMatch() {
+    var match = asObject(state.room.match);
+    var reports = asObject(asObject(state.room.workflow).result_submissions);
+    var players = [match.participant1, match.participant2].map(function (player, index) {
+      var side = index + 1;
+      var item = asObject(player);
+      var report = asObject(reports[String(side)]);
+      var reported = report.score_p1 != null && report.score_p2 != null
+        ? esc(report.score_p1) + '–' + esc(report.score_p2) : 'No score report';
+      return '<li class="room-monitor-player">' +
+        '<strong>' + esc(item.name || 'Side ' + side) + '</strong>' +
+        '<span class="room-monitor-presence" data-online="' + sideOnline(side) + '">' +
+          (sideOnline(side) ? 'Connected' : 'Offline') + '</span>' +
+        '<span>' + (sideCheckedIn(side) ? 'Checked in' : 'Awaiting check-in') + '</span>' +
+        '<span>' + reported + '</span></li>';
+    }).join('');
+    return '<section class="room-stage room-monitor" aria-labelledby="room-monitor-title">' +
+      '<header><h2 id="room-monitor-title">Match monitor</h2>' +
+        '<p>' + esc(match.state_display || 'Match operations') + '</p></header>' +
+      '<ul class="room-monitor-list" aria-label="Participant status">' + players + '</ul>' +
+      '<footer class="room-result-action">' +
+      '<button type="button" data-action="open-official-result" class="room-primary-action">Record official result</button>' +
+      '<a class="room-monitor-link" href="' + esc(asObject(state.room.urls).match_manager || '#') + '">Walkovers and disputes</a></footer></section>';
   }
 
   function renderPhaseBlock(phase) {
@@ -1457,7 +1504,7 @@
   function renderMobileChat() {
     if (!elements.mobilePanelContent) return;
     elements.mobilePanelContent.innerHTML = `
-      <div class="flex flex-col h-full bg-[#050508]">
+      <div class="flex flex-col h-full room-chat-stream">
         <div id="voice-widget-mobile" class="hidden-state p-3 border-b border-white/5 bg-[url('https://www.transparenttextures.com/patterns/stardust.png')] bg-[#5865F2]/10 relative">
           <div class="absolute left-0 top-0 bottom-0 w-1 bg-[#5865F2]"></div>
           <div class="flex items-center justify-between relative z-10">
@@ -1470,10 +1517,10 @@
         </div>
         <div id="mobile-chat-window" class="chat-messages-container flex-1 overflow-y-auto hide-scroll p-4 space-y-4"></div>
         <div id="mobile-chat-typing" class="px-3 py-1 hidden"><span class="chat-typing-dots"><span></span><span></span><span></span></span><span class="text-[9px] text-gray-600 italic ml-1">typing…</span></div>
-        <div class="p-3 border-t border-white/5 bg-[#0A0A0F] shrink-0">
-          <form id="mobile-chat-form" class="relative flex items-center bg-[#1A1F29] border border-white/10 rounded-xl focus-within:border-[#00F0FF]">
-            <input id="mobile-chat-input" type="text" maxlength="400" placeholder="Message..." autocomplete="off" class="w-full bg-transparent border-none text-[13px] text-white px-4 py-3 focus:outline-none">
-            <button type="submit" id="mobile-chat-send" class="absolute right-1.5 p-2 text-[#00F0FF] hover:bg-[#00F0FF]/15 rounded-lg"><i data-lucide="send" class="w-4 h-4"></i></button>
+        <div class="room-chat-footer">
+          <form id="mobile-chat-form" class="room-chat-composer">
+            <input id="mobile-chat-input" type="text" maxlength="400" aria-label="Message" placeholder="Message the match room" autocomplete="off">
+            <button type="submit" id="mobile-chat-send" aria-label="Send message"><i data-lucide="send" class="w-4 h-4"></i></button>
           </form>
         </div>
       </div>`;
@@ -1673,7 +1720,6 @@
     state.chatIds.add(localMsgId);
 
     // Send to server
-    if (window.__DC_DEBUG) console.log('[CHAT_SEND] wsConnected=' + state.wsConnected + ' readyState=' + state.ws.readyState + ' text=' + text);
     sendSocket({ type: 'chat_message', text: text });
     inputNode.value = '';
     updateChatInputState();
@@ -1857,11 +1903,6 @@
     state.ws.addEventListener('message', function (event) {
       var data;
       try { data = JSON.parse(event.data || '{}'); } catch (_) { data = {}; }
-      console.log('\uD83D\uDD25 WS PAYLOAD RECEIVED:', data);
-      var t = data.type || '';
-      if (t !== 'ping' && t !== 'pong' && t !== 'presence_synced') {
-        console.log('[WS←]', t, data.data ? JSON.stringify(data.data).slice(0, 120) : '');
-      }
       handleSocketMessage(data);
     });
 
@@ -1884,10 +1925,11 @@
       updatePresenceLocal(mySide(), false, 'offline');
       scheduleRender('presence');
       // Hard errors — do not reconnect for auth/origin failures
-      if (code === 4004 || code === 4001 || code === 4003) {
+      if (code === 4403) {
+        refreshRoom();
+      } else if (code === 4004 || code === 4001 || code === 4003) {
         showToast(msg, 'error');
       } else {
-        showToast(msg, 'error');
         scheduleReconnect();
       }
     });
@@ -1916,17 +1958,21 @@
       return;
     }
 
+    if (['score_updated', 'match_completed', 'dispute_created', 'match_started', 'match_state_changed'].includes(type)) {
+      refreshRoom();
+      return;
+    }
+
     if (type === 'match_room_event') {
       var data = asObject(message.data);
       var eventPayload = asObject(data.payload);
-      if (eventPayload.room && typeof eventPayload.room === 'object') applyRoom(eventPayload.room);
+      refreshRoom();
       if (eventPayload.message) { appendSystemChat(String(eventPayload.message)); showToast(String(eventPayload.message), 'info'); }
       return;
     }
 
     if (type === 'match_chat') {
       // Direct echo (echo:true) or broadcast — appendChatBubble handles dedup
-      console.log('[CHAT_RECV] echo=' + bool(asObject(message.data).echo, false) + ' from_user=' + asObject(message.data).user_id + ' text=' + String(asObject(message.data).text || '').slice(0, 40));
       appendChatBubble(asObject(message.data));
       return;
     }
@@ -1990,7 +2036,10 @@
 
   function startFallbackSync() {
     if (state.fallbackSyncTimer) window.clearInterval(state.fallbackSyncTimer);
-    state.fallbackSyncTimer = window.setInterval(function () { if (!state.wsConnected) refreshRoom(); }, 8000);
+    var ticks = 0;
+    state.fallbackSyncTimer = window.setInterval(function () {
+      if (!document.hidden && (!state.wsConnected || ++ticks % 4 === 0)) refreshRoom();
+    }, 8000);
   }
 
   // Deferred presence verification — recovers when group_send doesn't deliver.
@@ -2054,6 +2103,7 @@
     var endpoint = String(asObject(state.room.urls).check_in || '');
     if (!endpoint) { showToast('Check-in endpoint unavailable.', 'error'); return; }
     state.requestBusy = true;
+    if (state.refreshInFlight) state.refreshRequested = true;
     if (elements.engineContainer) elements.engineContainer.classList.add('engine-busy');
     var checkInBtn = elements.engineContainer ? elements.engineContainer.querySelector('[data-action="check-in"]') : null;
     if (checkInBtn) checkInBtn.classList.add('btn-loading');
@@ -2065,7 +2115,7 @@
       if (bool(data.checked_in, false)) showToast('Check-in complete.', 'success');
       else if (bool(data.already_checked_in, false)) showToast('Already checked in.', 'info');
     } catch (error) { showToast(String(error && error.message ? error.message : 'Check-in failed.'), 'error'); }
-    finally { state.requestBusy = false; if (elements.engineContainer) elements.engineContainer.classList.remove('engine-busy'); if (checkInBtn) checkInBtn.classList.remove('btn-loading'); scheduleRender('engine'); }
+    finally { state.requestBusy = false; if (state.refreshRequested) refreshRoom(); if (elements.engineContainer) elements.engineContainer.classList.remove('engine-busy'); if (checkInBtn) checkInBtn.classList.remove('btn-loading'); scheduleRender('engine'); }
   }
 
   async function sendWorkflowAction(action, payload) {
@@ -2074,6 +2124,7 @@
     var endpoint = String(asObject(state.room.urls).workflow || '');
     if (!endpoint) { showToast('Workflow endpoint unavailable.', 'error'); return; }
     state.requestBusy = true;
+    if (state.refreshInFlight) state.refreshRequested = true;
     if (elements.engineContainer) elements.engineContainer.classList.add('engine-busy');
     // Add loading class to the triggering button
     var activeBtn = elements.engineContainer ? elements.engineContainer.querySelector('[data-action="' + action + '"]') : null;
@@ -2084,8 +2135,9 @@
       if (!response.ok || !bool(data.success, false)) throw new Error(String(data.error || 'Action failed.'));
       if (data.room && typeof data.room === 'object') applyRoom(data.room);
       if (data.message) { appendSystemChat(String(data.message)); showToast(String(data.message), 'success'); }
+      return true;
     } catch (error) { showToast(String(error && error.message ? error.message : 'Action failed.'), 'error'); }
-    finally { state.requestBusy = false; if (elements.engineContainer) elements.engineContainer.classList.remove('engine-busy'); if (activeBtn) activeBtn.classList.remove('btn-loading'); scheduleRender('engine'); }
+    finally { state.requestBusy = false; if (state.refreshRequested) refreshRoom(); if (elements.engineContainer) elements.engineContainer.classList.remove('engine-busy'); if (activeBtn) activeBtn.classList.remove('btn-loading'); scheduleRender('engine'); }
   }
 
   async function sendWorkflowMultipartAction(formData) {
@@ -2095,6 +2147,7 @@
     var endpoint = String(asObject(state.room.urls).workflow || '');
     if (!endpoint) { showToast('Workflow endpoint unavailable.', 'error'); return; }
     state.requestBusy = true;
+    if (state.refreshInFlight) state.refreshRequested = true;
     if (elements.engineContainer) elements.engineContainer.classList.add('engine-busy');
     try {
       var response = await fetch(endpoint, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': getCsrfToken(), 'X-Requested-With': 'XMLHttpRequest' }, body: formData });
@@ -2103,17 +2156,41 @@
       if (data.room && typeof data.room === 'object') applyRoom(data.room);
       if (data.message) { appendSystemChat(String(data.message)); showToast(String(data.message), 'success'); }
     } catch (error) { showToast(String(error && error.message ? error.message : 'Action failed.'), 'error'); }
-    finally { state.requestBusy = false; if (elements.engineContainer) elements.engineContainer.classList.remove('engine-busy'); scheduleRender('engine'); }
+    finally { state.requestBusy = false; if (state.refreshRequested) refreshRoom(); if (elements.engineContainer) elements.engineContainer.classList.remove('engine-busy'); scheduleRender('engine'); }
   }
 
-  async function refreshRoom() {
+  function refreshRoom() {
+    if (state.requestBusy || state.refreshInFlight) {
+      state.refreshRequested = true;
+      return state.refreshInFlight;
+    }
     var endpoint = String(asObject(state.room.urls).workflow || '');
     if (!endpoint) return;
-    try {
-      var response = await fetch(endpoint, { method: 'GET', credentials: 'same-origin', headers: { 'X-Requested-With': 'XMLHttpRequest' } });
-      var data = await parseJsonResponse(response);
-      if (response.ok && bool(data.success, false) && data.room && typeof data.room === 'object') applyRoom(data.room);
-    } catch (_) { /* silent fallback */ }
+    state.refreshRequested = false;
+    state.refreshInFlight = (async function () {
+      try {
+        var response = await fetch(endpoint, {
+          credentials: 'same-origin',
+          cache: 'no-store',
+          headers: { 'X-Requested-With': 'XMLHttpRequest' },
+        });
+        if (response.redirected || response.status === 403) {
+          window.location.reload();
+          return;
+        }
+        var data = await parseJsonResponse(response);
+        if (state.requestBusy || state.refreshRequested) {
+          state.refreshRequested = true;
+        } else if (response.ok && bool(data.success, false) && data.room) {
+          applyRoom(data.room);
+        }
+      } catch (_) { /* retry through foreground or periodic recovery */ }
+      finally {
+        state.refreshInFlight = null;
+        if (state.refreshRequested && !state.requestBusy) refreshRoom();
+      }
+    })();
+    return state.refreshInFlight;
   }
 
   async function signalReferee() {
@@ -2198,7 +2275,10 @@
     var order = phaseOrder();
     var index = order.indexOf(currentPhase());
     if (index < 0 || index + 1 >= order.length) { showToast('No next phase available.', 'info'); return; }
-    await sendWorkflowAction('advance_phase', { phase: order[index + 1] });
+    var next = order[index + 1];
+    if (next === 'completed') { openOverrideModal(); return; }
+    if (!window.confirm('Move the Match Room to ' + next.replace('_', ' ') + '?')) return;
+    await sendWorkflowAction('advance_phase', { phase: next });
   }
 
   async function handleAdminBroadcast() {
@@ -2215,8 +2295,9 @@
     var p2 = asObject(match.participant2);
     var p1Name = String(p1.name || p1.team_name || p1.username || 'Side 1');
     var p2Name = String(p2.name || p2.team_name || p2.username || 'Side 2');
-    if (elements.overrideP1) elements.overrideP1.value = String(toInt(p1.score, 0));
-    if (elements.overrideP2) elements.overrideP2.value = String(toInt(p2.score, 0));
+    var recorded = ['completed','pending_result','disputed'].includes(String(match.state || match.status || ''));
+    if (elements.overrideP1) elements.overrideP1.value = recorded ? String(toInt(p1.score, 0)) : '';
+    if (elements.overrideP2) elements.overrideP2.value = recorded ? String(toInt(p2.score, 0)) : '';
     if (elements.overrideNote) elements.overrideNote.value = '';
     // P2.E.4 — populate participant-aware labels + BO context.
     var p1Label = document.getElementById('override-p1-label');
@@ -2237,7 +2318,7 @@
         ctxEl.textContent = 'BO1 — single-match score override.';
       }
     }
-    if (elements.overrideModal) { elements.overrideModal.classList.remove('hidden-state'); elements.overrideModal.classList.add('flex'); }
+    if (elements.overrideModal) { elements.overrideModal.classList.remove('hidden-state'); elements.overrideModal.classList.add('flex'); elements.overrideP1?.focus(); }
   }
 
   function closeOverrideModal() {
@@ -2247,12 +2328,16 @@
   }
 
   async function applyOverrideResult() {
-    var p1 = toInt(elements.overrideP1 ? elements.overrideP1.value : '', -1);
-    var p2 = toInt(elements.overrideP2 ? elements.overrideP2.value : '', -1);
-    if (p1 < 0 || p2 < 0) { showToast('Override scores must be >= 0.', 'error'); return; }
+    if (!bool(asObject(state.room.me).admin_mode, false) || elements.overrideApply?.disabled) return;
+    var a = elements.overrideP1?.value, b = elements.overrideP2?.value;
+    var p1 = Number(a), p2 = Number(b);
+    if (!a || !b || !Number.isInteger(p1) || !Number.isInteger(p2) || p1 < 0 || p2 < 0) { showToast('Enter both actual scores as non-negative integers.', 'error'); return; }
     var note = elements.overrideNote ? String(elements.overrideNote.value || '').trim() : '';
-    await sendWorkflowAction('admin_override_result', { participant1_score: p1, participant2_score: p2, note: note });
-    closeOverrideModal();
+    if (!note) { showToast('Enter a reason for the audit record.', 'error'); elements.overrideNote?.focus(); return; }
+    if (elements.overrideApply) elements.overrideApply.disabled = true;
+    try {
+      if (await sendWorkflowAction('admin_override_result', { participant1_score: p1, participant2_score: p2, note: note })) closeOverrideModal();
+    } finally { if (elements.overrideApply) elements.overrideApply.disabled = false; }
   }
 
   // =====================================================================
@@ -2266,13 +2351,20 @@
     if (state.lastToastText === text && now - state.lastToastAt < 1500) return;
     state.lastToastText = text;
     state.lastToastAt = now;
-    var color = kind === 'error' ? 'border-red-400/40 text-red-100' : (kind === 'success' ? 'border-green-400/40 text-green-100' : 'border-white/20 text-white');
+    var accent = kind === 'error' ? 'rgba(229,72,77,0.45)' : (kind === 'success' ? 'rgba(76,195,138,0.45)' : 'rgba(239,233,222,0.16)');
     var toast = document.createElement('div');
-    toast.className = 'opacity-0 translate-y-2 transition-all duration-300 ' + color;
-    toast.innerHTML = '<div class="rounded-xl px-4 py-3 bg-black/85 border ' + color + ' text-sm font-semibold">' + esc(text) + '</div>';
+    toast.style.cssText = 'display:flex;align-items:center;justify-content:space-between;gap:12px;background:#17171b;border:1px solid ' + accent + ';color:#efe9de;border-radius:12px;padding:10px 12px 10px 14px;font-size:13px;line-height:1.4;box-shadow:0 10px 28px rgba(0,0,0,0.45);opacity:0;transform:translateY(8px);transition:opacity .22s ease,transform .22s ease;pointer-events:auto;';
+    toast.innerHTML = '<span style="flex:1;min-width:0">' + esc(text) + '</span>' +
+      '<button type="button" style="display:inline-grid;place-items:center;min-width:32px;min-height:32px;border-radius:8px;background:transparent;border:0;color:#b6afa1;font-size:18px;line-height:1;cursor:pointer;flex:none" aria-label="Dismiss notification">&times;</button>';
+    var dismiss = function () {
+      toast.style.opacity = '0';
+      toast.style.transform = 'translateY(8px)';
+      window.setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 240);
+    };
+    toast.querySelector('button').addEventListener('click', dismiss);
     elements.roomToast.appendChild(toast);
-    window.requestAnimationFrame(function () { toast.classList.remove('opacity-0', 'translate-y-2'); });
-    window.setTimeout(function () { toast.classList.add('opacity-0', 'translate-y-2'); window.setTimeout(function () { if (toast.parentNode) toast.parentNode.removeChild(toast); }, 280); }, 3200);
+    window.requestAnimationFrame(function () { toast.style.opacity = '1'; toast.style.transform = 'translateY(0)'; });
+    window.setTimeout(dismiss, 3400);
   }
 
   // =====================================================================
@@ -2313,6 +2405,7 @@
     if (elements.overrideClose) elements.overrideClose.addEventListener('click', closeOverrideModal);
     if (elements.overrideCancel) elements.overrideCancel.addEventListener('click', closeOverrideModal);
     if (elements.overrideApply) elements.overrideApply.addEventListener('click', applyOverrideResult);
+    document.addEventListener('keydown', function(event) { if (event.key === 'Escape' && elements.overrideModal && !elements.overrideModal.classList.contains('hidden-state')) closeOverrideModal(); });
     if (elements.helpSignalBtn) elements.helpSignalBtn.addEventListener('click', function () { signalReferee(); });
 
     // SOS modal
@@ -2332,7 +2425,10 @@
     // Presence visibility
     document.addEventListener('visibilitychange', function () {
       if (state.wsConnected) sendSocket({ type: 'presence_ping', status: document.hidden ? 'away' : 'online' });
+      if (!document.hidden) refreshRoom();
     });
+    window.addEventListener('pageshow', function (event) { if (event.persisted) refreshRoom(); });
+    window.addEventListener('online', refreshRoom);
   }
 
   async function handleEngineClick(event) {
@@ -2353,6 +2449,7 @@
     // Built-in handlers
     if (action === 'check-in') { await handleCheckIn(); return; }
     if (action === 'refresh-room') { await refreshRoom(); return; }
+    if (action === 'open-official-result') openOverrideModal();
   }
 
   async function handleEngineSubmit(event) {
@@ -2448,7 +2545,7 @@
       el.id = 'mr-submit-flash';
       el.style.cssText = 'position:fixed;top:20px;left:50%;transform:translateX(-50%) translateY(-12px);z-index:9999;opacity:0;transition:opacity 0.25s ease,transform 0.25s ease;max-width:480px;width:calc(100% - 32px);';
       el.innerHTML =
-        '<div style="background:rgba(15,18,22,0.96);backdrop-filter:blur(12px);border:1px solid rgba(52,211,153,0.35);border-left:4px solid #10b981;border-radius:12px;padding:14px 18px;box-shadow:0 16px 40px rgba(0,0,0,0.45);">' +
+        '<div style="background:rgba(15,18,22,0.96);backdrop-filter:blur(12px);border:1px solid rgba(52,211,153,0.35);border-radius:12px;padding:14px 18px;box-shadow:0 16px 40px rgba(0,0,0,0.45);">' +
           '<div style="display:flex;align-items:center;gap:12px;">' +
             '<div style="width:36px;height:36px;border-radius:10px;background:rgba(52,211,153,0.18);display:flex;align-items:center;justify-content:center;flex-shrink:0;">' +
               '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="#34d399" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>' +

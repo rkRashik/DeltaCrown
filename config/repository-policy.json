@@ -9,6 +9,7 @@
     ".gitleaks.toml",
     ".pre-commit-config.yaml",
     "AGENTS.md",
+    "DESIGN.md",
     "Dockerfile",
     "README.md",
     "conftest.py",

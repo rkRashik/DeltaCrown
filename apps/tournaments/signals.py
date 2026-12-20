@@ -436,6 +436,10 @@ def sync_match_completion_progression(sender, instance, created, **kwargs):
         if (tournament.config or {}).get('playoffs_held') is True:
             return  # reset to correct a result: the organizer draws the playoffs again
 
+        from apps.tournaments.services.play_in_stage_service import is_play_in_enabled
+        if is_play_in_enabled(tournament):
+            return  # multi-stage play-in tournaments advance via explicit organizer preview & publish
+
         logger.info(
             "All group matches complete — triggering knockout generation. tournament_id=%s",
             tournament.id,

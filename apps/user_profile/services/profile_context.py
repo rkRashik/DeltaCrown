@@ -864,7 +864,7 @@ def _build_basic_profile_data(
     }
     
     # Avatar and banner (URLs, not file objects)
-    data['avatar_url'] = field_file_url(profile.avatar) or None
+    data['avatar_url'] = field_file_url(profile.avatar) or profile.google_avatar_url or None
     data['banner_url'] = field_file_url(profile.banner) or None
     
     # Location (if visible)

@@ -7,6 +7,7 @@ from deltacrown.branding import BRAND
 from apps.common.game_poster_preview import static_poster
 from apps.tournaments.services.duo_service import is_duo
 from apps.tournaments.services.public_presentation import public_description
+from apps.tournaments.services.prize_config_service import PrizeConfigService
 from apps.tournaments.services.rich_text import render_rich_text
 
 register = template.Library()
@@ -47,6 +48,17 @@ def tournament_rewards(tournament):
     if get('prize_deltacoin'):
         rewards.append(reward_amount(get('prize_deltacoin'), 'DC'))
     return ' + '.join(rewards)
+
+
+@register.filter
+def configured_placement_rewards(tournament):
+    pool = PrizeConfigService.placement_pool(tournament)
+    amounts = []
+    if pool['fiat']:
+        amounts.append(reward_amount(pool['fiat'], pool['currency']))
+    if pool['coins']:
+        amounts.append(f"{intcomma(pool['coins'])} {BRAND['name']} {BRAND['features']['coins']}")
+    return ' + '.join(amounts)
 
 
 @register.filter
@@ -95,3 +107,34 @@ def initials(value, length=2):
     if len(letters) >= 2:
         return ''.join(letters[:length]).upper()
     return re.sub(r'[^0-9A-Za-z]', '', text)[:length].upper() or text[:length].upper()
+
+
+def _dx_av(name, image, size, extra):
+    """Avatar for the tournament page: the real image when there is one, else initials on a stable hue."""
+    import re
+    import zlib
+    from django.utils.html import format_html
+    text = str(name or '').strip()
+    if not text or text.upper() == 'TBD':
+        return format_html('<span class="dx-av dx-av--tbd {}" style="--s:{}px" aria-hidden="true"><i data-lucide="hourglass"></i></span>', extra, size)
+    if image:
+        return format_html('<span class="dx-av {}" style="--s:{}px" aria-hidden="true"><img src="{}" alt="" loading="lazy" decoding="async"></span>', extra, size, image)
+    words = [w for w in re.split(r"[\s_\-.]+", text) if w]
+    if not text[0].isascii():
+        initials = text[0]
+    elif len(words) > 1:
+        initials = (words[0][0] + words[1][0]).upper()
+    else:
+        initials = text[:2].upper()
+    hue = zlib.crc32(text.encode('utf-8')) % 360
+    return format_html('<span class="dx-av {}" style="--s:{}px;--h:{}" aria-hidden="true">{}</span>', extra, size, hue, initials)
+
+
+@register.simple_tag
+def dx_av(name, image='', size=32, extra='', tip=False):
+    """An avatar; with tip=1 hovering or focusing it shows the full name."""
+    from django.utils.html import format_html
+    html = _dx_av(name, image, size, extra)
+    if tip and str(name or '').strip():
+        return format_html('<span class="dx-tip" data-tip="{}" tabindex="0">{}</span>', str(name).strip(), html)
+    return html

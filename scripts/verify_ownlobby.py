@@ -58,8 +58,39 @@ REVIEWED_URL_TAGS = {
         "{% url 'tournaments:detail' w.tournament_slug %}",
     ],
     # Tournament UX refinement: battle royale hubs link the public leaderboard instead of a bracket.
+    # Hub rebuild: the desktop sidebar's event card (poster + name) links back to the public tournament page.
     "templates/tournaments/hub/_sidebar.html": [
+        "{% url 'tournaments:detail' slug=tournament.slug %}",
         "{% url 'tournaments:leaderboard' slug=tournament.slug %}",
+    ],
+    # OL-16: the shared Hub rewards board only reads the authenticated endpoint.
+    "templates/tournaments/hub/_tab_prizes.html": [
+        "{% url 'tournaments:hub_prize_claim_api' slug=tournament.slug %}",
+    ],
+    # OL-16: Draw Director opens the same public draw in clean broadcast mode.
+    "templates/tournaments/draw_director.html": [
+        "{% url 'tournaments:detail' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
+        "{% url 'toc:hub' tournament.slug %}",
+        "{% url 'toc:hub' tournament.slug %}",
+        "{% url 'tournaments:detail' tournament.slug %}",
+        "{% url 'toc:hub' tournament.slug %}",
+        '{% url "tournaments:smart_group_presets" tournament.slug %}',
+    ],
+    # Live Draw Spectator: links back to tournament detail and to the participant's Tournament Hub.
+    "templates/tournaments/draw_spectator.html": [
+        "{% url 'tournaments:tournament_hub' tournament.slug %}",
+        "{% url 'tournaments:detail' tournament.slug %}",
+        "{% url 'tournaments:tournament_hub' tournament.slug %}",
+    ],
+    # OL-16: read-only same-origin public live draw embedded in the Hub.
+    "templates/tournaments/hub/_tab_overview.html": [
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
+        "{% url 'tournaments:group_draw_live' tournament.slug %}",
     ],
     # CL-02: the Registration Command Center links the new "How players join" page.
     # CL-03: the brackets view links the in-game pools (competition) page.
@@ -72,24 +103,25 @@ REVIEWED_URL_TAGS = {
         "{% url 'toc:form_configuration' tournament.slug %}",
         "{% url 'tournaments:smart_registration' tournament.slug %}",
     ],
-    # Tournament rehearsal: registered players get a "Withdraw my registration" link.
-    "templates/tournaments/detailPages/_detail_mobile.html": [
-        "{% url 'tournaments:list' %}",
-        "{% url 'tournaments:withdraw_registration' tournament.slug %}",
-        "{% url 'tournaments:list' %}",
+    # Public tournament page rebuild: detail.html is now a shell; its links (Match Center, withdraw, notify captain)
+    # live in the detailPages partials, which are new files. The one-file mobile template was removed.
+    "templates/tournaments/detailPages/detail.html": [],
+    # Match Center rewrite (one responsive layout, shared card): the same four routes, without the duplicate links.
+    "templates/tournaments/public/live/match_detail.html": [
+        "{% url 'tournaments:detail' tournament.slug %}",
+        "{% url 'tournaments:match_room' tournament.slug match.id %}",
+        "{% url 'tournaments:tournament_hub' tournament.slug %}",
+        "{% url 'tournaments:bracket' tournament.slug %}",
     ],
-    "templates/tournaments/detailPages/detail.html": [
-        "{% url 'tournaments:hub_bracket_api' slug=tournament.slug %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:detail_prize_overview' slug=tournament.slug %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:withdraw_registration' tournament.slug %}",
-        "{% url 'tournaments:notify_captain' tournament.slug %}",
+    # Arena rewrite: one responsive page; the data endpoint is reversed instead of hard-coded in the script.
+    "templates/Arena.html": [
+        "{% url 'siteui:arena_data' %}",
+    ],
+    # Hub rewrite: the bottom dock links to the leaderboard and the two support links became one header button.
+    "templates/tournaments/hub/hub.html": [
+        "{% url 'tournaments:detail' slug=tournament.slug %}",
+        "{% url 'tournaments:tournament_hub' tournament.slug %}",
+        "{% url 'tournaments:leaderboard' slug=tournament.slug %}",
     ],
 }
 
@@ -203,6 +235,11 @@ def run(*, collect_static=False):
         ("new Notification('DeltaCrown - Request Update'", "new Notification('OwnLobby - Request Update'"),
         ("role in the DeltaCrown server.", "role in the OwnLobby server."),
         ("icon: '/static/img/logo.png'", "icon: '{% static brand.apple_icon %}'"),
+        # Phone photo controls: the avatar overlay is hidden on phones, so the tap binds to the avatar block.
+        ("querySelector('.group\\\\/avatar .cursor-pointer');", "querySelector('.group\\\\/avatar');"),
+        ("if (avatarTrigger) avatarTrigger.addEventListener('click', function() {", "if (avatarTrigger) avatarTrigger.addEventListener('click', function(e) {"),
+        ("            document.getElementById('avatar-upload').click();", "            if (e.target.id !== 'avatar-upload') document.getElementById('avatar-upload').click();"),
+        ("const bannerUpload = document.getElementById('banner-upload');\n", "const bannerUpload = document.getElementById('banner-upload'); document.querySelector('.dc-cover-change')?.addEventListener('click', () => bannerUpload?.click());\n"),
     ]:
         before = before.replace(old, new)
     scripts = r"<script\b[^>]*>.*?</script\s*>"
@@ -219,7 +256,10 @@ def run(*, collect_static=False):
         "apps/tournaments/migrations/0066_tournament_join_link.py",  # CL-02: additive TournamentJoinLink table
         "apps/tournaments/migrations/0067_pool_draw_external_room.py",  # CL-03: additive PoolDraw/ExternalRoom tables
         "apps/tournaments/migrations/0068_registration_duo_partner.py",  # CL-04: nullable Registration.partner plus a partial unique constraint
+        "apps/tournaments/migrations/0069_share_clips.py",  # Share Clips: additive GoogleDriveConnection, TournamentClipSettings, ClipSubmission tables
+        "apps/tournaments/migrations/0070_clip_access_policy.py",  # Share Clips: additive access_policy column
         "apps/games/migrations/0015_efootball_casual_identity_defaults.py",  # OL-15: data only, eFootball identity field defaults
+        "apps/user_profile/migrations/0049_userprofile_google_avatar_url.py",  # CL-08: optional Google avatar URL
     }
     report["new_failures"] += [f"Unexpected migration: {name}" for name in migrations if name not in approved]
     if collect_static:

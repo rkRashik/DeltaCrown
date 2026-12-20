@@ -240,6 +240,7 @@ class MatchReadModel:
             round_number=canonical_round_number,
             # group matches must not borrow the playoff bracket's round names
             bracket_id=m.bracket_id or (getattr(self._bracket, 'id', None) if stage == 'knockout' else None),
+            lobby_info=getattr(m, 'lobby_info', None) or {},
         )
         round_label = ''
         if canonical_round_number:

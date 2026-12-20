@@ -669,15 +669,16 @@ def test_join_form_keeps_a_local_draft_and_clears_it_when_done(world, mailoutbox
     assert f'data-draft-clear="qj-draft-{tournament.id}"' in client.get(_url(link)).content.decode()
 
 
-def test_passwordless_account_is_renamed_from_the_email_to_the_in_game_name(world, mailoutbox):
+def test_quick_join_never_renames_the_account(world, mailoutbox):
     _, _, tournament, link = world
     client = Client()
     _sign_up_by_code(client, link, 'rakib.hossain77@example.com', mailoutbox)
     user = User.objects.get(email='rakib.hossain77@example.com')
-    assert 'hossain' in user.username  # first named after the email
+    named = user.username
+    assert 'hossain' in named  # the email local-part
     assert _join(client, link, 'ABCD-777-000-001', 'RkTiger10').status_code == 302
     user.refresh_from_db()
-    assert 'hossain' not in user.username.lower() and user.username.lower().startswith('rktiger')  # public name is the game name
+    assert user.username == named
     # an established account with a password keeps the name it chose
     keeper = User.objects.create_user(username='keeper.name', email='keeper.name@example.com', password=PW)
     other = Client()
@@ -709,3 +710,25 @@ def test_quick_join_is_bangla_first_with_an_english_choice_that_sticks(world, se
 def test_both_languages_cover_the_same_keys():
     from apps.tournaments.services.quick_join_copy import COPY
     assert set(COPY['bn']) == set(COPY['en'])
+
+
+def test_mistyped_mail_domain_is_caught_before_a_code_is_sent(world, mailoutbox):
+    _, _, tournament, link = world
+    resp = Client().post(_url(link), {'action': 'email', 'email': 'rakib@gamil.com'})
+    assert 'rakib@gmail.com' in resp.content.decode()
+    assert not mailoutbox and not PendingSignup.objects.exists()
+
+
+def test_browser_handoff_precedes_email_and_keeps_language(world, settings):
+    from html import unescape
+    settings.QUICK_JOIN_GOOGLE = True
+    settings.GOOGLE_OAUTH_CLIENT_ID = "qa-client"
+    _, _, _, link = world
+    html = unescape(Client(HTTP_USER_AGENT=MESSENGER_UA).get(_url(link) + "?lang=en").content.decode())
+    assert html.index("Open in Chrome") < html.index('name="email"')
+    assert "S.browser_fallback_url=" in html
+    assert 'readonly value="http://testserver' + _url(link) + '?lang=en"' in html
+    assert 'Continue with Google' not in html
+    retry = Client().get(_url(link) + "?google_retry=1").content.decode()
+    assert "Sign-in was interrupted" in retry
+    assert "Continue with Google" in retry

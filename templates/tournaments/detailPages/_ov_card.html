@@ -1,0 +1,184 @@
+{% load static humanize media_derivatives tournament_filters %}
+{% if key == 'cancel' %}
+<section class="s{{ span }} dx-card dx-pad dx-cancel dx-rv"><span class="dx-glyph g-live" style="--gs:52px" aria-hidden="true"><i data-lucide="ban"></i></span>
+  <div><b>This event was cancelled</b><p>{{ detail_cta_note|default:'The organizer called it off. Entry fees follow the refund policy in the rules.' }}</p></div></section>
+
+{% elif key == 'reg' %}
+<section class="s{{ span }} dx-card dx-pad dx-rv" id="register">
+  <div class="dx-regc__top">
+    <div class="dx-ring t-ok" style="--p:{{ dx.slots_pct }}"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54" pathLength="100" stroke-dasharray="100" stroke-dashoffset="{{ dx.slots_off }}"/></svg>
+      <div class="dx-ring__in"><b class="num"><span data-slots-filled>{{ slots_filled }}</span><small>/{{ slots_total }}</small></b><span>{{ dx.terms.units|lower }}</span></div></div>
+    <div><b class="num">{{ dx.slots_left }}</b><span>{% if dx.slots_left == 1 %}spot{% else %}spots{% endif %} left</span>
+      <small><i data-lucide="timer" aria-hidden="true"></i>Closes in&nbsp;<time data-dx-count="{{ tournament.registration_end|date:'c' }}">{{ tournament.registration_end|timeuntil }}</time></small></div>
+  </div>
+  <div class="dx-cta" style="margin-top:0">{% include "tournaments/detailPages/_cta.html" with compact=True %}</div>
+  {% if tournament.participation_type == 'team' and detail_cta_primary.disabled %}<div class="dx-regc__alt"><span>Need a squad first?</span><a class="dx-btn dx-btn--secondary" href="/teams/create/">Create a team</a></div>{% endif %}
+</section>
+
+{% elif key == 'start' %}
+<section class="s{{ span }} dx-card dx-pad dx-rv">
+  <div class="dx-startc">
+    <div class="dx-ring t-info" style="--rs:104px"><svg viewBox="0 0 120 120" aria-hidden="true"><circle class="bg" cx="60" cy="60" r="54"/><circle class="fg" cx="60" cy="60" r="54" pathLength="100" stroke-dasharray="100" stroke-dashoffset="{{ dx.start_off }}"/></svg>
+      <div class="dx-ring__in"><b><time data-dx-count="{{ tournament.tournament_start|date:'c' }}" data-dx-short>{{ tournament.tournament_start|timeuntil }}</time></b><span>to go</span></div></div>
+    <div><b>{{ dx.terms.start }} {{ tournament.tournament_start|date:"D j M" }}</b><span>{{ tournament.tournament_start|date:detail_time_only_format }} {{ detail_timezone_label }} · Registration is closed. The draw comes next.</span></div>
+  </div>
+</section>
+
+{% elif key == 'how' %}
+<section class="s{{ span }} dx-card dx-pad dx-rv">
+  <div class="dx-sech"><h2>How it works</h2></div>
+  <ol class="dx-how">
+    <li><span class="dx-glyph g-accent" style="--gs:46px" aria-hidden="true"><i data-lucide="user-plus"></i></span><b>Register</b><span>{% if tournament.participation_type == 'team' %}Your captain signs the squad up.{% else %}Sign up in under a minute.{% endif %}</span></li>
+    <li><span class="dx-glyph g-info" style="--gs:46px" aria-hidden="true"><i data-lucide="hand"></i></span><b>Check in</b><span>The match room opens 30 min before.</span></li>
+    <li><span class="dx-glyph g-live" style="--gs:46px" aria-hidden="true"><i data-lucide="{% if dx.kind == 'br' %}crosshair{% else %}swords{% endif %}"></i></span><b>Play</b><span>{% if dx.kind == 'br' %}Join the lobby with the room code.{% else %}Use the room code in the game.{% endif %}</span></li>
+    <li><span class="dx-glyph g-ok" style="--gs:46px" aria-hidden="true"><i data-lucide="upload"></i></span><b>Send the score</b><span>Upload the final screenshot.</span></li>
+  </ol>
+</section>
+
+{% elif key == 'step' %}{% with st=dx.step %}
+<section class="s{{ span }} dx-card dx-pad dx-step t-{{ st.tone }} dx-rv">
+  <div class="dx-step__h"><span class="dx-glyph g-{% if st.tone == 'idle' %}idle{% else %}{{ st.tone }}{% endif %}" style="--gs:46px" aria-hidden="true"><i data-lucide="{{ st.icon }}"></i></span>
+    <div><span>{{ st.kicker }}</span><b>{{ st.title }}</b></div></div>
+  <p>{{ st.text }}</p>
+  {% if st.url %}<a class="dx-btn {% if st.tone == 'idle' %}dx-btn--secondary{% else %}dx-btn--primary{% endif %} dx-btn--block" href="{{ st.url }}">{{ st.label }}</a>{% endif %}
+  {% if st.organizer %}<div class="dx-step__more">{% if can_manage_detail_widgets %}<button type="button" class="dx-lnk" data-dx-open="dx-customize"><i data-lucide="sliders-horizontal" aria-hidden="true"></i>&nbsp;Customize page</button>{% endif %}<a class="dx-lnk" href="?view_as=spectator">See it as a visitor</a></div>{% endif %}
+</section>
+{% endwith %}
+
+{% elif key == 'champ' %}
+<section class="s{{ span }} dx-card dx-pad dx-champ dx-rv">
+  <div class="dx-sech"><h2><i data-lucide="trophy" aria-hidden="true"></i>Champions</h2>{% if dx.prize_total %}<span class="dx-fine" style="margin:0">{{ dx.prize_total }} prize pool</span>{% endif %}</div>
+  {% if dx.podium %}{% include "tournaments/detailPages/_podium.html" %}
+  {% else %}<div class="dx-orgc">{% dx_av dx.champion.winner dx.champion.image 54 %}<div><b>{{ dx.champion.winner }}</b><span>Champion</span></div></div>{% endif %}
+</section>
+
+{% elif key == 'feature' %}{% with m=dx.feature %}
+<section class="s{{ span }} dx-feature dx-rv">
+  <div class="dx-feat__h">{% if dx.feature_title == 'Live now' %}<span class="dx-dot is-pulse t-live" aria-hidden="true"></span>{% endif %}<b>{{ dx.feature_title }}</b>{% if dx.live_count > 1 %}<span>{{ dx.live_count }} live</span>{% endif %}<a class="dx-lnk" href="{{ m.dx.href }}">Match Center<i data-lucide="chevron-right" aria-hidden="true"></i></a></div>
+  {% include "tournaments/detailPages/_scoreboard.html" %}
+</section>
+{% endwith %}
+
+{% elif key == 'stream' %}
+<section class="s{{ span }} dx-rv">
+  <div class="dx-feat__h">{% if featured_stream.is_live %}<span class="dx-dot is-pulse t-live" aria-hidden="true"></span><b>Watch live</b>{% else %}<b>Watch</b>{% endif %}<span>{{ featured_stream.platform|title }}</span><a class="dx-lnk" href="{{ featured_stream.url }}" target="_blank" rel="noopener">Open<i data-lucide="arrow-up-right" aria-hidden="true"></i></a></div>
+  <div class="dx-card dx-stream">
+    <iframe src="{{ featured_stream.embed_url }}" title="{{ tournament.name }} stream" loading="lazy" allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen></iframe>
+    {% if additional_streams %}<div class="dx-stream__b"><span>More streams</span>{% for st in additional_streams %}<a class="dx-lnk" href="{{ st.url }}" target="_blank" rel="noopener">{{ st.platform|title }}</a>{% endfor %}</div>{% endif %}
+  </div>
+</section>
+
+{% elif key == 'feed' %}
+<section class="s{{ span }} dx-rv">
+  <div class="dx-sech"><h2>{{ dx.feed_title }}</h2><button type="button" class="dx-lnk" data-dx-go="matches">All {{ dx.terms.matches|lower }}<i data-lucide="chevron-right" aria-hidden="true"></i></button></div>
+  <div class="dx-card" style="padding:4px 10px"><div class="dx-mlist">{% for m in dx.feed %}{% include "tournaments/detailPages/_match_row.html" %}{% endfor %}</div></div>
+</section>
+
+{% elif key == 'snap' %}
+<section class="s{{ span }} dx-rv">
+  {% if dx.snap_group %}
+  <div class="dx-sech"><h2>{{ dx.terms.table }}</h2><button type="button" class="dx-lnk" data-dx-go="standings">Full {{ dx.terms.table|lower }}<i data-lucide="chevron-right" aria-hidden="true"></i></button></div>
+  {% include "tournaments/detailPages/_table.html" with g=dx.snap_group limit=4 %}
+  {% else %}
+  <div class="dx-sech"><h2>{{ dx.snap_round.title }}</h2><button type="button" class="dx-lnk" data-dx-go="bracket">Bracket<i data-lucide="chevron-right" aria-hidden="true"></i></button></div>
+  <div class="dx-bmlist">{% for m in dx.snap_round.items|slice:":4" %}{% include "tournaments/detailPages/_bm.html" %}{% endfor %}</div>
+  {% endif %}
+</section>
+
+{% elif key == 'media' %}
+<section class="s{{ span }} dx-rv" id="updates">
+  <div class="dx-sech"><h2>Updates &amp; media</h2></div>
+  <div class="dx-mrail">
+    {% for a in announcements %}
+    <button type="button" class="dx-mcard dx-mcard--txt" data-dx-ann>
+      {% if a.is_pinned or a.is_important %}<span class="dx-pin"><i data-lucide="pin" aria-hidden="true"></i>{% if a.is_important %}Important{% else %}Pinned{% endif %}</span>{% endif %}
+      <b>{{ a.title }}</b><p>{{ a.message|striptags|truncatechars:200 }}</p><span>{{ a.created_at|timesince }} ago</span>
+      <template><span class="dx-ann__meta">{% if a.is_pinned or a.is_important %}<span class="dx-pin"><i data-lucide="pin"></i>{% if a.is_important %}Important{% else %}Pinned{% endif %}</span>{% endif %}<time>{{ a.created_at|date:detail_short_datetime_format }}</time></span><h3>{{ a.title }}</h3><div class="dx-ann__txt">{{ a.message|linebreaksbr }}</div></template>
+    </button>
+    {% endfor %}
+    {% if dx.poster %}
+    <figure class="dx-mcard"><button type="button" class="dx-media" data-dx-zoom="{% image_url dx.poster 'hero' %}" aria-label="View the poster full size"><img {% image_attrs dx.poster "card,large" "320px" %} alt="{{ tournament.name }} poster" loading="lazy"><span class="dx-media__tag"><i data-lucide="image" aria-hidden="true"></i>Poster</span></button>
+      <figcaption class="dx-mcard__b"><b>Official poster</b><span>{{ tournament.name }}</span></figcaption></figure>
+    {% endif %}
+  </div>
+</section>
+
+{% elif key == 'rules' %}
+<section class="s{{ span }} dx-rv">
+  <div class="dx-sech"><h2>Key rules</h2><button type="button" class="dx-lnk" data-dx-go="rules">All rules<i data-lucide="chevron-right" aria-hidden="true"></i></button></div>
+  <div class="dx-card dx-pad"><div class="dx-keys dx-keys--in">{% for k in dx.rule_keys %}<div class="dx-key"><span class="dx-glyph g-{{ k.tone }}" style="--gs:36px" aria-hidden="true"><i data-lucide="{{ k.icon }}"></i></span><b>{{ k.value }}</b><span>{{ k.label }}</span></div>{% endfor %}</div></div>
+</section>
+
+{% elif key == 'prize' %}
+<section class="s{{ span }} dx-rv">
+  <div class="dx-sech"><h2><i data-lucide="trophy" aria-hidden="true"></i>Prizes</h2><button type="button" class="dx-lnk" data-dx-go="prizes">{% if dx.prize_total %}{{ dx.prize_total }}{% else %}All prizes{% endif %}<i data-lucide="chevron-right" aria-hidden="true"></i></button></div>
+  <div class="dx-card dx-pad">{% if dx.podium %}{% include "tournaments/detailPages/_podium.html" with small=True %}{% else %}<div class="dx-list">{% for r in dx.prize_rows|slice:":4" %}<div class="dx-li"><span>{{ r.label }}</span><b class="dx-acct">{{ r.amount }}</b></div>{% endfor %}</div>{% endif %}</div>
+</section>
+
+{% elif key == 'poll' %}{% with poll=detail_widgets.poll %}
+<section class="s{{ span }} dx-rv" id="fan-predictions">
+  <div class="dx-sech"><h2><i data-lucide="vote" aria-hidden="true"></i>Fan predictions</h2></div>
+  <div class="dx-card dx-pad" data-dx-poll data-vote-url="{{ fan_prediction_vote_url }}">
+    {% if poll.questions|length > 1 %}<div class="dx-poll__qs" role="tablist">{% for q in poll.questions %}<button type="button" aria-pressed="{% if forloop.first %}true{% else %}false{% endif %}" data-dx-q="{{ q.id }}">Q{{ forloop.counter }}</button>{% endfor %}</div>{% endif %}
+    {% for q in poll.questions %}
+    <div class="dx-poll{% if q.has_user_voted %} is-voted{% endif %}" data-poll-id="{{ q.id }}"{% if not forloop.first %} hidden{% endif %}>
+      <p class="dx-poll__q">{{ q.question }}</p>
+      <div class="dx-poll__opts">{% for o in q.options %}<button type="button" class="dx-poll__o{% if q.user_choice_id == o.id %} is-pick{% endif %}" data-option-id="{{ o.id }}" style="--p:{{ o.percent|default:0 }}"{% if q.has_user_voted %} disabled{% endif %}><span>{{ o.name }}</span><b>{{ o.percent|default:0 }}%</b></button>{% endfor %}</div>
+      <p class="dx-fine"><i data-lucide="users" aria-hidden="true"></i><span data-total>{{ q.total_votes|default:0 }}</span>&nbsp;votes{% if not request.user.is_authenticated %} · sign in to vote{% endif %}</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endwith %}
+
+{% elif key == 'partners' %}{% with b=detail_widgets.bottom_board %}
+<section class="s{{ span }} dx-rv">
+  <div class="dx-sech"><h2>{{ b.title|default:'Partners' }}</h2></div>
+  <div class="dx-card dx-pad">{% if b.logos %}<div class="dx-partners">{% for l in b.logos %}<span>{{ l }}</span>{% endfor %}</div>{% endif %}{% if b.banner_url %}<img class="dx-partners__banner" src="{{ b.banner_url }}" alt="{{ b.title|default:'Partner banner' }}" loading="lazy">{% endif %}</div>
+</section>
+{% endwith %}
+
+{% elif key == 'sponsor' %}{% with sp=detail_widgets.sponsor %}
+<section class="s{{ span }} dx-card dx-pad dx-rv"><div class="dx-sponsor"><span class="dx-sponsor__m">{% if sp.logo_url %}<img src="{{ sp.logo_url }}" alt="" loading="lazy">{% else %}{{ sp.badge|default:'SP' }}{% endif %}</span>
+  <div><span>Presented by</span><b>{{ sp.title }}</b>{% if sp.subtitle %}<span>{{ sp.subtitle }}</span>{% endif %}</div></div></section>
+{% endwith %}
+
+{% elif key == 'talent' %}
+<section class="s{{ span }} dx-card dx-pad dx-rv"><div class="dx-sech"><h2><i data-lucide="mic" aria-hidden="true"></i>On the mic</h2></div>
+  <ul class="dx-casters">{% for t in detail_widgets.talent.items %}<li>{% dx_av t.name t.avatar_url 40 %}<span><b>{{ t.name }}</b><small>{{ t.role }}</small></span></li>{% endfor %}</ul></section>
+
+{% elif key == 'bounty' %}{% with bo=detail_widgets.bounty %}
+<section class="s{{ span }} dx-card dx-pad dx-rv"><div class="dx-bounty"><span class="dx-glyph g-gold" style="--gs:46px" aria-hidden="true"><i data-lucide="target"></i></span>
+  <div><b>{{ bo.title|default:'Bounty' }}</b>{% if bo.task %}<p>{{ bo.task }}</p>{% endif %}</div>{% if bo.reward %}<strong class="num">{{ bo.reward|intcomma }}</strong>{% endif %}</div></section>
+{% endwith %}
+
+{% elif key == 'venue' %}
+<section class="s{{ span }} dx-card dx-pad dx-rv"><div class="dx-orgc"><span class="dx-glyph g-info" style="--gs:54px" aria-hidden="true"><i data-lucide="map-pin"></i></span>
+  <div><b>{{ tournament.venue_name }}</b><span>{{ tournament.venue_address|default:'The organizer shares the address soon.' }}</span></div>
+  {% if tournament.venue_map_url %}<div class="dx-orgc__a"><a class="dx-btn dx-btn--secondary" href="{{ tournament.venue_map_url }}" target="_blank" rel="noopener"><i data-lucide="navigation" aria-hidden="true"></i>Directions</a></div>{% endif %}</div></section>
+
+{% elif key == 'about' %}
+<section class="s{{ span }} dx-rv">
+  <div class="dx-sech"><h2>About this event</h2></div>
+  <div class="dx-card dx-pad"><div class="dx-about" data-dx-about><div class="dx-prose tournament-prose">{{ event_description|render_rulebook }}</div></div>
+    <button type="button" class="dx-lnk" data-dx-more hidden>Read more<i data-lucide="chevron-down" aria-hidden="true"></i></button></div>
+</section>
+
+{% elif key == 'org' %}
+<section class="s{{ span }} dx-rv">
+  <div class="dx-sech"><h2>Organizer</h2></div>
+  <div class="dx-card dx-pad"><div class="dx-orgc">
+    <span class="dx-orgc__m">{% if tournament.is_official %}<img src="{% static brand.symbol_dark %}" alt="">{% elif tournament.organizer.profile.avatar %}<img src="{% image_url tournament.organizer.profile.avatar 'icon' %}" alt="">{% else %}{{ tournament.organizer.username|slice:":2"|upper }}{% endif %}</span>
+    <div><b>{% if tournament.is_official %}{{ brand.name }}{% else %}{{ tournament.organizer.username }}{% endif %}</b><span>{% if tournament.contact_email %}{{ tournament.contact_email }}{% else %}Questions? Use the support desk in the Hub.{% endif %}</span></div>
+    <div class="dx-orgc__a">
+      {% with s=detail_widgets.socials %}
+      {% if tournament.social_discord or s.discord %}<a class="dx-ib" href="{{ tournament.social_discord|default:s.discord }}" target="_blank" rel="noopener" aria-label="Discord"><i data-lucide="message-circle" aria-hidden="true"></i></a>{% endif %}
+      {% if s.facebook %}<a class="dx-ib" href="{{ s.facebook }}" target="_blank" rel="noopener" aria-label="Facebook"><i data-lucide="facebook" aria-hidden="true"></i></a>{% endif %}
+      {% if s.youtube %}<a class="dx-ib" href="{{ s.youtube }}" target="_blank" rel="noopener" aria-label="YouTube"><i data-lucide="youtube" aria-hidden="true"></i></a>{% endif %}
+      {% if tournament.social_website %}<a class="dx-ib" href="{{ tournament.social_website }}" target="_blank" rel="noopener" aria-label="Website"><i data-lucide="globe" aria-hidden="true"></i></a>{% endif %}
+      {% endwith %}
+      <button type="button" class="dx-ib" data-dx-share aria-label="Share this event"><i data-lucide="share-2" aria-hidden="true"></i></button>
+    </div>
+  </div></div>
+</section>
+{% endif %}

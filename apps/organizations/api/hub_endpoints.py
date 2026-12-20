@@ -259,7 +259,7 @@ def scout_radar(request):
                 'region': getattr(profile, 'region', 'Unknown'),
                 'role': getattr(profile, 'preferred_role', 'Flex'),
                 'profile_url': f'/profile/{profile.user.username}/',
-                'avatar_url': profile.avatar.url if profile.avatar else None,
+                'avatar_url': profile.get_avatar_url() or None,
             })
         
         response_data = {
@@ -470,8 +470,8 @@ def team_search(request):
                     avatar_url = None
                     team_name = None
                     try:
-                        if hasattr(p, 'profile') and p.profile and p.profile.avatar:
-                            avatar_url = p.profile.avatar.url
+                        if hasattr(p, 'profile'):
+                            avatar_url = p.profile.get_avatar_url()
                     except Exception:
                         pass
                     try:

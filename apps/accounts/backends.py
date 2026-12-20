@@ -14,12 +14,16 @@ class EmailOrUsernameBackend(ModelBackend):
         if username is None or password is None:
             return None
 
+        identifier = username.strip()
+        if not identifier:
+            return None
+
         UserModel = get_user_model()
-        
+
         try:
             # Try to find user by username or email (case-insensitive)
             user = UserModel.objects.get(
-                Q(username__iexact=username) | Q(email__iexact=username)
+                Q(username__iexact=identifier) | Q(email__iexact=identifier)
             )
         except UserModel.DoesNotExist:
             # Run the default password hasher once to reduce timing
@@ -27,10 +31,12 @@ class EmailOrUsernameBackend(ModelBackend):
             UserModel().set_password(password)
             return None
         except UserModel.MultipleObjectsReturned:
-            # If multiple users are returned, try to get by username first
-            user = UserModel.objects.filter(username__iexact=username).first()
-            if not user:
+            # Never guess between duplicate-email rows; only an exact unique username matches.
+            exact_by_username = list(UserModel.objects.filter(username__iexact=identifier)[:2])
+            if len(exact_by_username) != 1:
+                UserModel().set_password(password)
                 return None
+            user = exact_by_username[0]
 
         # Check password and verify user is active
         if user.check_password(password) and self.user_can_authenticate(user):

@@ -114,7 +114,7 @@ class TournamentLeaderboardView(DetailView):
                                     else registration.user.username)
                 participant_id = registration.user_id
                 try:
-                    logo = profile.avatar.url if profile and profile.avatar else ''
+                    logo = (profile.get_avatar_url() or '') if profile else ''
                 except Exception:
                     logo = ''
                 tag = ''
@@ -247,7 +247,7 @@ class TournamentLeaderboardView(DetailView):
                 name = (profile.display_name if profile and profile.display_name
                         else gs.user.username)
                 try:
-                    logo = profile.avatar.url if profile and profile.avatar else ''
+                    logo = (profile.get_avatar_url() or '') if profile else ''
                 except Exception:
                     logo = ''
                 tag = ''

@@ -1124,6 +1124,14 @@
     var btnPause = $('#btn-medic-pause');
     var btnResume = $('#btn-medic-resume');
     var btnForce = $('#btn-medic-force');
+    var actions = $('#match-action-row');
+    if (actions) actions.dataset.matchState = m.state || '';
+    var resultButton = $('#btn-official-result');
+    var resultHint = $('#toc-result-guidance');
+    var canRecord = !!(m.participant1_id && m.participant2_id) && !['cancelled','completed','forfeit','walkover'].includes(m.state);
+    if (resultButton) resultButton.classList.toggle('hidden', !canRecord);
+    if (resultHint) resultHint.hidden = !canRecord;
+
 
     [btnLive, btnPause, btnResume, btnForce].forEach(function (b) { if (b) b.classList.add('hidden'); });
 
@@ -1154,8 +1162,9 @@
 
     if (labelA) labelA.textContent = m.participant1_name || 'Team A';
     if (labelB) labelB.textContent = m.participant2_name || 'Team B';
-    if (inputA) inputA.value = m.participant1_score || 0;
-    if (inputB) inputB.value = m.participant2_score || 0;
+    var hasResult = ['completed','pending_result','disputed','forfeit','walkover'].includes(m.state) || !!(m.participant1_score || m.participant2_score);
+    if (inputA) inputA.value = hasResult ? (m.participant1_score ?? 0) : '';
+    if (inputB) inputB.value = hasResult ? (m.participant2_score ?? 0) : '';
     if (winnerA) winnerA.textContent = m.participant1_name || 'Team A';
     if (winnerB) winnerB.textContent = m.participant2_name || 'Team B';
     if (winSel) winSel.value = '';
@@ -1199,6 +1208,7 @@
         var span = btn.querySelector('span');
         if (span) span.textContent = 'Extract';
       }
+      _resetSportsSidePicker();
     }
 
     // 5v5 KDA Grid — shown for MOBA / tactical shooter games on non-BR matches.
@@ -1746,6 +1756,225 @@
   /* ============================================================
      AI Score Extractor (Gemini Vision OCR for 1v1 sports screens)
   ============================================================ */
+  var _lastSportsScan = null;
+  var _lastSportsDirection = null; // 'direct' (home->p1, away->p2) | 'swapped' (away->p1, home->p2)
+
+  function _resetSportsSidePicker() {
+    _lastSportsScan = null;
+    _lastSportsDirection = null;
+    var picker = $('#ai-score-side-picker');
+    if (picker) {
+      picker.innerHTML = '';
+      picker.classList.add('hidden');
+      picker.classList.remove(
+        'border-amber-500/40', 'bg-amber-500/[0.08]',
+        'border-emerald-500/35', 'bg-emerald-500/[0.07]'
+      );
+    }
+  }
+
+  function _formatSportsStatsSummary(homeStats, awayStats) {
+    var h = (homeStats && typeof homeStats === 'object') ? homeStats : {};
+    var a = (awayStats && typeof awayStats === 'object') ? awayStats : {};
+    var parts = [];
+    if (h.possession_pct != null || a.possession_pct != null) {
+      parts.push('Poss ' + (h.possession_pct != null ? h.possession_pct + '%' : '–') + ' / ' + (a.possession_pct != null ? a.possession_pct + '%' : '–'));
+    }
+    if (h.shots != null || a.shots != null) {
+      parts.push('Shots ' + (h.shots != null ? h.shots : '–') + ' / ' + (a.shots != null ? a.shots : '–'));
+    }
+    if (h.shots_on_target != null || a.shots_on_target != null) {
+      parts.push('On Target ' + (h.shots_on_target != null ? h.shots_on_target : '–') + ' / ' + (a.shots_on_target != null ? a.shots_on_target : '–'));
+    }
+    if (h.passes_completed != null || a.passes_completed != null) {
+      var hAcc = (h.pass_accuracy_pct != null) ? ' (' + h.pass_accuracy_pct + '%)' : '';
+      var aAcc = (a.pass_accuracy_pct != null) ? ' (' + a.pass_accuracy_pct + '%)' : '';
+      parts.push('Passes ' + (h.passes_completed != null ? h.passes_completed + hAcc : '–') + ' / ' + (a.passes_completed != null ? a.passes_completed + aAcc : '–'));
+    }
+    if (h.penalties != null || a.penalties != null) {
+      parts.push('Pens ' + (h.penalties != null ? h.penalties : '–') + ' / ' + (a.penalties != null ? a.penalties : '–'));
+    }
+    return parts.join(' · ');
+  }
+
+  // Full-time screen stats that have no input of their own: kept from the screenshot read (or the saved match) and sent on save.
+  var FOOTBALL_EXTRA_KEYS = ['passes_attempted', 'fouls', 'offsides', 'corner_kicks', 'free_kicks', 'crosses', 'interceptions', 'tackles', 'saves'];
+  var footballExtra = { t1: {}, t2: {} };
+  function _pickExtra(src) {
+    var out = {};
+    FOOTBALL_EXTRA_KEYS.forEach(function (k) { if (src && src[k] != null) out[k] = src[k]; });
+    return out;
+  }
+
+  function _fillSportsInputs(p1Score, p2Score, p1Stats, p2Stats, hasPenalties) {
+    var inputA = $('#score-input-a');
+    var inputB = $('#score-input-b');
+    if (inputA && p1Score != null) {
+      inputA.value = String(p1Score);
+      inputA.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+    if (inputB && p2Score != null) {
+      inputB.value = String(p2Score);
+      inputB.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+
+    var s1 = (p1Stats && typeof p1Stats === 'object') ? p1Stats : {};
+    var s2 = (p2Stats && typeof p2Stats === 'object') ? p2Stats : {};
+    var hasAnyStats = Object.keys(s1).length > 0 || Object.keys(s2).length > 0;
+    if (hasAnyStats) {
+      footballExtra = { t1: _pickExtra(s1), t2: _pickExtra(s2) };
+      function setStat(id, val) {
+        var el = document.getElementById(id);
+        if (!el) return;
+        el.value = (val != null) ? String(val) : '';
+        el.dispatchEvent(new Event('input', { bubbles: true }));
+      }
+      setStat('score-football-t1-poss', s1.possession_pct);
+      setStat('score-football-t2-poss', s2.possession_pct);
+      setStat('score-football-t1-shots', s1.shots);
+      setStat('score-football-t2-shots', s2.shots);
+      setStat('score-football-t1-sot', s1.shots_on_target);
+      setStat('score-football-t2-sot', s2.shots_on_target);
+      setStat('score-football-t1-passes', s1.passes_completed);
+      setStat('score-football-t2-passes', s2.passes_completed);
+      setStat('score-football-t1-pass-acc', s1.pass_accuracy_pct);
+      setStat('score-football-t2-pass-acc', s2.pass_accuracy_pct);
+      setStat('score-football-t1-pens', s1.penalties);
+      setStat('score-football-t2-pens', s2.penalties);
+    }
+
+    var pensCheckbox = document.getElementById('score-football-has-pens');
+    if (pensCheckbox && hasAnyStats) {
+      pensCheckbox.checked = !!hasPenalties;
+    }
+  }
+
+  function _getCurrentMatchParticipantNames(resp) {
+    var m = allMatches.find(function (x) { return x.id === selectedMatchId; });
+    var p1 = (resp && resp.participant1_name) || (m && m.participant1_name) || 'Player 1';
+    var p2 = (resp && resp.participant2_name) || (m && m.participant2_name) || 'Player 2';
+    return { p1: p1, p2: p2 };
+  }
+
+  function _renderSportsAppliedBanner(resp, direction) {
+    var picker = $('#ai-score-side-picker');
+    if (!picker || !resp) return;
+    var names = _getCurrentMatchParticipantNames(resp);
+    var hName = resp.home_team || 'Home';
+    var aName = resp.away_team || 'Away';
+    var hs = resp.home_score;
+    var as = resp.away_score;
+    var p1Team = direction === 'swapped' ? aName : hName;
+    var p2Team = direction === 'swapped' ? hName : aName;
+    var p1Score = direction === 'swapped' ? as : hs;
+    var p2Score = direction === 'swapped' ? hs : as;
+    var p1Stats = direction === 'swapped' ? resp.away_stats : resp.home_stats;
+    var p2Stats = direction === 'swapped' ? resp.home_stats : resp.away_stats;
+    var statsSummary = _formatSportsStatsSummary(p1Stats, p2Stats);
+
+    picker.classList.remove('hidden', 'border-amber-500/40', 'bg-amber-500/[0.08]');
+    picker.classList.add('border-emerald-500/35', 'bg-emerald-500/[0.07]');
+    picker.innerHTML =
+      '<div class="flex items-start justify-between gap-2 flex-wrap">' +
+        '<div class="space-y-0.5 min-w-0">' +
+          '<div class="text-[11px] font-bold text-emerald-300">' +
+            'Applied: ' + esc(names.p1) + ' (' + esc(p1Team) + ': ' + esc(String(p1Score)) + ') vs ' +
+            esc(names.p2) + ' (' + esc(p2Team) + ': ' + esc(String(p2Score)) + ')' +
+          '</div>' +
+          (statsSummary
+            ? '<div class="text-[10px] text-dc-text/80 font-mono">' + esc(statsSummary) + '</div>'
+            : '') +
+        '</div>' +
+        '<div class="flex items-center gap-1.5 shrink-0">' +
+          '<button type="button" data-click="TOC.matches.swapSportsSides" class="px-2.5 py-1 rounded bg-dc-bg border border-dc-border hover:border-amber-400/50 text-[10px] font-bold text-amber-200 uppercase tracking-wider transition-colors">Swap sides</button>' +
+          '<button type="button" data-click="TOC.matches.dismissSportsSidePicker" class="px-2 py-1 rounded bg-dc-bg border border-dc-border hover:border-white/30 text-[10px] text-dc-text hover:text-white transition-colors">Dismiss</button>' +
+        '</div>' +
+      '</div>';
+  }
+
+  function _renderSportsSideChoicePrompt(resp) {
+    var picker = $('#ai-score-side-picker');
+    if (!picker || !resp) return;
+    var names = _getCurrentMatchParticipantNames(resp);
+    var hName = resp.home_team || 'Home';
+    var aName = resp.away_team || 'Away';
+    var hs = resp.home_score;
+    var as = resp.away_score;
+    var statsSummary = _formatSportsStatsSummary(resp.home_stats, resp.away_stats);
+
+    picker.classList.remove('hidden', 'border-emerald-500/35', 'bg-emerald-500/[0.07]');
+    picker.classList.add('border-amber-500/40', 'bg-amber-500/[0.08]');
+    picker.innerHTML =
+      '<div class="flex items-start justify-between gap-2">' +
+        '<div class="space-y-1 min-w-0">' +
+          '<div class="text-[11px] font-bold text-amber-300 uppercase tracking-wider">Confirm Team Sides</div>' +
+          '<div class="text-xs text-white font-semibold">' +
+            'Detected: <span class="text-amber-200">' + esc(hName) + ' ' + esc(String(hs)) + '</span> – <span class="text-amber-200">' + esc(String(as)) + ' ' + esc(aName) + '</span>' +
+          '</div>' +
+          (statsSummary
+            ? '<div class="text-[10px] text-dc-text/80 font-mono">' + esc(statsSummary) + '</div>'
+            : '') +
+          '<p class="text-[11px] text-dc-text">In-game team names don\'t match OwnLobby usernames. Select which side is <strong class="text-white">' + esc(names.p1) + '</strong> so scores &amp; stats are placed accurately:</p>' +
+        '</div>' +
+        '<button type="button" data-click="TOC.matches.dismissSportsSidePicker" class="px-2 py-1 rounded bg-dc-bg border border-dc-border hover:border-white/30 text-[10px] text-dc-text hover:text-white shrink-0 transition-colors">Dismiss</button>' +
+      '</div>' +
+      '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2 pt-1">' +
+        '<button type="button" data-click="TOC.matches.applySportsSideDirect" class="text-left px-3 py-2 rounded-lg bg-dc-bg border border-amber-500/30 hover:border-amber-400 hover:bg-amber-500/10 transition-colors">' +
+          '<div class="text-[11px] font-bold text-white">' + esc(hName) + ' (' + esc(String(hs)) + ') = ' + esc(names.p1) + '</div>' +
+          '<div class="text-[10px] text-dc-text/80 mt-0.5">' + esc(aName) + ' (' + esc(String(as)) + ') = ' + esc(names.p2) + '</div>' +
+        '</button>' +
+        '<button type="button" data-click="TOC.matches.applySportsSideSwapped" class="text-left px-3 py-2 rounded-lg bg-dc-bg border border-amber-500/30 hover:border-amber-400 hover:bg-amber-500/10 transition-colors">' +
+          '<div class="text-[11px] font-bold text-white">' + esc(aName) + ' (' + esc(String(as)) + ') = ' + esc(names.p1) + '</div>' +
+          '<div class="text-[10px] text-dc-text/80 mt-0.5">' + esc(hName) + ' (' + esc(String(hs)) + ') = ' + esc(names.p2) + '</div>' +
+        '</button>' +
+      '</div>';
+  }
+
+  function _applySportsSideMapping(direction) {
+    if (!_lastSportsScan) return;
+    var resp = _lastSportsScan;
+    _lastSportsDirection = direction;
+    if (direction === 'swapped') {
+      _fillSportsInputs(
+        resp.away_score,
+        resp.home_score,
+        resp.away_stats,
+        resp.home_stats,
+        !!resp.has_penalties
+      );
+    } else {
+      _fillSportsInputs(
+        resp.home_score,
+        resp.away_score,
+        resp.home_stats,
+        resp.away_stats,
+        !!resp.has_penalties
+      );
+    }
+    _renderSportsAppliedBanner(resp, direction);
+    var p1Score = direction === 'swapped' ? resp.away_score : resp.home_score;
+    var p2Score = direction === 'swapped' ? resp.home_score : resp.away_score;
+    toast('Applied ' + p1Score + '–' + p2Score + ' and match stats. Review and save.', 'success');
+  }
+
+  function applySportsSideDirect() {
+    _applySportsSideMapping('direct');
+  }
+
+  function applySportsSideSwapped() {
+    _applySportsSideMapping('swapped');
+  }
+
+  function swapSportsSides() {
+    if (!_lastSportsScan) return;
+    var nextDir = _lastSportsDirection === 'swapped' ? 'direct' : 'swapped';
+    _applySportsSideMapping(nextDir);
+  }
+
+  function dismissSportsSidePicker() {
+    _resetSportsSidePicker();
+  }
+
   function onSportsFilePicked() {
     var input = $('#ai-score-file');
     var label = $('#ai-score-filename');
@@ -1805,42 +2034,34 @@
     var inputB = $('#score-input-b');
     if (!inputA || !inputB) return;
 
+    _lastSportsScan = resp;
     var confidence = String(resp.mapping_confidence || 'none').toLowerCase();
+    var direction = String(resp.mapping_direction || '').toLowerCase();
     var p1 = resp.participant1_score;
     var p2 = resp.participant2_score;
-    var hs = resp.home_score;
-    var as = resp.away_score;
-    var hName = resp.home_team || 'home';
-    var aName = resp.away_team || 'away';
 
     if (confidence === 'high' && p1 != null && p2 != null) {
-      // Confident slot mapping — pre-fill both inputs and let the admin
-      // review without further prompting.
-      inputA.value = String(p1);
-      inputB.value = String(p2);
-      inputA.dispatchEvent(new Event('input', { bubbles: true }));
-      inputB.dispatchEvent(new Event('input', { bubbles: true }));
-      toast('Scanned ' + p1 + '–' + p2 + '. Review and submit.', 'success');
+      // Confident slot mapping — pre-fill both scores and match stats, and
+      // still offer a 1-click Swap sides control in case the organizer wants to flip.
+      var resolvedDir = (direction === 'swapped') ? 'swapped' : 'direct';
+      _lastSportsDirection = resolvedDir;
+      var p1Stats = resp.participant1_stats || (resolvedDir === 'swapped' ? resp.away_stats : resp.home_stats);
+      var p2Stats = resp.participant2_stats || (resolvedDir === 'swapped' ? resp.home_stats : resp.away_stats);
+      _fillSportsInputs(p1, p2, p1Stats, p2Stats, !!resp.has_penalties);
+      _renderSportsAppliedBanner(resp, resolvedDir);
+      toast('Scanned ' + p1 + '–' + p2 + ' and match stats. Review and submit.', 'success');
       return;
     }
 
-    // Low / none confidence — fill what we can but warn the admin to verify.
-    // Strategy: if mapping returned anything, drop it in but flag it; else
-    // just write home into A and away into B as a best guess.
-    if (p1 != null && p2 != null) {
-      inputA.value = String(p1);
-      inputB.value = String(p2);
-    } else if (hs != null && as != null) {
-      inputA.value = String(hs);
-      inputB.value = String(as);
+    // Low / none confidence — ask the organizer to pick which detected side
+    // belongs to Participant 1 vs Participant 2 instead of guessing blindly.
+    _lastSportsDirection = null;
+    _renderSportsSideChoicePrompt(resp);
+    var picker = $('#ai-score-side-picker');
+    if (picker && typeof picker.scrollIntoView === 'function') {
+      picker.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }
-    inputA.dispatchEvent(new Event('input', { bubbles: true }));
-    inputB.dispatchEvent(new Event('input', { bubbles: true }));
-
-    var seenLabel = (hs != null && as != null)
-      ? ' (Detected: ' + hName + ' ' + hs + '–' + as + ' ' + aName + ')'
-      : '';
-    toast('Detection confidence low — please verify scores manually before submitting.' + seenLabel, 'warning');
+    toast('Team names did not match usernames — select which side belongs to whom above.', 'warning');
   }
 
 
@@ -1872,6 +2093,7 @@
     if (typeof existing !== 'object') existing = {};
     var et1 = (existing.team1 && typeof existing.team1 === 'object') ? existing.team1 : {};
     var et2 = (existing.team2 && typeof existing.team2 === 'object') ? existing.team2 : {};
+    footballExtra = { t1: _pickExtra(et1), t2: _pickExtra(et2) };
 
     function setVal(id, value) {
       var el = document.getElementById(id);
@@ -1906,8 +2128,8 @@
     }
     function maybe(obj, key, value) { if (value !== null) obj[key] = value; }
 
-    var t1 = { display_name: m.participant1_name || 'Team A' };
-    var t2 = { display_name: m.participant2_name || 'Team B' };
+    var t1 = Object.assign({ display_name: m.participant1_name || 'Team A' }, footballExtra.t1);
+    var t2 = Object.assign({ display_name: m.participant2_name || 'Team B' }, footballExtra.t2);
     maybe(t1, 'penalties', readInt('score-football-t1-pens'));
     maybe(t2, 'penalties', readInt('score-football-t2-pens'));
     maybe(t1, 'possession_pct', readInt('score-football-t1-poss'));
@@ -3598,10 +3820,20 @@
     });
   }
 
+  function openOfficialResult() {
+    switchDetailTab('score');
+    var input = $('#score-input-a');
+    if (input) { input.scrollIntoView({block:'center'}); input.focus(); }
+  }
+  var _officialScoreSaving = false;
   async function submitScore() {
     if (!selectedMatchId) { toast('No match selected', 'error'); return; }
-    var p1 = parseInt($('#score-input-a')?.value) || 0;
-    var p2 = parseInt($('#score-input-b')?.value) || 0;
+    if (_officialScoreSaving) return;
+    var rawA = $('#score-input-a')?.value, rawB = $('#score-input-b')?.value;
+    var p1 = Number(rawA), p2 = Number(rawB);
+    if (!rawA || !rawB || !Number.isInteger(p1) || !Number.isInteger(p2) || p1 < 0 || p2 < 0) {
+      toast('Enter both actual scores as non-negative integers.', 'error'); return;
+    }
     var winner = $('#score-winner')?.value || '';
     var note = $('#score-note')?.value || '';
     var selected = allMatches.find(function (x) { return x.id === selectedMatchId; });
@@ -3637,13 +3869,20 @@
     });
     if (football) body.football_stats = football;
 
+    var matchId = selectedMatchId;
+    _officialScoreSaving = true;
+    var saveButton = document.querySelector('[data-click="TOC.matches.submitScore"]');
+    if (saveButton) saveButton.disabled = true;
     try {
-      await API.post('matches/' + selectedMatchId + '/score/', body);
-      toast('Score submitted', 'success');
-      refresh();
-      selectMatch(selectedMatchId);
+      await API.post('matches/' + matchId + '/score/', body);
+      toast('Official result saved', 'success');
+      await refresh({force:true});
+      if (selectedMatchId === matchId) await selectMatch(matchId);
     } catch (e) {
       toast(e.message || 'Failed to submit score', 'error');
+    } finally {
+      _officialScoreSaving = false;
+      if (saveButton) saveButton.disabled = false;
     }
   }
 
@@ -4479,7 +4718,7 @@
     generateMatchesFromEmptyState: generateMatchesFromEmptyState,
     switchDetailTab: switchDetailTab,
     markLive: markLive, pause: pause, resume: resume, forceComplete: forceComplete,
-    submitScore: submitScore,
+    submitScore: submitScore, openOfficialResult: openOfficialResult,
     openDispute: openDispute, closeDisputeModal: closeDisputeModal, confirmDispute: confirmDispute,
     resetMatch: resetMatch,
     openLobbyEditor: openLobbyEditor, closeLobbyEditor: closeLobbyEditor, saveLobbyInfo: saveLobbyInfo,
@@ -4500,6 +4739,10 @@
     // AI Score Extractor (Gemini Vision OCR)
     onSportsFilePicked: onSportsFilePicked,
     extractScoreViaAI: extractScoreViaAI,
+    applySportsSideDirect: applySportsSideDirect,
+    applySportsSideSwapped: applySportsSideSwapped,
+    swapSportsSides: swapSportsSides,
+    dismissSportsSidePicker: dismissSportsSidePicker,
     // 5v5 Team KDA Grid (MOBA / Tactical Shooter OCR)
     onTeam5v5FilePicked: onTeam5v5FilePicked,
     extractTeam5v5AI: extractTeam5v5AI,

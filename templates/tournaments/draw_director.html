@@ -1,5 +1,5 @@
 {% extends "tournaments/base_draw.html" %}
-{% load static %}
+{% load static assets %}
 
 {% block title %}Draw Director — {{ tournament.name }} | {{ brand.name }}{% endblock %}
 
@@ -1250,6 +1250,8 @@
     .wizard-tournament-badge { display: none; }
   }
 </style>
+<link rel="stylesheet" href="{% static 'tournaments/draw/draw-editorial.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/draw/draw-director.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block draw_body %}
@@ -1277,7 +1279,26 @@
     </div>
   </div>
 
-  {# ━━━ Progress ━━━ #}
+  {# ━━━ Spectator Share & Broadcast Output Bar ━━━ #}
+  <div class="dd-output-bar">
+    <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap">
+      <button type="button" id="dd-copy-spec" style="background:rgba(207,167,90,0.16);border:1px solid rgba(207,167,90,0.45);color:#ecd49a;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">Copy Spectator Link</button>
+      <button type="button" id="dd-share-spec" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:#efe9de;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;cursor:pointer">Share Live Draw</button>
+      <a id="dd-open-spec" href="{% url 'tournaments:group_draw_live' tournament.slug %}" target="_blank" rel="noopener" style="background:rgba(255,255,255,0.06);border:1px solid rgba(255,255,255,0.14);color:#efe9de;padding:6px 12px;border-radius:8px;font-size:12px;font-weight:600;text-decoration:none">Open Spectator View</a>
+      <details class="dd-obs-tools" style="position:relative">
+        <summary style="list-style:none;cursor:pointer;padding:6px 10px;border-radius:8px;border:1px solid rgba(255,255,255,0.12);color:#b6afa1;font-size:12px;font-weight:500">Broadcast / OBS Tools</summary>
+        <div style="position:absolute;top:calc(100% + 6px);left:0;z-index:40;min-width:220px;background:#17171b;border:1px solid rgba(239,233,222,0.16);border-radius:10px;padding:8px;display:flex;flex-direction:column;gap:4px;box-shadow:0 12px 32px rgba(0,0,0,0.5)">
+          <a id="dd-obs-clean" href="{% url 'tournaments:group_draw_live' tournament.slug %}?broadcast=1" target="_blank" rel="noopener" style="padding:7px 10px;border-radius:6px;color:#efe9de;font-size:12px;text-decoration:none">Clean Feed (OBS)</a>
+          <a id="dd-obs-green" href="#" target="_blank" rel="noopener" style="padding:7px 10px;border-radius:6px;color:#efe9de;font-size:12px;text-decoration:none">Chroma Key — Green (OBS)</a>
+          <a id="dd-obs-magenta" href="#" target="_blank" rel="noopener" style="padding:7px 10px;border-radius:6px;color:#efe9de;font-size:12px;text-decoration:none">Chroma Key — Magenta (OBS)</a>
+          <button type="button" id="dd-record-tab" hidden style="text-align:left;padding:7px 10px;border-radius:6px;background:transparent;border:0;color:#ecd49a;font-size:12px;font-weight:600;cursor:pointer">Record Broadcast Tab</button>
+          <span id="dd-record-status" style="font-size:11px;color:#b6afa1;padding:0 10px" role="status"></span>
+        </div>
+      </details>
+    </div>
+    <div id="dd-audio-dock"></div>
+  </div>
+
   <div class="dd-progress">
     <div id="dd-progress-fill" class="dd-progress-fill" style="width:0%"></div>
   </div>
@@ -1330,9 +1351,71 @@
         <button class="dd-instruct-close"  data-click-hide="dd-instructions" title="Dismiss">&times;</button>
       </div>
 
+      {# ── Broadcast Control Room Bar (Presentation-Only — separated from Tournament Data actions) ── #}
+      <section class="dd-bcr" id="dd-bcr" aria-label="Broadcast presentation controls">
+        <div class="dd-bcr-top">
+          <div class="dd-bcr-meta">
+            <span class="dd-bcr-tag">Broadcast Control Room</span>
+            <span class="dd-bcr-now">On Air: <strong id="bcr-cur-scene">Waiting</strong></span>
+            <span class="dd-bcr-next">Up Next: <strong id="bcr-next-scene">Opening</strong></span>
+          </div>
+          <div class="dd-bcr-actions">
+            <button type="button" id="bcr-pause-btn" class="dd-bcr-btn" data-click="DrawDirector.toggleScenePause">Pause</button>
+            <button type="button" id="bcr-next-btn" class="dd-bcr-btn dd-bcr-btn--primary" data-click="DrawDirector.nextScene">Next Scene &rarr;</button>
+            <button type="button" id="bcr-monitor-btn" class="dd-bcr-btn" data-click="DrawDirector.toggleProgramMonitor">Program Monitor</button>
+            <button type="button" id="bcr-preview-btn" class="dd-bcr-btn" data-click="DrawDirector.openPreview">Spectator Preview</button>
+          </div>
+        </div>
+        <div class="dd-bcr-scenes" id="bcr-scene-pills" role="group" aria-label="Presentation scenes">
+          <button type="button" class="dd-scene-pill" data-scene="starting_soon" data-click="DrawDirector.setScene" data-click-args='["starting_soon"]'>0. Starting Soon</button>
+          <button type="button" class="dd-scene-pill" data-scene="opening" data-click="DrawDirector.setScene" data-click-args='["opening"]'>1. Opening</button>
+          <button type="button" class="dd-scene-pill" data-scene="format" data-click="DrawDirector.setScene" data-click-args='["format"]'>2. Format Roadmap</button>
+          <button type="button" class="dd-scene-pill" data-scene="draw" data-click="DrawDirector.setScene" data-click-args='["draw"]'>3. Live Draw</button>
+          <button type="button" class="dd-scene-pill" data-scene="groups" data-click="DrawDirector.setScene" data-click-args='["groups"]'>4. Final Groups</button>
+          <button type="button" class="dd-scene-pill" data-scene="fixtures" data-click="DrawDirector.setScene" data-click-args='["fixtures"]'>5. Fixtures</button>
+          <button type="button" class="dd-scene-pill" data-scene="bracket" data-click="DrawDirector.setScene" data-click-args='["bracket"]'>6. Stage &amp; Bracket</button>
+          <button type="button" class="dd-scene-pill" data-scene="closing" data-click="DrawDirector.setScene" data-click-args='["closing"]'>7. Closing</button>
+        </div>
+        <div id="bcr-inline-monitor" style="display:none;margin-top:12px;border-radius:14px;overflow:hidden;border:1px solid rgba(229,193,120,0.32);background:#07070b;aspect-ratio:16/9;max-height:420px;width:100%;position:relative">
+          <iframe id="bcr-inline-frame" title="Live On-Air Program Monitor" style="width:100%;height:100%;border:0;display:block;background:#07070b" src="about:blank"></iframe>
+        </div>
+      </section>
+
+      {# ── Live Spectator Preview Drawer (Mobile 9:16 & Widescreen 16:9, Safe Pre-Broadcast Preview) ── #}
+      <div id="bcr-preview-modal" class="dd-preview-modal" hidden role="dialog" aria-modal="true" aria-label="Spectator broadcast preview">
+        <div class="dd-preview-shell">
+          <div class="dd-preview-head">
+            <div>
+              <strong>Spectator Broadcast Preview</strong>
+              <span id="bcr-preview-sub">Live viewer output</span>
+            </div>
+            <div class="dd-preview-tools">
+              <button type="button" class="dd-bcr-btn active" id="bcr-pv-mobile" data-click="DrawDirector.setPreviewAspect" data-click-args='["mobile"]'>Mobile 9:16</button>
+              <button type="button" class="dd-bcr-btn" id="bcr-pv-wide" data-click="DrawDirector.setPreviewAspect" data-click-args='["wide"]'>Widescreen 16:9</button>
+              <select id="bcr-pv-scene" class="dd-bcr-select" aria-label="Safe preview scene">
+                <option value="">Follow Live Broadcast</option>
+                <option value="starting_soon">Safe Preview: Starting Soon</option>
+                <option value="opening">Safe Preview: Opening</option>
+                <option value="format">Safe Preview: Format Roadmap</option>
+                <option value="draw">Safe Preview: Live Draw</option>
+                <option value="groups">Safe Preview: Final Groups</option>
+                <option value="fixtures">Safe Preview: Published Fixtures</option>
+                <option value="bracket">Safe Preview: Stage &amp; Bracket</option>
+                <option value="closing">Safe Preview: Closing</option>
+              </select>
+              <button type="button" class="dd-bcr-btn dd-bcr-btn--primary" id="bcr-pv-golive" data-click="DrawDirector.broadcastPreviewedScene">Go Live With This Scene</button>
+              <button type="button" class="dd-bcr-btn" data-click="DrawDirector.closePreview">Close</button>
+            </div>
+          </div>
+          <div class="dd-preview-stage" id="bcr-preview-stage" data-aspect="mobile">
+            <iframe id="bcr-preview-frame" title="Spectator live preview" src="about:blank"></iframe>
+          </div>
+        </div>
+      </div>
+
       {# ── Theater: Draw Status / Last Drawn ── #}
       <section class="dd-theater" id="dd-theater">
-        <div class="dd-theater-label">The Draw</div>
+        <div class="dd-theater-label">Draw progress</div>
         <div class="dd-theater-counters">
           <span class="dd-theater-num" id="theater-drawn">0</span>
           <span class="dd-theater-sep">/</span>
@@ -1354,7 +1437,7 @@
 
         <button id="btn-init" class="dd-btn-primary" data-click="DrawDirector.openConfig">
           <span class="pulse-ring"></span>
-          <i data-lucide="shuffle" style="width:18px;height:18px"></i> Initialize Draw
+          <i data-lucide="shuffle" style="width:18px;height:18px"></i> Open preflight
         </button>
         <button id="btn-draw" class="dd-btn-primary" style="display:none" disabled data-click="DrawDirector.drawNext">
           <span class="pulse-ring"></span>
@@ -1422,9 +1505,17 @@
         </div>
         <div class="hash" id="draw-hash">Seed Hash: —</div>
         <div class="dd-complete-actions">
-          <a id="btn-goto-matches" class="btn-goto btn-goto-primary" href="{% url 'toc:hub' tournament.slug %}#matches">
-            <i data-lucide="swords" style="width:16px;height:16px"></i>
-            Go to Match Operations
+          <button type="button" id="btn-post-draw-gen-matches" class="btn-goto btn-goto-primary">
+            <i data-lucide="zap" style="width:16px;height:16px"></i>
+            Generate Group Matches
+          </button>
+          <a id="btn-goto-schedule" class="btn-goto btn-goto-secondary" href="{% url 'toc:hub' tournament.slug %}#schedule">
+            <i data-lucide="calendar-clock" style="width:15px;height:15px"></i>
+            Auto-Schedule in TOC
+          </a>
+          <a id="btn-goto-matches" class="btn-goto btn-goto-secondary" href="{% url 'toc:hub' tournament.slug %}#matches">
+            <i data-lucide="swords" style="width:15px;height:15px"></i>
+            Match Operations
           </a>
           <a class="btn-goto btn-goto-secondary" href="{% url 'tournaments:detail' tournament.slug %}">
             <i data-lucide="eye" style="width:14px;height:14px"></i>
@@ -1436,18 +1527,15 @@
   </div>
 
   {# ━━━ DRAW COMMAND CENTER — Full-Screen Tabbed Wizard ━━━ #}
-  <div id="config-overlay" class="dd-config-overlay">
+  <div id="config-overlay" class="dd-config-overlay" role="dialog" aria-modal="true" aria-labelledby="dd-config-title">
     <div class="dd-wizard-shell">
       <div class="wizard-ambient-glow"></div>
 
       {# ── Header ── #}
       <div class="wizard-header">
         <div>
-          <h1 class="wizard-header-title">
-            <i data-lucide="crosshair" style="width:24px;height:24px;color:var(--dc-accent);filter:drop-shadow(0 0 12px rgba(var(--dc-accent-rgb),0.8))"></i>
-            DRAW COMMAND CENTER
-          </h1>
-          <p class="wizard-header-sub">Configure tournament format, rules and broadcast behaviour</p>
+          <h1 class="wizard-header-title" id="dd-config-title" tabindex="-1">Draw Command Center</h1>
+          <p class="wizard-header-sub">Check the draw setup and test audio before going live.</p>
         </div>
         <div class="wizard-tournament-badge">
           <i data-lucide="shield" class="badge-icon" style="width:13px;height:13px"></i>
@@ -1459,64 +1547,104 @@
       <div class="wizard-body">
 
         {# ── Left Navigation Rail ── #}
-        <nav class="wizard-nav">
-          <button class="wizard-nav-btn active" data-click="DrawDirector.openTab" data-click-args='["tab-structure"]'>
-            <i data-lucide="layout-template"></i> Structure &amp; Seeding
+        <nav class="wizard-nav" aria-label="Draw setup">
+          <button class="wizard-nav-btn active" aria-current="step" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-preflight"]'>Preflight</button>
+          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-structure"]'>
+            <i data-lucide="layout-template"></i> Fill &amp; seeding
           </button>
-          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-args='["tab-rules"]'>
-            <i data-lucide="gavel"></i> Rules &amp; Constraints
+          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-schedule"]'>
+            <i data-lucide="calendar-clock"></i> Auto-Schedule
           </button>
-          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-args='["tab-broadcast"]'>
-            <i data-lucide="radio"></i> Broadcast Settings
+          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-rules"]'>
+            <i data-lucide="gavel"></i> Rules
+          </button>
+          <button class="wizard-nav-btn" data-click="DrawDirector.openTab" data-click-pass-el data-click-args='["tab-broadcast"]'>
+            <i data-lucide="radio"></i> Broadcast &amp; Slates
           </button>
         </nav>
 
-        {# ── TAB 1: Structure & Seeding ── #}
-        <div id="tab-structure" class="wizard-tab-panel active">
-
-          {# ── Smart Presets ── #}
-          <div class="wiz-section-label">Smart Presets</div>
-          <div id="presets-grid" class="dd-presets-grid" style="margin-bottom:22px">
-            <div style="grid-column:1/-1;font-size:10px;color:rgba(255,255,255,0.12);text-align:center;padding:12px 0">Loading smart presets…</div>
+        {# ── TAB 1: Preflight & Visual Format Blueprint ── #}
+        <div id="tab-preflight" class="wizard-tab-panel active">
+          <div class="dd-pref-grid">
+            <section class="dd-pref-card">
+              <div class="dd-pref-head">
+                <h2 class="dd-pref-title">Launch readiness</h2>
+                <span class="dd-pref-sub">Everything is checked automatically before going live.</span>
+              </div>
+              <dl class="dd-checklist">
+                <div><dt>Connection</dt><dd id="dd-preflight-connection">Connecting</dd></div>
+                <div><dt>Group capacity</dt><dd id="dd-preflight-capacity">Checking slots</dd></div>
+                <div><dt>Advancement</dt><dd id="dd-preflight-advancement">Checking rules</dd></div>
+              </dl>
+            </section>
+            <section class="dd-pref-card dd-preflight-audio" aria-labelledby="dd-audio-title">
+              <div class="dd-pref-head">
+                <h2 class="dd-pref-title" id="dd-audio-title">Broadcast soundtrack &amp; voice</h2>
+                <span class="dd-pref-sub">Applied to all viewers automatically when you launch.</span>
+              </div>
+              <div id="dd-audio-preflight"><p id="dd-audio-fallback">Audio controls are loading.</p></div>
+            </section>
           </div>
+          <section class="dd-pref-card dd-pref-diagram-card" aria-label="Tournament format blueprint">
+            <div class="dd-pref-head">
+              <h2 class="dd-pref-title">Tournament Format Blueprint</h2>
+              <span class="dd-pref-sub" id="dd-pref-diagram-summary">Live preview of how groups, qualification, and knockout stages connect.</span>
+            </div>
+            <div id="dd-pref-format-diagram" class="dd-fmt-blueprint"></div>
+          </section>
+        </div>
+        <div id="tab-structure" class="wizard-tab-panel">
 
-          {# ── Architecture Map + Fill Strategy ── #}
-          <div style="display:grid;grid-template-columns:1fr 280px;gap:18px;margin-bottom:18px">
+          {# ── Read-Only Format Blueprint (Authoritative from TOC) + Fill Strategy ── #}
+          <div class="dd-setup-grid">
 
-            {# Architecture Map bento card #}
+            {# Authoritative TOC Format Card #}
             <div class="bento-card">
               <div class="bento-glow-line"></div>
               <div class="bento-card-title">
-                <i data-lucide="grid-3x3"></i> Architecture Map
+                <i data-lucide="shield-check"></i> Format Locked from TOC
               </div>
-              <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px">
+              <div class="dd-locked-arch">
                 <div class="arch-input-cell">
-                  <label>Total Groups</label>
-                  <input type="number" id="cfg-num-groups" min="1" max="64" value="0" data-input="DrawDirector.onArchChange">
+                  <label>Groups</label>
+                  <input type="number" id="cfg-num-groups" min="1" max="64" value="0" readonly tabindex="-1">
                 </div>
                 <div class="arch-input-cell">
-                  <label>Size per Group</label>
-                  <input type="number" id="cfg-group-size" min="2" max="32" value="4" data-input="DrawDirector.onArchChange">
+                  <label>Per Group</label>
+                  <input type="number" id="cfg-group-size" min="2" max="32" value="4" readonly tabindex="-1">
                 </div>
                 <div class="arch-input-cell arch-advance">
                   <label>Advance</label>
-                  <input type="number" id="cfg-adv-count" min="1" max="16" value="2" data-input="DrawDirector.onArchChange">
+                  <input type="number" id="cfg-adv-count" min="1" max="16" value="2" readonly tabindex="-1">
                 </div>
               </div>
-              <div id="arch-summary" class="arch-summary-bar" style="display:none"></div>
+              <div id="arch-summary" class="arch-summary-bar" style="display:none;margin-bottom:10px"></div>
+              <div class="dd-toc-link-bar">
+                <span>Tournament format &amp; group structure are managed in TOC.</span>
+                <a href="/toc/{{ tournament.slug }}/#brackets" target="_blank" rel="noopener">Open Format Advisor →</a>
+              </div>
+              <div id="presets-grid" style="display:none"></div>
             </div>
 
             {# Fill Strategy bento card #}
             <div class="bento-card">
               <div class="bento-card-title">
-                <i data-lucide="arrow-down-up"></i> Fill Strategy
+                <i data-lucide="shuffle"></i> Group Fill Strategy
               </div>
-              <div style="display:flex;flex-direction:column;gap:10px">
+              <div style="display:flex;flex-direction:column;gap:8px">
                 <label style="cursor:pointer;display:block">
-                  <input type="radio" name="cfg-strategy" value="round_robin" class="strategy-radio" checked data-change="DrawDirector.setStrategy" data-change-pass-el>
+                  <input type="radio" name="cfg-strategy" value="random" class="strategy-radio" checked data-change="DrawDirector.setStrategy" data-change-pass-el>
+                  <div class="strategy-option">
+                    <div class="strat-name">Random Group <span style="font-size:10px;color:#e5c178;font-weight:700">· Recommended</span></div>
+                    <div class="strat-desc">Any open group at random — true broadcast suspense</div>
+                    <div class="strategy-dot"></div>
+                  </div>
+                </label>
+                <label style="cursor:pointer;display:block">
+                  <input type="radio" name="cfg-strategy" value="round_robin" class="strategy-radio" data-change="DrawDirector.setStrategy" data-change-pass-el>
                   <div class="strategy-option">
                     <div class="strat-name">Round-Robin</div>
-                    <div class="strat-desc">A1, B1, C1… then A2</div>
+                    <div class="strat-desc">A1, B1, C1, D1… then A2</div>
                     <div class="strategy-dot"></div>
                   </div>
                 </label>
@@ -1524,7 +1652,7 @@
                   <input type="radio" name="cfg-strategy" value="sequential" class="strategy-radio" data-change="DrawDirector.setStrategy" data-change-pass-el>
                   <div class="strategy-option">
                     <div class="strat-name">Sequential</div>
-                    <div class="strat-desc">Group A full, then B</div>
+                    <div class="strat-desc">Fill Group A completely, then B</div>
                     <div class="strategy-dot"></div>
                   </div>
                 </label>
@@ -1535,7 +1663,7 @@
 
           {# ── Pot Seeding + Locked Seeds — Split bento card ── #}
           <div class="bento-card" style="margin-bottom:0">
-            <div style="display:grid;grid-template-columns:1fr 1px 1fr;gap:24px">
+            <div class="dd-seeding-grid">
 
               {# Pot Seeding Engine #}
               <div>
@@ -1576,10 +1704,79 @@
 
         </div>{# /tab-structure #}
 
+        {# ── TAB: Pre-Draw Auto-Schedule Blueprint ── #}
+        <div id="tab-schedule" class="wizard-tab-panel">
+          <div class="bento-card">
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:14px">
+              <div>
+                <div class="bento-card-title" style="margin-bottom:2px">
+                  <i data-lucide="calendar-clock"></i> Auto-Schedule Fixtures After Draw
+                </div>
+                <p style="font-size:12px;color:#9c9aaa;margin:0">Set kickoff timing before going live — when you finalize the draw, matches are scheduled immediately so Scene 5 (Fixtures) goes on air right away.</p>
+              </div>
+              <label class="neon-toggle">
+                <input type="checkbox" class="neon-toggle-input" id="cfg-pre-sched-enable">
+                <div class="neon-toggle-track"><div class="neon-toggle-dot"></div></div>
+              </label>
+            </div>
+
+            <div class="dd-sched-presets">
+              <button type="button" class="dd-sched-preset-btn is-active" data-pre-preset="night_cup" data-click="DrawDirector.applyPreSchedPreset" data-click-args='["night_cup"]'>
+                <strong>Night Cup (Overnight)</strong>
+                <span>21:00–00:30 · 8/night · 2 at once</span>
+              </button>
+              <button type="button" class="dd-sched-preset-btn" data-pre-preset="evening_league" data-click="DrawDirector.applyPreSchedPreset" data-click-args='["evening_league"]'>
+                <strong>Evening League</strong>
+                <span>19:00–22:30 · 8/day · 2 at once</span>
+              </button>
+              <button type="button" class="dd-sched-preset-btn" data-pre-preset="weekend_series" data-click="DrawDirector.applyPreSchedPreset" data-click-args='["weekend_series"]'>
+                <strong>Weekend Series</strong>
+                <span>15:00–23:00 · 12/day · 4 at once</span>
+              </button>
+            </div>
+
+            <div class="dd-sched-grid">
+              <div style="grid-column:1/-1">
+                <label class="dd-field-label" for="cfg-pre-sched-start">First Kickoff (Asia/Dhaka)</label>
+                <input type="datetime-local" id="cfg-pre-sched-start" class="dd-dark-input">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-pre-sched-dstart">Daily Start</label>
+                <input type="time" id="cfg-pre-sched-dstart" class="dd-dark-input" value="21:00">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-pre-sched-dend">Daily End (supports overnight past 12 AM)</label>
+                <input type="time" id="cfg-pre-sched-dend" class="dd-dark-input" value="00:30">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-pre-sched-mpd">Matches per Day</label>
+                <input type="number" id="cfg-pre-sched-mpd" class="dd-dark-input" min="1" max="64" value="8">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-pre-sched-conc">Concurrent Matches</label>
+                <input type="number" id="cfg-pre-sched-conc" class="dd-dark-input" min="1" max="16" value="2">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-pre-sched-dur">Match Length (min)</label>
+                <input type="number" id="cfg-pre-sched-dur" class="dd-dark-input" min="5" max="180" value="20">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-pre-sched-brk">Break Between Matches (min)</label>
+                <input type="number" id="cfg-pre-sched-brk" class="dd-dark-input" min="0" max="120" value="5">
+              </div>
+            </div>
+
+            <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:14px;flex-wrap:wrap">
+              <span id="cfg-pre-sched-status" style="font-size:12px;color:#9c9aaa">Enable above &amp; save so fixtures auto-populate right after draw finalization.</span>
+              <button type="button" class="dd-draw-time-btn" data-click="DrawDirector.savePreDrawSchedule">Save Schedule Blueprint</button>
+            </div>
+          </div>
+        </div>{# /tab-schedule #}
+
         {# ── TAB 2: Rules & Constraints ── #}
         <div id="tab-rules" class="wizard-tab-panel">
 
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:18px">
+          <div class="dd-rules-grid">
 
             {# ── Matchmaking Rules ── #}
             <div style="display:flex;flex-direction:column;gap:14px">
@@ -1644,30 +1841,90 @@
 
         {# ── TAB 3: Broadcast Settings ── #}
         <div id="tab-broadcast" class="wizard-tab-panel">
+          <form method="post" class="dd-draw-time-form">
+            {% csrf_token %}
+            {% if draw_schedule_error %}<p class="dd-draw-time-saved" style="color:#ff9ba7" role="alert">{{ draw_schedule_error }}</p>{% endif %}
+            <label for="draw-start-time">
+              <span>Announce Draw Start Time ({{ tournament.timezone_name|default:"Asia/Dhaka" }})</span>
+              <input id="draw-start-time" name="draw_starts_at" type="datetime-local" required>
+            </label>
+            <button type="submit" class="dd-draw-time-btn">Publish draw time</button>
+            {% if draw_starts_at %}<p class="dd-draw-time-saved">Scheduled for <time datetime="{{ draw_starts_at|date:'c' }}">{{ draw_starts_at|date:"j M, H:i T" }}</time></p>{% endif %}
+          </form>
 
           {# ── Studio Visuals ── #}
           <div class="bento-card" style="margin-bottom:18px">
             <div class="bento-card-title" style="margin-bottom:18px">
               <i data-lucide="monitor-play"></i> Studio Visuals
             </div>
-            <div style="display:grid;grid-template-columns:1fr 2fr;gap:18px">
+            <div class="dd-setup-grid dd-visual-grid">
               <div>
-                <label style="display:block;font-family:'Space Grotesk',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.25);margin-bottom:6px">Accent Hex</label>
+                <label style="display:block;font-family:'Space Grotesk',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.45);margin-bottom:6px">Accent Hex</label>
                 <div class="bc-color-wrap">
-                  <input type="color" id="cfg-accent-color" value="#00ffaa" data-change="DrawDirector.onAccentChange" data-change-pass="value">
-                  <input type="text" id="cfg-accent-hex" value="#00ffaa" data-change="DrawDirector.onAccentChange" data-change-pass="value">
+                  <input type="color" id="cfg-accent-color" value="#d7b474" data-change="DrawDirector.onAccentChange" data-change-pass="value">
+                  <input type="text" id="cfg-accent-hex" value="#d7b474" data-change="DrawDirector.onAccentChange" data-change-pass="value">
                 </div>
               </div>
               <div>
-                <label style="display:block;font-family:'Space Groteq',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.25);margin-bottom:6px">Cinematic Background Plate</label>
+                <label style="display:block;font-family:'Space Grotesk',monospace;font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:0.15em;color:rgba(255,255,255,0.45);margin-bottom:6px">Cinematic Background Plate</label>
                 <div class="bc-input-wrap">
                   <i data-lucide="image" style="width:15px;height:15px"></i>
-                  <input type="url" id="cfg-bg-url" placeholder="https://assets.deltacrown.com/bg-ucl.jpg" data-input="DrawDirector.onBgPreview" data-input-pass="value">
+                  <input type="url" id="cfg-bg-url" placeholder="https://.../event-artwork.jpg" data-input="DrawDirector.onBgPreview" data-input-pass="value">
                 </div>
                 <div class="dd-broadcast-preview" id="cfg-bg-preview">
                   <span>No background set — uses cinematic default</span>
                 </div>
               </div>
+            </div>
+          </div>
+
+          {# ── Opening & Closing Ceremony Slates ── #}
+          <div class="bento-card" style="margin-bottom:18px">
+            <div class="bento-card-title" style="margin-bottom:10px">
+              <i data-lucide="sparkles"></i> Opening &amp; Closing Broadcast Slates
+            </div>
+            <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:14px">
+              <span style="font-size:11px;color:rgba(255,255,255,0.45);margin-right:4px">1-Click Presets:</span>
+              <button type="button" class="dd-bcr-btn" data-click="DrawDirector.applySlatePreset" data-click-args='["championship"]'>Championship Gala</button>
+              <button type="button" class="dd-bcr-btn" data-click="DrawDirector.applySlatePreset" data-click-args='["kickoff"]'>Kickoff Night Live</button>
+              <button type="button" class="dd-bcr-btn" data-click="DrawDirector.applySlatePreset" data-click-args='["arena"]'>Esports Arena Finals</button>
+            </div>
+            <div class="dd-slate-grid">
+              <div>
+                <label class="dd-field-label" for="cfg-open-kicker">Opening Badge</label>
+                <input type="text" id="cfg-open-kicker" class="dd-dark-input" placeholder="Official Live Ceremony" maxlength="60">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-open-title">Opening Headline (blank = tournament name)</label>
+                <input type="text" id="cfg-open-title" class="dd-dark-input" placeholder="{{ tournament.name }}" maxlength="120">
+              </div>
+              <div style="grid-column:1/-1">
+                <label class="dd-field-label" for="cfg-open-sub">Opening Subtitle</label>
+                <input type="text" id="cfg-open-sub" class="dd-dark-input" placeholder="Watch live as every player discovers their path to the championship." maxlength="260">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-close-kicker">Closing Badge</label>
+                <input type="text" id="cfg-close-kicker" class="dd-dark-input" placeholder="Ceremony Complete" maxlength="60">
+              </div>
+              <div>
+                <label class="dd-field-label" for="cfg-close-title">Closing Headline</label>
+                <input type="text" id="cfg-close-title" class="dd-dark-input" placeholder="Groups Locked — See You on the Pitch" maxlength="120">
+              </div>
+              <div style="grid-column:1/-1">
+                <label class="dd-field-label" for="cfg-close-sub">Closing Message</label>
+                <input type="text" id="cfg-close-sub" class="dd-dark-input" placeholder="Check your group standings, kickoff times, and match rooms inside the Tournament Hub." maxlength="260">
+              </div>
+              <div style="grid-column:1/-1">
+                <label class="dd-field-label" for="cfg-close-note">Next Step Highlight (e.g. Match Kickoff Time)</label>
+                <input type="text" id="cfg-close-note" class="dd-dark-input" placeholder="Group Stage kicks off tonight at 9:00 PM BST" maxlength="200">
+              </div>
+              <div style="grid-column:1/-1;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08)">
+                <label class="dd-field-label" for="cfg-yt-stream-url">YouTube Live Stream URL (Publishes Live to OwnLobby Arena)</label>
+                <input type="url" id="cfg-yt-stream-url" class="dd-dark-input" placeholder="https://www.youtube.com/watch?v=... or https://youtube.com/live/..." maxlength="300">
+              </div>
+            </div>
+            <div style="display:flex;justify-content:flex-end;margin-top:12px">
+              <button type="button" class="dd-draw-time-btn" data-click="DrawDirector.saveCeremonyCopy">Save &amp; Push Slates Live</button>
             </div>
           </div>
 
@@ -1693,11 +1950,12 @@
 
       {# ── Footer ── #}
       <div class="wizard-footer">
+        <p id="dd-launch-status" role="status"></p>
         <button class="wizard-cancel-btn" data-click="DrawDirector.closeConfig">Cancel</button>
-        <button class="wizard-init-btn" data-click="DrawDirector.confirmInit">
+        <button class="wizard-init-btn" aria-describedby="dd-launch-status" data-click="DrawDirector.confirmInit">
           <span class="shimmer"></span>
           <i data-lucide="play" style="width:18px;height:18px;fill:currentColor"></i>
-          INITIALIZE DRAW
+          Launch draw
         </button>
       </div>
 
@@ -1721,6 +1979,7 @@
 {% endblock %}
 
 {% block draw_js %}
+{{ participants_data|json_script:"draw-participants-data" }}
 <script nonce="{{ request.csp_nonce }}">
 (function() {
   'use strict';
@@ -1737,7 +1996,7 @@
 
   // ── Pre-loaded from Django context (server-rendered) ──
   const GROUPS_DATA = {{ groups_json|safe }};
-  const PARTICIPANTS_DATA = {{ participants_json|safe }};
+  const PARTICIPANTS_DATA = JSON.parse(document.getElementById("draw-participants-data").textContent);
   const TIEBREAKER_RULES = {{ tiebreaker_rules_json|safe }};
   const GROUP_ARCH = {{ group_arch_json|safe }};
   const TOURNAMENT_SLUG = '{{ tournament.slug }}';
@@ -1755,7 +2014,7 @@
   let reconnectAttempts = 0;
 
   // ── Configuration state ──
-  let cfgStrategy = 'round_robin';
+  let cfgStrategy = 'random';
   let cfgDelay = 0;            // seconds between draws (0=off, -1=manual)
   let cfgUsePots = false;
   let cfgPots = {};            // { 1: [user_id, ...], 2: [...] }
@@ -1834,6 +2093,11 @@
     const dot = document.getElementById('ws-dot');
     const label = document.getElementById('ws-label');
     dot.className = 'ws-dot ' + status;
+    const preflightConnection = document.getElementById('dd-preflight-connection');
+    preflightConnection.textContent = status === 'connected' ? 'Connected' :
+      status === 'connecting' ? 'Connecting' : 'Reconnecting';
+    preflightConnection.dataset.ready = String(status === 'connected');
+    renderLaunchStatus();
     if (status === 'connected') {
       label.textContent = 'Connected';
       label.className = '';
@@ -1844,6 +2108,17 @@
       label.textContent = 'OFFLINE — Reconnecting…';
       label.className = 'ws-label-offline';
     }
+  }
+
+  function renderLaunchStatus() {
+    const status = document.getElementById('dd-launch-status');
+    const connection = document.getElementById('dd-preflight-connection');
+    const capacity = document.getElementById('dd-preflight-capacity');
+    const advancement = document.getElementById('dd-preflight-advancement');
+    const message = connection.dataset.ready !== 'true' ? 'Waiting for a connection' :
+      capacity.dataset.ready !== 'true' || advancement.dataset.ready !== 'true' ? 'Review groups & seeding' :
+      'Ready to launch. Audio is optional.';
+    if (status.textContent !== message) status.textContent = message;
   }
 
   /** Enable/disable action buttons based on WS connection state */
@@ -1875,11 +2150,16 @@
     console.log('[DrawDirector] ←', msg.type, msg);
     document.dispatchEvent(new CustomEvent('draw:msg', { detail: msg }));
     switch (msg.type) {
-      case 'draw_session_snapshot': onSessionSnapshot(msg.session); break;
+      case 'draw_session_snapshot': onSessionSnapshot(msg.session); if (msg.ceremony) { syncCeremonyUI(msg.ceremony); hydrateCeremonyForms(msg.ceremony); } break;
+      case 'scene_change':         if (msg.ceremony) { syncCeremonyUI(msg.ceremony); hydrateCeremonyForms(msg.ceremony); } break;
+      case 'pre_draw_schedule_saved':
+        if (msg.ceremony) { syncCeremonyUI(msg.ceremony); hydrateCeremonyForms(msg.ceremony); }
+        showToast('Pre-draw auto-schedule blueprint saved.', 'success');
+        break;
       case 'draw_session_open':    onSessionOpen(msg); break;
       case 'player_drawn':         onPlayerDrawn(msg); break;
       case 'player_override':      onPlayerOverride(msg); break;
-      case 'draw_complete':        onDrawComplete(msg); break;
+      case 'draw_complete':        if (msg.ceremony) syncCeremonyUI(msg.ceremony); onDrawComplete(msg); break;
       case 'draw_aborted':         onDrawAborted(msg); break;
       case 'bulk_drawn':           onBulkDrawn(msg); break;
       case 'draw_undone':          onDrawUndone(msg); break;
@@ -1893,6 +2173,8 @@
   // ══════════════════════════════════════════════
 
   function onSessionSnapshot(s) {
+    if (!s) { if (session) onDrawAborted(); return; }
+    drawInProgress = false;
     session = s;
     renderGroupGrid(s.groups, s.group_size);
     for (const [gName, players] of Object.entries(s.assignments || {})) {
@@ -1908,11 +2190,13 @@
 
     if (s.finalized) {
       setDrawStatus('complete');
-      showCompleteBanner(s.seed_hash);
+      showCompleteBanner(s.seed_hash, s.total_matches);
+      showLiveControls(false);
     } else if (s.drawn_count > 0) {
       setDrawStatus('live');
       showLiveControls(true);
       updateDrawButton(s.remaining > 0);
+      document.getElementById('btn-finalize').disabled = s.remaining > 0;
     } else {
       setDrawStatus('live');
       showLiveControls(true);
@@ -1980,7 +2264,9 @@
 
     const isManual = drawMode === 'manual' || msg.manual;
 
+    const revealSession = session;
     function applyResult() {
+      if (session !== revealSession) return;
       const card = document.querySelector('.dd-group-card[data-group="' + group + '"]');
       if (card) { card.classList.add('receiving'); setTimeout(() => card.classList.remove('receiving'), 2000); }
       fillSlot(group, slot, p, true);
@@ -2004,6 +2290,7 @@
   }
 
   function onPlayerOverride(msg) {
+    if (msg.session) { onSessionSnapshot(msg.session); return; }
     if (!session) return;
     for (const g of session.groups) {
       clearGroupSlots(g);
@@ -2012,6 +2299,7 @@
   }
 
   function onDrawComplete(msg) {
+    if (msg.session) { onSessionSnapshot(msg.session); return; }
     setDrawStatus('complete');
     showCompleteBanner(msg.seed_hash, msg.total_matches);
     showLiveControls(false);
@@ -2028,6 +2316,7 @@
   }
 
   function onBulkDrawn(msg) {
+    if (msg.session) { onSessionSnapshot(msg.session); return; }
     // Fast-forward: apply all results at once, no spinner
     if (!msg.results) return;
     msg.results.forEach(function(r) {
@@ -2058,6 +2347,7 @@
   }
 
   function onDrawUndone(msg) {
+    if (msg.session) { onSessionSnapshot(msg.session); return; }
     var p = msg.player;
     var group = msg.from_group;
     if (session) {
@@ -2076,17 +2366,17 @@
     var list = document.getElementById('queue-list');
     var avatarHtml = '';
     if (p.avatar_url) {
-      avatarHtml = '<img class="qavatar" src="' + p.avatar_url + '" alt="">';
+      avatarHtml = '<img class="qavatar" src="' + drawEscape(p.avatar_url) + '" alt="">';
     } else {
       var initials = (p.display_name || p.name || '?').charAt(0);
-      avatarHtml = '<span class="qavatar-placeholder">' + initials + '</span>';
+      avatarHtml = '<span class="qavatar-placeholder">' + drawEscape(initials) + '</span>';
     }
     var html = '<div class="dd-queue-item" data-queue-id="' + String(p.user_id || p.registration_id) + '"' +
       " data-player='" + JSON.stringify(p).replace(/'/g, '&#39;') + "'>" +
       '<i data-lucide="grip-vertical" class="grip" style="width:12px;height:12px;flex-shrink:0"></i>' +
       '<span class="qnum">↩</span>' +
       avatarHtml +
-      '<span class="qname">' + (p.display_name || p.name) + '</span></div>';
+      '<span class="qname">' + drawEscape(p.display_name || p.name) + '</span></div>';
     list.insertAdjacentHTML('afterbegin', html);
     document.getElementById('queue-badge').textContent = msg.remaining;
     updateCounters(msg.drawn_count, msg.total, msg.remaining);
@@ -2197,19 +2487,27 @@
     if (queueSortable) { queueSortable.destroy(); queueSortable = null; }
 
     const list = document.getElementById('queue-list');
-    if (!participants || participants.length === 0) {
+    // Deduplicate by authoritative registration_id / user_id so no player ever appears twice
+    const seenIds = new Set();
+    const unique = (participants || []).filter(p => {
+      const key = String(p.registration_id || p.user_id || p.display_name || p.name || '');
+      if (!key || seenIds.has(key)) return false;
+      seenIds.add(key);
+      return true;
+    });
+    if (unique.length === 0) {
       list.innerHTML = '<div class="dd-queue-empty">Queue empty</div>';
       document.getElementById('queue-badge').textContent = '0';
       return;
     }
     const isManual = drawMode === 'manual';
-    list.innerHTML = participants.map((p, i) => {
+    list.innerHTML = unique.map((p, i) => {
       var avatarHtml = '';
       if (p.avatar_url) {
-        avatarHtml = '<img class="qavatar" src="' + p.avatar_url + '" alt="">';
+        avatarHtml = '<img class="qavatar" src="' + drawEscape(p.avatar_url) + '" alt="">';
       } else {
         var initials = (p.display_name || p.name || '?').charAt(0);
-        avatarHtml = '<span class="qavatar-placeholder">' + initials + '</span>';
+        avatarHtml = '<span class="qavatar-placeholder">' + drawEscape(initials) + '</span>';
       }
       return '<div class="dd-queue-item' + (isManual ? ' manual-mode' : '') + '"' +
         ' data-queue-id="' + String(p.user_id || p.registration_id) + '"' +
@@ -2217,10 +2515,10 @@
         '<i data-lucide="grip-vertical" class="grip" style="width:12px;height:12px;flex-shrink:0"></i>' +
         '<span class="qnum">' + (i + 1) + '</span>' +
         avatarHtml +
-        '<span class="qname">' + (p.display_name || p.name) + '</span>' +
+        '<span class="qname">' + drawEscape(p.display_name || p.name) + '</span>' +
       '</div>';
     }).join('');
-    document.getElementById('queue-badge').textContent = participants.length;
+    document.getElementById('queue-badge').textContent = unique.length;
 
     if (isManual) {
       initQueueSortable();
@@ -2410,7 +2708,7 @@
     overlay.innerHTML =
       '<div class="dd-picker-card">' +
         '<div style="font-size:11px;color:rgba(255,255,255,0.3);text-transform:uppercase;letter-spacing:0.12em;margin-bottom:4px">Assigning</div>' +
-        '<div style="color:#fff;font-weight:700;font-size:18px;font-family:\'Space Grotesk\',sans-serif">' + (player.display_name || player.name) + '</div>' +
+        '<div style="color:#fff;font-weight:700;font-size:18px;font-family:\'Space Grotesk\',sans-serif">' + drawEscape(player.display_name || player.name) + '</div>' +
         '<div style="font-size:11px;color:rgba(255,255,255,0.3);margin:4px 0 0">Select a group:</div>' +
         '<div class="dd-picker-grid">' + btns + '</div>' +
         '<button data-click="closeGroupPicker" style="margin-top:14px;font-size:11px;color:rgba(255,255,255,0.3);background:none;border:none;cursor:pointer;width:100%;text-align:center;padding:6px">Cancel</button>' +
@@ -2522,20 +2820,66 @@
     });
 
     if (typeof lucide !== 'undefined') lucide.createIcons();
+
+    var genBtn = document.getElementById('btn-post-draw-gen-matches');
+    if (genBtn) {
+      if (Number(totalMatches || 0) > 0) {
+        genBtn.innerHTML = '<i data-lucide="check-circle-2" style="width:16px;height:16px"></i> ' + Number(totalMatches) + ' Group Matches Ready';
+        genBtn.disabled = true;
+        genBtn.style.opacity = '.75';
+      } else if (!genBtn.dataset.bound) {
+        genBtn.dataset.bound = '1';
+        genBtn.addEventListener('click', async function() {
+          genBtn.disabled = true;
+          genBtn.textContent = 'Generating Matches…';
+          try {
+            var csrfToken = (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || '{{ csrf_token }}';
+            var resp = await fetch('/api/toc/{{ tournament.slug }}/groups/generate-matches/', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json', 'X-CSRFToken': decodeURIComponent(csrfToken) },
+              body: JSON.stringify({}),
+              credentials: 'same-origin',
+            });
+            var payload = await resp.json().catch(function() { return {}; });
+            if (!resp.ok) throw new Error(payload.error || 'Could not generate group matches');
+            var count = payload.matches_created || payload.total_matches || 40;
+            document.getElementById('comp-matches').textContent = count;
+            genBtn.innerHTML = '<i data-lucide="check-circle-2" style="width:16px;height:16px"></i> ' + count + ' Group Matches Ready';
+            showToast(count + ' group matches generated! Open Auto-Schedule in TOC next.', 'success');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+          } catch (err) {
+            genBtn.disabled = false;
+            genBtn.innerHTML = '<i data-lucide="zap" style="width:16px;height:16px"></i> Generate Group Matches';
+            showToast(err.message || 'Match generation failed', 'error');
+            if (typeof lucide !== 'undefined') lucide.createIcons();
+          }
+        });
+      }
+    }
   }
 
   function showToast(msg, type) {
     type = type || 'error';
+    if (window.DCToast && typeof window.DCToast.show === 'function') {
+      window.DCToast.show(msg, type, 3800);
+      return;
+    }
+    document.querySelectorAll('.dd-toast').forEach(el => el.remove());
     const toast = document.createElement('div');
     toast.className = 'dd-toast dd-toast-' + type;
     toast.textContent = msg;
     document.body.appendChild(toast);
-    setTimeout(() => toast.remove(), 5000);
+    setTimeout(() => toast.remove(), 3500);
   }
 
   // ══════════════════════════════════════════════
   // Lottery Spinner (CS:GO case-unboxing)
   // ══════════════════════════════════════════════
+
+  function drawEscape(value) {
+    return String(value ?? '').replace(/[&<>"']/g, char =>
+      ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char]);
+  }
 
   function showLotterySpinner(poolNames, winnerName, groupLetter, onComplete) {
     const overlay = document.getElementById('lottery-overlay');
@@ -2564,7 +2908,7 @@
     }
 
     strip.innerHTML = reelNames.map((name, i) =>
-      '<div class="lottery-item' + (i === WINNER_POS ? ' winner' : '') + '">' + name + '</div>'
+      '<div class="lottery-item' + (i === WINNER_POS ? ' winner' : '') + '">' + drawEscape(name) + '</div>'
     ).join('');
 
     const viewportW = overlay.querySelector('.lottery-viewport').offsetWidth || 720;
@@ -2650,8 +2994,8 @@
 
   // ── Game-Theme Engine ──
   function applyGameTheme() {
-    if (!GAME_THEME || !GAME_THEME.primary_color) return;
-    var hex = GAME_THEME.primary_color;
+    var hex = document.getElementById('cfg-accent-color')?.value || '#d7b474';
+    if (!/^#[0-9a-f]{6}$/i.test(hex)) hex = '#d7b474';
     var r = parseInt(hex.slice(1, 3), 16);
     var g = parseInt(hex.slice(3, 5), 16);
     var b = parseInt(hex.slice(5, 7), 16);
@@ -2664,7 +3008,7 @@
     if (accentColor) accentColor.value = hex;
     if (accentHex) accentHex.value = hex;
     // Optionally set default background from game banner
-    if (GAME_THEME.banner_url) {
+    if (GAME_THEME && GAME_THEME.banner_url) {
       var bgInput = document.getElementById('cfg-bg-url');
       if (bgInput && !bgInput.value) {
         bgInput.value = GAME_THEME.banner_url;
@@ -2678,15 +3022,12 @@
     openConfig() {
       var overlay = document.getElementById('config-overlay');
       overlay.style.display = 'flex';
-      requestAnimationFrame(function() { overlay.classList.add('show'); });
+      overlay.classList.add('show');
 
-      // Reset to first tab
-      document.querySelectorAll('.wizard-tab-panel').forEach(function(p) { p.classList.remove('active'); });
-      document.querySelectorAll('.wizard-nav-btn').forEach(function(b) { b.classList.remove('active'); });
-      var firstTab = document.getElementById('tab-structure');
-      var firstBtn = document.querySelector('.wizard-nav-btn');
-      if (firstTab) firstTab.classList.add('active');
-      if (firstBtn) firstBtn.classList.add('active');
+      DrawDirector.openTab('tab-preflight', document.querySelector('.wizard-nav-btn'));
+      const audio = document.querySelector('.ol-audio');
+      if (audio) document.getElementById('dd-audio-preflight').append(audio);
+      document.getElementById('dd-config-title').focus();
 
       // Apply game theme colors
       applyGameTheme();
@@ -2705,15 +3046,24 @@
     },
     closeConfig() {
       var overlay = document.getElementById('config-overlay');
+      const audio = document.querySelector('#dd-audio-preflight .ol-audio');
+      if (audio) document.getElementById('dd-audio-dock').append(audio);
       overlay.classList.remove('show');
-      setTimeout(function() { overlay.style.display = 'none'; }, 300);
+      document.getElementById('btn-init').focus();
+      overlay.style.display = 'none';
     },
-    openTab(evt, tabId) {
+    openTab(tabId, navButton) {
       document.querySelectorAll('.wizard-tab-panel').forEach(function(p) { p.classList.remove('active'); });
-      document.querySelectorAll('.wizard-nav-btn').forEach(function(b) { b.classList.remove('active'); });
+      document.querySelectorAll('.wizard-nav-btn').forEach(function(b) {
+        b.classList.remove('active');
+        b.removeAttribute('aria-current');
+      });
       var panel = document.getElementById(tabId);
       if (panel) panel.classList.add('active');
-      if (evt && evt.currentTarget) evt.currentTarget.classList.add('active');
+      if (navButton) {
+        navButton.classList.add('active');
+        navButton.setAttribute('aria-current', 'step');
+      }
       if (typeof lucide !== 'undefined') lucide.createIcons();
     },
     setStrategy(el) {
@@ -2726,6 +3076,15 @@
       });
       var delayVal = document.getElementById('delay-value');
       if (delayVal) delayVal.textContent = cfgDelay === 0 ? 'Off' : cfgDelay === -1 ? 'Manual' : cfgDelay + 's';
+      if (session && !session.finalized && ws?.readyState === WebSocket.OPEN) {
+        send({
+          action: 'update_broadcast',
+          broadcast_config: {
+            audio: window.OwnLobbyDrawAudio ? window.OwnLobbyDrawAudio.settings() : { music: true, voice: true },
+            reveal_delay_s: cfgDelay > 0 ? cfgDelay : 0,
+          },
+        });
+      }
     },
     togglePots(enabled) {
       cfgUsePots = enabled;
@@ -2772,11 +3131,14 @@
       }
       cfgRegionClash = document.getElementById('cfg-region-clash').checked;
 
-      // Build broadcast_config
-      var broadcastConfig = {};
+      // Build broadcast_config (including organizer reveal_delay_s so spectators sync suspense timing)
+      var broadcastConfig = {
+        audio: window.OwnLobbyDrawAudio ? window.OwnLobbyDrawAudio.settings() : {music: true, voice: true},
+        reveal_delay_s: cfgDelay > 0 ? cfgDelay : 0,
+      };
       var accentEl = document.getElementById('cfg-accent-color');
       var bgUrlEl = document.getElementById('cfg-bg-url');
-      if (accentEl && accentEl.value !== '#00ffaa') {
+      if (accentEl && accentEl.value) {
         broadcastConfig.accent_color = accentEl.value;
       }
       if (bgUrlEl && bgUrlEl.value.trim()) {
@@ -2806,6 +3168,11 @@
         }
       });
 
+      var preSchedEl = document.getElementById('cfg-pre-sched-enable');
+      if (preSchedEl && preSchedEl.checked) {
+        DrawDirector.savePreDrawSchedule(true);
+      }
+
       DrawDirector.closeConfig();
       send({
         action: 'init_draw',
@@ -2823,6 +3190,111 @@
       });
     },
 
+    // ── Pre-Draw Schedule & Broadcast Slates ──
+    applyPreSchedPreset(preset) {
+      var map = {
+        night_cup:      { dstart: '21:00', dend: '00:30', mpd: 8,  conc: 2, dur: 20, brk: 5 },
+        evening_league: { dstart: '19:00', dend: '22:30', mpd: 8,  conc: 2, dur: 20, brk: 5 },
+        weekend_series: { dstart: '15:00', dend: '23:00', mpd: 12, conc: 4, dur: 20, brk: 5 },
+      };
+      var p = map[preset] || map.night_cup;
+      document.querySelectorAll('[data-pre-preset]').forEach(function(b) {
+        b.classList.toggle('is-active', b.dataset.prePreset === preset);
+      });
+      var setVal = function(id, v) { var el = document.getElementById(id); if (el) el.value = v; };
+      setVal('cfg-pre-sched-dstart', p.dstart);
+      setVal('cfg-pre-sched-dend', p.dend);
+      setVal('cfg-pre-sched-mpd', p.mpd);
+      setVal('cfg-pre-sched-conc', p.conc);
+      setVal('cfg-pre-sched-dur', p.dur);
+      setVal('cfg-pre-sched-brk', p.brk);
+      var en = document.getElementById('cfg-pre-sched-enable');
+      if (en) en.checked = true;
+    },
+    savePreDrawSchedule(silent) {
+      var enabled = !!(document.getElementById('cfg-pre-sched-enable') || {}).checked;
+      var startVal = (document.getElementById('cfg-pre-sched-start') || {}).value || '';
+      if (enabled && !startVal) {
+        if (!silent) showToast('Pick a First Kickoff date & time before saving.', 'warn');
+        return;
+      }
+      var isoStart = startVal ? (startVal.length === 16 ? startVal + ':00+06:00' : startVal) : '';
+      var activePresetBtn = document.querySelector('[data-pre-preset].is-active');
+      var payload = {
+        enabled: enabled,
+        preset: activePresetBtn ? activePresetBtn.dataset.prePreset : 'night_cup',
+        start_time: isoStart,
+        daily_start: (document.getElementById('cfg-pre-sched-dstart') || {}).value || '21:00',
+        daily_end: (document.getElementById('cfg-pre-sched-dend') || {}).value || '00:30',
+        matches_per_day: parseInt((document.getElementById('cfg-pre-sched-mpd') || {}).value, 10) || 8,
+        max_concurrent: parseInt((document.getElementById('cfg-pre-sched-conc') || {}).value, 10) || 2,
+        match_duration_minutes: parseInt((document.getElementById('cfg-pre-sched-dur') || {}).value, 10) || 20,
+        break_minutes: parseInt((document.getElementById('cfg-pre-sched-brk') || {}).value, 10) || 5,
+        matchdays: [0, 1, 2, 3, 4, 5, 6],
+        notify_participants: true,
+      };
+      send({ action: 'save_pre_draw_schedule', schedule_config: payload });
+    },
+    applySlatePreset(preset) {
+      var presets = {
+        championship: {
+          open_kicker: 'Official Championship Draw',
+          open_title: '',
+          open_sub: 'The official group stage ceremony — watch live as every contender discovers their path to the trophy.',
+          close_kicker: 'Ceremony Complete',
+          close_title: 'The Groups Are Locked',
+          close_sub: 'Open the Tournament Hub to inspect your group table, kickoff schedule, and match room.',
+          close_note: 'Group Stage kicks off tonight at 9:00 PM BST',
+        },
+        kickoff: {
+          open_kicker: 'Kickoff Night Live',
+          open_title: '',
+          open_sub: '20 Players. 4 Groups. 51 Matches. One Champion.',
+          close_kicker: 'Draw Complete',
+          close_title: 'The Groups Are Set. Let the Game Begin.',
+          close_sub: 'Check your group and match schedule in the Tournament Hub.',
+          close_note: 'Match Kickoff · Tonight at 9:00 PM (BST)',
+        },
+        arena: {
+          open_kicker: 'OwnLobby Arena Live',
+          open_title: '',
+          open_sub: 'Live esports draw broadcast — groups, fixtures, and the road to the Grand Final.',
+          close_kicker: 'Broadcast Complete',
+          close_title: 'See You on the Pitch',
+          close_sub: 'Match lobbies open 15 minutes before kickoff. Stay ready in the Tournament Hub.',
+          close_note: 'First Kickoff · 9:00 PM BST (UTC+6)',
+        },
+      };
+      var p = presets[preset];
+      if (!p) return;
+      var setVal = function(id, v) { var el = document.getElementById(id); if (el) el.value = v; };
+      setVal('cfg-open-kicker', p.open_kicker);
+      setVal('cfg-open-title', p.open_title);
+      setVal('cfg-open-sub', p.open_sub);
+      setVal('cfg-close-kicker', p.close_kicker);
+      setVal('cfg-close-title', p.close_title);
+      setVal('cfg-close-sub', p.close_sub);
+      setVal('cfg-close-note', p.close_note);
+      showToast('Slate preset loaded — click Save & Push Slates Live to broadcast.', 'info');
+    },
+    saveCeremonyCopy() {
+      var val = function(id) { var el = document.getElementById(id); return el ? el.value.trim() : ''; };
+      var ytUrl = val('cfg-yt-stream-url');
+      send({
+        action: 'save_ceremony_copy',
+        ceremony_copy: {
+          opening_kicker: val('cfg-open-kicker'),
+          opening_title: val('cfg-open-title'),
+          opening_subtitle: val('cfg-open-sub'),
+          closing_kicker: val('cfg-close-kicker'),
+          closing_title: val('cfg-close-title'),
+          closing_subtitle: val('cfg-close-sub'),
+          closing_note: val('cfg-close-note'),
+        },
+        stream_youtube_url: ytUrl,
+      });
+      showToast(ytUrl ? 'Slates & OwnLobby Arena YouTube Live link updated.' : 'Broadcast opening & closing slates updated live.', 'success');
+    },
     // ── Original Actions ──
     initDraw() {
       DrawDirector.openConfig();
@@ -2835,8 +3307,8 @@
       if (btn) btn.disabled = true;
       if (!send({ action: 'draw_next' })) { drawInProgress = false; return; }
 
-      // Minimum 4s cooldown (spectator spinner is ~5.5s), or commentary delay if longer
-      var cooldownMs = Math.max(4000, (cfgDelay > 0 ? cfgDelay * 1000 : 0));
+      // Match spectator broadcast ceremony (~8.2s base + any organizer reveal delay)
+      var cooldownMs = 8200 + (cfgDelay > 0 ? cfgDelay * 1000 : 0);
       startCooldown(cooldownMs);
     },
     drawAll() {
@@ -2865,6 +3337,13 @@
       var adv = parseInt(document.getElementById('cfg-adv-count').value) || 0;
       var total = ng * gs;
       var pCount = PARTICIPANTS_DATA.length;
+      const capacity = document.getElementById('dd-preflight-capacity');
+      const advancement = document.getElementById('dd-preflight-advancement');
+      capacity.textContent = ng < 1 || gs < 2 ? 'Set group count and size' : total + ' slots for ' + pCount + ' entrants';
+      capacity.dataset.ready = String(ng >= 1 && gs >= 2 && total >= pCount);
+      advancement.textContent = adv < 1 || adv >= gs ? 'Set how many advance per group' : adv + ' per group advance';
+      advancement.dataset.ready = String(adv >= 1 && adv < gs);
+      renderLaunchStatus();
       var el = document.getElementById('arch-summary');
       if (!el) return;
       if (ng < 1 || gs < 2) {
@@ -2936,7 +3415,7 @@
       teamSelect.className = 'dd-seed-select dd-seed-team-select';
       teamSelect.innerHTML = '<option value="">— Select Team —</option>';
       PARTICIPANTS_DATA.forEach(function(p) {
-        teamSelect.innerHTML += '<option value="' + p.user_id + '">' + (p.team_name || p.display_name || 'Player #' + p.user_id) + '</option>';
+        teamSelect.innerHTML += '<option value="' + p.user_id + '">' + drawEscape(p.team_name || p.display_name || 'Player #' + p.user_id) + '</option>';
       });
 
       // Arrow
@@ -3075,7 +3554,7 @@
     html += '<div class="dd-pot-pool" data-pot="0">';
     PARTICIPANTS_DATA.forEach(function(p) {
       html += '<div class="dd-pot-chip" draggable="true" data-uid="' + (p.user_id || p.registration_id) + '">' +
-        (p.display_name || p.name) + '</div>';
+        drawEscape(p.display_name || p.name) + '</div>';
     });
     html += '</div></div>';
 
@@ -3143,10 +3622,361 @@
 
   applyGameTheme();
   preRender();
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && ws?.readyState === WebSocket.OPEN) ws.send(JSON.stringify({action: 'snapshot'}));
+  });
+  // Push organizer audio/broadcast changes live to all connected spectators (preserve reveal_delay_s)
+  document.addEventListener('draw:broadcast-config-changed', (ev) => {
+    if (session && !session.finalized && ws?.readyState === WebSocket.OPEN) {
+      ws.send(JSON.stringify({ action: 'update_broadcast', broadcast_config: { audio: ev.detail, reveal_delay_s: cfgDelay > 0 ? cfgDelay : 0 } }));
+    }
+  });
+  // Spectator Share, Copy Link, OBS Chroma URLs & Local Tab Recording (organizer-only)
+  (function initOrganizerBroadcastTools() {
+    const openEl = document.getElementById('dd-open-spec');
+    const specUrl = openEl ? new URL(openEl.getAttribute('href'), window.location.origin).href : '';
+    const greenEl = document.getElementById('dd-obs-green');
+    const magEl = document.getElementById('dd-obs-magenta');
+    if (greenEl && specUrl) greenEl.href = specUrl + '?broadcast=1&chroma=green';
+    if (magEl && specUrl) magEl.href = specUrl + '?broadcast=1&chroma=magenta';
+
+    const copyBtn = document.getElementById('dd-copy-spec');
+    const shareBtn = document.getElementById('dd-share-spec');
+    async function copySpectatorLink(btn) {
+      if (!specUrl) return;
+      try {
+        await navigator.clipboard.writeText(specUrl);
+      } catch (_) {
+        const ta = document.createElement('textarea');
+        ta.value = specUrl;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.select();
+        try { document.execCommand('copy'); } catch (__) {}
+        ta.remove();
+      }
+      if (btn) {
+        const orig = btn.textContent;
+        btn.textContent = 'Link Copied';
+        setTimeout(() => { btn.textContent = orig; }, 2200);
+      }
+      if (typeof showToast === 'function') showToast('Spectator link copied — anyone can watch without signing in.', 'success');
+    }
+    if (copyBtn) copyBtn.addEventListener('click', () => copySpectatorLink(copyBtn));
+    if (shareBtn) {
+      shareBtn.addEventListener('click', async () => {
+        if (navigator.share && specUrl) {
+          try {
+            await navigator.share({ title: document.title, text: 'Watch the Live Group Draw on OwnLobby', url: specUrl });
+            return;
+          } catch (_) {}
+        }
+        copySpectatorLink(shareBtn);
+      });
+    }
+    const recBtn = document.getElementById('dd-record-tab');
+    const recStatus = document.getElementById('dd-record-status');
+    if (recBtn && navigator.mediaDevices?.getDisplayMedia && window.MediaRecorder) {
+      recBtn.hidden = false;
+      let recorder = null, dlUrl = null;
+      recBtn.addEventListener('click', async () => {
+        if (recorder?.state === 'recording') { recorder.stop(); return; }
+        let stream = null;
+        try {
+          stream = await navigator.mediaDevices.getDisplayMedia({ video: { displaySurface: 'browser' }, audio: true });
+          recorder = new MediaRecorder(stream);
+          const chunks = [];
+          recorder.addEventListener('dataavailable', e => { if (e.data.size) chunks.push(e.data); });
+          recorder.addEventListener('stop', () => {
+            stream.getTracks().forEach(t => t.stop());
+            if (dlUrl) URL.revokeObjectURL(dlUrl);
+            const mime = recorder.mimeType || 'video/webm';
+            dlUrl = URL.createObjectURL(new Blob(chunks, { type: mime }));
+            const a = document.createElement('a');
+            a.href = dlUrl;
+            a.download = 'ownlobby-live-draw.' + (mime.includes('mp4') ? 'mp4' : 'webm');
+            a.textContent = 'Download recording';
+            a.style.color = '#ecd49a';
+            if (recStatus) recStatus.replaceChildren(a);
+            recBtn.textContent = 'Record Broadcast Tab';
+          }, { once: true });
+          stream.getVideoTracks()[0]?.addEventListener('ended', () => {
+            if (recorder?.state === 'recording') recorder.stop();
+          }, { once: true });
+          recorder.start();
+          recBtn.textContent = 'Stop Recording';
+          if (recStatus) recStatus.textContent = 'Recording locally…';
+        } catch (_) {
+          stream?.getTracks().forEach(t => t.stop());
+          if (recStatus) recStatus.textContent = 'Recording cancelled.';
+        }
+      });
+    }
+  })();
+  const SCENE_ORDER = ['waiting', 'starting_soon', 'opening', 'format', 'draw', 'groups', 'fixtures', 'bracket', 'closing'];
+  const SCENE_LABELS = {
+    waiting: 'Waiting', starting_soon: 'Starting Soon', opening: 'Opening', format: 'Format Roadmap', draw: 'Live Draw',
+    groups: 'Final Groups', fixtures: 'Fixtures', bracket: 'Stage & Bracket', closing: 'Closing',
+  };
+  let curScene = 'waiting';
+  let scenePaused = false;
+
+  function syncCeremonyUI(ceremony) {
+    if (!ceremony) return;
+    curScene = ceremony.scene || 'waiting';
+    scenePaused = !!ceremony.paused;
+    const curEl = document.getElementById('bcr-cur-scene');
+    const nextEl = document.getElementById('bcr-next-scene');
+    const pauseBtn = document.getElementById('bcr-pause-btn');
+    if (curEl) curEl.textContent = (SCENE_LABELS[curScene] || curScene) + (scenePaused ? ' (Paused)' : '');
+    const idx = SCENE_ORDER.indexOf(curScene);
+    const nxt = idx >= 0 && idx < SCENE_ORDER.length - 1 ? SCENE_ORDER[idx + 1] : 'closing';
+    if (nextEl) nextEl.textContent = SCENE_LABELS[nxt] || nxt;
+    if (pauseBtn) pauseBtn.textContent = scenePaused ? 'Resume' : 'Pause';
+    document.querySelectorAll('#bcr-scene-pills .dd-scene-pill').forEach(btn => {
+      btn.classList.toggle('active', btn.dataset.scene === curScene);
+    });
+    const isSlate = ['starting_soon', 'opening', 'format', 'fixtures', 'bracket', 'closing'].includes(curScene);
+    if (isSlate) _setProgramMonitorOpen(true);
+  }
+
+  function hydrateCeremonyForms(ceremony) {
+    if (!ceremony || !ceremony.context) return;
+    const ctx = ceremony.context;
+    const sched = ctx.pre_draw_schedule || {};
+    const enEl = document.getElementById('cfg-pre-sched-enable');
+    if (enEl && !enEl.dataset.touched) enEl.checked = !!sched.enabled;
+    const setIf = (id, val) => {
+      const el = document.getElementById(id);
+      if (el && val && !el.value) el.value = val;
+    };
+    if (sched.start_time) {
+      setIf('cfg-pre-sched-start', String(sched.start_time).slice(0, 16));
+    } else {
+      const startEl = document.getElementById('cfg-pre-sched-start');
+      if (startEl && !startEl.value) {
+        const now = new Date();
+        const pad = n => String(n).padStart(2, '0');
+        startEl.value = now.getFullYear() + '-' + pad(now.getMonth() + 1) + '-' + pad(now.getDate()) + 'T21:00';
+      }
+    }
+    if (sched.daily_start) setIf('cfg-pre-sched-dstart', sched.daily_start);
+    if (sched.daily_end) setIf('cfg-pre-sched-dend', sched.daily_end);
+    if (sched.matches_per_day) { const el = document.getElementById('cfg-pre-sched-mpd'); if (el) el.value = sched.matches_per_day; }
+    if (sched.max_concurrent) { const el = document.getElementById('cfg-pre-sched-conc'); if (el) el.value = sched.max_concurrent; }
+    if (sched.match_duration_minutes) { const el = document.getElementById('cfg-pre-sched-dur'); if (el) el.value = sched.match_duration_minutes; }
+    if (sched.break_minutes != null) { const el = document.getElementById('cfg-pre-sched-brk'); if (el) el.value = sched.break_minutes; }
+    const stEl = document.getElementById('cfg-pre-sched-status');
+    if (stEl && sched.enabled && sched.start_time) {
+      stEl.style.color = '#7ae2a8';
+      stEl.textContent = 'Active: fixtures auto-schedule from ' + String(sched.start_time).slice(0, 16).replace('T', ' ') + ' (' + (sched.daily_start || '21:00') + '–' + (sched.daily_end || '00:30') + ').';
+    }
+    const copy = ctx.ceremony_copy || {};
+    setIf('cfg-open-kicker', copy.opening_kicker);
+    setIf('cfg-open-title', copy.opening_title);
+    setIf('cfg-open-sub', copy.opening_subtitle);
+    setIf('cfg-close-kicker', copy.closing_kicker);
+    setIf('cfg-close-title', copy.closing_title);
+    setIf('cfg-close-sub', copy.closing_subtitle);
+    setIf('cfg-close-note', copy.closing_note);
+    if (ctx.stream_youtube_url) setIf('cfg-yt-stream-url', ctx.stream_youtube_url);
+  }
+
+  function _setProgramMonitorOpen(open) {
+    const box = document.getElementById('bcr-inline-monitor');
+    const frame = document.getElementById('bcr-inline-frame');
+    const btn = document.getElementById('bcr-monitor-btn');
+    if (!box || !frame) return;
+    box.style.display = open ? 'block' : 'none';
+    if (btn) btn.classList.toggle('active', !!open);
+    if (open) {
+      const specHref = document.getElementById('dd-open-spec')?.getAttribute('href') || '';
+      const target = specHref ? (specHref + '?embed=1') : '';
+      if (target && !frame.dataset.loaded) {
+        frame.src = target;
+        frame.dataset.loaded = '1';
+      }
+    }
+  }
+
+  function sendScene(scene, paused) {
+    if (!ws || ws.readyState !== WebSocket.OPEN) { showToast('Not connected to broadcast room', 'error'); return; }
+    ws.send(JSON.stringify({ action: 'set_scene', scene: scene, paused: !!paused }));
+    const label = SCENE_LABELS[scene] || scene;
+    showToast(paused ? ('Broadcast paused on ' + label) : ('On Air: ' + label + ' (synced live)'), 'success');
+    const isSlate = ['starting_soon', 'opening', 'format', 'fixtures', 'bracket', 'closing'].includes(scene);
+    if (isSlate) _setProgramMonitorOpen(true);
+  }
+
+  const PLAY_IN_ENABLED = {{ play_in_enabled|yesno:"true,false" }};
+  const PLAY_IN_CFG = {{ play_in_config_json|safe }};
+
+  function renderPreflightDiagram() {
+    const box = document.getElementById('dd-pref-format-diagram');
+    const sumEl = document.getElementById('dd-pref-diagram-summary');
+    if (!box) return;
+    const ng = Math.max(1, parseInt(document.getElementById('cfg-num-groups')?.value, 10) || (GROUP_ARCH.num_groups || ({{ participant_count|default:18 }} === 18 ? 6 : 4)));
+    const gs = Math.max(2, parseInt(document.getElementById('cfg-group-size')?.value, 10) || (GROUP_ARCH.group_size || ({{ participant_count|default:18 }} === 18 ? 3 : 4)));
+    const adv = Math.max(1, parseInt(document.getElementById('cfg-adv-count')?.value, 10) || (GROUP_ARCH.advancement_count || 2));
+    const poCg = !!GROUP_ARCH.playoff_cross_group;
+    const directTotal = poCg ? ng : (ng * adv);
+    const piEnabled = !poCg && !!PLAY_IN_ENABLED && gs > adv;
+    const piCount = piEnabled ? ng : 0;
+    const piAdv = piEnabled ? Number(PLAY_IN_CFG.advancement_count || 4) : 0;
+    const koTotal = poCg ? 12 : (directTotal + piAdv);
+    const s1Matches = ng * (gs * (gs - 1) / 2);
+    const s2Matches = piEnabled && piCount >= 2 ? (piCount * (piCount - 1) / 2) : 0;
+    const s3Matches = poCg ? 11 : Math.max(0, koTotal - 1);
+    const totalMatches = s1Matches + s2Matches + s3Matches;
+    const groupColors = ['#0a84ff', '#30d158', '#ff9f0a', '#bf5af2', '#32ade6', '#ff375f', '#64d2ff', '#ffd60a'];
+    const chips = Array.from({ length: Math.min(ng, 8) }, (_, i) => {
+      const letter = String.fromCharCode(65 + i);
+      const col = groupColors[i % groupColors.length];
+      const dots = Array.from({ length: Math.min(gs, 6) }, (_, si) => {
+        const cls = poCg
+          ? (si === 0 ? 'is-dir' : (si <= 2 ? 'is-pi' : 'is-out'))
+          : (si < adv ? 'is-dir' : (piEnabled && si === adv ? 'is-pi' : 'is-out'));
+        return '<i class="' + cls + '"></i>';
+      }).join('');
+      return '<div class="dd-bp-grp"><span class="dd-bp-badge" style="background:' + col + '">' + letter + '</span><span class="dd-bp-dots">' + dots + '</span></div>';
+    }).join('');
+    if (sumEl) {
+      sumEl.textContent = (ng * gs) + ' slots · ' + ng + ' groups × ' + gs + ' · ' + totalMatches + ' total tournament matches';
+    }
+    const stage2 = poCg
+      ? '<div class="dd-bp-arrow" aria-hidden="true">→</div>' +
+        '<div class="dd-bp-stage dd-bp-stage--pi">' +
+        '<div class="dd-bp-kicker">Playoff Round · P1–P4</div>' +
+        '<strong>8 Players → 4 Winners</strong>' +
+        '<span>A2vB3 · B2vA3 · C2vD3 · D2vC3</span>' +
+        '</div>'
+      : (piEnabled
+      ? '<div class="dd-bp-arrow" aria-hidden="true">→</div>' +
+        '<div class="dd-bp-stage dd-bp-stage--pi">' +
+        '<div class="dd-bp-kicker">Stage 2 · Second Chance</div>' +
+        '<strong>' + piCount + ' → Top ' + piAdv + ' Qualify</strong>' +
+        '<span>All #' + (adv + 1) + ' finishers · Fresh 0 pts · ' + s2Matches + ' matches</span>' +
+        '</div>'
+      : '');
+    box.innerHTML =
+      '<div class="dd-bp-stage">' +
+        '<div class="dd-bp-kicker">Stage 1 · Group Stage</div>' +
+        '<strong>' + ng + ' Groups × ' + gs + ' Players</strong>' +
+        '<div class="dd-bp-grps">' + chips + '</div>' +
+        '<span>' + (poCg ? ('1st/group Direct QF (' + directTotal + ') · 2nd–3rd Playoff · ' + s1Matches + ' matches') : ('Top ' + adv + '/group direct (' + directTotal + ') · ' + s1Matches + ' matches')) + '</span>' +
+      '</div>' +
+      stage2 +
+      '<div class="dd-bp-arrow" aria-hidden="true">→</div>' +
+      '<div class="dd-bp-stage dd-bp-stage--ko">' +
+        '<div class="dd-bp-kicker">Stage ' + ((piEnabled || poCg) ? '3' : '2') + ' · Knockout</div>' +
+        '<strong>' + (poCg ? 'QF · SF · Grand Final' : (koTotal + '-Player Bracket')) + '</strong>' +
+        '<div class="dd-bp-rungs">' + (poCg ? '<span>Playoff</span><span>QF</span><span>SF</span><span class="is-fin">Grand Final 🏆</span>' : (koTotal >= 16 ? '<span>R16</span><span>QF</span><span>SF</span><span class="is-fin">Final 🏆</span>' : '<span>QF</span><span>SF</span><span class="is-fin">Final 🏆</span>')) + '</div>' +
+        '<span>' + s3Matches + ' elimination matches → 1 Champion</span>' +
+      '</div>';
+  }
+  const origArch = window.DrawDirector?.onArchChange;
+  if (origArch && window.DrawDirector) {
+    window.DrawDirector.onArchChange = function () { origArch.apply(this, arguments); renderPreflightDiagram(); };
+  }
+  const origOpenCfg = window.DrawDirector?.openConfig;
+  if (origOpenCfg && window.DrawDirector) {
+    window.DrawDirector.openConfig = function () { origOpenCfg.apply(this, arguments); setTimeout(renderPreflightDiagram, 60); };
+  }
+  setTimeout(renderPreflightDiagram, 200);
+
+  function _previewBaseUrl() {
+    return document.getElementById('dd-open-spec')?.href || '';
+  }
+
+  function _refreshPreviewFrame() {
+    const frame = document.getElementById('bcr-preview-frame');
+    const sel = document.getElementById('bcr-pv-scene');
+    const sub = document.getElementById('bcr-preview-sub');
+    const base = _previewBaseUrl();
+    if (!frame || !base) return;
+    const sc = sel ? sel.value : '';
+    const url = sc ? (base + '?embed=1&preview=1&scene=' + encodeURIComponent(sc)) : (base + '?embed=1');
+    frame.src = url;
+    if (sub) sub.textContent = sc ? ('Safe local preview: ' + (SCENE_LABELS[sc] || sc) + ' (not broadcast yet)') : 'Following live viewer broadcast';
+  }
+
+  const pvSelect = document.getElementById('bcr-pv-scene');
+  if (pvSelect) pvSelect.addEventListener('change', _refreshPreviewFrame);
+
+  Object.assign(window.DrawDirector || {}, {
+    setScene(scene) { sendScene(scene, false); },
+    nextScene() {
+      const idx = SCENE_ORDER.indexOf(curScene);
+      const nxt = idx >= 0 && idx < SCENE_ORDER.length - 1 ? SCENE_ORDER[idx + 1] : 'closing';
+      sendScene(nxt, false);
+    },
+    toggleScenePause() { sendScene(curScene, !scenePaused); },
+    toggleProgramMonitor() {
+      const box = document.getElementById('bcr-inline-monitor');
+      _setProgramMonitorOpen(!box || box.style.display === 'none');
+    },
+    openPreview() {
+      const m = document.getElementById('bcr-preview-modal');
+      if (!m) return;
+      m.hidden = false;
+      _refreshPreviewFrame();
+    },
+    closePreview() {
+      const m = document.getElementById('bcr-preview-modal');
+      const frame = document.getElementById('bcr-preview-frame');
+      if (m) m.hidden = true;
+      if (frame) frame.src = 'about:blank';
+    },
+    setPreviewAspect(mode) {
+      const st = document.getElementById('bcr-preview-stage');
+      if (st) st.dataset.aspect = mode === 'wide' ? 'wide' : 'mobile';
+      document.getElementById('bcr-pv-mobile')?.classList.toggle('active', mode !== 'wide');
+      document.getElementById('bcr-pv-wide')?.classList.toggle('active', mode === 'wide');
+    },
+    broadcastPreviewedScene() {
+      const sel = document.getElementById('bcr-pv-scene');
+      if (sel && sel.value) {
+        sendScene(sel.value, false);
+        showToast('Broadcast switched to ' + (SCENE_LABELS[sel.value] || sel.value), 'success');
+      } else {
+        showToast('Already following live broadcast', 'info');
+      }
+    },
+  });
+
   connect();
 })();
 </script>
-<link rel="stylesheet" href="{% static 'tournaments/draw/draw-audio.css' %}?v={{ STATIC_VERSION }}">
-<script src="{% static 'tournaments/draw/draw-audio.js' %}?v={{ STATIC_VERSION }}"></script>
+<link rel="stylesheet" href="{% static_hashed 'tournaments/draw/draw-audio.css' %}">
+<script src="{% static_hashed 'tournaments/draw/draw-audio.js' %}"></script>
+<script nonce="{{ request.csp_nonce }}">
+  const configDialog = document.getElementById('config-overlay');
+  configDialog.addEventListener('keydown', function (event) {
+    if (event.key === 'Escape' && !configDialog.querySelector('.ol-audio__panel:not([hidden])')) {
+      DrawDirector.closeConfig();
+      return;
+    }
+    if (event.key !== 'Tab') return;
+    const controls = Array.from(configDialog.querySelectorAll('a[href], button, input, select, textarea'))
+      .filter(el => !el.disabled && el.tabIndex >= 0 && el.getClientRects().length);
+    const first = controls[0];
+    const last = controls[controls.length - 1];
+    if (event.shiftKey && (document.activeElement === first || document.activeElement.tabIndex === -1)) {
+      event.preventDefault();
+      last?.focus();
+    } else if (!event.shiftKey && document.activeElement === last) {
+      event.preventDefault();
+      first?.focus();
+    }
+  });
+  const directorAudio = document.querySelector('.ol-audio');
+  if (directorAudio) {
+    document.getElementById('dd-audio-dock').append(directorAudio);
+    document.getElementById('dd-audio-fallback').remove();
+  } else {
+    document.getElementById('dd-audio-fallback').textContent = 'Audio controls are unavailable on this page.';
+  }
+</script>
 <script src="{% static 'js/csp-delegator.js' %}"></script>
 {% endblock %}

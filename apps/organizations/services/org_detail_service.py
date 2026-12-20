@@ -210,7 +210,7 @@ def get_org_detail_context(org_slug, viewer):
         avatar = ''
         if hasattr(m.user, 'profile'):
             try:
-                avatar = m.user.profile.avatar.url if m.user.profile.avatar else ''
+                avatar = m.user.profile.get_avatar_url() or ''
             except (ValueError, AttributeError):
                 avatar = ''
         org_members.append({

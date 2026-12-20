@@ -210,7 +210,7 @@
           ? 'Staff-managed room — players see the room details once shared here.'
           : 'You are Host (Side 1). Share room details so both players can join the same match instance.';
 
-        return '<section class="glass-panel rounded-2xl p-5 md:p-7 border-t-4 border-ac">' +
+        return '<section class="room-stage room-lobby-stage" data-lobby-state="setup">' +
           '<div class="flex items-center gap-2 mb-1">' +
           '<p class="text-[10px] font-black uppercase tracking-widest text-gray-500">Lobby Setup</p>' +
           policyBadge +
@@ -219,14 +219,14 @@
           '<p class="text-xs text-gray-400 mt-1 mb-4">' + c.esc(policyNote) + '</p>' +
           publishedBadge +
           '<form id="credentials-form" class="mt-2 grid grid-cols-1 md:grid-cols-2 gap-3">' + fieldsHtml +
-          '<div class="md:col-span-2 flex flex-wrap items-center justify-end gap-2 pt-1">' +
+          '<div class="room-lobby-actions md:col-span-2 flex flex-wrap items-center justify-end gap-2 pt-1">' +
           '<button type="submit" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-ac text-black text-xs font-black uppercase tracking-wider shadow-[0_0_16px_rgba(var(--ar),var(--ag),var(--ab),0.25)] ' + (disabled ? 'opacity-50 cursor-not-allowed' : 'hover:brightness-110 active:scale-95 transition-all') + '" ' + (disabled ? 'disabled' : '') + '>' +
-          '<i data-lucide="send" class="w-3.5 h-3.5"></i>' + (hasCredentials ? 'Update &amp; Reshare' : 'Publish Room Details') + '</button>' +
+          '<i data-lucide="send" class="w-3.5 h-3.5"></i>' + (hasCredentials ? 'Reshare details' : 'Share room details') + '</button>' +
           '<button type="button" data-action="start-live" class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border text-xs font-bold uppercase tracking-wider transition-all ' +
           (hasCredentials ? 'border-emerald-400/40 bg-emerald-500/15 text-emerald-200 shadow-[0_0_12px_rgba(52,211,153,0.15)] ' : 'border-white/20 bg-white/5 text-white/70 ') +
           ((!canStartLive || startLiveBlocked) ? 'opacity-50 cursor-not-allowed' : 'hover:brightness-110 active:scale-95') + '" ' + ((!canStartLive || startLiveBlocked) ? 'disabled' : '') + '>' +
           '<i data-lucide="flag" class="w-3.5 h-3.5"></i>' +
-          (beforeKickoff ? '<span>Live in <span data-kickoff-countdown="' + c.esc(kickoffIso) + '" class="tabular-nums font-black text-ac">' + c.esc(countdownText) + '</span></span>' : 'Mark Match Live') +
+          (beforeKickoff ? '<span>Live in <span data-kickoff-countdown="' + c.esc(kickoffIso) + '" class="tabular-nums font-black text-ac">' + c.esc(countdownText) + '</span></span>' : 'Go live') +
           '</button>' +
           '</div></form></section>';
       }
@@ -241,14 +241,14 @@
                           : credPolicy === 'staff'     ? 'Staff'
                           : c.esc(hostName);
 
-        return '<section class="glass-panel rounded-2xl p-5 md:p-7 border-t-4 border-emerald-400/60">' +
+        return '<section class="room-stage room-lobby-stage" data-lobby-state="published">' +
           '<div class="flex items-center justify-between mb-5">' +
           '<div>' +
           '<div class="flex items-center gap-2 mb-1">' +
           '<span class="w-2 h-2 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.6)]"></span>' +
           '<p class="text-[10px] font-black uppercase tracking-widest text-emerald-400">Room Ready</p>' +
           '</div>' +
-          '<h3 class="text-xl md:text-2xl font-black text-white">Match Room Details</h3>' +
+          '<h3 class="text-xl md:text-2xl font-black text-white">Join the game lobby</h3>' +
           '<p class="text-xs text-gray-400 mt-1">' + publisherLabel + ' published the room. Join the lobby, then return to submit your result.</p>' +
           '</div>' +
           '<div class="shrink-0 w-12 h-12 rounded-xl bg-emerald-500/15 border border-emerald-400/25 flex items-center justify-center">' +
@@ -256,7 +256,6 @@
           '</div>' +
           '</div>' +
           '<div class="space-y-2">' + credsHtml + '</div>' +
-          '<p class="text-[10px] text-gray-500 mt-4 text-center">After the game ends, return here to submit your result score.</p>' +
           '</section>';
       }
 
@@ -264,7 +263,7 @@
       var waitingPublisher = credPolicy === 'organizer' ? 'Organizer'
                           : credPolicy === 'staff'     ? 'Staff'
                           : hostName + ' (Host)';
-      return '<section class="glass-panel rounded-2xl p-6 md:p-8 border-t-4 border-ac">' +
+      return '<section class="room-stage room-lobby-stage" data-lobby-state="waiting">' +
         '<p class="text-[10px] font-black uppercase tracking-widest text-gray-500 mb-4">Lobby Setup</p>' +
         '<div class="flex flex-col items-center justify-center text-center py-6 md:py-10">' +
         '<div class="relative w-16 h-16 mb-5">' +

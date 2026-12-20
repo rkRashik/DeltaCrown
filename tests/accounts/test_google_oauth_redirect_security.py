@@ -15,6 +15,7 @@ def google_exchange(settings, monkeypatch):
         return_value={
             "sub": "redirect-qa",
             "email": "redirect-qa@example.com",
+            "hd": "example.com",
             "email_verified": True,
         }
     )
@@ -70,12 +71,13 @@ def test_failed_exchange_consumes_state_without_authenticating(client, google_ex
 
 @pytest.mark.django_db
 def test_stale_unsafe_session_next_is_checked_again_at_callback(client, google_exchange):
+    client.get(reverse("account:google_login"))
     session = client.session
-    session["google_oauth_state"] = "local-qa-state"
+    state = session["google_oauth_state"]
     session["google_oauth_next"] = "https://foreign.example/"
     session.save()
     response = client.get(
-        reverse("account:google_callback"), {"state": "local-qa-state", "code": "qa-code"}
+        reverse("account:google_callback"), {"state": state, "code": "qa-code"}
     )
     assert response.url == reverse("siteui:homepage")
 
@@ -131,3 +133,56 @@ def test_nonboolean_email_verification_cannot_link_an_existing_google_account(
     assert response.url == reverse("account:login")
     assert not client.session.get("_auth_user_id")
     assert not GoogleIdentity.objects.filter(google_sub="malformed-verification-qa").exists()
+
+
+@pytest.mark.django_db
+def test_quick_join_session_loss_recovers_navigation_without_authentication(client, google_exchange):
+    from django.test import Client
+    target = "/j/local-qa-link/"
+    client.get(reverse("account:google_login"), {"next": target})
+    state = client.session["google_oauth_state"]
+    other_browser = Client()
+    response = other_browser.get(reverse("account:google_callback"), {"state": state, "code": "qa-code"})
+    assert response.url == target + "?google_retry=1"
+    assert not other_browser.session.get("_auth_user_id")
+    google_exchange.assert_not_called()
+    # Original session can still finish; replay cannot authenticate another browser.
+    response = client.get(reverse("account:google_callback"), {"state": state, "code": "qa-code"})
+    assert response.url == target
+    google_exchange.assert_called_once()
+    response = other_browser.get(reverse("account:google_callback"), {"state": state + "x", "code": "qa-code"})
+    assert response.url == reverse("account:login")
+    assert not other_browser.session.get("_auth_user_id")
+    google_exchange.assert_called_once()
+
+
+@pytest.mark.django_db
+def test_quick_join_google_start_in_webview_does_not_initiate_oauth(client, google_exchange):
+    target = "/j/local-qa-link/?lang=en"
+    response = client.get(reverse("account:google_login"), {"next": target},
+                          HTTP_USER_AGENT="Mozilla/5.0 (Linux; Android 14) [FB_IAB/MESSENGER;FBAV/450.0;]")
+    assert response.url == target
+    assert "google_oauth_state" not in client.session
+    google_exchange.assert_not_called()
+
+
+@pytest.mark.django_db
+def test_google_start_moves_to_callback_origin_before_setting_state(client, google_exchange, settings):
+    settings.SITE_URL = "https://ownlobby.com"
+    target = "/j/local-qa-link/"
+    response = client.get(reverse("account:google_login"), {"next": target}, HTTP_HOST="deltacrown.xyz", secure=True)
+    assert response.url.startswith("https://ownlobby.com" + reverse("account:google_login") + "?")
+    assert "google_oauth_state" not in client.session
+
+
+@pytest.mark.django_db
+def test_quick_join_provider_failure_returns_to_entry(client, google_exchange):
+    target = "/j/local-qa-link/"
+    google_exchange.side_effect = ValueError("synthetic provider failure")
+    client.get(reverse("account:google_login"), {"next": target})
+    state = client.session["google_oauth_state"]
+    response = client.get(reverse("account:google_callback"), {"state": state, "code": "qa-code"})
+    assert response.url == target + "?google_retry=1"
+    assert "google_oauth_state" not in client.session
+    assert not client.session.get("_auth_user_id")
+    google_exchange.assert_called_once()

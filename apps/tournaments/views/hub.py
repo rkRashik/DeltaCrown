@@ -1,5 +1,5 @@
 """
-Tournament Hub — Participant Dashboard & Match Lobby (v3).
+Tournament Hub — Participant Dashboard & Match Lobby.
 
 The Hub is the player's unified "Mission Control" combining:
 - Command Center (overview, countdown, announcements)
@@ -15,6 +15,8 @@ import json
 import logging
 from datetime import timedelta
 from urllib.parse import urlencode
+
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core.cache import cache
@@ -50,7 +52,7 @@ from apps.tournaments.models.prize import PrizeTransaction
 from apps.tournaments.services.lobby_service import LobbyService
 from apps.tournaments.views.detail import participant_checkin
 from apps.tournaments.services.rich_text import render_rich_text
-from apps.tournaments.services.match_lobby_service import ensure_match_lobby_info, hydrate_match_lobby_info
+from apps.tournaments.services.match_lobby_service import ensure_match_lobby_info, hydrate_match_lobby_info, public_lobby_info
 from apps.common.display_time import format_local
 
 logger = logging.getLogger(__name__)
@@ -1000,25 +1002,25 @@ def _build_hub_completed_command_center(
     if is_my_win:
         badge_label = 'Champion'
         badge_tone = 'success'
-        title = '🏆 Tournament Champion'
+        title = 'Tournament champion'
         subtitle = f'You won {tournament.name}. Final standings are now available.'
         outcome_state = 'champion'
     elif is_runner_up:
         badge_label = 'Runner-Up'
         badge_tone = 'success'
-        title = '🥈 Runner-Up Finish'
+        title = 'Runner-up finish'
         subtitle = f'Top-2 finish in {tournament.name}. Strong run — review the final standings below.'
         outcome_state = 'runner_up'
     elif is_third:
         badge_label = 'Third Place'
         badge_tone = 'success'
-        title = '🥉 Third-Place Finish'
+        title = 'Third-place finish'
         subtitle = f'Bronze medal in {tournament.name}. Review your placement and prizes below.'
         outcome_state = 'third_place'
     elif finalized and winner_name:
         badge_label = 'Completed'
         badge_tone = 'info'
-        title = f'🏆 Champion: {winner_name}'
+        title = f'Champion: {winner_name}'
         subtitle = (
             f'{tournament.name} is over. Final standings, prizes, and achievements '
             f'are now available on the Hub.'
@@ -1027,7 +1029,7 @@ def _build_hub_completed_command_center(
     else:
         badge_label = 'Completed'
         badge_tone = 'info'
-        title = 'Tournament Completed'
+        title = 'Tournament complete'
         subtitle = (
             f'{tournament.name} has concluded. Final standings and rewards are being finalized.'
         )
@@ -1048,8 +1050,8 @@ def _build_hub_completed_command_center(
         'countdown_mode': 'static',
         'countdown_text': 'COMPLETED',
         'hint': 'View final standings and prizes for this tournament.',
-        'cta_label': 'View Final Standings',
-        'cta_action': 'open_bracket',
+        'cta_label': 'View results',
+        'cta_action': 'open_results',
         'cta_url': standings_url,
         'cta_disabled': False,
         'match_id': None,
@@ -1178,7 +1180,8 @@ def _resolve_hub_command_center_core(
 
     if is_staff_view:
         return _build_hub_operations_command_center(tournament, payload)
-    if not participant_ids:
+    if (tournament.status == Tournament.CANCELLED or not participant_ids
+            or getattr(registration, 'status', None) not in (Registration.CONFIRMED, Registration.AUTO_APPROVED)):
         return payload
 
     terminal_states = {
@@ -1266,15 +1269,21 @@ def _resolve_hub_command_center_core(
                     'opponent_known': True,
                 })
                 return payload
+            # A fixture result alone cannot settle advancement in league, group or
+            # double-elimination play. Those formats publish progression separately.
+            is_knockout_result = latest_terminal and (
+                tournament.format == Tournament.SINGLE_ELIMINATION
+                or (tournament.format == Tournament.GROUP_PLAYOFF and latest_terminal.bracket_id)
+            )
             terminal_eliminated = bool(
-                latest_terminal
+                is_knockout_result
                 and (
                     (latest_terminal.winner_id and latest_terminal.winner_id not in participant_ids)
                     or (latest_terminal.loser_id and latest_terminal.loser_id in participant_ids)
                 )
             )
             terminal_advanced = bool(
-                latest_terminal
+                is_knockout_result
                 and latest_terminal.winner_id
                 and latest_terminal.winner_id in participant_ids
             )
@@ -1649,8 +1658,10 @@ def _resolve_hub_command_center_core(
         except Bracket.DoesNotExist:
             match_round_name = f'Round {target.round_number}'
     else:
-        # Bracket-less matches are only a group stage when the format has groups.
-        match_stage_label = 'Group Stage' if tournament.format == Tournament.GROUP_PLAYOFF else ''
+        # Bracket-less matches are only a group stage when the format has groups; name the group when known.
+        lobby = target.lobby_info if isinstance(target.lobby_info, dict) else {}
+        group_name = str(lobby.get('group_label') or lobby.get('group_name') or '').strip()
+        match_stage_label = (group_name or 'Group Stage') if tournament.format == Tournament.GROUP_PLAYOFF else ''
         match_round_name = f'Round {target.round_number}' if target.round_number else ''
 
     payload_match_id = target.id if target else None
@@ -1687,6 +1698,44 @@ def _resolve_hub_command_center_core(
     return payload
 
 
+# Match-day tracker: which of Check in / Room / Play / Result the participant is on, by command state.
+_MATCH_DAY_STEPS = (
+    ('check_in', 'Check in', 'shield-check'),
+    ('room', 'Room', 'door-open'),
+    ('play', 'Play', 'swords'),
+    ('result', 'Result', 'flag'),
+)
+_MATCH_DAY_STEP_AT = {
+    'scheduled': 0, 'awaiting_schedule': 0, 'opponent_pending': 0, 'check_in': 0,
+    'ready': 1, 'live': 2, 'result_pending': 3, 'disputed': 3, 'lobby_expired': 1,
+}
+
+
+# Words the Hub uses for the same thing in each family of game (tab names in the dock and sidebar).
+_HUB_TERMS = {
+    'efootball': {'fixtures': 'Fixtures', 'table': 'Table'},
+    'br': {'fixtures': 'Lobbies', 'table': 'Standings'},
+    'vs': {'fixtures': 'Matches', 'table': 'Standings'},
+}
+
+
+def hub_terms(game):
+    from apps.tournaments.views.live import _detect_game_family
+    return _HUB_TERMS[_detect_game_family(game)]
+
+
+def _match_day_steps(state_key):
+    """Four-step tracker for the match pass; empty when the state has no match-day journey."""
+    at = _MATCH_DAY_STEP_AT.get(state_key)
+    if at is None:
+        return []
+    return [
+        {'key': key, 'label': label, 'icon': icon,
+         'status': 'done' if idx < at else 'now' if idx == at else 'todo'}
+        for idx, (key, label, icon) in enumerate(_MATCH_DAY_STEPS)
+    ]
+
+
 def _resolve_hub_command_center(*args, **kwargs):
     """Persisted-state presentation of the participant's situation, with an explicit `state_key`.
 
@@ -1703,18 +1752,22 @@ def _resolve_hub_command_center(*args, **kwargs):
         else:
             payload['state_key'] = 'no_match'
     payload.setdefault('opponent_known', False)
+    payload['steps'] = _match_day_steps(payload['state_key']) if payload.get('show') else []
 
     # Attendance check-in usually opens before any match exists; it is then the player's next step.
     registration = args[1] if len(args) > 1 else kwargs.get('registration')
     record = kwargs.get('check_in')
     if (payload['state_key'] == 'no_match' and kwargs.get('check_in_status') == 'open'
-            and not kwargs.get('is_staff_view') and getattr(registration, 'status', '') == 'confirmed'
+            and not kwargs.get('is_staff_view')
+            and getattr(registration, 'status', '') in (Registration.CONFIRMED, Registration.AUTO_APPROVED)
             and not (record and record.is_checked_in)):
         payload.update(
             show=True, state_key='check_in', badge_label='Check-in open', badge_tone='warning',
             title='Check in now', subtitle='Confirm that you are playing before check-in closes.',
+            countdown_label='Check-in', countdown_text='Open',
             cta_label='Check in now', cta_action='check_in', cta_url='',
             cta_disabled=bool(kwargs.get('hub_critical_locked')),
+            steps=_match_day_steps('check_in'),
         )
     return payload
 
@@ -1792,7 +1845,7 @@ def _build_hub_lifecycle_pipeline(tournament, *, command_center=None, completion
         active_key = 'rewards'
 
     steps = [
-        {'key': 'registered', 'label': 'Registered', 'icon': 'check'},
+        {'key': 'registered', 'label': 'Entry', 'icon': 'check'},
         {'key': 'drawn', 'label': 'Drawn', 'icon': 'shuffle'},
         {'key': 'scheduled', 'label': 'Scheduled', 'icon': 'calendar-check'},
         {'key': 'live_ops', 'label': 'Playing', 'icon': 'swords'},
@@ -1969,7 +2022,7 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         check_in = _hub_check_in_record(tournament, registration, user)
 
     # ── Phase Countdown ─────────────────────────────────
-    phase_event = _get_next_phase_event(tournament, lobby, now)
+    phase_event = _get_next_phase_event(tournament, lobby, now, completed=hub_completion_payload.get('completed'))
 
     # ── Roster / Squad ──────────────────────────────────
     squad = []
@@ -2372,6 +2425,13 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
                 break
 
     hub_primary_alert = hub_recent_alerts[0] if hub_recent_alerts else None
+    if hub_primary_alert:
+        from django.utils.http import url_has_allowed_host_and_scheme
+
+        if not url_has_allowed_host_and_scheme(
+            hub_primary_alert['target_url'], {request.get_host()}, require_https=request.is_secure()
+        ):
+            hub_primary_alert = {**hub_primary_alert, 'target_url': ''}
 
     # ── Team info ────────────────────────────────────────
     team = None
@@ -2433,18 +2493,6 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         hub_critical_locked=hub_critical_locked,
         is_staff_view=is_staff_view,
     )
-    if hub_completion_payload.get('completed'):
-        outcome_state = hub_command_center.get('outcome_state')
-        if outcome_state == 'champion':
-            hub_command_center['title'] = 'Tournament Champion'
-        elif outcome_state == 'runner_up':
-            hub_command_center['title'] = 'Runner-Up Finish'
-        elif outcome_state == 'third_place':
-            hub_command_center['title'] = 'Third-Place Finish'
-        elif hub_command_center.get('champion_name'):
-            hub_command_center['title'] = f"Champion: {hub_command_center['champion_name']}"
-        hub_command_center['cta_label'] = 'View Hall of Champions'
-        hub_command_center['cta_action'] = 'open_results'
     hub_lifecycle_pipeline = _build_hub_lifecycle_pipeline(
         tournament,
         command_center=hub_command_center,
@@ -2494,41 +2542,45 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
     )
 
     # T2-1: Stage-specific badge text for GROUP_PLAYOFF tournaments
+    from apps.tournaments.services.play_in_stage_service import (
+        PlayInStageService,
+        get_play_in_config,
+    )
+    from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+    playoff_cross_group = is_playoff_cross_group_mode(tournament)
     current_stage = getattr(tournament, 'get_current_stage', lambda: None)()
+    play_in_cfg = get_play_in_config(tournament)
     stage_display = None
     if current_stage == 'group_stage':
         stage_display = 'Group Stage'
+    elif current_stage == 'play_in_stage':
+        stage_display = play_in_cfg.get('name') or 'Second Chance Group'
     elif current_stage == 'knockout_stage':
         stage_display = 'Knockout Stage'
 
-    # T2-2: Participant progression messaging for GROUP_PLAYOFF knockout stage
+    # T2-2: Participant progression messaging for multi-stage GROUP_PLAYOFF tournaments
     participant_progression = None
-    if current_stage == 'knockout_stage' and request.user.is_authenticated:
+    if current_stage in ('play_in_stage', 'knockout_stage') and request.user.is_authenticated:
         try:
-            from apps.tournaments.models import GroupStanding
-            gs = GroupStanding.objects.filter(
-                group__tournament=tournament,
-                user=request.user,
-                is_deleted=False,
-            ).select_related('group').first()
-            if gs:
-                if gs.is_advancing:
-                    participant_progression = {
-                        'advanced': True,
-                        'message': f'You advanced from {gs.group.name} — Knockout stage is live',
-                        'group_name': gs.group.name,
-                        'rank': gs.rank,
-                    }
-                else:
-                    participant_progression = {
-                        'advanced': False,
-                        'message': f'Eliminated in {gs.group.name} (Rank #{gs.rank}) — Watch the Knockout',
-                        'group_name': gs.group.name,
-                        'rank': gs.rank,
-                    }
+            pid = (registration.team_id if (is_team and registration) else request.user.id)
+            stage_status = PlayInStageService.get_participant_stage_status(tournament, pid)
+            if stage_status:
+                participant_progression = {
+                    'advanced': stage_status['code'] in ('direct_knockout_waiting', 'direct_qf_waiting', 'playoff_round_waiting', 'knockout_active', 'second_chance', 'champion', 'runner_up'),
+                    'code': stage_status['code'],
+                    'tone': stage_status.get('tone', 'info'),
+                    'label': stage_status.get('label', ''),
+                    'message': f"{stage_status.get('label', '')} — {stage_status.get('detail', '')}".strip(' —'),
+                    'group_name': stage_status.get('group_name', ''),
+                    'rank': stage_status.get('rank'),
+                }
         except Exception:
             pass
 
+    from apps.tournaments.security.visibility import can_view_tournament
+
+    share_path = reverse('tournaments:detail', kwargs={'slug': tournament.slug})
+    can_share = can_view_tournament(None, tournament)
     context = {
         'tournament': tournament,
         'registration': registration,
@@ -2540,6 +2592,7 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         'effective_status_display': effective_status_display,
         'current_stage': current_stage,
         'stage_display': stage_display,
+        'playoff_cross_group': playoff_cross_group,
         'participant_progression': participant_progression,
         'hub_completion_payload': hub_completion_payload,
         'is_post_completion': bool(hub_completion_payload.get('completed')),
@@ -2554,8 +2607,15 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
 
         # Phase
         'phase_event': phase_event,
+        'hub_share_url': request.build_absolute_uri(share_path) if can_share else '',
+        'hub_invite_url': request.build_absolute_uri(reverse('tournaments:register', kwargs={'slug': tournament.slug})) if can_share else '',
+        'hub_registration_open': effective_status == Tournament.REGISTRATION_OPEN and tournament.is_registration_open(),
+        'hub_show_capacity': tournament.max_participants > 0 and effective_status in (Tournament.REGISTRATION_OPEN, Tournament.PUBLISHED),
         'hub_command_center': hub_command_center,
+        'hub_has_bracket': Bracket.objects.filter(tournament=tournament).exists(),
+        'hub_participation': _build_hub_participation(tournament, registration, request.user, check_in=check_in) if registration else None,
         'hub_lifecycle_pipeline': hub_lifecycle_pipeline,
+        'hub_terms': hub_terms(tournament.game),
         'hub_official_pass': hub_official_pass,
         'hub_has_claimable_prize': hub_has_claimable_prize,
 
@@ -2651,6 +2711,47 @@ def _build_hub_context(request, tournament, registration, query_suffix='', is_st
         'hub_recent_alerts': hub_recent_alerts,
         'hub_primary_alert': hub_primary_alert,
     }
+
+    # Share Clips configuration for Hub tab & match history actions
+    try:
+        from apps.tournaments.models.clip import ClipSubmission
+        from apps.tournaments.services import clip_submission_service as clip_svc
+        from apps.tournaments.views.clips import build_clips_client_config
+
+        clip_settings = clip_svc.get_or_create_clip_settings(tournament)
+        drive_ready = clip_svc.drive_ready(clip_settings, tournament)
+        clips_enabled = bool(clip_settings.enabled and drive_ready)
+        if clip_settings.access_policy == clip_settings.ACCESS_MEMBERS_ONLY and not registration:
+            clips_enabled = False
+        participant_matches = clip_svc.get_participant_matches(tournament, user)
+        clips_config = build_clips_client_config(
+            tournament=tournament,
+            clip_settings=clip_settings,
+            source=ClipSubmission.SOURCE_HUB,
+            matches=participant_matches,
+        )
+        clips_config['enabled'] = clips_enabled
+        clips_config['csrfToken'] = ''  # populated client-side from #hub-shell data-csrf-token
+        context.update({
+            'clips_enabled': clips_enabled,
+            'clips_config': clips_config,
+            'clips_config_json': json.dumps(clips_config),
+            'participant_matches': participant_matches,
+            'clips_publication_notice': clip_settings.effective_publication_notice,
+            'clips_max_file_size_mb': clip_settings.max_file_size_mb,
+            'clips_max_files_per_session': clip_settings.max_files_per_session,
+        })
+    except Exception:
+        context.update({
+            'clips_enabled': False,
+            'clips_config': {'enabled': False},
+            'clips_config_json': '{"enabled":false}',
+            'participant_matches': [],
+            'clips_publication_notice': '',
+            'clips_max_file_size_mb': 500,
+            'clips_max_files_per_session': 10,
+        })
+
     return context
 
 
@@ -2740,11 +2841,27 @@ def _build_status_detail(registration, check_in, tournament, now):
     return detail
 
 
-def _get_next_phase_event(tournament, lobby, now):
+def _get_next_phase_event(tournament, lobby, now, *, completed=False):
     """Determine the next critical event for the countdown."""
     events = []
 
-    if tournament.registration_start and now < tournament.registration_start:
+    status = Tournament.COMPLETED if completed else tournament.status
+    has_drawn_groups = Group.objects.filter(tournament=tournament, is_deleted=False).exists()
+    reg_closed_by_capacity = bool(
+        tournament.max_participants
+        and Registration.objects.filter(
+            tournament=tournament,
+            status__in=[Registration.CONFIRMED, Registration.AUTO_APPROVED],
+            is_deleted=False,
+        ).count() >= tournament.max_participants
+    )
+    can_open_entries = (
+        status in (Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN)
+        and not has_drawn_groups
+        and not reg_closed_by_capacity
+    )
+    event_upcoming = status in (Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN, Tournament.REGISTRATION_CLOSED)
+    if can_open_entries and tournament.registration_start and now < tournament.registration_start:
         events.append({
             'label': 'Registration Opens',
             'target': tournament.registration_start.isoformat(),
@@ -2752,7 +2869,7 @@ def _get_next_phase_event(tournament, lobby, now):
             'type': 'info',
         })
 
-    if tournament.registration_end and now < tournament.registration_end:
+    if can_open_entries and tournament.registration_end and now < tournament.registration_end:
         events.append({
             'label': 'Registration Closes',
             'target': tournament.registration_end.isoformat(),
@@ -2760,7 +2877,7 @@ def _get_next_phase_event(tournament, lobby, now):
             'type': 'warning',
         })
 
-    if lobby and lobby.check_in_opens_at and now < lobby.check_in_opens_at:
+    if event_upcoming and lobby and lobby.check_in_required and lobby.check_in_opens_at and now < lobby.check_in_opens_at:
         events.append({
             'label': 'Check-In Opens',
             'target': lobby.check_in_opens_at.isoformat(),
@@ -2768,7 +2885,7 @@ def _get_next_phase_event(tournament, lobby, now):
             'type': 'info',
         })
 
-    if lobby and lobby.check_in_closes_at and now < lobby.check_in_closes_at:
+    if (event_upcoming or status == Tournament.LIVE) and lobby and lobby.check_in_required and lobby.check_in_closes_at and now < lobby.check_in_closes_at:
         events.append({
             'label': 'Check-In Closes',
             'target': lobby.check_in_closes_at.isoformat(),
@@ -2776,7 +2893,7 @@ def _get_next_phase_event(tournament, lobby, now):
             'type': 'danger',
         })
 
-    if tournament.tournament_start and now < tournament.tournament_start:
+    if event_upcoming and tournament.tournament_start and now < tournament.tournament_start:
         events.append({
             'label': 'Tournament Starts',
             'target': tournament.tournament_start.isoformat(),
@@ -2787,13 +2904,23 @@ def _get_next_phase_event(tournament, lobby, now):
     # Return earliest upcoming event
     if events:
         events.sort(key=lambda e: e['_target_dt'])
-        event = events[0]
-        event.pop('_target_dt', None)
+        event, *later = events
+        event.pop('_target_dt')
+        try:
+            event_zone = ZoneInfo(tournament.timezone_name or 'Asia/Dhaka')
+        except (ZoneInfoNotFoundError, ValueError):
+            event_zone = timezone.get_current_timezone()
+        event['upcoming'] = [
+            {'label': item['label'], 'target': item['target'],
+             'display': timezone.localtime(item['_target_dt'], event_zone).strftime('%d %b, %I:%M %p %Z')}
+            for item in later
+        ]
         return event
     return {
-        'label': 'Tournament In Progress',
+        'label': '',
         'target': None,
         'type': 'success',
+        'upcoming': [],
     }
 
 
@@ -2806,14 +2933,136 @@ def _registration_status_label(registration, check_in):
     if not registration:
         return 'Staff / Organizer'
     status_map = {
-        'confirmed': 'Registered',
-        'auto_approved': 'Registered',
+        'confirmed': 'Confirmed',
+        'auto_approved': 'Confirmed',
         'pending': 'Pending Approval',
         'payment_submitted': 'Payment Under Review',
         'needs_review': 'Under Review',
         'waitlisted': 'Waitlisted',
     }
-    return status_map.get(registration.status, 'Registered')
+    return status_map.get(registration.status, 'Entry received')
+
+
+def _build_hub_participation(tournament, registration, user, *, check_in=None):
+    """Where the player's entry stands and what happens next, from persisted state only.
+
+    Shown on the Overview whenever there is no match to act on.
+    """
+    def when(value):
+        if not value:
+            return ''
+        try:
+            local = timezone.localtime(value, ZoneInfo(tournament.timezone_name or 'Asia/Dhaka'))
+        except (ZoneInfoNotFoundError, ValueError):
+            local = timezone.localtime(value)
+        return f"{local.day} {local:%b}, {local:%I:%M %p}".replace(', 0', ', ')
+
+    def state(key, tone, label, title, message, next_step, action=None, *, action_url=''):
+        return {'key': key, 'tone': tone, 'label': label, 'title': title, 'message': message, 'next_step': next_step,
+                'action_label': action[0] if action else '', 'action_tab': action[1] if action else '',
+                'action_url': action_url}
+
+    status = getattr(registration, 'status', '')
+    preparation = ('Read the rules', 'rulebook') if (tournament.rules_text or tournament.rules_pdf) else ('View resources', 'resources')
+    has_groups = tournament.format == Tournament.GROUP_PLAYOFF
+    draw_word = 'group draw' if has_groups else 'draw'
+
+    if _is_tournament_post_completion(tournament):
+        return state('completed', 'info', 'Finished', 'Tournament complete', 'See the results and rewards available for this event.', '',
+                     ('See results', 'results-achievements'))
+    if tournament.status == Tournament.CANCELLED:
+        return state('cancelled', 'warning', 'Cancelled', 'Tournament cancelled',
+                     'Check organizer announcements for details.', '', ('Read announcements', 'announcements'))
+    if status == Registration.WAITLISTED:
+        return state('waitlisted', 'warning', 'Waitlist', "You're on the waitlist",
+                     'You do not have a place in the draw yet.',
+                     'If a place opens, your status changes here.', preparation)
+    if status == Registration.PAYMENT_SUBMITTED:
+        return state('payment_review', 'warning', 'Payment review', 'Payment being checked',
+                     'Your entry is not confirmed until the organizer verifies the payment.',
+                     'Your status changes here once it is checked.', ('Get help', 'support'))
+    if status in (Registration.PENDING, Registration.NEEDS_REVIEW):
+        if tournament.has_entry_fee:
+            payment_status = getattr(getattr(registration, 'payment', None), 'status', '')
+            if payment_status not in ('submitted', 'pending', 'verified', 'waived'):
+                rejected = payment_status == 'rejected'
+                return state('payment_needed', 'warning', 'Entry pending',
+                             'Payment needs attention' if rejected else 'Complete your entry',
+                             'Submit your payment details for organizer verification.', '',
+                             ('Retry payment' if rejected else 'Complete payment', ''),
+                             action_url=reverse('tournaments:payment_complete', kwargs={'registration_id': registration.id}))
+            if payment_status in ('submitted', 'pending'):
+                return state('payment_review', 'warning', 'Payment review', 'Payment being checked',
+                             'Your entry becomes eligible after the organizer verifies the payment.', '',
+                             ('Get help', 'support'))
+        return state('pending', 'warning', 'Pending approval', 'Registration received',
+                     'The organizer is reviewing your entry.',
+                     '',
+                     preparation)
+    if status not in (Registration.CONFIRMED, Registration.AUTO_APPROVED):
+        return state('unconfirmed', 'info', 'Entry', 'Your entry is not confirmed', 'Contact the organizer if this looks wrong.', '',
+                     ('Get help', 'support'))
+
+    standing = None
+    if has_groups:
+        mine = Q(team_id=registration.team_id) if registration.team_id else Q(user=user)
+        my_standings = list(
+            GroupStanding.objects.filter(mine, group__tournament=tournament, group__is_deleted=False, is_deleted=False)
+            .select_related('group')
+            .order_by('-group__display_order', 'id')
+        )
+        standing = my_standings[0] if my_standings else None
+    if standing:
+        from apps.tournaments.services.play_in_stage_service import PlayInStageService
+        pid = registration.team_id if (tournament.participation_type == Tournament.TEAM and registration.team_id) else getattr(user, 'id', None)
+        p_stage = PlayInStageService.get_participant_stage_status(tournament, pid)
+        if p_stage and p_stage.get('code') == 'direct_qf_waiting':
+            return state('grouped', 'success', 'Directly qualified', 'Quarter-Finals',
+                         p_stage.get('detail', 'You skip the Playoff Round and start in the Quarter-Finals.'), '', ('View group standings', 'standings'))
+        if p_stage and p_stage.get('code') == 'playoff_round_waiting':
+            return state('grouped', 'warning', 'Qualified for Playoff', 'Playoff Round',
+                         p_stage.get('detail', 'Playoff Round decides who enters the Quarter-Finals.'), '', ('View group standings', 'standings'))
+        if p_stage and p_stage.get('code') == 'direct_knockout_waiting':
+            return state('grouped', 'success', 'Directly qualified', 'Round of 16',
+                         p_stage.get('detail', 'Waiting for the Second Chance Group to finish.'), '', ('View group standings', 'standings'))
+        if p_stage and p_stage.get('code') == 'second_chance':
+            return state('grouped', 'warning', 'Stage 2', standing.group.name,
+                         p_stage.get('detail', 'Fresh 0-point table. Top 4 qualify for Round of 16.'), '', ('View Second Chance table', 'standings'))
+        if p_stage and p_stage.get('code') == 'eliminated':
+            return state('grouped', 'info', 'Tournament run ended', 'Eliminated',
+                         p_stage.get('detail', 'Follow the remaining stages live.'), '', ('View standings', 'standings'))
+        return state('grouped', 'success', 'My group', standing.group.name,
+                     (p_stage.get('detail') if p_stage else 'Your group is confirmed.'), '', ('View group standings', 'standings'))
+    if has_groups:
+        from django.core.cache import cache
+        from apps.tournaments.services.group_draw_identity import scheduled_draw_at
+        draw_time = scheduled_draw_at(tournament)
+        draw_url = reverse('tournaments:group_draw_live', kwargs={'slug': tournament.slug})
+        session = cache.get(f"draw_session:{tournament.id}")
+        if session and not session.get('finalized'):
+            return state('draw_live', 'success', 'Live draw', 'The group draw is live',
+                         '', '', ('Watch full screen', ''), action_url=draw_url)
+        if draw_time and draw_time > timezone.now():
+            result = state('draw_scheduled', 'info', 'Upcoming draw', 'Group draw',
+                           when(draw_time), '', ('View draw & reminder', ''), action_url=draw_url)
+            result['draw_at'] = draw_time.isoformat()
+            return result
+    if tournament.status == Tournament.REGISTRATION_OPEN:
+        return state('confirmed', 'success', 'Confirmed', "You're in",
+                     f'The {draw_word} follows registration.', '', preparation)
+    if check_in and check_in.is_checked_in:
+        return state('checked_in', 'success', 'Checked in', "You're checked in",
+                     'Your attendance is recorded. Your next match appears here once it is assigned.',
+                     '', ('View schedule', 'schedule'))
+
+    if tournament.status == Tournament.LIVE:
+        return state('live_waiting', 'success', 'Confirmed', 'Waiting for your next assignment',
+                     'Your next match or lobby appears here when the organizer assigns it.',
+                     '', ('View schedule', 'schedule'))
+    starts = when(tournament.tournament_start)
+    return state('awaiting_draw', 'success', 'Confirmed', f'Waiting for the {draw_word}', 'Your place is confirmed.',
+                 (f'The event is scheduled to start {starts}. ' if starts else '') + 'Your first match appears here once it is set.',
+                 ('View schedule', 'schedule'))
 
 
 def _platform_display_text(tournament):
@@ -2911,8 +3160,9 @@ def _get_avatar_url(user):
     if not user:
         return "https://ui-avatars.com/api/?name=%3F%3F&background=0A0A0E&color=fff&size=64"
     try:
-        if user.profile and user.profile.avatar:
-            return _normalize_media_url(user.profile.avatar.url)
+        avatar = user.profile.get_avatar_url()
+        if avatar:
+            return _normalize_media_url(avatar)
     except Exception:
         pass
     initials = (getattr(user, 'username', '') or '??')[:2]
@@ -3094,8 +3344,68 @@ def _group_projection_token(group_name: str) -> str:
     return raw
 
 
-def _build_projected_cross_match_pairs(groups) -> list[dict[str, str]]:
+def _build_group_context_payload(tournament, has_groups, groups_drawn, group_status, group_message, projected_pairs):
+    """Build unified group_context payload for pending / group-stage bracket responses."""
+    from apps.tournaments.services.play_in_stage_service import (
+        get_play_in_config as _get_pi_cfg,
+        get_primary_groups as _get_prim_groups,
+        is_play_in_enabled as _is_pi_on,
+    )
+    from apps.tournaments.services.round_naming import (
+        get_playoff_cross_group_spec,
+        is_playoff_cross_group_mode,
+    )
+    _prim_groups = _get_prim_groups(tournament)
+    _pi_cfg = _get_pi_cfg(tournament)
+    _pi_on = _is_pi_on(tournament)
+    _po_cg_on = is_playoff_cross_group_mode(tournament)
+    _num_groups = len(_prim_groups) or (4 if _po_cg_on else 6)
+    _group_size = _prim_groups[0].max_participants if _prim_groups else (5 if _po_cg_on else 3)
+    _po_cg_payload = {
+        'enabled': _po_cg_on,
+        'num_groups': _num_groups,
+        'group_size': _group_size,
+        'total_matches': (_num_groups * (_group_size * (_group_size - 1) // 2)) + 11 if _po_cg_on else 0,
+        **(get_playoff_cross_group_spec(_prim_groups) if _po_cg_on else {}),
+    }
+    _proj_title = (
+        'Projected Playoff & Quarter-Final Path'
+        if _po_cg_on and projected_pairs
+        else ('Projected Seeding (Cross-Match)' if projected_pairs else '')
+    )
+    return {
+        'has_groups': has_groups,
+        'groups_drawn': groups_drawn,
+        'status': group_status,
+        'message': group_message,
+        'projected_seeding_pairs': [] if _pi_on else projected_pairs,
+        'projected_seeding_title': '' if _pi_on else _proj_title,
+        'playoff_cross_group': _po_cg_payload,
+        'play_in_stage': {
+            'enabled': _pi_on,
+            'name': _pi_cfg.get('name', 'Second Chance Group'),
+            'source_rank': _pi_cfg.get('source_rank', 3),
+            'advancement_count': _pi_cfg.get('advancement_count', 4),
+            'num_groups': len(_prim_groups) or 6,
+            'group_size': _prim_groups[0].max_participants if _prim_groups else 3,
+            'direct_per_group': _prim_groups[0].advancement_count if _prim_groups else 2,
+        },
+    }
+
+
+def _build_projected_cross_match_pairs(groups, tournament=None) -> list[dict[str, str]]:
     """Build projected seeding placeholders for adjacent group cross-matches."""
+    from apps.tournaments.services.round_naming import (
+        get_playoff_cross_group_spec,
+        is_playoff_cross_group_mode,
+    )
+    if tournament is not None and is_playoff_cross_group_mode(tournament) and groups and len(groups) >= 4:
+        spec = get_playoff_cross_group_spec(groups)
+        return [
+            {'p1_label': p['p1'], 'p2_label': p['p2'], 'code': p['code'], 'feeds_qf': p['feeds_qf']}
+            for p in spec['playoff_matches']
+        ]
+
     pairs: list[dict[str, str]] = []
     if not groups or len(groups) < 2:
         return pairs
@@ -3195,7 +3505,7 @@ class HubStateAPIView(LoginRequiredMixin, View):
         # Check-in state
         check_in = _hub_check_in_record(tournament, registration, request.user) if lobby else None
 
-        phase_event = _get_next_phase_event(tournament, lobby, now)
+        phase_event = _get_next_phase_event(tournament, lobby, now, completed=api_completion_payload.get('completed'))
         command_center = _resolve_hub_command_center(
             tournament,
             registration,
@@ -3214,6 +3524,8 @@ class HubStateAPIView(LoginRequiredMixin, View):
 
         data = {
             'tournament_status': getattr(tournament, 'get_effective_status', lambda: tournament.status)(),
+            'current_stage': tournament.get_current_stage(),
+            'participation': _build_hub_participation(tournament, registration, request.user, check_in=check_in) if registration else None,
             'user_status': _registration_status_label(registration, check_in),
             'phase_event': phase_event,
             'command_center': command_center,
@@ -3229,6 +3541,8 @@ class HubStateAPIView(LoginRequiredMixin, View):
                 is_deleted=False,
                 status__in=[Registration.CONFIRMED, Registration.AUTO_APPROVED],
             ).count(),
+            'registration_open': tournament.is_registration_open(),
+            'capacity': tournament.max_participants,
             'server_time': now.isoformat(),
         }
         return _json_response(data, cache_control='no-store')
@@ -3339,7 +3653,6 @@ class HubUnifiedAPIView(LoginRequiredMixin, View):
         # Check-in state
         check_in = _hub_check_in_record(tournament, registration, request.user) if lobby else None
 
-        phase_event = _get_next_phase_event(tournament, lobby, now)
         # Auto-converge (idempotent) before composing unified payload.
         try:
             from apps.tournaments.services.completion_truth import (
@@ -3348,6 +3661,7 @@ class HubUnifiedAPIView(LoginRequiredMixin, View):
             unified_completion_payload = ensure_post_finalization(tournament)
         except Exception:
             unified_completion_payload = {'completed': False}
+        phase_event = _get_next_phase_event(tournament, lobby, now, completed=unified_completion_payload.get('completed'))
         command_center = _resolve_hub_command_center(
             tournament, registration, request.user,
             now=now, check_in=check_in, check_in_status=check_in_status,
@@ -3379,6 +3693,7 @@ class HubUnifiedAPIView(LoginRequiredMixin, View):
         payload = {
             'state': {
                 'tournament_status': getattr(tournament, 'get_effective_status', lambda: tournament.status)(),
+                'participation': _build_hub_participation(tournament, registration, request.user, check_in=check_in) if registration else None,
                 'user_status': _registration_status_label(registration, check_in),
                 'phase_event': phase_event,
                 'command_center': command_center,
@@ -3390,6 +3705,8 @@ class HubUnifiedAPIView(LoginRequiredMixin, View):
                     'countdown': lobby.check_in_countdown_seconds if lobby else 0,
                 },
                 'reg_count': reg_count,
+                'registration_open': tournament.is_registration_open(),
+                'capacity': tournament.max_participants,
                 'server_time': now.isoformat(),
             },
             'announcements': announcements,
@@ -4240,7 +4557,7 @@ class HubBracketAPIView(LoginRequiredMixin, View):
             ).exists()
         projected_pairs = []
         if tournament.format == Tournament.GROUP_PLAYOFF and has_groups:
-            projected_pairs = _build_projected_cross_match_pairs(group_rows)
+            projected_pairs = _build_projected_cross_match_pairs(group_rows, tournament=tournament)
 
         # Build rounds data from matches.
         # When a bracket exists we want matches LINKED to it, but legacy
@@ -4296,14 +4613,9 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                 'format': tournament.format,
                 'format_display': tournament.get_format_display(),
                 'has_bracket_record': bracket is not None,
-                'group_context': {
-                    'has_groups': has_groups,
-                    'groups_drawn': groups_drawn,
-                    'status': group_status,
-                    'message': group_message,
-                    'projected_seeding_pairs': projected_pairs,
-                    'projected_seeding_title': 'Projected Seeding (Cross-Match)' if projected_pairs else '',
-                },
+                'group_context': _build_group_context_payload(
+                    tournament, has_groups, groups_drawn, group_status, group_message, projected_pairs,
+                ),
             }, cache_control='private, max-age=15')
 
         participant_ids = {
@@ -4521,19 +4833,35 @@ class HubBracketAPIView(LoginRequiredMixin, View):
             # created in the database, so the bracket tree renders all columns.
             bs = bracket.bracket_structure or {}
             struct_rounds = bs.get('rounds', [])
+            skip_byes = bool(bs.get('skip_byes_in_display'))
+            po_code_maps = {
+                1: bs.get('playoff_codes') or {},
+                2: bs.get('r2_match_codes') or {},
+                3: bs.get('r3_match_codes') or {},
+                4: bs.get('r4_match_codes') or {},
+            }
 
             node_slots = {}
+            node_parent_match = {}
             slot_participant_ids = set()
-            node_rows = BracketNode.objects.filter(bracket=bracket).only(
+            node_rows = list(BracketNode.objects.filter(bracket=bracket).select_related('parent_node').only(
+                'id',
                 'round_number',
                 'match_number_in_round',
+                'is_bye',
+                'parent_node_id',
+                'parent_node__match_number_in_round',
                 'participant1_id',
                 'participant1_name',
                 'participant2_id',
                 'participant2_name',
-            )
+            ))
             for node in node_rows:
                 slot_key = (node.round_number or 0, node.match_number_in_round or 0)
+                if node.parent_node_id and node.parent_node:
+                    node_parent_match[slot_key] = node.parent_node.match_number_in_round
+                if skip_byes and node.is_bye:
+                    continue
                 node_slots[slot_key] = {
                     'participant1_id': node.participant1_id,
                     'participant1_name': node.participant1_name or '',
@@ -4615,8 +4943,15 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                     if m.get('match_number') is not None
                 }
 
+                round_numbers_for_round = (
+                    sorted(k[1] for k in node_slots if k[0] == rn)
+                    if skip_byes and any(k[0] == rn for k in node_slots)
+                    else list(range(1, match_count + 1))
+                )
+                code_map_for_round = po_code_maps.get(rn, {})
+
                 placeholder_matches = []
-                for mi in range(1, match_count + 1):
+                for mi in round_numbers_for_round:
                     slot_payload = node_slots.get((rn, mi), {})
                     existing_match = existing_matches.get(mi)
                     if existing_match is not None:
@@ -4632,6 +4967,10 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                             slot_payload.get('participant2_id'),
                             slot_payload.get('participant2_name'),
                         )
+                        if str(mi) in code_map_for_round:
+                            existing_match['card_label'] = code_map_for_round[str(mi)]
+                        if (rn, mi) in node_parent_match:
+                            existing_match['parent_match_number'] = node_parent_match[(rn, mi)]
                         continue
 
                     # Before emitting a synthetic TBD placeholder, try to
@@ -4691,6 +5030,8 @@ class HubBracketAPIView(LoginRequiredMixin, View):
                     placeholder_matches.append({
                         'id': None,
                         'match_number': mi,
+                        'card_label': code_map_for_round.get(str(mi), ''),
+                        'parent_match_number': node_parent_match.get((rn, mi)),
                         'state': 'pending',
                         'state_display': 'TBD',
                         'participant1': _slot_participant_payload(
@@ -4762,18 +5103,18 @@ class HubBracketAPIView(LoginRequiredMixin, View):
 
             all_group_matches_complete = bool(matches) and all(m.state in terminal_states for m in matches)
             if has_groups and tournament.format == Tournament.GROUP_PLAYOFF:
-                group_context_payload = {
-                    'has_groups': has_groups,
-                    'groups_drawn': groups_drawn,
-                    'status': 'group_stage_complete' if all_group_matches_complete else 'group_stage_active',
-                    'message': (
+                group_context_payload = _build_group_context_payload(
+                    tournament,
+                    has_groups,
+                    groups_drawn,
+                    'group_stage_complete' if all_group_matches_complete else 'group_stage_active',
+                    (
                         'Group stage complete. Playoff bracket generation is ready.'
                         if all_group_matches_complete
                         else 'Group stage is active. Playoff bracket slots are projected from current group ordering.'
                     ),
-                    'projected_seeding_pairs': projected_pairs,
-                    'projected_seeding_title': 'Projected Seeding (Cross-Match)' if projected_pairs else '',
-                }
+                    projected_pairs,
+                )
 
         response_payload = {
             'generated': True,
@@ -4883,12 +5224,21 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
         ).order_by('display_order', 'name')
 
         if groups.exists():
+            from apps.tournaments.services.play_in_stage_service import (
+                get_play_in_config,
+                is_play_in_enabled,
+                is_play_in_group,
+            )
+            play_in_active = is_play_in_enabled(tournament)
+            play_in_cfg = get_play_in_config(tournament)
+
             groups_data = []
             for group in groups:
+                g_is_play_in = is_play_in_group(group)
                 standings = GroupStanding.objects.filter(
                     group=group,
                     is_deleted=False,
-                ).select_related('user', 'user__profile').order_by('-points', '-matches_won', '-goal_difference', '-goals_for', 'id')
+                ).select_related('user', 'user__profile').order_by('rank', 'id')
 
                 team_meta_map = {}
                 if is_team:
@@ -4928,18 +5278,24 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         logo_url = team_meta.get('logo_url', '')
                         is_you = registration and s.team_id == registration.team_id
                     elif s.user_id:
-                        name = s.user.get_full_name() or s.user.username if s.user else f'User #{s.user_id}'
-                        logo_url = _get_avatar_url(s.user) if s.user else ''
+                        profile = getattr(s.user, 'profile', None)
+                        name = (getattr(profile, 'display_name', '') or s.user.get_full_name() or s.user.username) if s.user else f'User #{s.user_id}'
+                        logo_url = _normalize_media_url(profile.get_avatar_url()) if profile else ''
                         is_you = s.user_id == request.user.id
 
-                    # Compute recent form (last 5 match results)
+                    # Compute recent form (last 5 match results within THIS group only)
                     pid = s.team_id if is_team and s.team_id else s.user_id
                     form = []
                     if pid:
                         recent = (
                             Match.objects.filter(
                                 tournament=tournament,
+                                bracket__isnull=True,
                                 state='completed',
+                                is_deleted=False,
+                            )
+                            .filter(
+                                models.Q(lobby_info__group_id=group.id) | models.Q(lobby_info__group_id=str(group.id))
                             )
                             .filter(
                                 models.Q(participant1_id=pid) | models.Q(participant2_id=pid)
@@ -4958,6 +5314,27 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                     pts_val = s.points or 0
                     pts_str = str(int(pts_val)) if float(pts_val) == int(float(pts_val)) else str(pts_val)
 
+                    from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+                    _po_cg = is_playoff_cross_group_mode(tournament) and not g_is_play_in
+                    if s.is_advancing:
+                        if g_is_play_in:
+                            q_zone = 'qualified'
+                        elif _po_cg:
+                            q_zone = 'direct_qf' if s.rank == 1 else 'playoff_round'
+                        else:
+                            q_zone = 'direct_knockout'
+                    elif s.is_eliminated:
+                        q_zone = 'eliminated'
+                    elif (
+                        play_in_active
+                        and not g_is_play_in
+                        and s.rank == play_in_cfg['source_rank']
+                        and s.matches_played > 0
+                    ):
+                        q_zone = 'second_chance'
+                    else:
+                        q_zone = 'active'
+
                     rows.append({
                         'rank': s.rank,
                         'name': name,
@@ -4965,6 +5342,7 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         'is_you': is_you,
                         'is_advancing': s.is_advancing,
                         'is_eliminated': s.is_eliminated,
+                        'qualification_zone': q_zone,
                         'tie_pending': any(
                             pid in tie['participants']
                             for tie in (group.config or {}).get('unresolved_ties', [])
@@ -4980,38 +5358,37 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                         'form': form,
                     })
 
-                # The group service owns ranking (the game's tiebreakers) and sets qualification from it: show that
-                # order. Only rows nobody has ranked yet (rank 0) fall back to a points-based order.
-                rows.sort(
-                    key=lambda row: (
-                        int(row.get('rank') or 0) or 10 ** 6,
-                        -float(row.get('points') or 0),
-                        -int(row.get('won') or 0),
-                        -int(row.get('goal_difference') or 0),
-                        -int(row.get('rounds_won') or 0),
-                        str(row.get('name') or '').lower(),
-                    )
-                )
-                if not any(row.get('rank') for row in rows):
-                    for idx, row in enumerate(rows, 1):
-                        row['rank'] = idx
+                # GroupStageService persists the competition order after each result.
+                # Before play begins retain draw order and leave ranks provisional.
 
                 groups_data.append({
                     'name': group.name,
+                    'stage_role': 'play_in' if g_is_play_in else 'primary',
+                    'advancement_count': group.advancement_count,
+                    'play_in_source_rank': play_in_cfg['source_rank'] if (play_in_active and not g_is_play_in) else None,
                     'standings': rows,
                 })
 
             effective_status = getattr(tournament, 'get_effective_status', lambda: tournament.status)()
             current_stage = getattr(tournament, 'get_current_stage', lambda: None)()
 
+            from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+            playoff_cg_active = is_playoff_cross_group_mode(tournament)
             return _json_response({
                 'has_standings': True,
                 'standings_type': 'groups',
                 'groups': groups_data,
-                'advancing_per_group': next((g.advancement_count for g in groups), None),
+                'playoff_cross_group': playoff_cg_active,
+                'play_in_enabled': play_in_active,
+                'play_in_name': play_in_cfg['name'] if play_in_active else '',
+                'advancing_per_group': next((g.advancement_count for g in groups if not is_play_in_group(g)), None),
                 'current_stage': current_stage,
                 'effective_status': effective_status,
-                'stage_label': 'Group Stage Standings',
+                'stage_label': (
+                    f"{play_in_cfg['name']} & Group Stage Standings"
+                    if play_in_active
+                    else 'Group Stage Standings'
+                ),
             }, cache_control='private, max-age=15')
 
         # ── Fallback: derive standings from bracket match results ──
@@ -5272,6 +5649,29 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
         if matches_needing_save:
             Match.objects.bulk_update(matches_needing_save, ['lobby_info'], batch_size=50)
 
+        # Card signals: group label, a watchable stream (Streams tab or Match Center override), published highlights.
+        from apps.tournaments.models import Group, MatchCenterConfig
+        from apps.tournaments.models.match_operations import MatchMedia
+        listed_ids = [m.id for m in user_matches]
+        group_name_by_id = dict(Group.objects.filter(tournament=tournament, is_deleted=False).values_list('id', 'name'))
+        highlight_ids = set(
+            MatchMedia.objects.filter(match_id__in=listed_ids, is_evidence=False)
+            .exclude(media_type=MatchMedia.SCREENSHOT).values_list('match_id', flat=True)
+        ) if listed_ids else set()
+        mc_config = MatchCenterConfig.objects.filter(tournament=tournament).only('match_overrides').first()
+        mc_overrides = mc_config.match_overrides if mc_config and isinstance(mc_config.match_overrides, dict) else {}
+        stream_override_ids = {
+            int(key) for key, value in mc_overrides.items()
+            if str(key).isdigit() and isinstance(value, dict) and str(value.get('stream_url') or '').strip()
+        }
+
+        def _group_label(match_obj):
+            info = lobby_info_cache.get(match_obj.id) or {}
+            label = str(info.get('group_label') or info.get('group_name') or '').strip()
+            if not label and str(info.get('group_id') or '').isdigit():
+                label = group_name_by_id.get(int(info['group_id']), '')
+            return label
+
         for m in user_matches:
             is_my_match = bool(my_ids and (m.participant1_id in my_ids or m.participant2_id in my_ids))
             my_side = None
@@ -5360,8 +5760,10 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
                     raw_gs = json.loads(raw_gs)
                 except (json.JSONDecodeError, TypeError):
                     raw_gs = []
+            # The match row is the source of truth; a hard-coded 3 labelled every BO1 fixture "Best of 3".
+            best_of = int(getattr(m, 'best_of', 0) or 1)
             if isinstance(raw_gs, dict) and 'maps' in raw_gs:
-                best_of = raw_gs.get('best_of', 3)
+                best_of = int(raw_gs.get('best_of') or best_of)
                 raw_gs = [
                     {
                         'map_name': mp.get('map_name', ''),
@@ -5371,8 +5773,6 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
                     }
                     for mp in raw_gs.get('maps', [])
                 ]
-            else:
-                best_of = 3
             if not isinstance(raw_gs, list):
                 raw_gs = []
 
@@ -5461,6 +5861,10 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
                 'phase': 'group_stage' if not is_knockout_match else 'knockout_stage',
                 'stage': 'knockout' if is_knockout_match else 'group',
                 'is_knockout': is_knockout_match,
+                'group_name': '' if is_knockout_match else _group_label(m),
+                'has_stream': bool((m.stream_url or '').strip()) or m.id in stream_override_ids,
+                'has_highlights': m.id in highlight_ids,
+                'card_url': reverse('tournaments:match_center_card', kwargs={'slug': tournament.slug, 'match_id': m.id}),
                 'p1_id': canon_p1_id,
                 'p2_id': canon_p2_id,
                 'p1_name': canon_p1_name or 'TBD',
@@ -5477,7 +5881,7 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
                 'winner_logo_url': winner_logo_url,
                 'is_staff_view': show_full_matchup,
                 'is_my_match': is_my_match,
-                'lobby_info': lobby_info,
+                'lobby_info': public_lobby_info(lobby_info),
                 'match_room_url': match_room_url if (is_my_match or is_staff_view) else '',
                 'match_url': match_detail_url,
                 'scheduled_at': m.scheduled_time.isoformat() if m.scheduled_time else None,
@@ -6077,8 +6481,8 @@ class HubParticipantsAPIView(LoginRequiredMixin, View):
                         if len(slots) >= 5:
                             continue
                         avatar = ''
-                        if hasattr(member.user, 'profile') and hasattr(member.user.profile, 'avatar') and member.user.profile.avatar:
-                            avatar = _normalize_media_url(member.user.profile.avatar.url)
+                        if hasattr(member.user, 'profile'):
+                            avatar = _normalize_media_url(member.user.profile.get_avatar_url())
                         slots.append({
                             'initial': (member.user.get_full_name() or member.user.username)[:1].upper(),
                             'avatar_url': avatar,
@@ -6118,6 +6522,7 @@ class HubParticipantsAPIView(LoginRequiredMixin, View):
         return _json_response({
             'participants': participants,
             'total': total_count,
+            'confirmed_total': confirmed_total,  # `total` also counts the viewer's own unconfirmed row
             'max_participants': tournament.max_participants,
             'is_team': is_team,
             'sort': sort,

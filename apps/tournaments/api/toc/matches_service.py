@@ -44,6 +44,10 @@ except ImportError:
 
 logger = logging.getLogger(__name__)
 
+# Full-time screen stats beyond the form's own fields; read from the result screenshot and shown in the Match Center.
+_FOOTBALL_EXTRA_STATS = ('passes_attempted', 'fouls', 'offsides', 'corner_kicks', 'free_kicks', 'crosses',
+                         'interceptions', 'tackles', 'saves')
+
 
 _PURE_KNOCKOUT_FORMATS = frozenset({
     'single_elimination',
@@ -306,6 +310,7 @@ class TOCMatchesService:
         user_id: int,
         winner_side: Optional[Any] = None,
         football_stats: Optional[Dict[str, Any]] = None,
+        admin_note: str = "",
     ) -> Dict[str, Any]:
         # Lock the feeder row so two concurrent corrections serialize (the second sees the first's winner).
         match = Match.objects.select_for_update().get(pk=match_id, tournament=tournament)
@@ -363,7 +368,10 @@ class TOCMatchesService:
         )
         if football_stats is not None:
             cls._persist_football_stats(updated, football_stats, user_id=user_id)
-        cls._record_organizer_action(updated, 'organizer_result', f'Result {p1_score}-{p2_score} recorded.', user_id)
+        detail = f'Result {p1_score}-{p2_score} recorded.'
+        if admin_note:
+            detail += ' Reason: ' + str(admin_note).strip()[:500]
+        cls._record_organizer_action(updated, 'organizer_result', detail, user_id)
         return cls._serialize_match(updated)
 
     @staticmethod
@@ -398,6 +406,8 @@ class TOCMatchesService:
                 'shots_on_target': _int_clamped(side_payload.get('shots_on_target'), maximum=99),
                 'passes_completed': _int_clamped(side_payload.get('passes_completed'), maximum=9999),
                 'pass_accuracy_pct': _int_clamped(side_payload.get('pass_accuracy_pct'), maximum=100),
+                **{key: _int_clamped(side_payload[key], maximum=9999 if key == 'passes_attempted' else 999)
+                   for key in _FOOTBALL_EXTRA_STATS if key in side_payload},
             }
 
         team1 = _team(payload.get('team1'), match.participant1_score or 0)
@@ -1216,6 +1226,8 @@ class TOCMatchesService:
         if p1_score < 0 or p2_score < 0:
             raise ValueError('Scores must be non-negative.')
 
+        if p1_score == p2_score and not MatchService.draws_allowed_for_match(match):
+            raise ValueError("This fixture requires a winning score.")
         new_winner_id = (
             match.participant1_id if p1_score > p2_score
             else match.participant2_id if p2_score > p1_score else None
@@ -1248,6 +1260,10 @@ class TOCMatchesService:
                 s.finalized_at = timezone.now()
                 s.organizer_notes = notes or s.organizer_notes
                 s.save(update_fields=['status', 'finalized_at', 'organizer_notes'])
+
+        from apps.tournaments.services.dispute_service import DisputeService
+
+        DisputeService.close_score_mismatch(match, user_id, notes or "Organizer verified the official score.")
 
         # Audit log
         for s in submissions:
@@ -1503,9 +1519,9 @@ class TOCMatchesService:
             return ''
         try:
             profile = getattr(user, 'profile', None)
-            avatar = getattr(profile, 'avatar', None)
+            avatar = profile.get_avatar_url() if profile else None
             if avatar:
-                return TOCMatchesService._normalize_media_url(avatar.url)
+                return TOCMatchesService._normalize_media_url(avatar)
         except Exception:
             pass
         username = str(getattr(user, 'username', '') or '').strip() or 'User'

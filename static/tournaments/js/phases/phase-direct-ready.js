@@ -8,13 +8,8 @@
   function renderReadyChip(c, side, isReady) {
     var participant = c.participantForSide(side);
     var name = String(participant.name || 'Side ' + side);
-    var cls = isReady
-      ? 'bg-green-500/15 border border-green-400/30 text-green-300'
-      : 'bg-amber-500/15 border border-amber-400/30 text-amber-200';
-    return '<div class="p-3 rounded-xl border border-white/10 bg-black/40">' +
-      '<p class="text-xs text-white font-semibold truncate">' + c.esc(name) + '</p>' +
-      '<p class="mt-2 inline-flex px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ' + cls + '">' +
-      (isReady ? 'Ready' : 'Not yet') + '</p></div>';
+    return '<li class="room-ready-side"' + (isReady ? ' data-checked="true"' : '') + '>' +
+      '<span>' + c.esc(name) + '</span><strong>' + (isReady ? 'Ready' : 'Waiting') + '</strong></li>';
   }
 
   window.MatchRoom.registerPhase('direct_ready', {
@@ -33,14 +28,13 @@
         ? 'Both ready. Opening the room details.'
         : (meReady ? 'Waiting for your opponent.' : 'The room details open when both players are ready.');
       var button = canReady
-        ? '<button type="button" data-action="direct-ready" class="mt-5 w-full py-4 rounded-2xl bg-ac text-black text-sm font-bold active:scale-95 transition-transform">I\'m ready</button>'
-        : (meReady ? '<p class="mt-5 w-full py-4 rounded-2xl text-center text-sm font-bold text-ac border border-ac-subtle">You\'re ready</p>' : '');
+        ? '<button type="button" data-action="direct-ready" class="room-primary-action">I\'m ready</button>'
+        : (meReady ? '<p class="room-ready-confirmed">You\'re ready</p>' : '');
 
-      return '<section class="glass-panel rounded-3xl p-5 md:p-7">' +
-        '<h3 class="text-xl md:text-2xl font-bold text-white">Ready to play?</h3>' +
-        '<p class="text-sm text-gray-400 mt-1">' + c.esc(statusText) + '</p>' +
-        '<div class="mt-4 grid grid-cols-2 gap-3">' +
-        renderReadyChip(c, 1, ready1) + renderReadyChip(c, 2, ready2) + '</div>' +
+      return '<section class="room-stage room-ready-access" aria-labelledby="room-ready-heading">' +
+        '<header><h3 id="room-ready-heading">Confirm readiness</h3><p>' + c.esc(statusText) + '</p></header>' +
+        '<ul class="room-ready-list" aria-label="Readiness by player">' +
+        renderReadyChip(c, 1, ready1) + renderReadyChip(c, 2, ready2) + '</ul>' +
         button + '</section>';
     },
 

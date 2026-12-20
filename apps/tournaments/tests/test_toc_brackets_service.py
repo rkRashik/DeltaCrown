@@ -1,5 +1,5 @@
 import pytest
-from datetime import timedelta
+from datetime import datetime, time, timedelta
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 from django.utils import timezone
@@ -430,6 +430,60 @@ def test_draw_groups_respects_notify_toggle(tournament, organizer, monkeypatch):
 
 
 @pytest.mark.django_db
+def test_schedule_preview_respects_existing_match_and_participant_availability(tournament, organizer):
+    start = timezone.now().replace(hour=10, minute=0, second=0, microsecond=0)
+    existing = Match.objects.create(
+        tournament=tournament, round_number=1, match_number=1,
+        participant1_id=11, participant1_name="First player",
+        participant2_id=12, participant2_name="Second player",
+        state=Match.SCHEDULED, scheduled_time=start,
+    )
+    pending = Match.objects.create(
+        tournament=tournament, round_number=1, match_number=2,
+        participant1_id=11, participant1_name="First player",
+        participant2_id=13, participant2_name="Third player", state=Match.SCHEDULED,
+    )
+    options = {
+        "start_time": start.isoformat(), "match_duration_minutes": 30,
+        "break_minutes": 0, "max_concurrent": 2, "notify_participants": False,
+        "unavailable": [{"participant_id": 13, "starts_at": start.isoformat(),
+                         "ends_at": (start + timedelta(minutes=90)).isoformat()}],
+    }
+
+    preview = TOCBracketsService.auto_schedule(tournament, {**options, "preview": True}, organizer)
+    pending.refresh_from_db()
+    assert pending.scheduled_time is None
+    expected = start + timedelta(minutes=90)
+    assert datetime.fromisoformat(preview["matches"][0]["scheduled_time"]) == expected
+    with pytest.raises(ValueError, match="schedule changed"):
+        TOCBracketsService.auto_schedule(tournament, {**options, "plan_id": "stale"}, organizer)
+    TOCBracketsService.auto_schedule(tournament, {**options, "plan_id": preview["plan_id"]}, organizer)
+    pending.refresh_from_db()
+    existing.refresh_from_db()
+    assert pending.scheduled_time == expected
+    assert existing.scheduled_time == start
+    with pytest.raises(ValueError, match="overlaps"):
+        TOCBracketsService.reschedule_match(tournament, pending.id, {"scheduled_time": start.isoformat()}, organizer)
+    pending.refresh_from_db()
+    assert pending.scheduled_time == expected
+
+
+@pytest.mark.django_db
+def test_bulk_schedule_shift_is_idempotent(tournament, organizer):
+    start = timezone.now() + timedelta(days=1)
+    match = Match.objects.create(
+        tournament=tournament, state=Match.SCHEDULED, round_number=1, match_number=1,
+        participant1_id=11, participant2_id=12, scheduled_time=start,
+    )
+    payload = {"shift_minutes": 30, "operation_id": "a" * 32}
+    first = TOCBracketsService.bulk_shift(tournament, payload, organizer)
+    second = TOCBracketsService.bulk_shift(tournament, payload, organizer)
+    match.refresh_from_db()
+    assert first == second and first["shifted"] == 1
+    assert match.scheduled_time == start + timedelta(minutes=30)
+
+
+@pytest.mark.django_db
 def test_auto_schedule_fires_schedule_generated_event_when_enabled(tournament, organizer, monkeypatch):
     Match.objects.create(
         tournament=tournament,
@@ -471,6 +525,88 @@ def test_auto_schedule_fires_schedule_generated_event_when_enabled(tournament, o
     assert len(fired_events) == 1
     assert fired_events[0][0] == "schedule_generated"
     assert fired_events[0][1].get("force_email") is True
+
+
+@pytest.mark.django_db
+def test_auto_schedule_supports_overnight_daily_window(tournament, organizer):
+    """Overnight windows like 21:00 -> 00:30 must schedule across midnight without rejecting end < start."""
+    from zoneinfo import ZoneInfo
+
+    tournament.timezone_name = "Asia/Dhaka"
+    tournament.save(update_fields=["timezone_name"])
+    tz = ZoneInfo("Asia/Dhaka")
+    start_dt = datetime(2026, 12, 17, 21, 0, tzinfo=tz)
+
+    matches = []
+    for idx in range(6):
+        matches.append(
+            Match.objects.create(
+                tournament=tournament,
+                round_number=1,
+                match_number=idx + 1,
+                participant1_id=200 + idx * 2,
+                participant1_name=f"P{idx*2+1}",
+                participant2_id=201 + idx * 2,
+                participant2_name=f"P{idx*2+2}",
+                state=Match.SCHEDULED,
+            )
+        )
+
+    result = TOCBracketsService.auto_schedule(
+        tournament,
+        {
+            "start_time": start_dt.isoformat(),
+            "daily_start": time(21, 0),
+            "daily_end": time(0, 30),
+            "match_duration_minutes": 45,
+            "break_minutes": 15,
+            "max_concurrent": 1,
+            "matches_per_day": 10,
+            "matchdays": [0, 1, 2, 3, 4, 5, 6],
+            "notify_participants": False,
+        },
+        organizer,
+    )
+    assert result["scheduled"] == 6
+    times = [datetime.fromisoformat(row["scheduled_time"]).astimezone(tz) for row in result["matches"]]
+    # Slots fit 21:00, 22:00, 23:00 on Dec 17, and remaining spill cleanly to Dec 18 21:00+ (00:00+45m=00:45 > 00:30)
+    assert times[0] == datetime(2026, 12, 17, 21, 0, tzinfo=tz)
+    assert times[2] == datetime(2026, 12, 17, 23, 0, tzinfo=tz)
+    assert times[3] == datetime(2026, 12, 18, 21, 0, tzinfo=tz)
+
+    # Also test a 30-min match fitting at 00:00 inside the 21:00 -> 00:30 window on the same night
+    Match.objects.filter(tournament=tournament).delete()
+    for idx in range(4):
+        Match.objects.create(
+            tournament=tournament,
+            round_number=1,
+            match_number=idx + 1,
+            participant1_id=300 + idx * 2,
+            participant1_name=f"Q{idx*2+1}",
+            participant2_id=301 + idx * 2,
+            participant2_name=f"Q{idx*2+2}",
+            state=Match.SCHEDULED,
+        )
+    overnight_cross = TOCBracketsService.auto_schedule(
+        tournament,
+        {
+            "start_time": datetime(2026, 12, 17, 23, 0, tzinfo=tz).isoformat(),
+            "daily_start": time(21, 0),
+            "daily_end": time(0, 30),
+            "match_duration_minutes": 30,
+            "break_minutes": 0,
+            "max_concurrent": 1,
+            "matches_per_day": 10,
+            "matchdays": [0, 1, 2, 3, 4, 5, 6],
+            "notify_participants": False,
+        },
+        organizer,
+    )
+    cross_times = [datetime.fromisoformat(row["scheduled_time"]).astimezone(tz) for row in overnight_cross["matches"]]
+    assert cross_times[0] == datetime(2026, 12, 17, 23, 0, tzinfo=tz)
+    assert cross_times[1] == datetime(2026, 12, 17, 23, 30, tzinfo=tz)
+    assert cross_times[2] == datetime(2026, 12, 18, 0, 0, tzinfo=tz)
+    assert cross_times[3] == datetime(2026, 12, 18, 21, 0, tzinfo=tz)
 
 
 @pytest.mark.django_db
@@ -536,4 +672,68 @@ def test_send_match_reminders_targets_upcoming_registered_participants(
     assert len(fired_events) == 1
     assert fired_events[0][0] == "match_ready"
     assert sorted(fired_events[0][1].get("target_user_ids", [])) == sorted([player_one.id, player_two.id])
+
+
+@pytest.mark.django_db
+def test_bracket_format_config_view_returns_metadata_and_enforces_lock(tournament, organizer):
+    from rest_framework.test import APIClient
+
+    client = APIClient()
+    client.force_authenticate(user=organizer)
+    url = f"/api/toc/{tournament.slug}/brackets/format-config/"
+
+    get_resp = client.get(url)
+    assert get_resp.status_code == 200
+    payload = get_resp.json()
+    assert payload["tournament_format"] == tournament.format
+    assert payload["format_locked"] is False
+    assert "confirmed_count" in payload
+    assert "game_category" in payload
+
+    switch_resp = client.post(
+        url,
+        {
+            "tournament_format": Tournament.GROUP_PLAYOFF,
+            "group_playoff_mode": "playoff_cross_group",
+            "group_config": {
+                "num_groups": 4,
+                "group_size": 5,
+                "format": "round_robin",
+                "advancement_count": 3,
+            },
+        },
+        format="json",
+    )
+    assert switch_resp.status_code == 200, switch_resp.content
+    switched = switch_resp.json()
+    assert switched["tournament_format"] == Tournament.GROUP_PLAYOFF
+    assert switched["playoff_cross_group"] is True
+    tournament.refresh_from_db()
+    assert tournament.format == Tournament.GROUP_PLAYOFF
+    stage = GroupStage.objects.get(tournament=tournament)
+    assert stage.num_groups == 4
+    assert stage.group_size == 5
+    assert stage.advancement_count_per_group == 3
+
+    # Creating a match locks format / mode switching so active brackets cannot be clobbered
+    Match.objects.create(
+        tournament=tournament,
+        round_number=1,
+        match_number=1,
+        participant1_id=101,
+        participant1_name="LockA",
+        participant2_id=102,
+        participant2_name="LockB",
+        state=Match.SCHEDULED,
+    )
+    locked_get = client.get(url)
+    assert locked_get.status_code == 200
+    assert locked_get.json()["format_locked"] is True
+
+    locked_post = client.post(
+        url,
+        {"tournament_format": Tournament.SINGLE_ELIMINATION},
+        format="json",
+    )
+    assert locked_post.status_code == 400
 

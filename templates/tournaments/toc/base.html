@@ -117,6 +117,7 @@
     {% include "partials/brand_head.html" %}
     <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
     <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-workspace.css' %}?v={{ STATIC_VERSION }}">
+    <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-match-operations.css' %}?v={{ STATIC_VERSION }}">
 </head>
 <body class="toc-workspace" data-game="{{ game_slug }}">
 
@@ -796,22 +797,29 @@
                 <i data-lucide="git-branch" class="ghost-icon w-[500px] h-[500px] fixed right-[-100px] top-[200px] opacity-[0.012] pointer-events-none"></i>
 
                 {# ── Page title (format-aware) ── #}
-                <div class="relative">
-                    <div class="absolute -left-4 top-1 w-1 h-8 bg-theme rounded-full"></div>
-                    <h2 class="font-display font-black text-2xl text-white tracking-tight">
-                        {% if tournament_format == 'round_robin' %}League Table
-                        {% elif tournament_format == 'swiss' %}Swiss Rounds
-                        {% elif tournament_format == 'battle_royale' %}Lobbies &amp; Scoring
-                        {% else %}Competition{% endif %}
-                    </h2>
-                    <p class="text-xs text-dc-text mt-1 font-mono">
-                        {% if tournament_format == 'round_robin' %}League Table · Fixtures · Standings
-                        {% elif tournament_format == 'swiss' %}Swiss Rounds · Pairings · Standings
-                        {% elif tournament_format == 'battle_royale' %}Lobby Sessions · Score Entry · Leaderboard
-                        {% elif current_stage == 'knockout_stage' %}Knockout Stage Active · Bracket matches in play
-                        {% elif current_stage == 'group_stage' %}Group Stage · Round-robin matches active
-                        {% else %}Draws, fixtures and advancement{% endif %}
-                    </p>
+                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div class="relative">
+                        <div class="absolute -left-4 top-1 w-1 h-8 bg-theme rounded-full"></div>
+                        <h2 class="font-display font-black text-2xl text-white tracking-tight">
+                            {% if tournament_format == 'round_robin' %}League Table
+                            {% elif tournament_format == 'swiss' %}Swiss Rounds
+                            {% elif tournament_format == 'battle_royale' %}Lobbies &amp; Scoring
+                            {% else %}Competition{% endif %}
+                        </h2>
+                        <p class="text-xs text-dc-text mt-1 font-mono">
+                            {% if tournament_format == 'round_robin' %}League Table · Fixtures · Standings
+                            {% elif tournament_format == 'swiss' %}Swiss Rounds · Pairings · Standings
+                            {% elif tournament_format == 'battle_royale' %}Lobby Sessions · Score Entry · Leaderboard
+                            {% elif current_stage == 'knockout_stage' %}Knockout Stage Active · Bracket matches in play
+                            {% elif current_stage == 'group_stage' %}Group Stage · Round-robin matches active
+                            {% else %}Draws, fixtures and advancement{% endif %}
+                        </p>
+                    </div>
+                    <button type="button" data-click="TOC.brackets.openFormatAdvisor" data-cap-require="manage_brackets"
+                        class="toc-sched-btn toc-sched-btn--accent self-start sm:self-auto px-3.5 py-2 text-xs">
+                        <i data-lucide="compass" class="w-3.5 h-3.5"></i>
+                        <span>Format Advisor &amp; Setup</span>
+                    </button>
                 </div>
 
                 {# CL-05: the phone-sized day-of page #}
@@ -1024,15 +1032,15 @@
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
                             <button data-click="TOC.brackets.generate" id="btn-bracket-generate" data-cap-require="manage_brackets"
-                                class="px-4 py-2 bg-theme text-dc-bg text-[10px] font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1.5">
+                                class="{% if tournament_format == 'group_playoff' %}hidden {% endif %}px-4 py-2 bg-theme text-dc-bg text-[10px] font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1.5">
                                 <i data-lucide="zap" class="w-3.5 h-3.5"></i> Generate
                             </button>
                             <button data-click="TOC.brackets.resetBracket" id="btn-bracket-reset" data-cap-require="manage_brackets"
-                                class="px-4 py-2 bg-dc-danger/10 border border-dc-danger/20 text-dc-danger text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-dc-danger/20 transition-colors flex items-center gap-1.5">
+                                class="hidden px-4 py-2 bg-dc-danger/10 border border-dc-danger/20 text-dc-danger text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-dc-danger/20 transition-colors flex items-center gap-1.5">
                                 <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i> Reset
                             </button>
                             <button data-click="TOC.brackets.publish" id="btn-bracket-publish" data-cap-require="manage_brackets"
-                                class="px-4 py-2 bg-dc-success/10 border border-dc-success/20 text-dc-success text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-1.5">
+                                class="hidden px-4 py-2 bg-dc-success/10 border border-dc-success/20 text-dc-success text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-1.5">
                                 <i data-lucide="send" class="w-3.5 h-3.5"></i> Publish
                             </button>
                             <button data-click="TOC.brackets.shareBracket" id="btn-bracket-share"
@@ -1093,13 +1101,13 @@
                 <i data-lucide="swords" class="ghost-icon w-[500px] h-[500px] fixed right-[-100px] top-[200px] opacity-[0.012] pointer-events-none"></i>
 
                 {# Page title + global stats #}
-                <div class="flex items-end justify-between mb-5 relative">
+                <div class="toc-match-heading">
                     <div class="relative">
                         <div class="absolute -left-4 top-1 w-1 h-8 bg-theme rounded-full"></div>
                         <h2 class="font-display font-black text-2xl text-white tracking-tight">Match Operations</h2>
                         <p id="matches-sync-status" class="text-[10px] font-mono text-dc-text mt-1">Not synced yet</p>
                     </div>
-                    <div class="flex items-center gap-5 text-xs font-mono text-dc-text">
+                    <div class="toc-match-counts">
                         <span>Total: <strong id="matches-stat-total" class="text-white font-bold">—</strong></span>
                         <span>Live: <strong id="matches-stat-live" class="text-dc-success font-bold">—</strong></span>
                         <span>Pending: <strong id="matches-stat-pending" class="text-dc-warning font-bold">—</strong></span>
@@ -1111,7 +1119,7 @@
                 <div id="matches-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3 mb-3"></div>
 
                 {# ━━━ Master-Detail Grid ━━━ #}
-                <div class="grid grid-cols-1 lg:grid-cols-[400px_1fr] gap-4 h-[calc(100vh-240px)] min-h-[620px]">
+                <div class="grid grid-cols-1 lg:grid-cols-[400px_1fr] toc-match-grid gap-4 h-[calc(100vh-240px)] min-h-[620px]">
 
                     {# ═══ LEFT: Match List Panel ═══ #}
                     <div class="glass-box rounded-xl flex flex-col overflow-hidden min-h-0">
@@ -1196,7 +1204,7 @@
                                     </div>
                                     <span id="detail-match-state" class="text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest">—</span>
                                 </div>
-                                <div class="flex items-center gap-5">
+                                <div class="toc-match-scoreline">
                                     {# Team A #}
                                     <div class="flex-1 text-right">
                                         <div class="flex items-center justify-end gap-3">
@@ -1258,10 +1266,10 @@
                                                 <span class="w-2 h-2 rounded-full bg-dc-border"></span> P2
                                             </span>
                                             <a id="detail-room-link" href="#" target="_blank" class="hidden px-2.5 py-1 bg-theme/10 text-theme text-xs font-bold rounded-md hover:bg-theme/20 transition-colors">
-                                                <i data-lucide="external-link" class="w-3 h-3 inline-block mr-1"></i>Go to Lobby
+                                                <i data-lucide="external-link" class="w-3 h-3 inline-block mr-1"></i>Open Match Room
                                             </a>
                                             <a id="detail-room-link-admin" href="#" target="_blank" class="hidden px-2.5 py-1 bg-dc-warning/10 text-dc-warning text-xs font-bold rounded-md hover:bg-dc-warning/20 transition-colors">
-                                                <i data-lucide="shield" class="w-3 h-3 inline-block mr-1"></i>Enter Admin Lobby
+                                                <i data-lucide="shield" class="w-3 h-3 inline-block mr-1"></i>Open match monitor
                                             </a>
                                         </div>
                                     </div>
@@ -1369,7 +1377,8 @@
                                                 <i data-lucide="wand-2" class="w-3.5 h-3.5"></i><span>Extract</span>
                                             </button>
                                         </div>
-                                        <p class="text-[10px] text-dc-text/70">Upload an end-of-match screen. The system reads the scoreboard and pre-fills the inputs below — review before submitting.</p>
+                                        <p class="text-[10px] text-dc-text/70">Upload an end-of-match screen. The system reads the scoreboard &amp; match stats and pre-fills the inputs below — if team names don't match OwnLobby usernames, you'll be asked to confirm which side belongs to whom.</p>
+                                        <div id="ai-score-side-picker" class="hidden rounded-lg border p-3 space-y-2.5"></div>
                                     </div>
 
                                     {# BO1: standard score inputs #}
@@ -1396,8 +1405,8 @@
                                         </select>
                                     </div>
                                     <div>
-                                        <label for="score-note" class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-2">Admin Note</label>
-                                        <textarea id="score-note" rows="2" class="w-full bg-dc-bg border border-dc-border text-dc-textBright text-sm rounded-lg px-3 py-2.5 focus:border-theme outline-none resize-none" placeholder="Optional note..."></textarea>
+                                        <label for="score-note" class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-2">Reason / evidence note</label>
+                                        <textarea id="score-note" rows="2" maxlength="500" class="w-full bg-dc-bg border border-dc-border text-dc-textBright text-sm rounded-lg px-3 py-2.5 focus:border-theme outline-none resize-none" placeholder="Where was the result confirmed?"></textarea>
                                     </div>
 
                                     {# Football stats — only shown for eFootball / SPORTS games. Driven by toc-matches.js. #}
@@ -1461,6 +1470,9 @@
                                         </div>
                                         <p class="text-[10px] text-dc-text/60">Possession adds to ~100% across both teams. Penalties only apply when a knockout match goes to a shootout.</p>
                                     </div>
+                                    <button data-click="TOC.matches.submitScore" type="button" class="toc-match-primary px-5 py-2.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Confirm match result">
+                                        <i data-lucide="check" class="w-4 h-4"></i> Save official result
+                                    </button>
                                 </div>
 
                                 {# Evidence Viewer Tab #}
@@ -1560,35 +1572,35 @@
 
                             {# Action Row — persistent bottom bar #}
                             <div id="match-action-row" class="p-4 border-t border-dc-borderLight bg-dc-panel/50 shrink-0">
-                                <div class="flex items-center gap-2.5 flex-wrap">
-                                    {# Primary actions #}
-                                    <button data-click="TOC.matches.submitScore" class="px-5 py-2.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Confirm match result">
-                                        <i data-lucide="check" class="w-4 h-4"></i> Confirm Result
+                                <div id="toc-result-guidance" class="toc-result-guidance" hidden>Played outside OwnLobby? Record the actual score without forcing the match through its phases.</div>
+                                <div class="toc-match-actions">
+                                    <button type="button" id="btn-official-result" data-click="TOC.matches.openOfficialResult" class="toc-match-primary hidden"><i data-lucide="clipboard-check" aria-hidden="true"></i> Record result</button>
+                                    <button id="btn-medic-live" data-click="TOC.matches.markLive" type="button" class="toc-match-primary px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-success hover:border-dc-success/30 transition-colors hidden min-h-[36px]" title="Mark Live" aria-label="Mark match as live">
+                                        <i data-lucide="play" class="w-4 h-4"></i> Go live
                                     </button>
-                                    <button data-click="TOC.matches.openVerifyScreen" class="px-5 py-2.5 bg-theme/10 border border-theme/20 text-theme text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-theme/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Open verification screen">
-                                        <i data-lucide="shield-check" class="w-4 h-4"></i> Verify
+                                    <button data-click="TOC.matches.openVerifyScreen" type="button" class="toc-match-verify px-5 py-2.5 bg-theme/10 border border-theme/20 text-theme text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-theme/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Open verification screen">
+                                        <i data-lucide="shield-check" class="w-4 h-4"></i> Verify result
                                     </button>
-                                    {# Danger zone #}
-                                    <button data-click="TOC.matches.openDispute" class="px-5 py-2.5 bg-dc-danger/10 border border-dc-danger/20 text-dc-danger text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-danger/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Open dispute">
-                                        <i data-lucide="flag" class="w-4 h-4"></i> Dispute
-                                    </button>
-                                    <button data-click="TOC.matches.resetMatch" class="px-5 py-2.5 bg-dc-warning/10 border border-dc-warning/20 text-dc-warning text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-warning/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Reset match">
-                                        <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset
-                                    </button>
-                                    <div class="flex-1"></div>
-                                    {# Match Medic quick actions #}
-                                    <button id="btn-medic-live" data-click="TOC.matches.markLive" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-success hover:border-dc-success/30 transition-colors hidden min-h-[36px]" title="Mark Live" aria-label="Mark match as live">
-                                        <i data-lucide="play" class="w-4 h-4"></i>
-                                    </button>
-                                    <button id="btn-medic-pause" data-click="TOC.matches.pause" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-warning hover:border-dc-warning/30 transition-colors hidden min-h-[36px]" title="Pause" aria-label="Pause match">
-                                        <i data-lucide="pause" class="w-4 h-4"></i>
-                                    </button>
-                                    <button id="btn-medic-resume" data-click="TOC.matches.resume" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-success hover:border-dc-success/30 transition-colors hidden min-h-[36px]" title="Resume" aria-label="Resume match">
-                                        <i data-lucide="play-circle" class="w-4 h-4"></i>
-                                    </button>
-                                    <button id="btn-medic-force" data-click="TOC.matches.forceComplete" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-danger hover:border-dc-danger/30 transition-colors hidden min-h-[36px]" title="Force Complete" aria-label="Force complete match">
-                                        <i data-lucide="square" class="w-4 h-4"></i>
-                                    </button>
+                                    <details class="toc-match-interventions">
+                                        <summary>Interventions</summary>
+                                        <div>
+                                            <button id="btn-medic-pause" data-click="TOC.matches.pause" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-warning hover:border-dc-warning/30 transition-colors hidden min-h-[36px]" title="Pause" aria-label="Pause match">
+                                                <i data-lucide="pause" class="w-4 h-4"></i> Pause match
+                                            </button>
+                                            <button id="btn-medic-resume" data-click="TOC.matches.resume" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-success hover:border-dc-success/30 transition-colors hidden min-h-[36px]" title="Resume" aria-label="Resume match">
+                                                <i data-lucide="play-circle" class="w-4 h-4"></i> Resume match
+                                            </button>
+                                            <button id="btn-medic-force" data-click="TOC.matches.forceComplete" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-danger hover:border-dc-danger/30 transition-colors hidden min-h-[36px]" title="Force Complete" aria-label="Force complete match">
+                                                <i data-lucide="square" class="w-4 h-4"></i> Force complete
+                                            </button>
+                                            <button data-click="TOC.matches.openDispute" class="px-5 py-2.5 bg-dc-danger/10 border border-dc-danger/20 text-dc-danger text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-danger/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Open dispute">
+                                                <i data-lucide="flag" class="w-4 h-4"></i> Dispute
+                                            </button>
+                                            <button data-click="TOC.matches.resetMatch" class="px-5 py-2.5 bg-dc-warning/10 border border-dc-warning/20 text-dc-warning text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-warning/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Reset match">
+                                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset
+                                            </button>
+                                        </div>
+                                    </details>
                                 </div>
                             </div>
                         </div>
@@ -2106,34 +2118,31 @@
                         <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
                     </header>
                     <div class="px-5 pb-5 space-y-4" id="settings-media">
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div>
-                                <label class="block text-xs text-dc-text mb-1">Banner Image</label>
+                        <div class="grid grid-cols-1 md:grid-cols-[2fr_1fr] gap-5">
+                            <div class="toc-media-field">
+                                <p class="block text-xs text-dc-text mb-1">Banner <span class="text-dc-text/60">wide, 16:9</span></p>
+                                <div class="toc-media-preview is-banner is-empty"><img id="banner-preview" alt="Current banner" hidden></div>
+                                <p id="banner-status" class="toc-media-status" role="status" aria-live="polite">Loading…</p>
                                 <div class="flex items-center gap-2 flex-wrap">
-                                    <input id="upload-banner" type="file" accept="image/*" class="hidden" data-change="TOC.settings.uploadFile" data-change-args='["banner_image"]' data-change-pass="el">
-                                    <button data-click-trigger="upload-banner" class="px-4 py-2 border border-dc-border rounded-lg text-xs text-dc-textBright hover:bg-dc-surface transition-colors flex items-center gap-2">
-                                        <i data-lucide="upload" class="w-3.5 h-3.5"></i> Choose Banner
-                                    </button>
-                                    <button id="clear-banner-btn" data-click="TOC.settings.clearImage" data-click-args='["banner_image","banner-status","clear-banner-btn"]' class="hidden px-3 py-2 border border-red-500/30 rounded-lg text-xs text-red-400 hover:bg-red-500/10 transition-colors flex items-center gap-1.5">
-                                        <i data-lucide="x" class="w-3 h-3"></i> Remove
-                                    </button>
-                                    <span id="banner-status" class="text-xs text-dc-text truncate max-w-[180px]">No file chosen</span>
+                                    <input id="upload-banner" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" data-change="TOC.settings.uploadFile" data-change-args='["banner_image"]' data-change-pass="el">
+                                    <button type="button" data-click-trigger="upload-banner" class="toc-workspace-button"><i data-lucide="upload" class="w-3.5 h-3.5"></i> Replace</button>
+                                    <button type="button" id="retry-banner-btn" data-click="TOC.settings.retryUpload" data-click-args='["banner_image"]' class="toc-workspace-button" hidden>Retry</button>
+                                    <button type="button" id="clear-banner-btn" data-click="TOC.settings.clearImage" data-click-args='["banner_image"]' class="toc-workspace-button hidden">Remove</button>
                                 </div>
                             </div>
-                            <div>
-                                <label class="block text-xs text-dc-text mb-1">Thumbnail Image</label>
+                            <div class="toc-media-field">
+                                <p class="block text-xs text-dc-text mb-1">Thumbnail <span class="text-dc-text/60">square</span></p>
+                                <div class="toc-media-preview is-square is-empty"><img id="thumbnail-preview" alt="Current thumbnail" hidden></div>
+                                <p id="thumbnail-status" class="toc-media-status" role="status" aria-live="polite">Loading…</p>
                                 <div class="flex items-center gap-2 flex-wrap">
-                                    <input id="upload-thumbnail" type="file" accept="image/*" class="hidden" data-change="TOC.settings.uploadFile" data-change-args='["thumbnail_image"]' data-change-pass="el">
-                                    <button data-click-trigger="upload-thumbnail" class="px-4 py-2 border border-dc-border rounded-lg text-xs text-dc-textBright hover:bg-dc-surface transition-colors flex items-center gap-2">
-                                        <i data-lucide="upload" class="w-3.5 h-3.5"></i> Choose Thumbnail
-                                    </button>
-                                    <button id="clear-thumbnail-btn" data-click="TOC.settings.clearImage" data-click-args='["thumbnail_image","thumbnail-status","clear-thumbnail-btn"]' class="hidden px-3 py-2 border border-red-500/30 rounded-lg text-xs text-red-400 hover:bg-red-500/10 transition-colors flex items-center gap-1.5">
-                                        <i data-lucide="x" class="w-3 h-3"></i> Remove
-                                    </button>
-                                    <span id="thumbnail-status" class="text-xs text-dc-text truncate max-w-[180px]">No file chosen</span>
+                                    <input id="upload-thumbnail" type="file" accept="image/jpeg,image/png,image/webp,image/gif" class="hidden" data-change="TOC.settings.uploadFile" data-change-args='["thumbnail_image"]' data-change-pass="el">
+                                    <button type="button" data-click-trigger="upload-thumbnail" class="toc-workspace-button"><i data-lucide="upload" class="w-3.5 h-3.5"></i> Replace</button>
+                                    <button type="button" id="retry-thumbnail-btn" data-click="TOC.settings.retryUpload" data-click-args='["thumbnail_image"]' class="toc-workspace-button" hidden>Retry</button>
+                                    <button type="button" id="clear-thumbnail-btn" data-click="TOC.settings.clearImage" data-click-args='["thumbnail_image"]' class="toc-workspace-button hidden">Remove</button>
                                 </div>
                             </div>
                         </div>
+                        <p class="text-[11px] text-dc-text/60">Images are saved as soon as they upload.</p>
                         <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
                             <div>
                                 <label class="block text-xs text-dc-text mb-1">Promo Video URL</label>
@@ -2475,17 +2484,13 @@
                                 <input data-field="check_in_closes_minutes_before" type="number" min="0" value="10" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                             </div>
                         </div>
-                        <div class="mt-4 pt-3 border-t border-dc-border">
-                            <label class="block text-xs text-dc-text mb-1">Lobby Per-Round Overrides (JSON)</label>
-                            <textarea
-                                id="lobby-round-overrides-input"
-                                data-field="lobby_round_overrides"
-                                rows="4"
-                                class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-xs text-dc-textBright focus:outline-none focus:border-theme/50 font-mono"
-                                placeholder='{"2": {"require_coin_toss": false, "require_map_veto": false}}'></textarea>
-                            <p class="text-[10px] text-dc-text/60 mt-1.5">
-                                Use round numbers (or "*") as keys. Supported override fields: require_check_in, require_coin_toss, require_map_veto.
-                            </p>
+                        <div id="round-rules" class="mt-4 pt-3 border-t border-dc-border">
+                            <p class="text-xs text-dc-textBright font-semibold">Round rules</p>
+                            <p class="text-[11px] text-dc-text/70 mt-1">Change the match rules for particular rounds.</p>
+                            <p id="round-rules-empty" class="text-sm text-dc-text mt-3">Using default match rules.</p>
+                            <div id="round-rules-list" class="mt-3 space-y-2"></div>
+                            <button type="button" data-click="TOC.settings.addRoundRule" class="toc-workspace-button mt-3">Add round override</button>
+                            <textarea id="lobby-round-overrides-input" data-field="lobby_round_overrides" hidden aria-hidden="true"></textarea>
                         </div>
                     </div>
                 </section>
@@ -2527,7 +2532,7 @@
                         </div>
                         <div>
                             <label class="block text-xs text-dc-text mb-1">Twitter / X</label>
-                            <input data-field="social_twitter" type="text" placeholder="@handle or URL" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
+                            <input data-field="social_twitter" type="url" placeholder="@handle or URL" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                         </div>
                         <div>
                             <label class="block text-xs text-dc-text mb-1">Instagram</label>
@@ -3202,6 +3207,8 @@
                     </div>
                 </details>
             </div>
+
+            {% include "tournaments/toc/_tab_clips.html" %}
 
             {# ════════════════════════════════════════════════════════════════ #}
             {# ██  ANALYTICS & INSIGHTS TAB (Sprint 28)                      ██ #}
@@ -4748,6 +4755,7 @@
             }
         })();
         window.TOC_CONFIG = {
+            tournamentTimezone: '{{ tournament.timezone_name|default:"Asia/Dhaka"|escapejs }}',
             tournamentSlug: '{{ tournament.slug }}',
             csrfToken: '{{ csrf_token }}',
             apiBase: '/api/toc/{{ tournament.slug }}',
@@ -4758,6 +4766,10 @@
             matchCenterPublicUrlTemplate: '{{ toc_match_center_public_url_template }}',
             status: '{{ status }}',
             tournamentFormat: '{{ tournament.format }}',
+            playoffCrossGroup: {{ playoff_cross_group|yesno:"true,false" }},
+            playInEnabled: {{ play_in_enabled|yesno:"true,false" }},
+            confirmedCount: {{ confirmed_count|default:0 }},
+            gameName: '{{ game_name|default:""|escapejs }}',
             gameSlug: '{{ game_slug }}',
             gameCategory: '{{ game_category }}',
             gameType: '{{ game_type }}',
@@ -4804,6 +4816,7 @@
     <script defer src="{% static 'tournaments/toc/js/toc-standings.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-checkin.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-streams.js' %}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-clips.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-analytics.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-fan-predictions.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-match-center.js' %}?v={{ STATIC_VERSION }}"></script>

@@ -23,6 +23,8 @@
 
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    {# Pages built for the light theme opt in here (sets data-ol-theme on <html> before paint). #}
+    {% block ol_theme %}{% endblock %}
 
 
 
@@ -145,6 +147,7 @@
     <script src="{% static 'siteui/js/tournaments-list.js' %}"></script>
     <script src="{% static 'siteui/js/teams.js' %}"></script>
     <script src="{% static 'siteui/js/auth.js' %}"></script>
+    <script src="{% static 'ownlobby/pwa.js' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}" defer></script>
     <script src="{% static 'siteui/js/micro.js' %}"></script>
     <script src="{% static 'siteui/js/toast-modern.js' %}"></script>
     <script src="{% static 'siteui/js/primary_navigation.js' %}?v=20261018a"></script>

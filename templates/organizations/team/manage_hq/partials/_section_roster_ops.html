@@ -125,7 +125,7 @@
                     <div class="relative shrink-0">
                         <div class="h-12 w-12 rounded-xl bg-gradient-to-br from-cyan-500/20 to-purple-500/20 grid place-items-center text-sm font-bold overflow-hidden border border-white/10">
                             {% if m.roster_image %}<img src="{{ m.roster_image.url }}" class="w-full h-full object-cover" alt="" data-fallback-text="{{ m.user.username|slice:':2'|upper }}">
-                            {% elif m.user.profile.avatar %}<img src="{{ m.user.profile.avatar.url }}" class="w-full h-full object-cover" alt="" data-fallback-text="{{ m.user.username|slice:':2'|upper }}">
+                            {% elif m.user.profile.get_avatar_url %}<img src="{{ m.user.profile.get_avatar_url }}" class="w-full h-full object-cover" alt="" data-fallback-text="{{ m.user.username|slice:':2'|upper }}">
                             {% else %}{{ m.user.username|slice:":2"|upper }}{% endif %}
                         </div>
                         {% if m.is_tournament_captain %}
@@ -209,7 +209,7 @@
                 <div class="flex items-start gap-3">
                     <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-blue-500/15 to-indigo-500/15 grid place-items-center text-sm font-bold overflow-hidden border border-line shrink-0">
                         {% if m.roster_image %}<img src="{{ m.roster_image.url }}" class="w-full h-full object-cover" alt="" data-fallback-text="{{ m.user.username|slice:':2'|upper }}">
-                        {% elif m.user.profile.avatar %}<img src="{{ m.user.profile.avatar.url }}" class="w-full h-full object-cover" alt="" data-fallback-text="{{ m.user.username|slice:':2'|upper }}">
+                        {% elif m.user.profile.get_avatar_url %}<img src="{{ m.user.profile.get_avatar_url }}" class="w-full h-full object-cover" alt="" data-fallback-text="{{ m.user.username|slice:':2'|upper }}">
                         {% else %}{{ m.user.username|slice:":2"|upper }}{% endif %}
                     </div>
                     <div class="flex-1 min-w-0">
@@ -267,7 +267,7 @@
                  data-profile-url="/@{{ m.user.username }}/">
                 <div class="flex items-center gap-3">
                     <div class="h-10 w-10 rounded-xl bg-gradient-to-br from-purple-500/20 to-pink-500/15 grid place-items-center text-sm font-bold overflow-hidden border border-line shrink-0">
-                        {% if m.user.profile.avatar %}<img src="{{ m.user.profile.avatar.url }}" class="w-full h-full object-cover" alt="" data-fallback-text="{{ m.user.username|slice:':2'|upper }}">
+                        {% if m.user.profile.get_avatar_url %}<img src="{{ m.user.profile.get_avatar_url }}" class="w-full h-full object-cover" alt="" data-fallback-text="{{ m.user.username|slice:':2'|upper }}">
                         {% else %}{{ m.user.username|slice:":2"|upper }}{% endif %}
                     </div>
                     <div class="flex-1 min-w-0">

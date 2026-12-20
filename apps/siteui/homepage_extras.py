@@ -559,6 +559,8 @@ def _ticker_items(limit: int = 14) -> List[Dict[str, str]]:
 
 
 def _featured_tournament() -> Optional[Dict[str, Any]]:
+    from apps.tournaments.templatetags.tournament_filters import configured_placement_rewards
+
     Tournament = _safe_model("tournaments", "Tournament")
     Registration = _safe_model("tournaments", "Registration")
     if Tournament is None:
@@ -570,10 +572,10 @@ def _featured_tournament() -> Optional[Dict[str, Any]]:
         t = (
             Tournament.objects.filter(
                 is_featured=True, is_deleted=False,
-                status__in=["live", "registration_open", "published"],
+                status__in=["live", "registration_open", "registration_closed", "published"],
             )
             .select_related("game", "organizer")
-            .order_by("tournament_start")  # earliest first
+            .order_by("tournament_start")
             .first()
         )
         if t is None:
@@ -583,6 +585,13 @@ def _featured_tournament() -> Optional[Dict[str, Any]]:
                 )
                 .select_related("game", "organizer")
                 .order_by("tournament_start")
+                .first()
+            )
+        if t is None:
+            t = (
+                Tournament.objects.filter(is_featured=True, is_deleted=False, status="completed")
+                .select_related("game", "organizer")
+                .order_by("-tournament_start")
                 .first()
             )
     except Exception:
@@ -618,27 +627,28 @@ def _featured_tournament() -> Optional[Dict[str, Any]]:
     # Countdown deadline: registration_end first, then tournament_start as fallback.
     deadline = None
     deadline_label = ""
-    if getattr(t, "registration_end", None):
+    if t.status == t.REGISTRATION_OPEN and t.registration_end and t.registration_end > timezone.now():
         deadline = t.registration_end
         deadline_label = "Closes"
-    elif getattr(t, "tournament_start", None):
+    elif t.status in (t.PUBLISHED, t.REGISTRATION_OPEN, t.REGISTRATION_CLOSED) and t.tournament_start > timezone.now():
         deadline = t.tournament_start
         deadline_label = "Starts"
 
     presentation = tournament_presentation(
         t.status, getattr(t, 'registration_end', None), timezone.now(),
         full=bool(max_slots and reg_count >= max_slots),
+        registration_start=t.registration_start,
     )
     return {
         **presentation,
+        "id": t.pk,
         "name": t.name,
         "slug": t.slug,
         "game_name": ((game.display_name or game.name) if game else "").upper(),
         "format_label": fmt_label,
         "poster_url": poster,
-        "prize_pool_label": (
-            f"৳{int(t.prize_pool):,}" if t.prize_pool else "TBD"
-        ),
+        "prize_pool_label": configured_placement_rewards(t),
+        "slot_label": "Players" if t.participation_type == t.SOLO else "Teams",
         "slot_fill_pct": fill_pct,
         "slot_count": reg_count,
         "slot_max": max_slots or 0,
@@ -646,7 +656,6 @@ def _featured_tournament() -> Optional[Dict[str, Any]]:
         "deadline_label": deadline_label,
         # Back-compat alias used by older template blocks.
         "reg_end_iso": deadline.isoformat() if deadline else "",
-        "register_url": f"/tournaments/{t.slug}/register/" if presentation['can_register'] else f"/tournaments/{t.slug}/",
         "view_url": f"/tournaments/{t.slug}/",
     }
 
@@ -1299,7 +1308,7 @@ def _path_stages() -> List[Dict[str, str]]:
 # NOTE: bump this key whenever the cached card shape changes — a stale entry
 # built by older code (e.g. missing tournament `game_slug`) would otherwise be
 # served to the new template and break the client-side filter regroup.
-_EXTRAS_KEY = "homepage_extras_v3"
+_EXTRAS_KEY = "homepage_extras_v4"
 _EXTRAS_FRESH_SECONDS = 540   # older entries are refreshed in the background...
 _EXTRAS_KEEP_SECONDS = 3600   # ...while visitors keep getting the last good one
 _extras_lock = threading.Lock()  # one build at a time per process (single Daphne process)
@@ -1382,14 +1391,7 @@ def get_homepage_extras(request=None) -> Dict[str, Any]:
 
 def _build_homepage_extras() -> Dict[str, Any]:
     featured = _featured_tournament()
-    exclude_id = None
-    if featured:
-        Tournament = _safe_model("tournaments", "Tournament")
-        if Tournament is not None:
-            try:
-                exclude_id = Tournament.objects.filter(slug=featured["slug"]).values_list("id", flat=True).first()
-            except Exception:
-                exclude_id = None
+    exclude_id = featured["id"] if featured else None
 
     live = _live_ribbon()
     recent = _recent_ribbon() if not live else []

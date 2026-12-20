@@ -822,6 +822,16 @@ class Tournament(SoftDeleteModel, TimestampedModel):
         
         super().clean()
     
+    def draw_entry_locked(self) -> bool:
+        """A started or published group draw freezes its participant field."""
+        if self.format != self.GROUP_PLAYOFF or not self.pk:
+            return False
+        from django.core.cache import cache
+        from apps.tournaments.models.group import GroupStage
+        return bool(cache.get(f"draw_session:{self.pk}")) or GroupStage.objects.filter(
+            tournament_id=self.pk, config__draw_audit__seed_hash__isnull=False
+        ).exists()
+
     def is_registration_open(self) -> bool:
         """
         Check if registration is currently open.
@@ -833,6 +843,7 @@ class Tournament(SoftDeleteModel, TimestampedModel):
         return (
             self.status == self.REGISTRATION_OPEN
             and self.registration_start <= now <= self.registration_end
+            and not self.draw_entry_locked()
         )
     
     def has_registration_started(self) -> bool:
@@ -879,6 +890,7 @@ class Tournament(SoftDeleteModel, TimestampedModel):
     # =========================================================================
     
     STAGE_GROUP = "group_stage"
+    STAGE_PLAY_IN = "play_in_stage"
     STAGE_KNOCKOUT = "knockout_stage"
 
     def get_effective_status(self) -> str:
@@ -927,6 +939,10 @@ class Tournament(SoftDeleteModel, TimestampedModel):
 
         if result_with_winner:
             return self.COMPLETED
+
+        # Draw publication is authoritative even if the raw registration flag drifted.
+        if status == self.REGISTRATION_OPEN and self.draw_entry_locked():
+            return self.REGISTRATION_CLOSED
 
         # Step 2: legacy COMPLETED override — only relevant for group_playoff
         # when a TournamentResult was never created and stale config still

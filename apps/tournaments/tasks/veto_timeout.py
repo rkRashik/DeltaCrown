@@ -169,72 +169,9 @@ def _auto_execute_one_step(match, workflow: Dict[str, Any]) -> Optional[str]:
 
 
 def _broadcast_workflow_update(match, event_name: str) -> None:
-    """Fire the standard ``match_room_event`` broadcast WITH a fresh room
-    snapshot so connected clients update state on receipt.
+    from apps.tournaments.views.match_room import _broadcast_match_room_event
 
-    FE contract: ``applyRoom(eventPayload.room)`` is the only state-update
-    path on ``match_room_event``. If we send a broadcast without a ``room``
-    key, the FE drops it on the floor and the view stays stale. This is the
-    same contract the HTTP workflow handler observes.
-
-    Sweeper context has no request user, so we build the room with a
-    "system" access dict (no user-side, no admin). Per-side submission
-    masking is identical for both teams in this context — the auto-resolved
-    veto step doesn't reveal opposing submissions.
-    """
-    try:
-        from channels.layers import get_channel_layer
-        from asgiref.sync import async_to_sync
-        # Import here to avoid module-load circularity with the view module.
-        from apps.tournaments.views.match_room import (
-            _ensure_match_workflow,
-            _build_room_payload,
-        )
-
-        channel_layer = get_channel_layer()
-        if not channel_layer:
-            return
-
-        # Rebuild the room snapshot for broadcast. ``persist=False`` so this
-        # read-side computation doesn't double-write state.
-        try:
-            lobby_info, workflow, runtime, _ = _ensure_match_workflow(match, persist=False)
-            fallback_access = {
-                "allowed": True,
-                "is_staff": False,
-                "is_official_staff": False,
-                "admin_mode": False,
-                "admin_token": "",
-                "user_side": None,
-                "user_id": None,
-                "denied_reason": None,
-            }
-            room_payload = _build_room_payload(match, fallback_access, lobby_info, workflow, runtime)
-        except Exception as exc:
-            logger.warning("veto_timeout: room snapshot build failed match=%s err=%s",
-                           getattr(match, "id", None), exc)
-            room_payload = None
-
-        payload: Dict[str, Any] = {"auto": True}
-        if room_payload:
-            payload["room"] = room_payload
-            payload["message"] = "Veto step auto-resolved by timeout."
-
-        async_to_sync(channel_layer.group_send)(
-            f"match_{match.id}",
-            {
-                "type": "match_room_event",
-                "data": {
-                    "event": event_name,
-                    "payload": payload,
-                    "match_id": match.id,
-                    "timestamp": timezone.now().isoformat(),
-                },
-            },
-        )
-    except Exception as exc:
-        logger.warning("veto_timeout broadcast failed match=%s err=%s",
-                       getattr(match, "id", None), exc)
+    _broadcast_match_room_event(match, event_name, message="Veto step auto-resolved by timeout.")
 
 
 @shared_task(

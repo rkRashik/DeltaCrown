@@ -64,6 +64,12 @@ class GroupStageService:
                 is_deleted=False,
             ).order_by('display_order', 'id')
         )
+        # Exclude Stage 2 play-in groups from Stage 1 primary group operations.
+        groups = [
+            g for g in groups
+            if (g.config or {}).get('stage_role') != 'play_in'
+            and (g.config or {}).get('stage_key') != 'play_in_stage'
+        ]
         if groups:
             return groups
 
@@ -396,14 +402,26 @@ class GroupStageService:
         # DEPRECATED: prefer calculate_group_standings(stage_id) for Epic 3.2+ paths.
         user_ids = [s.user_id for s in standings if s.user_id]
         team_ids = [s.team_id for s in standings if s.team_id]
-        matches = Match.objects.filter(
+        tagged_matches = Match.objects.filter(
             tournament=group.tournament,
+            bracket__isnull=True,
             state=Match.COMPLETED,
             is_deleted=False,
         ).filter(
-            Q(participant1_id__in=user_ids + team_ids) |
-            Q(participant2_id__in=user_ids + team_ids)
+            Q(lobby_info__group_id=group.id) | Q(lobby_info__group_id=str(group.id))
         )
+        if tagged_matches.exists():
+            matches = tagged_matches
+        else:
+            matches = Match.objects.filter(
+                tournament=group.tournament,
+                bracket__isnull=True,
+                state=Match.COMPLETED,
+                is_deleted=False,
+            ).filter(
+                Q(participant1_id__in=user_ids + team_ids) |
+                Q(participant2_id__in=user_ids + team_ids)
+            )
         
         # Reset all standings
         for standing in standings:
@@ -1130,9 +1148,34 @@ class GroupStageService:
             except (TypeError, ValueError):
                 continue
         
+        play_in_cfg = (stage.tournament.config or {}).get('play_in_stage') or {}
+        play_in_enabled = (
+            stage.tournament.format == Tournament.GROUP_PLAYOFF
+            and bool(play_in_cfg.get('enabled'))
+        )
+        play_in_source_rank = int(play_in_cfg.get('source_rank') or 3) if play_in_enabled else 0
+
         for group in groups:
             matches = group_matches.get(group.id, [])
             standings_for_group = list(getattr(group, '_active_standings', []))
+            g_cfg = group.config or {}
+            is_play_in_grp = g_cfg.get('stage_role') == 'play_in' or g_cfg.get('stage_key') == 'play_in_stage'
+            group_points_system = {
+                **points_system,
+                **(g_cfg.get('points_system') if isinstance(g_cfg.get('points_system'), dict) else {}),
+            }
+            group_tiebreakers = tiebreaker_rules
+            if is_play_in_grp and isinstance(g_cfg.get('tiebreaker_rules'), list) and g_cfg.get('tiebreaker_rules'):
+                group_tiebreakers = ['points', *(r for r in g_cfg['tiebreaker_rules'] if r != 'points')]
+            # For primary groups in a play-in tournament, ranks up to source_rank decide
+            # direct knockout vs play-in qualification (and are NOT eliminated).
+            from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+            playoff_cg_mode = is_playoff_cross_group_mode(stage.tournament) and not is_play_in_grp
+            cut_rank_for_ties = (
+                max(group.advancement_count, play_in_source_rank)
+                if (play_in_enabled and not is_play_in_grp)
+                else group.advancement_count
+            )
             
             # If no completed matches exist, rank from pre-populated standings data
             # (manual entry, imports, or cancelled-match scenarios).
@@ -1155,7 +1198,13 @@ class GroupStageService:
                     # Nobody has qualified or gone out while the group is unplayed.
                     conclusive = group.id not in unfinished and bool(standing.points or standing.matches_played)
                     advancing = conclusive and rank <= group.advancement_count
-                    eliminated = conclusive and rank > group.advancement_count
+                    in_play_in_zone = (
+                        conclusive
+                        and play_in_enabled
+                        and not is_play_in_grp
+                        and rank == play_in_source_rank
+                    )
+                    eliminated = conclusive and rank > group.advancement_count and not in_play_in_zone
                     needs_update = needs_update or (
                         (standing.is_advancing, standing.is_eliminated) != (advancing, eliminated)
                     )
@@ -1239,19 +1288,19 @@ class GroupStageService:
                 # Determine outcome
                 if match.winner_id == p1_id:
                     standings_data[p1_id]["wins"] += 1
-                    standings_data[p1_id]["points"] += Decimal(str(points_system['win']))
+                    standings_data[p1_id]["points"] += Decimal(str(group_points_system['win']))
                     standings_data[p2_id]["losses"] += 1
-                    standings_data[p2_id]["points"] += Decimal(str(points_system['loss']))
+                    standings_data[p2_id]["points"] += Decimal(str(group_points_system['loss']))
                 elif match.winner_id == p2_id:
                     standings_data[p2_id]["wins"] += 1
-                    standings_data[p2_id]["points"] += Decimal(str(points_system['win']))
+                    standings_data[p2_id]["points"] += Decimal(str(group_points_system['win']))
                     standings_data[p1_id]["losses"] += 1
-                    standings_data[p1_id]["points"] += Decimal(str(points_system['loss']))
+                    standings_data[p1_id]["points"] += Decimal(str(group_points_system['loss']))
                 elif match.winner_id is None and match.state == Match.COMPLETED:
                     standings_data[p1_id]["draws"] += 1
-                    standings_data[p1_id]["points"] += Decimal(str(points_system['draw']))
+                    standings_data[p1_id]["points"] += Decimal(str(group_points_system['draw']))
                     standings_data[p2_id]["draws"] += 1
-                    standings_data[p2_id]["points"] += Decimal(str(points_system['draw']))
+                    standings_data[p2_id]["points"] += Decimal(str(group_points_system['draw']))
                 
                 # Goal/score tracking from Match fields
                 p1_score = match.participant1_score or 0
@@ -1266,7 +1315,7 @@ class GroupStageService:
                 data["goal_diff"] = data["goals_for"] - data["goals_against"]
             
             sorted_standings, tied_blocks = GroupStageService._order_group(
-                list(standings_data.values()), matches, tiebreaker_rules, points_system,
+                list(standings_data.values()), matches, group_tiebreakers, group_points_system,
             )
 
             # A recorded organizer decision settles a tie, but only for the exact
@@ -1282,9 +1331,18 @@ class GroupStageService:
                     sorted_standings[start_at:start_at + len(block)] = sorted(
                         block, key=lambda row: order.index(row['participant_id']),
                     )
-                elif group.id not in unfinished and start_at < group.advancement_count:
-                    # Decides who qualifies or how qualifiers are seeded.
-                    crosses_cut = start_at + len(block) > group.advancement_count
+                elif group.id not in unfinished and start_at < cut_rank_for_ties:
+                    # Decides who qualifies directly, enters play-in, or how qualifiers are seeded.
+                    cut_ranks = [group.advancement_count]
+                    if play_in_enabled and not is_play_in_grp:
+                        cut_ranks.append(play_in_source_rank)
+                    if playoff_cg_mode:
+                        # 1 vs 2 decides Direct QF vs Playoff; 2 vs 3 decides Playoff seeding slot.
+                        cut_ranks.extend([1, 2])
+                    crosses_cut = any(
+                        start_at < cut_r and start_at + len(block) > cut_r
+                        for cut_r in cut_ranks
+                    )
                     for row in block:
                         row['tied_unresolved'] = True
                         row['qualification_open'] = crosses_cut
@@ -1310,7 +1368,13 @@ class GroupStageService:
                 # Qualified or eliminated is final wording: only for a finished group and a settled place.
                 settled = group.id not in unfinished and not data.get('qualification_open', False)
                 standing_obj.is_advancing = settled and rank <= group.advancement_count
-                standing_obj.is_eliminated = settled and rank > group.advancement_count
+                in_play_in_zone = (
+                    settled
+                    and play_in_enabled
+                    and not is_play_in_grp
+                    and rank == play_in_source_rank
+                )
+                standing_obj.is_eliminated = settled and rank > group.advancement_count and not in_play_in_zone
                 standing_obj.matches_played = data["matches_played"]
                 standing_obj.points = data["points"]
                 standing_obj.matches_won = data["wins"]

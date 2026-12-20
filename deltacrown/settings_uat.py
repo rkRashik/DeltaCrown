@@ -38,3 +38,6 @@ ALLOWED_HOSTS = ["*"]  # phones reach the laptop by its LAN address; the access 
 ROOT_URLCONF = "deltacrown.urls_uat"
 MIDDLEWARE = ["apps.common.uat.AccessKeyMiddleware"] + [
     m for m in MIDDLEWARE if m != "deltacrown.middleware.media_proxy.MediaProxyMiddleware"]
+
+# Unhashed static files must be revalidated on every load; a year-long max-age left phones on stale CSS.
+WHITENOISE_MAX_AGE = 0

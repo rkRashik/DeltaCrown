@@ -4,15 +4,16 @@
   Module 3: Resources Hub — Rules, social links, sponsors, contact info.
 {% endcomment %}
 
-<div class="p-6 lg:p-8 space-y-8 min-h-[80vh]">
+<div class="hx-page">
 
   {% comment %}── Section Header ─────────────────────────────{% endcomment %}
+  <header class="hx-head">
+    <div>
+      <h2>Resources</h2>
+      <p>Rules, channels and sponsors.</p>
+    </div>
+  </header>
   <div>
-    <h2 class="text-2xl font-black text-white tracking-tight">
-      <i data-lucide="library" class="w-6 h-6 inline-block text-[var(--game-primary)] mr-2 align-text-bottom"></i>
-      Resources
-    </h2>
-    <p class="text-xs text-gray-500 mt-1">Rules, official channels, links &amp; sponsor showcase</p>
     <div id="resources-quick-nav" class="mt-4 flex flex-wrap gap-2">
       <button type="button" data-hub-resource-key="rules" data-hub-resource-target="resources-rules-section"
               class="px-3 py-1.5 rounded-full text-xs font-black border border-transparent bg-[color:var(--ol-surface-raised)] text-[color:var(--ol-saffron)]">
@@ -58,9 +59,11 @@
       </div>
 
       {# Rules text (rendered as formatted text) #}
-      <div id="rules-text-content"
-           class="tournament-prose p-6 rounded-xl bg-white/[0.02] border border-white/5 text-gray-300">
-      </div>
+      <div id="rules-text-content" class="hidden"></div>
+      <button type="button" data-click="HubEngine.switchTab" data-click-args='["rulebook"]' class="hub-overview-btn secondary">
+        <i data-lucide="book-open" class="w-4 h-4"></i>
+        <span>Read the rulebook</span>
+      </button>
 
       {# Terms & Conditions #}
       <div id="terms-section" class="hidden mt-6">
@@ -96,7 +99,7 @@
     <div id="contact-email-row" class="hidden mt-4">
       <a id="contact-email-link" href="#"
          class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-white/[0.03] border border-white/5 text-gray-300 text-sm hover:bg-white/5 hover:border-white/10 transition-all">
-        <i data-lucide="mail" class="w-4 h-4 text-[#7000FF]"></i>
+        <i data-lucide="mail" class="w-4 h-4 text-[color:var(--olc-accent-text)]"></i>
         <span id="contact-email-text" class="truncate"></span>
       </a>
     </div>

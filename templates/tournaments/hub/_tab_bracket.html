@@ -5,70 +5,37 @@
   Bracket tree rendered by hub-engine.js into #hub-bracket-tree.
 {% endcomment %}
 
-<div class="p-4 md:p-8 lg:p-10 w-full max-w-[1500px] mx-auto">
+<div class="hx-page hx-page--wide">
+  {% include "tournaments/hub/_competition_nav.html" with active="bracket" %}
 
-  {% comment %}── Header — exactly matches demo ────────────────────────{% endcomment %}
-  <div class="flex justify-between items-end mb-12">
+  <header class="hx-head hub-bracket-heading">
     <div>
-      <h2 class="font-semibold text-3xl text-white">{% if tournament.format == 'swiss' %}Swiss rounds{% elif tournament.format == 'round_robin' %}League fixtures{% elif tournament.format == 'group_playoff' %}Groups and playoffs{% elif tournament.format == 'battle_royale' %}Lobbies{% else %}Championship bracket{% endif %}</h2>
-      <p class="text-xs text-gray-400 mt-2">
-        <span id="bracket-format-label">{{ tournament.get_format_display|default:tournament.format|default:"Single Elimination" }}</span>
-      </p>
+      <h2>{% if tournament.format == 'swiss' %}Swiss rounds{% elif tournament.format == 'round_robin' %}League fixtures{% elif tournament.format == 'group_playoff' %}Groups and playoffs{% elif tournament.format == 'battle_royale' %}Lobbies{% else %}Championship bracket{% endif %}</h2>
+      <p><span id="bracket-format-label">{{ tournament.get_format_display|default:tournament.format }}</span></p>
     </div>
-    <div id="bracket-zoom-controls" class="flex gap-2" role="group" aria-label="Bracket view controls">
-      <button type="button" data-click="HubEngine.bracketZoom" data-click-args='[-1]' class="flex h-11 w-11 items-center justify-center rounded-xl bg-white/5 transition hover:bg-white/10" title="Zoom out" aria-label="Zoom out">
-        <i data-lucide="zoom-out" class="h-5 w-5 text-gray-300" aria-hidden="true"></i>
-      </button>
-      <button type="button" data-click="HubEngine.bracketZoom" data-click-args='[1]' class="flex h-11 w-11 items-center justify-center rounded-xl bg-white/5 transition hover:bg-white/10" title="Zoom in" aria-label="Zoom in">
-        <i data-lucide="zoom-in" class="h-5 w-5 text-gray-300" aria-hidden="true"></i>
-      </button>
-      <button type="button" data-click="HubEngine.bracketFit" class="flex h-11 items-center gap-2 rounded-xl bg-white/5 px-4 text-sm text-gray-200 transition hover:bg-white/10" title="Fit the whole bracket in view">
-        <i data-lucide="maximize" class="h-4 w-4" aria-hidden="true"></i> Fit
-      </button>
+    <div id="bracket-zoom-controls" class="hx-zoom" role="group" aria-label="Bracket view controls">
+      <button type="button" class="hx-ib hx-ib--tool" data-click="HubEngine.bracketZoom" data-click-args='[-1]' title="Zoom out" aria-label="Zoom out"><i data-lucide="zoom-out" aria-hidden="true"></i></button>
+      <button type="button" class="hx-ib hx-ib--tool" data-click="HubEngine.bracketZoom" data-click-args='[1]' title="Zoom in" aria-label="Zoom in"><i data-lucide="zoom-in" aria-hidden="true"></i></button>
+      <button type="button" class="hx-hchip" data-click="HubEngine.bracketFit" title="Fit the whole bracket in view"><i data-lucide="maximize" aria-hidden="true"></i>Fit</button>
     </div>
-  </div>
+  </header>
 
   {% comment %}── Bracket Content ────────────────────────────────────────{% endcomment %}
   <div class="pb-16">
 
     {% comment %}Loading skeleton{% endcomment %}
-    <div id="bracket-skeleton" class="flex gap-16 items-start justify-center min-h-[400px] py-8">
-      {% for _ in "123" %}
-      <div class="space-y-4 animate-pulse">
-        <div class="h-3 bg-white/10 rounded w-24 mx-auto mb-6"></div>
-        {% for _ in "12" %}
-        <div class="w-72 h-20 rounded-xl bg-white/5 border border-white/5"></div>
-        {% endfor %}
-      </div>
-      {% endfor %}
-    </div>
+    <div id="bracket-skeleton" class="hx-skel" aria-hidden="true"><span></span><span></span><span></span></div>
 
     {% comment %}Dynamic bracket tree — rendered by JS{% endcomment %}
     <div id="hub-bracket-tree" class="bracket-tree-container" style="transform-origin: top left;"></div>
 
     {% comment %}Not generated placeholder{% endcomment %}
-    <div id="bracket-not-generated" class="flex items-center justify-center min-h-[400px] hidden">
-      <div class="text-center">
-        <div class="premium-card bg-transparent border-2 border-dashed border-white/10 rounded-xl overflow-hidden flex flex-col items-center justify-center p-10 h-[150px] mx-auto max-w-xs">
-          <i data-lucide="trophy" class="w-8 h-8 text-gray-600 mb-3"></i>
-          <span id="bracket-empty-title" class="text-xs text-gray-500">Awaiting Bracket Generation</span>
-        </div>
-        <p id="bracket-empty-message" class="text-sm text-gray-500 max-w-md mt-6">
-          The tournament bracket will appear here once the organizer generates matchups.
-          This typically happens after check-in closes.
-        </p>
-        {% if tournament.format == 'group_playoff' %}
-        <div id="bracket-group-stage-notice" class="mt-5 px-4 py-3 rounded-xl bg-amber-500/10 border border-amber-500/20 text-sm text-amber-300 max-w-md mx-auto">
-          <i data-lucide="info" class="w-4 h-4 inline mr-1 -mt-0.5"></i>
-          This tournament uses a Group + Playoff format. The knockout bracket will be
-          generated automatically once all group stage matches are completed. If all
-          group matches are done but you don't see a bracket, please contact the organizer.
-        </div>
-        {% endif %}
-        <div id="bracket-empty-projected" class="mt-5 hidden"></div>
-      </div>
+    <div id="bracket-not-generated" class="hx-empty hidden">
+      <span class="hx-empty__g"><i data-lucide="trophy" aria-hidden="true"></i></span>
+      <p><b id="bracket-empty-title">Bracket not set yet</b><span id="bracket-empty-message">The bracket appears here once the organizer creates the matchups.</span></p>
+      {% if tournament.format == 'group_playoff' %}<p id="bracket-group-stage-notice">Playoffs are set up after the group results are confirmed.</p>{% endif %}
+      <div id="bracket-empty-projected" class="hidden"></div>
     </div>
 
   </div>
-
 </div>

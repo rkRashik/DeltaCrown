@@ -1,0 +1,36 @@
+{% load tournament_filters %}
+{% if dx.bracket %}
+{% for sec in dx.bracket %}
+<section class="dx-card dx-bksec dx-rv">
+  {% if sec.title %}<h3 class="dx-bksec__t"><span class="dx-glyph g-{{ sec.tone }}" style="--gs:30px" aria-hidden="true"><i data-lucide="{{ sec.icon }}"></i></span>{{ sec.title }}</h3>{% endif %}
+  <div class="dx-bk">
+    {% for r in sec.rounds %}
+    <div class="dx-bk__col{% if r.halves %} is-halves{% endif %}">
+      <h4>{{ r.title }}</h4>
+      <div class="dx-bk__body">
+        {% for m in r.items %}<div class="dx-bk__slot">{% include "tournaments/detailPages/_bm.html" %}</div>{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endfor %}
+{% elif dx.pre_bracket %}
+<section class="dx-card dx-bksec dx-rv">
+  <h3 class="dx-bksec__t"><span class="dx-glyph g-info" style="--gs:30px" aria-hidden="true"><i data-lucide="git-fork"></i></span>Knockout path<small>{% if dx.pre_bracket.live %}If the groups ended now{% else %}Fills in after the group stage{% endif %}</small></h3>
+  <div class="dx-bk">
+    {% for r in dx.pre_bracket.rounds %}
+    <div class="dx-bk__col{% if r.halves %} is-halves{% endif %}">
+      <h4>{{ r.title }}</h4>
+      <div class="dx-bk__body">
+        {% for it in r.items %}<div class="dx-bk__slot">
+        <div class="dx-bm t-idle"><span class="dx-bm__h"><span>{{ it.code }}</span></span>
+          {% for sl in it.slots %}<span class="dx-bm__r{% if sl.ghost %} is-lose{% endif %}"><span class="dx-seed">{% if sl.seed %}{{ sl.seed }}{% else %}<i data-lucide="corner-down-right" aria-hidden="true"></i>{% endif %}</span><span class="nm">{{ sl.name }}</span></span>{% endfor %}
+        </div></div>{% endfor %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+<p class="dx-fine"><i data-lucide="hand" aria-hidden="true"></i>Scroll sideways to follow the path to the final. Tap a match for the Match Center.</p>

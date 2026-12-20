@@ -30,16 +30,16 @@ def google_settings(settings):
     return settings
 
 
-def _start_state(client):
-    sess = client.session
-    sess["google_oauth_state"] = "state-abc"
-    sess.save()
+def _start_state(client, next_url="", keep=False):
+    response = client.get(reverse("account:google_login"), {"next": next_url, "keep": "1" if keep else ""})
+    assert response.status_code == 302
 
 
 def _patch_exchange(monkeypatch, **payload):
     payload.setdefault("sub", "google-sub-default")
     payload.setdefault("email", "default@example.com")
     payload.setdefault("email_verified", True)
+    payload.setdefault("hd", "example.com")
     payload.setdefault("name", "Default User")
 
     def fake_exchange(**_):
@@ -48,7 +48,7 @@ def _patch_exchange(monkeypatch, **payload):
 
 
 def _hit_callback(client):
-    return client.get(reverse("account:google_callback"), {"state": "state-abc", "code": "x"})
+    return client.get(reverse("account:google_callback"), {"state": client.session["google_oauth_state"], "code": "x"})
 
 
 @pytest.mark.django_db
@@ -160,7 +160,7 @@ def test_unverified_email_does_not_auto_link_to_existing_user(client, google_set
 
 
 @pytest.mark.django_db
-def test_unverified_email_with_no_existing_user_still_creates_account(client, google_settings, monkeypatch):
+def test_unverified_email_with_no_existing_user_requires_verification(client, google_settings, monkeypatch):
     _start_state(client)
     _patch_exchange(
         monkeypatch,
@@ -173,10 +173,10 @@ def test_unverified_email_with_no_existing_user_still_creates_account(client, go
     resp = _hit_callback(client)
 
     assert resp.status_code in (301, 302)
-    user = User.objects.get(email__iexact="newunv@example.com")
-    # is_verified stays False because Google didn't confirm the email.
-    assert user.is_verified is False
-    assert GoogleIdentity.objects.filter(google_sub="sub-newunv", user=user).exists()
+    assert resp.url.endswith(reverse("account:login"))
+    assert not User.objects.filter(email__iexact="newunv@example.com").exists()
+    assert not GoogleIdentity.objects.filter(google_sub="sub-newunv").exists()
+    assert not client.session.get("_auth_user_id")
 
 
 @pytest.mark.django_db
@@ -185,7 +185,9 @@ def test_multiple_users_with_same_email_fails_safely(client, google_settings, mo
     # same email — but case-differing emails can co-exist. Force the
     # ambiguous state and confirm the view refuses to guess.
     u1 = User.objects.create_user(username="amb1", email="amb@example.com", password="Pw!12345")
-    u2 = User.objects.create_user(username="amb2", email="AMB@example.com", password="Pw!12345")
+    # Simulate a legacy pre-normalization duplicate row with uppercase email.
+    u2 = User.objects.create_user(username="amb2", email="amb2-temp@example.com", password="Pw!12345")
+    User.objects.filter(pk=u2.pk).update(email="AMB@example.com")
     assert User.objects.filter(email__iexact="amb@example.com").count() == 2
 
     _start_state(client)
@@ -309,11 +311,7 @@ def test_google_claims_passwordless_organizer_created_account(client, google_set
 @pytest.mark.django_db
 @pytest.mark.parametrize("next_url,keep,remembered", [("/j/some-token/", True, True), ("/j/some-token/", False, False), ("/tournaments/", True, False)])
 def test_google_sign_in_is_remembered_only_when_opted_in_on_quick_join(client, google_settings, monkeypatch, next_url, keep, remembered):
-    _start_state(client)
-    session = client.session
-    session["google_oauth_next"] = next_url
-    session["google_oauth_keep"] = keep
-    session.save()
+    _start_state(client, next_url, keep)
     _patch_exchange(monkeypatch, sub=f"sub-{next_url[1:2]}{keep}", email=f"rem-{next_url[1:2]}{keep}@example.com", name="Remember Me")
 
     assert _hit_callback(client).status_code in (301, 302)

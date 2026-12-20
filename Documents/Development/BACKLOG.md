@@ -23,6 +23,8 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 | [OL-12](#ol-12) | Technical SEO and Google indexing | P1 | TODO | OL-11/public-page readiness and owner Search Console access |
 | [OL-13](#ol-13) | Production/public launch acceptance | P1 | BLOCKED | Required OL-01 through OL-12 gates; optional R2 is not mandatory |
 | [OL-14](#ol-14) | Tournament experience and organizer workspace | P1 | IN PROGRESS | Complete refinement and rehearse the pilot before owner acceptance |
+| [OL-16](#ol-16) | Tournament Experience 2.0, Phases 1–5 | P1 | IN REVIEW | Consolidated owner review of entry, rewards and the player Hub |
+| [TUI](#tournament-interface-redesign-tui) | Tournament interface redesign: Hub, Detail, Match Center, Arena | P1 | IN PROGRESS | Build all work packages on `feat/tournament-ui-redesign`, test, then owner review; no deploy while a live event runs |
 
 ## OL-INC-01
 
@@ -167,7 +169,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 
 - Objective: complete usable supported journeys across desktop, tablet and mobile.
 - Dependencies: OL-09 workflow matrix; settings specification before any separately authorized settings redesign.
-- Relevant code: [mobile tournament detail](../../templates/tournaments/detailPages/_detail_mobile.html), [settings template](../../templates/user_profile/profile/settings_control_deck.html), [static assets](../../static/).
+- Relevant code: [tournament detail](../../templates/tournaments/detailPages/detail.html), [settings template](../../templates/user_profile/profile/settings_control_deck.html), [static assets](../../static/).
 - References/evidence: latest master includes mobile rich-text correction; [readiness report](../../docs/operations/deployment.md) retains earlier findings/fixes. No current comprehensive viewport or assistive-technology PASS.
 - Acceptance: record tested widths/devices/browsers; no horizontal overflow; complete navigation, forms, validation/errors, modals, keyboard/focus/labels/contrast/reduced-motion checks; preserve save, CSRF, AJAX and passport contracts. Proposed accessibility target is in PRD, not a certification claim.
 - Discovery refinement (2026-12-09): tournament Game, Status, search and advanced filters are ready for isolated review. The mobile sheet also covers Arena, Teams Hub and Scouting Grounds (teams and players). Public tournament sections now fit without sideways navigation. See [STATUS](STATUS.md#mobile-discovery-2026-12-09) for the scope and remaining device checks.
@@ -215,6 +217,25 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 - Acceptance follows the local [tournament rehearsal](../../ops/uat/UAT_GUIDE.md). Review both organizer themes and the rich-text round trip before rehearsing eFootball Solo 1v1. Draft PR #92 tracks final-commit checks. The existing group-stage progression, round-robin finalization and awards failures remain open for their affected formats and configurations.
 - Independent critique follow-ups beyond the acceptance fixes include keyboard search recovery, consistent phone navigation across task routes, action feedback and heading hierarchy. Additional game profiles and legacy formats require separate validation. Owner acceptance and actual in-game play gate the eFootball Solo 1v1 pilot.
 - Production changes require separate owner approval.
+
+## OL-16
+
+Independent review follow-up covers the broadcast URL contract, completed-state standings, portrait fallbacks, scheduler controls and a fresh LAN rehearsal.
+
+**Tournament Experience 2.0, Phases 1–5**
+
+- Featured tournament cards link to the public event. The separate action follows the viewer's registration or organizer status. Solo capacity is labeled Players.
+- Detail and Hub share configured placement rewards and special awards. Published results and participant claims display from existing result and claim records.
+- Review branch `feature/tournament-experience-v2` started from fetched master `c04b15a0`, including CL-08 and the merged OL-15 tournament work.
+- [Draft PR #107](https://github.com/rkRashik/DeltaCrown/pull/107) tracks owner review. Local PostgreSQL verification passed 140 tests with one optional parser check skipped. Chromium covered the seven requested widths and a synthetic prize claim. Opening Hub Prizes used one rewards request in the candidate and four in the baseline fixture.
+- The owner provisionally accepted Phases 1–2 and authorized the state-aware Hub, mobile-first Hub redesign and consolidated local QA. The Hub now shows the viewer's next action, confirmed entries, published milestones and existing announcement and match updates. Sharing uses public tournament and registration routes.
+- The local review page groups entry and reward previews, signup and check-in, match and completion states, the organizer view and all supported competition formats. Synthetic fixtures and screenshot comparisons are kept in local artifacts.
+- Final local QA passed 182 PostgreSQL tests with one optional parser test skipped. Chromium covered seven widths, 19 additional lifecycle and format cases, and live local check-in, match access and rewards consistency. Real Google provider sign-in and physical devices remain for owner review.
+- Owner visual feedback prompted an editorial redesign of the Overview, Match Lobby and shared rewards, documented in [DESIGN.md](../../DESIGN.md). The integrated branch includes the username policy from PR #108.
+- The match follow-up preserves `2f7ba5c4` and carries a common fixture presentation from the mobile lobby into the Match Room. Progress, room credentials and result actions are easier to find. Live alerts leave the current tab open.
+- Owner approval gates merge and production release.
+
+The owner rejected the first full rehearsal. Active work proceeds in dependency order: integrity, participant Hub and public Detail, broadcast draw, scheduling, Match Room, organizer operations and completion, then integrated verification. The local OL-R01–OL-R18 register maps each rehearsal finding to an acceptance test. Keep the archive and original rehearsal data private and use a disposable copy for destructive verification.
 
 ## OL-15
 
@@ -311,6 +332,36 @@ Feature scope is frozen. Pick these up only after the pilot, unless one blocks i
 - Acceptance: all ten documents tracked, only reviewed paths committed, private collections preserved, local links/anchors validated, public-safe evidence, dedicated branch/PR delivered and owner review recorded.
 - Next action: maintain this workspace through future task PRs. OL-01 remains unresolved independently.
 
+## Tournament interface redesign (TUI)
+
+Owner decision 2026-12-19: implement the approved design in the real pages, in one pass, and show it only when built and tested. No version names in code, files or branches; the previous skins are removed, not layered over. Branch `feat/tournament-ui-redesign` (isolated worktree, never the live checkout). Design record: [DESIGN.md](../../DESIGN.md).
+
+| ID | Work package | Status | Done when |
+|---|---|---|---|
+| TUI-01 | Foundation: dark and light tokens in `competition-tokens.css`, one `hub.css` (replaces `hub-player.css` and the layered skins), persisted theme toggle, shared motion, toast and chrome auto-hide | DONE | One Hub stylesheet, no unused selectors from the removed skins, both themes pass contrast |
+| TUI-02 | Hub app shell: phone header with mini hero, five-item dock (Home, Fixtures, Table, Updates, More) and More sheet; desktop sidebar and top bar | DONE | Same routes and hooks as before; 390 and 360 px without sideways scroll or targets under 44 px |
+| TUI-03 | Hub Home: match pass for every state, step tracker, ring countdown, rank, updates, road to the trophy, live now | DONE | Every lobby and outcome state renders one primary action; no duplicate status text |
+| TUI-04 | Fixtures, Table, Bracket, Updates: segmented filter, day strip, filter and sort sheet, qualification zones, group labels | DONE | Today first while live; one action per row; group label on every group fixture |
+| TUI-05 | Remaining Hub tabs on shared components: rules, prizes, players, resources, squad, support, clips | DONE | No legacy skin classes left in templates or scripts |
+| TUI-06 | Detail desktop: poster hero, sectioned layout, media rail, per-game wording | REOPENED as TUI-11 | Owner review 2026-12-19: only the hero changed; the panels kept the old design |
+| TUI-07 | Detail mobile: card layout, sticky section tabs, auto-hiding header and dock | REOPENED as TUI-11 | Same review |
+| TUI-08 | Match Center and Arena: per-game scoreboards (pitch, HUD, lobby), stream and highlights, Arena built on the same card | DONE | Arena results open the Match Center; one card component |
+| TUI-09 | Backend additions: per-game wording in the game registry, map name per Valorant game, Hub payload fields, tests | DONE | Targeted tests pass on the local PostgreSQL |
+| TUI-10 | Cleanup and verification: dead CSS, JS and template removal, test sweep, screenshots at 360, 390 and 1440, contrast, docs | DONE (owner review pending) | Verify script clean; repository hygiene clean; evidence in STATUS |
+| TUI-11 | Detail rebuilt to the approved prototype on desktop and phone: one responsive template with partials, one stylesheet, one script. Tilted poster card, stats ledger, stage road, sticky tabs, overview bento per phase, fixtures with day strip and status sections, tables with qualification zones and form, bracket with connectors, players, rules, prizes podium. Organizer widgets redrawn and shown only when configured; inline editing becomes one Customize dialog on the same save endpoint. Names and avatars from `ParticipantIdentityService` everywhere | DONE (owner review pending) | `_detail_mobile.html`, the widget stack, widget styles and widget methods deleted; no old Detail classes left; tests updated |
+| TUI-12 | Platform theme: one saved preference (`ol-theme`), `data-ol-theme` on `<html>` for pages built for it (Detail, Hub, Match Center, Arena), set before paint; nav and footer light layer; toggle in the nav; the Hub's own key folded in. Other pages stay dark until converted | DONE (owner review pending) | No flash on load; both themes pass AA on every converted page; unconverted pages unchanged |
+| TUI-13 | Hub fidelity pass against the prototype at 1440, 390 and 360 in both themes | DONE (owner review pending) | Side-by-side screenshots match the prototype layout |
+| TUI-14 | Verification and docs for TUI-11 to 13: tests, verify script, documentation and hygiene checks, contrast scans, screenshots, preview logins | DONE | All green; owner review requested once |
+
+| TUI-16 | Fourth owner review: bracket drawn on equal-height slots with real connector lines, match-day timeline and plain wording on Rules, My matches rebuilt (results ribbon, one next-up card, upcoming rows by day, needs-attention group), eFootball Match Center shows the full in-game stat screen (OCR, TOC form and storage carry fouls, offsides, corners, free kicks, passes, crosses, interceptions, tackles, saves), Google Drive videos as match highlights (frame-src now allows drive.google.com), third place shows both semi-finalists, name tooltips on avatars | DONE (owner review pending) | Targeted tests, verify, hygiene pass; Drive highlight needs the file shared as anyone with the link |
+| TUI-15 | Third owner review (11 points): roster and status pills on Detail Teams, no focus boxes on tabs and Hub menu, groups in A-B-C order, names wrap instead of cutting, prize board with more places and special awards, game-themed Match Center scoreboard, Arena game tiles and versus rows, My matches card, compact match rules, no footer on phone Detail, Hub icon beside the match-room button, and the match room shows a room number only after the host enters one (`public_lobby_info`; start-live now needs a host-entered number) | DONE (owner review pending) | Tests and checks pass; the lobby-number change is a behaviour change to review before release; dead `match-room.js` removed |
+
+Evidence 2026-12-19 (local synthetic data only): Hub, Detail, Match Center and Arena rebuilt on `competition-tokens.css`; `hub-player.css`, `hub-v2.css`, `_arena_mobile.html` and the layered skins deleted. The Arena data contract now passes `family`, `bo_label`, `map` and `result_state_label` (they were dropped from the async payload before, so those labels never showed). Hub light theme: the legacy bracket, fixture-row, support, rules and match-action styles now use tokens; contrast scan over every Hub tab at 390 and 1440 px in both themes shows no failures. Tests: 14 Hub, Detail and Match Center files plus `apps/siteui` and the image policy test pass; `verify_ownlobby.py --collect-static` reports no new failures. Failures that also occur on `master` (stale template names, a Windows timezone mock, dispute fixtures) are untouched. Not checked: Safari, Firefox, physical phones, Dota 2 and Swiss specifics, Arena at 360 px.
+
+Evidence TUI-11 to 14, 2026-12-19 (local synthetic data only): 439 tests across the Detail, Hub, Match Center, Arena and site UI files run (438 pass, 1 skipped). `verify_ownlobby.py --collect-static`, `check_documentation.py --all`, `scripts/ops/check_repo_hygiene.py` and `git diff --check` are clean. A contrast scan of 116 page views (Detail tabs for eFootball, PUBG, Valorant and Dota 2; every Hub tab as player and organizer; Match Center; Arena; both themes at 1440 and 390 px) found 22 real failures, all fixed; the 7 left are text on dark artwork or scoreboard layers the scan cannot see behind, checked by eye. No page errors. Other suites that fail on `master` too (old homepage tagline, wallet and shop routes, missing `partials/nav.html` and `teams/list.html`, `tests/test_tournaments_bugfixes.py`) are untouched. Not checked: Safari, Firefox, physical phones, a third colour theme (not built).
+
+Order: TUI-01, then 02, 03, 04, 05 (Hub), 06 and 07 (Detail), 08 and 09 (Match Center, Arena), 10 last. Each package ends with a browser check on the local synthetic preview. Owner gates unchanged: merge, deploy, production migrations, public links.
+
 ## Community launch (CL)
 
 Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.md). Branch `feature/community-launch`; one PR per sprint.
@@ -321,6 +372,7 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 | CL-02 | Quick Join for every game, registration methods, response import, Admin Add player | P0 | REVIEW | Owner review of PR #87 (stacked on #86) |
 | CL-03 | Competition operations: pools, external rooms, pairing import, results, stats | P0 | REVIEW | Owner review of PR #88 (stacked on #87) |
 | CL-07 | Mobile sign-in UX (Android and iOS) | P0 | REVIEW | Owner review; real-device check on Android Chrome, iOS Safari and the Messenger in-app browser |
+| [CL-08](#cl-08) | Google profile sync | P1 | REVIEW | Staging Google sign-in with a new account and an existing linked account |
 | CL-04 | Duo pair registration | P1 | REVIEW | Owner UAT of the Duo rehearsal; release gated on a device check of Co-op Friend Match |
 | CL-05 | Organizer Quick Ops and pilot UI polish | P0 | REVIEW | Owner UAT of Quick Ops on a phone |
 | CL-06 | Launch readiness and owner acceptance environment | P0 | REVIEW | Owner runs the UAT rehearsal (ops/uat); then release checklist and owner approvals |
@@ -345,9 +397,20 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 - Wide regression (apps/tournaments/tests + tests/integration, 2026-12-09): 1084 passed, 107 failed, 17 errors, and the identical 124 fail on the previous commit (checked in a separate worktree): websocket and realtime, security-hardening, read-model, post-finalization, audit-log, round-robin and similar legacy suites. None touch the approved Solo/Duo journeys; none were introduced here.
 - Known, not fixed (legacy, outside the approved journeys): `templates/unfold_crispy/layout/table_inline_formset.html` needs `crispy_forms` (unused admin template); team ELO is not published from organizer-entered results (team tournaments only).
 
+### CL-08
+
+**Google profile sync — P1 / REVIEW**
+
+- At successful Google sign-in, use the Google photo as the fallback for an empty uploaded avatar and fill eligible display name and language fields. Existing linked users receive the fallback on their next Google sign-in. See [ADR-023](DECISIONS.md#adr-023).
+- Release approved. Apply `user_profile.0049` after focused checks and a confirmed backup, then deploy the verified merge to Render. The database default preserves profile inserts during the rollout and a code rollback.
+
 ### CL-07
 
+- 2026-12-17 follow-up / VERIFYING: dedicated Kickoff Hub installation and standalone entry, mobile header cleanup and independent expiring Google login transactions. Physical Android/iOS/Messenger installation and login remain owner acceptance gates. Release checks pending; no production mutation or deployment performed by this candidate.
+
 **Mobile sign-in UX — P0 / REVIEW**
+
+- 2026-12-15 follow-up: prioritize external browser handoff, preserve the shareable join destination and recover a lost OAuth session by restarting, without authenticating a different session. Local regression tests passed; physical Android Messenger and iOS/Google acceptance remain open.
 
 - Done: code box with `one-time-code`, numeric keyboard, `enterkeyhint`, no `maxlength` (a pasted `123 456` or `Code: 123-456` reaches the script whole and the server also strips to digits); auto-submit when 6 digits are in; resend countdown (30 s, enforced server side as well); "Open Gmail / Outlook / Yahoo Mail" shortcut; Android and iOS specific open-in-browser help (the Chrome intent is Android only); join answers kept on the device until the player has joined; the cursor returns to the code box when the player comes back from the mail app; remembered sessions (ADR-019).
 - Not applicable: the WebOTP API reads SMS only, and we send no SMS. iOS and Android keyboards still suggest the code from the email because the subject carries it.

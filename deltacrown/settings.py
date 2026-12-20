@@ -1,4 +1,4 @@
-﻿from pathlib import Path
+from pathlib import Path
 import mimetypes
 import os
 from apps.common.asgi_lifecycle import LifecycleConfig
@@ -733,8 +733,10 @@ if OWNLOBBY_MEDIA_MODE != "legacy":
 
 # WhiteNoise: immutable cache headers for hashed static assets (1 year).
 # CompressedManifestStaticFilesStorage adds content hashes to filenames,
-# making aggressive caching safe.
-WHITENOISE_MAX_AGE = 31536000  # 1 year in seconds
+# making aggressive caching safe. Plain (unhashed) storage must NEVER get a long max-age: browsers
+# would keep serving stale CSS/JS for a year, which is what mixed old/new draw screens on phones came from.
+_STATIC_BACKEND = STORAGES["staticfiles"]["BACKEND"]
+WHITENOISE_MAX_AGE = 31536000 if ("Manifest" in _STATIC_BACKEND or "Robust" in _STATIC_BACKEND) else 0
 
 # -----------------------------------------------------------------------------
 # -----------------------------------------------------------------------------
@@ -968,6 +970,20 @@ GOOGLE_OAUTH_CLIENT_SECRET = (
 QUICK_JOIN_GOOGLE = os.getenv("QUICK_JOIN_GOOGLE", "1") == "1"
 # Passwordless sign-ins (email code, Google via Quick Join) stay signed in this long on that device; slides forward.
 REMEMBER_DEVICE_DAYS = int(os.getenv("REMEMBER_DEVICE_DAYS", "60"))
+
+# Share Clips — Organizer-only Google Drive integration
+# Minimum-necessary scope by default (drive.file + openid email).
+# Override via GOOGLE_DRIVE_CLIPS_SCOPES only if an already-created folder is used without Picker/subfolder creation.
+GOOGLE_DRIVE_CLIPS_SCOPES = os.getenv(
+    "GOOGLE_DRIVE_CLIPS_SCOPES",
+    "https://www.googleapis.com/auth/drive.file openid email",
+).strip()
+GOOGLE_DRIVE_CLIPS_DEFAULT_FOLDER_ID = os.getenv("GOOGLE_DRIVE_CLIPS_DEFAULT_FOLDER_ID", "").strip()
+# Proxies in front of the app that append to X-Forwarded-For (Render only=1; production is Cloudflare+Render=2); used for upload rate limits.
+CLIPS_TRUSTED_PROXY_HOPS = int(os.getenv("CLIPS_TRUSTED_PROXY_HOPS", "2"))
+GOOGLE_DRIVE_CLIPS_SESSION_TTL_HOURS = int(os.getenv("GOOGLE_DRIVE_CLIPS_SESSION_TTL_HOURS", "6"))
+GOOGLE_DRIVE_CLIPS_PROXY_CHUNK_BYTES = int(os.getenv("GOOGLE_DRIVE_CLIPS_PROXY_CHUNK_BYTES", str(2 * 1024 * 1024)))
+GOOGLE_DRIVE_CLIPS_DIRECT_DEFAULT = os.getenv("GOOGLE_DRIVE_CLIPS_DIRECT_DEFAULT", "1") == "1"
 
 # Riot OAuth Client (RSO)
 # Required env vars for Riot Sign-On flow:

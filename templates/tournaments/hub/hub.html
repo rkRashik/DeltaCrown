@@ -7,228 +7,29 @@
 {% endcomment %}
 
 {% block title %}The Hub — {{ tournament.name }} | {{ brand.name }}{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 
 {% block tournament_css %}
 <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/hub.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tables.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/rewards-board.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/share-clips.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/bracket-demo.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/match-center.css' %}?v={{ STATIC_VERSION }}">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&family=Libre+Barcode+39+Text&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Noto+Sans+Bengali:wght@400;600&display=swap" rel="stylesheet">
 <style>
-  /* Game Theme CSS Custom Properties */
+  /* Game accent for this tournament; the Hub has its own header and dock, so the site chrome stays hidden. */
   :root {
     --game-primary: var(--ol-saffron, #E2B761);
     --game-secondary: {{ game_secondary_color|default:"#0b0c0c" }};
     --game-accent: {{ game_accent_color|default:"#FFFFFF" }};
-    --bg-deep: var(--ol-canvas, #0B0C0C);
-    --dc-border: rgba(255, 255, 255, 0.08);
   }
-  /* Hide primary navigation on Hub page — replaced with hub-specific navbar */
   #dc-navbar, #dc-bottom-nav, #dc-mobile-header { display: none !important; }
-  /* Override body padding from primary_navigation.css (nav is hidden) */
-  body {
-    padding-top: 0 !important;
-    padding-bottom: 0 !important;
-    margin: 0 !important;
-    overflow-x: hidden;
-    overflow-y: auto;
-  }
-
-  .export-wrapper {
-    background-color: var(--bg-deep);
-    border-radius: 20px;
-    padding: 4px;
-  }
-
-  .dc-ticket {
-    background: #0b0c0c;
-    border: 1px solid var(--dc-border);
-    border-radius: 24px;
-    position: relative;
-    box-shadow: 0 30px 60px -15px rgba(0, 0, 0, 0.9), 0 0 30px rgba(0, 229, 255, 0.05);
-    overflow: hidden;
-  }
-
-  .dc-ticket::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    pointer-events: none;
-    z-index: 10;
-    background: linear-gradient(125deg, transparent 20%, rgba(255,255,255,0.03) 30%, rgba(0, 229, 255, 0.05) 40%, transparent 50%);
-    background-size: 200% 200%;
-    animation: hubVipShine 6s infinite linear;
-  }
-
-  .ticket-ghost-watermark {
-    position: absolute;
-    inset: 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    pointer-events: none;
-    z-index: 0;
-  }
-
-  .ticket-ghost-watermark img {
-    width: min(72%, 420px);
-    opacity: 0.04;
-    filter: saturate(0.9);
-    user-select: none;
-  }
-
-  .ticket-ghost-watermark .ticket-watermark-text {
-    position: absolute;
-    font-family: 'Outfit', sans-serif;
-    font-weight: 900;
-    letter-spacing: 0.35em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.09);
-    font-size: clamp(18px, 2.6vw, 36px);
-    opacity: 0.12;
-  }
-
-  .ticket-inline-row {
-    display: flex;
-    align-items: center;
-    justify-content: flex-start;
-    gap: 0.5rem;
-    position: relative;
-    z-index: 10;
-    min-height: 1.25rem;
-  }
-
-  .ticket-inline-icon {
-    width: 1rem;
-    height: 1rem;
-    flex-shrink: 0;
-    margin-top: 0 !important;
-    align-self: center;
-  }
-
-  .ticket-inline-label {
-    display: block;
-    line-height: 1 !important;
-    padding-top: 0;
-    transform: none;
-  }
-
-  .is-exporting .export-drift-fix {
-    transform: translateY(-3px) !important;
-  }
-
-  .dc-wordmark {
-    font-family: 'Outfit', sans-serif;
-    font-weight: 900;
-    letter-spacing: 0.16em;
-    text-transform: uppercase;
-    color: #E6C88A;
-    text-shadow: 0 0 12px rgba(230, 200, 138, 0.25);
-  }
-
-  #hub-ticket-qr,
-  #hub-ticket-qr canvas,
-  #hub-ticket-qr img {
-    width: 100% !important;
-    height: 100% !important;
-    display: block;
-  }
-
-  .ticket-top-band {
-    position: absolute;
-    top: 0;
-    left: 0;
-    right: 0;
-    height: 5px;
-    background: linear-gradient(90deg, #FFD700, #6C00FF, #E2B761);
-    z-index: 2;
-  }
-
-  .lanyard-hole {
-    position: absolute;
-    top: 15px;
-    left: 50%;
-    transform: translateX(-50%);
-    width: 60px;
-    height: 12px;
-    background: var(--bg-deep);
-    border: 1px solid var(--dc-border);
-    border-radius: 10px;
-    box-shadow: inset 0 3px 5px rgba(0,0,0,0.8);
-    z-index: 20;
-  }
-
-  .ticket-divider {
-    position: relative;
-    border-top: 2px dashed rgba(255, 255, 255, 0.15);
-    margin: 0 24px;
-    z-index: 2;
-  }
-
-  .ticket-divider::before,
-  .ticket-divider::after {
-    content: '';
-    position: absolute;
-    top: -14px;
-    width: 28px;
-    height: 28px;
-    background: var(--bg-deep);
-    border: 1px solid var(--dc-border);
-    border-radius: 50%;
-    box-shadow: inset 0 5px 10px rgba(0,0,0,0.5);
-  }
-
-  .ticket-divider::before {
-    left: -38px;
-    border-left: none;
-    border-top: none;
-    transform: rotate(45deg);
-  }
-
-  .ticket-divider::after {
-    right: -38px;
-    border-right: none;
-    border-bottom: none;
-    transform: rotate(45deg);
-  }
-
-  .ticket-export-static .dc-ticket::after {
-    animation: none !important;
-  }
-
-  .ticket-export-static .animate-ping {
-    animation: none !important;
-    opacity: 0.75 !important;
-  }
-
-  .ticket-export-static .ticket-ghost-watermark img {
-    opacity: 0.08 !important;
-    filter: saturate(1) !important;
-  }
-
-  .ticket-export-static .ticket-watermark-text {
-    opacity: 0.12 !important;
-    color: rgba(255, 255, 255, 0.09) !important;
-    text-shadow: none;
-  }
-
-  .ticket-export-static .dc-ticket p,
-  .ticket-export-static .dc-ticket span {
-    line-height: inherit !important;
-    position: static;
-    top: 0;
-    transform: none;
-  }
-
-  .ticket-export-static .ticket-inline-label {
-    top: 0;
-  }
-
-  @keyframes hubVipShine {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
-  }
+  body { padding-top: 0 !important; padding-bottom: 0 !important; margin: 0 !important; overflow-x: hidden; overflow-y: auto; }
 </style>
 {% endblock %}
 
@@ -237,8 +38,8 @@
 {% block tournament_content %}
 
 {% comment %}Hub Shell — sits under the primary navigation{% endcomment %}
-<div class="hub-shell" id="hub-shell"
-     data-slug="{{ tournament.slug }}"
+<div class="hub-shell{% if hub_participation.key == 'draw_live' and not hub_command_center.show %} hub-is-draw-live{% endif %}" id="hub-shell" data-theme="dark" data-tab="overview"
+     data-slug="{{ tournament.slug }}" data-groups-only="{% if tournament.format == 'group_playoff' and not hub_has_bracket %}1{% endif %}"
      data-tournament-id="{{ tournament.id }}"
   data-tournament-name="{{ tournament.name|default:''|escape }}"
   data-username="{{ request.user.username|default:''|escape }}"
@@ -261,6 +62,9 @@
     data-api-reschedule-settings="{{ api_reschedule_settings_url }}"
      data-api-support="{{ api_support_url }}"
      data-tournament-status="{{ effective_status }}"
+     data-participation-state="{{ hub_participation.key|default:'' }}"
+     data-command-state="{{ hub_command_center.state_key }}"
+     data-command-match="{{ hub_command_center.match_id|default_if_none:'' }}"
      data-tournament-format="{{ tournament.format }}"
      data-check-in-status="{{ check_in_status }}"
      data-is-checked-in="{{ is_checked_in|yesno:'true,false' }}"
@@ -279,139 +83,58 @@
   <div id="hub-live-region" class="sr-only" aria-live="polite" aria-atomic="true"></div>
   <div id="hub-live-region-assertive" class="sr-only" aria-live="assertive" aria-atomic="true"></div>
 
-  {% comment %}Cinematic Background Layers{% endcomment %}
-  <div class="hub-bg-cinematic"></div>
-  <div class="hub-bg-gradient"></div>
-  <div class="hub-tactical-grid"></div>
+  <script nonce="{{ request.csp_nonce }}">
+    document.getElementById('hub-shell').dataset.theme = document.documentElement.getAttribute('data-ol-theme') || 'dark';
+  </script>
 
-  {% comment %}Hub Navbar — Replaces site primary nav for immersive experience{% endcomment %}
-  <nav class="hub-navbar hub-app-header" id="hub-navbar">
-    <div class="hub-navbar-inner">
-      {% comment %}Left: Back + Logo + Tournament Identity{% endcomment %}
-      <div class="flex items-center gap-3 min-w-0">
-        {% comment %}Go Back Button{% endcomment %}
-        <a href="{% url 'tournaments:detail' slug=tournament.slug %}" class="hub-back-btn shrink-0" title="Back to Tournament">
-          <i data-lucide="arrow-left" class="w-4 h-4"></i>
-        </a>
-        <div class="h-6 w-px bg-white/8 hidden sm:block"></div>
-        {% comment %}{{ brand.name }} Logo{% endcomment %}
-        <a href="/" class="hub-logo-link shrink-0 group" title="{{ brand.name }} Home">
-          <div class="w-11 h-11 rounded-xl bg-[color:var(--ol-surface-raised)] p-[1px]">
-            <div class="w-full h-full rounded-xl flex items-center justify-center">
-              <img src="{% static brand.symbol_dark %}" alt="{{ brand.name }}" class="w-7 h-7">
-            </div>
-          </div>
-        </a>
-        <div class="h-6 w-px bg-white/8 hidden sm:block"></div>
-        {% comment %}Tournament Identity{% endcomment %}
-        <div class="flex flex-col min-w-0">
-          <span class="text-base font-semibold text-white truncate leading-tight">
-            {{ tournament.name|truncatechars:40 }}
-          </span>
-          <div class="flex items-center gap-2 mt-0.5">
-            <span id="hub-tournament-status-badge" class=" hub-badge hub-badge- {% if effective_status == 'live' %} live {% elif effective_status == 'completed' %} neutral {% else %} info {% endif %}">
-              <span id="hub-tournament-status-dot" class=" w-1.5 h-1.5 rounded-full bg-[#7fd3a0] animate-pulse {% if effective_status != 'live' %} hidden {% endif %}"></span>
-              <span id="hub-tournament-status-text">{% if stage_display and effective_status == 'live' %}{{ stage_display }}{% else %}{{ effective_status_display|default:tournament.get_status_display }}{% endif %}</span>
-            </span>
-            {% if game_name %}
-              <span class="text-xs text-[color:var(--ol-text-muted)] hidden md:inline">{{ game_name }}</span>
-            {% endif %}
-          </div>
-        </div>
-      </div>
-
-      {% comment %}Right: Status Chip (clickable) + WS Indicator + Mobile Toggle + User{% endcomment %}
-      <div class="flex items-center gap-3 shrink-0">
-        {% comment %}S27: WebSocket connection indicator{% endcomment %}
-        <span id="hub-ws-indicator"
-              class="disconnected hidden sm:flex items-center gap-1 text-xs opacity-60"
-              title="Real-time connection status">
-          <span class="w-1.5 h-1.5 rounded-full ws-dot"></span>
-          <span class="ws-label">Auto-refresh</span>
-        </span>
-        {% comment %}Status Chip — clickable, opens status detail modal{% endcomment %}
-        <button data-click="HubEngine.showStatusModal" class="hub-status-chip hidden sm:flex" id="hub-status-chip" title="View registration status details">
-          <span class=" hub-status-dot {% if is_checked_in %} bg-[#7fd3a0] {% elif user_status == 'Pending Approval' %} bg-[#FFB800] {% elif user_status == 'Registered' %} bg-[#7fd3a0] {% else %} bg-[color:var(--ol-saffron)] {% endif %}"></span>
-          <span class="text-xs font-semibold" id="hub-status-label">{{ user_status }}</span>
-          <i data-lucide="chevron-down" class="w-3 h-3 text-gray-500"></i>
-        </button>
-
-        {% if can_toggle_view_mode %}
-          {% if is_staff_view %}
-            <a href="{{ hub_view_as_participant_url }}"
-               class="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[color:var(--ol-surface-raised)] hover:bg-white/10 text-xs font-semibold text-[color:var(--ol-text)] transition-colors"
-               title="Switch to Participant View">
-              <i data-lucide="user" class="w-3.5 h-3.5"></i>
-              View as Participant
-            </a>
-          {% else %}
-            <a href="{{ hub_view_as_staff_url }}"
-               class="hidden sm:inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[color:var(--ol-surface-raised)] hover:bg-white/10 text-xs font-semibold text-[color:var(--ol-text)] transition-colors"
-               title="Switch to Staff / Organizer View">
-              <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
-              View as Staff
-            </a>
-          {% endif %}
-        {% endif %}
-
-        <a href="{% url 'tournaments:tournament_hub' tournament.slug %}#support"
-           class="hidden md:inline-flex items-center gap-2 px-3 py-2 rounded-xl bg-[color:var(--ol-surface-raised)] hover:bg-white/10 text-xs font-semibold text-[color:var(--ol-text)] transition-colors"
-           title="Open Support & Disputes">
-          <i data-lucide="life-buoy" class="w-3.5 h-3.5"></i>
-          Support
-        </a>
-
-        <a href="{% url 'tournaments:tournament_hub' tournament.slug %}#support"
-           class="md:hidden inline-flex items-center justify-center p-1.5 rounded-lg bg-[color:var(--ol-surface-raised)] hover:bg-white/10 text-[color:var(--ol-text)] transition-colors"
-           title="Open Support & Disputes">
-          <i data-lucide="life-buoy" class="w-4 h-4"></i>
-        </a>
-
-        {% comment %}Mobile Sidebar Toggle (disabled in mobile-first IA){% endcomment %}
-        <button class="hub-mobile-toggle hidden p-1.5 rounded-lg bg-white/5 hover:bg-white/10 border border-white/5"
-          data-click="HubEngine.openMobileSidebar"
-          aria-hidden="true"
-          tabindex="-1">
-          <i data-lucide="panel-left" class="w-4 h-4 text-gray-400"></i>
-        </button>
-
-        <div class="h-5 w-px bg-white/8 hidden sm:block"></div>
-
-        {% comment %}User Avatar + Info{% endcomment %}
-        <a href="/dashboard/" class="flex items-center gap-2 group cursor-pointer hover:bg-white/5 p-1.5 pr-3 rounded-xl transition border border-transparent hover:border-white/10" title="{{ request.user.username }} — Dashboard">
-          <div class="text-right hidden md:block">
-            <p class="text-sm font-semibold text-white leading-none">{{ request.user.get_full_name|default:request.user.username }}</p>
-            <p class="text-xs text-gray-500 group-hover:text-gray-400 transition-colors">
-              {% if is_staff_view %}
-                Staff / Organizer
-              {% elif is_participant_view %}
-                Participant View
-              {% elif is_team and team_name %}
-                {{ team_tag }}{% if is_captain %} (C){% endif %}
-              {% else %}
-                Participant
-              {% endif %}
-            </p>
-          </div>
-          <div class="w-10 h-10 rounded-full bg-[color:var(--ol-surface-raised)] overflow-hidden relative">
-            {% if request.user.profile.avatar %}
-              <img {% image_attrs request.user.profile.avatar "icon" %} class="w-full h-full object-cover" alt="{{ request.user.username }}">
-            {% else %}
-              <div class="w-full h-full flex items-center justify-center text-xs font-semibold text-white" aria-hidden="true">{{ request.user.username|slice:":2"|upper }}</div>
-            {% endif %}
-          </div>
-        </a>
-      </div>
+  <header class="hx-top hub-navbar hub-app-header" id="hub-navbar" aria-label="Tournament header">
+    <a href="{% url 'tournaments:detail' slug=tournament.slug %}" class="hx-ib hub-back-btn" aria-label="Back to tournament page"><i data-lucide="chevron-left" aria-hidden="true"></i></a>
+    <div class="hx-top__id">
+      <span class="hx-top__eyebrow">Hub · {{ game_name|default:"Tournament" }}</span>
+      <span class="hx-top__title" id="hub-page-title">Overview</span>
     </div>
-
-  </nav>
+    <div class="hx-top__r">
+      <span id="hub-ws-indicator" class="disconnected hx-ws" title="Auto-refresh" role="status"><span class="ws-dot"></span><span class="ws-label hx-sr">Auto-refresh</span></span>
+      {# Status reads as an icon; the words stay in the tooltip, for screen readers and in the status sheet. #}
+      <button type="button" data-click="HubEngine.showStatusModal" class="hx-hchip hub-status-chip" id="hub-status-chip" title="{{ user_status }}">
+        <i data-lucide="circle-dot" aria-hidden="true"></i><span id="hub-status-label" class="hx-sr">{{ user_status }}</span>
+      </button>
+      {% if can_toggle_view_mode %}
+      <a href="{% if is_staff_view %}{{ hub_view_as_participant_url }}{% else %}{{ hub_view_as_staff_url }}{% endif %}" class="hx-hchip" title="{% if is_staff_view %}Switch to participant view{% else %}Switch to staff view{% endif %}">
+        <i data-lucide="{% if is_staff_view %}user{% else %}shield-check{% endif %}" aria-hidden="true"></i><span>{% if is_staff_view %}Player view{% else %}Staff view{% endif %}</span>
+      </a>
+      {% endif %}
+      {% if hub_share_url %}
+      <details class="hx-share" data-hub-sharing>
+        <summary class="hx-ib" aria-label="Share" title="Share"><i data-lucide="share-2" aria-hidden="true"></i></summary>
+        <div class="hx-menu">
+          <button type="button" data-hub-share="{{ hub_invite_url }}" data-hub-invite{% if effective_status != 'registration_open' or not hub_registration_open %} hidden{% endif %}><i data-lucide="user-plus" aria-hidden="true"></i> Invite friends</button>
+          <button type="button" data-hub-share="{{ hub_share_url }}"><i data-lucide="link" aria-hidden="true"></i> Share tournament</button>
+          <p data-hub-share-feedback role="status"></p>
+          <input data-hub-share-link aria-label="Link to share" type="url" readonly hidden>
+        </div>
+      </details>
+      {% endif %}
+      <button type="button" class="hx-ib hx-theme" data-click="HubEngine.toggleTheme" aria-label="Switch light or dark theme" title="Light / dark">
+        <i data-lucide="sun" class="hx-theme__sun" aria-hidden="true"></i><i data-lucide="moon" class="hx-theme__moon" aria-hidden="true"></i>
+      </button>
+      <a href="{% url 'tournaments:tournament_hub' tournament.slug %}#support" class="hx-ib hub-header-support" title="Support and disputes" aria-label="Support and disputes"><i data-lucide="life-buoy" aria-hidden="true"></i></a>
+      <a href="/dashboard/" class="hx-me" title="{{ request.user.username }} — Dashboard">
+        <span class="ol-avatar hub-header-avatar" aria-hidden="true">
+          <span>{{ request.user.username|slice:":2"|upper }}</span>
+          {% with portrait=request.user.profile.get_avatar_url %}{% if portrait %}<img src="{{ portrait }}" alt="" data-fallback="hide">{% endif %}{% endwith %}
+        </span>
+        <span class="hx-me__t"><b>{{ request.user.username }}</b><small>{% if is_staff_view %}Organizer{% else %}Participant{% endif %}</small></span>
+      </a>
+    </div>
+  </header>
 
   {% if hub_critical_locked %}
   <div class="hub-lock-banner px-4 lg:px-6 py-2.5">
     <div class="hub-lock-banner-inner max-w-[1600px] mx-auto flex flex-wrap items-center gap-x-3 gap-y-2 text-xs">
       <span class="inline-flex items-center gap-2 px-2.5 py-1 rounded-lg bg-[#FFB800]/20 border border-[#FFB800]/40 text-[#FFD86B] font-black">
         <i data-lucide="shield-alert" class="w-3.5 h-3.5 text-[#FFB800]"></i>
-        Limited Access Mode
+        Entry status
       </span>
       <span class="text-[#F8F4DC] font-medium">{{ hub_lock_reason }}</span>
       <button type="button" data-click="HubEngine.switchTab" data-click-args='["support"]' class="hub-lock-cta ml-auto">Contact support</button>
@@ -420,21 +143,21 @@
   {% endif %}
 
   {% comment %}Main Layout: Sidebar + Content{% endcomment %}
-  <div class="flex-1 flex overflow-hidden w-full relative" style="z-index:10;">
+  <div class="hx-body">
 
     {% comment %}Desktop Sidebar{% endcomment %}
-    <aside id="hub-sidebar-desktop" class="hub-sidebar-desktop w-[260px] xl:w-[280px] flex flex-col hub-glass-heavy border-r border-white/5 shrink-0" style="z-index:20;">
-      {% include "tournaments/hub/_sidebar.html" %}
+    <aside id="hub-sidebar-desktop" class="hub-sidebar-desktop hx-side">
+      {% include "tournaments/hub/_sidebar.html" with mobile_menu=False %}
     </aside>
 
     {% comment %}Mobile Sidebar Overlay{% endcomment %}
     <div class="hub-mobile-overlay" id="hub-mobile-overlay" data-click="HubEngine.closeMobileSidebar"></div>
-    <aside class="hub-sidebar-mobile fixed top-0 left-0 bottom-0 w-[280px] flex flex-col hub-glass-heavy border-r border-white/5" id="hub-mobile-sidebar" aria-hidden="true" style="z-index:70;">
-      {% include "tournaments/hub/_sidebar.html" %}
+    <aside role="dialog" aria-modal="true" aria-label="Tournament sections" class="hub-sidebar-mobile hx-sheet" id="hub-mobile-sidebar" aria-hidden="true">
+      {% include "tournaments/hub/_sidebar.html" with mobile_menu=True %}
     </aside>
 
     {% comment %}Main Viewport{% endcomment %}
-    <main class="flex-1 overflow-y-auto relative" id="hub-viewport">
+    <main class="hx-main" id="hub-viewport">
 
       <div id="hub-tab-lock-overlay" class="hub-tab-lock-overlay" aria-hidden="true">
         <div class="hub-tab-lock-overlay-panel" tabindex="-1">
@@ -472,74 +195,6 @@
         {% include "tournaments/hub/_tab_matches.html" %}
       </div>
 
-      {% comment %}Tab: Mobile Lobby (Dynamic Action Center){% endcomment %}
-      <div id="hub-tab-lobby" class="hub-tab-content lg:hidden">
-        <div class="p-4 max-w-[900px] mx-auto space-y-4">
-          <div class="hub-glass rounded-2xl p-4 border border-transparent hub-mobile-lobby-shell" id="hub-mobile-lobby-panel">
-            <div class="hub-mobile-lobby-grid-overlay" aria-hidden="true"></div>
-            <div class="hub-mobile-lobby-glow hub-mobile-lobby-glow-a" aria-hidden="true"></div>
-            <div class="hub-mobile-lobby-glow hub-mobile-lobby-glow-b" aria-hidden="true"></div>
-
-            <div class="hub-mobile-lobby-headline">
-              <div>
-                <p class="text-xs font-black text-[color:var(--ol-saffron)]">Match lobby</p>
-                <h3 class="text-lg font-black text-white hub-mobile-heading">{% if tournament.format == 'battle_royale' %}Your next lobby{% else %}Your next match{% endif %}</h3>
-              </div>
-              <span id="hub-mobile-lobby-status" class="hub-badge hub-badge-info">No match yet</span>
-            </div>
-
-            <div id="hub-mobile-lobby-match-head" class="rounded-xl border border-white/10 bg-white/[0.03] p-3 hub-mobile-lobby-match-head">
-              <p id="hub-mobile-lobby-round" class="text-xs text-gray-500">No match yet</p>
-              <p id="hub-mobile-lobby-title" class="text-base font-bold text-white mt-1">Nothing to play right now</p>
-              <p id="hub-mobile-lobby-subtitle" class="text-xs text-gray-400 mt-1">Your next match appears here as soon as it is set.</p>
-
-              <div class="hub-mobile-lobby-team-grid">
-                <div class="hub-mobile-lobby-team">
-                  <div id="hub-mobile-lobby-side-a-avatar" class="hub-mobile-lobby-team-avatar">
-                    <span class="hub-mobile-lobby-team-initial">A</span>
-                  </div>
-                  <p id="hub-mobile-lobby-side-a-name" class="hub-mobile-lobby-team-name">Team A</p>
-                </div>
-                <div class="hub-mobile-lobby-vs">VS</div>
-                <div class="hub-mobile-lobby-team">
-                  <div id="hub-mobile-lobby-side-b-avatar" class="hub-mobile-lobby-team-avatar">
-                    <span class="hub-mobile-lobby-team-initial">B</span>
-                  </div>
-                  <p id="hub-mobile-lobby-side-b-name" class="hub-mobile-lobby-team-name">Team B</p>
-                </div>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-2 gap-2.5 mt-3 hub-mobile-lobby-metrics-wrap">
-              <div class="rounded-xl border border-white/10 bg-black/25 p-3 hub-mobile-lobby-metric">
-                <p class="text-xs text-gray-500">Kick-off</p>
-                <p id="hub-mobile-lobby-countdown" class="text-xl font-black text-white mt-1">None</p>
-              </div>
-              <div class="rounded-xl border border-white/10 bg-black/25 p-3 hub-mobile-lobby-metric hub-mobile-lobby-room-display">
-                <p class="text-xs text-gray-500">Room Code</p>
-                <p id="hub-mobile-lobby-room" class="text-base font-black text-[color:var(--ol-saffron)] mt-1 break-all leading-snug">Not assigned</p>
-              </div>
-            </div>
-
-            <div class="mt-3 grid grid-cols-1 gap-2.5 hub-mobile-lobby-action-wrap">
-              <button id="hub-mobile-lobby-join" type="button" class="w-full py-3 rounded-xl bg-[color:var(--ol-surface-raised)] border border-transparent text-[color:var(--ol-saffron)] font-black text-xs hub-mobile-lobby-primary" data-click="HubEngine.switchTab" data-click-args='["matches"]'>
-                See my matches
-              </button>
-              <div class="grid grid-cols-3 gap-2">
-                <button type="button" class="py-2.5 rounded-xl bg-white/5 border border-white/10 text-gray-300 text-xs font-bold hub-mobile-lobby-secondary" data-click="HubEngine.switchTab" data-click-args='["rulebook"]'>Rules</button>
-                <button type="button" class="py-2.5 rounded-xl bg-[color:var(--ol-surface-raised)] border border-transparent text-[color:var(--ol-saffron)] text-xs font-bold hub-mobile-lobby-secondary" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Schedule</button>
-                <button type="button" class="py-2.5 rounded-xl bg-amber-400/10 border border-amber-300/30 text-amber-200 text-xs font-bold hub-mobile-lobby-secondary" data-click="HubEngine.switchTab" data-click-args='["support"]'>Get help</button>
-              </div>
-            </div>
-
-            <div id="hub-mobile-lobby-admin-note" class="mt-3 hidden rounded-xl border border-amber-300/25 bg-amber-400/10 p-3">
-              <p class="text-xs font-black text-amber-200">Admin Note</p>
-              <p id="hub-mobile-lobby-admin-note-text" class="text-xs text-amber-100 mt-1">-</p>
-            </div>
-          </div>
-        </div>
-      </div>
-
       {% comment %}Tab: Squad Management{% endcomment %}
       <div id="hub-tab-squad" class="hub-tab-content">
         {% include "tournaments/hub/_tab_squad.html" %}
@@ -575,6 +230,11 @@
         {% include "tournaments/hub/_tab_resources.html" %}
       </div>
 
+      {% comment %}Tab: Share Clips{% endcomment %}
+      <div id="hub-tab-clips" class="hub-tab-content">
+        {% include "tournaments/hub/_tab_clips.html" %}
+      </div>
+
       {% comment %}Tab: Participants Directory{% endcomment %}
       <div id="hub-tab-participants" class="hub-tab-content">
         {% include "tournaments/hub/_tab_participants.html" %}
@@ -593,341 +253,140 @@
     </main>
   </div>
 
-  <nav class="hub-mobile-bottom-nav hub-app-dock lg:hidden" aria-label="Mobile Primary Navigation">
-    <button class="hub-nav-btn hub-mobile-bottom-item active" data-hub-tab="overview" data-click="HubEngine.switchTab" data-click-args='["overview"]'>
-      <div class="flex flex-col items-center gap-1">
-        <i data-lucide="layout-dashboard" class="w-4 h-4"></i>
-        <span class="hub-nav-label">Overview</span>
-      </div>
+  <nav class="hx-dock hub-app-dock lg:hidden" aria-label="Hub navigation">
+    <button type="button" class="hub-nav-btn hx-dock__i active" data-hub-tab="overview" data-click="HubEngine.switchTab" data-click-args='["overview"]' aria-current="page">
+      <span class="hx-dock__pill"><i data-lucide="house" aria-hidden="true"></i></span><span class="hub-nav-label">Home</span>
     </button>
-    <button class="hub-nav-btn hub-mobile-bottom-item relative" data-hub-tab="lobby" data-click="HubEngine.switchTab" data-click-args='["lobby"]'>
-      <div class="flex flex-col items-center gap-1">
-        <span class="absolute top-1.5 right-4 w-1.5 h-1.5 rounded-full bg-amber-300 animate-pulse border border-[#08080A]"></span>
-        <i data-lucide="radio-tower" class="w-4 h-4"></i>
-        <span class="hub-nav-label">{% if tournament.format == 'battle_royale' %}Lobbies{% else %}Matches{% endif %}</span>
-      </div>
+    <button type="button" class="hub-nav-btn hx-dock__i" data-hub-tab="schedule" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>
+      <span class="hx-dock__pill"><i data-lucide="calendar-days" aria-hidden="true"></i></span><span class="hub-nav-label">{% if tournament.format == 'battle_royale' %}Lobbies{% else %}{{ hub_terms.fixtures|default:"Fixtures" }}{% endif %}</span>
     </button>
-    {# Mobile bottom: bracket button — hidden for Round Robin, relabelled for Swiss #}
-    {% if tournament.format != 'round_robin' %}
-    <button class="hub-nav-btn hub-mobile-bottom-item" data-hub-tab="bracket" data-click="HubEngine.switchTab" data-click-args='["bracket"]'>
-      <div class="flex flex-col items-center gap-1">
-        {% if tournament.format == 'swiss' %}
-        <i data-lucide="list-ordered" class="w-4 h-4"></i>
-        <span class="hub-nav-label">Rounds</span>
-        {% else %}
-        <i data-lucide="git-merge" class="w-4 h-4 rotate-90"></i>
-        <span class="hub-nav-label">Bracket</span>
-        {% endif %}
-      </div>
+    {% if tournament.format == 'battle_royale' %}
+    <a href="{% url 'tournaments:leaderboard' slug=tournament.slug %}" class="hub-nav-btn hx-dock__i">
+      <span class="hx-dock__pill"><i data-lucide="list-ordered" aria-hidden="true"></i></span><span class="hub-nav-label">Table</span>
+    </a>
+    {% elif tournament.format == 'group_playoff' and not hub_has_bracket or tournament.format == 'round_robin' %}
+    <button type="button" class="hub-nav-btn hx-dock__i" data-hub-tab="standings" data-click="HubEngine.switchTab" data-click-args='["standings"]'>
+      <span class="hx-dock__pill"><i data-lucide="list-ordered" aria-hidden="true"></i></span><span class="hub-nav-label">{% if tournament.format == 'group_playoff' %}Groups{% else %}{{ hub_terms.table|default:"Table" }}{% endif %}</span>
     </button>
     {% else %}
-    {# Round Robin: replace bracket slot with Standings for faster access #}
-    <button class="hub-nav-btn hub-mobile-bottom-item" data-hub-tab="standings" data-click="HubEngine.switchTab" data-click-args='["standings"]'>
-      <div class="flex flex-col items-center gap-1">
-        <i data-lucide="bar-chart-2" class="w-4 h-4"></i>
-        <span class="hub-nav-label">Standings</span>
-      </div>
+    <button type="button" class="hub-nav-btn hx-dock__i" data-hub-tab="bracket" data-click="HubEngine.switchTab" data-click-args='["bracket"]'>
+      <span class="hx-dock__pill"><i data-lucide="{% if tournament.format == 'swiss' %}list-ordered{% else %}git-merge{% endif %}" aria-hidden="true"></i></span><span class="hub-nav-label">{% if tournament.format == 'swiss' %}Rounds{% else %}Bracket{% endif %}</span>
     </button>
     {% endif %}
-    {% if effective_status == 'completed' or effective_status == 'archived' %}
-    <button class="hub-nav-btn hub-mobile-bottom-item" data-hub-tab="results-achievements" data-click="HubEngine.switchTab" data-click-args='["results-achievements"]'>
-      <div class="flex flex-col items-center gap-1">
-        <i data-lucide="award" class="w-4 h-4"></i>
-        <span class="hub-nav-label">Hall</span>
-      </div>
+    <button type="button" class="hub-nav-btn hx-dock__i" data-hub-tab="announcements" data-click="HubEngine.switchTab" data-click-args='["announcements"]'>
+      <span class="hx-dock__pill"><i data-lucide="megaphone" aria-hidden="true"></i></span><span class="hub-nav-label">Updates</span>
     </button>
-    {% endif %}
-    <button class="hub-nav-btn hub-mobile-bottom-item" data-hub-tab="{% if is_team %}squad{% else %}participants{% endif %}" data-click="HubEngine.switchTab" data-click-args='["{% if is_team %}squad{% else %}participants{% endif %}"]'>
-      <div class="flex flex-col items-center gap-1">
-        <i data-lucide="{% if is_team %}shield{% else %}users{% endif %}" class="w-4 h-4"></i>
-        <span class="hub-nav-label">{% if is_team %}Squad{% else %}Players{% endif %}</span>
-      </div>
+    <button type="button" id="hub-mobile-more" class="hub-nav-btn hx-dock__i" data-click="HubEngine.openMobileSidebar" aria-controls="hub-mobile-sidebar" aria-expanded="false" aria-haspopup="dialog">
+      <span class="hx-dock__pill"><i data-lucide="layout-grid" aria-hidden="true"></i></span><span class="hub-nav-label">More</span>
     </button>
   </nav>
 
-  {% comment %}Registration Status Detail Modal{% endcomment %}
-  <div id="hub-status-modal" class="fixed inset-0 z-[100] flex items-center justify-center hidden" data-click-self="HubEngine.closeStatusModal">
-    <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-    <div class="relative w-full max-w-md mx-4 hub-glass rounded-2xl border border-white/10 overflow-hidden">
-      {% comment %}Modal Header with gradient{% endcomment %}
-      <div class="relative p-6 pb-4">
-        <div class="absolute inset-0 from-[#E2B761]/5 to-transparent pointer-events-none"></div>
-        <div class="relative flex items-center justify-between">
-          <div class="flex items-center gap-3">
-            <div class="w-10 h-10 rounded-xl from-[#E2B761]/20 to-[#7000FF]/20 border border-white/10 flex items-center justify-center">
-              <i data-lucide="shield-check" class="w-5 h-5 text-[color:var(--ol-saffron)]"></i>
-            </div>
-            <div>
-              <h3 id="hub-status-modal-title" class="text-lg font-bold text-white">Registration Status</h3>
-              <p class="text-xs text-gray-500 mt-0.5">{{ status_detail.registered_at_display }}</p>
-            </div>
-          </div>
-          <button data-click="HubEngine.closeStatusModal" class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition-colors">
-            <i data-lucide="x" class="w-5 h-5"></i>
-          </button>
-        </div>
-      </div>
-
-      {% comment %}Current Status Badge{% endcomment %}
-      <div class="px-6 pb-4">
-        <div class=" flex items-center gap-3 p-4 rounded-xl {% if status_detail.raw_status == 'confirmed' or status_detail.raw_status == 'auto_approved' %} bg-[#7fd3a0]/5 border border-[#7fd3a0]/15 {% elif status_detail.raw_status == 'pending' %} bg-[#FFB800]/5 border border-[#FFB800]/15 {% elif status_detail.raw_status == 'payment_submitted' %} bg-white/5 border border-white/15 {% else %} bg-white/[0.02] border border-white/5 {% endif %}">
-          <div class=" w-3 h-3 rounded-full animate-pulse {% if status_detail.raw_status == 'confirmed' or status_detail.raw_status == 'auto_approved' %} bg-[#7fd3a0] {% elif status_detail.raw_status == 'pending' %} bg-[#FFB800] {% elif status_detail.raw_status == 'payment_submitted' %} bg-[color:var(--ol-saffron)] {% else %} bg-white/40 {% endif %}"></div>
-          <span class=" text-sm font-bold {% if status_detail.raw_status == 'confirmed' or status_detail.raw_status == 'auto_approved' %} text-[#7fd3a0] {% elif status_detail.raw_status == 'pending' %} text-[#FFB800] {% elif status_detail.raw_status == 'payment_submitted' %} text-[color:var(--ol-saffron)] {% else %} text-white {% endif %}">{{ status_detail.label }}</span>
-        </div>
-      </div>
-
-      {% comment %}Status Timeline{% endcomment %}
-      <div class="px-6 pb-6">
-        <p class="text-xs font-black text-gray-500 mb-4">Progress Timeline</p>
-        <div class="space-y-0" id="status-timeline">
+  {% comment %}Registration status{% endcomment %}
+  <div id="hub-status-modal" class="hx-dlg hidden" data-click-self="HubEngine.closeStatusModal" role="dialog" aria-modal="true" aria-labelledby="hub-status-modal-title">
+    <div class="hx-dlg__scrim"></div>
+    <div class="hx-dlg__p">
+      <header class="hx-dlg__h">
+        <span class="hx-dlg__ic"><i data-lucide="shield-check" aria-hidden="true"></i></span>
+        <div><h3 id="hub-status-modal-title">Registration status</h3><p>{{ status_detail.registered_at_display }}</p></div>
+        <button type="button" class="hx-dlg__x" data-click="HubEngine.closeStatusModal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </header>
+      <div class="hx-dlg__b">
+        <p class="hx-tone" data-tone="{% if status_detail.raw_status == 'confirmed' or status_detail.raw_status == 'auto_approved' %}ok{% elif status_detail.raw_status == 'pending' %}wait{% elif status_detail.raw_status == 'payment_submitted' %}accent{% else %}quiet{% endif %}"><i aria-hidden="true"></i>{{ status_detail.label }}</p>
+        <ol class="hx-tl" id="status-timeline">
           {% for step in status_detail.steps %}
-          <div class=" flex items-start gap-3 relative {% if not forloop.last %} pb-5 {% endif %}">
-            {% if not forloop.last %}
-            <div class=" absolute left-[11px] top-6 bottom-0 w-px {% if step.done %} bg-white/10 {% else %} bg-white/5 {% endif %}"></div>
-            {% endif %}
-            <div class=" w-6 h-6 rounded-full flex items-center justify-center shrink-0 relative z-10 {% if step.error %} bg-[#f0857b]/20 text-[#f0857b] {% elif step.done %} bg-white/10 text-[color:var(--ol-saffron)] {% elif step.active %} bg-[#FFB800]/15 text-[#FFB800] {% else %} bg-white/5 text-gray-600 {% endif %}">
-              <i data-lucide="{{ step.icon }}" class="w-3.5 h-3.5"></i>
-            </div>
-            <span class=" text-sm pt-0.5 {% if step.error %} text-[#f0857b] font-bold {% elif step.done %} text-white font-medium {% elif step.active %} text-[#FFB800] font-bold {% else %} text-gray-500 {% endif %}">{{ step.label }}</span>
-          </div>
+          <li data-s="{% if step.error %}error{% elif step.done %}done{% elif step.active %}active{% else %}todo{% endif %}"><span><i data-lucide="{{ step.icon }}" aria-hidden="true"></i></span>{{ step.label }}</li>
           {% endfor %}
-        </div>
-      </div>
-
-      {% comment %}Action Buttons{% endcomment %}
-      <div class="px-6 pb-6 space-y-2">
+        </ol>
         {% if status_detail.raw_status == 'pending' or status_detail.raw_status == 'needs_review' %}
-        <p class="text-xs text-gray-400 mb-3">The organizer will review your registration. You'll be notified once it's confirmed.</p>
-        {% endif %}
-        {% if contact_email %}
-        <a href="mailto:{{ contact_email }}?subject=Registration%20Status%20-%20{{ tournament.name|urlencode }}"
-           class="w-full px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 transition-all flex items-center justify-center gap-2 text-xs font-bold text-white">
-          <i data-lucide="mail" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i> Contact Organizer
-        </a>
-        {% endif %}
-        <button data-click="HubEngine.closeStatusModal"
-           class="w-full px-4 py-2.5 rounded-xl bg-white/[0.03] hover:bg-white/[0.06] text-xs font-medium text-gray-400 hover:text-white transition-all">
-          Close
-        </button>
-      </div>
-    </div>
-  </div>
-
-  {% comment %}Match Reschedule Modal{% endcomment %}
-  <div id="hub-reschedule-modal" class="fixed inset-0 z-[115] flex items-center justify-center hidden" data-click-self="HubEngine.closeRescheduleModal">
-    <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
-    <div class="relative w-full max-w-lg mx-4 hub-glass rounded-2xl border border-amber-300/25 overflow-hidden bg-[linear-gradient(150deg,rgba(20,14,8,0.92)_0%,rgba(9,13,24,0.96)_100%)]">
-      <div class="p-5 sm:p-6 border-b border-white/10">
-        <div class="flex items-start justify-between gap-3">
-          <div class="min-w-0">
-            <p class="text-xs font-black text-amber-200">Match Negotiation</p>
-            <h3 id="hub-reschedule-modal-title" class="text-lg font-black text-white mt-2">Reschedule Match</h3>
-            <p id="hub-reschedule-modal-subtitle" class="text-xs text-gray-400 mt-1">Adjust the upcoming match time with your opponent.</p>
-          </div>
-          <button id="hub-reschedule-modal-close" type="button" data-click="HubEngine.closeRescheduleModal" class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition-colors">
-            <i data-lucide="x" class="w-5 h-5"></i>
-          </button>
-        </div>
-      </div>
-
-      <div class="p-5 sm:p-6 space-y-4">
-        <div id="hub-reschedule-modal-current-wrap" class="rounded-lg border border-white/10 bg-white/[0.03] px-3 py-2">
-          <p class="text-xs text-gray-500">Current Match Time</p>
-          <p id="hub-reschedule-modal-current" class="text-sm font-semibold text-white mt-1">--</p>
-        </div>
-
-        <div id="hub-reschedule-modal-proposed-wrap" class="hidden rounded-lg border border-amber-300/25 bg-amber-300/10 px-3 py-2">
-          <p class="text-xs text-amber-200">Opponent Proposed</p>
-          <p id="hub-reschedule-modal-proposed" class="text-sm font-semibold text-amber-100 mt-1">--</p>
-        </div>
-
-        <div id="hub-reschedule-modal-datetime-wrap" class="space-y-2">
-          <label for="hub-reschedule-modal-datetime" class="text-xs font-bold text-gray-400">New Match Time</label>
-          <input id="hub-reschedule-modal-datetime"
-                 type="datetime-local"
-                 class="w-full rounded-lg border border-white/15 bg-[#0b0c0c]/90 text-sm text-white px-3 py-2 focus:outline-none focus:border-transparent">
-        </div>
-
-        <div class="space-y-2">
-          <div class="flex items-center justify-between">
-            <label id="hub-reschedule-modal-note-label" for="hub-reschedule-modal-note" class="text-xs font-bold text-gray-400">Optional Note</label>
-            <span id="hub-reschedule-modal-note-hint" class="text-xs text-gray-500">Max 500 chars</span>
-          </div>
-          <textarea id="hub-reschedule-modal-note"
-                    rows="4"
-                    maxlength="500"
-                    class="w-full rounded-lg border border-white/15 bg-[#0b0c0c]/90 text-sm text-white px-3 py-2 resize-y focus:outline-none focus:border-transparent"
-                    placeholder="Add context for your opponent..."></textarea>
-        </div>
-
-        <p id="hub-reschedule-modal-helper" class="text-xs text-gray-500 leading-relaxed">Times are converted automatically based on your timezone.</p>
-      </div>
-
-      <div class="p-5 sm:p-6 pt-4 border-t border-white/10 flex flex-col sm:flex-row sm:justify-end gap-2">
-        <button id="hub-reschedule-modal-cancel" type="button" data-click="HubEngine.closeRescheduleModal" class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 text-xs font-bold transition-colors">
-          Cancel
-        </button>
-        <button id="hub-reschedule-modal-secondary" type="button" class="hidden px-4 py-2 rounded-lg bg-[#f0857b]/18 hover:bg-[#f0857b]/28 border border-[#f0857b]/35 text-[#FF97AA] text-xs font-black transition-colors">
-          Reject Proposal
-        </button>
-        <button id="hub-reschedule-modal-tertiary" type="button" class="hidden px-4 py-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/35 text-blue-200 text-xs font-black transition-colors">
-          Propose New Time
-        </button>
-        <button id="hub-reschedule-modal-primary" type="button" class="px-4 py-2 rounded-lg bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/35 text-amber-100 text-xs font-black transition-colors">
-          Send Proposal
-        </button>
-      </div>
-    </div>
-  </div>
-
-  {% comment %}Alert Detail Modal{% endcomment %}
-  <div id="hub-alert-modal" class="fixed inset-0 z-[100] flex items-center justify-center hidden" data-click-self="HubEngine.closeAlertModal">
-    <div class="absolute inset-0 bg-black/75 backdrop-blur-sm"></div>
-    <div id="hub-alert-modal-shell" class="relative w-full max-w-lg mx-4 hub-glass rounded-2xl border border-transparent overflow-hidden bg-[linear-gradient(150deg,rgba(12,22,40,0.95)_0%,rgba(8,16,32,0.96)_100%)]">
-      <div class="relative p-5 sm:p-6 pb-4 border-b border-white/10">
-        <div class="absolute inset-0 to-transparent pointer-events-none"></div>
-        <div class="relative flex items-start justify-between gap-4">
-          <div class="min-w-0">
-            <p class="text-xs font-black text-[color:var(--ol-saffron)]">Action Center</p>
-            <div class="flex items-center gap-2 mt-2">
-              <span id="hub-alert-modal-icon-wrap" class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[color:var(--ol-surface-raised)] border border-transparent">
-                <span id="hub-alert-modal-icon" class="text-sm leading-none">🔔</span>
-              </span>
-              <span id="hub-alert-modal-type" class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-black bg-[color:var(--ol-surface-raised)] border border-transparent text-[color:var(--ol-saffron)]">Update</span>
-            </div>
-            <h3 id="hub-alert-modal-title" class="text-lg font-black text-white mt-2.5 truncate">Alert</h3>
-            <p id="hub-alert-modal-time" class="text-xs text-gray-500 mt-1"></p>
-          </div>
-          <button type="button" data-click="HubEngine.closeAlertModal" class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition-colors">
-            <i data-lucide="x" class="w-5 h-5"></i>
-          </button>
-        </div>
-      </div>
-      <div class="p-5 sm:p-6 space-y-4">
-        <p id="hub-alert-modal-body" class="text-sm text-gray-300 leading-relaxed whitespace-pre-line">No details available for this alert.</p>
-        <div class="flex flex-col sm:flex-row gap-2 sm:justify-end">
-          <button id="hub-alert-modal-clear"
-             type="button"
-             data-click="HubEngine.requestAlertClear"
-             class="px-4 py-2 rounded-lg bg-[#f0857b]/15 hover:bg-[#f0857b]/25 border border-[#f0857b]/35 text-[#ff98ad] text-xs font-black transition-colors text-center">
-            Clear Alert
-          </button>
-          <a id="hub-alert-modal-action"
-             href="#"
-             class="px-4 py-2 rounded-lg bg-[color:var(--ol-surface-raised)] hover:bg-[color:var(--ol-surface-raised)] border border-transparent text-[color:var(--ol-saffron)] text-xs font-black transition-colors text-center">
-            Open
-          </a>
-          <button type="button" data-click="HubEngine.closeAlertModal" class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 text-xs font-bold transition-colors">
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  {% comment %}Action Center Confirm Modal{% endcomment %}
-  <div id="hub-alert-confirm-modal" class="fixed inset-0 z-[110] flex items-center justify-center hidden" data-click-self="HubEngine.closeAlertConfirmModal">
-    <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
-    <div class="relative w-full max-w-md mx-4 hub-glass rounded-2xl border border-[#f0857b]/25 overflow-hidden bg-[linear-gradient(150deg,rgba(28,10,16,0.94)_0%,rgba(15,10,18,0.97)_100%)]">
-      <div class="p-5 border-b border-white/10">
-        <h3 id="hub-alert-confirm-title" class="text-lg font-black text-white">Clear This Alert?</h3>
-        <p id="hub-alert-confirm-copy" class="text-sm text-gray-300 mt-2 leading-relaxed">This will remove this alert from your Action Center.</p>
-      </div>
-      <div class="p-5 flex flex-col sm:flex-row gap-2 sm:justify-end">
-        <button type="button" data-click="HubEngine.closeAlertConfirmModal" class="px-4 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-gray-200 text-xs font-bold transition-colors">Cancel</button>
-        <button type="button" data-click="HubEngine.confirmAlertClear" class="px-4 py-2 rounded-lg bg-[#f0857b]/20 hover:bg-[#f0857b]/30 border border-[#f0857b]/35 text-[#ff98ad] text-xs font-black transition-colors">Yes, Clear</button>
-      </div>
-    </div>
-  </div>
-
-  {% comment %}Contact Admin Modal{% endcomment %}
-  <div id="hub-contact-modal" class="fixed inset-0 z-[100] flex items-center justify-center hidden" data-click-self="HubEngine.closeContactModal">
-    <div class="absolute inset-0 bg-black/70 backdrop-blur-sm"></div>
-    <div class="relative w-full max-w-md mx-4 hub-glass rounded-2xl border border-white/10 p-6 space-y-4">
-      <div class="flex items-center justify-between">
-        <h3 id="hub-contact-modal-title" class="text-lg font-bold text-white">Contact Organizer</h3>
-        <button data-click="HubEngine.closeContactModal" class="p-1.5 rounded-lg hover:bg-white/10 text-gray-400 hover:text-white transition-colors">
-          <i data-lucide="x" class="w-5 h-5"></i>
-        </button>
-      </div>
-      <p class="text-sm text-gray-400">Reach out to the tournament organizer.</p>
-      <div class="space-y-3">
-        <div class="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/5">
-          <div class="w-10 h-10 rounded-lg bg-[#7000FF]/10 flex items-center justify-center">
-            <i data-lucide="user" class="w-5 h-5 text-[#7000FF]"></i>
-          </div>
-          <div>
-            <p class="text-xs text-gray-500">Organizer</p>
-            <p class="text-sm font-medium text-white">{{ organizer_name }}</p>
-          </div>
-        </div>
-        {% if contact_email %}
-        <a href="mailto:{{ contact_email }}?subject=Tournament%20Inquiry%20-%20{{ tournament.name|urlencode }}"
-           class="w-full px-4 py-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/15 transition-all flex items-center justify-center gap-2 text-sm font-bold text-[color:var(--ol-saffron)]">
-          <i data-lucide="mail" class="w-4 h-4"></i> Send Email
-        </a>
-        {% endif %}
-        {% if discord_url %}
-        <a href="{{ discord_url }}" target="_blank" rel="noopener"
-           class="w-full px-4 py-3 rounded-xl bg-[#5865F2]/10 hover:bg-[#5865F2]/20 border border-[#5865F2]/20 transition-all flex items-center justify-center gap-2 text-sm font-bold text-[#5865F2]">
-          <i data-lucide="message-circle" class="w-4 h-4"></i> Join Discord
-        </a>
+        <p class="hx-dlg__note">The organizer will review your registration. You'll be notified once it's confirmed.</p>
         {% endif %}
       </div>
+      <footer class="hx-dlg__f">
+        {% if contact_email %}<a class="hx-btn hx-btn--quiet" href="mailto:{{ contact_email }}?subject=Registration%20Status%20-%20{{ tournament.name|urlencode }}"><i data-lucide="mail" aria-hidden="true"></i>Contact organizer</a>{% endif %}
+        <button type="button" class="hx-btn hx-btn--primary" data-click="HubEngine.closeStatusModal">Done</button>
+      </footer>
     </div>
   </div>
 
-  {% if not is_staff_view %}{# the guide is written for players #}
-  {% comment %}Welcome Guide Overlay (shown once){% endcomment %}
-  <div id="hub-welcome-guide" class="fixed inset-0 z-[100] flex items-center justify-center hidden" data-click-self="HubEngine.dismissGuide">
-    <div class="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
-    <div class="relative w-full max-w-lg mx-4 hub-glass rounded-2xl border border-white/10 p-8 space-y-6">
-      <div class="text-center">
-        <div class="w-14 h-14 rounded-2xl from-[#E2B761]/20 to-[#7000FF]/20 border border-white/10 flex items-center justify-center mx-auto mb-4">
-          <i data-lucide="compass" class="w-7 h-7 text-[color:var(--ol-saffron)]"></i>
+  {% comment %}Reschedule a match{% endcomment %}
+  <div id="hub-reschedule-modal" class="hx-dlg hidden" data-click-self="HubEngine.closeRescheduleModal" role="dialog" aria-modal="true" aria-labelledby="hub-reschedule-modal-title">
+    <div class="hx-dlg__scrim"></div>
+    <div class="hx-dlg__p">
+      <header class="hx-dlg__h">
+        <span class="hx-dlg__ic"><i data-lucide="calendar-clock" aria-hidden="true"></i></span>
+        <div><h3 id="hub-reschedule-modal-title">Reschedule match</h3><p id="hub-reschedule-modal-subtitle">Adjust the upcoming match time with your opponent.</p></div>
+        <button id="hub-reschedule-modal-close" type="button" class="hx-dlg__x" data-click="HubEngine.closeRescheduleModal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </header>
+      <div class="hx-dlg__b">
+        <div id="hub-reschedule-modal-current-wrap" class="hx-kv"><small>Current time</small><b id="hub-reschedule-modal-current">--</b></div>
+        <div id="hub-reschedule-modal-proposed-wrap" class="hx-kv hx-kv--wait hidden"><small>Opponent proposed</small><b id="hub-reschedule-modal-proposed">--</b></div>
+        <div id="hub-reschedule-modal-datetime-wrap" class="hx-lbl">
+          <label for="hub-reschedule-modal-datetime">New time</label>
+          <div class="hx-field"><input id="hub-reschedule-modal-datetime" type="datetime-local"></div>
         </div>
-        <h3 id="hub-welcome-modal-title" class="text-xl font-bold text-white">Welcome to The Hub</h3>
-        <p class="text-sm text-gray-400 mt-2">Your tournament mission control. Here's what you can do:</p>
+        <div class="hx-lbl">
+          <label id="hub-reschedule-modal-note-label" for="hub-reschedule-modal-note">Note <span id="hub-reschedule-modal-note-hint">Optional, up to 500 characters</span></label>
+          <textarea id="hub-reschedule-modal-note" class="hx-area" rows="3" maxlength="500" placeholder="Add context for your opponent"></textarea>
+        </div>
+        <p id="hub-reschedule-modal-helper" class="hx-dlg__note">Times are converted to your timezone automatically.</p>
       </div>
-      <div class="space-y-3">
-        <div class="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/5">
-          <i data-lucide="layout-dashboard" class="w-5 h-5 text-[color:var(--ol-saffron)] shrink-0"></i>
-          <div>
-            <p class="text-sm font-medium text-white">Overview</p>
-            <p class="text-xs text-gray-500">Announcements, countdown, and tournament status at a glance.</p>
-          </div>
-        </div>
-        <div class="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/5">
-          <i data-lucide="swords" class="w-5 h-5 text-[#f0857b] shrink-0"></i>
-          <div>
-            <p class="text-sm font-medium text-white">Match Lobby</p>
-            <p class="text-xs text-gray-500">Check in, view match details, and submit results.</p>
-          </div>
-        </div>
-        {% if is_team %}
-        <div class="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/5">
-          <i data-lucide="shield" class="w-5 h-5 text-[#FFB800] shrink-0"></i>
-          <div>
-            <p class="text-sm font-medium text-white">Squad Management</p>
-            <p class="text-xs text-gray-500">Manage your roster, verify Game IDs, and swap players.</p>
-          </div>
-        </div>
-        {% endif %}
-        <div class="flex items-center gap-3 p-3 rounded-xl bg-white/[0.02] border border-white/5">
-          <i data-lucide="git-merge" class="w-5 h-5 text-[#7fd3a0] shrink-0"></i>
-          <div>
-            <p class="text-sm font-medium text-white">Bracket & Standings</p>
-            <p class="text-xs text-gray-500">Live bracket visualization and leaderboard rankings.</p>
-          </div>
-        </div>
-      </div>
-      <button data-click="HubEngine.dismissGuide"
-              class="w-full px-4 py-3 rounded-xl from-[#E2B761] to-[#7000FF] text-white font-bold text-sm hover:opacity-90 transition-opacity">
-        Got it, let's go!
-      </button>
+      <footer class="hx-dlg__f">
+        <button id="hub-reschedule-modal-cancel" type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.closeRescheduleModal">Cancel</button>
+        <button id="hub-reschedule-modal-secondary" type="button" class="hx-btn hx-btn--danger hidden">Reject proposal</button>
+        <button id="hub-reschedule-modal-tertiary" type="button" class="hx-btn hx-btn--quiet hidden">Propose new time</button>
+        <button id="hub-reschedule-modal-primary" type="button" class="hx-btn hx-btn--primary">Send proposal</button>
+      </footer>
     </div>
   </div>
-  {% endif %}
+
+  {% comment %}Alert detail{% endcomment %}
+  <div id="hub-alert-modal" class="hx-dlg hidden" data-click-self="HubEngine.closeAlertModal" role="dialog" aria-modal="true" aria-labelledby="hub-alert-modal-title">
+    <div class="hx-dlg__scrim"></div>
+    <div id="hub-alert-modal-shell" class="hx-dlg__p" data-tone="info">
+      <header class="hx-dlg__h">
+        <span id="hub-alert-modal-icon-wrap" class="hx-dlg__ic"><i id="hub-alert-modal-icon" data-lucide="bell" aria-hidden="true"></i></span>
+        <div><h3 id="hub-alert-modal-title">Alert</h3><p><span id="hub-alert-modal-type">Update</span> <time id="hub-alert-modal-time"></time></p></div>
+        <button type="button" class="hx-dlg__x" data-click="HubEngine.closeAlertModal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </header>
+      <div class="hx-dlg__b"><p id="hub-alert-modal-body" class="hx-dlg__body">No details available for this alert.</p></div>
+      <footer class="hx-dlg__f">
+        <button id="hub-alert-modal-clear" type="button" class="hx-btn hx-btn--danger" data-click="HubEngine.requestAlertClear">Clear</button>
+        <button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.closeAlertModal">Close</button>
+        <a id="hub-alert-modal-action" href="#" class="hx-btn hx-btn--primary">Open</a>
+      </footer>
+    </div>
+  </div>
+
+  <div id="hub-alert-confirm-modal" class="hx-dlg hidden" data-click-self="HubEngine.closeAlertConfirmModal" role="alertdialog" aria-modal="true" aria-labelledby="hub-alert-confirm-title">
+    <div class="hx-dlg__scrim"></div>
+    <div class="hx-dlg__p">
+      <header class="hx-dlg__h">
+        <span class="hx-dlg__ic" data-tone="danger"><i data-lucide="trash-2" aria-hidden="true"></i></span>
+        <div><h3 id="hub-alert-confirm-title">Clear this alert?</h3><p id="hub-alert-confirm-copy">This removes it from your alerts.</p></div>
+      </header>
+      <footer class="hx-dlg__f">
+        <button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.closeAlertConfirmModal">Keep</button>
+        <button type="button" class="hx-btn hx-btn--danger" data-click="HubEngine.confirmAlertClear">Clear</button>
+      </footer>
+    </div>
+  </div>
+
+  {% comment %}Contact the organizer{% endcomment %}
+  <div id="hub-contact-modal" class="hx-dlg hidden" data-click-self="HubEngine.closeContactModal" role="dialog" aria-modal="true" aria-labelledby="hub-contact-modal-title">
+    <div class="hx-dlg__scrim"></div>
+    <div class="hx-dlg__p">
+      <header class="hx-dlg__h">
+        <span class="hx-dlg__ic"><i data-lucide="user" aria-hidden="true"></i></span>
+        <div><h3 id="hub-contact-modal-title">Contact organizer</h3><p>{{ organizer_name }}</p></div>
+        <button type="button" class="hx-dlg__x" data-click="HubEngine.closeContactModal" aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
+      </header>
+      <footer class="hx-dlg__f">
+        {% if contact_email %}<a class="hx-btn hx-btn--primary" href="mailto:{{ contact_email }}?subject=Tournament%20Inquiry%20-%20{{ tournament.name|urlencode }}"><i data-lucide="mail" aria-hidden="true"></i>Send email</a>{% endif %}
+        {% if discord_url %}<a class="hx-btn hx-btn--quiet" href="{{ discord_url }}" target="_blank" rel="noopener"><i data-lucide="message-circle" aria-hidden="true"></i>Join Discord</a>{% endif %}
+        {% if not contact_email and not discord_url %}<p class="hx-dlg__note">The organizer hasn't shared contact details yet. Use Support for help.</p>{% endif %}
+      </footer>
+    </div>
+  </div>
 
   <div id="ticketModal" class="fixed inset-0 z-[110] flex hidden items-center justify-center p-4" data-click-self="HubEngine.closeTicketModal">
     <div class="absolute inset-0 bg-black/75 backdrop-blur-sm"></div>
@@ -952,22 +411,7 @@
             <div class="p-8 md:p-10 pb-6 flex items-start justify-between mt-4 relative z-20">
               <div>
                 <div class="flex items-center gap-3 mb-5">
-                  <div class="w-12 h-12">
-                    <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img">
-                      <defs>
-                        <linearGradient id="hubDcGrad" x1="0" y1="0" x2="1" y2="1">
-                          <stop offset="0%" stop-color="#FFD700"/>
-                          <stop offset="50%" stop-color="#6C00FF"/>
-                          <stop offset="100%" stop-color="#E2B761"/>
-                        </linearGradient>
-                      </defs>
-                      <path fill="url(#hubDcGrad)" d="M32 200 L64 96 L128 152 L192 96 L224 200 Z" />
-                      <circle cx="64" cy="72" r="14" fill="#FFD700" />
-                      <circle cx="128" cy="48" r="18" fill="#FFD700" />
-                      <circle cx="192" cy="72" r="14" fill="#FFD700" />
-                      <rect x="48" y="200" width="160" height="20" rx="4" fill="url(#hubDcGrad)" />
-                    </svg>
-                  </div>
+                  <div class="w-12 h-12"><img src="{% static brand.symbol_dark %}" alt="" class="w-full h-full object-contain"></div>
                   <span class="dc-wordmark text-base">{{ brand.name }}</span>
                 </div>
 
@@ -1121,101 +565,18 @@
     </div>
   </div>
 
+{# Match Center sheet: bottom sheet on phones, side panel on desktop; the body is the shared Match Center card. #}
+<div id="hub-mc-sheet" class="hub-mc-sheet" hidden>
+  <div class="hub-mc-sheet__scrim" data-mc-sheet-close></div>
+  <section class="hub-mc-sheet__panel" role="dialog" aria-modal="true" aria-labelledby="hub-mc-sheet-title" tabindex="-1">
+    <header class="hub-mc-sheet__head" data-mc-sheet-grip>
+      <span class="hub-mc-sheet__grip" aria-hidden="true"></span>
+      <h2 id="hub-mc-sheet-title">Match Center</h2>
+      <button type="button" class="hub-mc-sheet__x" data-mc-sheet-close aria-label="Close"><i data-lucide="x"></i></button>
+    </header>
+    <div class="hub-mc-sheet__body" id="hub-mc-sheet-body"></div>
+  </section>
 </div>
-
-{# ── In-page Match Report Modal ────────────────────────────────────────── #}
-<div id="hub-report-modal" class="fixed inset-0 z-[200] hidden" role="dialog" aria-modal="true" aria-labelledby="hub-report-modal-title">
-  {# Backdrop #}
-  <div id="hub-report-modal-backdrop" class="absolute inset-0 bg-black/75 backdrop-blur-sm transition-opacity duration-300 opacity-0" data-click-self="HubEngine.closeReportModal"></div>
-
-  {# Panel — slides in from bottom on mobile, centers on desktop #}
-  <div id="hub-report-modal-panel"
-       class="absolute inset-x-0 bottom-0 md:inset-0 md:flex md:items-center md:justify-center p-0 md:p-4 transition-all duration-300"
-       style="transform:translateY(100%); opacity:0;">
-    <div class="relative w-full md:max-w-2xl md:rounded-2xl rounded-t-2xl overflow-hidden shadow-2xl border border-white/[0.08]"
-         style="background:linear-gradient(160deg,#0b0c0c 0%,#0b0c0c 100%);">
-
-      {# Accent bar #}
-      <div id="hub-report-modal-accent" class="h-1 w-full" style="background:var(--ac,#E2B761);"></div>
-
-      {# Close button #}
-      <button type="button" data-click="HubEngine.closeReportModal"
-              class="absolute top-4 right-4 z-10 w-8 h-8 rounded-lg bg-white/5 hover:bg-white/12 border border-white/10 flex items-center justify-center transition-colors"
-              aria-label="Close">
-        <i data-lucide="x" class="w-4 h-4 text-gray-400"></i>
-      </button>
-
-      {# Header state #}
-      <div class="px-5 pt-5 pb-3 flex items-center gap-2">
-        <span id="hub-report-modal-state-badge" class="text-xs font-black px-2.5 py-1 rounded-full border"></span>
-        <span id="hub-report-modal-round" class="text-xs text-gray-500"></span>
-      </div>
-
-      {# Hero: Team A — Score — Team B #}
-      <div class="px-5 pb-5">
-        <div class="flex items-center gap-3 md:gap-6">
-          {# Team A #}
-          <div class="flex-1 min-w-0 flex flex-col items-center gap-2">
-            <div id="hub-report-t1-logo" class="w-14 h-14 md:w-16 md:h-16 rounded-xl overflow-hidden flex items-center justify-center bg-black/50 border-2 border-white/10">
-              <span id="hub-report-t1-initial" class="text-xl font-black text-[color:var(--ol-saffron)]"></span>
-            </div>
-            <p id="hub-report-t1-name" class="text-sm font-black text-white text-center truncate w-full"></p>
-            <span id="hub-report-t1-badge" class="hidden text-xs font-black px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[color:var(--ol-saffron)]">Victory</span>
-          </div>
-
-          {# Score block #}
-          <div class="flex flex-col items-center gap-1 shrink-0">
-            <p class="text-xs font-black text-gray-600">Final</p>
-            <div class="flex items-baseline gap-2">
-              <span id="hub-report-score-1" class="text-3xl md:text-4xl font-black tabular-nums text-gray-500" style="font-family:monospace;line-height:1;"></span>
-              <span class="text-xl text-gray-700 font-black">–</span>
-              <span id="hub-report-score-2" class="text-3xl md:text-4xl font-black tabular-nums text-gray-500" style="font-family:monospace;line-height:1;"></span>
-            </div>
-            <p id="hub-report-bo-label" class="text-xs font-bold text-gray-600 mt-0.5"></p>
-          </div>
-
-          {# Team B #}
-          <div class="flex-1 min-w-0 flex flex-col items-center gap-2">
-            <div id="hub-report-t2-logo" class="w-14 h-14 md:w-16 md:h-16 rounded-xl overflow-hidden flex items-center justify-center bg-black/50 border-2 border-white/10">
-              <span id="hub-report-t2-initial" class="text-xl font-black text-gray-500"></span>
-            </div>
-            <p id="hub-report-t2-name" class="text-sm font-black text-gray-400 text-center truncate w-full"></p>
-            <span id="hub-report-t2-badge" class="hidden text-xs font-black px-2 py-0.5 rounded-full bg-white/10 border border-white/15 text-[color:var(--ol-saffron)]">Victory</span>
-          </div>
-        </div>
-
-        {# Metadata chips #}
-        <div id="hub-report-meta" class="mt-4 flex flex-wrap gap-1.5"></div>
-
-        {# MVP row #}
-        <div id="hub-report-mvp" class="hidden mt-4 flex items-center gap-3 px-3 py-2.5 rounded-xl bg-yellow-500/[0.07] border border-yellow-400/20">
-          <div class="w-8 h-8 rounded-lg bg-yellow-500/15 border border-yellow-400/25 flex items-center justify-center shrink-0">
-            <i data-lucide="star" class="w-4 h-4 text-yellow-400"></i>
-          </div>
-          <div class="min-w-0 flex-1">
-            <p class="text-xs font-black text-yellow-500/80">Top Performer</p>
-            <p id="hub-report-mvp-name" class="text-sm font-black text-white truncate"></p>
-          </div>
-          <p id="hub-report-mvp-stat" class="text-xs font-black text-yellow-400 shrink-0"></p>
-        </div>
-
-        {# Actions #}
-        <div class="mt-5 flex flex-col sm:flex-row gap-2.5">
-          <a id="hub-report-full-link" href="#" class="flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl text-xs font-black text-black transition-all hover:brightness-110 active:scale-95"
-             style="background:var(--ac,#E2B761); box-shadow:0 0 16px rgba(226,183,97,0.2);">
-            <i data-lucide="external-link" class="w-3.5 h-3.5"></i>Open Full Match Report
-          </a>
-          <a id="hub-report-bracket-link" href="#" class="hidden flex-1 inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl border border-white/15 text-xs font-bold text-white/80 hover:bg-white/5 transition-all">
-            <i data-lucide="git-branch" class="w-3.5 h-3.5"></i>View Bracket
-          </a>
-          <button type="button" data-click="HubEngine.closeReportModal"
-                  class="sm:w-auto px-4 py-2.5 rounded-xl border border-white/10 text-xs font-bold text-gray-400 hover:text-white hover:border-white/20 transition-all">
-            Close
-          </button>
-        </div>
-      </div>
-    </div>
-  </div>
 </div>
 
 {% endblock %}
@@ -1224,13 +585,19 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
 <script src="{% static 'tournaments/js/bracket-demo-engine.js' %}?v={{ STATIC_VERSION }}"></script>
+<script src="{% static 'tournaments/js/match-center.js' %}?v={{ STATIC_VERSION }}" defer></script>
 <script src="{% static 'tournaments/js/hub-engine.js' %}?v={{ STATIC_VERSION }}"></script>
-<script src="{% static 'tournaments/js/hub-prize-engine.js' %}?v={{ STATIC_VERSION }}"></script>
+<script src="{% static 'tournaments/js/rewards-board.js' %}?v={{ STATIC_VERSION }}" defer></script>
 <script src="{% static 'tournaments/js/results-achievements-engine.js' %}?v={{ STATIC_VERSION }}"></script>
+<script src="{% static 'tournaments/js/share-clips-uploader.js' %}?v={{ STATIC_VERSION }}"></script>
 <script nonce="{{ request.csp_nonce }}">
   document.addEventListener('DOMContentLoaded', function() {
     if (typeof lucide !== 'undefined') lucide.createIcons();
     HubEngine.init();
+    var clipsRoot = document.getElementById('hub-clips-uploader');
+    if (clipsRoot && window.OwnLobbyClipUploader) {
+      window.OwnLobbyClipUploader.mount(clipsRoot, { csrfToken: '{{ csrf_token }}' });
+    }
   });
 </script>
 {% endblock %}

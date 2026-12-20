@@ -154,11 +154,53 @@ def test_a_finalized_live_draw_cannot_be_drawn_again(efootball, monkeypatch):
     assert GroupStanding.objects.filter(group__tournament=t, is_deleted=False).count() == 8
 
 
+def test_mixed_draw_broadcasts_full_authoritative_field(efootball, monkeypatch):
+    from channels.layers import InMemoryChannelLayer
+    from django.core.cache import cache
+
+    monkeypatch.setattr('channels.db.close_old_connections', lambda: None)
+    organizer, tournament = _event(efootball, 16, 4)
+    GroupStanding.objects.filter(group__tournament=tournament).delete()
+    consumer = GroupDrawConsumer()
+    consumer.tournament_id, consumer.user = tournament.id, organizer
+    consumer.group_name = 'test-draw'
+    consumer.channel_layer = InMemoryChannelLayer()
+    consumer.send_json = AsyncMock()
+    group_send = AsyncMock(wraps=consumer.channel_layer.group_send)
+    monkeypatch.setattr(consumer.channel_layer, 'group_send', group_send)
+    key = f'draw_session:{tournament.id}'
+    cache.delete(key)
+    try:
+        async_to_sync(consumer.receive_json)({
+            'action': 'init_draw',
+            'group_architecture': {'num_groups': 4, 'group_size': 4, 'advancement_count': 2},
+        })
+        for _ in range(10):
+            async_to_sync(consumer.receive_json)({'action': 'draw_next'})
+        async_to_sync(consumer.receive_json)({'action': 'draw_all'})
+        bulk = group_send.await_args.args[1]
+        assert bulk['type'] == 'group_draw.bulk_drawn'
+        assert len(bulk['results']) == 6
+        assert bulk['session']['queue'] == []
+        assert bulk['session']['drawn_count'] == 16
+        assert [len(players) for players in bulk['session']['assignments'].values()] == [4, 4, 4, 4]
+
+        async_to_sync(consumer.receive_json)({'action': 'finalize_draw'})
+        published = group_send.await_args.args[1]['session']
+        assert published['finalized'] and published['total_matches'] == 24
+        assert len({p['user_id'] for group in published['assignments'].values() for p in group}) == 16
+        async_to_sync(consumer.receive_json)({'action': 'snapshot'})
+        assert consumer.send_json.await_args.args[0]['session']['drawn_count'] == 16
+        assert Match.objects.filter(tournament=tournament).count() == 24
+    finally:
+        cache.delete(key)
+
+
 @pytest.mark.django_db
 def test_a_player_can_find_and_use_withdraw_on_a_free_event(efootball, client):
     _, t = _event(efootball, players=4, groups=2)
     Tournament.objects.filter(pk=t.pk).update(  # back to before the event
-        status=Tournament.REGISTRATION_OPEN, tournament_start=timezone.now() + timedelta(days=3))
+        status=Tournament.REGISTRATION_OPEN, registration_end=timezone.now() + timedelta(days=1), tournament_start=timezone.now() + timedelta(days=3))
     player = Registration.objects.filter(tournament=t).first().user
     client.force_login(player)
     url = reverse('tournaments:withdraw_registration', args=[t.slug])
@@ -327,3 +369,117 @@ def test_storage_outage_still_finalizes_when_evidence_is_optional(efootball, cli
     assert 'temporarily unavailable' in reply['message']
     match.refresh_from_db()
     assert match.state == Match.COMPLETED and match.winner_id == a.id
+
+
+def test_organizer_can_announce_the_draw_once(client, efootball):
+    from apps.tournaments.models.announcement import TournamentAnnouncement
+
+    organizer, tournament = _event(efootball, 16, 4)
+    GroupStanding.objects.filter(group__tournament=tournament).delete()
+    participant = User.objects.get(username="gp00")
+    url = reverse("tournaments:group_draw_director", kwargs={"slug": tournament.slug})
+    future = (timezone.now() + timedelta(days=1)).isoformat()
+    client.force_login(participant)
+    assert client.post(url, {"draw_starts_at": future}).status_code == 404
+    client.force_login(organizer)
+    assert client.post(url, {"draw_starts_at": future}).status_code == 302
+    assert client.post(url, {"draw_starts_at": future}).status_code == 302
+    assert TournamentAnnouncement.objects.filter(tournament=tournament, title="Live group draw scheduled").count() == 1
+    live_url = reverse("tournaments:group_draw_live", kwargs={"slug": tournament.slug})
+    director = client.get(url)
+    assert director.status_code == 200
+    assert f'href="{live_url}?broadcast=1"'.encode() in director.content
+    client.logout()
+    draw = client.get(f"{live_url}?broadcast=1")
+    assert draw.status_code == 200
+    assert b'id="bc-reminder"' in draw.content and b"Add Reminder" in draw.content
+
+
+def test_hub_draw_focus_state_transitions(client, efootball):
+    from django.core.cache import cache
+    from apps.tournaments.views.hub import _build_hub_participation
+
+    organizer, tournament = _event(efootball, 16, 4)
+    GroupStanding.objects.filter(group__tournament=tournament).delete()
+    user = User.objects.get(username='gp00')
+    registration = Registration.objects.get(tournament=tournament, user=user)
+    tournament.status = Tournament.REGISTRATION_CLOSED
+    tournament.config = {**(tournament.config or {}), 'live_draw_starts_at': (timezone.now() + timedelta(hours=2)).isoformat()}
+    Tournament.objects.filter(pk=tournament.pk).update(status=tournament.status, config=tournament.config)
+    key = f'draw_session:{tournament.pk}'
+    cache.delete(key)
+    try:
+        upcoming = _build_hub_participation(tournament, registration, user)
+        assert upcoming['key'] == 'draw_scheduled'
+        assert upcoming['draw_at'] == tournament.config['live_draw_starts_at']
+        cache.set(key, {'finalized': False, 'drawn_count': 0}, 60)
+        assert _build_hub_participation(tournament, registration, user)['key'] == 'draw_live'
+        client.force_login(user)
+        hub = client.get(reverse('tournaments:tournament_hub', args=[tournament.slug]))
+        assert hub.status_code == 200
+        assert b'id="hub-draw-focus"' in hub.content
+        assert b'?embed=1' in hub.content
+        group = Group.objects.filter(tournament=tournament).first()
+        GroupStanding.objects.create(group=group, user=user, rank=0, points=0)
+        cache.set(key, {'finalized': True}, 60)
+        assert _build_hub_participation(tournament, registration, user)['key'] == 'grouped'
+    finally:
+        cache.delete(key)
+
+
+def test_draw_embed_is_same_origin_only(client, efootball):
+    _, tournament = _event(efootball, 8, 2)
+    url = reverse('tournaments:group_draw_live', args=[tournament.slug])
+    response = client.get(url + '?embed=1')
+    assert response.status_code == 200
+    assert response['X-Frame-Options'] == 'SAMEORIGIN'
+    ordinary = client.get(url)
+    from django.conf import settings
+    assert ordinary.get('X-Frame-Options', settings.X_FRAME_OPTIONS) == settings.X_FRAME_OPTIONS
+    assert client.get(reverse('tournaments:group_draw_director', args=[tournament.slug]) + '?embed=1').status_code == 302
+
+def test_withdrawal_locked_on_registration_close(efootball, client):
+    _, tournament = _event(efootball, players=4, groups=2)
+    Tournament.objects.filter(pk=tournament.pk).update(
+        status=Tournament.REGISTRATION_CLOSED, registration_end=timezone.now() + timedelta(days=1),
+        tournament_start=timezone.now() + timedelta(days=3))
+    reg = Registration.objects.filter(tournament=tournament).first()
+    client.force_login(reg.user)
+    detail = client.get(reverse("tournaments:detail", args=[tournament.slug]))
+    assert b"Withdraw my registration" not in detail.content
+    client.post(reverse("tournaments:withdraw_registration", args=[tournament.slug]), {"reason": "test"})
+    reg.refresh_from_db()
+    assert reg.status == Registration.CONFIRMED
+
+
+def test_draw_view_personal_identity_is_private(efootball, client):
+    import json
+    _, tournament = _event(efootball, players=4, groups=2)
+    url = reverse("tournaments:group_draw_live", args=[tournament.slug])
+    assert json.loads(client.get(url).context["viewer_registration_ids_json"]) == []
+    registration = Registration.objects.filter(tournament=tournament).first()
+    client.force_login(registration.user)
+    response = client.get(url)
+    assert json.loads(response.context["viewer_registration_ids_json"]) == [registration.pk]
+    assert "private" in response["Cache-Control"]
+    assert "no-store" in response["Cache-Control"]
+
+def test_published_draw_locks_open_registration_flag(efootball, client):
+    _, tournament = _event(efootball, players=4, groups=2)
+    Tournament.objects.filter(pk=tournament.pk).update(
+        status=Tournament.REGISTRATION_OPEN, registration_end=timezone.now() + timedelta(days=1),
+        tournament_start=timezone.now() + timedelta(days=3))
+    stage = GroupStage.objects.get(tournament=tournament)
+    stage.config = {**(stage.config or {}), "draw_audit": {"seed_hash": "sha256:test"}}
+    stage.save(update_fields=["config"])
+    tournament.refresh_from_db()
+    assert tournament.get_effective_status() == Tournament.REGISTRATION_CLOSED
+    assert not tournament.is_registration_open()
+    reg = Registration.objects.filter(tournament=tournament).first()
+    client.force_login(reg.user)
+    detail = client.get(reverse("tournaments:detail", args=[tournament.slug]))
+    assert b"Withdraw my registration" not in detail.content
+    assert b'data-tdm-tab="participants"' not in detail.content
+    client.post(reverse("tournaments:withdraw_registration", args=[tournament.slug]), {"reason":"test"})
+    reg.refresh_from_db()
+    assert reg.status == Registration.CONFIRMED

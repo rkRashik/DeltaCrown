@@ -255,14 +255,6 @@ body .ol-footer-legacy { background-color: var(--ol-canvas); }
 .ol-subcard { padding: 1rem; background: var(--ol-canvas); border: 1px solid var(--ol-border); border-radius: var(--ol-radius-md); }
 .ol-subcard.ol-card--accent { background: rgb(226 183 97 / .06); }
 
-/* ---------- Arena (desktop page): legacy cyan/blue utilities re-skinned with brand tokens ---------- */
-.arena-root [class*="text-cyan-"], .arena-root [class*="text-blue-"], .arena-root [class*="fill-cyan-"] { color: var(--ol-saffron); }
-.arena-root [class*="bg-cyan-"], .arena-root [class*="bg-blue-"] { background-color: rgb(226 183 97 / .14); }
-.arena-root [class*="border-cyan-"], .arena-root [class*="border-blue-"] { border-color: rgb(226 183 97 / .35); }
-.arena-root [class*="shadow-"], .arena-root .arena-glass { box-shadow: none; }
-.arena-root .arena-font-tech { font-family: var(--ol-font, Inter, system-ui, sans-serif); text-transform: none; letter-spacing: -.01em; }
-.arena-root [class*="text-slate-"], .arena-root [class*="text-gray-"] { color: var(--ol-text-muted); }
-.arena-root .text-white, .arena-root [class*="hover:text-white"]:hover { color: var(--ol-text); }
 .ol-doc p a, .ol-doc li a, .ol-doc .ol-prose a { text-decoration: underline; text-underline-offset: 3px; }
 @media (max-width: 1023px) { .ol-btn--sm { min-height: var(--ol-tap); } }
 .ol-input, .ol-select, .ol-textarea { margin: 0; box-sizing: border-box; }
@@ -287,7 +279,7 @@ body .ol-footer-legacy { background-color: var(--ol-canvas); }
    ===================================================================== */
 :is(.ol-tourney, .ol-identity) { background: var(--ol-canvas); color: var(--ol-text); }
 :is(.ol-tourney, .ol-identity) .grain-overlay, :is(.ol-tourney, .ol-identity) .noise-overlay { display: none; }
-:is(.ol-tourney, .ol-identity) .font-display, :is(.ol-tourney, .ol-identity) .font-gaming, :is(.ol-tourney, .ol-identity) .font-tech, :is(.ol-tourney, .ol-identity) .arena-font-tech { font-family: var(--ol-font, Inter, system-ui, sans-serif); }
+:is(.ol-tourney, .ol-identity) .font-display, :is(.ol-tourney, .ol-identity) .font-gaming, :is(.ol-tourney, .ol-identity) .font-tech { font-family: var(--ol-font, Inter, system-ui, sans-serif); }
 :is(.ol-tourney, .ol-identity) .font-black { font-weight: 700; }
 :is(.ol-tourney, .ol-identity) .uppercase { text-transform: none; }
 :is(.ol-tourney, .ol-identity) [class*="tracking-["], :is(.ol-tourney, .ol-identity) [class*="tracking-wide"], :is(.ol-tourney, .ol-identity) [class*="tracking-wider"], :is(.ol-tourney, .ol-identity) [class*="tracking-widest"], :is(.ol-tourney, .ol-identity) [class*="tracking-tight"] { letter-spacing: normal; }
@@ -306,9 +298,8 @@ body .ol-footer-legacy { background-color: var(--ol-canvas); }
 :root[data-theme] :is(.ol-tourney, .ol-identity) .glass, :root[data-theme] :is(.ol-tourney, .ol-identity) .glass-panel, :root[data-theme] :is(.ol-tourney, .ol-identity) .glass-extreme { background-image: none; }
 :is(.ol-tourney, .ol-identity) a[class*="bg-dc-cyan"], :is(.ol-tourney, .ol-identity) button[class*="bg-dc-cyan"] { background-color: var(--ol-saffron); color: var(--ol-canvas); }
 /* Mobile tournament surfaces share the same fonts and neutral cards */
-:is(.ol-tourney, .ol-identity) .tdm-mono, :is(.ol-tourney, .ol-identity) .tdm-sora, :is(.ol-tourney, .ol-identity) .arm-sora { font-family: var(--ol-font, Inter, system-ui, sans-serif); font-variant-numeric: tabular-nums; }
+:is(.ol-tourney, .ol-identity) .tdm-mono, :is(.ol-tourney, .ol-identity) .tdm-sora { font-family: var(--ol-font, Inter, system-ui, sans-serif); font-variant-numeric: tabular-nums; }
 :is(.ol-tourney, .ol-identity) .tdm-card { background: var(--ol-surface); box-shadow: none; border: 1px solid var(--ol-border); }
-:is(.ol-tourney, .ol-identity) #arm-root { background: var(--ol-canvas); }
 html body:is(.ol-tourney, .ol-identity) { background-color: var(--ol-canvas); }
 :is(.ol-tourney, .ol-identity) :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 2px solid var(--ol-saffron); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { :is(.ol-tourney, .ol-identity) *, :is(.ol-tourney, .ol-identity) *::before, :is(.ol-tourney, .ol-identity) *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; } }

@@ -117,24 +117,6 @@ class TournamentRewardsReadModel:
     # ------------------------------------------------------------------
 
     @classmethod
-    @staticmethod
-    def _build_context_is_completed(tournament) -> bool:
-        """Lightweight completion check — avoids loading the full context."""
-        from apps.tournaments.services.placement_service import (
-            is_tournament_effectively_completed,
-        )
-        from apps.tournaments.services.completion_truth import (
-            get_tournament_completion_payload,
-        )
-        try:
-            return bool(
-                get_tournament_completion_payload(tournament).get('completed')
-                or is_tournament_effectively_completed(tournament)
-            )
-        except Exception:
-            return bool(str(getattr(tournament, 'status', '') or '') in ('completed', 'archived'))
-
-    @classmethod
     def _build_context(
         cls,
         tournament: Tournament,
@@ -142,6 +124,7 @@ class TournamentRewardsReadModel:
         ensure_transactions: bool = False,
     ) -> Dict[str, Any]:
         cfg = PrizeConfigService.get_config(tournament)
+        pool = PrizeConfigService.placement_pool(tournament, config=cfg)
         completion_payload = get_tournament_completion_payload(tournament)
         effectively_completed = bool(
             completion_payload.get('completed') or
@@ -240,8 +223,8 @@ class TournamentRewardsReadModel:
             'tournament': tournament,
             'config': cfg,
             'currency': cfg.get('currency') or 'BDT',
-            'fiat_pool': cls._int(cfg.get('fiat_pool')),
-            'coin_pool': cls._int(cfg.get('coin_pool')),
+            'fiat_pool': pool['fiat'],
+            'coin_pool': pool['coins'],
             'certificates_enabled': bool(cfg.get('certificates_enabled', True)),
             'completion_payload': completion_payload,
             'effectively_completed': effectively_completed,
@@ -263,11 +246,13 @@ class TournamentRewardsReadModel:
         ctx['special_awards_public'] = cls._special_awards(
             tournament,
             cfg.get('special_awards') or [],
+            placements_published=ctx['placements_published'],
             include_internal=False,
         )
         ctx['special_awards_toc'] = cls._special_awards(
             tournament,
             cfg.get('special_awards') or [],
+            placements_published=ctx['placements_published'],
             include_internal=True,
         )
         ctx['derived_achievements_public'] = cls._derived_achievements(
@@ -422,12 +407,22 @@ class TournamentRewardsReadModel:
 
     @classmethod
     def _public_from_context(cls, ctx: Dict[str, Any]) -> Dict[str, Any]:
+        placements = cls._surface_placements(ctx, include_registration_ids=False)
+        tournament = ctx['tournament']
+        fixed = PrizeConfigService.legacy_fixed_allocations(tournament)
+        configured = placements if PrizeConfigService.has_configured_placements(tournament) else []
+        if fixed:
+            configured = [
+                {**row, 'fiat': float(fixed[row['rank']])}
+                for row in configured if row['rank'] in fixed
+            ]
         return {
             'surface': 'public',
             'currency': ctx['currency'],
             'fiat_pool': ctx['fiat_pool'],
             'coin_pool': ctx['coin_pool'],
-            'placements': cls._surface_placements(ctx, include_registration_ids=False),
+            'placements': placements,
+            'configured_placements': configured,
             'standings': cls._surface_standings(ctx, include_registration_ids=False),
             'podium': cls._surface_standings(ctx, include_registration_ids=False)[:3],
             'special_awards': ctx['special_awards_public'],
@@ -932,6 +927,7 @@ class TournamentRewardsReadModel:
         tournament: Tournament,
         awards: Iterable[Dict[str, Any]],
         *,
+        placements_published: bool,
         include_internal: bool,
     ) -> List[Dict[str, Any]]:
         out = []
@@ -965,11 +961,7 @@ class TournamentRewardsReadModel:
             # something went wrong rather than that the award simply hasn't
             # been assigned yet. Templates gate on ``awaiting_recipient`` and
             # ``pre_completion_pending`` to choose the right copy.
-            try:
-                tournament_completed = cls._build_context_is_completed(tournament)
-            except Exception:
-                tournament_completed = False
-            pre_completion_pending = awaiting_recipient and not tournament_completed
+            pre_completion_pending = awaiting_recipient and not placements_published
             row = {
                 'id': award.get('id') or '',
                 'title': award.get('title') or '',
@@ -1117,6 +1109,8 @@ class TournamentRewardsReadModel:
                 if third_place_match_exists
                 else cls.NO_BRONZE_REASON
             )
+        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
+        no_bronze_allowed = is_playoff_cross_group_mode(ctx['tournament'])
         return {
             'third_place_assignable': not unresolved,
             'bronze_match_enabled': cls._bronze_match_enabled(ctx),
@@ -1124,7 +1118,7 @@ class TournamentRewardsReadModel:
             'third_place_match_exists': third_place_match_exists,
             'third_place_match_completed': third_place_match_completed,
             'third_place_match_id': getattr(third_place_match, 'id', None) if third_place_match else None,
-            'can_create_third_place_match': bool(unresolved and not third_place_match_exists),
+            'can_create_third_place_match': bool(unresolved and not third_place_match_exists and not no_bronze_allowed),
             'payout_blocked_for_ranks': [3, 4] if unresolved else [],
             'message': message,
         }

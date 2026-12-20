@@ -24,7 +24,7 @@ from apps.tournaments.api.toc import (
     participants_advanced, payments, brackets, matches, disputes,
     settings, announcements, stats, rbac, audit,
     standings, checkin, streams, analytics, lobby, rules, rosters,
-    notifications as notif_views, performance, match_center, prizes,
+    notifications as notif_views, performance, match_center, prizes, clips,
 )
 
 app_name = 'toc_api'
@@ -120,6 +120,7 @@ urlpatterns = [
     # ── Brackets (S5-B1 through S5-B5) ──
     path('<slug:slug>/brackets/', brackets.BracketGetView.as_view(), name='brackets'),
     path('<slug:slug>/brackets/generate/', brackets.BracketGenerateView.as_view(), name='brackets-generate'),
+    path('<slug:slug>/brackets/knockout-preview/', brackets.BracketKnockoutPreviewView.as_view(), name='brackets-knockout-preview'),
     path('<slug:slug>/brackets/reset/', brackets.BracketResetView.as_view(), name='brackets-reset'),
     path('<slug:slug>/brackets/bronze/create/', brackets.BracketBronzeCreateView.as_view(), name='brackets-bronze-create'),
     path('<slug:slug>/brackets/publish/', brackets.BracketPublishView.as_view(), name='brackets-publish'),
@@ -149,6 +150,10 @@ urlpatterns = [
     path('<slug:slug>/groups/reset/', brackets.GroupResetView.as_view(), name='groups-reset'),
     path('<slug:slug>/groups/standings/', brackets.GroupStandingsView.as_view(), name='groups-standings'),
     path('<slug:slug>/groups/resolve-tie/', brackets.GroupTieResolveView.as_view(), name='groups-resolve-tie'),
+    path('<slug:slug>/groups/play-in/config/', brackets.GroupPlayInConfigView.as_view(), name='groups-play-in-config'),
+    path('<slug:slug>/groups/play-in/preview/', brackets.GroupPlayInPreviewView.as_view(), name='groups-play-in-preview'),
+    path('<slug:slug>/groups/play-in/generate/', brackets.GroupPlayInGenerateView.as_view(), name='groups-play-in-generate'),
+    path('<slug:slug>/groups/play-in/reset/', brackets.GroupPlayInResetView.as_view(), name='groups-play-in-reset'),
 
     # ── Qualifier Pipelines (S5-B11) ──
     path('<slug:slug>/pipelines/', brackets.PipelineListCreateView.as_view(), name='pipelines'),
@@ -358,4 +363,13 @@ urlpatterns = [
     path('<slug:slug>/notifications/auto-rules/', notif_views.NotificationsAutoRulesView.as_view(), name='notifications-auto-rules'),
     path('<slug:slug>/notifications/channels/', notif_views.NotificationsChannelsView.as_view(), name='notifications-channels'),
     path('<slug:slug>/notifications/team-message/', notif_views.NotificationsTeamMessageView.as_view(), name='notifications-team-message'),
+
+    # ── Media Submissions (Share Clips) ──
+    path('<slug:slug>/clips/', clips.TOCClipsDashboardView.as_view(), name='clips'),
+    path('<slug:slug>/clips/settings/', clips.TOCClipsSettingsUpdateView.as_view(), name='clips-settings'),
+    path('<slug:slug>/clips/folder/', clips.TOCClipsFolderActionView.as_view(), name='clips-folder'),
+    path('<slug:slug>/clips/guest-link/', clips.TOCClipsGuestLinkView.as_view(), name='clips-guest-link'),
+    path('<slug:slug>/clips/oauth/disconnect/', clips.TOCClipsDisconnectDriveView.as_view(), name='clips-oauth-disconnect'),
+    path('<slug:slug>/clips/submissions/<uuid:session_uuid>/assign/', clips.TOCClipsSubmissionAssignView.as_view(), name='clips-submission-assign'),
+    path('<slug:slug>/clips/submissions/<uuid:session_uuid>/', clips.TOCClipsSubmissionDeleteView.as_view(), name='clips-submission-delete'),
 ]

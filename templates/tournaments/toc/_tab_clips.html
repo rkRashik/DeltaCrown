@@ -1,0 +1,259 @@
+{# ════════════════════════════════════════════════════════════════ #}
+{# ██  MEDIA SUBMISSIONS / SHARE CLIPS TAB                       ██ #}
+{# ════════════════════════════════════════════════════════════════ #}
+<div id="view-clips" data-tab-content="clips" class="hidden-view p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
+    <div class="flex items-center gap-3 text-dc-text">
+        <i data-lucide="film" class="w-5 h-5 opacity-20"></i>
+        <span class="text-xs uppercase tracking-widest opacity-40 font-display">Media Submissions</span>
+    </div>
+
+    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+        <div>
+            <h2 class="text-xl font-display font-bold text-white">Media submissions</h2>
+            <p id="clips-sync-status" class="text-[10px] font-mono text-dc-text mt-1">Not synced yet</p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+            <button type="button" data-click="TOC.clips.refresh" data-click-args='[{"force":true}]'
+                    class="px-3 py-2 border border-dc-border text-dc-text text-xs rounded-lg hover:bg-dc-surface transition-all flex items-center gap-1.5">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
+                <span>Refresh</span>
+            </button>
+        </div>
+    </div>
+
+    <div id="clips-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
+
+    {# Setup path: connect, folder, turn on, share #}
+    <ol id="clips-setup" class="grid grid-cols-2 md:grid-cols-4 gap-2 list-none p-0 m-0" aria-label="Setup steps"></ol>
+
+    {# Summary stats #}
+    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
+        <div class="glass-box rounded-xl p-4">
+            <div class="text-lg font-bold text-white" id="clips-stat-completed">0</div>
+            <div class="text-[10px] text-dc-text uppercase tracking-widest">Completed Clips</div>
+        </div>
+        <div class="glass-box rounded-xl p-4">
+            <div class="text-lg font-bold text-dc-warning" id="clips-stat-unassigned">0</div>
+            <div class="text-[10px] text-dc-text uppercase tracking-widest">Needs Review</div>
+        </div>
+        <div class="glass-box rounded-xl p-4">
+            <div class="text-lg font-bold text-theme" id="clips-stat-active">0</div>
+            <div class="text-[10px] text-dc-text uppercase tracking-widest">Active Uploads</div>
+        </div>
+        <div class="glass-box rounded-xl p-4">
+            <div class="text-lg font-bold text-dc-danger" id="clips-stat-failed">0</div>
+            <div class="text-[10px] text-dc-text uppercase tracking-widest">Failed / Expired</div>
+        </div>
+        <div class="glass-box rounded-xl p-4">
+            <div class="text-sm font-bold text-white font-mono" id="clips-stat-quota">0 MB / 50 GB</div>
+            <div class="text-[10px] text-dc-text uppercase tracking-widest">Drive Quota Used</div>
+        </div>
+    </div>
+
+    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {# Organizer Google Drive OAuth Connection #}
+        <section class="glass-box rounded-xl p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 class="font-display font-bold text-white text-sm flex items-center gap-2">
+                        <i data-lucide="hard-drive" class="w-4 h-4 text-theme"></i>
+                        Google Drive
+                    </h3>
+                    <p class="text-xs text-dc-text mt-1">
+                        Clips go to a private folder in your Drive. OwnLobby can only see files it creates, and players never get access to your Drive.
+                    </p>
+                </div>
+                <span id="clips-drive-badge" class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/5 text-dc-text border border-dc-border">
+                    Checking...
+                </span>
+            </div>
+
+            <div id="clips-drive-account-box" class="rounded-lg bg-dc-bg border border-dc-border p-3 text-xs text-dc-text">
+                Loading Google Drive status...
+            </div>
+
+            <div id="clips-drive-actions" class="flex flex-wrap items-center gap-2"></div>
+        </section>
+
+        {# Shareable Messenger Guest Upload Link #}
+        <section class="glass-box rounded-xl p-5 space-y-4">
+            <div class="flex items-start justify-between gap-3">
+                <div>
+                    <h3 class="font-display font-bold text-white text-sm flex items-center gap-2">
+                        <i data-lucide="link-2" class="w-4 h-4 text-theme"></i>
+                        Player upload link
+                    </h3>
+                    <p class="text-xs text-dc-text mt-1">
+                        Share this in Messenger. Players open it and upload. No account, sign-in or Google needed. Their clips wait here for you to review.
+                    </p>
+                </div>
+                <span id="clips-link-badge" class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/5 text-dc-text border border-dc-border">
+                    Inactive
+                </span>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-2">
+                <input id="clips-guest-url-input" type="url" readonly value=""
+                       placeholder="Create a link to share with players"
+                       class="toc-input flex-1 px-3 py-2 font-mono text-xs"
+                       aria-label="Shareable Messenger upload link">
+                <button type="button" id="clips-copy-link-btn" data-click="TOC.clips.copyGuestLink"
+                        class="px-3 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity flex items-center justify-center gap-1.5 disabled:opacity-40">
+                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+                    <span>Copy Link</span>
+                </button>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2" data-cap-require="edit_settings">
+                <button type="button" id="clips-generate-link-btn" data-click="TOC.clips.generateGuestLink"
+                        class="px-3 py-2 rounded-lg border border-theme/40 text-theme text-xs font-bold hover:bg-theme/10 transition-colors flex items-center gap-1.5">
+                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+                    <span id="clips-generate-link-label">Create link</span>
+                </button>
+                <button type="button" id="clips-revoke-link-btn" data-click="TOC.clips.revokeGuestLink"
+                        class="hidden px-3 py-2 rounded-lg border border-dc-danger/40 text-dc-danger text-xs font-bold hover:bg-dc-danger/10 transition-colors flex items-center gap-1.5">
+                    <i data-lucide="shield-off" class="w-3.5 h-3.5"></i>
+                    <span>Turn off link</span>
+                </button>
+                <a id="clips-open-link-btn" href="#" target="_blank" rel="noopener"
+                   class="hidden px-3 py-2 rounded-lg border border-dc-border text-dc-text text-xs font-bold hover:text-white hover:bg-dc-panel transition-colors inline-flex items-center gap-1.5">
+                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
+                    <span>Preview</span>
+                </a>
+            </div>
+        </section>
+    </div>
+
+    {# Folder, Limits & Enablement Settings #}
+    <section class="glass-box rounded-xl p-5 space-y-5" data-cap-require="edit_settings">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-dc-border pb-4">
+            <div>
+                <h3 class="font-display font-bold text-white text-sm">Rules and folder</h3>
+                <p class="text-xs text-dc-text mt-0.5">Who can upload, where clips are saved, and how much.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-4">
+                <div>
+                    <label for="clips-access-policy" class="sr-only">Upload Access</label>
+                    <select id="clips-access-policy" class="toc-input px-3 py-2 text-xs font-semibold text-white">
+                        <option value="anyone_with_link">Anyone with the link</option>
+                        <option value="members_only">Registered players only</option>
+                    </select>
+                </div>
+                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
+                    <input id="clips-enabled-toggle" type="checkbox" class="toc-checkbox">
+                    <span class="text-xs font-bold text-white">Accept uploads</span>
+                </label>
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="md:col-span-2">
+                <label for="clips-folder-id" class="block text-xs font-semibold text-white mb-1.5">
+                    Destination folder
+                </label>
+                <div class="flex gap-2">
+                    <input id="clips-folder-id" type="text" class="toc-input flex-1 px-3 py-2 font-mono text-xs"
+                           placeholder="Press New folder to create one">
+                    <button type="button" data-click="TOC.clips.verifyFolder"
+                            class="px-3 py-2 rounded-lg border border-dc-border text-xs font-bold text-white hover:bg-dc-panel transition-colors shrink-0">
+                        Verify
+                    </button>
+                    <button type="button" data-click="TOC.clips.createFolder"
+                            class="px-3 py-2 rounded-lg border border-theme/30 text-xs font-bold text-theme hover:bg-theme/10 transition-colors shrink-0">
+                        New folder
+                    </button>
+                </div>
+                <p id="clips-folder-name-hint" class="text-[11px] text-dc-text mt-1"></p>
+                <p id="clips-ready-hint" class="hidden text-[11px] text-dc-warning mt-1"></p>
+            </div>
+
+            <div>
+                <label for="clips-max-size-mb" class="block text-xs font-semibold text-white mb-1.5">Max video size (MB)</label>
+                <input id="clips-max-size-mb" type="number" min="10" max="5120" class="toc-input w-full px-3 py-2 text-xs">
+            </div>
+
+            <div>
+                <label for="clips-quota-gb" class="block text-xs font-semibold text-white mb-1.5">Total space (GB)</label>
+                <input id="clips-quota-gb" type="number" min="1" max="2000" class="toc-input w-full px-3 py-2 text-xs">
+            </div>
+
+            <div>
+                <label for="clips-max-files" class="block text-xs font-semibold text-white mb-1.5">Videos at a time</label>
+                <input id="clips-max-files" type="number" min="1" max="50" class="toc-input w-full px-3 py-2 text-xs">
+            </div>
+
+            <div>
+                <label for="clips-rate-limit" class="block text-xs font-semibold text-white mb-1.5">Uploads per hour (each person)</label>
+                <input id="clips-rate-limit" type="number" min="1" max="500" class="toc-input w-full px-3 py-2 text-xs">
+            </div>
+
+            <div class="md:col-span-2">
+                <label for="clips-extensions" class="block text-xs font-semibold text-white mb-1.5">Video formats</label>
+                <input id="clips-extensions" type="text" class="toc-input w-full px-3 py-2 font-mono text-xs"
+                       placeholder="mp4, mov, webm, mkv, avi, m4v, 3gp">
+            </div>
+
+            <div class="md:col-span-2 lg:col-span-4">
+                <label for="clips-notice" class="block text-xs font-semibold text-white mb-1.5">Notice shown before upload</label>
+                <textarea id="clips-notice" rows="2" class="toc-input w-full px-3 py-2 text-xs"
+                          placeholder="Submitted gameplay clips may be published in tournament highlights..."></textarea>
+            </div>
+        </div>
+
+        <div class="flex justify-end">
+            <button type="button" data-click="TOC.clips.saveSettings"
+                    class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity flex items-center gap-1.5">
+                <i data-lucide="save" class="w-3.5 h-3.5"></i>
+                <span>Save</span>
+            </button>
+        </div>
+    </section>
+
+    {# Submissions Review Queue #}
+    <section class="glass-box rounded-xl overflow-hidden">
+        <div class="p-5 border-b border-dc-border flex flex-col md:flex-row md:items-center md:justify-between gap-3">
+            <div>
+                <h3 class="font-display font-bold text-white text-sm">Submitted clips</h3>
+                <p class="text-xs text-dc-text mt-0.5">Clips from signed-in players link to them automatically. Others wait for your review.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <select id="clips-filter-status" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs">
+                    <option value="all">All Statuses</option>
+                    <option value="completed">Completed</option>
+                    <option value="uploading">Uploading</option>
+                    <option value="initiated">Initiated</option>
+                    <option value="failed">Failed</option>
+                    <option value="expired">Expired</option>
+                </select>
+                <select id="clips-filter-assignment" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs">
+                    <option value="all">All Assignments</option>
+                    <option value="unassigned">Unassigned Review</option>
+                    <option value="assigned">Assigned</option>
+                    <option value="reviewed">Reviewed</option>
+                </select>
+                <input id="clips-filter-search" type="search" data-input="TOC.clips.applyFilters"
+                       placeholder="Search clip or player..." class="toc-input px-3 py-1.5 text-xs w-44">
+            </div>
+        </div>
+
+        <div class="overflow-x-auto">
+            <table class="data-grid">
+                <thead>
+                    <tr>
+                        <th>Clip</th>
+                        <th>Submitter / Source</th>
+                        <th>Player &amp; Match Assignment</th>
+                        <th>Size / Mode</th>
+                        <th>Status</th>
+                        <th class="text-right">Actions</th>
+                    </tr>
+                </thead>
+                <tbody id="clips-submissions-tbody">
+                    <tr>
+                        <td colspan="6" class="text-center text-xs text-dc-text py-8">Loading clip submissions...</td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </section>
+</div>

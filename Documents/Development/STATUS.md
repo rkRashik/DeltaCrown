@@ -1,5 +1,36 @@
 # Current status
 
+* 2026-12-19 Tournament interface redesign (TUI) implemented in the `feat/tournament-ui-redesign` worktree, uncommitted: Hub (dark and light), Detail, Match Center and Arena on one token file; old skins and `_arena_mobile.html` removed. Local checks: 14 Hub, Detail and Match Center test files, `apps/siteui` and the image policy test pass; `verify_ownlobby.py --collect-static` has no new failures; contrast scan of every Hub tab in both themes at 390 and 1440 px is clean. Not checked: Safari, Firefox, physical phones. Owner review pending; no merge or deploy.
+* 2026-12-20 TUI-16 (fourth owner review): bracket connectors, Rules timeline, My matches rebuild, full eFootball stat screen, Google Drive highlights, semi-finalists on third place. No migration. Render autoDeploy is off, so a release is a manual deploy.
+* 2026-12-20 TUI-15 (third owner review): 11 fixes across Detail, Hub, Match Center, Arena and the match room; the in-game room number is shown only once a host enters one. Targeted tests, verify, documentation, hygiene and whitespace checks pass. Owner review pending; no merge or deploy.
+* 2026-12-19 TUI-11 to 14 (second owner review): Detail rebuilt from partials on the approved prototype; site-wide dark and light theme (`ol-theme`, nav toggle) on Detail, Hub, Match Center and Arena, other pages stay dark; Hub fidelity pass (sidebar event card, icon status chip, centred match cards). 439 targeted tests run, 438 pass and 1 is skipped; verify, documentation, hygiene and whitespace checks clean; 116-view contrast scan in both themes has no real failures left. Owner review pending; no merge or deploy.
+* 2026-12-19 Share Clips release candidate on `feat/share-clips-release` (from master `d6d9be11`). New guest page, Hub tab and Match Room modal share one uploader; TOC Media Submissions has a setup path. Security hardening: in-flight Drive URLs are killed on revoke or disable, completion is bound to the session's own Drive file, Drive free space is checked, abandoned files are finalized or trashed, no default Drive folder. Additive migrations `0069` and `0070`. Not deployed: needs production Drive authorization by the organizer. See [integrations](../../docs/operations/integrations.md#share-clips-google-drive).
+
+* 2026-12-17 CL-07 candidate: per-attempt Google authentication state, verified identity claims, dedicated Hub PWA entry and streamlined Hub header. Remote regression CI and physical device sign-off pending; active tournament data unchanged.
+
+## Change log (2026-12-15)
+
+* **OL-16 independent follow-up.** Validated the clean broadcast URL in release smoke. Hub standings follow the same effective status as the tournament header, with initials available when portraits fail. The TOC scheduling wizard groups the server preview by matchday. A fresh LAN rehearsal has a separate database and evidence workspace.
+
+* **OL-16 readiness program.** The initial owner rehearsal rejected visual and functional acceptance. The private register tracks OL-R01–OL-R18 against all seven phase reports and 36 screenshots, including three older reference captures. The archive and original rehearsal remain separate from the disposable verification database.
+* **0 · Integrity.** `2318c539` reconciles draw snapshots. `c9a95d9b` separates room views and recovers per-viewer state. Browser checks verified the full late-join roster, organizer access and reopened results.
+* **1–2 · Participant experience and draw.** `c2cd8cf1` adds My Group, shared compact standings, a solo player directory, draw scheduling and clean broadcast output. Browser checks covered 320, 390, 430 and 1440px. Physical-device capture and wake lock still need owner verification.
+* **3 · Scheduling.** `cb1f784c` adds a server preview and conflict-checked publishing in the existing wizard. Organizer browser verification used the rehearsal copy with notifications disabled. `576f4cfd` prevents repeated schedule adjustments and reuses an existing playoff bracket on a matching retry.
+* **4–5 · Match and completion.** `3e5c5b08` settles result mismatches and renders stage-specific official scores. Two separate participant sessions reached readiness, reported blind scores, produced a mismatch and recovered the verified result. The organizer completed 24 group fixtures and seven knockout fixtures on the rehearsal copy, including a walkover, then published placements twice to confirm repeatability.
+* **6 · Integrated verification.** The private dashboard has 22 checks with existing evidence retained. 189 focused PostgreSQL tests passed. Browser verification covered data persistence, original image attachments and exports. The owner’s visual review and fresh manual tournament rehearsal remain release gates.
+
+
+* OL-16 match follow-up. The local review compares the assigned lobby and Match Room against the owner’s `2f7ba5c4` baseline.
+* OL-16 visual follow-up. The owner requested a new visual direction after reviewing the first candidate. The draft now presents the Hub, Match Lobby and rewards with the scoped competition design system in [DESIGN.md](../../DESIGN.md). The consolidated local review remains the acceptance gate.
+* [OL-16](BACKLOG.md#ol-16) brings the state-aware Hub and mobile Hub redesign into [draft PR #107](https://github.com/rkRashik/DeltaCrown/pull/107). A consolidated local review covers the earlier entry and rewards changes alongside lifecycle, match and format fixtures. The release awaits final owner acceptance.
+
+* CL-07 Quick Join browser handoff and Google retry candidate: Android gets a user-triggered Chrome action before email sign-in with a copyable fallback. OAuth starts on its callback origin; missing or invalid session state still refuses authentication, but a signed Quick Join routing hint permits a safe restart. Local isolated PostgreSQL: 89 focused tests passed. Actual Messenger-to-Chrome and Google provider callback on physical phones remain owner checks. Prior live rollback commit: 4f81a8a5.
+
+## Change log (2026-12-14)
+
+* [OL-16](BACKLOG.md#ol-16) updates the homepage featured action and introduces the shared Detail and Hub rewards board. Local owner review is pending.
+* [CL-08](BACKLOG.md#cl-08) adds Google photo fallback and name/language defaults on Google sign-in. The candidate based on `ac564d56` passed 130 focused tests on local PostgreSQL. The owner approved production rollout after release checks. Render deploy `dep-dcfekcetlv9c73dalhhg` at `ac564d56` was live before rollout and is the rollback target.
+
 Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification matrix, OL-04-B, OL-12, OL-13 sprints) were removed from this file in the documentation cleanup; they remain in Git history of `Documents/Development/STATUS.md` at master `7afd6f68` and earlier.
 
 ## Tournament workspace (2026-12-11)

@@ -64,11 +64,9 @@ def _fallback_avatar_data_uri(display_name: str, username: str = '') -> str:
 
 
 def _safe_avatar_url(user, profile) -> str:
-    if profile and getattr(profile, 'avatar', None):
-        try:
-            return profile.avatar.url
-        except Exception:
-            pass
+    avatar_url = profile.get_avatar_url() if profile else None
+    if avatar_url:
+        return avatar_url
 
     display_name = ''
     if profile:

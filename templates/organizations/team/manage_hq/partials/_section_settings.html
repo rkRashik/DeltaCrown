@@ -83,7 +83,7 @@ Settings auto-save via AJAX.
             {% if m.role == 'OWNER' or m.role == 'MANAGER' %}
             <span class="inline-flex items-center gap-1.5 text-xs px-2.5 py-1.5 rounded-lg bg-card2 border border-line text-white/70">
                 <span class="h-5 w-5 rounded-full bg-white/10 grid place-items-center text-[9px] font-bold overflow-hidden shrink-0">
-                    {% if m.user.profile.avatar %}<img src="{{ m.user.profile.avatar.url }}" class="w-full h-full object-cover" alt="" data-fallback-text="{{ m.user.username|slice:':1'|upper }}">
+                    {% if m.user.profile.get_avatar_url %}<img src="{{ m.user.profile.get_avatar_url }}" class="w-full h-full object-cover" alt="" data-fallback-text="{{ m.user.username|slice:':1'|upper }}">
                     {% else %}{{ m.user.username|slice:":1"|upper }}{% endif %}
                 </span>
                 {{ m.user.username }}
