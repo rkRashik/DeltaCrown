@@ -1,1289 +1,303 @@
 {% extends "base.html" %}
-{% load static %}
+{% load static humanize %}
 
-{% block body_class %}dashboard-command-center{% endblock %}
+{% comment %}
+  Dashboard: what to do next, first. One responsive page (phones and desktop share it).
+  Order: next match or room, things that need you, a few numbers, your events, your squads, the week.
+  The side column holds the daily reward, latest alerts and rank. Empty boxes are never drawn.
+  No footer on this page. Actions (reward claim, invites, applications, mark read) are wired by dashboard.js.
+{% endcomment %}
 
-{% block extra_head %}
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;600;700;800&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-<script src="https://unpkg.com/@phosphor-icons/web@2.1.1/src/index.js" defer></script>
-<link rel="stylesheet" href="{% static 'dashboard/command-center.css' %}">
-<style>
-  body { background: #0A0D14 !important; }
-  main#main { padding: 0 !important; }
-  @media (max-width: 768px) {
-    body.dashboard-command-center { padding-bottom: 0 !important; }
-    body.dashboard-command-center #dc-bottom-nav { display: none !important; }
-  }
+{% block title %}Dashboard | {{ brand.name }}{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
+{% block body_class %}ol-tourney db-page{% endblock %}
 
-  /* Week slider */
-  .week-wrap { position: relative; padding: 0 20px; }
-  .week-nav-btn:hover { background: var(--dc-surface-3) !important; color: var(--dc-fg) !important; }
-
-  /* Team logo image inside crest */
-  .crest img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
-
-  /* Crown Rank / XP carousel — fade toggle, no transform math */
-  .rank-xp-outer { position: relative; min-height: 10px; }
-  .rank-xp-track { }
-  .rank-xp-slide { display: none; }
-  .rank-xp-slide.dc-slide-on { display: block; animation: dc-slide-in 260ms ease forwards; }
-  @keyframes dc-slide-in { from { opacity:0; transform:translateY(5px); } to { opacity:1; transform:none; } }
-  .rank-xp-nav { display: flex; align-items: center; justify-content: center; gap: 7px; margin-top: 14px; padding-top: 10px; border-top: 1px solid var(--dc-hair); }
-  .rank-xp-dot { height: 6px; border-radius: 999px; border: none; cursor: pointer; background: var(--dc-surface-3); transition: width 200ms, background 200ms; padding: 0; width: 6px; }
-  .rank-xp-dot.on { background: var(--acc); width: 20px; }
-
-  /* Daily reward — missed day (past, unclaimed) */
-  .dc-cc .dr-day.missed { background: rgba(255,77,94,0.05); border-color: rgba(255,77,94,0.18); }
-  .dc-cc .dr-day.missed .dl { color: var(--dc-danger-500); opacity: 0.65; }
-  .dc-cc .dr-day.missed .c { background: rgba(255,77,94,0.12); color: var(--dc-danger-500); }
-  .dc-cc .dr-day.missed .rv { color: var(--dc-danger-500); opacity: 0.5; }
-
-  /* XP Level widget */
-  .xp-level-badge { width: 64px; height: 64px; flex: none; border-radius: 18px; display: flex; align-items: center; justify-content: center; flex-direction: column; background: linear-gradient(135deg,var(--dc-violet-500),var(--acc)); color: #fff; box-shadow: 0 12px 30px -14px var(--dc-violet-500); }
-  .xp-level-badge .lv { font-family: var(--dc-font-mono); font-weight: 700; font-size: 10px; letter-spacing: 0.1em; text-transform: uppercase; opacity: 0.75; }
-  .xp-level-badge .ln { font-family: var(--dc-font-display); font-weight: 800; font-size: 22px; line-height: 1; }
-  .xp-sources { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
-  .xp-src { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--dc-fg-muted); }
-  .xp-src .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
-  .xp-src .val { margin-left: auto; font-family: var(--dc-font-mono); font-weight: 600; color: var(--dc-fg); }
-</style>
+{% block extra_css %}
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'ownlobby/icon-motion.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'dashboard/dashboard.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block content %}
-<div class="dc-cc" data-theme="dark">
-  <div class="amb"></div>
-  <script id="lensesJson" type="application/json">{{ lenses_json|safe }}</script>
+{% include "partials/hm_icons.html" %}
+{% with lens=primary_lens rank=primary_lens.rank dr=daily_reward %}
+<div class="db tl" id="dashboard">
+  <i class="db-aura" aria-hidden="true"></i>
+  <div class="db-wrap">
 
-  <div class="page">
+    {# ───────── Greeting ───────── #}
+    <header class="db-head">
+      <span class="db-av">{% if profile.avatar_url %}<img src="{{ profile.avatar_url }}" alt="" width="52" height="52" decoding="async">{% else %}{{ profile.display_name|slice:":1"|upper }}{% endif %}</span>
+      <div class="db-hello">
+        <h1>Hey, {{ profile.display_name }}</h1>
+        <p>{% now "l, j F" %}{% if dr and dr.current_streak %} · <span class="db-streak"><svg class="tl-i db-i ic-flame" aria-hidden="true"><use href="#hm-flame"/></svg>{{ dr.current_streak }} day streak</span>{% endif %}</p>
+      </div>
+      <a class="db-lvl" href="{% url 'user_profile:profile' username=request.user.username %}" aria-label="Level {{ profile.level }}, {{ profile.xp_pct }} percent to the next">
+        <span class="db-lvl__ring" style="--p:{{ profile.xp_pct }}"><b>{{ profile.level }}</b></span>
+        <span class="db-lvl__txt"><small>Level</small><i>{{ profile.xp_to_next }} XP to go</i></span>
+      </a>
+    </header>
 
-    {# PAGE HEADER #}
-    <div class="page-head">
-      <div class="greet">
-        <span class="eyebrow">
-          <span class="mk">
-            <svg viewBox="0 0 256 256" fill="#fff"><path d="M32 200 L64 96 L128 152 L192 96 L224 200 Z"></path><circle cx="64" cy="72" r="16"></circle><circle cx="128" cy="48" r="20"></circle><circle cx="192" cy="72" r="16"></circle></svg>
-          </span>
-          Command Center
-        </span>
-        {% if is_new_player %}
-        <h1>Welcome to {{ brand.name }}, {{ profile.display_name|default:request.user.username }}.</h1>
-        <p>Finish your setup to unlock tournaments and teams.</p>
-        {% else %}
-        <h1>Welcome back, {{ profile.display_name|default:request.user.username }}</h1>
-        <p>
-          {% if next_match_info and next_match_info.is_live %}<span class="live-i">1 live match</span>{% if invite_count %} · {% endif %}{% endif %}
-          {% if invite_count %}<b>{{ invite_count }} pending invite{{ invite_count|pluralize }}</b> waiting{% endif %}
-          {% if not next_match_info and not invite_count %}Your dashboard is up to date.{% endif %}
+    {# ───────── Up next ───────── #}
+    {% if up_next %}
+    <section class="db-next{% if up_next.is_live %} is-live{% elif up_next.room_open %} is-open{% endif %}" aria-label="Your next match">
+      <div class="db-next__who">
+        <span class="db-crest db-crest--me">{% if profile.avatar_url %}<img src="{{ profile.avatar_url }}" alt="" width="64" height="64" decoding="async">{% else %}{{ profile.display_name|slice:":1"|upper }}{% endif %}</span>
+        <span class="db-next__vs"><b>VS</b></span>
+        <span class="db-crest db-crest--opp">{{ up_next.opponent_name|default:"?"|slice:":1"|upper }}</span>
+      </div>
+      <div class="db-next__body">
+        <p class="db-next__tag">
+          {% if up_next.is_live %}<span class="db-state db-state--live"><i class="db-dot"></i>Live now</span>
+          {% elif up_next.room_open %}<span class="db-state db-state--open"><svg class="db-i" aria-hidden="true"><use href="#hm-ticket"/></svg>Room open</span>
+          {% else %}<span class="db-state"><svg class="db-i" aria-hidden="true"><use href="#hm-clock"/></svg>Up next</span>{% endif %}
+          {% if up_next.game_icon %}<img class="db-gico" src="{{ up_next.game_icon }}" alt="" width="20" height="20" decoding="async">{% endif %}
         </p>
+        <h2>{{ up_next.opponent_name|default:"Opponent to be set" }}</h2>
+        <p class="db-next__sub">{{ up_next.tournament_name }}</p>
+      </div>
+      <div class="db-next__go">
+        {% if up_next.scheduled_time and not up_next.is_live %}
+        <div class="db-count" data-ts="{{ up_next.scheduled_time|date:'c' }}" aria-live="off">
+          <b data-count>--:--</b><small>{{ up_next.scheduled_time|date:"D j M · g:i A" }}</small>
+        </div>
+        {% endif %}
+        {% if up_next.room_open %}
+        <a class="db-btn db-btn--go" href="{{ up_next.room_url }}"><svg class="db-i" aria-hidden="true"><use href="#hm-swords"/></svg>Enter match room</a>
+        {% else %}
+        <a class="db-btn" href="{{ up_next.hub_url }}"><svg class="db-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg>Open tournament Hub</a>
         {% endif %}
       </div>
-    </div>
-
-    {% if not is_new_player %}
-    {# ============================  ACTIVE PLAYER  ============================ #}
-
-    {# NEXT MATCH HERO #}
-    {% if next_match_info %}
-    <div class="grid" style="margin-bottom:var(--gap);">
-      <div class="hero-match col-12">
-        <div class="inner">
-          <div class="vs">
-            <div class="side">
-              {% if my_teams %}
-              <div class="crest" style="width:52px;height:52px;font-size:18px;background:linear-gradient(135deg,#0A84FF,#6849E5);">
-                {% if my_teams.0.logo_url %}<img src="{{ my_teams.0.logo_url }}" alt="{{ my_teams.0.name }}" onerror="this.style.display='none'">{% else %}{{ my_teams.0.tag|default:"YOU"|slice:":4" }}{% endif %}
-              </div>
-              <div class="nm">{{ my_teams.0.name|truncatechars:16 }}</div>
-              {% else %}
-              <div class="crest" style="width:52px;height:52px;font-size:18px;background:linear-gradient(135deg,#0A84FF,#6849E5);">YOU</div>
-              <div class="nm">{{ request.user.username }}</div>
-              {% endif %}
-              <div class="tag">YOU</div>
-            </div>
-            <div class="mid"><div class="vstxt">VS</div></div>
-            <div class="side">
-              <div class="crest" style="width:52px;height:52px;font-size:18px;background:linear-gradient(135deg,#BF3868,#75591F);">OPP</div>
-              <div class="nm">{{ next_match_info.opponent_name|default:"TBD"|truncatechars:16 }}</div>
-              <div class="tag">{{ next_match_info.state|upper }}</div>
-            </div>
-          </div>
-          <div class="body">
-            <div class="meta">
-              {% if next_match_info.is_live %}<span class="chip chip-live"><span class="dot-pulse"></span>LIVE</span>
-              {% elif next_match_info.state == "check_in" %}<span class="chip chip-checkin"><span class="dot-pulse"></span>CHECK-IN OPEN</span>
-              {% else %}<span class="chip chip-open">UPCOMING</span>{% endif %}
-              <span class="chip chip-done"><i class="ph-bold ph-game-controller" style="font-size:13px;"></i> {{ next_match_info.tournament_name|default:""|truncatechars:22 }}</span>
-            </div>
-            <h2>{{ next_match_info.tournament_name|default:"Match" }}</h2>
-            <div class="det">{% if next_match_info.scheduled_time %}<span><b>{{ next_match_info.scheduled_time|date:"D, M j · g:iA" }}</b></span>{% endif %}</div>
-          </div>
-          <div class="cta">
-            <div class="timer">
-              {% if next_match_info.scheduled_time %}<div class="t" id="matchTimer" data-secs="0">--:--</div><div class="l">until lock-in</div>
-              {% else %}<div class="t">—</div><div class="l">scheduled</div>{% endif %}
-            </div>
-            <a href="{{ next_match_info.match_room_url }}" class="btn btn-live btn-block"><i class="ph-fill ph-sign-in"></i> Enter Match Room</a>
-          </div>
-        </div>
+    </section>
+    {% elif is_new_player %}
+    <section class="db-start" aria-label="Get started">
+      <div class="db-start__top">
+        <span class="db-ring" style="--p:{{ onboarding_pct }}"><b>{{ onboarding_done_count }}/{{ onboarding_steps|length }}</b></span>
+        <div><h2>Set up your player card</h2><p>Five quick steps and you are match ready.</p></div>
       </div>
-    </div>
-    {% endif %}
-
-    {# PERFORMANCE LENS BAR #}
-    {% if lenses %}
-    <div class="ctxbar">
-      <div class="ctxbar-l">
-        <div class="ic"><i class="ph-bold ph-crosshair-simple"></i></div>
-        <div><b>Performance lens</b><span>Crown rank, win rate, streak &amp; board for the selected game</span></div>
-      </div>
-      <div class="ctx-pills" id="ctxPills">
-        {% for lens in lenses %}
-        <button class="ctx{% if lens.is_primary %} on{% endif %}" data-ctx="{{ lens.id }}"{% if lens.is_primary %} data-primary="1"{% endif %}>
-          <span class="cc" style="background:linear-gradient(135deg,{{ lens.crest_g1 }},{{ lens.crest_g2 }});">
-            {% if lens.game_icon %}<img src="{{ lens.game_icon }}" alt="" style="width:100%;height:100%;object-fit:cover;border-radius:6px;" onerror="this.style.display='none'">{% else %}{{ lens.crest }}{% endif %}
-          </span>
-          {{ lens.game_name|default:lens.label }}
-          {% if lens.is_primary %}<i class="ph-fill ph-crown-simple star" title="Primary team"></i>{% endif %}
-          {% if lens.is_solo %}<span style="font-size:10px;opacity:0.6;">Solo</span>{% endif %}
-        </button>
+      <ol class="db-steps">
+        {% for s in onboarding_steps %}
+        <li class="{% if s.done %}is-done{% endif %}"><a href="{{ s.url|default:'#' }}"{% if s.done %} tabindex="-1"{% endif %}>
+          <span class="db-step__i">{% if s.done %}<svg class="db-i" aria-hidden="true"><use href="#hm-check"/></svg>{% else %}{{ forloop.counter }}{% endif %}</span>
+          <span class="db-step__t"><b>{{ s.label }}</b><small>{{ s.desc }}</small></span>
+          <svg class="tl-i db-i db-chev" aria-hidden="true"><use href="#hm-chevron-right"/></svg>
+        </a></li>
         {% endfor %}
-      </div>
-    </div>
-    {% endif %}
-
-    {# STAT TILES #}
-    {% with dl=primary_lens %}
-    <div class="grid" style="margin-bottom:var(--gap);">
-      <div class="card stat col-3 hov">
-        <div class="top"><div class="ic" style="background:var(--dc-tint-gold);color:var(--dc-gold-400);"><i class="ph-fill ph-crown-simple"></i></div><div class="lbl">{{ brand.features.ranking_points }}</div></div>
-        <div class="val" id="statCP" data-count="{{ dl.rank.cp|default:0 }}">0</div>
-        <div class="sub" id="statCPsub"><span style="color:{{ dl.rank.tier_color|default:'#94A3B8' }};font-weight:600;">{{ dl.rank.tier|default:"ROOKIE"|upper }}</span> · <span class="up">+{{ dl.rank.cp_delta|default:0 }} this week</span></div>
-      </div>
-      <div class="card stat col-3 hov">
-        <div class="top"><div class="ic" style="background:rgba(46,204,113,0.12);color:var(--dc-success-500);"><i class="ph-bold ph-chart-line-up"></i></div><div class="lbl">Win Rate</div></div>
-        <div class="val" id="statWR" data-count="{{ dl.stats.win_rate|default:match_stats.win_rate|default:0 }}" data-suffix="%">0</div>
-        <div class="sub mono" id="statWRsub">{{ dl.stats.wins|default:match_stats.wins|default:0 }}W · {{ dl.stats.losses|default:match_stats.losses|default:0 }}L · {{ dl.stats.draws|default:match_stats.draws|default:0 }}D</div>
-      </div>
-      <div class="card stat col-3 hov">
-        <div class="top"><div class="ic"><i class="ph-bold ph-trophy"></i></div><div class="lbl">Active Events</div></div>
-        <div class="val" data-count="{{ tournament_count|default:0 }}">0</div>
-        <div class="sub">{{ active_tournaments|length }} joined · <span style="color:var(--dc-fg-muted);">{{ platform_tournament_count|default:0 }} platform-wide</span></div>
-      </div>
-      <div class="card stat col-3 hov">
-        <div class="top"><div class="ic" style="background:var(--dc-tint-gold);color:var(--dc-gold-400);"><i class="ph-fill ph-coins"></i></div><div class="lbl">{{ brand.features.coins }}</div></div>
-        <div class="val" data-count="{{ wallet.balance|default:0|floatformat:0 }}">0</div>
-        <div class="sub">{% if wallet.recent_txns %}{% with t=wallet.recent_txns.0 %}<span class="{% if t.amount > 0 %}up{% else %}down{% endif %}">{% if t.amount > 0 %}+{% endif %}{{ t.amount|floatformat:0 }}</span> {{ t.reason|lower }}{% endwith %}{% else %}wallet balance{% endif %}</div>
-      </div>
-    </div>
-    {% endwith %}
-
-    {# COMPETITIVE OPS + DAILY REWARDS #}
-    <div class="grid" style="margin-bottom:var(--gap);">
-      <div class="card col-8">
-        <div class="card-head"><div class="ic"><i class="ph-bold ph-target"></i></div><h3>Competitive Operations</h3><a href="{% url 'dashboard:competitive_hub' %}" class="act">View all <i class="ph-bold ph-arrow-right" style="font-size:12px;"></i></a></div>
-        <div class="ops-grid" id="opsGrid">
-          <a class="op" href="{% url 'dashboard:competitive_hub' %}">
-            <div class="oi" style="background:linear-gradient(135deg,#FF5B76,#FF3B5C);"><i class="ph-fill ph-sword"></i></div>
-            <div><b>Showdown</b><div class="od">Reward matches</div></div>
-            <div class="oc"><b>{{ ops_counts.showdown_live|default:0 }}</b> live now</div>
-          </a>
-          <a class="op" href="{% url 'dashboard:competitive_hub' %}">
-            <div class="oi" style="background:linear-gradient(135deg,#3FA3FF,#0A84FF);"><i class="ph-fill ph-list-checks"></i></div>
-            <div><b>Missions</b><div class="od">Daily &amp; weekly</div></div>
-            <div class="oc"><b>{{ ops_counts.missions_done|default:0 }}</b> / {{ ops_counts.missions_total|default:0 }} done</div>
-          </a>
-          <a class="op" href="{% url 'dashboard:competitive_hub' %}">
-            <div class="oi" style="background:linear-gradient(135deg,#E2C588,#CFA75A);color:#2A1F08;"><i class="ph-fill ph-crosshair"></i></div>
-            <div><b>Bounty</b><div class="od">Claim targets</div></div>
-            <div class="oc"><b>{{ ops_counts.bounty_claimable|default:0 }}</b> claimable</div>
-          </a>
-          <a class="op" href="{% url 'dashboard:competitive_hub' %}">
-            <div class="oi" style="background:linear-gradient(135deg,#8470EE,#6849E5);"><i class="ph-fill ph-shooting-star"></i></div>
-            <div><b>Dropzone</b><div class="od">Open lobbies</div></div>
-            <div class="oc"><b>{{ ops_counts.dropzone_open|default:0 }}</b> open</div>
-          </a>
-        </div>
-      </div>
-
-      <div class="card col-4">
-        <div class="card-head"><div class="ic gold"><i class="ph-fill ph-gift"></i></div><h3>Daily Rewards</h3></div>
-        {% if daily_reward %}
-        <div class="daily-top">
-          <div class="flame"><i class="ph-fill ph-fire-simple"></i></div>
-          <div>
-            <div class="n" id="loginStreak">{{ daily_reward.current_streak }}</div>
-            <div class="l">day streak · keep it alive</div>
-          </div>
-        </div>
-        <div class="dr-week" id="drWeek">
-          {% for day in daily_reward.week_schedule %}
-          <div class="dr-day{% if day.claimed %} done{% elif day.missed %} missed{% elif day.is_today %} today{% endif %}"{% if day.is_today and not day.claimed %} id="drToday"{% endif %}>
-            <span class="dl">{{ day.day }}</span>
-            <span class="c">
-              {% if day.claimed %}<i class="ph-bold ph-check"></i>
-              {% elif day.missed %}<i class="ph-bold ph-x"></i>
-              {% elif day.is_today %}<i class="ph-fill ph-star"></i>
-              {% else %}<i class="ph-bold ph-lock-simple"></i>{% endif %}
-            </span>
-            <span class="rv" title="{{ day.xp }} XP{% if day.dc %} + {{ day.dc }} DC{% endif %}">{% if day.missed %}—{% else %}{{ day.xp }}XP{% endif %}</span>
-          </div>
-          {% endfor %}
-        </div>
-        {# Today's reward summary #}
-        <div style="font-size:12px;color:var(--dc-fg-muted);margin-bottom:10px;display:flex;gap:10px;justify-content:center;">
-          <span><i class="ph-bold ph-lightning" style="color:var(--dc-violet-400);"></i> +{{ daily_reward.today_xp }} XP</span>
-          {% if daily_reward.today_dc %}<span><i class="ph-fill ph-coins" style="color:var(--dc-gold-400);"></i> +{{ daily_reward.today_dc }} {{ brand.features.coins }}</span>{% endif %}
-        </div>
-        {% if daily_reward.today_claimable %}
-        <button class="btn btn-gold btn-block" id="dailyClaim">
-          <i class="ph-fill ph-gift"></i> Claim today · +{{ daily_reward.today_xp }} XP{% if daily_reward.today_dc %} +{{ daily_reward.today_dc }} {{ brand.features.coins }}{% endif %}
-        </button>
-        {% else %}
-        <button class="btn btn-ghost btn-block" disabled style="opacity:0.6;cursor:default;">
-          <i class="ph-bold ph-check-circle"></i> Claimed · come back tomorrow
-        </button>
-        {% endif %}
-        {% if daily_reward.next_milestone %}
-        <div style="font-size:11px;color:var(--dc-fg-soft);margin-top:8px;text-align:center;">
-          <i class="ph-bold ph-flag" style="font-size:12px;color:var(--dc-warning-500);"></i>
-          Next milestone: {{ daily_reward.next_milestone.label }} at day {{ daily_reward.next_milestone.streak_days }}
-          (+{{ daily_reward.next_milestone.bonus_xp }} XP +{{ daily_reward.next_milestone.bonus_dc }} {{ brand.features.coins }})
-        </div>
-        {% endif %}
-        {% else %}
-        <div class="empty">
-          <div class="ei"><i class="ph-bold ph-gift"></i></div>
-          <b>Daily Reward</b>
-          <p>Log in each day to earn XP and platform currency.</p>
-          <button class="btn btn-gold btn-sm" id="dailyClaim" style="margin-top:6px;"><i class="ph-fill ph-gift"></i> Claim reward</button>
-        </div>
-        {% endif %}
-      </div>
-    </div>
-
-    {# TEAMS + CROWN RANK #}
-    <div class="grid" style="margin-bottom:var(--gap);">
-      <div class="card col-8">
-        <div class="card-head"><div class="ic violet"><i class="ph-bold ph-shield-check"></i></div><h3>My Teams</h3><a href="{% url 'organizations:vnext_hub' %}" class="act">Team HQ <i class="ph-bold ph-arrow-right" style="font-size:12px;"></i></a></div>
-        {% if my_teams %}
-        <div class="teams-grid">
-          {% for team in my_teams|slice:":4" %}
-          <a class="team{% if team.is_primary or forloop.first %} is-primary{% endif %}" href="{% url 'organizations:team_detail' team_slug=team.slug %}">
-            <div class="crest" style="width:40px;height:40px;font-size:14px;background:linear-gradient(135deg,{{ team.game_color|default:'#0A84FF' }},#6849E5);">
-              {% if team.logo_url %}<img src="{{ team.logo_url }}" alt="{{ team.name }}" onerror="this.style.display='none'">{% else %}{{ team.tag|default:team.name|slice:":3"|upper }}{% endif %}
-            </div>
-            <div class="grow">
-              <div class="nm">{{ team.name|truncatechars:18 }} <span class="gt">{{ team.tag }}</span>{% if team.is_primary or forloop.first %} <span class="tag-primary"><i class="ph-fill ph-crown-simple"></i> Primary</span>{% endif %}</div>
-              <div class="mt">{{ team.game_name }} · {{ team.member_count }} member{{ team.member_count|pluralize }}</div>
-            </div>
-            {# Role: is_tournament_captain → IGL; else normalize org role #}
-            {% if team.is_tournament_captain %}
-            <span class="role" style="background:rgba(10,132,255,0.15);color:var(--acc-400);">IGL</span>
-            {% else %}{% with r=team.role|upper %}
-            <span class="role{% if r == 'OWNER' %} owner{% endif %}">{% if r == 'OWNER' %}Owner{% elif r == 'MANAGER' %}Manager{% elif r == 'COACH' %}Coach{% elif r == 'SUBSTITUTE' %}Sub{% elif r == 'ANALYST' %}Analyst{% elif r == 'SCOUT' %}Scout{% else %}Player{% endif %}</span>
-            {% endwith %}{% endif %}
-          </a>
-          {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty"><div class="ei"><i class="ph-bold ph-shield-plus"></i></div><b>No teams yet</b><p>Create a squad or join one to start competing.</p><a href="{% url 'organizations:team_create' %}" class="btn btn-primary btn-sm" style="margin-top:6px;"><i class="ph-bold ph-plus"></i> Create Team</a></div>
-        {% endif %}
-      </div>
-
-      {# {{ brand.features.team_rank }} + XP Level — 2-slide carousel #}
-      <div class="card col-4 rank-xp-card">
-        {# Shared card header — label changes with slide #}
-        <div class="card-head" style="margin-bottom:0;">
-          <div class="ic gold" id="rankXpIc"><i class="ph-fill ph-medal"></i></div>
-          <h3 id="rankXpTitle">{{ brand.features.team_rank }}</h3>
-          <div class="rank-xp-nav" style="margin-left:auto;">
-            <button class="rank-xp-dot on" data-slide="0" title="{{ brand.features.team_rank }}"></button>
-            <button class="rank-xp-dot" data-slide="1" title="XP &amp; Level"></button>
-          </div>
-        </div>
-
-        <div class="rank-xp-outer" style="margin-top:14px;">
-        <div class="rank-xp-track" id="rankXpTrack">
-
-          {# ── Slide 0: {{ brand.features.team_rank }} ── #}
-          <div class="rank-xp-slide">
-            {% with dl=primary_lens %}
-            {% if dl %}
-            <div class="rank-hero">
-              <div class="rank-badge" id="rankBadge" style="background:{{ dl.rank.tier_color }};"><i class="ph-fill ph-medal"></i></div>
-              <div class="ri">
-                <div class="tier" id="rankTier" style="color:{{ dl.rank.tier_color }};">{{ dl.rank.tier }}</div>
-                <div class="pos" id="rankPos">{{ dl.rank.pos }}</div>
-                {% if dl.rank.game_rank %}<div style="font-family:var(--dc-font-mono);font-size:11px;color:var(--dc-gold-400);margin-top:3px;"><i class="ph-bold ph-game-controller" style="font-size:10px;"></i> {{ dl.rank.game_rank }}</div>{% endif %}
-              </div>
-              <div class="pts">
-                <div class="n" id="rankPts" style="{% if dl.rank.cp_pending %}color:var(--dc-fg-soft);{% endif %}">{{ dl.rank.pts }}</div>
-                <div class="l">{{ brand.features.ranking_points_short }}</div>
-                {% if dl.rank.cp_pending and dl.rank.wins %}<div style="font-size:10px;color:var(--dc-success-500);margin-top:2px;">{{ dl.rank.wins }}W {{ dl.rank.losses }}L</div>{% endif %}
-              </div>
-            </div>
-            {% if dl.rank.cp_pending %}
-            <div style="font-size:11px;color:var(--dc-fg-soft);padding:8px 0 4px;display:flex;align-items:center;gap:6px;">
-              <i class="ph-bold ph-clock" style="font-size:13px;color:var(--dc-warning-500);"></i>
-              {{ brand.features.ranking_points }} update daily · rankings compute overnight
-            </div>
-            {% endif %}
-            <div class="xp">
-              <div class="xt"><span class="a" id="rankLevel">Level {{ dl.rank.level }}</span><span class="b" id="rankXpText">{{ dl.rank.xp_current|floatformat:0 }} / {{ dl.rank.xp_needed|floatformat:0 }} XP</span></div>
-              <div class="bar"><i id="rankBar" data-fill="{{ dl.rank.xp_pct }}" style="width:0%;"></i></div>
-              <div class="xt" style="margin-top:8px;margin-bottom:0;"><span class="b" id="rankPromo" style="color:{{ dl.rank.promo_color|default:'var(--dc-fg-soft)' }};">{{ dl.rank.promo_text }}</span></div>
-            </div>
-            {% else %}
-            <div class="rank-hero"><div class="rank-badge" id="rankBadge" style="background:#94A3B8;"><i class="ph-fill ph-medal"></i></div><div class="ri"><div class="tier" id="rankTier" style="color:#94A3B8;">Rookie</div><div class="pos" id="rankPos">Unranked</div></div><div class="pts"><div class="n" id="rankPts">0</div><div class="l">{{ brand.features.ranking_points_short }}</div></div></div>
-            <div class="xp"><div class="xt"><span class="a" id="rankLevel">Level 1</span><span class="b" id="rankXpText">0 / 500 XP</span></div><div class="bar"><i id="rankBar" data-fill="0" style="width:0%;"></i></div></div>
-            {% endif %}
-            {% endwith %}
-          </div>
-
-          {# ── Slide 1: XP & Level ── #}
-          <div class="rank-xp-slide">
-            <div class="rank-hero">
-              <div class="xp-level-badge">
-                <span class="lv">LVL</span>
-                <span class="ln">{{ profile.level|default:1 }}</span>
-              </div>
-              <div class="ri" style="flex:1;min-width:0;">
-                <div class="tier" style="color:var(--dc-violet-400);">Level {{ profile.level|default:1 }}</div>
-                <div class="pos">{{ profile.xp_total|default:0|floatformat:0 }} XP total</div>
-              </div>
-              <div class="pts">
-                <div class="n" style="color:var(--dc-violet-400);">{{ profile.xp_to_next|default:500 }}</div>
-                <div class="l">to next</div>
-              </div>
-            </div>
-            <div class="xp" style="margin-top:14px;">
-              <div class="xt">
-                <span class="a">Level {{ profile.level|default:1 }} progress</span>
-                <span class="b">{{ profile.xp_in_level|default:0 }} / {{ profile.xp_needed|default:500 }} XP</span>
-              </div>
-              <div class="bar" style="height:12px;">
-                <i data-fill="{{ profile.xp_pct|default:0 }}" style="width:0%;background:linear-gradient(90deg,var(--dc-violet-500),var(--acc));"></i>
-              </div>
-              <div class="xt" style="margin-top:6px;margin-bottom:0;">
-                <span class="b" style="color:var(--dc-fg-soft);">{{ profile.xp_to_next|default:500 }} XP to reach Level {{ profile.next_level|default:2 }}</span>
-              </div>
-            </div>
-            <div class="xp-sources">
-              {% if daily_reward %}
-              <div class="xp-src">
-                <span class="dot" style="background:var(--dc-gold-400);"></span>
-                <span>Daily rewards streak</span>
-                {% with st=daily_reward.current_streak %}
-                <span class="val">{{ st }}d</span>
-                {% endwith %}
-              </div>
-              {% endif %}
-              {% if match_stats.wins %}
-              <div class="xp-src">
-                <span class="dot" style="background:var(--dc-success-500);"></span>
-                <span>Tournament wins</span>
-                <span class="val">{{ match_stats.wins }}W</span>
-              </div>
-              {% endif %}
-              <div class="xp-src" style="margin-top:4px;padding-top:8px;border-top:1px solid var(--dc-hair);">
-                <span style="color:var(--dc-fg-soft);font-size:11px;">XP grows by claiming daily rewards, completing missions, and winning matches.</span>
-              </div>
-            </div>
-          </div>
-
-        </div>{# end track #}
-        </div>{# end outer overflow wrapper #}
-      </div>{# end carousel card #}
-    </div>
-
-    {# ORGANIZATIONS + WIN STREAK #}
-    <div class="grid" style="margin-bottom:var(--gap);">
-      <div class="card col-8">
-        <div class="card-head"><div class="ic violet"><i class="ph-bold ph-buildings"></i></div><h3>Organizations</h3><a href="/orgs/" class="act">Org HQ <i class="ph-bold ph-arrow-right" style="font-size:12px;"></i></a></div>
-        {% with fo=my_organizations|first %}
-        {% if fo %}
-        <div class="org-feat">
-          <div class="ocrest" style="position:relative;overflow:hidden;">{{ fo.name|slice:":2"|upper }}{% if fo.logo_url %}<img src="{{ fo.logo_url }}" alt="{{ fo.name }}" onerror="this.style.display='none'" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;border-radius:14px;">{% endif %}</div>
-          <div class="oi">
-            <div class="nm">{{ fo.name }}{% if fo.is_verified %} <i class="ph-fill ph-seal-check verified"></i>{% endif %}</div>
-            <div class="mt">Esports Organization · {{ fo.role|title }}</div>
-          </div>
-          <span class="role-chip">{{ fo.role|upper }}</span>
-        </div>
-        <div class="org-stats">
-          <div class="org-stat"><div class="n">{{ fo.team_count }}</div><div class="l">Teams</div></div>
-          <div class="org-stat"><div class="n">{{ fo.member_count }}</div><div class="l">Members</div></div>
-          <div class="org-stat"><div class="n{% if fo.pending_requests %} warn{% endif %}">{{ fo.pending_requests }}</div><div class="l">Pending requests</div></div>
-          <div class="org-stat"><div class="n gold">{{ fo.monthly_dc|default:0 }}</div><div class="l">{{ brand.features.coins }} this month</div></div>
-        </div>
-        {% if fo.is_owner %}
-        <div class="org-actions">
-          <a href="{% url 'organizations:org_control_plane' org_slug=fo.slug %}" class="btn btn-primary"><i class="ph-bold ph-sliders-horizontal"></i> Manage Org</a>
-          <a href="{% url 'organizations:org_hub' org_slug=fo.slug %}" class="btn btn-ghost"><i class="ph-bold ph-users-three"></i> Roster</a>
-          {% if fo.pending_requests %}<a href="{% url 'organizations:org_control_plane' org_slug=fo.slug %}" class="btn btn-ghost"><i class="ph-bold ph-user-check"></i> Requests ({{ fo.pending_requests }})</a>{% endif %}
-        </div>
-        {% endif %}
-        {% if my_organizations|length > 1 %}
-        <div class="rows" style="margin-top:14px;">
-          {% for org in my_organizations|slice:"1:4" %}
-          <a class="row" href="/orgs/{{ org.slug }}/">
-            <div class="crest" style="width:34px;height:34px;font-size:12px;background:linear-gradient(135deg,#6849E5,#0A84FF);">{% if org.logo_url %}<img src="{{ org.logo_url }}" alt="{{ org.name }}" onerror="this.style.display='none'">{% else %}{{ org.name|slice:":2"|upper }}{% endif %}</div>
-            <div class="grow"><div class="t">{{ org.name }}{% if org.is_verified %} <i class="ph-fill ph-seal-check" style="color:var(--acc-400);font-size:13px;vertical-align:-2px;"></i>{% endif %}</div><div class="s">{{ org.team_count }} team{{ org.team_count|pluralize }} · {{ org.member_count }} member{{ org.member_count|pluralize }}</div></div>
-            <span class="role">{{ org.role|title }}</span><i class="ph-bold ph-caret-right" style="color:var(--dc-fg-soft);font-size:15px;"></i>
-          </a>
-          {% endfor %}
-        </div>
-        {% endif %}
-        {% else %}
-        <div class="empty"><div class="ei"><i class="ph-bold ph-buildings"></i></div><b>No organizations</b><p>Create or join an esports organization.</p><a href="{% url 'organizations:org_create' %}" class="btn btn-primary btn-sm" style="margin-top:6px;"><i class="ph-bold ph-plus"></i> Create Org</a></div>
-        {% endif %}
-        {% endwith %}
-      </div>
-
-      <div class="card col-4">
-        <div class="card-head"><div class="ic live"><i class="ph-fill ph-fire"></i></div><h3>Win Streak</h3></div>
-        {% with dl=primary_lens %}
-        <div class="streak">
-          <div class="flame"><i class="ph-fill ph-fire"></i></div>
-          <div class="si"><div class="n" id="streakN" data-count="{{ dl.streak.current|default:0 }}">0</div><div class="l" id="streakLabel">{{ dl.streak.label|default:"no active streak" }}</div></div>
-        </div>
-        <div class="streak" style="margin-top:16px;">
-          <div class="si" style="font-size:11px;color:var(--dc-fg-soft);font-weight:600;letter-spacing:0.05em;">LAST 5</div>
-          <div class="pills" id="streakPills">{% for r in dl.streak.last_5 %}<b class="{{ r }}"></b>{% empty %}<b></b><b></b><b></b><b></b><b></b>{% endfor %}</div>
-        </div>
-        <div class="xt" style="display:flex;justify-content:space-between;font-size:12px;margin-top:16px;color:var(--dc-fg-muted);">
-          <span>Personal best</span><span class="mono" id="streakBest" style="color:var(--dc-fg);font-weight:600;">{{ dl.streak.best|default:0 }} wins</span>
-        </div>
-        {% endwith %}
-      </div>
-    </div>
-
-    {# THIS WEEK SCHEDULE — Thursday-first, with prev/next navigation #}
-    <div class="grid" style="margin-bottom:var(--gap);">
-      <div class="card col-12">
-        <div class="card-head">
-          <div class="ic"><i class="ph-bold ph-calendar-dots"></i></div>
-          <h3>{% if week_offset == 0 %}This Week{% elif week_offset > 0 %}Week +{{ week_offset }}{% else %}Week {{ week_offset }}{% endif %}</h3>
-          {% if week_schedule %}<span class="count">{{ week_schedule.0.date|date:"M j" }} – {{ week_schedule.6.date|date:"M j" }}</span>{% endif %}
-        </div>
-        <div class="week-wrap" style="padding: 0 20px;">
-          <button class="week-nav-btn" data-week-dir="-1" title="Previous week" style="position:absolute;left:0;top:50%;transform:translateY(-50%);z-index:2;width:28px;height:28px;border-radius:50%;border:1px solid var(--dc-stroke);background:var(--dc-surface-2);color:var(--dc-fg-muted);font-size:13px;cursor:pointer;display:grid;place-items:center;">
-            <i class="ph-bold ph-caret-left"></i>
-          </button>
-          <div class="week" id="weekGrid">
-            {% for day in week_schedule %}
-            <div class="day{% if day.is_today %} today{% endif %}" data-date="{{ day.date|date:'Y-m-d' }}">
-              <div class="dow">{{ day.dow }}</div>
-              <div class="dnum">{{ day.day_num }}</div>
-              <div class="evs">{% for ev in day.events %}<span class="ev {{ ev.type }}">{{ ev.label }}</span>{% endfor %}</div>
-            </div>
-            {% empty %}
-            {% for i in "1234567" %}<div class="day"><div class="dow">—</div><div class="dnum">—</div><div class="evs"></div></div>{% endfor %}
-            {% endfor %}
-          </div>
-          <button class="week-nav-btn" data-week-dir="1" title="Next week" style="position:absolute;right:0;top:50%;transform:translateY(-50%);z-index:2;width:28px;height:28px;border-radius:50%;border:1px solid var(--dc-stroke);background:var(--dc-surface-2);color:var(--dc-fg-muted);font-size:13px;cursor:pointer;display:grid;place-items:center;">
-            <i class="ph-bold ph-caret-right"></i>
-          </button>
-        </div>
-      </div>
-    </div>
-
-    {# TOURNAMENT ACTIVITY + NOTIFICATIONS #}
-    <div class="grid" style="margin-bottom:var(--gap);">
-      <div class="card col-7">
-        <div class="card-head"><div class="ic"><i class="ph-bold ph-trophy"></i></div><h3>Tournament Activity</h3><a href="/tournaments/" class="act">Browse all <i class="ph-bold ph-arrow-right" style="font-size:12px;"></i></a></div>
-        {% if active_tournaments %}
-        <div class="tourn-grid">
-          {% for t in active_tournaments|slice:":4" %}
-          <a class="tcard" href="/tournaments/{{ t.slug }}/" style="display:block;">
-            {% if t.thumbnail_url or t.banner_url %}<img loading="lazy" src="{{ t.thumbnail_url|default:t.banner_url }}" alt="{{ t.game_name }}" onerror="this.style.display='none'">
-            {% else %}<div style="position:absolute;inset:0;background:linear-gradient(135deg,#11151E,#181D27);"></div>{% endif %}
-            <div class="scrim"></div>
-            <div class="tc-top">
-              {% if t.game_icon %}<img class="glogo" src="{{ t.game_icon }}" alt="" onerror="this.style.display='none'">{% endif %}
-              {% if t.is_live %}<span class="chip chip-live" style="background:rgba(0,0,0,.45);backdrop-filter:blur(8px);"><span class="dot-pulse"></span>LIVE</span>
-              {% elif t.status == "check_in" %}<span class="chip chip-checkin" style="background:rgba(0,0,0,.45);backdrop-filter:blur(8px);">CHECK-IN</span>
-              {% elif t.status == "registration_open" or t.status == "open" %}<span class="chip chip-open" style="background:rgba(0,0,0,.45);backdrop-filter:blur(8px);">OPEN</span>
-              {% else %}<span class="chip chip-done" style="background:rgba(0,0,0,.45);backdrop-filter:blur(8px);color:#fff;">REGISTERED</span>{% endif %}
-            </div>
-            <div class="tc-bot">
-              <div class="nm">{{ t.name|truncatechars:24 }}</div>
-              <div class="mt">{% if t.prize_pool %}<span class="prize"><i class="ph-fill ph-coins"></i> {{ t.prize_pool|floatformat:0 }} {{ brand.features.coins }}</span>{% endif %}{% if t.max_participants %}<span><i class="ph-bold ph-users"></i> {{ t.max_participants }}</span>{% endif %}</div>
-            </div>
-          </a>
-          {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty"><div class="ei"><i class="ph-bold ph-trophy"></i></div><b>No active tournaments</b><p>Register for a tournament to earn {{ brand.features.ranking_points }}.</p><a href="/tournaments/" class="btn btn-ghost btn-sm" style="margin-top:6px;"><i class="ph-bold ph-trophy"></i> Browse tournaments</a></div>
-        {% endif %}
-      </div>
-
-      {# NOTIFICATIONS — rich icon mapping #}
-      <div class="card col-5">
-        <div class="card-head"><div class="ic live"><i class="ph-bold ph-bell"></i></div><h3>Notifications</h3><span class="act" id="notifMarkAll" style="cursor:pointer;"><i class="ph-bold ph-checks" style="font-size:14px;"></i> Mark all read</span></div>
-        <div class="nf-filters" id="notifFilters">
-          <button class="nf-f on" data-f="all">All<span class="ct" data-count-for="all"></span></button>
-          <button class="nf-f" data-f="unread">Unread<span class="ct" data-count-for="unread"></span></button>
-          <button class="nf-f" data-f="match">Matches<span class="ct" data-count-for="match"></span></button>
-          <button class="nf-f" data-f="invite">Invites<span class="ct" data-count-for="invite"></span></button>
-          <button class="nf-f" data-f="reward">Rewards<span class="ct" data-count-for="reward"></span></button>
-        </div>
-        <div class="rows" id="notifRows">
-          {% for notif in recent_notifications %}
-          {% with ntype=notif.type|default:"system" %}
-          <div class="row{% if not notif.is_read %} unread{% endif %}" data-type="{% if ntype == 'match_result' or ntype == 'match_scheduled' %}match{% elif ntype == 'team_invite' or ntype == 'follow_request' %}invite{% elif ntype == 'reward' or ntype == 'daily_reward' or ntype == 'prize' %}reward{% else %}{{ ntype }}{% endif %}">
-            {# Icon mapping per notification type #}
-            {% if ntype == "match" or ntype == "match_result" or ntype == "match_scheduled" %}
-              <div class="ricon" style="background:rgba(255,59,92,0.12);color:var(--dc-live-500);"><i class="ph-bold ph-sword"></i></div>
-            {% elif ntype == "team_invite" or ntype == "invite" %}
-              <div class="ricon" style="background:var(--dc-tint-violet);color:var(--dc-violet-400);"><i class="ph-bold ph-envelope-open"></i></div>
-            {% elif ntype == "follow_request" or ntype == "follow" %}
-              <div class="ricon" style="background:var(--dc-tint-violet);color:var(--dc-violet-400);"><i class="ph-bold ph-user-plus"></i></div>
-            {% elif ntype == "reward" or ntype == "daily_reward" or ntype == "prize" %}
-              <div class="ricon" style="background:var(--dc-tint-gold);color:var(--dc-gold-400);"><i class="ph-fill ph-coins"></i></div>
-            {% elif ntype == "tournament" or ntype == "tournament_registration" %}
-              <div class="ricon" style="background:var(--acc-tint);color:var(--acc-400);"><i class="ph-bold ph-trophy"></i></div>
-            {% elif ntype == "dispute" %}
-              <div class="ricon" style="background:rgba(255,176,32,0.14);color:var(--dc-warning-500);"><i class="ph-bold ph-warning"></i></div>
-            {% elif ntype == "achievement" or ntype == "badge" %}
-              <div class="ricon" style="background:var(--dc-tint-gold);color:var(--dc-gold-400);"><i class="ph-fill ph-medal"></i></div>
-            {% elif ntype == "wallet" or ntype == "payment" %}
-              <div class="ricon" style="background:var(--dc-tint-gold);color:var(--dc-gold-400);"><i class="ph-bold ph-wallet"></i></div>
-            {% elif ntype == "join_request" or ntype == "join_accepted" %}
-              <div class="ricon" style="background:rgba(46,204,113,0.12);color:var(--dc-success-500);"><i class="ph-bold ph-user-check"></i></div>
-            {% else %}
-              <div class="ricon" style="background:var(--dc-surface-3);color:var(--dc-fg-muted);"><i class="ph-bold ph-bell"></i></div>
-            {% endif %}
-            <div class="grow"><div class="t">{{ notif.title|truncatechars:46 }}</div><div class="s">{{ notif.body|truncatechars:52 }}</div></div>
-            <div class="tr">{{ notif.created_at|timesince|slice:":7" }}</div>
-          </div>
-          {% endwith %}
-          {% empty %}
-          <div class="empty"><div class="ei"><i class="ph-bold ph-bell-slash"></i></div><b>All caught up</b><p>No notifications right now.</p></div>
-          {% endfor %}
-        </div>
-      </div>
-    </div>
-
-    {# INVITES + LEADERBOARD #}
-    <div class="grid" style="margin-bottom:var(--gap);">
-      <div class="card col-7">
-        <div class="card-head"><div class="ic violet"><i class="ph-bold ph-envelope-open"></i></div><h3>Pending Invites</h3><span class="count" id="inviteCount">{{ invite_count }}</span></div>
-        <div id="inviteList" style="display:flex;flex-direction:column;gap:10px;">
-          {% for inv in pending_invites %}
-          <div class="invite" data-team="{{ inv.team_name }}" data-invite-id="{{ inv.id }}">
-            <div class="crest" style="width:40px;height:40px;font-size:13px;background:linear-gradient(135deg,#0A84FF,#6849E5);">
-              {% if inv.team_logo %}<img src="{{ inv.team_logo }}" alt="{{ inv.team_name }}" onerror="this.style.display='none'">{% else %}{{ inv.team_name|slice:":3"|upper }}{% endif %}
-            </div>
-            <div class="grow"><div class="nm">{{ inv.team_name }}</div><div class="mt">invited as <b style="color:var(--dc-fg);">{{ inv.role|title }}</b> · by @{{ inv.inviter }} · expires {{ inv.expires_at|timeuntil }}</div></div>
-            <div class="acts"><button class="mini ok" title="Accept"><i class="ph-bold ph-check"></i></button><button class="mini no" title="Decline"><i class="ph-bold ph-x"></i></button></div>
-          </div>
-          {% endfor %}
-        </div>
-        <div class="empty{% if pending_invites %} hide{% endif %}" id="inviteEmpty">
-          <div class="ei"><i class="ph-bold ph-envelope-simple"></i></div><b>No pending invites</b><p>Set your LFT status to get noticed by teams.</p>
-        </div>
-      </div>
-
-      {# LEADERBOARD — show platform-wide if no lens board available #}
-      <div class="card col-5">
-        <div class="card-head"><div class="ic gold"><i class="ph-bold ph-ranking"></i></div><h3>Leaderboard</h3><a href="/leaderboards/" class="act">Full board <i class="ph-bold ph-arrow-right" style="font-size:12px;"></i></a></div>
-        <div class="rows" id="boardRows">
-          {% with dl=primary_lens %}
-          {% if dl and dl.board %}
-            {% for row in dl.board %}
-            <div class="row{% if row.is_me %} unread{% endif %}"{% if row.is_me %} style="background:var(--acc-tint);border-radius:10px;"{% endif %}>
-              <div class="tr" style="width:28px;color:{% if row.is_me %}var(--acc-400){% else %}var(--dc-fg-soft){% endif %};font-weight:700;">{{ row.r }}</div>
-              <div class="crest" style="width:30px;height:30px;font-size:11px;background:linear-gradient(135deg,{{ row.g1|default:'#6849E5' }},{{ row.g2|default:'#0A84FF' }});">{{ row.tag }}</div>
-              <div class="grow"><div class="t">{{ row.name }}{% if row.is_me %} <span style="color:var(--acc-400);font-size:11px;">· you</span>{% endif %}</div></div>
-              <div class="tr">{{ row.pts }}</div>
-            </div>
-            {% endfor %}
-          {% elif leaderboard_data %}
-            {% for entry in leaderboard_data %}
-            <div class="row">
-              <div class="tr" style="width:28px;color:var(--dc-fg-soft);font-weight:700;">#{{ entry.rank }}</div>
-              <div class="crest" style="width:30px;height:30px;font-size:11px;background:linear-gradient(135deg,#6849E5,#0A84FF);">YOU</div>
-              <div class="grow"><div class="t">{{ entry.leaderboard_type|title }}</div><div class="s">{{ entry.game_name }}</div></div>
-              <div class="tr mono">{{ entry.points }}</div>
-            </div>
-            {% endfor %}
-          {% else %}
-          <div class="empty">
-            <div class="ei"><i class="ph-bold ph-ranking"></i></div>
-            <b>Not ranked yet</b>
-            <p>Play matches and tournaments to earn {{ brand.features.ranking_points }} and appear on the board.</p>
-            <a href="/tournaments/" class="btn btn-ghost btn-sm" style="margin-top:6px;"><i class="ph-bold ph-trophy"></i> Find a tournament</a>
-          </div>
-          {% endif %}
-          {% endwith %}
-        </div>
-      </div>
-    </div>
-
-    {# WALLET + JOIN REQUESTS #}
-    <div class="grid" style="margin-bottom:var(--gap);">
-
-      {# DELTACOIN WALLET — links to wallet hub #}
-      <div class="card col-5">
-        <div class="card-head">
-          <div class="ic gold"><i class="ph-fill ph-wallet"></i></div>
-          <h3>{{ brand.features.coins }} Wallet</h3>
-          <a href="{% url 'economy:wallet_hub' %}" class="act">History <i class="ph-bold ph-arrow-right" style="font-size:12px;"></i></a>
-        </div>
-        {% if wallet.has_wallet %}
-        <div class="wallet-hero"><span class="bal" id="walletBal">{{ wallet.balance|floatformat:0 }}</span><span class="cur">{{ brand.features.coins }}</span></div>
-        <div class="wallet-sub">≈ BDT ৳ {{ wallet.balance|floatformat:0 }} · updated just now</div>
-        <div class="wallet-actions">
-          <a href="{% url 'economy:wallet_hub' %}?tab=acquire" class="btn btn-gold"><i class="ph-fill ph-coins"></i> Claim / Add</a>
-          <a href="{% url 'economy:wallet_hub' %}" class="btn btn-ghost"><i class="ph-bold ph-clock-counter-clockwise"></i> History</a>
-        </div>
-        <div class="rows" style="margin-top:6px;">
-          {% for txn in wallet.recent_txns|slice:":4" %}
-          <div class="row">
-            {% if txn.amount > 0 %}<div class="ricon" style="background:rgba(46,204,113,0.12);color:var(--dc-success-500);"><i class="ph-bold ph-arrow-down-left"></i></div>
-            {% else %}<div class="ricon" style="background:rgba(255,77,94,0.10);color:var(--dc-danger-500);"><i class="ph-bold ph-arrow-up-right"></i></div>{% endif %}
-            <div class="grow"><div class="t">{{ txn.reason|title|truncatechars:28 }}</div><div class="s">{{ txn.created_at|timesince }} ago</div></div>
-            <div class="txn-amt {% if txn.amount > 0 %}pos{% else %}neg{% endif %}">{% if txn.amount > 0 %}+{% endif %}{{ txn.amount|floatformat:0 }}</div>
-          </div>
-          {% empty %}<p style="color:var(--dc-fg-soft);font-size:13px;padding:12px 0;">No recent transactions.</p>{% endfor %}
-        </div>
-        {% else %}
-        <div class="empty"><div class="ei"><i class="ph-bold ph-wallet"></i></div><b>No wallet yet</b><p>Your {{ brand.features.coins }} wallet will appear here once activated.</p></div>
-        {% endif %}
-      </div>
-
-      <div class="card col-7">
-        <div class="card-head"><div class="ic violet"><i class="ph-bold ph-paper-plane-tilt"></i></div><h3>Join Requests</h3><a href="{% url 'organizations:team_directory' %}" class="act">Find teams <i class="ph-bold ph-arrow-right" style="font-size:12px;"></i></a></div>
-        {% if join_requests %}
-        <div class="rows" id="jrList">
-          {% for jr in join_requests %}
-          <div class="row" data-team="{{ jr.team_name }}" data-jr-id="{{ jr.id }}">
-            <div class="crest" style="width:34px;height:34px;font-size:12px;background:linear-gradient(135deg,#6849E5,#0A84FF);">{% if jr.team_logo %}<img src="{{ jr.team_logo }}" alt="{{ jr.team_name }}" onerror="this.style.display='none'">{% else %}{{ jr.team_tag|default:jr.team_name|slice:":3"|upper }}{% endif %}</div>
-            <div class="grow"><div class="t">{{ jr.team_name }}</div><div class="s">{{ jr.game_name }} · {{ jr.role|default:"Player" }} · {{ jr.created_at|timesince }} ago</div></div>
-            {% if jr.status == "PENDING" %}<span class="chip chip-soon jr-status"><i class="ph-bold ph-clock" style="font-size:12px;"></i> Pending</span><button class="jr-withdraw">Withdraw</button>
-            {% elif jr.status == "ACCEPTED" or jr.status == "OFFER_SENT" %}<span class="chip chip-checkin jr-status"><i class="ph-bold ph-check" style="font-size:12px;"></i> Accepted</span><a href="{{ jr.team_url }}" class="btn btn-ghost btn-sm">View team</a>
-            {% elif jr.status == "DECLINED" %}<span class="chip chip-lost jr-status"><i class="ph-bold ph-x" style="font-size:12px;"></i> Declined</span>
-            {% elif jr.status == "TRYOUT_SCHEDULED" %}<span class="chip chip-open jr-status"><i class="ph-bold ph-calendar" style="font-size:12px;"></i> Tryout</span>
-            {% else %}<span class="chip chip-done jr-status">{{ jr.status|title }}</span>{% endif %}
-          </div>
-          {% endfor %}
-        </div>
-        {% else %}
-        <div class="empty"><div class="ei"><i class="ph-bold ph-paper-plane-tilt"></i></div><b>No active applications</b><p>Apply to recruiting teams and track your progress here.</p><a href="{% url 'organizations:team_directory' %}" class="btn btn-ghost btn-sm" style="margin-top:6px;"><i class="ph-bold ph-magnifying-glass"></i> Find teams</a></div>
-        {% endif %}
-      </div>
-    </div>
-
-    {# QUICK ACTIONS #}
-    <div class="grid">
-      <div class="card col-12">
-        <div class="card-head"><div class="ic"><i class="ph-bold ph-lightning"></i></div><h3>Quick Actions</h3></div>
-        <div class="qa">
-          <a href="{% url 'organizations:team_create' %}"><i class="ph-bold ph-plus-circle"></i> Create Team</a>
-          <a href="{% url 'tournaments:list' %}"><i class="ph-bold ph-trophy"></i> Find Tournament</a>
-          <a href="{% url 'user_profile:profile_settings_section' section='game-passports' %}"><i class="ph-bold ph-identification-card"></i> Game Passport</a>
-          <a href="{% url 'organizations:team_directory' %}"><i class="ph-bold ph-users-four"></i> Find Players</a>
-          <a href="{% url 'ecommerce:store_home' %}"><i class="ph-bold ph-storefront"></i> {{ brand.features.store }}</a>
-          <a href="{% url 'siteui:arena' %}"><i class="ph-bold ph-television"></i> Arena</a>
-          <a href="{% url 'dashboard:competitive_hub' %}"><i class="ph-bold ph-target"></i> Missions</a>
-          <a href="{% url 'organizations:org_directory' %}"><i class="ph-bold ph-buildings"></i> Org HQ</a>
-        </div>
-      </div>
-    </div>
-
+      </ol>
+    </section>
     {% else %}
-    {# ============================  NEW PLAYER  ============================ #}
-    <div class="grid" style="margin-bottom:var(--gap);">
-      <div class="welcome col-12">
-        <div style="display:flex;align-items:center;gap:24px;flex-wrap:wrap;">
-          <div style="flex:1;min-width:240px;">
-            <span class="chip chip-open" style="margin-bottom:12px;"><i class="ph-fill ph-crown-simple" style="font-size:13px;"></i> Welcome to {{ brand.name }}</span>
-            <h1>Let's get you to the Crown, {{ profile.display_name|default:request.user.username }}.</h1>
-            <p>Finish setting up your player identity. Complete these steps to unlock tournaments, teams, and your first {{ brand.features.ranking_points }}.</p>
-            <div style="display:flex;gap:10px;margin-top:18px;flex-wrap:wrap;">
-              <a href="/me/settings/" class="btn btn-primary"><i class="ph-bold ph-rocket-launch"></i> Continue setup</a>
-              <a href="/tournaments/" class="btn btn-ghost"><i class="ph-bold ph-compass"></i> Explore first</a>
-            </div>
-          </div>
-          <div class="ring-wrap">
-            <div class="ring" id="clRing" style="--p:{{ onboarding_pct }};"><div class="inner" id="clRingNum">{{ onboarding_pct }}%</div></div>
-            <div>
-              <div style="font-family:var(--dc-font-display);font-weight:700;font-size:15px;">Setup progress</div>
-              <div style="font-size:12.5px;color:var(--dc-fg-muted);"><span id="clCount">{{ onboarding_done_count }}/{{ onboarding_steps|length }}</span> steps done</div>
-            </div>
-          </div>
-        </div>
+    <section class="db-next db-next--idle" aria-label="Your next match">
+      <span class="db-idle__ic"><svg class="tl-i db-i ic-swords" aria-hidden="true"><use href="#hm-swords"/></svg></span>
+      <div class="db-next__body">
+        <h2>No match on the calendar</h2>
+        <p class="db-next__sub">{% if active_tournaments %}Your next match shows up here the moment it is scheduled.{% else %}Join a tournament and your matches will line up here.{% endif %}</p>
       </div>
-    </div>
-
-    <div class="grid" style="margin-bottom:var(--gap);">
-      <div class="card col-8">
-        <div class="card-head"><div class="ic green"><i class="ph-bold ph-list-checks"></i></div><h3>Your First Steps</h3><span class="count">{{ onboarding_done_count }}/{{ onboarding_steps|length }} done</span></div>
-        <div class="checklist" id="checklist">
-          {% for step in onboarding_steps %}
-          <div class="check{% if step.done %} done{% endif %}" data-label="{{ step.label }}" data-done="{{ step.done|yesno:'true,false' }}">
-            <div class="box"><i class="ph-bold ph-check"></i></div>
-            <div class="ct"><b>{{ step.label }}</b><span>{{ step.desc }}</span></div>
-            {% if not step.done and step.url %}<a href="{{ step.url }}"><i class="ph-bold ph-arrow-right go"></i></a>{% else %}<div class="num">0{{ forloop.counter }}</div>{% endif %}
-          </div>
-          {% endfor %}
-        </div>
-      </div>
-      <div class="card col-4">
-        <div class="card-head"><div class="ic gold"><i class="ph-fill ph-crown-simple"></i></div><h3>The Climb</h3></div>
-        <p style="font-size:13.5px;color:var(--dc-fg-muted);margin:0 0 16px;">Earn {{ brand.features.ranking_points }} from matches and tournaments to rise through the ladder.</p>
-        <div class="rows">
-          <div class="row"><div class="ricon" style="background:rgba(148,163,184,0.14);color:#94A3B8;"><i class="ph-fill ph-circle"></i></div><div class="grow"><div class="t">Rookie</div><div class="s">You start here</div></div></div>
-          <div class="row"><div class="ricon" style="background:var(--dc-tint-violet);color:var(--dc-violet-400);"><i class="ph-fill ph-circle"></i></div><div class="grow"><div class="t">Challenger</div></div><div class="tr">1,500 {{ brand.features.ranking_points_short }}</div></div>
-          <div class="row"><div class="ricon" style="background:var(--acc-tint);color:var(--acc-400);"><i class="ph-fill ph-circle"></i></div><div class="grow"><div class="t">Elite</div></div><div class="tr">4,000 {{ brand.features.ranking_points_short }}</div></div>
-          <div class="row"><div class="ricon" style="background:rgba(191,56,104,0.14);color:#BF3868;"><i class="ph-fill ph-circle"></i></div><div class="grow"><div class="t">Master</div></div><div class="tr">8,000 {{ brand.features.ranking_points_short }}</div></div>
-          <div class="row"><div class="ricon" style="background:var(--dc-tint-gold);color:var(--dc-gold-400);"><i class="ph-fill ph-medal"></i></div><div class="grow"><div class="t">Legend</div></div><div class="tr">15,000 {{ brand.features.ranking_points_short }}</div></div>
-          <div class="row"><div class="ricon" style="background:var(--dc-tint-gold);color:var(--dc-gold-400);"><i class="ph-fill ph-crown-simple"></i></div><div class="grow"><div class="t" style="background:var(--dc-crown-gradient);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;">The Crown</div></div><div class="tr">30,000 {{ brand.features.ranking_points_short }}</div></div>
-        </div>
-      </div>
-    </div>
-
-    <div class="grid" style="margin-bottom:var(--gap);">
-      <div class="card col-4"><div class="empty"><div class="ei"><i class="ph-bold ph-shield-plus"></i></div><b>No teams yet</b><p>Create a squad or join one to start competing together.</p><a href="{% url 'organizations:team_create' %}" class="btn btn-primary btn-sm" style="margin-top:6px;"><i class="ph-bold ph-plus"></i> Create Team</a></div></div>
-      <div class="card col-4"><div class="empty"><div class="ei"><i class="ph-bold ph-game-controller"></i></div><b>No matches played</b><p>Your match history will appear here once you compete.</p><a href="/tournaments/" class="btn btn-ghost btn-sm" style="margin-top:6px;"><i class="ph-bold ph-trophy"></i> Find a match</a></div></div>
-      <div class="card col-4"><div class="empty"><div class="ei"><i class="ph-bold ph-identification-card"></i></div><b>Passport empty</b><p>Link your in-game names so teams can scout you.</p><a href="{{ passport_settings_url }}" class="btn btn-ghost btn-sm" style="margin-top:6px;"><i class="ph-bold ph-plus"></i> Add a game</a></div></div>
-    </div>
-
-    {% if active_tournaments %}
-    <div class="grid">
-      <div class="card col-12">
-        <div class="card-head"><div class="ic"><i class="ph-bold ph-trophy"></i></div><h3>Jump into your first tournament</h3><a href="/tournaments/" class="act">Browse all <i class="ph-bold ph-arrow-right" style="font-size:12px;"></i></a></div>
-        <div class="tourn-grid" style="grid-template-columns:repeat(4,1fr);">
-          {% for t in active_tournaments|slice:":4" %}
-          <a class="tcard" href="/tournaments/{{ t.slug }}/" style="display:block;">
-            {% if t.thumbnail_url or t.banner_url %}<img loading="lazy" src="{{ t.thumbnail_url|default:t.banner_url }}" alt="{{ t.game_name }}" onerror="this.style.display='none'">
-            {% else %}<div style="position:absolute;inset:0;background:linear-gradient(135deg,#11151E,#181D27);"></div>{% endif %}
-            <div class="scrim"></div>
-            <div class="tc-top">{% if t.game_icon %}<img class="glogo" src="{{ t.game_icon }}" alt="" onerror="this.style.display='none'">{% endif %}<span class="chip chip-open" style="background:rgba(0,0,0,.45);backdrop-filter:blur(8px);">OPEN</span></div>
-            <div class="tc-bot"><div class="nm">{{ t.name|truncatechars:24 }}</div><div class="mt">{% if t.prize_pool %}<span class="prize"><i class="ph-fill ph-coins"></i> {{ t.prize_pool|floatformat:0 }} {{ brand.features.coins }}</span>{% else %}<span class="prize">Free entry</span>{% endif %}</div></div>
-          </a>
-          {% endfor %}
-        </div>
-      </div>
-    </div>
+      <div class="db-next__go"><a class="db-btn db-btn--go" href="{% url 'tournaments:browse' %}"><svg class="db-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Find a tournament</a></div>
+    </section>
     {% endif %}
-    {% endif %}{# end active/new branch #}
 
-  </div>{# .page #}
-
-  <div id="dc-m">
-    <div id="dc-m-scroll">
-
-    <section class="dc-m-greeting dc-m-fu">
-      <span class="dc-m-greeting-ey"><i class="ph-fill ph-crown-simple"></i> Command Center</span>
-      {% if is_new_player %}
-      <h1>Welcome to {{ brand.name }}, {{ profile.display_name|default:request.user.username }}.</h1>
-      <p>Finish your setup to unlock tournaments and teams.</p>
-      {% else %}
-      <h1>Welcome back, {{ profile.display_name|default:request.user.username }}</h1>
-      <p>
-        {% if next_match_info and next_match_info.is_live %}<span>1 live match</span>{% if invite_count %} · {% endif %}{% endif %}
-        {% if invite_count %}<strong>{{ invite_count }} pending invite{{ invite_count|pluralize }}</strong> waiting{% endif %}
-        {% if not next_match_info and not invite_count %}Your dashboard is up to date.{% endif %}
-      </p>
+    {# ───────── Needs you ───────── #}
+    {% if pending_invites or dr.today_claimable or unread_notif_count or has_team_requests %}
+    <section class="db-needs" aria-label="Needs your attention">
+      {% if dr.today_claimable %}
+      <button type="button" class="db-need db-need--gold" id="dbClaim"><span class="db-need__i"><svg class="tl-i db-i ic-gift" aria-hidden="true"><use href="#hm-sparkles"/></svg></span><b>Claim today</b><small>+{{ dr.today_xp }} XP{% if dr.today_dc %} · +{{ dr.today_dc }} coins{% endif %}</small></button>
+      {% endif %}
+      {% if pending_invites %}
+      <a class="db-need db-need--blue" href="#db-invites"><span class="db-need__i"><svg class="tl-i db-i ic-mail" aria-hidden="true"><use href="#hm-user-plus"/></svg></span><b>{{ invite_count }} invite{{ invite_count|pluralize }}</b><small>Teams want you</small></a>
+      {% endif %}
+      {% if has_team_requests %}
+      <a class="db-need db-need--green" href="#db-squads"><span class="db-need__i"><svg class="db-i" aria-hidden="true"><use href="#hm-users"/></svg></span><b>{{ team_request_count }} request{{ team_request_count|pluralize }}</b><small>To join your squad</small></a>
+      {% endif %}
+      {% if unread_notif_count %}
+      <a class="db-need db-need--red" href="#db-alerts"><span class="db-need__i"><svg class="tl-i db-i ic-bell" aria-hidden="true"><use href="#hm-megaphone"/></svg></span><b>{{ unread_notif_count }} unread</b><small>Latest alerts</small></a>
       {% endif %}
     </section>
-
-    {# ── HERO ZONE ─────────────────────────────────────────── #}
-    {% if next_match_info %}
-      {% if next_match_info.is_live %}
-      {# LIVE state #}
-      <div class="dc-m-hero dc-m-fu dc-m-lring" style="border:1px solid rgba(255,59,92,0.32);box-shadow:0 18px 44px -18px rgba(255,59,92,0.25);">
-        {% if next_match_info.game_art_url %}<img class="dc-m-hero-cover" src="{{ next_match_info.game_art_url }}" alt="">{% endif %}
-        <div class="dc-m-hero-grad"></div>
-        <div class="dc-m-hero-sheen" style="background:linear-gradient(90deg,transparent,rgba(255,59,92,0.6),transparent);"></div>
-        <div class="dc-m-hero-inner">
-          <div class="dc-m-hero-meta">
-            <div style="display:flex;align-items:center;gap:7px;">
-              <span class="dc-m-chip" style="background:rgba(255,59,92,0.22);border:1px solid rgba(255,59,92,0.45);color:#FF3B5C;">
-                <span class="dc-m-chip-dot" style="background:#FF3B5C;"></span>LIVE
-              </span>
-              <span style="font-family:'Inter',sans-serif;font-size:10px;color:rgba(255,255,255,.60);">{{ next_match_info.tournament_name|default:""|truncatechars:22 }}</span>
-            </div>
-          </div>
-          <div class="dc-m-vs">
-            <div class="dc-m-team-side">
-              <div class="dc-m-crest" style="background:linear-gradient(135deg,#6849E5,#6849E5AA);box-shadow:0 6px 18px -8px rgba(104,73,229,0.6);">
-                {% if my_teams %}{{ my_teams.0.tag|default:"YOU"|slice:":3" }}{% else %}YOU{% endif %}
-              </div>
-              <span class="dc-m-team-name">{% if my_teams %}{{ my_teams.0.name|truncatechars:12 }}{% else %}{{ identity.username }}{% endif %}</span>
-              <span class="dc-m-team-badge" style="color:#2ECC71;background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.24);">YOU</span>
-            </div>
-            <div style="text-align:center;">
-              <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:17px;color:rgba(255,255,255,0.26);letter-spacing:.04em;">VS</div>
-              <div style="font-family:'JetBrains Mono',monospace;font-weight:600;font-size:9px;color:rgba(255,255,255,.38);margin-top:2px;">BO3</div>
-            </div>
-            <div class="dc-m-team-side">
-              <div class="dc-m-crest" style="background:linear-gradient(135deg,rgba(191,56,104,0.80),rgba(191,56,104,0.40));">
-                {{ next_match_info.opponent_name|default:"OPP"|slice:":3"|upper }}
-              </div>
-              <span class="dc-m-team-name">{{ next_match_info.opponent_name|default:"TBD"|truncatechars:12 }}</span>
-              <span class="dc-m-team-badge" style="color:rgba(255,255,255,.38);background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.07);">OPP</span>
-            </div>
-          </div>
-          <a href="{{ next_match_info.match_room_url }}" class="dc-m-cta" style="background:linear-gradient(135deg,#FF5B76,#FF3B5C);box-shadow:0 10px 28px -10px rgba(255,59,92,0.65);">
-            <i class="ph-fill ph-sign-in" style="font-size:17px;"></i> Enter Match Room
-          </a>
-        </div>
-      </div>
-
-      {% elif next_match_info.state == "check_in" %}
-      {# CHECK-IN state #}
-      <div class="dc-m-hero dc-m-fu" style="border:1px solid rgba(207,167,90,0.28);box-shadow:0 18px 44px -18px rgba(207,167,90,0.20);">
-        {% if next_match_info.game_art_url %}<img class="dc-m-hero-cover" src="{{ next_match_info.game_art_url }}" alt="">{% endif %}
-        <div class="dc-m-hero-grad"></div>
-        <div class="dc-m-hero-sheen" style="background:linear-gradient(90deg,transparent,rgba(207,167,90,0.6),transparent);"></div>
-        <div class="dc-m-hero-inner">
-          <div class="dc-m-hero-meta">
-            <span class="dc-m-chip" style="background:rgba(207,167,90,0.22);border:1px solid rgba(207,167,90,0.45);color:#FFB020;">
-              <span class="dc-m-chip-dot" style="background:#FFB020;"></span>CHECK-IN OPEN
-            </span>
-          </div>
-          <div class="dc-m-vs">
-            <div class="dc-m-team-side">
-              <div class="dc-m-crest" style="background:linear-gradient(135deg,#6849E5,#6849E5AA);">
-                {% if my_teams %}{{ my_teams.0.tag|default:"PRV"|slice:":3" }}{% else %}YOU{% endif %}
-              </div>
-              <span class="dc-m-team-name">{% if my_teams %}{{ my_teams.0.name|truncatechars:12 }}{% else %}{{ identity.username }}{% endif %}</span>
-              <span class="dc-m-team-badge" style="color:#2ECC71;background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.24);">YOU</span>
-            </div>
-            <div style="text-align:center;">
-              <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:17px;color:rgba(255,255,255,0.26);letter-spacing:.04em;">VS</div>
-            </div>
-            <div class="dc-m-team-side">
-              <div class="dc-m-crest" style="background:rgba(90,98,115,0.50);">TBD</div>
-              <span class="dc-m-team-name">TBD</span>
-              <span class="dc-m-team-badge" style="color:rgba(255,255,255,.38);background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.07);">OPP</span>
-            </div>
-          </div>
-          <a href="{% if next_match_info.tournament_slug %}/tournaments/{{ next_match_info.tournament_slug }}/bracket/{% else %}#{% endif %}" class="dc-m-cta" style="background:linear-gradient(135deg,#E2C588,#CFA75A);color:#2A1F08;">
-            <i class="ph-fill ph-check-circle" style="font-size:17px;"></i> Check in now
-          </a>
-        </div>
-      </div>
-
-      {% else %}
-      {# UPCOMING state #}
-      <div class="dc-m-hero dc-m-fu" style="border:1px solid rgba(104,73,229,0.26);box-shadow:0 18px 44px -18px rgba(104,73,229,0.18);">
-        {% if next_match_info.game_art_url %}<img class="dc-m-hero-cover" src="{{ next_match_info.game_art_url }}" alt="">{% endif %}
-        <div class="dc-m-hero-grad"></div>
-        <div class="dc-m-hero-sheen" style="background:linear-gradient(90deg,transparent,rgba(104,73,229,0.6),transparent);"></div>
-        <div class="dc-m-hero-inner">
-          <div class="dc-m-hero-meta">
-            {% if next_match_info.scheduled_time %}
-            <span class="dc-m-chip" style="background:rgba(104,73,229,0.22);border:1px solid rgba(104,73,229,0.45);color:#A78BF9;">
-              {{ next_match_info.scheduled_time|date:"D g:iA" }}
-            </span>
-            {% endif %}
-          </div>
-          <div class="dc-m-vs">
-            <div class="dc-m-team-side">
-              <div class="dc-m-crest" style="background:linear-gradient(135deg,#6849E5,#6849E5AA);">
-                {% if my_teams %}{{ my_teams.0.tag|default:"PRV"|slice:":3" }}{% else %}YOU{% endif %}
-              </div>
-              <span class="dc-m-team-name">{% if my_teams %}{{ my_teams.0.name|truncatechars:12 }}{% else %}{{ identity.username }}{% endif %}</span>
-              <span class="dc-m-team-badge" style="color:#2ECC71;background:rgba(46,204,113,0.12);border:1px solid rgba(46,204,113,0.24);">YOU</span>
-            </div>
-            <div style="text-align:center;">
-              <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:17px;color:rgba(255,255,255,0.26);letter-spacing:.04em;">VS</div>
-              <div style="font-family:'JetBrains Mono',monospace;font-weight:600;font-size:9px;color:rgba(255,255,255,.38);margin-top:2px;">BO3</div>
-            </div>
-            <div class="dc-m-team-side">
-              <div class="dc-m-crest" style="background:linear-gradient(135deg,rgba(191,56,104,0.80),rgba(191,56,104,0.40));">
-                {{ next_match_info.opponent_name|default:"OPP"|slice:":3"|upper }}
-              </div>
-              <span class="dc-m-team-name">{{ next_match_info.opponent_name|default:"TBD"|truncatechars:12 }}</span>
-              <span class="dc-m-team-badge" style="color:rgba(255,255,255,.38);background:rgba(255,255,255,0.07);border:1px solid rgba(255,255,255,0.07);">OPP</span>
-            </div>
-          </div>
-          <a href="{{ next_match_info.match_room_url|default:'#' }}" class="dc-m-cta" style="background:linear-gradient(135deg,#8B72FF,#6849E5);box-shadow:0 10px 28px -10px rgba(104,73,229,0.55);">
-            <i class="ph-fill ph-bell-simple" style="font-size:17px;"></i> Set reminder
-          </a>
-        </div>
-      </div>
-      {% endif %}
-
-    {% else %}
-    {# NO MATCH state #}
-    {% with dl=primary_lens %}
-    <div class="dc-m-hero dc-m-fu dc-m-no-match-bg" style="border:1px solid rgba(104,73,229,0.18);">
-      <div class="dc-m-hero-inner">
-        <div style="margin-bottom:12px;">
-          <div id="dcMHeroRankLabel" style="font-family:'Inter',sans-serif;font-weight:700;font-size:9px;letter-spacing:.12em;color:rgba(255,255,255,.38);text-transform:uppercase;margin-bottom:6px;">
-            {% if dl.rank.game_rank %}{{ dl.game_name }} · {{ dl.rank.game_rank }}{% elif dl %}{{ dl.rank.tier|default:"ROOKIE" }} RANK{% else %}ROOKIE RANK{% endif %}
-          </div>
-          <div style="font-family:'Sora',sans-serif;font-weight:800;font-size:24px;color:#fff;letter-spacing:-0.03em;line-height:1;">
-            <span id="dcMHeroCp">{{ dl.rank.cp|default:0 }}</span> <span style="font-size:14px;color:rgba(255,255,255,.44);">{{ brand.features.ranking_points_short }}</span>
-          </div>
-          <div id="dcMHeroPromo" style="font-family:'Inter',sans-serif;font-size:11px;color:rgba(255,255,255,.44);margin-top:4px;">
-            {{ dl.rank.promo_text|default:"Keep competing to climb the ladder" }}
-          </div>
-          <div class="dc-m-cp-bar-wrap">
-            <div class="dc-m-cp-bar" id="dcMHeroBar" style="width:{{ dl.rank.xp_pct|default:0 }}%;"></div>
-          </div>
-        </div>
-        <a href="/tournaments/" class="dc-m-cta" style="background:linear-gradient(135deg,#6849E5,#0A84FF);box-shadow:0 10px 28px -10px rgba(10,132,255,0.50);">
-          <i class="ph-fill ph-trophy" style="font-size:17px;"></i> Browse tournaments
-        </a>
-      </div>
-    </div>
-    {% endwith %}
     {% endif %}
 
-    {# ── DAILY REWARD ──────────────────────────────────────── #}
-    {% if daily_reward %}
-    <div class="dc-m-sec dc-m-fu dc-m-fu-1">
-      <div class="dc-m-dr-card">
-      <div class="dc-m-dr">
-        <div class="dc-m-dr-icon"><i class="ph-fill ph-gift"></i></div>
-        <div style="flex:1;min-width:0;">
-          <div style="font-family:'Inter',sans-serif;font-weight:700;font-size:14px;color:rgba(255,255,255,.92);display:flex;align-items:center;gap:7px;">
-            Daily Reward
-            <span style="font-family:'JetBrains Mono',monospace;font-weight:700;font-size:11px;background:rgba(207,167,90,0.14);border:1px solid rgba(207,167,90,0.28);color:#CFA75A;padding:1px 7px;border-radius:999px;display:inline-flex;align-items:center;gap:3px;">
-              <i class="ph-fill ph-fire-simple" style="font-size:10px;"></i>{{ daily_reward.current_streak }}d
-            </span>
+    {# ───────── Numbers ───────── #}
+    <section class="db-stats" aria-label="Your numbers">
+      <a class="db-stat db-tier tier-{{ rank.tier|default:'Rookie'|slugify }}" href="/leaderboards/" style="--tc:{{ rank.tier_color|default:'#94A3B8' }}">
+        <span class="db-glyph">{% include "partials/hm_tier_icon.html" with name=rank.tier|default:"Rookie" %}</span>
+        <span class="db-stat__t"><small>Rank</small><b>{{ rank.tier|default:"Rookie" }}</b><i>{% if rank.cp %}{{ rank.cp }} pts{% else %}Unranked{% endif %}</i></span>
+      </a>
+      <div class="db-stat">
+        <span class="db-pie" style="--p:{{ match_stats.win_rate }}"><b>{{ match_stats.win_rate }}%</b></span>
+        <span class="db-stat__t"><small>Win rate</small><b>{{ match_stats.wins }}<em>W</em> {{ match_stats.losses }}<em>L</em></b><i>{{ match_stats.total }} played</i></span>
+      </div>
+      <a class="db-stat" href="{% url 'tournaments:browse' %}">
+        <span class="db-glyph db-glyph--gold"><svg class="tl-i db-i ic-trophy" aria-hidden="true"><use href="#hm-trophy"/></svg></span>
+        <span class="db-stat__t"><small>Events</small><b>{{ tournament_count }}</b><i>{{ platform_tournament_count }} on the platform</i></span>
+      </a>
+      <div class="db-stat">
+        <span class="db-glyph db-glyph--amber"><svg class="tl-i db-i ic-coin" aria-hidden="true"><use href="#hm-coins"/></svg></span>
+        <span class="db-stat__t"><small>Coins</small><b id="dbCoins">{{ wallet.balance|floatformat:0|intcomma }}</b><i>{% if dr %}{{ dr.best_streak }} day best streak{% else %}Wallet balance{% endif %}</i></span>
+      </div>
+    </section>
+
+    <div class="db-grid">
+      <div class="db-main">
+
+        {# ───────── Your events ───────── #}
+        {% if active_tournaments %}
+        <section class="db-sec" aria-labelledby="db-h-events">
+          <header class="db-sec__h"><h2 id="db-h-events"><svg class="db-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Your events</h2><a href="{% url 'tournaments:browse' %}">Browse<svg class="db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
+          <div class="db-rail">
+            {% for t in active_tournaments %}
+            <a class="db-ev{% if t.is_live %} is-live{% endif %}" href="/tournaments/{{ t.slug }}/hub/">
+              <span class="db-ev__art">{% with art=t.banner_url|default:t.thumbnail_url %}{% if art %}<img src="{{ art }}" alt="" loading="lazy" decoding="async" width="320" height="180">{% endif %}{% endwith %}</span>
+              <span class="db-ev__top">
+                {% if t.is_live %}<span class="db-state db-state--live"><i class="db-dot"></i>Live</span>{% elif t.status == 'registration_open' or t.status == 'Registration Open' %}<span class="db-state db-state--open"><svg class="db-i" aria-hidden="true"><use href="#hm-ticket"/></svg>Open</span>{% endif %}
+                {% if t.can_manage %}<span class="db-state db-state--gold" title="You run this event"><svg class="db-i" aria-hidden="true"><use href="#hm-settings"/></svg></span>{% endif %}
+              </span>
+              <span class="db-ev__bot">
+                {% if t.game_icon %}<img class="db-gico" src="{{ t.game_icon }}" alt="" width="22" height="22" loading="lazy" decoding="async">{% endif %}
+                <b>{{ t.name }}</b>
+                <small>{{ t.game_name }}{% if t.current_stage %} · {{ t.current_stage|title }}{% endif %}</small>
+              </span>
+            </a>
+            {% endfor %}
           </div>
-          <div style="font-family:'Inter',sans-serif;font-size:11px;color:rgba(255,255,255,.44);margin-top:2px;">
-            {% if daily_reward.today_claimable %}+{{ daily_reward.today_xp }} XP{% if daily_reward.today_dc %} · +{{ daily_reward.today_dc }} {{ brand.features.coins }}{% endif %}{% else %}Claimed · +{{ daily_reward.today_xp }} XP{% if daily_reward.today_dc %} · +{{ daily_reward.today_dc }} {{ brand.features.coins }}{% endif %}{% endif %}
-          </div>
-        </div>
-        {% if daily_reward.today_claimable %}
-        <button class="dc-m-dr-claim" id="dcMDailyClaim"><i class="ph-fill ph-gift" style="font-size:14px;"></i> Claim</button>
-        {% else %}
-        <span class="dc-m-dr-done"><i class="ph-bold ph-check" style="font-size:11px;"></i> Claimed · +{{ daily_reward.today_xp }} XP</span>
+        </section>
+        {% endif %}
+
+        {# ───────── Squads ───────── #}
+        <section class="db-sec" id="db-squads" aria-labelledby="db-h-squads">
+          <header class="db-sec__h"><h2 id="db-h-squads"><svg class="db-i" aria-hidden="true"><use href="#hm-users"/></svg>Your squads</h2><a href="{% url 'organizations:team_directory' %}">Find teams<svg class="db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
+          {% if my_teams %}
+          <ul class="db-list">
+            {% for t in my_teams %}
+            <li><a class="db-row" href="/teams/{{ t.slug }}/">
+              <span class="db-logo">{% if t.logo_url %}<img src="{{ t.logo_url }}" alt="" width="46" height="46" loading="lazy" decoding="async">{% else %}{{ t.tag|default:t.name|slice:":2"|upper }}{% endif %}</span>
+              <span class="db-row__t"><b>{{ t.name }}</b><small>{{ t.game_name }} · {{ t.role|title }}</small></span>
+              {% if t.pending_jr_count %}<span class="db-pill db-pill--green" title="Join requests"><svg class="db-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>{{ t.pending_jr_count }}</span>{% endif %}
+              <span class="db-pill" title="Members"><svg class="db-i" aria-hidden="true"><use href="#hm-users"/></svg>{{ t.member_count }}</span>
+            </a></li>
+            {% endfor %}
+          </ul>
+          {% else %}
+          <div class="db-empty"><span class="db-glyph"><svg class="db-i" aria-hidden="true"><use href="#hm-shield-check"/></svg></span><p>No squad yet. Start one or join one to enter team events.</p><a class="db-btn" href="{% url 'organizations:team_create' %}"><svg class="db-i" aria-hidden="true"><use href="#hm-plus-circle"/></svg>Create a team</a></div>
+          {% endif %}
+          {% if my_organizations %}
+          <ul class="db-list db-list--sub">
+            {% for o in my_organizations %}<li><a class="db-row db-row--sm" href="/orgs/{{ o.slug }}/hub/"><span class="db-logo db-logo--sm">{% if o.logo_url %}<img src="{{ o.logo_url }}" alt="" width="34" height="34" loading="lazy" decoding="async">{% else %}{{ o.name|slice:":2"|upper }}{% endif %}</span><span class="db-row__t"><b>{{ o.name }}</b><small>{{ o.role|title }} · {{ o.team_count }} team{{ o.team_count|pluralize }}</small></span></a></li>{% endfor %}
+          </ul>
+          {% endif %}
+        </section>
+
+        {# ───────── Invites ───────── #}
+        {% if pending_invites %}
+        <section class="db-sec" id="db-invites" aria-labelledby="db-h-inv">
+          <header class="db-sec__h"><h2 id="db-h-inv"><svg class="tl-i db-i ic-mail" aria-hidden="true"><use href="#hm-user-plus"/></svg>Invites</h2></header>
+          <ul class="db-list" id="dbInvites">
+            {% for inv in pending_invites %}
+            <li class="db-row db-invite" data-invite-id="{{ inv.id }}" data-team="{{ inv.team_name }}">
+              <span class="db-logo">{% if inv.team_logo %}<img src="{{ inv.team_logo }}" alt="" width="46" height="46" loading="lazy" decoding="async">{% else %}{{ inv.team_name|slice:":2"|upper }}{% endif %}</span>
+              <span class="db-row__t"><b>{{ inv.team_name }}</b><small>{{ inv.inviter }} asked you to join as {{ inv.role|title }}</small></span>
+              <span class="db-acts"><button type="button" class="db-ic db-ic--no" data-invite="decline" aria-label="Decline"><svg class="db-i" aria-hidden="true"><use href="#hm-x"/></svg></button><button type="button" class="db-ic db-ic--ok" data-invite="accept" aria-label="Accept"><svg class="db-i" aria-hidden="true"><use href="#hm-check"/></svg></button></span>
+            </li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+
+        {# ───────── My applications ───────── #}
+        {% if join_requests %}
+        <section class="db-sec" aria-labelledby="db-h-jr">
+          <header class="db-sec__h"><h2 id="db-h-jr"><svg class="db-i" aria-hidden="true"><use href="#hm-handshake"/></svg>Your applications</h2></header>
+          <ul class="db-list" id="dbApps">
+            {% for jr in join_requests %}
+            <li class="db-row db-app" data-jr-id="{{ jr.id }}" data-team="{{ jr.team_name }}">
+              <span class="db-logo db-logo--sm">{% if jr.team_logo %}<img src="{{ jr.team_logo }}" alt="" width="34" height="34" loading="lazy" decoding="async">{% else %}{{ jr.team_name|slice:":2"|upper }}{% endif %}</span>
+              <span class="db-row__t"><b>{{ jr.team_name }}</b><small>{{ jr.game_name }}{% if jr.role %} · {{ jr.role }}{% endif %}</small></span>
+              {% if jr.status == 'PENDING' %}<span class="db-pill db-pill--amber" title="Waiting for a reply"><svg class="db-i" aria-hidden="true"><use href="#hm-clock"/></svg></span><button type="button" class="db-ic db-ic--no" data-withdraw aria-label="Withdraw application"><svg class="db-i" aria-hidden="true"><use href="#hm-x"/></svg></button>
+              {% elif jr.status == 'ACCEPTED' or jr.status == 'APPROVED' %}<span class="db-pill db-pill--green" title="Accepted"><svg class="db-i" aria-hidden="true"><use href="#hm-check"/></svg></span>
+              {% else %}<span class="db-pill" title="{{ jr.status|title }}"><svg class="db-i" aria-hidden="true"><use href="#hm-x"/></svg></span>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+
+        {# ───────── Week ───────── #}
+        {% if week_schedule %}
+        <section class="db-sec" aria-labelledby="db-h-week">
+          <header class="db-sec__h"><h2 id="db-h-week"><svg class="db-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>This week</h2>
+            <span class="db-weeknav"><a href="?week={{ week_offset|add:'-1' }}" aria-label="Previous week" rel="nofollow"><svg class="tl-i db-i db-flip" aria-hidden="true"><use href="#hm-chevron-right"/></svg></a>{% if week_offset %}<a href="?" rel="nofollow">Today</a>{% endif %}<a href="?week={{ week_offset|add:'1' }}" aria-label="Next week" rel="nofollow"><svg class="db-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></a></span></header>
+          <ol class="db-week">
+            {% for d in week_schedule %}
+            <li class="{% if d.is_today %}is-today{% endif %}{% if d.events %} has-ev{% endif %}">
+              <small>{{ d.dow }}</small><b>{{ d.day_num }}</b>
+              <span class="db-week__ev">{% for e in d.events|slice:":2" %}<i class="{% if e.type == 'match' %}{% if e.label == 'live' %}is-live{% elif e.label == 'done' %}is-done{% else %}is-match{% endif %}{% else %}is-exp{% endif %}">{{ e.label }}</i>{% endfor %}</span>
+            </li>
+            {% endfor %}
+          </ol>
+        </section>
         {% endif %}
       </div>
-      {% if daily_reward.week_schedule %}
-      <div class="dc-m-dr-week" aria-label="Daily reward week">
-        {% for day in daily_reward.week_schedule %}
-        <span class="{% if day.claimed %}done{% elif day.missed %}missed{% elif day.is_today %}today{% endif %}">
-          <b>{{ day.day }}</b>
-          {% if day.claimed %}<i class="ph-bold ph-check"></i>
-          {% elif day.missed %}<i class="ph-bold ph-x"></i>
-          {% elif day.is_today %}<i class="ph-fill ph-star"></i>
-          {% else %}<i class="ph-bold ph-lock-simple"></i>{% endif %}
-        </span>
-        {% endfor %}
-      </div>
-      {% endif %}
-      </div>
+
+      {# ───────── Side column ───────── #}
+      <aside class="db-rail2">
+        {% if dr and dr.week_schedule %}
+        <section class="db-sec db-reward" aria-labelledby="db-h-rw">
+          <header class="db-sec__h"><h2 id="db-h-rw"><svg class="tl-i db-i ic-gift" aria-hidden="true"><use href="#hm-sparkles"/></svg>Daily reward</h2><span class="db-streakn"><svg class="tl-i db-i ic-flame" aria-hidden="true"><use href="#hm-flame"/></svg><b id="dbStreak">{{ dr.current_streak }}</b></span></header>
+          <ol class="db-days">
+            {% for d in dr.week_schedule %}
+            <li class="{% if d.claimed %}is-done{% elif d.is_today %}is-today{% elif d.missed %}is-missed{% endif %}"{% if d.is_today %} id="dbToday"{% endif %}>
+              <small>{{ d.day }}</small>
+              <span>{% if d.claimed %}<svg class="db-i" aria-hidden="true"><use href="#hm-check"/></svg>{% elif d.missed %}<svg class="db-i" aria-hidden="true"><use href="#hm-x"/></svg>{% elif d.is_today %}<svg class="db-i" aria-hidden="true"><use href="#hm-sparkles"/></svg>{% else %}<svg class="db-i" aria-hidden="true"><use href="#hm-lock"/></svg>{% endif %}</span>
+              <em>{{ d.xp }}</em>
+            </li>
+            {% endfor %}
+          </ol>
+          {% if dr.today_claimable %}<button type="button" class="db-btn db-btn--go db-btn--wide" id="dbClaim2"><svg class="db-i" aria-hidden="true"><use href="#hm-zap"/></svg>Claim +{{ dr.today_xp }} XP</button>
+          {% else %}<p class="db-fine"><svg class="db-i" aria-hidden="true"><use href="#hm-check"/></svg>Claimed today{% if dr.next_milestone %} · {{ dr.next_milestone.label }} at day {{ dr.next_milestone.streak_days }}{% endif %}</p>{% endif %}
+        </section>
+        {% endif %}
+
+        <section class="db-sec" id="db-alerts" aria-labelledby="db-h-al">
+          <header class="db-sec__h"><h2 id="db-h-al"><svg class="tl-i db-i ic-bell" aria-hidden="true"><use href="#hm-megaphone"/></svg>Latest</h2>{% if unread_notif_count %}<button type="button" class="db-link" id="dbReadAll">Mark all read</button>{% endif %}</header>
+          {% if recent_notifications %}
+          <ul class="db-feed" id="dbFeed">
+            {% for n in recent_notifications|slice:":6" %}
+            <li class="{% if not n.is_read %}is-new{% endif %}"><a href="{{ n.url|default:'/notifications/' }}">
+              <span class="db-feed__i"><svg class="db-i" aria-hidden="true"><use href="#hm-{% if 'match' in n.type %}swords{% elif 'team' in n.type or 'invite' in n.type or 'roster' in n.type %}users{% elif 'pay' in n.type or 'coin' in n.type or 'wallet' in n.type or 'reward' in n.type %}coins{% elif 'tournament' in n.type or 'regist' in n.type %}trophy{% else %}megaphone{% endif %}"/></svg></span>
+              <span class="db-feed__t"><b>{{ n.title }}</b><small>{{ n.created_at|naturaltime }}</small></span>
+            </a></li>
+            {% endfor %}
+          </ul>
+          <a class="db-more" href="/notifications/">All alerts<svg class="db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+          {% else %}
+          <p class="db-fine">You are all caught up.</p>
+          {% endif %}
+        </section>
+
+        <a class="db-sec db-modes" href="/dashboard/competitive/" aria-label="Competitive hub">
+          <header class="db-sec__h"><h2><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-target"/></svg>Competitive hub</h2><span class="db-more-i"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></span></header>
+          <ul class="db-modes__g">
+            <li title="Live showdowns"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-swords"/></svg><b>{{ ops_counts.showdown_live|default:0 }}</b></li>
+            <li title="Missions done today"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-clipboard-list"/></svg><b>{{ ops_counts.missions_done|default:0 }}/{{ ops_counts.missions_total|default:0 }}</b></li>
+            <li title="Bounties to claim"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-medal"/></svg><b>{{ ops_counts.bounty_claimable|default:0 }}</b></li>
+            <li title="Open dropzones"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-radio"/></svg><b>{{ ops_counts.dropzone_open|default:0 }}</b></li>
+          </ul>
+        </a>
+
+        {% if leaderboard_data %}
+        <section class="db-sec" aria-labelledby="db-h-lb">
+          <header class="db-sec__h"><h2 id="db-h-lb"><svg class="db-i" aria-hidden="true"><use href="#hm-crown"/></svg>Standing</h2><a href="/leaderboards/">Leaderboard<svg class="db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
+          <ul class="db-list">
+            {% for e in leaderboard_data %}<li class="db-row db-row--sm"><span class="db-rk">#{{ e.rank }}</span><span class="db-row__t"><b>{{ e.points }} pts</b><small>{{ e.leaderboard_type|title }}</small></span></li>{% endfor %}
+          </ul>
+        </section>
+        {% endif %}
+      </aside>
     </div>
-    {% endif %}
+  </div>
+</div>
+{% endwith %}
+{% endblock %}
 
-    <div class="dc-m-sec dc-m-fu dc-m-fu-1">
-      <div class="dc-m-xp-card">
-        <div class="dc-m-xp-badge">
-          <span>LVL</span>
-          <b>{{ profile.level|default:1 }}</b>
-        </div>
-        <div class="dc-m-xp-main">
-          <div class="dc-m-xp-top">
-            <div>
-              <strong>XP &amp; Level</strong>
-              <small>{{ profile.xp_total|default:0|floatformat:0 }} XP total</small>
-            </div>
-            <em>{{ profile.xp_to_next|default:500 }} to next</em>
-          </div>
-          <div class="dc-m-xp-bar"><i style="width:{{ profile.xp_pct|default:0 }}%;"></i></div>
-          <div class="dc-m-xp-meta">
-            <span>{{ profile.xp_in_level|default:0 }} / {{ profile.xp_needed|default:500 }} XP</span>
-            <span>Level {{ profile.next_level|default:2 }}</span>
-          </div>
-        </div>
-      </div>
-    </div>
-
-    {# ── STAT TILES 2×2 ──────────────────────────────────────── #}
-    {% with dl=primary_lens %}
-    <div class="dc-m-sec dc-m-fu dc-m-fu-1">
-      <div class="dc-m-stats">
-        <div class="dc-m-stat">
-          <div class="dc-m-stat-ic" style="background:rgba(191,56,104,0.14);color:#BF3868;"><i class="ph-fill ph-medal" style="font-size:13px;"></i></div>
-          <div class="dc-m-stat-ey">{{ brand.features.ranking_points }}</div>
-          <div class="dc-m-stat-val" id="dcMStatCP" style="color:#fff;" data-count="{{ dl.rank.cp|default:0 }}">{{ dl.rank.cp|default:0 }}</div>
-          <div class="dc-m-stat-sub" id="dcMStatCPSub" style="color:{{ dl.rank.tier_color|default:'#94A3B8' }};">{{ dl.rank.tier|default:"ROOKIE" }}</div>
-        </div>
-        <div class="dc-m-stat">
-          <div class="dc-m-stat-ic" style="background:rgba(46,204,113,0.12);color:#2ECC71;"><i class="ph-bold ph-chart-line-up" style="font-size:13px;"></i></div>
-          <div class="dc-m-stat-ey">Win Rate</div>
-          <div class="dc-m-stat-val" id="dcMStatWR" style="color:#2ECC71;" data-count="{{ dl.stats.win_rate|default:match_stats.win_rate|default:0 }}" data-suffix="%">{{ dl.stats.win_rate|default:match_stats.win_rate|default:0 }}%</div>
-          <div class="dc-m-stat-sub" id="dcMStatWRSub">{{ dl.stats.wins|default:match_stats.wins|default:0 }}W · {{ dl.stats.losses|default:match_stats.losses|default:0 }}L · {{ dl.stats.draws|default:match_stats.draws|default:0 }}D</div>
-        </div>
-        <div class="dc-m-stat">
-          <div class="dc-m-stat-ic" style="background:rgba(207,167,90,0.14);color:#CFA75A;"><i class="ph-fill ph-coin-vertical" style="font-size:13px;"></i></div>
-          <div class="dc-m-stat-ey">{{ brand.features.coins }}</div>
-          <div class="dc-m-stat-val" style="color:#CFA75A;" data-count="{{ wallet.balance|default:0|floatformat:0 }}">{{ wallet.balance|default:0|floatformat:0 }}</div>
-          <div class="dc-m-stat-sub">{% if wallet.recent_txns %}{% with t=wallet.recent_txns.0 %}{% if t.amount > 0 %}+{% endif %}{{ t.amount|floatformat:0 }} {{ t.reason|lower }}{% endwith %}{% else %}{{ brand.features.coins }} balance{% endif %}</div>
-        </div>
-        <div class="dc-m-stat">
-          <div class="dc-m-stat-ic" style="background:rgba(10,132,255,0.12);color:#0A84FF;"><i class="ph-bold ph-trophy" style="font-size:13px;"></i></div>
-          <div class="dc-m-stat-ey">Active Events</div>
-          <div class="dc-m-stat-val" style="color:#0A84FF;" data-count="{{ tournament_count|default:0 }}">{{ tournament_count|default:0 }}</div>
-          <div class="dc-m-stat-sub">{{ active_tournaments|length }} joined · {{ platform_tournament_count|default:0 }} platform-wide</div>
-        </div>
-      </div>
-    </div>
-    {% endwith %}
-
-    {# ── PERFORMANCE LENS ──────────────────────────────────── #}
-    {% if lenses %}
-    <div class="dc-m-sec dc-m-fu dc-m-fu-2">
-      <div class="dc-m-glass" style="padding:14px;">
-        <div class="dc-m-ey" style="margin-bottom:10px;"><i class="ph-bold ph-crosshair-simple" style="font-size:13px;color:#0A84FF;"></i>Performance Lens</div>
-        <div class="dc-m-lens-pills" id="dcMLensPills">
-          {% for lens in lenses %}
-          <button class="dc-m-lens-pill{% if lens.is_primary %} active{% endif %}" data-lens="{{ lens.id }}"{% if lens.is_primary %} data-primary="1"{% endif %} onclick="dcMSwitchLens(this,'{{ lens.id }}')">
-            {% if lens.game_icon %}<img src="{{ lens.game_icon }}" alt="">{% endif %}
-            {{ lens.game_name|default:lens.label }}
-          </button>
-          {% endfor %}
-        </div>
-        {% for lens in lenses %}
-        <div class="dc-m-lens-stats dc-m-lens-data{% if not lens.is_primary %} hide{% endif %}" id="dcMLens_{{ lens.id }}">
-          <div class="dc-m-lens-stat">
-            <div style="font-family:'Inter',sans-serif;font-size:8px;font-weight:700;letter-spacing:.12em;color:rgba(255,255,255,.38);text-transform:uppercase;margin-bottom:4px;">RANK</div>
-            <div style="font-family:'Sora',sans-serif;font-weight:800;font-size:17px;color:#fff;letter-spacing:-0.02em;">{{ lens.rank.game_rank|default:"—" }}</div>
-          </div>
-          <div class="dc-m-lens-stat">
-            <div style="font-family:'Inter',sans-serif;font-size:8px;font-weight:700;letter-spacing:.12em;color:rgba(255,255,255,.38);text-transform:uppercase;margin-bottom:4px;">WIN RATE</div>
-            <div style="font-family:'Sora',sans-serif;font-weight:800;font-size:17px;color:#2ECC71;letter-spacing:-0.02em;">{{ lens.stats.win_rate|default:0 }}%</div>
-          </div>
-          <div class="dc-m-lens-stat">
-            <div style="font-family:'Inter',sans-serif;font-size:8px;font-weight:700;letter-spacing:.12em;color:rgba(255,255,255,.38);text-transform:uppercase;margin-bottom:4px;">MATCHES</div>
-            <div style="font-family:'Sora',sans-serif;font-weight:800;font-size:17px;color:#fff;letter-spacing:-0.02em;">{{ lens.stats.wins|default:0 }}W</div>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-    {% endif %}
-
-    {# ── COMPETITIVE OPS 2×2 ──────────────────────────────── #}
-    <div class="dc-m-sec dc-m-fu dc-m-fu-2">
-      <div class="dc-m-ey"><i class="ph-bold ph-target" style="font-size:13px;color:#FF3B5C;"></i>Competitive Ops</div>
-      <div class="dc-m-ops">
-        <a class="dc-m-op" href="{% url 'dashboard:competitive_hub' %}">
-          <div class="dc-m-op-ic" style="background:rgba(255,59,92,0.12);color:#FF3B5C;">
-            <i class="ph-bold ph-sword" style="font-size:18px;"></i>
-            {% if ops_counts.showdown_live %}<span class="dc-m-op-badge"></span>{% endif %}
-          </div>
-          <div style="font-family:'Inter',sans-serif;font-weight:700;font-size:13px;color:rgba(255,255,255,.92);">Showdown</div>
-          <div style="font-family:'Inter',sans-serif;font-size:11px;color:rgba(255,255,255,.44);margin-top:2px;"><b style="color:rgba(255,255,255,.75);">{{ ops_counts.showdown_live|default:0 }}</b> live now</div>
-        </a>
-        <a class="dc-m-op" href="{% url 'dashboard:competitive_hub' %}">
-          <div class="dc-m-op-ic" style="background:rgba(10,132,255,0.12);color:#0A84FF;">
-            <i class="ph-bold ph-list-checks" style="font-size:18px;"></i>
-          </div>
-          <div style="font-family:'Inter',sans-serif;font-weight:700;font-size:13px;color:rgba(255,255,255,.92);">Missions</div>
-          <div style="font-family:'Inter',sans-serif;font-size:11px;color:rgba(255,255,255,.44);margin-top:2px;"><b style="color:rgba(255,255,255,.75);">{{ ops_counts.missions_done|default:0 }}</b>/{{ ops_counts.missions_total|default:0 }} done</div>
-        </a>
-        <a class="dc-m-op" href="{% url 'dashboard:competitive_hub' %}">
-          <div class="dc-m-op-ic" style="background:rgba(207,167,90,0.12);color:#CFA75A;">
-            <i class="ph-bold ph-crosshair-simple" style="font-size:18px;"></i>
-            {% if ops_counts.bounty_claimable %}<span class="dc-m-op-badge"></span>{% endif %}
-          </div>
-          <div style="font-family:'Inter',sans-serif;font-weight:700;font-size:13px;color:rgba(255,255,255,.92);">Bounty</div>
-          <div style="font-family:'Inter',sans-serif;font-size:11px;color:rgba(255,255,255,.44);margin-top:2px;"><b style="color:rgba(255,255,255,.75);">{{ ops_counts.bounty_claimable|default:0 }}</b> claimable</div>
-        </a>
-        <a class="dc-m-op" href="{% url 'dashboard:competitive_hub' %}">
-          <div class="dc-m-op-ic" style="background:rgba(104,73,229,0.12);color:#6849E5;">
-            <i class="ph-bold ph-shooting-star" style="font-size:18px;"></i>
-          </div>
-          <div style="font-family:'Inter',sans-serif;font-weight:700;font-size:13px;color:rgba(255,255,255,.92);">Dropzone</div>
-          <div style="font-family:'Inter',sans-serif;font-size:11px;color:rgba(255,255,255,.44);margin-top:2px;"><b style="color:rgba(255,255,255,.75);">{{ ops_counts.dropzone_open|default:0 }}</b> open</div>
-        </a>
-      </div>
-    </div>
-
-    {# ── MY TEAMS BENTO ──────────────────────────────────────── #}
-    {% if my_teams %}
-    <div class="dc-m-sec dc-m-fu dc-m-fu-3">
-      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px;">
-        <div class="dc-m-ey" style="margin-bottom:0;"><i class="ph-bold ph-shield-check" style="font-size:13px;color:#6849E5;"></i>My Teams</div>
-        <a href="{% url 'organizations:vnext_hub' %}" style="font-family:'Inter',sans-serif;font-weight:600;font-size:12px;color:#0A84FF;text-decoration:none;display:flex;align-items:center;gap:3px;">Team HQ <i class="ph-bold ph-caret-right" style="font-size:10px;"></i></a>
-      </div>
-      {# Primary team — full width #}
-      {% with pt=my_teams.0 %}
-      <a class="dc-m-team-primary" href="{% url 'organizations:team_detail' team_slug=pt.slug %}">
-        <div style="display:flex;align-items:center;gap:12px;">
-          <div style="width:46px;height:46px;border-radius:13px;background:linear-gradient(135deg,{{ pt.game_color|default:'#6849E5' }},#6849E5);display:flex;align-items:center;justify-content:center;font-family:'Sora',sans-serif;font-weight:800;font-size:15px;color:#fff;box-shadow:0 8px 20px -8px rgba(104,73,229,0.6);flex-shrink:0;overflow:hidden;">
-            {% if pt.logo_url %}<img src="{{ pt.logo_url }}" alt="{{ pt.name }}" style="width:100%;height:100%;object-fit:cover;" onerror="this.remove()">{% else %}
-            {{ pt.tag|default:pt.name|slice:":3"|upper }}
-            {% endif %}
-          </div>
-          <div style="flex:1;min-width:0;">
-            <div style="font-family:'Sora',sans-serif;font-weight:700;font-size:16px;color:rgba(255,255,255,.92);letter-spacing:-0.01em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ pt.name }}</div>
-            <div style="font-family:'Inter',sans-serif;font-size:12px;color:rgba(255,255,255,.44);margin-top:2px;">{{ pt.game_name }} · {% if pt.role %}{{ pt.role|title }}{% else %}Player{% endif %}</div>
-          </div>
-          <span style="font-family:'Inter',sans-serif;font-weight:700;font-size:8px;letter-spacing:.07em;color:#CFA75A;background:rgba(207,167,90,0.14);border:1px solid rgba(207,167,90,0.28);padding:3px 8px;border-radius:999px;flex-shrink:0;">PRIMARY</span>
-        </div>
-      </a>
-      {% endwith %}
-      {# Secondary teams — 2-col grid #}
-      {% if my_teams|length > 1 %}
-      <div class="dc-m-team-grid" id="dcMTeamGrid">
-        {% for team in my_teams|slice:"1:3" %}
-        <a class="dc-m-team-mini" href="{% url 'organizations:team_detail' team_slug=team.slug %}">
-          <div style="display:flex;align-items:center;gap:9px;">
-            <div style="width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,{{ team.game_color|default:'#0A84FF' }},#6849E5);display:flex;align-items:center;justify-content:center;font-family:'Sora',sans-serif;font-weight:800;font-size:11px;color:#fff;flex-shrink:0;overflow:hidden;">
-              {% if team.logo_url %}<img src="{{ team.logo_url }}" alt="{{ team.name }}" style="width:100%;height:100%;object-fit:cover;" onerror="this.remove()">{% else %}
-              {{ team.tag|default:team.name|slice:":2"|upper }}
-              {% endif %}
-            </div>
-            <div style="min-width:0;">
-              <div style="font-family:'Inter',sans-serif;font-weight:700;font-size:12px;color:rgba(255,255,255,.92);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ team.name|truncatechars:14 }}</div>
-              <div style="font-family:'Inter',sans-serif;font-size:10px;color:rgba(255,255,255,.44);">{{ team.game_name|truncatechars:10 }}</div>
-            </div>
-          </div>
-        </a>
-        {% endfor %}
-      </div>
-      {% endif %}
-    </div>
-    {% endif %}
-
-    {# ── TOURNAMENT ACTIVITY ──────────────────────────────── #}
-    {% if active_tournaments %}
-    <div class="dc-m-fu dc-m-fu-3" style="margin-bottom:8px;">
-      <div style="padding:0 14px;display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;">
-        <div class="dc-m-ey" style="margin-bottom:0;"><i class="ph-bold ph-trophy" style="font-size:13px;color:#0A84FF;"></i>Tournament Activity</div>
-        <a href="/tournaments/" style="font-family:'Inter',sans-serif;font-weight:600;font-size:12px;color:#0A84FF;text-decoration:none;display:flex;align-items:center;gap:3px;">Browse all <i class="ph-bold ph-caret-right" style="font-size:10px;"></i></a>
-      </div>
-      <div class="dc-m-tourn-rail">
-        {% for t in active_tournaments|slice:":6" %}
-        <a class="dc-m-tcard" href="/tournaments/{{ t.slug }}/">
-          {% if t.thumbnail_url or t.banner_url %}<img src="{{ t.thumbnail_url|default:t.banner_url }}" alt="{{ t.game_name }}" onerror="this.style.display='none'">{% else %}<div style="position:absolute;inset:0;background:linear-gradient(135deg,#11151E,#181D27);"></div>{% endif %}
-          <div class="dc-m-tcard-grad"></div>
-          <div class="dc-m-tcard-top">
-            {% if t.is_live %}<span class="dc-m-chip" style="background:rgba(0,0,0,.55);backdrop-filter:blur(8px);color:#FF3B5C;border:1px solid rgba(255,59,92,0.35);font-size:8px;padding:2px 7px;"><span class="dc-m-chip-dot" style="background:#FF3B5C;"></span>LIVE</span>
-            {% elif t.status == "check_in" %}<span class="dc-m-chip" style="background:rgba(0,0,0,.55);backdrop-filter:blur(8px);color:#FFB020;border:1px solid rgba(207,167,90,0.35);font-size:8px;padding:2px 7px;"><span class="dc-m-chip-dot" style="background:#FFB020;"></span>CHECK-IN</span>
-            {% elif t.status == "registration_open" or t.status == "open" %}<span class="dc-m-chip" style="background:rgba(0,0,0,.55);backdrop-filter:blur(8px);color:#2ECC71;border:1px solid rgba(46,204,113,0.35);font-size:8px;padding:2px 7px;">OPEN</span>
-            {% else %}<span class="dc-m-chip" style="background:rgba(0,0,0,.55);backdrop-filter:blur(8px);color:#0A84FF;border:1px solid rgba(10,132,255,0.35);font-size:8px;padding:2px 7px;">REGISTERED</span>{% endif %}
-          </div>
-          <div class="dc-m-tcard-bot">
-            <div style="font-family:'Inter',sans-serif;font-weight:700;font-size:12px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ t.name|truncatechars:22 }}</div>
-            {% if t.prize_pool %}<div style="font-family:'JetBrains Mono',monospace;font-weight:600;font-size:10px;color:#CFA75A;margin-top:2px;"><i class="ph-fill ph-coin-vertical" style="font-size:9px;"></i> {{ t.prize_pool|floatformat:0 }} {{ brand.features.coins }}</div>{% endif %}
-          </div>
-        </a>
-        {% endfor %}
-      </div>
-    </div>
-    {% endif %}
-
-    {# ── PENDING INVITES ──────────────────────────────────── #}
-    {% if pending_invites %}
-    <div class="dc-m-sec dc-m-fu dc-m-fu-3">
-      <div class="dc-m-ey"><i class="ph-bold ph-envelope-open" style="font-size:13px;color:#6849E5;"></i>Pending Invites</div>
-      <div id="dcMInviteList">
-        {% for inv in pending_invites %}
-        <div class="dc-m-invite" data-invite-id="{{ inv.id }}" id="dcMInv_{{ inv.id }}">
-          <div class="dc-m-invite-ic">
-            {% if inv.team_logo %}<img src="{{ inv.team_logo }}" alt="{{ inv.team_name }}" style="width:100%;height:100%;object-fit:cover;border-radius:11px;" onerror="this.remove()">{% else %}
-            {{ inv.team_name|slice:":2"|upper }}
-            {% endif %}
-          </div>
-          <div style="flex:1;min-width:0;">
-            <div style="font-family:'Inter',sans-serif;font-weight:700;font-size:13px;color:rgba(255,255,255,.92);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ inv.team_name }}</div>
-            <div style="font-family:'Inter',sans-serif;font-size:11px;color:rgba(255,255,255,.44);margin-top:2px;">as <b style="color:rgba(255,255,255,.65);">{{ inv.role|title }}</b> · @{{ inv.inviter }}</div>
-          </div>
-          <div class="dc-m-invite-actions">
-            <a href="{% url 'organizations:vnext_hub' %}" class="dc-m-btn-accept" title="Manage invite" style="display:flex;align-items:center;justify-content:center;text-decoration:none;"><i class="ph-bold ph-arrow-right" style="font-size:15px;"></i></a>
-          </div>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-    {% endif %}
-
-    {# ── JOIN REQUESTS ──────────────────────────────────────── #}
-    {% if join_requests %}
-    <div class="dc-m-sec dc-m-fu dc-m-fu-3">
-      <div class="dc-m-ey"><i class="ph-bold ph-user-plus" style="font-size:13px;color:#2ECC71;"></i>Join Requests</div>
-      {% for req in join_requests|slice:":3" %}
-      <div class="dc-m-invite">
-        {% if req.team_logo %}<img src="{{ req.team_logo }}" alt="{{ req.team_name }}" style="width:40px;height:40px;border-radius:50%;flex-shrink:0;object-fit:cover;">{% else %}<div style="width:40px;height:40px;border-radius:50%;flex-shrink:0;background:linear-gradient(135deg,#6849E5,#0A84FF);display:flex;align-items:center;justify-content:center;font-family:'Sora',sans-serif;font-weight:800;font-size:14px;color:#fff;">{{ req.team_tag|default:req.team_name|slice:":1"|upper }}</div>{% endif %}
-        <div style="flex:1;min-width:0;">
-          <div style="font-family:'Inter',sans-serif;font-weight:700;font-size:13px;color:rgba(255,255,255,.92);">{{ req.team_name }}</div>
-          <div style="font-family:'Inter',sans-serif;font-size:11px;color:rgba(255,255,255,.44);margin-top:2px;">{% if req.team_tag %}[{{ req.team_tag }}] · {% endif %}{{ req.status }}</div>
-        </div>
-        <a href="{{ req.team_url|default:'#' }}" style="font-family:'Inter',sans-serif;font-weight:700;font-size:12px;color:#0A84FF;text-decoration:none;padding:6px 12px;border-radius:10px;background:rgba(10,132,255,0.14);border:1px solid rgba(10,132,255,0.28);">View</a>
-      </div>
-      {% endfor %}
-    </div>
-    {% endif %}
-
-    {# ── QUICK ACTIONS ──────────────────────────────────────── #}
-    <div class="dc-m-sec" style="margin-bottom:20px;">
-      <div class="dc-m-ey" style="margin-bottom:12px;"><i class="ph-bold ph-lightning" style="font-size:13px;color:#CFA75A;"></i>Quick Actions</div>
-      <div class="dc-m-qa">
-        <a href="/tournaments/" class="dc-m-qa-item">
-          <div class="dc-m-qa-ic" style="background:rgba(207,167,90,0.14);color:#CFA75A;"><i class="ph-bold ph-trophy" style="font-size:17px;"></i></div>
-          <span class="dc-m-qa-lbl">Tournaments</span>
-        </a>
-        <a href="{% url 'dashboard:competitive_hub' %}" class="dc-m-qa-item">
-          <div class="dc-m-qa-ic" style="background:rgba(10,132,255,0.12);color:#0A84FF;"><i class="ph-bold ph-sword" style="font-size:17px;"></i></div>
-          <span class="dc-m-qa-lbl">Matchmaking</span>
-        </a>
-        <a href="{% url 'organizations:vnext_hub' %}" class="dc-m-qa-item">
-          <div class="dc-m-qa-ic" style="background:rgba(104,73,229,0.12);color:#6849E5;"><i class="ph-bold ph-users-three" style="font-size:17px;"></i></div>
-          <span class="dc-m-qa-lbl">Find Team</span>
-        </a>
-        <a href="{% url 'dashboard:competitive_hub' %}" class="dc-m-qa-item">
-          <div class="dc-m-qa-ic" style="background:rgba(46,204,113,0.12);color:#2ECC71;"><i class="ph-bold ph-target" style="font-size:17px;"></i></div>
-          <span class="dc-m-qa-lbl">Operations</span>
-        </a>
-        <a href="{% url 'economy:wallet' %}" class="dc-m-qa-item">
-          <div class="dc-m-qa-ic" style="background:rgba(207,167,90,0.14);color:#CFA75A;"><i class="ph-bold ph-coin-vertical" style="font-size:17px;"></i></div>
-          <span class="dc-m-qa-lbl">Wallet</span>
-        </a>
-        <a href="{% url 'dashboard:competitive_hub' %}" class="dc-m-qa-item">
-          <div class="dc-m-qa-ic" style="background:rgba(255,59,92,0.12);color:#FF3B5C;"><i class="ph-bold ph-shooting-star" style="font-size:17px;"></i></div>
-          <span class="dc-m-qa-lbl">Dropzone</span>
-        </a>
-        <a href="{{ passport_settings_url }}" class="dc-m-qa-item">
-          <div class="dc-m-qa-ic" style="background:rgba(207,167,90,0.14);color:#CFA75A;"><i class="ph-bold ph-identification-card" style="font-size:17px;"></i></div>
-          <span class="dc-m-qa-lbl">Game Passport</span>
-        </a>
-      </div>
-    </div>
-
-    </div>{# #dc-m-scroll #}
-  </div>{# #dc-m #}
-
-  {# ── BOTTOM TAB BAR (mobile) ──────────────────────────── #}
-  <nav id="dc-m-tabs" aria-label="Mobile navigation">
-    <a href="/arena/" class="dc-m-tab">
-      <i class="ph ph-squares-four"></i>
-      <span>Arena</span>
-    </a>
-    <a href="/tournaments/" class="dc-m-tab">
-      <i class="ph ph-trophy"></i>
-      <span>Tournaments</span>
-    </a>
-    <a href="/dashboard/" class="dc-m-tab active">
-      <i class="ph-fill ph-gauge"></i>
-      <span>Dashboard</span>
-    </a>
-    <a href="{% url 'organizations:vnext_hub' %}" class="dc-m-tab">
-      <i class="ph ph-shield-check"></i>
-      <span>Teams</span>
-    </a>
-    <a href="/@{{ request.user.username }}/" class="dc-m-tab">
-      <i class="ph ph-user-circle"></i>
-      <span>Profile</span>
-    </a>
-  </nav>
-
-</div>{# .dc-cc #}
-
-<script src="{% static 'dashboard/command-center.js' %}" defer></script>
+{% block extra_js %}
+<script src="{% static 'dashboard/dashboard.js' %}?v={{ STATIC_VERSION }}" defer></script>
 {% endblock %}
 
 {% block footer %}{% endblock %}

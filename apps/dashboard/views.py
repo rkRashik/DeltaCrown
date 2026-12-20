@@ -24,7 +24,6 @@ from .helpers import (
     _safe_model, _safe_qs, _safe_int,
     _build_game_lookup, _ts, _img_url, _avatar_fallback,
 )
-from .command_center import build_cc_data as _build_cc_data
 
 from django.utils.timesince import timesince as _timesince
 
@@ -1436,6 +1435,25 @@ def _xp_level_data(xp: int, level: int) -> dict:
     }
 
 
+def _up_next(next_match, imminent):
+    """The one match the Dashboard leads with: the nearest one, with the room state of the imminent lobby if it is the same match."""
+    nm = next_match or imminent
+    if not nm or not nm.get("match_id"):
+        return None
+    lobby = imminent if imminent and imminent.get("match_id") == nm["match_id"] else nm
+    state = nm.get("state") or nm.get("match_state") or ""
+    return {
+        "tournament_name": nm.get("tournament_name", ""),
+        "opponent_name": nm.get("opponent_name", ""),
+        "scheduled_time": nm.get("scheduled_time"),
+        "is_live": state == "live",
+        "room_open": state in ("live", "check_in", "ready") or bool(lobby.get("lobby_open")),
+        "room_url": nm.get("match_room_url", ""),
+        "hub_url": "/tournaments/%s/hub/" % nm.get("tournament_slug", ""),
+        "game_icon": nm.get("game_icon") or "",
+    }
+
+
 @login_required
 def dashboard_index(request: HttpRequest) -> HttpResponse:
     """
@@ -1948,11 +1966,9 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
     # ── PERFORMANCE LENSES ───────────────────────────────────────────────
     game_passports_list = secondary.get("game_passports", [])
     lenses = []
-    lenses_json = "{}"
     primary_lens = None
     try:
         from .lens_builder import build_lenses
-        import json as _json
         lenses = build_lenses(
             user,
             my_teams,
@@ -1965,7 +1981,6 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
         if lenses and not primary_lens:
             lenses[0]["is_primary"] = True
             primary_lens = lenses[0]
-        lenses_json = _json.dumps({l["id"]: l for l in lenses}, default=str)
     except Exception:
         logger.debug("Dashboard: lens builder failed", exc_info=True)
 
@@ -2016,12 +2031,10 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
         "week_offset": week_offset,
         # New Command Center context
         "is_new_player": is_new_player,
-        "lenses": lenses,
         "primary_lens": primary_lens or {},
         "primary_team": next((team for team in my_teams if team.get("is_primary")), my_teams[0] if my_teams else None),
         "primary_team_id": primary_team_id,
         "primary_game_id": primary_game_id,
-        "lenses_json": lenses_json,
         "onboarding_steps": onboarding_steps,
         "passport_settings_url": passport_settings_url,
         "onboarding_pct": onboarding_pct,
@@ -2030,7 +2043,9 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
     # Merge secondary data (wallet, badges, notifications, social, etc.)
     context.update(secondary)
 
-    # ── BUILD COMMAND CENTER DATA ────────────────────────────────────────
-    context["cc_data"] = _build_cc_data(context, user, now)
+    context["up_next"] = _up_next(next_match_info, imminent_lobby_alert)
+    team_requests = sum(int(t.get("pending_jr_count") or 0) for t in my_teams)
+    context["team_request_count"] = team_requests
+    context["has_team_requests"] = team_requests > 0
 
     return render(request, "dashboard/index.html", context)
