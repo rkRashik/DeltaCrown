@@ -332,7 +332,7 @@ def _live_ribbon(limit: int = 5) -> List[Dict[str, Any]]:
             "score_b": m.participant2_score or 0,
             "map_label": round_label,
             "time_label": "LIVE",
-            "match_url": (f"/tournaments/{m.tournament.slug}/" if m.tournament else "#"),
+            "match_url": (f"/tournaments/{m.tournament.slug}/matches/{m.id}/" if m.tournament else "#"),
         })
     return out
 

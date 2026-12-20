@@ -37,13 +37,16 @@ def static_version(request):
     return {"STATIC_VERSION": _STATIC_VERSION}
 
 
-# Signed-in tools and account flows keep their own app-style layouts: no marketing footer there.
+# Signed-in tools, account flows and the Arena (a live app-style hub) keep their own layouts: no marketing footer there.
 _FOOTER_NONE_PREFIXES = (
     "/me/", "/dashboard/", "/wallet/", "/deposit/", "/withdraw/", "/withdrawal/", "/transactions/",
     "/payment-methods/", "/pin/", "/fortress/", "/admin/", "/notifications/", "/toc/", "/api/",
-    "/user/",
+    "/user/", "/arena/",
 )
-_FOOTER_NONE_SEGMENTS = ("/manage/", "/control-plane/", "/hub/")
+_FOOTER_NONE_SEGMENTS = ("/manage/", "/control-plane/", "/hub/", "/matches/")
+
+
+_FOOTER_PHONE_PATHS = ("",)
 
 
 def site_footer(request):
@@ -59,7 +62,9 @@ def site_footer(request):
         mode = "none"
     else:
         mode = "full"
-    return {"site_footer_mode": mode}
+    # Phones keep the footer on the home page only; elsewhere it just lengthens the page.
+    keep = path.rstrip("/") in _FOOTER_PHONE_PATHS
+    return {"site_footer_mode": mode, "site_footer_phone": keep}
 
 
 def game_assets_context(request):

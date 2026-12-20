@@ -1,150 +1,117 @@
-/* ============================================================================
-   DeltaCrown Homepage — "Front Row Hybrid" body runtime.
-
-   Deliberately tiny and render-safe. All section + ambient motion is pure CSS
-   (see home.css). This file only owns two isolated, framework-free behaviours:
-
-     1. Live registration countdown — writes ONLY to its own text node every
-        second (never re-renders the tree; the handoff "Lessons" regression).
-     2. Homepage personalization — optional subtle fade between the server-provided
-        verified contextual headline. Universal markup always works
-        without JS; respects prefers-reduced-motion.
-   ============================================================================ */
+/* OwnLobby home runtime: scroll reveal, count-up, poster tilt, event filter chips and the one-time headline swap.
+   Every behaviour is optional: without JS the page is complete and readable. */
 (function () {
   'use strict';
+  var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var root = document.documentElement;
+  root.classList.add('js');
 
-  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function reveal() {
+    var items = document.querySelectorAll('.hm-rv');
+    if (reduce || !('IntersectionObserver' in window)) {
+      items.forEach(function (el) { el.classList.add('is-in'); });
+      return;
+    }
+    var io = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); }
+      });
+    }, { rootMargin: '0px 0px -8% 0px', threshold: 0.08 });
+    items.forEach(function (el) { io.observe(el); });
+  }
 
-  /* ── 1. Live countdown ──────────────────────────────────────────────────
-     Renders the time remaining until an ISO deadline as HH:MM:SS, where the
-     hour field is NOT capped at 24 (matches the design's "31:48:06"). */
-  function initCountdowns() {
-    var els = document.querySelectorAll('[data-countdown]');
-    if (!els.length) return;
-
-    function tick() {
-      var now = Date.now();
-      for (var i = 0; i < els.length; i++) {
-        var el = els[i];
-        var iso = el.getAttribute('data-countdown');
-        var target = iso ? Date.parse(iso) : NaN;
-        if (isNaN(target)) { continue; }
-        var diff = Math.floor((target - now) / 1000);
-        if (diff <= 0) {
-          el.textContent = el.getAttribute('data-countdown-done') || 'Closed';
-          el.removeAttribute('data-countdown');
-          continue;
-        }
-        var h = Math.floor(diff / 3600);
-        if (h >= 24) {
-          var d = Math.floor(h / 24);
-          var rh = h % 24;
-          el.textContent = d + 'd ' + rh + 'h';
-        } else {
-          var m = Math.floor((diff % 3600) / 60);
-          var s = diff % 60;
-          el.textContent = pad(h) + ':' + pad(m) + ':' + pad(s);
-        }
+  function countUp() {
+    if (reduce) return;
+    document.querySelectorAll('[data-count]').forEach(function (el) {
+      var end = parseInt(el.getAttribute('data-count'), 10);
+      if (!end || end < 2) return;
+      var t0 = null;
+      function step(ts) {
+        if (t0 === null) t0 = ts;
+        var p = Math.min((ts - t0) / 900, 1);
+        el.textContent = Math.round(end * (1 - Math.pow(1 - p, 3))).toLocaleString();
+        if (p < 1) requestAnimationFrame(step);
       }
-    }
-
-    tick();
-    setInterval(tick, 1000);
-  }
-
-  /* ── 2. Homepage personalization ─────────────────────────────────────────────
-     Each rotation item may carry: subcopy, primary_label/url, secondary_label/url.
-     Primary CTA stays stable for critical states (the resolver only supplies
-     rotation_items where rotating is safe). */
-  function initHeroPersonalization() {
-    var headings = document.querySelectorAll('.ol-hero-heading');
-    if (!headings.length) return;
-    function reveal() {
-      headings.forEach(function (heading) {
-        var context = heading.querySelector('.ol-hero-context');
-        var universal = heading.querySelector('.ol-hero-universal');
-        if (!context || !universal) return;
-        heading.classList.add('is-personalized');
-        universal.setAttribute('aria-hidden', 'true');
-        context.removeAttribute('aria-hidden');
-      });
-    }
-    // One enhancement only. Server-resolved action links stay immediately usable.
-    // Two frames ensure the universal message has painted before the short hold.
-    function schedule() {
-      requestAnimationFrame(function () {
-        requestAnimationFrame(function () { window.setTimeout(reveal, 1200); });
-      });
-    }
-    if (document.visibilityState === 'hidden') {
-      document.addEventListener('visibilitychange', function ready() {
-        if (document.visibilityState !== 'hidden') {
-          document.removeEventListener('visibilitychange', ready);
-          schedule();
-        }
-      });
-    } else { schedule(); }
-  }
-
-  /* ── 3. Tournament filters ──────────────────────────────────────────────
-     Client-side, no reload. Toggles card visibility by data-game / data-entry /
-     data-status, keeps aria-pressed in sync, prunes filters that match nothing,
-     and shows a polite empty note. Progressive enhancement: without JS every
-     card stays visible and the "All tournaments" link still works. */
-  function initTournamentFilters() {
-    var root = document.getElementById('homeTfilters');
-    var grid = document.getElementById('homeTgrid');
-    if (!root || !grid) return;
-    var btns = Array.prototype.slice.call(root.querySelectorAll('.dc-tfilter'));
-    var cards = Array.prototype.slice.call(grid.querySelectorAll('.dc-tcard'));
-    var emptyNote = document.getElementById('homeTempty');
-    if (!btns.length || !cards.length) return;
-
-    function matches(card, type, val) {
-      if (type === 'all') return true;
-      if (type === 'game') return card.getAttribute('data-game') === val;
-      if (type === 'entry') return card.getAttribute('data-entry') === val;
-      if (type === 'status') return card.getAttribute('data-status') === val;
-      return true;
-    }
-
-    // Hide any filter that would match zero cards (e.g. "Free entry" with no free events).
-    btns.forEach(function (b) {
-      var type = b.getAttribute('data-filter-type');
-      if (type === 'all') return;
-      var val = b.getAttribute('data-filter-value');
-      var any = cards.some(function (c) { return matches(c, type, val); });
-      if (!any) b.style.display = 'none';
+      el.textContent = '0';
+      requestAnimationFrame(step);
     });
+  }
 
-    function apply(type, val) {
-      var shown = 0;
-      cards.forEach(function (c) {
-        var ok = matches(c, type, val);
-        c.style.display = ok ? '' : 'none';
-        if (ok) shown++;
+  function tilt() {
+    if (reduce || !window.matchMedia('(hover: hover)').matches) return;
+    document.querySelectorAll('[data-tilt]').forEach(function (card) {
+      card.addEventListener('pointermove', function (e) {
+        var r = card.getBoundingClientRect();
+        card.style.setProperty('--ry', (((e.clientX - r.left) / r.width - 0.5) * 8).toFixed(2) + 'deg');
+        card.style.setProperty('--rx', ((0.5 - (e.clientY - r.top) / r.height) * 8).toFixed(2) + 'deg');
       });
-      if (emptyNote) emptyNote.style.display = shown ? 'none' : '';
-    }
+      card.addEventListener('pointerleave', function () {
+        card.style.setProperty('--rx', '0deg');
+        card.style.setProperty('--ry', '0deg');
+      });
+    });
+  }
 
-    btns.forEach(function (b) {
+  /* Game chips are built from the cards themselves, and hidden when there is only one game. */
+  function filters() {
+    var bar = document.querySelector('[data-hm-filter]');
+    var rail = document.querySelector('[data-hm-rail]');
+    if (!bar || !rail) return;
+    var cards = Array.prototype.slice.call(rail.querySelectorAll('.hm-ev'));
+    var games = {};
+    cards.forEach(function (c) { games[c.getAttribute('data-game')] = c.getAttribute('data-label'); });
+    var slugs = Object.keys(games);
+    if (slugs.length < 2) return;
+    function chip(label, slug) {
+      var b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = label;
+      b.setAttribute('aria-pressed', slug === '' ? 'true' : 'false');
       b.addEventListener('click', function () {
-        btns.forEach(function (x) { x.setAttribute('aria-pressed', 'false'); });
-        b.setAttribute('aria-pressed', 'true');
-        apply(b.getAttribute('data-filter-type'), b.getAttribute('data-filter-value'));
+        bar.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', x === b ? 'true' : 'false'); });
+        cards.forEach(function (c) { c.hidden = slug !== '' && c.getAttribute('data-game') !== slug; });
+        rail.scrollTo({ left: 0, behavior: reduce ? 'auto' : 'smooth' });
       });
-    });
+      return b;
+    }
+    bar.appendChild(chip('All', ''));
+    slugs.forEach(function (s) { bar.appendChild(chip(games[s], s)); });
+    bar.hidden = false;
   }
 
-  function init() {
-    initCountdowns();
-    initHeroPersonalization();
-    initTournamentFilters();
+  /* Signed-in players see their own headline after a short hold; the universal line is always in the markup. */
+  function headline() {
+    var h = document.querySelector('.hm-h1');
+    if (!h || !h.querySelector('.ol-hero-context')) return;
+    window.setTimeout(function () {
+      h.classList.add('is-personalized');
+      h.querySelector('.ol-hero-universal').setAttribute('aria-hidden', 'true');
+      h.querySelector('.ol-hero-context').removeAttribute('aria-hidden');
+    }, reduce ? 0 : 1600);
   }
 
-  if (document.readyState !== 'loading') {
-    init();
-  } else {
-    document.addEventListener('DOMContentLoaded', init);
+  /* Hero carousel: dots follow the scroll position; auto-advance pauses on touch, hover and focus. */
+  function carousel() {
+    var car = document.querySelector('[data-hm-car]');
+    if (!car) return;
+    var track = car.querySelector('.hm-car__track');
+    var dots = car.querySelectorAll('.hm-car__dots button');
+    if (dots.length < 2) return;
+    var idx = 0, paused = false;
+    function go(i) { track.scrollTo({ left: i * track.clientWidth, behavior: reduce ? 'auto' : 'smooth' }); }
+    track.addEventListener('scroll', function () {
+      var n = Math.round(track.scrollLeft / track.clientWidth);
+      if (n === idx) return;
+      idx = n;
+      dots.forEach(function (d, k) { d.setAttribute('aria-selected', k === n ? 'true' : 'false'); });
+    }, { passive: true });
+    dots.forEach(function (d, k) { d.addEventListener('click', function () { go(k); }); });
+    ['pointerenter', 'focusin', 'touchstart'].forEach(function (e) { car.addEventListener(e, function () { paused = true; }, { passive: true }); });
+    ['pointerleave', 'focusout'].forEach(function (e) { car.addEventListener(e, function () { paused = false; }); });
+    if (!reduce) window.setInterval(function () { if (!paused && !document.hidden) go((idx + 1) % dots.length); }, 6000);
   }
-}());
+
+  function init() { reveal(); countUp(); tilt(); filters(); headline(); carousel(); }
+  if (document.readyState !== 'loading') init();
+  else document.addEventListener('DOMContentLoaded', init);
+})();

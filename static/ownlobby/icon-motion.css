@@ -1,0 +1,102 @@
+/* OwnLobby icon motion: every icon moves a little, and the movement says what it is.
+   Trophies glint, locks rattle, flags wave, live things beat. Colour follows meaning (gold = prize, green = open or done,
+   amber = waiting, blue = time, red = live) and comes from the competition tokens, so dark and light both stay legible.
+   Scope: any page root with class "tl" (tournament list, Arena). Transform and opacity only, so it costs no layout.
+   Everything stops under prefers-reduced-motion. */
+.tl { --ic-gold: var(--olc-gold, #f4c65b); --ic-ok: var(--olc-success, #5ed497); --ic-warn: var(--olc-warning, #f3a657); --ic-info: var(--olc-info, #7dbbff); --ic-live: var(--olc-danger, #ff6b5f); }
+
+/* ── Meaning: colour ─────────────────────────────────────── */
+.tl :is(.tl-i):not(.tl-btn .tl-i, .tl-st .tl-i, .tl-slide .tl-i, .ar-feat .tl-i):has(use[href="#hm-trophy"], use[href="#hm-crown"], use[href="#hm-ticket"], use[href="#hm-sparkles"]) { color: var(--ic-gold); }
+.tl :is(.tl-i):not(.tl-btn .tl-i, .tl-st .tl-i, .tl-slide .tl-i, .ar-feat .tl-i):has(use[href="#hm-user-plus"], use[href="#hm-check"], use[href="#hm-plus-circle"]) { color: var(--ic-ok); }
+.tl :is(.tl-i):not(.tl-btn .tl-i, .tl-st .tl-i, .tl-slide .tl-i, .ar-feat .tl-i):has(use[href="#hm-lock"], use[href="#hm-clock"], use[href="#hm-zap"], use[href="#hm-flame"]) { color: var(--ic-warn); }
+.tl :is(.tl-i):not(.tl-btn .tl-i, .tl-st .tl-i, .tl-slide .tl-i, .ar-feat .tl-i):has(use[href="#hm-calendar-days"], use[href="#hm-users"], use[href="#hm-flag-triangle-right"], use[href="#hm-search"]) { color: var(--ic-info); }
+.tl :is(.tl-i):not(.tl-btn .tl-i, .ar-pb .tl-i, .ar-c .tl-i):has(use[href="#hm-radio"]) { color: var(--ic-live); }
+.tl :is(.tl-i):not(.tl-btn .tl-i, .ar-c .tl-i, .tl-slide .tl-i):has(use[href="#hm-medal"], use[href="#hm-gem"], use[href="#hm-coins"]) { color: var(--ic-gold); }
+.tl :is(.tl-i):not(.tl-btn .tl-i):has(use[href="#hm-shield-check"], use[href="#hm-sprout"], use[href="#hm-handshake"], use[href="#hm-trending-up"]) { color: var(--ic-ok); }
+.tl .tl-seg a.is-on .tl-i, .tl .ar-seg a[aria-selected="true"] .tl-i { color: inherit; }
+
+/* ── Meaning: motion ─────────────────────────────────────── */
+.tl .tl-i { transform-box: fill-box; transform-origin: 50% 50%; }
+.tl .tl-i:has(use[href="#hm-trophy"]) { transform-origin: 50% 90%; animation: ic-glint 3.6s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-crown"]) { transform-origin: 50% 90%; animation: ic-glint 4.2s ease-in-out -1.2s infinite; }
+.tl .tl-i:has(use[href="#hm-user-plus"]) { animation: ic-beckon 2.4s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-lock"]) { transform-origin: 50% 85%; animation: ic-rattle 4.5s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-calendar-days"]) { animation: ic-flip 4.8s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-flag-triangle-right"]) { transform-origin: 15% 90%; animation: ic-wave 2.8s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-ticket"]) { animation: ic-tilt 3.8s ease-in-out -.8s infinite; }
+.tl .tl-i:has(use[href="#hm-users"]) { animation: ic-bob 2.6s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-clock"]) { animation: ic-tick 3s steps(1, end) infinite; }
+.tl .tl-i:has(use[href="#hm-check"]) { animation: ic-pop 3.4s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-sparkles"], use[href="#hm-zap"], use[href="#hm-flame"]) { animation: ic-twinkle 1.9s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-layout-grid"]) { animation: ic-shuffle 5s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-search"]) { animation: ic-scan 4.2s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-settings"]) { animation: ic-spin 9s linear infinite; }
+.tl .tl-i:has(use[href="#hm-plus-circle"]) { animation: ic-pop 2.8s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-arrow-right"], use[href="#hm-chevron-right"]) { animation: ic-nudge 1.8s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-chevron-down"]) { animation: ic-nudge-y 1.8s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-play"]) { animation: ic-beckon 1.6s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-tv"], use[href="#hm-film"]) { animation: ic-flicker 3.2s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-gamepad-2"]) { animation: ic-pad 2.2s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-radio"]) { animation: ic-pulse 1.6s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-eye"]) { animation: ic-blink 4.5s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-target"]) { animation: ic-aim 4s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-swords"]) { animation: ic-clash 3.4s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-megaphone"]) { transform-origin: 20% 60%; animation: ic-tilt 3.2s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-medal"], use[href="#hm-gem"]) { animation: ic-shine 3.4s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-coins"]) { animation: ic-bob 2.4s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-shield-check"]) { animation: ic-pulse 2.8s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-sprout"]) { transform-origin: 50% 100%; animation: ic-sway 3.2s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-trending-up"]) { animation: ic-rise 2.4s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-handshake"]) { animation: ic-clash 3.6s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#hm-layers"]) { animation: ic-bob 3s ease-in-out infinite; }
+/* Genre marks: a shooter's crosshair breathes, a gem shines, a parachute sways, a ball rolls, a shield pulses, a rocket hovers */
+.tl .tl-i:has(use[href="#gl-fps"]) { animation: ic-aim 4s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#gl-moba"]) { animation: ic-shine 3.2s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#gl-br"]) { transform-origin: 50% 0; animation: ic-sway 3.4s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#gl-sport"]) { animation: ic-roll 7s linear infinite; }
+.tl .tl-i:has(use[href="#gl-hero"]) { animation: ic-pulse 2.6s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#gl-rocket"]) { animation: ic-hover 2.8s ease-in-out infinite; }
+.tl .tl-i:has(use[href="#gl-pad"]) { animation: ic-pad 2.4s ease-in-out infinite; }
+.tl .tl-i:nth-child(3n) { animation-delay: -1.3s; }
+.tl .tl-i:nth-child(3n + 1) { animation-delay: -2.4s; }
+
+/* Live: the controller sways and its dot keeps beating (dot lives in discover.css) */
+.tl .tl-live { animation: ic-pad 1.8s ease-in-out infinite; }
+
+/* Numbers and bars that fill */
+@property --p { syntax: "<number>"; inherits: false; initial-value: 0; }
+.tl .tl-ring { animation: ic-fill 1.4s cubic-bezier(.2, .8, .2, 1) both; }
+.tl .tl-slots__bar i { transform-origin: left center; animation: ic-grow 1.2s cubic-bezier(.2, .8, .2, 1) both; }
+
+@keyframes ic-glint { 0%, 55%, 100% { transform: none; filter: none; } 62% { transform: rotate(-9deg) translateY(-1.5px) scale(1.08); filter: drop-shadow(0 0 5px currentColor); } 72% { transform: rotate(7deg) translateY(-1px) scale(1.08); } 82% { transform: rotate(0); } }
+@keyframes ic-beckon { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.18); } }
+@keyframes ic-rattle { 0%, 70%, 100% { transform: none; } 74% { transform: rotate(-10deg); } 78% { transform: rotate(9deg); } 82% { transform: rotate(-7deg); } 86% { transform: rotate(5deg); } 90% { transform: none; } }
+@keyframes ic-flip { 0%, 80%, 100% { transform: none; } 88% { transform: perspective(40px) rotateX(70deg); } 94% { transform: perspective(40px) rotateX(-12deg); } }
+@keyframes ic-wave { 0%, 100% { transform: skewY(0) rotate(0); } 25% { transform: skewY(-9deg) rotate(-4deg); } 75% { transform: skewY(8deg) rotate(3deg); } }
+@keyframes ic-tilt { 0%, 60%, 100% { transform: rotate(0); } 70% { transform: rotate(-14deg) scale(1.08); } 82% { transform: rotate(8deg); } }
+@keyframes ic-bob { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-2px); } }
+@keyframes ic-tick { 0% { transform: rotate(0); } 25% { transform: rotate(8deg); } 50% { transform: rotate(0); } 75% { transform: rotate(-8deg); } }
+@keyframes ic-pop { 0%, 60%, 100% { transform: scale(1); } 72% { transform: scale(1.28); } 84% { transform: scale(.94); } }
+@keyframes ic-twinkle { 0%, 100% { transform: scale(1) rotate(0); opacity: 1; } 50% { transform: scale(1.2) rotate(14deg); opacity: .75; } }
+@keyframes ic-shuffle { 0%, 70%, 100% { transform: none; } 80% { transform: rotate(90deg) scale(.9); } 90% { transform: rotate(90deg) scale(1); } }
+@keyframes ic-scan { 0%, 100% { transform: translate(0, 0); } 30% { transform: translate(1.5px, -1px) scale(1.08); } 60% { transform: translate(-1px, 1px); } }
+@keyframes ic-spin { to { transform: rotate(360deg); } }
+@keyframes ic-nudge { 0%, 100% { transform: translateX(0); } 50% { transform: translateX(3px); } }
+@keyframes ic-nudge-y { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(2px); } }
+@keyframes ic-flicker { 0%, 100% { opacity: 1; } 46% { opacity: 1; } 50% { opacity: .55; } 54% { opacity: 1; } 58% { opacity: .7; } }
+@keyframes ic-pad { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-9deg) scale(1.06); } 75% { transform: rotate(9deg) scale(1.06); } }
+@keyframes ic-aim { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(1.14) rotate(45deg); } }
+@keyframes ic-shine { 0%, 100% { transform: scale(1); filter: none; } 50% { transform: scale(1.1); filter: drop-shadow(0 0 4px currentColor); } }
+@keyframes ic-sway { 0%, 100% { transform: rotate(-7deg); } 50% { transform: rotate(7deg); } }
+@keyframes ic-roll { to { transform: rotate(360deg); } }
+@keyframes ic-pulse { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.14); } }
+@keyframes ic-hover { 0%, 100% { transform: translateY(1px) rotate(-3deg); } 50% { transform: translateY(-3px) rotate(3deg); } }
+@keyframes ic-blink { 0%, 90%, 100% { transform: scaleY(1); } 94% { transform: scaleY(.1); } }
+@keyframes ic-clash { 0%, 60%, 100% { transform: none; } 70% { transform: scale(1.14) rotate(-6deg); } 80% { transform: scale(1.14) rotate(6deg); } }
+@keyframes ic-rise { 0%, 100% { transform: translate(0, 0); } 50% { transform: translate(2px, -2px); } }
+@keyframes ic-fill { from { --p: 0; } }
+@keyframes ic-grow { from { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .tl .tl-i, .tl .tl-live, .tl .tl-ring, .tl .tl-slots__bar i { animation: none !important; }
+}

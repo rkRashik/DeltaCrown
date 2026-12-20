@@ -42,18 +42,18 @@ REVIEWED_URL_TAGS = {
         "{% url 'account:login' %}",
         "{% url 'account:password_reset' %}",
     ],
-    # OL-14: discovery links to the organizer workspace and creation wizard.
-    # Tournament UX refinement: the compact no-spotlight header links the creation wizard first.
+    # Discovery redesign: cards and the spotlight open the tournament page (it carries the manage and hub actions);
+    # the rail links your events to their hub or page, and hosting goes to the creation wizard.
     "templates/tournaments/list.html": [
-        "{% url 'tournaments:create' %}",
-        "{% url 'toc:hub' t.slug %}",
-        "{% url 'tournaments:tournament_hub' t.slug %}",
         "{% url 'tournaments:detail' t.slug %}",
         "{% url 'tournaments:detail' t.slug %}",
-        "{% url 'tournaments:list' %}",
         "{% url 'tournaments:tournament_hub' mt.slug %}",
         "{% url 'tournaments:detail' mt.slug %}",
-        "{% url 'dashboard:index' %}",
+        "{% url 'tournaments:detail' t.slug %}",
+        "{% url 'tournaments:list' %}",
+        "{% url 'tournaments:create' %}",
+        "{% url 'tournaments:tournament_hub' mt.slug %}",
+        "{% url 'tournaments:detail' mt.slug %}",
         "{% url 'tournaments:create' %}",
         "{% url 'tournaments:detail' w.tournament_slug %}",
     ],

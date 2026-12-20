@@ -5,7 +5,7 @@
   <div class="mcc-panel__h"><i data-lucide="map" class="mcc-ic"></i><h3>{% if maps|length > 1 %}Series{% else %}Map{% endif %}</h3>{% if match_core.best_of > 1 %}<span class="mcc-sub">Best of {{ match_core.best_of }}</span>{% endif %}</div>
   <ol class="mcc-maps">
     {% for mp in maps %}
-    <li class="mcc-map">
+    <li class="mcc-map" data-map-tab="{{ forloop.counter }}" tabindex="0" role="button" aria-pressed="false">
       <span class="mcc-map__n">{{ forloop.counter }}</span>
       <span class="mcc-map__name">{{ mp.map_name|default:"Map" }}<small>{% if mp.team1_rounds > mp.team2_rounds %}{{ match_core.participant1_name }}{% elif mp.team2_rounds > mp.team1_rounds %}{{ match_core.participant2_name }}{% else %}Not played{% endif %}</small></span>
       <span class="mcc-map__sc"><span{% if mp.team1_rounds < mp.team2_rounds %} class="is-dim"{% endif %}>{{ mp.team1_rounds }}</span> – <span{% if mp.team2_rounds < mp.team1_rounds %} class="is-dim"{% endif %}>{{ mp.team2_rounds }}</span></span>
@@ -30,8 +30,18 @@
     </div>
   </div>
   {% endif %}
+  {% for mp in match_stats.maps %}{% if mp.team1 or mp.team2 %}
+  <div class="mcc-tbl-wrap" data-map-panel="{{ mp.map_number }}" hidden>
+    <div class="mcc-maphead"><b>{{ mp.map_name }}</b><button type="button" data-map-clear>All maps</button></div>
+    <table class="mcc-tbl">
+      <thead><tr><th scope="col">Player</th>{% if cols.acs %}<th scope="col">ACS</th>{% endif %}<th scope="col">K</th><th scope="col">D</th><th scope="col">A</th><th scope="col">K/D</th></tr></thead>
+      {% include "tournaments/public/live/_partials/_stat_rows.html" with rows=mp.team1 name=match_core.participant1_name %}
+      {% include "tournaments/public/live/_partials/_stat_rows.html" with rows=mp.team2 name=match_core.participant2_name %}
+    </table>
+  </div>
+  {% endif %}{% endfor %}
   {% if team1 or team2 %}
-  <div class="mcc-tbl-wrap">
+  <div class="mcc-tbl-wrap" data-map-all>
     <table class="mcc-tbl">
       <thead><tr><th scope="col">Player</th>{% if cols.acs %}<th scope="col">ACS</th>{% endif %}<th scope="col">K</th><th scope="col">D</th><th scope="col">A</th><th scope="col">K/D</th>{% if cols.hs %}<th scope="col">HS%</th>{% endif %}{% if cols.fb %}<th scope="col">First kills</th>{% endif %}</tr></thead>
       {% include "tournaments/public/live/_partials/_stat_rows.html" with rows=team1 name=match_core.participant1_name %}

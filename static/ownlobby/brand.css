@@ -167,8 +167,6 @@ h1, h2, h3 { text-wrap: balance; }
 .dc-arena { background: var(--ol-canvas); }
 .dc-arena .dc-btn-primary { background: var(--ol-saffron); color: var(--ol-canvas); box-shadow: none; }
 .dc-arena :is(.field-input, .field-select):focus { border-color: var(--ol-saffron); box-shadow: 0 0 0 3px rgb(226 183 97 / 0.12); }
-.dc-tourn-mobile { background: var(--ol-canvas); }
-.dc-tourn-mobile .tm-header { background: rgb(11 12 12 / 0.96); backdrop-filter: blur(8px); }
 .toc-ambient-glow, .toc-ambient-glow-2 { display: none; }
 #dc-ob-panel { background: var(--ol-surface) !important; border-color: var(--ol-hairline) !important; border-radius: 16px !important; box-shadow: none !important; }
 #dc-ob-close { width: 44px !important; height: 44px !important; }

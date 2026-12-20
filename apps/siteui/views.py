@@ -97,6 +97,33 @@ _HOME_STATE_BY_MODE = {
 }
 
 
+def _hero_slides(v3, featured_action):
+    """Hero carousel: live events first, then the featured and other open events (max 4)."""
+    slides, seen = [], set()
+    f = v3.get("featured_tournament")
+    if f:
+        seen.add(f["view_url"])
+        slides.append({
+            "name": f["name"], "game": f["game_name"], "format": f.get("format_label", ""), "poster_url": f.get("poster_url", ""),
+            "status": f["status_label"], "live": f["status_label"] == "Live now", "prize": f.get("prize_pool_label", ""),
+            "slot_count": f.get("slot_count"), "slot_max": f.get("slot_max"), "slot_fill_pct": f.get("slot_fill_pct", 0),
+            "url": f["view_url"], "cta": (featured_action or {}).get("label") or "View tournament",
+            "cta_url": (featured_action or {}).get("url") or f["view_url"],
+        })
+    for t in v3.get("upcoming_tournaments") or []:
+        if t["url"] in seen:
+            continue
+        seen.add(t["url"])
+        slides.append({
+            "name": t["name"], "game": t["game_label"], "format": t.get("format_label", ""), "poster_url": t.get("poster_url", ""),
+            "status": t["status_label"], "live": bool(t.get("is_live")), "prize": t.get("prize_label", ""),
+            "slot_count": t.get("slot_count"), "slot_max": t.get("slot_max"), "slot_fill_pct": t.get("slot_fill_pct", 0),
+            "url": t["url"], "cta": t.get("cta_label") or "View tournament", "cta_url": t["url"],
+        })
+    slides.sort(key=lambda s: not s["live"])
+    return slides[:4]
+
+
 @never_cache
 def home(request):
     """DeltaCrown homepage — "Front Row Hybrid" body on the Monument hero."""
@@ -116,6 +143,7 @@ def home(request):
     if featured:
         label, url = _homepage_timed('featured_action', lambda: featured_tournament_action(featured, request.user))
         context['featured_action'] = {'label': label, 'url': url}
+    context["hero_slides"] = _hero_slides(context["v3"], context.get("featured_action"))
     context["home_state"] = _HOME_STATE_BY_MODE.get(
         (hero_ctx or {}).get("mode"), "guest"
     )
@@ -1352,38 +1380,24 @@ def try_get_model(app_label: str, model_name: str):
 ARENA_LIVE_STATES = ("live", "pending_result")
 ARENA_UPCOMING_STATES = ("scheduled", "check_in", "ready")
 ARENA_RESULT_STATES = ("completed", "disputed", "forfeit", "cancelled")
-ARENA_AJAX_TRUE_VALUES = {"1", "true", "yes", "on"}
+ARENA_ALL_STATES = (*ARENA_LIVE_STATES, *ARENA_UPCOMING_STATES, *ARENA_RESULT_STATES)
 
 
-def _is_arena_async_request(request) -> bool:
-    ajax_hint = (request.GET.get("ajax") or "").strip().lower()
-    if ajax_hint in ARENA_AJAX_TRUE_VALUES:
-        return True
-
-    requested_with = (request.headers.get("x-requested-with") or "").strip().lower()
-    return requested_with == "xmlhttprequest"
-
-
-def _group_matches_by_tournament(matches):
-    grouped = []
-    for match in matches:
-        contract = _to_arena_match_contract(match)
-        grouper = (match.get("tournament_name") or "").strip() or "Tournament"
-        if grouped and grouped[-1]["grouper"] == grouper:
-            grouped[-1]["list"].append(contract)
-            if not grouped[-1].get("game_icon_url") and contract.get("game_icon_url"):
-                grouped[-1]["game_icon_url"] = contract.get("game_icon_url")
-            continue
-        grouped.append({
-            "grouper": grouper,
-            "game_icon_url": contract.get("game_icon_url") or "",
-            "list": [contract],
-        })
-    return grouped
-
-
-def _to_arena_match_contract(match):
+def _to_arena_match_contract(match, media=None):
+    """One match as the Arena feed needs it: teams, score, state, and what can be watched."""
+    state = match.get("state") or ""
+    if state == "live":
+        card_state = "live"
+    elif state == "pending_result":
+        card_state = "wait"
+    elif state in ARENA_RESULT_STATES:
+        card_state = "done"
+    else:
+        card_state = "soon"
+    media = media or {}
     return {
+        "id": match.get("id"),
+        "state": card_state,
         "team_a": match.get("team_a") or "TBD",
         "team_b": match.get("team_b") or "TBD",
         "game_name": match.get("game_name") or "",
@@ -1393,108 +1407,181 @@ def _to_arena_match_contract(match):
         "result_state_label": match.get("result_state_label") or "",
         "team_a_logo": match.get("team_a_logo") or "",
         "team_b_logo": match.get("team_b_logo") or "",
-        "team_a_tag": match.get("team_a_tag") or "A",
-        "team_b_tag": match.get("team_b_tag") or "B",
         "score_a": match.get("score_a"),
         "score_b": match.get("score_b"),
-        "is_live": bool(match.get("is_live")),
         "scheduled_time": match.get("scheduled_time"),
         "match_url": match.get("match_url") or "",
         "stream_url": match.get("stream_url") or "",
         "embed_url": match.get("embed_url") or "",
         "game_icon_url": match.get("game_icon_url") or "",
+        "game_slug": match.get("game_slug") or "",
+        "game_glyph": match.get("game_glyph") or "gl-pad",
+        "game_rgb": match.get("game_rgb") or "226, 183, 97",
+        "tournament_name": match.get("tournament_name") or "",
+        "tournament_slug": match.get("tournament_slug") or "",
+        "thumbnail_url": match.get("thumbnail_url") or "",
+        "round_number": match.get("round_number"),
         "details": match.get("details") or "",
-        "subtext": match.get("details") or "",
+        "media_embed": media.get("embed", ""),
+        "media_raw": media.get("raw", ""),
+        "media_kind": media.get("kind", ""),
     }
 
 
-def _build_arena_async_payload(
-    request,
-    *,
-    selected_game: str,
-    selected_tab: str,
-    search_query: str,
-    selected_date=None,
-):
-    match_payload = _fetch_arena_matches(
-        request,
-        selected_game=selected_game,
-        search_query=search_query,
-        selected_date=selected_date,
-        include_logos=True,
-        only_tab=selected_tab,
+def _arena_base_qs(selected_game: str, search_query: str):
+    from apps.tournaments.models import Match, Tournament
+
+    qs = Match.objects.filter(
+        is_deleted=False,
+        tournament__is_deleted=False,
+        tournament__status__in=[
+            Tournament.REGISTRATION_OPEN,
+            Tournament.REGISTRATION_CLOSED,
+            Tournament.LIVE,
+            Tournament.COMPLETED,
+            # ARCHIVED intentionally excluded: archived tournaments are hidden from public surfaces.
+        ],
+        state__in=ARENA_ALL_STATES,
+    ).select_related("tournament", "tournament__game")
+    if selected_game:
+        qs = qs.filter(tournament__game__slug=selected_game)
+    if search_query:
+        qs = qs.filter(
+            Q(tournament__name__icontains=search_query)
+            | Q(participant1_name__icontains=search_query)
+            | Q(participant2_name__icontains=search_query)
+            | Q(tournament__game__name__icontains=search_query)
+            | Q(tournament__game__display_name__icontains=search_query)
+        )
+    return qs
+
+
+def _arena_day_bounds(day):
+    tz = timezone.get_current_timezone()
+    start = timezone.make_aware(datetime.combine(day, time.min), tz)
+    return start, start + timedelta(days=1)
+
+
+def _arena_media_by_match(request, match_ids):
+    """First public highlight or replay per match (videos only, never dispute evidence)."""
+    from apps.tournaments.models.match_operations import MatchMedia
+    from apps.tournaments.views.live import _resolve_embed_stream
+
+    found = {}
+    if not match_ids:
+        return found
+    rows = (
+        MatchMedia.objects.filter(match_id__in=match_ids, is_evidence=False)
+        .exclude(media_type=MatchMedia.SCREENSHOT).exclude(url="").order_by("created_at")
     )
+    for item in _safe_queryset_list(rows, limit=400):
+        if item.match_id in found:
+            continue
+        found[item.match_id] = {
+            "embed": _resolve_embed_stream(item.url, request=request).get("embed_url", ""),
+            "raw": item.url,
+            "kind": "replay" if item.media_type == MatchMedia.REPLAY else "highlight",
+        }
+    return found
 
-    if selected_tab == "upcoming":
-        tab_matches = match_payload["upcoming_matches"]
-    elif selected_tab == "results":
-        tab_matches = match_payload["result_matches"]
-    else:
-        tab_matches = match_payload["live_matches"]
 
-    # Cross-tab: when upcoming is empty for a date, fetch results for that date.
-    # The frontend displays them as "Completed Today" within the Fixtures view
-    # so users understand what happened rather than seeing an empty screen.
-    completed_groups = []
-    has_results_for_date = False
-    if selected_tab == "upcoming" and not tab_matches and selected_date:
-        cross_payload = _fetch_arena_matches(
-            request,
-            selected_game=selected_game,
-            search_query=search_query,
-            selected_date=selected_date,
-            include_logos=True,
-            only_tab="results",
+def _arena_media_feed(request, selected_game: str, limit: int = 12):
+    """Highlights and recordings for the Arena rail: editor picks first, then the latest match videos."""
+    from apps.tournaments.models.match_operations import MatchMedia
+    from apps.tournaments.views.discovery import game_rgb
+    from apps.tournaments.views.live import _resolve_embed_stream, media_thumb_url
+
+    items = [
+        {
+            "kind": "highlight", "title": h["title"], "subtitle": h["subtitle"] or h["platform"],
+            "embed_url": h["embed_url"], "watch_url": h["watch_url"], "thumbnail_url": h["thumbnail_url"],
+            "duration_label": h["duration_label"], "game_rgb": "226, 183, 97", "match_url": "",
+        }
+        for h in _fetch_arena_highlights(request)
+    ]
+    qs = (
+        MatchMedia.objects.filter(
+            is_evidence=False, match__is_deleted=False, match__tournament__is_deleted=False,
+            match__tournament__status__in=["registration_open", "registration_closed", "live", "completed"],
         )
-        result_matches = cross_payload.get("result_matches", [])
-        has_results_for_date = bool(result_matches)
-        if result_matches:
-            completed_groups = _group_matches_by_tournament(result_matches)
+        .exclude(media_type=MatchMedia.SCREENSHOT).exclude(url="")
+        .select_related("match__tournament__game").order_by("-created_at")
+    )
+    if selected_game:
+        qs = qs.filter(match__tournament__game__slug=selected_game)
+    for item in _safe_queryset_list(qs, limit=limit):
+        match = item.match
+        embed = _resolve_embed_stream(item.url, request=request)
+        game = match.tournament.game
+        items.append({
+            "kind": "replay" if item.media_type == MatchMedia.REPLAY else "highlight",
+            "title": f"{match.participant1_name or 'TBD'} vs {match.participant2_name or 'TBD'}",
+            "subtitle": match.tournament.name,
+            "embed_url": embed.get("embed_url", ""), "watch_url": item.url,
+            "thumbnail_url": media_thumb_url(embed), "duration_label": "",
+            "game_rgb": game_rgb(game) if game else "226, 183, 97",
+            "match_url": _safe_reverse("tournaments:match_detail", slug=match.tournament.slug, match_id=match.id),
+        })
+    return items[:limit]
 
-    results_is_fallback = False
-    if selected_tab == "results" and not tab_matches and selected_date:
-        fallback_payload = _fetch_arena_matches(
-            request,
-            selected_game=selected_game,
-            search_query=search_query,
-            selected_date=None,
-            include_logos=True,
-            only_tab="results",
-        )
-        tab_matches = fallback_payload.get("result_matches", [])
-        results_is_fallback = bool(tab_matches)
 
-    # Calendar highlight: distinct dates that have matches in the current month window.
-    match_dates = []
+def _rank_live(match):
+    """Streamed matches between known teams lead; the first one gets the big card."""
+    return (not (match.get("embed_url") or match.get("stream_url")), "TBD" in (match.get("team_a"), match.get("team_b")))
+
+
+def _arena_day_payload(request, *, selected_game: str, search_query: str, day):
+    """Everything the Arena shows for one day: live matches anywhere, that day's matches in any state, streams, videos."""
+    from apps.tournaments.views.discovery import game_rgb  # noqa: F401  (kept next to the serializer's own import)
+
+    base = _arena_base_qs(selected_game, search_query)
+    start, end = _arena_day_bounds(day)
+    day_rows = _safe_queryset_list(base.filter(scheduled_time__gte=start, scheduled_time__lt=end).order_by("scheduled_time", "id"), limit=150)
+    live_rows = _safe_queryset_list(base.filter(state__in=ARENA_LIVE_STATES).order_by("scheduled_time", "id"), limit=24)
+    rows = {m.id: m for m in [*live_rows, *day_rows]}
+    logos = _build_arena_match_logo_payload(list(rows.values()))
+    media = _arena_media_by_match(request, list(rows))
+    raw = {mid: _serialize_match_for_arena(m, request, logo_payload=logos.get(mid)) for mid, m in rows.items()}
+
+    def card(mid):
+        return _to_arena_match_contract(raw[mid], media.get(mid))
+
+    live = sorted((raw[m.id] for m in live_rows), key=_rank_live)[:12]
+    groups = {}
+    for m in day_rows:
+        c = card(m.id)
+        g = groups.setdefault(c["tournament_slug"], {
+            "tournament_name": c["tournament_name"], "tournament_slug": c["tournament_slug"], "game_slug": c["game_slug"],
+            "game_name": c["game_name"], "game_rgb": c["game_rgb"], "game_glyph": c["game_glyph"],
+            "game_icon_url": c["game_icon_url"], "matches": [],
+        })
+        g["matches"].append(c)
+    ordered = sorted(groups.values(), key=lambda g: (not any(x["state"] == "live" for x in g["matches"]), g["matches"][0]["scheduled_time"]))
+
+    days = {}
     try:
         from django.db.models.functions import TruncDate
-        from apps.tournaments.models import Match, Tournament
-        cal_base = Match.objects.filter(
-            is_deleted=False,
-            tournament__is_deleted=False,
-            tournament__status__in=[
-                Tournament.REGISTRATION_OPEN, Tournament.REGISTRATION_CLOSED,
-                Tournament.LIVE, Tournament.COMPLETED,
-            ],
-            scheduled_time__isnull=False,
+
+        today = timezone.localdate()
+        window_start, _ = _arena_day_bounds(today - timedelta(days=7))
+        _, window_end = _arena_day_bounds(today + timedelta(days=7))
+        counted = (
+            base.filter(scheduled_time__gte=window_start, scheduled_time__lt=window_end)
+            .annotate(d=TruncDate("scheduled_time")).values("d")
+            .annotate(n=Count("id"), live=Count("id", filter=Q(state="live")))
         )
-        if selected_game:
-            cal_base = cal_base.filter(tournament__game__slug=selected_game)
-        match_dates = [
-            d.isoformat() for d in
-            cal_base.annotate(match_date=TruncDate('scheduled_time'))
-            .values_list('match_date', flat=True)
-            .distinct()[:90]
-        ]
+        days = {row["d"].isoformat(): {"n": row["n"], "live": row["live"]} for row in counted}
     except Exception:
-        pass
+        logging.getLogger(__name__).exception("Arena day counts failed")
 
     return {
-        "groups": _group_matches_by_tournament(tab_matches),
-        "has_results_for_date": has_results_for_date,
-        "completed_groups": completed_groups,
-        "results_is_fallback": results_is_fallback,
-        "match_dates": match_dates,
+        "day": day.isoformat(),
+        "today": timezone.localdate().isoformat(),
+        "days": days,
+        "live": [_to_arena_match_contract(m, media.get(m["id"])) for m in live],
+        "groups": ordered,
+        "streams": _fetch_top_live_streams(request, live, selected_game, search_query),
+        "media": _arena_media_feed(request, selected_game),
     }
 
 
@@ -1764,6 +1851,8 @@ def _serialize_match_for_arena(match, request, logo_payload=None):
         game_name = "Esports"
     game_icon_url = _absolute_media_url(request, getattr(game, "icon", None)) if game else ""
     from apps.tournaments.views.live import _detect_game_family
+    from apps.tournaments.views.discovery import game_rgb
+    from apps.tournaments.templatetags.tournament_filters import game_glyph
 
     has_score = match.state in ARENA_LIVE_STATES or match.state in ARENA_RESULT_STATES
     tournament_url = _safe_reverse("tournaments:detail", slug=match.tournament.slug)
@@ -1798,6 +1887,8 @@ def _serialize_match_for_arena(match, request, logo_payload=None):
         "game_slug": game_slug,
         "family": _detect_game_family(game),
         "game_icon_url": game_icon_url,
+        "game_rgb": game_rgb(game) if game else "226, 183, 97",
+        "game_glyph": game_glyph(game_slug),
         "team_a": match.participant1_name or "TBD",
         "team_b": match.participant2_name or "TBD",
         "team_a_tag": _derive_team_tag(match.participant1_name or "TBD"),
@@ -1828,118 +1919,6 @@ def _serialize_match_for_arena(match, request, logo_payload=None):
             or first_attr(game, ("banner", "card_image", "icon"))
             or ""
         ),
-    }
-
-
-def _fetch_arena_matches(
-    request,
-    selected_game: str,
-    search_query: str,
-    *,
-    selected_date=None,
-    include_logos: bool = True,
-    only_tab: str | None = None,
-):
-    from apps.tournaments.models import Match, Tournament
-
-    base_qs = Match.objects.filter(
-        is_deleted=False,
-        tournament__is_deleted=False,
-        tournament__status__in=[
-            Tournament.REGISTRATION_OPEN,
-            Tournament.REGISTRATION_CLOSED,
-            Tournament.LIVE,
-            Tournament.COMPLETED,
-            # ARCHIVED intentionally excluded — archived tournaments are hidden from public surfaces.
-        ],
-    ).select_related("tournament", "tournament__game")
-
-    if selected_game:
-        base_qs = base_qs.filter(tournament__game__slug=selected_game)
-
-    if search_query:
-        base_qs = base_qs.filter(
-            Q(tournament__name__icontains=search_query)
-            | Q(participant1_name__icontains=search_query)
-            | Q(participant2_name__icontains=search_query)
-            | Q(tournament__game__name__icontains=search_query)
-            | Q(tournament__game__display_name__icontains=search_query)
-        )
-
-    ordered_by_tournament_then_time = ("tournament__name", "scheduled_time", "id")
-    live_raw = []
-    upcoming_raw = []
-    result_raw = []
-
-    def _with_optional_arena_date_filter(queryset, destination: str):
-        # Live tab intentionally ignores date filtering and always shows currently live matches.
-        if not selected_date or destination == "live":
-            return queryset
-
-        local_tz = timezone.get_current_timezone()
-        start_local = datetime.combine(selected_date, time.min)
-        end_local = start_local + timedelta(days=1)
-        start_dt = timezone.make_aware(start_local, local_tz)
-        end_dt = timezone.make_aware(end_local, local_tz)
-
-        return queryset.filter(
-            scheduled_time__isnull=False,
-            scheduled_time__gte=start_dt,
-            scheduled_time__lt=end_dt,
-        )
-
-    normalized_tab = (only_tab or "").strip().lower()
-    tab_config = {
-        "live": (ARENA_LIVE_STATES, 18, "live"),
-        "upcoming": (ARENA_UPCOMING_STATES, 24, "upcoming"),
-        "results": (ARENA_RESULT_STATES, 24, "result"),
-    }
-
-    if normalized_tab in tab_config:
-        states, limit, destination = tab_config[normalized_tab]
-        filtered_qs = _with_optional_arena_date_filter(base_qs.filter(state__in=states), destination)
-        rows = _safe_queryset_list(
-            filtered_qs.order_by(*ordered_by_tournament_then_time),
-            limit=limit,
-        )
-        if destination == "live":
-            live_raw = rows
-        elif destination == "upcoming":
-            upcoming_raw = rows
-        else:
-            result_raw = rows
-    else:
-        live_raw = _safe_queryset_list(
-            base_qs.filter(state__in=ARENA_LIVE_STATES).order_by(*ordered_by_tournament_then_time),
-            limit=18,
-        )
-        upcoming_raw = _safe_queryset_list(
-            _with_optional_arena_date_filter(base_qs.filter(state__in=ARENA_UPCOMING_STATES), "upcoming").order_by(*ordered_by_tournament_then_time),
-            limit=24,
-        )
-        result_raw = _safe_queryset_list(
-            _with_optional_arena_date_filter(base_qs.filter(state__in=ARENA_RESULT_STATES), "result").order_by(*ordered_by_tournament_then_time),
-            limit=24,
-        )
-
-    logo_payload_by_match_id = {}
-    if include_logos:
-        all_matches = [*live_raw, *upcoming_raw, *result_raw]
-        logo_payload_by_match_id = _build_arena_match_logo_payload(all_matches)
-
-    return {
-        "live_matches": [
-            _serialize_match_for_arena(match, request, logo_payload=logo_payload_by_match_id.get(match.id))
-            for match in live_raw
-        ],
-        "upcoming_matches": [
-            _serialize_match_for_arena(match, request, logo_payload=logo_payload_by_match_id.get(match.id))
-            for match in upcoming_raw
-        ],
-        "result_matches": [
-            _serialize_match_for_arena(match, request, logo_payload=logo_payload_by_match_id.get(match.id))
-            for match in result_raw
-        ],
     }
 
 
@@ -2268,6 +2247,7 @@ def _refresh_widget_cached_vote_fields(widget):
 
 def _arena_games_payload():
     from apps.games.models.game import Game
+    from apps.tournaments.views.discovery import game_rgb
 
     try:
         qs = Game.objects.filter(is_active=True).filter(
@@ -2297,6 +2277,7 @@ def _arena_games_payload():
             "primary_color": g.primary_color,
             "icon": g.icon,
             "art": g.card_image or g.banner,
+            "rgb": game_rgb(g),
         }
         for g in games
     ]
@@ -2304,103 +2285,33 @@ def _arena_games_payload():
 
 # ---- Arena views -------------------------------------------------------------
 
+def _arena_selected_day(request):
+    return parse_date((request.GET.get("date") or "").strip()) or timezone.localdate()
+
+
 def watch(request):
     selected_game = (request.GET.get("game") or "").strip().lower()
     search_query = (request.GET.get("q") or "").strip()
-    selected_date = parse_date((request.GET.get("date") or "").strip())
-    # Honour explicit ?tab=... when set; otherwise we'll pick the first
-    # non-empty tab below so the user lands on something useful instead of
-    # a deserted "Live" page when no matches are live right now.
-    requested_tab = (request.GET.get("tab") or "").strip().lower()
-    selected_tab = requested_tab if requested_tab in {"live", "upcoming", "results"} else ""
-
-    if _is_arena_async_request(request):
-        payload = _build_arena_async_payload(
-            request,
-            selected_game=selected_game,
-            selected_tab=selected_tab,
-            search_query=search_query,
-            selected_date=selected_date,
-        )
-        response = JsonResponse(payload)
-        response["Cache-Control"] = "no-store, max-age=0"
-        return response
-
     games = _arena_games_payload()
     if selected_game and not any(g["slug"] == selected_game for g in games):
         selected_game = ""
-
-    match_payload = _fetch_arena_matches(
-        request,
-        selected_game=selected_game,
-        search_query=search_query,
-        selected_date=selected_date,
-    )
-    live_matches = match_payload["live_matches"]
-    upcoming_matches = match_payload["upcoming_matches"]
-    result_matches = match_payload["result_matches"]
-
-    # If the visitor didn't pin a specific tab, pick the first non-empty one
-    # so the Arena lands on actual content. Falls back to "live" when all
-    # three are empty (preserves the historical empty-state copy).
-    if not selected_tab:
-        if live_matches:
-            selected_tab = "live"
-        elif upcoming_matches:
-            selected_tab = "upcoming"
-        elif result_matches:
-            selected_tab = "results"
-        else:
-            selected_tab = "live"
-
-    selected_tab_matches = {
-        "upcoming": upcoming_matches,
-        "results": result_matches,
-    }.get(selected_tab, live_matches)
-
-    top_live_streams = _fetch_top_live_streams(
-        request,
-        live_matches=live_matches,
-        selected_game=selected_game,
-        search_query=search_query,
-    )
-
-    context = {
-        "top_live_streams": top_live_streams,
-        "arena_highlights": _fetch_arena_highlights(request),
-        "arena_poll_widget": _active_arena_widget_context(request),
+    day = _arena_selected_day(request)
+    payload = _arena_day_payload(request, selected_game=selected_game, search_query=search_query, day=day)
+    return render(request, "Arena.html", {
         "games": games,
         "selected_game": selected_game,
-        "selected_tab": selected_tab,
-        "arena_initial": {"groups": _group_matches_by_tournament(selected_tab_matches)},
         "search_query": search_query,
-        "selected_date": selected_date,
-        "arena_stats": {
-            "live_streams": len(top_live_streams),
-            "live_matches": len(live_matches),
-            "upcoming_matches": len(upcoming_matches),
-            "result_matches": len(result_matches),
-        },
-        "nav_live": bool(top_live_streams),
-    }
-    return render(request, "Arena.html", context)
+        "selected_day": day,
+        "arena_initial": payload,
+        "arena_poll_widget": _active_arena_widget_context(request),
+        "nav_live": bool(payload["streams"]),
+    })
 
 
 def arena_async_data(request):
     selected_game = (request.GET.get("game") or "").strip().lower()
     search_query = (request.GET.get("q") or "").strip()
-    selected_date = parse_date((request.GET.get("date") or "").strip())
-    selected_tab = (request.GET.get("tab") or "live").strip().lower()
-    if selected_tab not in {"live", "upcoming", "results"}:
-        selected_tab = "live"
-
-    payload = _build_arena_async_payload(
-        request,
-        selected_game=selected_game,
-        selected_tab=selected_tab,
-        search_query=search_query,
-        selected_date=selected_date,
-    )
+    payload = _arena_day_payload(request, selected_game=selected_game, search_query=search_query, day=_arena_selected_day(request))
     response = JsonResponse(payload)
     response["Cache-Control"] = "no-store, max-age=0"
     return response

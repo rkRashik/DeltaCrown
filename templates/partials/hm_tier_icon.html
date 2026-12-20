@@ -1,0 +1,2 @@
+{# One icon per rank tier, shared wherever a tier is shown. Pass name= the tier name. #}
+<svg class="hm-i" aria-hidden="true"><use href="#hm-{% if name == 'Rookie' %}sprout{% elif name == 'Challenger' %}swords{% elif name == 'Elite' %}flame{% elif name == 'Master' %}gem{% elif name == 'Legend' %}medal{% else %}crown{% endif %}"/></svg>

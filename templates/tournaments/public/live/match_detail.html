@@ -10,13 +10,14 @@
 <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/match-center.css' %}?v={{ STATIC_VERSION }}">
 <style>
-  .mcp { background: var(--olc-canvas); min-height: 100vh; padding: 12px 12px 96px; color: var(--olc-ink); font-family: var(--olc-ui); }
+  .mcp { position: relative; isolation: isolate; background: var(--olc-canvas); min-height: 100vh; padding: 12px 12px 96px; color: var(--olc-ink); font-family: var(--olc-ui); }
+  .mcp::before { content: ""; position: absolute; inset: 0 0 auto 0; height: 560px; z-index: -1; pointer-events: none; background: radial-gradient(70% 100% at 50% 0%, rgba(var(--gc, 226, 183, 97), .22), transparent 72%); }
   .mcp-top { max-width: 1200px; margin: 0 auto 12px; display: flex; align-items: center; gap: 10px; }
   .mcp-ic { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 14px; border: 1px solid var(--olc-rule); background: var(--olc-raised); color: var(--olc-ink); cursor: pointer; }
   .mcp-ic i, .mcp-ic svg { width: 18px; height: 18px; }
   .mcp-title { min-width: 0; flex: 1; }
   .mcp-title span { display: block; font-size: 11px; font-weight: 600; color: var(--olc-muted); }
-  .mcp-title b { display: block; font-size: 15px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .mcp-title b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
   .mcp-grid { max-width: 1200px; margin: 0 auto; display: grid; gap: 12px; }
   .mcp-side { display: grid; gap: 12px; align-content: start; }
   .mcp-kv { list-style: none; margin: 0; padding: 0 16px 8px; }
@@ -54,15 +55,15 @@
 {% endblock %}
 
 {% block tournament_content %}
-<div class="mcp">
+<div class="mcp" style="--gc:{{ match_game.rgb|default:'226, 183, 97' }}">
   <header class="mcp-top">
     <a class="mcp-ic" href="{% url 'tournaments:detail' tournament.slug %}" aria-label="Back to {{ tournament.name }}"><i data-lucide="chevron-left"></i></a>
-    <div class="mcp-title"><span>Match Center</span><h1 style="margin:0;font:inherit"><b>{{ tournament.name }}</b></h1></div>
+    <div class="mcp-title"><span>{{ match_game.name|default:"Match" }}</span><h1 style="margin:0;font:inherit"><b>{% if is_br_layout %}Lobby {{ match_core.session_number|default:match_core.match_number }}{% else %}{{ match_core.participant1_name }} vs {{ match_core.participant2_name }}{% endif %}</b></h1></div>
     <button type="button" class="mcp-ic" id="mcp-share" aria-label="Share this match"><i data-lucide="share-2"></i></button>
   </header>
 
   <div class="mcp-grid">
-    <main class="mcp-main">{% include "tournaments/public/live/_match_center_card.html" %}</main>
+    <div class="mcp-main">{% include "tournaments/public/live/_match_center_card.html" %}</div>
 
     <aside class="mcp-side">
       {% if is_participant %}

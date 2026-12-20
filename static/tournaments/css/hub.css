@@ -154,15 +154,13 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
 .hx-nav { display: flex; flex-direction: column; gap: 2px; padding: 4px 10px 24px; }
 .hx-nav__t { margin: 16px 8px 6px; font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--olc-muted); }
 /* Desktop sidebar: the event card, then quiet single-colour icons (colour is kept for state, not for navigation). */
-.hx-ev { position: relative; display: grid; gap: 12px; padding: 16px 14px 4px; }
-.hx-ev__art { display: block; aspect-ratio: 16 / 10; border-radius: 16px; overflow: hidden; background: var(--olc-high); box-shadow: 0 14px 28px -18px rgb(0 0 0 / .7), inset 0 0 0 1px var(--olc-rule); }
-.hx-ev__art img { display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--olc-ease); }
-.hx-ev__art:hover img { transform: scale(1.05); }
-.hx-ev__t { display: grid; gap: 6px; min-width: 0; padding: 0 4px; }
-.hx-ev__t b { font-size: 15px; font-weight: 740; line-height: 1.25; letter-spacing: -.01em; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.hx-ev { position: relative; display: grid; grid-template-columns: 44px minmax(0, 1fr) auto; align-items: start; gap: 10px; padding: 14px 10px 6px 14px; }
+.hx-ev__art { display: block; width: 44px; aspect-ratio: 1; border-radius: 14px; overflow: hidden; background: var(--olc-high); box-shadow: inset 0 0 0 1px var(--olc-rule); }
+.hx-ev__art img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.hx-ev__t { display: grid; gap: 4px; min-width: 0; }
+.hx-ev__t b { font-size: 14px; font-weight: 740; line-height: 1.2; letter-spacing: -.01em; overflow-wrap: anywhere; text-wrap: balance; }
 .hx-ev .hx-status { justify-self: start; }
-.hx-ev__fold { position: absolute; top: 24px; right: 22px; width: 36px; height: 36px; border-radius: 11px; background: rgb(0 0 0 / .5); color: #fff; opacity: 0; transition: opacity .2s; }
-.hx-ev:hover .hx-ev__fold, .hx-ev__fold:focus-visible { opacity: 1; }
+.hx-ev__fold { width: 36px; height: 36px; border-radius: 11px; background: var(--olc-seg); color: var(--olc-ink); }
 .hx-side .hx-nav__t { text-transform: none; letter-spacing: 0; font-size: 12.5px; font-weight: 650; margin: 18px 10px 6px; }
 .hx-side .hx-nav__g { --gs: 22px; background: none; box-shadow: none; color: var(--olc-muted); transition: color .2s; }
 .hx-side .hx-nav__g > * { width: 19px; height: 19px; stroke-width: 1.9; }
@@ -183,7 +181,7 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
 .hub-shell.hub-sidebar-collapsed .hx-side { width: 76px; }
 .hub-shell.hub-sidebar-collapsed .hx-side :is(.hub-nav-label, .hx-nav__t, .hx-nav__brand, .hx-nav__flag) { display: none; }
 .hub-shell.hub-sidebar-collapsed .hx-side .hub-nav-btn { justify-content: center; }
-.hub-shell.hub-sidebar-collapsed .hx-ev { padding: 14px 12px 4px; justify-items: center; }
+.hub-shell.hub-sidebar-collapsed .hx-ev { padding: 14px 12px 4px; justify-items: center; grid-template-columns: 1fr; }
 .hub-shell.hub-sidebar-collapsed .hx-ev__art { width: 48px; aspect-ratio: 1; border-radius: 14px; }
 .hub-shell.hub-sidebar-collapsed .hx-ev__t { display: none; }
 .hub-shell.hub-sidebar-collapsed .hx-ev__fold { position: static; opacity: 1; background: var(--olc-seg); color: var(--olc-ink); }
@@ -2548,7 +2546,7 @@ body.hub-mobile-nav-open, body.hub-outcome-open { overflow: hidden !important; }
 .hx-nx__act .hub-match-cta-row { display: grid; gap: 8px; }
 .hx-mside { display: flex; flex-direction: column; align-items: center; gap: 8px; min-width: 0; text-align: center; }
 .hx-uplist { display: grid; border-radius: 20px; background: var(--olc-raised); box-shadow: var(--olc-shadow-card); overflow: hidden; }
-.hx-up { display: grid; grid-template-columns: 52px 40px minmax(0, 1fr) 28px; align-items: center; gap: 12px; padding: 12px 14px; min-height: 64px; cursor: pointer; transition: background .15s; }
+.hx-up { display: grid; grid-template-columns: 52px 40px minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 12px 14px; min-height: 64px; cursor: pointer; transition: background .15s; }
 .hx-up + .hx-up { border-top: 1px solid var(--olc-rule); }
 .hx-up:hover { background: var(--olc-seg); }
 .hx-up:active { background: var(--olc-seg); transform: scale(.995); }
@@ -2819,3 +2817,28 @@ html.hub-sheet-open, html.hub-sheet-open body { overflow: hidden; }
 .hx-tl li[data-s="error"] { color: var(--olc-danger); font-weight: 650; }
 .hx-tl li[data-s="error"] span { background: color-mix(in srgb, var(--olc-danger) 16%, transparent); }
 @media (prefers-reduced-motion: reduce) { .hx-dlg__scrim, .hx-dlg__p { animation: none; } }
+
+/* Reschedule: one-tap time picks above the date field */
+.hx-quick { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.hx-quick button { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid var(--olc-rule-strong); background: transparent; color: var(--olc-ink); font: inherit; font-size: 13px; font-weight: 700; cursor: pointer; transition: background .2s, border-color .2s, transform .2s; }
+.hx-quick button:hover { border-color: var(--olc-accent); }
+.hx-quick button:active { transform: scale(.95); }
+.hx-quick button.is-on { background: var(--olc-accent); color: var(--olc-on-accent); border-color: var(--olc-accent); }
+
+.hx-quick.hidden { display: none; }
+.hx-quick__hint { font-size: 13px; color: var(--olc-muted); padding: 6px 0; }
+.hx-quick__or { font-weight: 500; color: var(--olc-muted); margin-left: 6px; }
+
+.hx-mday small { margin-left: 10px; font-size: 12px; font-weight: 500; color: var(--olc-muted); text-transform: none; letter-spacing: 0; }
+.hx-up__cta { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px; border-radius: 999px; border: 0; background: var(--olc-accent); color: var(--olc-on-accent); font: inherit; font-size: 13px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+.hx-up__cta i, .hx-up__cta svg { width: 16px; height: 16px; }
+
+#hub-reschedule-modal .hx-dlg__f { flex-direction: column; }
+#hub-reschedule-modal .hx-dlg__f .hx-btn { width: 100%; }
+#hub-reschedule-modal #hub-reschedule-modal-primary { order: -1; }
+#hub-reschedule-modal .hx-dlg__f { position: sticky; bottom: 0; background: var(--olc-sheet); padding-top: 12px; }
+#hub-reschedule-modal .hx-quick { display: grid; grid-template-columns: 1fr 1fr; }
+#hub-reschedule-modal .hx-quick.hidden { display: none; }
+#hub-reschedule-modal .hx-quick button { justify-content: center; text-align: center; }
+#hub-reschedule-modal .hx-quick button.is-on { box-shadow: 0 0 0 3px color-mix(in srgb, var(--olc-accent) 30%, transparent); font-weight: 800; }
+@media (max-width: 640px) { .hx-mday.is-alert { flex-wrap: wrap; row-gap: 2px; } .hx-mday small { flex: 1 0 100%; margin-left: 28px; } .hx-up { grid-template-columns: 44px 36px minmax(0, 1fr) auto; gap: 10px; padding: 12px; } .hx-up__cta { padding: 0 12px; } }

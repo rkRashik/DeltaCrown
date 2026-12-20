@@ -94,6 +94,31 @@ def remaining_slots(max_participants, current_count):
         return 0
 
 
+_GLYPH_KEYWORDS = (
+    ('fps', ('valorant', 'cs2', 'csgo', 'counter', 'r6', 'rainbow', 'codm', 'call-of-duty', 'cod')),
+    ('moba', ('dota', 'lol', 'league', 'mlbb', 'mobile-legends', 'wild-rift', 'honor')),
+    ('br', ('pubg', 'freefire', 'free-fire', 'apex', 'fortnite', 'warzone')),
+    ('sport', ('football', 'fc', 'fifa', 'pes', 'soccer')),
+    ('hero', ('ow2', 'overwatch')),
+    ('rocket', ('rocket',)),
+)
+_GLYPH_BY_CATEGORY = {'FPS': 'fps', 'MOBA': 'moba', 'BR': 'br', 'SPORTS': 'sport'}
+
+
+@register.filter
+def game_glyph(game):
+    """Symbol id of the genre mark shown when a game has no uploaded icon (a Game, a dict with a slug, or a slug)."""
+    if isinstance(game, dict):
+        slug, category = game.get('slug'), game.get('category')
+    else:
+        slug, category = getattr(game, 'slug', game), getattr(game, 'category', '')
+    slug = str(slug or '').lower()
+    for glyph, words in _GLYPH_KEYWORDS:
+        if any(w in slug for w in words):
+            return f'gl-{glyph}'
+    return f"gl-{_GLYPH_BY_CATEGORY.get(str(category or '').upper(), 'pad')}"
+
+
 @register.filter
 def initials(value, length=2):
     """Meaningful initials for an avatar tile: "Striker FC" -> "SF", "uat_player1" -> "UP", "eFootball" -> "EF"."""

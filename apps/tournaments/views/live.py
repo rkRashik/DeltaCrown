@@ -433,6 +433,16 @@ def _with_youtube_origin(embed_url, request=None):
     return urlunparse((parsed.scheme, parsed.netloc, parsed.path, parsed.params, rebuilt_query, parsed.fragment))
 
 
+def media_thumb_url(embed):
+    """Poster image for a resolved video embed (YouTube and Google Drive publish one); empty otherwise."""
+    url, platform = embed.get('embed_url', ''), embed.get('platform', '')
+    yt = re.search(r'/embed/([\w-]{6,20})', url) if platform == 'youtube' else None
+    drive = re.search(r'/file/d/([\w-]+)/preview', url) if platform == 'drive' else None
+    if yt:
+        return f'https://i.ytimg.com/vi/{yt.group(1)}/hqdefault.jpg'
+    return f'https://drive.google.com/thumbnail?id={drive.group(1)}&sz=w800' if drive else ''
+
+
 def _resolve_embed_stream(raw_url, request=None):
     source_url = _safe_text(raw_url, fallback='', max_length=500)
     if not source_url:
@@ -1495,15 +1505,24 @@ class MatchDetailView(DetailView):
                     player_name = p_ign or p_username or 'Unknown Player'
                     team_id = getattr(mps, 'team_id', None)
 
-                map_player_stats[mn]['players'].append({
+                row = {
                     'player_name': player_name,
+                    'display_name': player_name,
                     'team_id': team_id,
+                    'agent': getattr(mps, 'agent', '') or '',
                     'kills': mps.kills or 0,
                     'deaths': mps.deaths or 0,
                     'assists': mps.assists or 0,
+                    'kd_ratio': round((mps.kills or 0) / max(mps.deaths or 0, 1), 2),
                     'acs': float(mps.acs) if getattr(mps, 'acs', None) else 0.0,
                     'adr': float(mps.adr) if getattr(mps, 'adr', None) else 0.0,
-                })
+                    'hs_pct': float(mps.headshot_pct) if getattr(mps, 'headshot_pct', None) else 0.0,
+                    'first_kills': getattr(mps, 'first_kills', 0) or 0,
+                }
+                map_player_stats[mn]['players'].append(row)
+                side = 'team1' if team_id == match.participant1_id else 'team2' if team_id == match.participant2_id else None
+                if side:
+                    map_player_stats[mn].setdefault(side, []).append(row)
             context['map_player_stats'] = sorted(map_player_stats.values(), key=lambda x: x['map_number'])
         except ImportError:
             context['team1_stats'] = []
@@ -1695,14 +1714,10 @@ class MatchDetailView(DetailView):
                 gallery.append(item)
                 continue
             embed = _resolve_embed_stream(item.get('url'), request=self.request)
-            platform = embed.get('platform', '')
-            yt = re.search(r'/embed/([\w-]{6,20})', embed.get('embed_url', '')) if platform == 'youtube' else None
-            drive = re.search(r'/file/d/([\w-]+)/preview', embed.get('embed_url', '')) if platform == 'drive' else None
             highlights.append({
-                **item, 'embed_url': embed.get('embed_url', ''), 'platform': platform,
+                **item, 'embed_url': embed.get('embed_url', ''), 'platform': embed.get('platform', ''),
                 'platform_label': embed.get('platform_label', ''),
-                'thumb_url': (f'https://i.ytimg.com/vi/{yt.group(1)}/hqdefault.jpg' if yt
-                              else f'https://drive.google.com/thumbnail?id={drive.group(1)}&sz=w800' if drive else ''),
+                'thumb_url': media_thumb_url(embed),
             })
 
         context['match_media'] = {
@@ -1741,6 +1756,15 @@ class MatchDetailView(DetailView):
             'team1_tag': _safe_text((context.get('team1') or {}).get('tag') if isinstance(context.get('team1'), dict) else '', fallback='', max_length=24),
             'team2_tag': _safe_text((context.get('team2') or {}).get('tag') if isinstance(context.get('team2'), dict) else '', fallback='', max_length=24),
         }
+
+        from apps.tournaments.views.discovery import game_rgb
+
+        game = getattr(tournament, 'game', None)
+        try:
+            game_icon = game.icon.url if game and game.icon else ''
+        except ValueError:
+            game_icon = ''
+        context['match_game'] = {'rgb': game_rgb(game) if game else '226, 183, 97', 'name': getattr(game, 'display_name', '') or getattr(game, 'name', ''), 'icon_url': game_icon}
 
         context['viewer_login_url'] = f"{settings.LOGIN_URL}?next={self.request.path}"
 

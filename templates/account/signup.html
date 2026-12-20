@@ -7,8 +7,10 @@
 {% endblock %}
 
 {% block content %}
-<div class="auth-container">
+<div class="auth-container has-aura">
+    {% include "account/_auth_float.html" %}
     <div class="auth-card">
+        <img class="auth-mark" src="{% static 'ownlobby/logos/primary-horizontal-dark.svg' %}" alt="{{ brand.name }}" width="150" height="34">
         <div class="auth-header">
             <h1 class="auth-title">Create your account</h1>
             <p class="auth-subtitle">Free to join. Verify your email, then find tournaments and teams.</p>
@@ -34,7 +36,7 @@
             <div class="form-group">
                 <label for="{{ field.id_for_label }}" class="form-label">{{ field.label }}</label>
                 {% if field.field.widget.input_type == "password" %}
-                <div class="auth-pw" data-auth-pw>
+                <div class="auth-pw" data-auth-pw{% if forloop.counter0 == 2 %} data-auth-meter{% endif %}>
                     {{ field }}
                     <button type="button" class="auth-pw__toggle" aria-pressed="false" aria-label="Show {{ field.label|lower }}" data-label="{{ field.label|lower }}" hidden>Show</button>
                 </div>

@@ -107,13 +107,13 @@ def test_featured_flag_only_counts_for_eligible_events(make_tournament):
     assert _slugs(spotlight_events()) == [open_soon.slug]
 
 
-def test_empty_listing_renders_a_compact_header_not_a_hero(client, make_tournament):
+def test_listing_without_featured_events_has_no_spotlight(client, make_tournament):
     make_tournament('done', Tournament.COMPLETED, start_in_days=-3)
 
     html = client.get(reverse('tournaments:list')).content.decode()
 
-    assert 'id="discovery-hero"' not in html
-    assert 'ol-discovery-header' in html
+    assert 'data-tl-spot' not in html
+    assert 'class="tl-card' in html
 
 
 def test_listing_renders_recent_winner_with_a_prize_pool(client, make_tournament):

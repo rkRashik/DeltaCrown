@@ -171,10 +171,7 @@ class HomepageContextRemovalTests(TestCase):
             print("OL04B_QA " + json.dumps({"role": role, "cache": cache_state,
                   "fixture": self.fixture, "revision": label,
                   "baseline": BASELINE_SHA, **metrics}, sort_keys=True))
-        featured_markup = (
-            rb"<!-- right: competition hub card -->.*?<!-- proof row"
-            rb"|    <!-- Mobile featured tournament -->.*?<!-- End mobile featured tournament -->\r?\n"
-        )
+        featured_markup = rb"<!-- featured tournament -->.*?<!-- end featured tournament -->"
         self.assertEqual(
             re.sub(featured_markup, b"", rows[0][0], flags=re.S),
             re.sub(featured_markup, b"", rows[1][0], flags=re.S),
@@ -194,7 +191,7 @@ class HomepageContextRemovalTests(TestCase):
             # Warm cache: never more queries than the baseline. Signed-in roles now also hit the 30 s per-user hero
             # cache (OL-12), so they may need fewer; guests are unchanged.
             self.assertLessEqual(after_count, before_count)
-        self.assertIn(b'class="dc-home-m"', rows[1][0])
+        self.assertIn(b'class="hm"', rows[1][0])
         self.assertIn(b'data-section="tournaments"', rows[1][0])
         self.assertIn(b'rel="canonical"', rows[1][0])
         return rows[1]

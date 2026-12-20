@@ -3310,6 +3310,11 @@ const HubEngine = (() => {
       return;
     }
 
+    if (action === 'request_reschedule' && command.match_id) {
+      requestExpiredLobbyReschedule(command.match_id);
+      return;
+    }
+
     if (action === 'open_organizer' && command.cta_url) {
       window.location.assign(command.cta_url);
       return;
@@ -3627,6 +3632,7 @@ const HubEngine = (() => {
       open_support: 'life-buoy',
       open_announcements: 'megaphone',
       respond_reschedule: 'clock-3',
+      request_reschedule: 'calendar-clock',
       view_schedule: 'calendar',
       open_organizer: 'settings-2',
       open_result_spotlight: 'sparkles',
@@ -5934,12 +5940,15 @@ const HubEngine = (() => {
     const glyph = tone === 'closed' ? '<i data-lucide="alarm-clock-off" aria-hidden="true"></i>'
       : tone === 'wait' ? '<i data-lucide="hourglass" aria-hidden="true"></i>'
       : '<i data-lucide="chevron-right" aria-hidden="true"></i>';
-    const hint = tone === 'closed' ? 'Room expired' : tone === 'wait' ? 'Waiting for the result' : 'Open Match Center';
+    const hint = tone === 'closed' ? 'Room expired. Pick a new time.' : tone === 'wait' ? 'Waiting for the result' : 'Open Match Center';
+    const cta = tone === 'closed' && m.id
+      ? `<button type="button" class="hx-up__cta" data-click="HubEngine.requestExpiredLobbyReschedule" data-click-args='["${_esc(String(m.id))}"]'><i data-lucide="calendar-clock" aria-hidden="true"></i>Reschedule</button>`
+      : '';
     return `<article class="hx-up is-${tone}" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]' role="button" tabindex="0" aria-label="${_esc(sides.name)}, ${_esc(hint)}">
         <span class="hx-up__t"><b>${_esc(time[0])}</b>${time[1] ? `<small>${_esc(time[1])}</small>` : ''}</span>
         ${sides.crest}
         <span class="hx-up__b"><b>${sides.vs ? '<em>vs</em> ' : ''}${_esc(sides.name)}</b><small>${_groupTile(m.group_name)}<span>${_esc(m.round_name || 'Round')} · #${_esc(String(m.match_number || ''))}</span>${_boPips(m.best_of)}</small></span>
-        <span class="hx-up__s" title="${_esc(hint)}">${glyph}</span>
+        ${cta || `<span class="hx-up__s" title="${_esc(hint)}">${glyph}</span>`}
       </article>`;
   }
 
@@ -5980,7 +5989,7 @@ const HubEngine = (() => {
     let html = '';
     if (focus) html += `<section class="hx-mm">${_nextUpCard(focus, isStaff)}</section>`;
     if (attention.length) {
-      html += `<section class="hx-mm"><h3 class="hx-mday is-alert"><i data-lucide="triangle-alert" aria-hidden="true"></i>Needs attention</h3><div class="hx-uplist">${attention.map(_upRow).join('')}</div></section>`;
+      html += `<section class="hx-mm"><h3 class="hx-mday is-alert"><i data-lucide="triangle-alert" aria-hidden="true"></i>Needs attention<small>Room expired or waiting on a result</small></h3><div class="hx-uplist">${attention.map(_upRow).join('')}</div></section>`;
     }
     const days = [];
     later.forEach((m) => {
@@ -6694,42 +6703,56 @@ const HubEngine = (() => {
     _closeModal('hub-reschedule-modal');
   }
 
+  // Expired match: one dialog. Free times for both sides are suggested; picking one notifies the opponent
+  // (in-app and email). If nothing fits, the same dialog sends the request to the organizer.
   function requestExpiredLobbyReschedule(matchId) {
-    const match = _findMatchById(matchId);
-    const matchLabel = match ? `Match #${match.match_number || match.id}` : `Match #${matchId}`;
-
-    // Switch to support tab and pre-fill the dispute form
-    switchTab('support');
-
-    // Small delay to let the tab render before populating fields
-    setTimeout(() => {
-      selectSupportCategory('dispute');
-
-      const matchRef = document.getElementById('support-match-ref');
-      if (matchRef) matchRef.value = matchLabel;
-
-      const subject = document.getElementById('support-subject');
-      if (subject) subject.value = `Reschedule Request — ${matchLabel} (Expired Lobby)`;
-
-      const message = document.getElementById('support-message');
-      if (message) {
-        message.value = `The match lobby for ${matchLabel} has expired. I would like to request an admin-mediated reschedule.\n\nReason: `;
-        message.focus();
-        _updateCharCount();
-      }
-
-      _emitToast('info', 'Expired lobby reschedules require organizer approval. Fill in the details below.');
-    }, 200);
+    openRescheduleProposal(matchId, { expired: true });
   }
 
-  function openRescheduleProposal(matchId) {
+  async function _loadRescheduleSlots(matchId) {
+    const box = document.getElementById('hub-reschedule-slots');
+    if (!box) return;
+    box.innerHTML = '<span class="hx-quick__hint">Finding free times for both of you...</span>';
+    try {
+      const resp = await fetch(_buildHubApiPath(`matches/${encodeURIComponent(matchId)}/reschedule/slots/`), { credentials: 'same-origin' });
+      const data = await resp.json().catch(() => ({}));
+      const slots = Array.isArray(data.slots) ? data.slots : [];
+      box.innerHTML = slots.length
+        ? slots.map((s) => `<button type="button" data-resc-slot="${_esc(s.at)}">${_esc(s.label)}</button>`).join('')
+        : '<span class="hx-quick__hint">No shared free time in the next 3 days. Ask the organizer below.</span>';
+    } catch (e) {
+      box.innerHTML = '<span class="hx-quick__hint">Could not load times. Pick your own below.</span>';
+    }
+  }
+
+  async function _askOrganizerForReschedule(matchId) {
+    const noteInput = document.getElementById('hub-reschedule-modal-note');
+    try {
+      _setRescheduleModalBusy(true);
+      const resp = await fetch(_buildHubApiPath(`matches/${encodeURIComponent(matchId)}/reschedule/ask-organizer/`), {
+        method: 'POST',
+        headers: _csrfHeaders({ 'Content-Type': 'application/json' }),
+        credentials: 'same-origin',
+        body: JSON.stringify({ reason: String(noteInput?.value || '').trim().slice(0, 500) }),
+      });
+      if (!resp.ok) throw new Error('failed');
+      _setRescheduleModalBusy(false);
+      closeRescheduleModal();
+      _emitToast('success', 'The organizer has been notified and will set a new time.');
+    } catch (e) {
+      _setRescheduleModalBusy(false);
+      _emitToast('error', 'Could not reach the organizer. Try again or use Support.');
+    }
+  }
+
+  function openRescheduleProposal(matchId, opts = {}) {
     const match = _findMatchById(matchId);
     if (!match) {
       _emitToast('error', 'Unable to find this match in the current view. Refresh and try again.');
       return;
     }
 
-    if (!match?.reschedule?.can_propose) {
+    if (!opts.expired && !match?.reschedule?.can_propose) {
       _emitToast('warning', 'Reschedule proposals are not available for this match right now.');
       return;
     }
@@ -6798,6 +6821,37 @@ const HubEngine = (() => {
     primaryBtn.textContent = 'Send Proposal';
     primaryBtn.onclick = () => _submitRescheduleProposal();
 
+    const slotsBox = document.getElementById('hub-reschedule-slots');
+    const quickBox = document.getElementById('hub-reschedule-quick');
+    if (slotsBox) slotsBox.classList.toggle('hidden', !opts.expired);
+    if (quickBox) quickBox.classList.toggle('hidden', !!opts.expired);
+    if (helperEl) helperEl.classList.toggle('hidden', !!opts.expired);
+    noteInput.rows = opts.expired ? 2 : 3;
+    if (opts.expired && currentWrapEl) currentWrapEl.classList.add('hidden');
+    const organizerOnly = Boolean(opts.expired && match?.reschedule?.disabled_reason);
+    if (organizerOnly) {
+      // Organizer has switched player-to-player rescheduling off: one tap tells them instead.
+      if (slotsBox) slotsBox.classList.add('hidden');
+      if (datetimeWrapEl) datetimeWrapEl.classList.add('hidden');
+      titleEl.textContent = 'Ask for a new time';
+      subtitleEl.textContent = 'The organizer is notified right away and will set a new time for this match.';
+      noteLabelEl && (noteLabelEl.textContent = 'Anything the organizer should know? (optional)');
+      noteInput.placeholder = 'Example: I can play any evening this week after 8 PM.';
+      primaryBtn.textContent = 'Notify the organizer';
+      primaryBtn.onclick = () => _askOrganizerForReschedule(match.id);
+    } else if (opts.expired) {
+      titleEl.textContent = 'Pick a new time';
+      subtitleEl.textContent = 'Your opponent is notified at once and can accept in one tap.';
+      primaryBtn.textContent = 'Send to opponent';
+      if (tertiaryBtn) {
+        tertiaryBtn.classList.remove('hidden');
+        tertiaryBtn.textContent = 'Ask the organizer';
+        tertiaryBtn.onclick = () => _askOrganizerForReschedule(match.id);
+      }
+      datetimeInput.value = '';
+      _loadRescheduleSlots(match.id);
+    }
+
     _setRescheduleModalBusy(false);
     _openModal('hub-reschedule-modal', 'hub-reschedule-modal-title');
   }
@@ -6818,7 +6872,7 @@ const HubEngine = (() => {
 
     const parsed = _parseLocalDatetime(datetimeInput.value);
     if (!parsed) {
-      _emitToast('error', 'Invalid date/time. Use the date picker format.');
+      _emitToast('error', datetimeInput.value ? 'Invalid date/time. Use the date picker format.' : 'Pick one of the times above, or choose your own.');
       return;
     }
 
@@ -6930,7 +6984,7 @@ const HubEngine = (() => {
 
     if (noteLabelEl) noteLabelEl.textContent = 'Optional counter-offer note';
     if (noteHintEl) noteHintEl.textContent = 'Keep this short and actionable (max 500 characters).';
-    if (helperEl) helperEl.textContent = 'Pick a new kickoff time to send back to your opponent.';
+    if (helperEl) { helperEl.classList.remove('hidden'); } if (helperEl) helperEl.textContent = 'Pick a new kickoff time to send back to your opponent.';
     noteInput.value = '';
     noteInput.placeholder = 'Example: We can play at 9:30 PM instead.';
 
@@ -7013,7 +7067,7 @@ const HubEngine = (() => {
         : 'Optional note for acceptance';
     }
     if (noteHintEl) noteHintEl.textContent = 'Your note is visible in the request audit log (max 500 characters).';
-    if (helperEl) helperEl.textContent = 'Choose accept to move the match immediately, or reject to keep the current schedule.';
+    if (helperEl) { helperEl.classList.remove('hidden'); } if (helperEl) helperEl.textContent = 'Choose accept to move the match immediately, or reject to keep the current schedule.';
     noteInput.value = '';
     noteInput.placeholder = defaultAction === 'reject'
       ? 'Example: Team cannot play this slot; propose after 9:00 PM.'
@@ -8511,3 +8565,32 @@ window.HubEngine = HubEngine;
   };
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', apply); else apply();
 })();
+
+/* Reschedule dialog: quick time picks fill the date field (local time, rounded up to 5 minutes). */
+(function () {
+  document.addEventListener('click', function (e) {
+    var slot = e.target.closest('[data-resc-slot]');
+    if (slot) {
+      var inp = document.getElementById('hub-reschedule-modal-datetime');
+      var sd = new Date(slot.getAttribute('data-resc-slot')), q = function (n) { return (n < 10 ? '0' : '') + n; };
+      if (inp) inp.value = sd.getFullYear() + '-' + q(sd.getMonth() + 1) + '-' + q(sd.getDate()) + 'T' + q(sd.getHours()) + ':' + q(sd.getMinutes());
+      slot.parentElement.querySelectorAll('button').forEach(function (x) { x.classList.toggle('is-on', x === slot); });
+      return;
+    }
+    var b = e.target.closest('[data-resc-quick]');
+    if (!b) return;
+    var input = document.getElementById('hub-reschedule-modal-datetime');
+    if (!input) return;
+    var d = new Date(), k = b.getAttribute('data-resc-quick');
+    if (k === '30m') d.setMinutes(d.getMinutes() + 30);
+    else if (k === '1h') d.setHours(d.getHours() + 1);
+    else if (k === 'tonight') { d.setHours(21, 0, 0, 0); if (d < new Date()) d.setDate(d.getDate() + 1); }
+    else d.setDate(d.getDate() + 1);
+    d.setMinutes(Math.ceil(d.getMinutes() / 5) * 5, 0, 0);
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    input.value = d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + 'T' + p(d.getHours()) + ':' + p(d.getMinutes());
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+    b.parentElement.querySelectorAll('button').forEach(function (x) { x.classList.toggle('is-on', x === b); });
+  });
+})();
+

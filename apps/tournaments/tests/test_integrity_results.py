@@ -491,8 +491,10 @@ def test_hub_group_standings_follow_the_persisted_rank_that_decides_qualificatio
         GroupStanding.objects.create(group=group, user=user, rank=rank, points=pts, matches_played=3,
                                      matches_won=1, goal_difference=0, is_advancing=adv, is_eliminated=not adv)
     # make the alphabetical order disagree with the persisted order for the tied pair
-    User.objects.filter(pk=regs[1].user_id).update(username='zed')
-    User.objects.filter(pk=regs[2].user_id).update(username='amy')
+    # the table shows the profile display name, so that is what the alphabetical order would sort by
+    for uid, nm in ((regs[1].user_id, 'zed'), (regs[2].user_id, 'amy')):
+        User.objects.filter(pk=uid).update(username=nm)
+        User.objects.get(pk=uid).profile.__class__.objects.filter(user_id=uid).update(display_name=nm)
     client.force_login(regs[0].user)
     data = client.get(reverse('tournaments:hub_standings_api', kwargs={'slug': t.slug})).json()
     table = data['groups'][0]['standings']
