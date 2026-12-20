@@ -22,7 +22,7 @@ OFFICIAL_IG = "https://www.instagram.com/ownlobbygg/"
 
 # ---------------------------------------------------------------- D1: footer
 @pytest.mark.parametrize("path,mode", [
-    ("/about/", "full"), ("/faq/", "full"), ("/tournaments/", "full"), ("/community/", "full"), ("/arena/", "full"),
+    ("/about/", "full"), ("/faq/", "full"), ("/tournaments/", "full"), ("/community/", "full"), ("/arena/", "none"),
     ("/orgs/", "full"), ("/competition/rankings/", "full"), ("/", "full"),
     ("/account/login/", "legal"), ("/account/signup/", "legal"), ("/account/verify/otp/", "legal"),
     ("/dashboard/competitive/", "none"), ("/wallet/", "none"), ("/me/settings/", "none"), ("/notifications/", "none"),
@@ -33,7 +33,7 @@ def test_footer_mode_by_path(path, mode):
 
 
 @pytest.mark.django_db
-@pytest.mark.parametrize("path", ["/about/", "/faq/", "/tournaments/", "/community/", "/arena/", "/orgs/", "/competition/rankings/"])
+@pytest.mark.parametrize("path", ["/about/", "/faq/", "/tournaments/", "/community/", "/orgs/", "/competition/rankings/"])
 def test_public_pages_render_exactly_one_footer_with_legal_and_official_social_links(client, path):
     html = client.get(path).content.decode()
     assert html.count("<footer") == 1, path
@@ -173,3 +173,7 @@ def test_bounty_cache_is_isolated_per_role_and_per_user(profile_user, django_use
                                        ("/tournaments/some-cup/", False), ("/arena/", False)])
 def test_phone_footer_only_on_the_home_page(path, keep):
     assert site_footer(RequestFactory().get(path))["site_footer_phone"] is keep
+
+
+def test_arena_has_no_footer_at_all():
+    assert site_footer(RequestFactory().get("/arena/"))["site_footer_mode"] == "none"

@@ -37,11 +37,11 @@ def static_version(request):
     return {"STATIC_VERSION": _STATIC_VERSION}
 
 
-# Signed-in tools and account flows keep their own app-style layouts: no marketing footer there.
+# Signed-in tools, account flows and the Arena (a live app-style hub) keep their own layouts: no marketing footer there.
 _FOOTER_NONE_PREFIXES = (
     "/me/", "/dashboard/", "/wallet/", "/deposit/", "/withdraw/", "/withdrawal/", "/transactions/",
     "/payment-methods/", "/pin/", "/fortress/", "/admin/", "/notifications/", "/toc/", "/api/",
-    "/user/",
+    "/user/", "/arena/",
 )
 _FOOTER_NONE_SEGMENTS = ("/manage/", "/control-plane/", "/hub/")
 

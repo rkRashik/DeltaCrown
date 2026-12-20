@@ -147,7 +147,7 @@ html[data-ol-theme="light"] .tl-aura { opacity: .12; }
 .tl-fh { display: none; font-size: 12px; font-weight: 800; color: var(--olc-muted); margin-bottom: 10px; padding-inline: 10px; }
 /* Phone: all six statuses fit side by side, icon over a short label, so nothing hides off-screen */
 .tl-seg { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 2px; padding: 4px; border-radius: 18px; background: var(--olc-seg, var(--olc-raised)); border: 1px solid var(--olc-rule); }
-.tl-seg a { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 52px; padding: 6px 0; border-radius: 14px; font-size: 11px; font-weight: 700; color: var(--olc-muted); transition: background .25s, color .25s, transform .15s; }
+.tl-seg a { display: grid; justify-items: center; align-content: center; gap: 3px; min-height: 52px; padding: 6px 0; border-radius: 14px; font-size: 11px; font-weight: 700; color: var(--olc-ink-2); transition: background .25s, color .25s, transform .15s; }
 .tl-seg a .tl-i, .tl-seg a .tl-live { width: 20px; height: 20px; }
 .tl-seg a:active { transform: scale(.94); }
 .tl-seg a:hover { color: var(--olc-ink); }

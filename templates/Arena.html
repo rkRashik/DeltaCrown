@@ -2,41 +2,42 @@
 {% load static humanize media_derivatives tournament_filters %}
 
 {% comment %}
-  Arena: everything live, coming up and finished in one place. Same bones as the tournament list (status and games on
-  the left, feed in the middle, streams and highlights on the right) so the two pages feel like one product. The feed is
-  filled from /arena/data/ so filters, search and days change in place. Each game brings its own colour (--gc).
+  Arena: the scoreboard for every tournament on the platform, in the spirit of a live-scores app. One day at a time
+  (yesterday, today, tomorrow), what is on air first, then matches grouped by tournament in tight rows, then clips.
+  Everything is drawn by arena.js from /arena/data/ so day, game and status changes never reload the page.
+  Each game brings its own colour (--gc). No footer on this page (see site_footer).
 {% endcomment %}
 
 {% block title %}Arena | {{ brand.name }}{% endblock %}
 {% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 {% block og_title %}Arena | {{ brand.name }} Live Esports{% endblock %}
-{% block og_description %}Watch live {{ brand.name }} broadcasts, follow active matches, explore upcoming fixtures, and review final results in one Arena experience.{% endblock %}
+{% block og_description %}Every match, stream, highlight and result across {{ brand.name }} in one place.{% endblock %}
 {% block body_class %}ol-tourney tl-page{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/discover.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'ownlobby/icon-motion.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'siteui/css/arena.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block content %}
 {% include "partials/hm_icons.html" %}
 {% include "partials/game_glyphs.html" %}
-<div class="tl ar" id="arena"
-     data-endpoint="{% url 'siteui:arena_data' %}"
-     data-tab="{{ selected_tab }}" data-game="{{ selected_game }}" data-q="{{ search_query }}"
-     data-date="{{ selected_date|date:'Y-m-d' }}" data-live="{{ arena_stats.live_matches }}">
+<div class="tl ar" id="arena" data-endpoint="{% url 'siteui:arena_data' %}" data-game="{{ selected_game }}" data-q="{{ search_query }}" data-date="{{ selected_day|date:'Y-m-d' }}">
   <i class="tl-aura" aria-hidden="true"></i>
   <div class="tl-wrap tl-layout">
 
-    {# ───────── Filters: left column on desktop, sticky bar on phones ───────── #}
-    <nav class="tl-filters" aria-label="Filter the Arena" data-ar-bar>
+    {# ───────── Left column on desktop, sticky bar on phones ───────── #}
+    <nav class="tl-filters" aria-label="Filter the Arena">
       <div class="tl-fblock">
         <h2 class="tl-fh">Show</h2>
-        <div class="tl-seg ar-seg" id="arena-tabs" role="tablist" aria-label="Match view">
-          <a href="?tab=live" role="tab" data-tab="live"><span class="tl-live" aria-hidden="true"></span><span>Live</span></a>
-          <a href="?tab=upcoming" role="tab" data-tab="upcoming"><svg class="tl-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg><span>Fixtures</span></a>
-          <a href="?tab=results" role="tab" data-tab="results"><svg class="tl-i" aria-hidden="true"><use href="#hm-flag-triangle-right"/></svg><span>Results</span></a>
+        <div class="tl-seg ar-seg" id="arena-seg" role="tablist" aria-label="What to show">
+          <a href="#" role="tab" data-f="all" aria-selected="true"><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg><span>All</span><em data-n="all"></em></a>
+          <a href="#" role="tab" data-f="live"><span class="tl-live" aria-hidden="true"></span><span>Live</span><em data-n="live"></em></a>
+          <a href="#" role="tab" data-f="done"><svg class="tl-i" aria-hidden="true"><use href="#hm-flag-triangle-right"/></svg><span>Results</span><em data-n="done"></em></a>
+          <a href="#" role="tab" data-f="soon"><svg class="tl-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg><span>Next</span><em data-n="soon"></em></a>
+          <a href="#" role="tab" data-f="clips"><svg class="tl-i" aria-hidden="true"><use href="#hm-play"/></svg><span>Clips</span><em data-n="clips"></em></a>
         </div>
       </div>
       <div class="tl-fblock tl-fblock--games" data-tl-gblock>
@@ -48,11 +49,11 @@
         <div class="tl-sheetbg" data-tl-gclose></div>
         <div class="tl-games" role="group" aria-label="Game" id="arena-games">
           <div class="tl-sheet__h"><b>Choose a game</b><button type="button" class="tl-sheet__x" data-tl-gclose aria-label="Close"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button></div>
-          <a href="?tab={{ selected_tab }}" data-game="" class="{% if not selected_game %}is-on{% endif %}" style="--gc:226, 183, 97">
+          <a href="?" data-game="" class="{% if not selected_game %}is-on{% endif %}" style="--gc:226, 183, 97">
             <span class="tl-logo"><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><span>All games</span>
           </a>
           {% for g in games %}
-          <a href="?tab={{ selected_tab }}&game={{ g.slug }}" data-game="{{ g.slug }}" class="{% if selected_game == g.slug %}is-on{% endif %}" style="--gc:{{ g.rgb }}">
+          <a href="?game={{ g.slug }}" data-game="{{ g.slug }}" class="{% if selected_game == g.slug %}is-on{% endif %}" style="--gc:{{ g.rgb }}">
             <span class="tl-logo">{% if g.icon %}<img {% image_attrs g.icon "icon" %} alt="" width="28" height="28" loading="lazy">{% else %}<svg class="tl-i" aria-hidden="true"><use href="#{{ g|game_glyph }}"/></svg>{% endif %}</span><span>{{ g.name }}</span>
           </a>
           {% endfor %}
@@ -60,10 +61,10 @@
       </div>
     </nav>
 
-    {# ───────── Feed ───────── #}
+    {# ───────── Scoreboard ───────── #}
     <div class="tl-main ar-main">
       <div class="tl-head">
-        <h1>Arena <span class="ar-pill" id="arena-live-pill"{% if not arena_stats.live_matches %} hidden{% endif %}><span class="tl-live" aria-hidden="true"></span><b id="arena-live-count">{{ arena_stats.live_matches }}</b><span class="tl-sr"> live now</span></span></h1>
+        <h1>Arena <span class="ar-pill" id="arena-live-pill" hidden><span class="tl-live" aria-hidden="true"></span><b id="arena-live-count">0</b><span class="tl-sr"> live now</span></span></h1>
         <form class="tl-search" role="search" onsubmit="return false">
           <label class="tl-search__f">
             <svg class="tl-i" aria-hidden="true"><use href="#hm-search"/></svg>
@@ -73,57 +74,25 @@
         </form>
       </div>
 
-      <section class="ar-stage" id="arena-stage" aria-label="On air now" hidden></section>
+      <div class="ar-dayrow">
+        <button type="button" class="ar-step" data-step="-1" aria-label="Previous day"><svg class="tl-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>
+        <div class="ar-days" id="arena-days" role="group" aria-label="Pick a day"></div>
+        <button type="button" class="ar-step" data-step="1" aria-label="Next day"><svg class="tl-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>
+        <label class="ar-cal" aria-label="Pick a date"><svg class="tl-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg><input type="date" id="arena-date" value="{{ selected_day|date:'Y-m-d' }}"></label>
+      </div>
 
-      <section class="ar-theater" id="arena-theater" hidden aria-label="Stream player">
-        <div class="ar-theater__h">
-          <strong id="arena-theater-title">Stream</strong>
-          <a id="arena-theater-open" class="ar-ib" href="#" target="_blank" rel="noopener" aria-label="Open on the streaming site"><svg class="tl-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
-          <button type="button" class="ar-ib" id="arena-theater-close" aria-label="Close player"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button>
-        </div>
-        <div class="ar-theater__v"><iframe id="arena-theater-frame" title="Stream player" referrerpolicy="origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
-      </section>
-
-      <div class="ar-days" id="arena-days" hidden></div>
-      <div id="arena-list" class="ar-list" aria-live="polite" aria-busy="false">
+      <section class="ar-air" id="arena-air" aria-label="On air now" hidden></section>
+      <div id="arena-feed" class="ar-feed" aria-live="polite" aria-busy="false">
         <noscript><p class="ar-note">Turn on JavaScript to see matches.</p></noscript>
       </div>
     </div>
 
-    {# ───────── Streams, highlights and the fan poll ───────── #}
+    {# ───────── Clips and the fan poll ───────── #}
     <aside class="tl-rail ar-rail">
-      {% if top_live_streams %}
-      <section class="tl-box" id="arena-streams" aria-label="Live streams">
-        <h2><span class="tl-live" aria-hidden="true"></span>On stream</h2>
-        <div class="ar-streams">
-          {% for s in top_live_streams %}
-          <button type="button" class="ar-stream" data-game="{{ s.game_slug }}" data-arena-open-stream
-                  data-stream-title="{{ s.title }}" data-stream-embed="{{ s.embed_url|default:s.stream_url }}" data-raw-url="{{ s.stream_url }}">
-            {% if s.thumbnail_url %}<img src="{{ s.thumbnail_url }}" alt="" loading="lazy">{% endif %}
-            <span class="ar-stream__p"><svg class="tl-i" aria-hidden="true"><use href="#hm-play"/></svg></span>
-            <span class="ar-stream__b"><b>{{ s.title }}</b><small>{% if s.viewers_label %}{{ s.viewers_label }} · {% endif %}{{ s.subtitle|default:s.game_name }}</small></span>
-          </button>
-          {% endfor %}
-        </div>
+      <section class="tl-box ar-clips" id="arena-clips" aria-label="Highlights and replays" hidden>
+        <h2><svg class="tl-i" aria-hidden="true"><use href="#hm-play"/></svg>Highlights and replays</h2>
+        <div class="ar-cliplist" id="arena-cliplist"></div>
       </section>
-      {% endif %}
-
-      {% if arena_highlights %}
-      <section class="tl-box" aria-label="Highlights">
-        <h2><svg class="tl-i" aria-hidden="true"><use href="#hm-sparkles"/></svg>Highlights</h2>
-        <div class="ar-hls">
-          {% for h in arena_highlights %}
-          <button type="button" class="ar-hl" data-arena-open-stream
-                  data-stream-title="{{ h.title }}" data-stream-embed="{{ h.embed_url|default:h.video_url }}" data-raw-url="{{ h.watch_url|default:h.video_url }}">
-            <span class="ar-hl__t">{% if h.thumbnail_url %}<img src="{{ h.thumbnail_url }}" alt="" loading="lazy">{% endif %}<svg class="tl-i" aria-hidden="true"><use href="#hm-play"/></svg></span>
-            <span class="ar-hl__b"><b>{{ h.title }}</b><small>{{ h.subtitle|default:h.platform }}</small></span>
-            {% if h.duration_label %}<em>{{ h.duration_label }}</em>{% endif %}
-          </button>
-          {% endfor %}
-        </div>
-      </section>
-      {% endif %}
-
       {% if arena_poll_widget %}
       <section class="tl-box ar-poll" aria-label="Fan poll">
         <h2><svg class="tl-i" aria-hidden="true"><use href="#hm-megaphone"/></svg>{{ arena_poll_widget.badge_label|default:"Fan poll" }}</h2>
@@ -141,6 +110,21 @@
       </section>
       {% endif %}
     </aside>
+  </div>
+
+  {# ───────── Player: a bottom sheet on phones, a centred dialog on desktop ───────── #}
+  <div class="ar-pl" id="arena-player" hidden>
+    <div class="ar-pl__bg" data-pl-close></div>
+    <div class="ar-pl__box" role="dialog" aria-modal="true" aria-labelledby="arena-pl-title">
+      <i class="ar-pl__grab" aria-hidden="true"></i>
+      <div class="ar-pl__h">
+        <strong id="arena-pl-title">Player</strong>
+        <a id="arena-pl-match" class="ar-ib" href="#" aria-label="Open the match"><svg class="tl-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+        <a id="arena-pl-ext" class="ar-ib" href="#" target="_blank" rel="noopener" aria-label="Open on the streaming site"><svg class="tl-i" aria-hidden="true"><use href="#hm-radio"/></svg></a>
+        <button type="button" class="ar-ib" data-pl-close aria-label="Close"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button>
+      </div>
+      <div class="ar-pl__v"><iframe id="arena-pl-frame" title="Player" referrerpolicy="origin" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen></iframe></div>
+    </div>
   </div>
 </div>
 {{ arena_initial|json_script:"arena-initial" }}

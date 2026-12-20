@@ -433,6 +433,16 @@ def _with_youtube_origin(embed_url, request=None):
     return urlunparse((parsed.scheme, parsed.netloc, parsed.path, parsed.params, rebuilt_query, parsed.fragment))
 
 
+def media_thumb_url(embed):
+    """Poster image for a resolved video embed (YouTube and Google Drive publish one); empty otherwise."""
+    url, platform = embed.get('embed_url', ''), embed.get('platform', '')
+    yt = re.search(r'/embed/([\w-]{6,20})', url) if platform == 'youtube' else None
+    drive = re.search(r'/file/d/([\w-]+)/preview', url) if platform == 'drive' else None
+    if yt:
+        return f'https://i.ytimg.com/vi/{yt.group(1)}/hqdefault.jpg'
+    return f'https://drive.google.com/thumbnail?id={drive.group(1)}&sz=w800' if drive else ''
+
+
 def _resolve_embed_stream(raw_url, request=None):
     source_url = _safe_text(raw_url, fallback='', max_length=500)
     if not source_url:
@@ -1704,14 +1714,10 @@ class MatchDetailView(DetailView):
                 gallery.append(item)
                 continue
             embed = _resolve_embed_stream(item.get('url'), request=self.request)
-            platform = embed.get('platform', '')
-            yt = re.search(r'/embed/([\w-]{6,20})', embed.get('embed_url', '')) if platform == 'youtube' else None
-            drive = re.search(r'/file/d/([\w-]+)/preview', embed.get('embed_url', '')) if platform == 'drive' else None
             highlights.append({
-                **item, 'embed_url': embed.get('embed_url', ''), 'platform': platform,
+                **item, 'embed_url': embed.get('embed_url', ''), 'platform': embed.get('platform', ''),
                 'platform_label': embed.get('platform_label', ''),
-                'thumb_url': (f'https://i.ytimg.com/vi/{yt.group(1)}/hqdefault.jpg' if yt
-                              else f'https://drive.google.com/thumbnail?id={drive.group(1)}&sz=w800' if drive else ''),
+                'thumb_url': media_thumb_url(embed),
             })
 
         context['match_media'] = {

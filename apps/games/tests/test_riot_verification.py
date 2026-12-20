@@ -352,7 +352,7 @@ class ArchivePublicFilterTest(unittest.TestCase):
     def test_arena_excludes_archived(self):
         import inspect
         from apps.siteui import views as sv
-        src = inspect.getsource(sv._fetch_arena_matches)
+        src = inspect.getsource(sv._arena_base_qs)
         self.assertNotIn("Tournament.ARCHIVED", src)
 
     def test_discovery_excludes_archived(self):

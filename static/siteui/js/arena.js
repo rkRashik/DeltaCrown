@@ -1,202 +1,202 @@
-/* Arena: renders the on-air stage and the live, fixtures and results feed from /arena/data/, filters by game, day and
-   search without reloading, and plays streams and highlights in the page. Every match card carries its game's colour. */
+/* Arena: a scoreboard for every tournament. One day at a time, what is on air first, then matches grouped by
+   tournament, then clips. Day, game, search and status all change in place from /arena/data/; swiping the feed
+   moves a day. Streams and clips play in a sheet on the page. Each game brings its own colour (--gc). */
 (function () {
   'use strict';
   var root = document.getElementById('arena');
   if (!root) return;
-  var list = document.getElementById('arena-list');
-  var stageEl = document.getElementById('arena-stage');
-  var tabsEl = document.getElementById('arena-tabs');
-  var daysEl = document.getElementById('arena-days');
-  var searchEl = document.getElementById('arena-search');
-  var gamesEl = document.getElementById('arena-games');
+  var el = {
+    days: document.getElementById('arena-days'), air: document.getElementById('arena-air'), feed: document.getElementById('arena-feed'),
+    seg: document.getElementById('arena-seg'), games: document.getElementById('arena-games'), search: document.getElementById('arena-search'),
+    clips: document.getElementById('arena-clips'), cliplist: document.getElementById('arena-cliplist'), date: document.getElementById('arena-date'),
+    pill: document.getElementById('arena-live-pill'), pillN: document.getElementById('arena-live-count'),
+  };
   var gblock = root.querySelector('[data-tl-gblock]');
-  var TABS = ['live', 'upcoming', 'results'];
   var params = new URLSearchParams(location.search);
+  var FILTERS = ['all', 'live', 'done', 'soon', 'clips'];
   var state = {
-    tab: TABS.indexOf(params.get('tab')) > -1 ? params.get('tab') : root.dataset.tab || 'live',
+    f: FILTERS.indexOf(params.get('show')) > -1 ? params.get('show') : 'all',
     game: params.get('game') || root.dataset.game || '',
     q: params.get('q') || root.dataset.q || '',
     date: params.get('date') || root.dataset.date || '',
-    dates: null,
   };
-  var seq = 0;
-  var stage = [];
-  var initial = null;
-  try { initial = JSON.parse(document.getElementById('arena-initial').textContent); } catch (e) { /* the first fetch fills in */ }
+  var data = null, seq = 0, firstPaint = true;
+  try { data = JSON.parse(document.getElementById('arena-initial').textContent); } catch (e) { /* the first fetch fills in */ }
 
+  /* ── Small helpers ────────────────────────────────────── */
   function esc(s) {
-    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) {
-      return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
-    });
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; });
   }
   function icon(name) { return '<svg class="tl-i" aria-hidden="true"><use href="#' + name + '"/></svg>'; }
   function ymd(d) { return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
-  function when(iso) { var d = new Date(iso); return isNaN(d) ? null : d; }
-
-  /* ── Pieces ───────────────────────────────────────────── */
-  function stateOf(m, tab) {
-    if (m.is_live) return 'live';
-    if (m.result_state_label === 'Awaiting Result' || m.result_state_label === 'Staff Review') return 'wait';
-    return tab === 'results' || m.result_state_label === 'Completed' ? 'done' : 'soon';
-  }
-  function dayLabel(d) {
-    var t = new Date(); t.setHours(0, 0, 0, 0);
-    var diff = Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - t) / 864e5);
-    if (diff === 0) return 'Today';
-    if (diff === 1) return 'Tomorrow';
-    if (diff === -1) return 'Yesterday';
-    return d.toLocaleDateString([], { weekday: 'long', day: 'numeric', month: 'short' });
-  }
+  function dayOf(key) { var p = key.split('-'); return new Date(+p[0], +p[1] - 1, +p[2]); }
+  function addDays(key, n) { var d = dayOf(key); d.setDate(d.getDate() + n); return ymd(d); }
+  function when(iso) { var d = iso ? new Date(iso) : null; return d && !isNaN(d) ? d : null; }
   function clock(d) { return d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
-  function mark(m) {
-    return '<span class="tl-logo" style="--gc:' + esc(m.game_rgb) + '">' +
-      (m.game_icon_url ? '<img src="' + esc(m.game_icon_url) + '" alt="" loading="lazy">' : icon(m.game_glyph || 'gl-pad')) + '</span>';
+  function clockParts(d) { var m = clock(d).match(/^(.*?)\s*([AaPp]\.?[Mm]\.?)$/); return m ? '<b>' + esc(m[1]) + '</b><small>' + esc(m[2].toUpperCase().replace(/\./g, '')) + '</small>' : '<b>' + esc(clock(d)) + '</b>'; }
+  function today() { return (data && data.today) || ymd(new Date()); }
+  function dayName(key) {
+    var t = today();
+    if (key === t) return 'Today';
+    if (key === addDays(t, 1)) return 'Tomorrow';
+    if (key === addDays(t, -1)) return 'Yesterday';
+    return dayOf(key).toLocaleDateString([], { weekday: 'long' });
   }
-  function chip(m, s) {
-    var d = when(m.scheduled_time);
-    if (s === 'live') return '<span class="ar-chip" data-s="live"><span class="tl-live" aria-hidden="true"></span><span class="tl-sr">Live now</span></span>';
-    if (s === 'wait') return '<span class="ar-chip" data-s="wait" title="Waiting on the result">' + icon('hm-clock') + '<span class="tl-sr">Waiting on the result</span></span>';
-    if (s === 'done') return '<span class="ar-chip" data-s="done">' + icon('hm-check') + (d ? esc(d.toLocaleDateString([], { month: 'short', day: 'numeric' })) : '') + '</span>';
-    return d ? '' : '<span class="ar-chip" data-s="soon">' + icon('hm-clock') + 'TBC</span>'; // the time itself sits between the teams
+  function initials(name) { return esc((name || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase()); }
+  function crest(name, logo, cls) { return '<span class="ar-crest ' + (cls || '') + '">' + (logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy">' : initials(name)) + '</span>'; }
+  function gameMark(m) {
+    return '<span class="tl-logo" style="--gc:' + esc(m.game_rgb) + '">' + (m.game_icon_url ? '<img src="' + esc(m.game_icon_url) + '" alt="" loading="lazy">' : icon(m.game_glyph || 'gl-pad')) + '</span>';
   }
-  function crest(name, logo) {
-    var ini = esc((name || '?').replace(/[^A-Za-z0-9]/g, '').slice(0, 2).toUpperCase());
-    return '<span class="ar-crest">' + (logo ? '<img src="' + esc(logo) + '" alt="" loading="lazy">' : ini) + '</span>';
-  }
-  function side(name, logo, cls) {
-    return '<div class="ar-side ' + (cls || '') + '">' + crest(name, logo) + '<b>' + esc(name) + '</b></div>';
-  }
-  function mid(m, s) {
-    var d = when(m.scheduled_time);
-    if (s === 'soon') return '<div class="ar-mid"><div class="ar-time">' + (d ? esc(clock(d)) : 'TBC') + (d ? '<small>' + esc(dayLabel(d)) + '</small>' : '') + '</div></div>';
-    var a = m.score_a, b = m.score_b;
-    var decided = s === 'done' && a != null && b != null && a !== b;
-    return '<div class="ar-mid"><div class="ar-score"><span class="' + (decided && a < b ? 'is-lose' : '') + '">' + (a == null ? '–' : esc(a)) + '</span><i></i><span class="' + (decided && b < a ? 'is-lose' : '') + '">' + (b == null ? '–' : esc(b)) + '</span></div></div>';
-  }
-  function tags(m) {
-    var t = [];
-    if (m.bo_label) t.push(m.bo_label);
-    if (m.map) t.push('<svg class="tl-i" aria-hidden="true"><use href="#hm-target"/></svg>' + esc(m.map));
-    return t.map(function (x) { return '<span class="ar-tag">' + (x.indexOf('<') === 0 ? x : esc(x)) + '</span>'; }).join('');
-  }
-  function context(m) {
-    var bits = [m.tournament_name];
-    if (m.round_number) bits.push('Round ' + m.round_number);
-    else if (m.details) bits.push(m.details);
-    return bits.filter(Boolean).join(' · ');
-  }
-  function streamBtn(m, label) {
-    var src = m.embed_url || m.stream_url;
-    if (!src) return '';
-    return '<button type="button" class="ar-play" data-arena-open-stream data-stream-title="' + esc(m.team_a + ' vs ' + m.team_b) + '" data-stream-embed="' + esc(src) + '" data-raw-url="' + esc(m.stream_url || src) + '">' + icon('hm-play') + label + '</button>';
-  }
+  function tournamentUrl(m) { return (m.match_url || '').split('/matches/')[0] + '/'; }
+  function playable(m) { return m.state === 'live' ? (m.embed_url || m.stream_url) : (m.media_embed || m.media_raw); }
 
-  /* ── Feed card ────────────────────────────────────────── */
-  function card(m, tab, i) {
-    var s = stateOf(m, tab);
-    var lobby = m.family === 'br';
-    var decided = s === 'done' && m.score_a != null && m.score_b != null && m.score_a !== m.score_b;
-    var body = lobby
-      ? '<div class="ar-m__vs">' + mark(m) + '<div class="ar-lobby"><b>' + esc(m.details || 'Lobby') + '</b><span>' + esc([m.map, m.bo_label, m.game_name].filter(Boolean)[0] || '') + '</span></div></div>'
-      : '<div class="ar-m__vs">' + side(m.team_a, m.team_a_logo, decided && m.score_a < m.score_b ? 'is-lose' : '') + mid(m, s) + side(m.team_b, m.team_b_logo, decided && m.score_b < m.score_a ? 'is-lose' : '') + '</div>';
-    var play = s !== 'done' ? streamBtn(m, s === 'live' ? 'Watch' : 'Stream') : '';
-    var foot = (lobby ? '' : tags(m)) + play;
-    return '<article class="ar-m' + (lobby ? ' ar-m--lobby' : '') + '" data-s="' + s + '" data-f="' + esc(m.family || 'vs') + '" style="--gc:' + esc(m.game_rgb) + ';--i:' + Math.min(i, 12) + '">' +
-      '<a class="ar-m__go" href="' + esc(m.match_url || '#') + '" aria-label="' + esc(m.team_a + ' versus ' + m.team_b + ', open the match') + '"></a>' +
-      '<div class="ar-m__top">' + (lobby ? '' : mark(m)) + '<span class="ar-m__ctx">' + esc(context(m)) + '</span>' + chip(m, s) + '</div>' +
-      body + (foot ? '<div class="ar-m__foot">' + foot + '</div>' : '') + '</article>';
-  }
-
-  /* ── On-air stage ─────────────────────────────────────── */
-  function featured(m) {
-    var lobby = m.family === 'br';
-    var open = '<a class="tl-btn" href="' + esc(m.match_url || '#') + '">' + (lobby ? 'Open the lobby' : 'Match Center') + icon('hm-arrow-right') + '</a>';
-    var play = streamBtn(m, 'Watch live').replace('class="ar-play"', 'class="tl-btn tl-btn--gold"');
-    var body = lobby
-      ? '<div class="ar-lobbyhero">' + mark(m) + '<b>' + esc(m.details || 'Lobby') + '</b><span>' + esc([m.map, m.game_name].filter(Boolean).join(' · ')) + '</span></div>'
-      : '<div class="ar-feat__vs">' + side(m.team_a, m.team_a_logo) + mid(m, 'live') + side(m.team_b, m.team_b_logo) + '</div>';
-    return '<article class="ar-feat" style="--gc:' + esc(m.game_rgb) + (m.thumbnail_url ? ';--art:url(\'' + esc(m.thumbnail_url) + '\')' : '') + '">' +
-      '<div class="ar-feat__top">' + mark(m) + '<span>' + esc(context(m)) + '</span>' + chip(m, 'live') + '</div>' + body +
-      '<div class="ar-feat__cta">' + play + open + '</div></article>';
-  }
-  function mini(m) {
-    var lobby = m.family === 'br';
-    return '<article class="ar-mini" style="--gc:' + esc(m.game_rgb) + '">' + mark(m) +
-      '<span class="ar-mini__t"><span>' + esc(lobby ? (m.details || 'Lobby') : m.team_a + ' vs ' + m.team_b) + '</span><small>' + esc(m.tournament_name) + '</small></span>' +
-      (lobby ? '<span class="tl-live" aria-hidden="true"></span>' : '<b class="ar-mini__s">' + esc(m.score_a == null ? 0 : m.score_a) + ' – ' + esc(m.score_b == null ? 0 : m.score_b) + '</b>') +
-      '<a href="' + esc(m.match_url || '#') + '" aria-label="Open ' + esc(m.team_a + ' versus ' + m.team_b) + '"></a></article>';
-  }
-  function renderStage() {
-    if (!stage.length) { stageEl.hidden = true; stageEl.innerHTML = ''; return; }
-    stageEl.hidden = false;
-    if (state.tab !== 'live') {
-      stageEl.innerHTML = '<button type="button" class="ar-onair" data-go="live"><span class="tl-live" aria-hidden="true"></span><span>' + stage.length + (stage.length > 1 ? ' matches are' : ' match is') + ' live right now</span><span>Watch' + icon('hm-arrow-right') + '</span></button>';
-      return;
+  /* ── Day strip ────────────────────────────────────────── */
+  function renderDays() {
+    var counts = (data && data.days) || {}, h = '';
+    for (var i = -3; i <= 3; i++) {
+      var key = addDays(state.date, i), d = dayOf(key), c = counts[key];
+      h += '<button type="button" class="ar-day" data-date="' + key + '" aria-pressed="' + (key === state.date) + '"' + (c && c.live ? ' data-live' : c && c.n ? ' data-has' : '') + '>' +
+        '<span>' + (key === today() ? 'Today' : d.toLocaleDateString([], { weekday: 'short' })) + '</span><b>' + d.getDate() + '</b></button>';
     }
-    stageEl.innerHTML = featured(stage[0]) + (stage.length > 1 ? '<div class="ar-minis">' + stage.slice(1).map(mini).join('') + '</div>' : '');
+    el.days.innerHTML = h;
+    el.date.value = state.date;
+  }
+
+  /* ── On air ───────────────────────────────────────────── */
+  function playBtn(m, label, cls) {
+    var src = playable(m);
+    if (!src) return '';
+    var raw = m.state === 'live' ? m.stream_url : m.media_raw;
+    return '<button type="button" class="' + (cls || 'ar-pb') + '" data-play data-embed="' + esc(src) + '" data-raw="' + esc(raw || src) + '" data-title="' + esc(m.team_a + ' vs ' + m.team_b) + '" data-match="' + esc(m.match_url || '') + '" aria-label="' + esc(label) + '">' + icon(m.state === 'live' ? 'hm-radio' : 'hm-play') + '</button>';
+  }
+  function airMatch(m) {
+    var lobby = m.family === 'br';
+    var center = lobby
+      ? '<div class="ar-oa__lobby">' + gameMark(m) + '<b>' + esc(m.details || 'Lobby') + '</b></div>'
+      : '<div class="ar-oa__vs">' + '<div class="ar-oa__t">' + crest(m.team_a, m.team_a_logo) + '<b>' + esc(m.team_a) + '</b></div>' +
+        '<div class="ar-oa__s"><b>' + esc(m.score_a == null ? 0 : m.score_a) + '</b><i></i><b>' + esc(m.score_b == null ? 0 : m.score_b) + '</b></div>' +
+        '<div class="ar-oa__t">' + crest(m.team_b, m.team_b_logo) + '<b>' + esc(m.team_b) + '</b></div></div>';
+    return '<article class="ar-oa" style="--gc:' + esc(m.game_rgb) + (m.thumbnail_url ? ';--art:url(\'' + esc(m.thumbnail_url) + '\')' : '') + '">' +
+      '<a class="ar-oa__go" href="' + esc(m.match_url || '#') + '" aria-label="' + esc(m.team_a + ' versus ' + m.team_b + ', open the match') + '"></a>' +
+      '<div class="ar-oa__top">' + gameMark(m) + '<span>' + esc(m.tournament_name) + '</span><i class="ar-live"><span class="tl-live" aria-hidden="true"></span></i></div>' +
+      center + playBtn(m, 'Watch live', 'ar-pb ar-pb--big') + '</article>';
+  }
+  function airStream(s) {
+    return '<article class="ar-oa ar-oa--stream" style="--gc:226, 183, 97' + (s.thumbnail_url ? ';--art:url(\'' + esc(s.thumbnail_url) + '\')' : '') + '">' +
+      '<div class="ar-oa__top"><span class="tl-logo">' + icon('hm-radio') + '</span><span>' + esc(s.channel_name || s.platform || 'Live') + '</span><i class="ar-live"><span class="tl-live" aria-hidden="true"></span>' + (s.viewers_label ? '<em>' + esc(s.viewers_label.replace(/ watching/i, '')) + '</em>' : '') + '</i></div>' +
+      '<div class="ar-oa__cap"><b>' + esc(s.title) + '</b></div>' +
+      '<button type="button" class="ar-pb ar-pb--big" data-play data-embed="' + esc(s.embed_url || s.stream_url) + '" data-raw="' + esc(s.stream_url || s.embed_url) + '" data-title="' + esc(s.title) + '" data-match="' + esc(s.target_url || '') + '" aria-label="Watch live">' + icon('hm-radio') + '</button></article>';
+  }
+  function renderAir() {
+    var cards = ((data && data.live) || []).filter(function (m) { return m.state === 'live'; }).map(airMatch);
+    ((data && data.streams) || []).filter(function (s) { return s.source !== 'match' && (s.embed_url || s.stream_url); }).forEach(function (s) { cards.push(airStream(s)); });
+    el.air.hidden = !cards.length || state.f === 'clips' || state.f === 'done' || state.f === 'soon';
+    el.air.innerHTML = cards.length ? '<h2 class="ar-h"><span class="tl-live" aria-hidden="true"></span>On air</h2><div class="ar-air__row">' + cards.join('') + '</div>' : '';
+  }
+
+  /* ── Match rows ───────────────────────────────────────── */
+  function stamp(m) {
+    var d = when(m.scheduled_time);
+    if (m.state === 'live') return '<span class="ar-t" data-s="live"><span class="tl-live" aria-hidden="true"></span><span class="tl-sr">Live now</span></span>';
+    if (m.state === 'wait') return '<span class="ar-t" data-s="wait" title="Waiting on the result">' + icon('hm-clock') + '<span class="tl-sr">Waiting on the result</span></span>';
+    if (m.state === 'done') return '<span class="ar-t" data-s="done">' + icon('hm-check') + (d ? '<small>' + esc(clock(d).replace(/\s?([AP])M$/i, '$1').toLowerCase()) + '</small>' : '') + '</span>';
+    return '<span class="ar-t" data-s="soon">' + (d ? clockParts(d) : '<b>TBC</b>') + '</span>';
+  }
+  function row(m, i) {
+    var lobby = m.family === 'br';
+    var a = m.score_a, b = m.score_b, played = m.state !== 'soon' && a != null && b != null;
+    var decided = m.state === 'done' && played && a !== b;
+    var teams = lobby
+      ? '<span class="ar-lobby">' + gameMark(m) + '<span><b>' + esc(m.details || 'Lobby') + '</b><small>' + esc([m.map, m.game_name].filter(Boolean).join(' · ')) + '</small></span></span>'
+      : '<span class="ar-tm' + (decided && a > b ? ' is-win' : decided ? ' is-lose' : '') + '">' + crest(m.team_a, m.team_a_logo) + '<b>' + esc(m.team_a) + '</b></span>' +
+        '<span class="ar-tm' + (decided && b > a ? ' is-win' : decided ? ' is-lose' : '') + '">' + crest(m.team_b, m.team_b_logo) + '<b>' + esc(m.team_b) + '</b></span>';
+    var score = !lobby && played
+      ? '<span class="ar-sc' + (m.state === 'live' ? ' is-live' : '') + '"><b class="' + (decided && a < b ? 'is-lose' : '') + '">' + esc(a) + '</b><b class="' + (decided && b < a ? 'is-lose' : '') + '">' + esc(b) + '</b></span>'
+      : '<span class="ar-sc"></span>';
+    var watch = playBtn(m, m.state === 'live' ? 'Watch live' : m.media_kind === 'replay' ? 'Watch the replay' : 'Watch the highlights', m.state === 'live' ? 'ar-pb ar-pb--live' : 'ar-pb');
+    return '<div class="ar-r" data-s="' + m.state + '" style="--i:' + Math.min(i, 10) + '">' +
+      '<a class="ar-r__go" href="' + esc(m.match_url || '#') + '" aria-label="' + esc(m.team_a + ' versus ' + m.team_b + ', open the match') + '"></a>' +
+      stamp(m) + '<span class="ar-tms">' + teams + '</span>' + score + '<span class="ar-w">' + watch + '</span></div>';
+  }
+  function group(g) {
+    return '<section class="ar-g" style="--gc:' + esc(g.game_rgb) + '">' +
+      '<a class="ar-gh" href="' + esc(tournamentUrl(g.matches[0])) + '"><span class="tl-logo">' + (g.game_icon_url ? '<img src="' + esc(g.game_icon_url) + '" alt="" loading="lazy">' : icon(g.game_glyph || 'gl-pad')) + '</span>' +
+      '<span class="ar-gh__t"><b>' + esc(g.tournament_name) + '</b><small>' + esc(g.game_name) + '</small></span>' + icon('hm-chevron-right') + '</a>' +
+      g.matches.map(row).join('') + '</section>';
+  }
+
+  /* ── Clips ────────────────────────────────────────────── */
+  function clip(c, big) {
+    return '<button type="button" class="ar-c' + (big ? ' ar-c--big' : '') + '" data-play data-embed="' + esc(c.embed_url || c.watch_url) + '" data-raw="' + esc(c.watch_url) + '" data-title="' + esc(c.title) + '" data-match="' + esc(c.match_url) + '" style="--gc:' + esc(c.game_rgb) + '">' +
+      '<span class="ar-c__t">' + (c.thumbnail_url ? '<img src="' + esc(c.thumbnail_url) + '" alt="" loading="lazy">' : '') + '<span class="ar-c__p">' + icon('hm-play') + '</span>' +
+      '<span class="ar-c__k" data-k="' + esc(c.kind) + '">' + icon(c.kind === 'replay' ? 'hm-radio' : 'hm-sparkles') + '</span>' + (c.duration_label ? '<em>' + esc(c.duration_label) + '</em>' : '') + '</span>' +
+      '<span class="ar-c__b"><b>' + esc(c.title) + '</b><small>' + esc(c.subtitle) + '</small></span></button>';
+  }
+  function renderClips() {
+    var media = (data && data.media) || [];
+    el.clips.hidden = !media.length || state.f === 'clips';
+    el.cliplist.innerHTML = media.slice(0, 4).map(function (c) { return clip(c); }).join('');
   }
 
   /* ── Feed ─────────────────────────────────────────────── */
-  function empty(tab, data) {
-    var t = {
-      live: ['Nothing live right now', 'Check the fixtures to see what is coming up.'],
-      upcoming: ['No fixtures found', state.date ? 'Nothing is scheduled for that day.' : 'New fixtures show up here once they are scheduled.'],
-      results: ['No results yet', 'Finished matches will show up here.'],
-    }[tab];
-    var cta = '';
-    if (tab === 'live') cta = '<button type="button" data-go="upcoming">See fixtures</button>';
-    else if (tab === 'upcoming' && state.date && data && data.has_results_for_date) cta = '<button type="button" data-go="results">See that day’s results</button>';
-    else if (state.date) cta = '<button type="button" data-clear-date>Show all days</button>';
-    return '<div class="ar-empty">' + icon(tab === 'live' ? 'hm-gamepad-2' : tab === 'upcoming' ? 'hm-calendar-days' : 'hm-trophy') + '<h2>' + t[0] + '</h2><p>' + t[1] + '</p>' + cta + '</div>';
-  }
-  function flatten(groups) {
-    var all = [];
-    groups.forEach(function (g) { (g.list || []).forEach(function (m) { all.push(m); }); });
-    return all;
-  }
-  function render(groups, data) {
-    data = data || {};
-    var tab = state.tab;
-    var all = flatten(groups);
-    var live = all.filter(function (m) { return m.is_live; });
-    if (tab === 'live') {
-      setLive(live.length);
-      var onStage = {};
-      stage.forEach(function (m) { onStage[m.match_url] = 1; });
-      all = all.filter(function (m) { return !onStage[m.match_url]; });
-    }
-    var note = tab === 'results' && data.results_is_fallback ? '<p class="ar-note">Nothing on that day. Showing the latest results instead.</p>' : '';
-    if (!all.length) {
-      list.innerHTML = note + (tab === 'live' && stage.length ? '' : empty(tab, data));
-      return;
-    }
-    if (tab !== 'live') {
-      var dir = tab === 'results' ? -1 : 1;
-      all.sort(function (a, b) { return dir * ((when(a.scheduled_time) || 0) - (when(b.scheduled_time) || 0)); });
-    }
-    var html = note, last = '', n = 0;
-    all.forEach(function (m, i) {
-      if (tab !== 'live' && !state.date) {
-        var d = when(m.scheduled_time);
-        var label = d ? dayLabel(d) : 'To be confirmed';
-        if (label !== last) { html += '<h2 class="ar-dh">' + esc(label) + '</h2>'; last = label; }
-      }
-      html += card(m, tab, i); n++;
+  function matchesOf(g) {
+    return g.matches.filter(function (m) {
+      if (state.f === 'live') return m.state === 'live';
+      if (state.f === 'done') return m.state === 'done' || m.state === 'wait';
+      if (state.f === 'soon') return m.state === 'soon';
+      return true;
     });
-    list.innerHTML = html;
   }
-  function setLive(n) {
-    var pill = document.getElementById('arena-live-pill');
-    if (!pill) return;
-    document.getElementById('arena-live-count').textContent = n;
-    pill.hidden = !n;
+  function counts() {
+    var c = { all: 0, live: 0, done: 0, soon: 0, clips: ((data && data.media) || []).length };
+    ((data && data.groups) || []).forEach(function (g) { g.matches.forEach(function (m) {
+      c.all++;
+      if (m.state === 'live') c.live++; else if (m.state === 'soon') c.soon++; else c.done++;
+    }); });
+    return c;
+  }
+  function empty(c) {
+    var t = today(), near = null, best = 1e9;
+    Object.keys((data && data.days) || {}).forEach(function (k) {
+      var n = data.days[k].n, gap = Math.abs((dayOf(k) - dayOf(state.date)) / 864e5);
+      if (n && k !== state.date && gap < best) { best = gap; near = k; }
+    });
+    var msg = state.f === 'live' ? 'Nothing is live right now' : state.f === 'done' ? 'No results on this day' : state.f === 'soon' ? 'Nothing coming up on this day' : 'No matches on this day';
+    var cta = near ? '<button type="button" data-date="' + near + '">' + icon('hm-calendar-days') + (near === t ? 'Back to today' : 'Jump to ' + dayOf(near).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })) + '</button>' : '';
+    if (state.f !== 'all' && c.all) cta = '<button type="button" data-show="all">' + icon('hm-layout-grid') + 'Show everything on this day</button>';
+    return '<div class="ar-empty">' + icon(state.f === 'live' ? 'hm-gamepad-2' : 'hm-trophy') + '<h2>' + msg + '</h2>' + cta + '</div>';
+  }
+  function renderFeed() {
+    var c = counts();
+    el.seg.querySelectorAll('[data-f]').forEach(function (a) {
+      a.classList.toggle('is-on', a.dataset.f === state.f);
+      a.setAttribute('aria-selected', String(a.dataset.f === state.f));
+      var n = el.seg.querySelector('[data-n="' + a.dataset.f + '"]'); n.textContent = c[a.dataset.f] || '';
+    });
+    var live = ((data && data.live) || []).filter(function (m) { return m.state === 'live'; }).length;
+    el.pillN.textContent = live; el.pill.hidden = !live;
+    var html;
+    if (state.f === 'clips') {
+      var media = (data && data.media) || [];
+      html = media.length ? '<div class="ar-cgrid">' + media.map(function (x) { return clip(x, true); }).join('') + '</div>' : '<div class="ar-empty">' + icon('hm-play') + '<h2>No highlights yet</h2></div>';
+    } else {
+      var groups = ((data && data.groups) || []).map(function (g) { return { g: g, ms: matchesOf(g) }; }).filter(function (x) { return x.ms.length; });
+      html = groups.length
+        ? '<h2 class="ar-dh">' + esc(dayName(state.date)) + '<small>' + esc(dayOf(state.date).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' })) + '</small></h2>' +
+          groups.map(function (x) { return group(Object.assign({}, x.g, { matches: x.ms })); }).join('')
+        : empty(c);
+    }
+    el.feed.innerHTML = html;
+    if (firstPaint) firstPaint = false; else el.feed.classList.remove('is-swap');
+  }
+  function paint() {
+    renderDays(); renderAir(); renderFeed(); renderClips(); syncGames();
   }
 
   /* ── Controls ─────────────────────────────────────────── */
   function syncGames() {
     var name = 'All games', rgb = '226, 183, 97', ic = icon('hm-layout-grid');
-    gamesEl.querySelectorAll('[data-game]').forEach(function (a) {
+    el.games.querySelectorAll('[data-game]').forEach(function (a) {
       var on = a.dataset.game === state.game;
       a.classList.toggle('is-on', on);
       if (on) { name = a.querySelector('span:last-child').textContent; rgb = a.style.getPropertyValue('--gc'); ic = a.querySelector('.tl-logo').innerHTML; }
@@ -206,90 +206,72 @@
     document.getElementById('arena-gsel-name').textContent = name;
     root.style.setProperty('--aura', rgb);
   }
-  function syncTabs() {
-    tabsEl.querySelectorAll('[data-tab]').forEach(function (b) { b.setAttribute('aria-selected', String(b.dataset.tab === state.tab)); });
-    var rail = document.getElementById('arena-streams');
-    if (rail) {
-      var shown = 0;
-      rail.querySelectorAll('.ar-stream').forEach(function (c) { c.hidden = !!state.game && c.dataset.game !== state.game; if (!c.hidden) shown++; });
-      rail.hidden = !shown;
-    }
-    syncGames();
-    renderDays();
-  }
-  function renderDays() {
-    if (state.tab === 'live') { daysEl.hidden = true; return; }
-    daysEl.hidden = false;
-    var h = '<button type="button" class="ar-day ar-day--wide" data-date="" aria-pressed="' + (!state.date) + '">' + (state.tab === 'results' ? 'Latest' : 'All days') + '</button>';
-    var start = new Date(); start.setHours(0, 0, 0, 0);
-    var dir = state.tab === 'results' ? -1 : 1;
-    for (var i = 0; i < 14; i++) {
-      var d = new Date(start); d.setDate(d.getDate() + dir * i);
-      var key = ymd(d);
-      h += '<button type="button" class="ar-day" data-date="' + key + '" aria-pressed="' + (key === state.date) + '"' + (state.dates && state.dates.has(key) ? ' data-has' : '') + '>' +
-        '<span>' + (i === 0 ? 'Today' : d.toLocaleDateString([], { weekday: 'short' })) + '</span><b>' + d.getDate() + '</b></button>';
-    }
-    h += '<label class="ar-day ar-day--pick" aria-label="Pick a date">' + icon('hm-calendar-days') + '<input type="date" data-pick value="' + esc(state.date) + '"></label>';
-    daysEl.innerHTML = h;
-  }
-  function load(opts) {
-    opts = opts || {};
+  function load(quiet, dir) {
     var id = ++seq;
-    if (opts.loud !== false) { list.setAttribute('aria-busy', 'true'); if (opts.skeleton) list.innerHTML = '<div class="ar-sk"></div><div class="ar-sk"></div><div class="ar-sk"></div>'; }
+    if (!quiet) { el.feed.setAttribute('aria-busy', 'true'); root.classList.add('is-busy'); el.feed.dataset.dir = dir || ''; el.feed.classList.add('is-swap'); }
     var u = new URL(root.dataset.endpoint, location.origin);
-    u.searchParams.set('tab', state.tab);
+    u.searchParams.set('date', state.date);
     if (state.game) u.searchParams.set('game', state.game);
     if (state.q) u.searchParams.set('q', state.q);
-    if (state.tab !== 'live' && state.date) u.searchParams.set('date', state.date);
     return fetch(u, { headers: { 'X-Requested-With': 'XMLHttpRequest', Accept: 'application/json' } })
-      .then(function (r) { return r.json(); })
-      .then(function (data) {
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) {
         if (id !== seq) return;
-        stage = Array.isArray(data.stage) ? data.stage : [];
-        if (Array.isArray(data.match_dates)) state.dates = new Set(data.match_dates);
-        renderStage();
-        render(Array.isArray(data.groups) ? data.groups : [], data);
-        renderDays();
+        data = d; paint();
         var url = new URL(location.href);
-        [['tab', state.tab], ['game', state.game], ['q', state.q], ['date', state.tab !== 'live' ? state.date : '']].forEach(function (kv) {
+        [['date', state.date !== today() ? state.date : ''], ['game', state.game], ['q', state.q], ['show', state.f !== 'all' ? state.f : '']].forEach(function (kv) {
           if (kv[1]) url.searchParams.set(kv[0], kv[1]); else url.searchParams.delete(kv[0]);
         });
         history.replaceState(null, '', url);
       })
-      .catch(function () { if (id === seq && !list.children.length) list.innerHTML = '<div class="ar-empty"><h2>Couldn’t load matches</h2><p>Check your connection and try again.</p><button type="button" data-go="' + state.tab + '">Retry</button></div>'; })
-      .then(function () { if (id === seq) list.setAttribute('aria-busy', 'false'); });
+      .catch(function () { if (id === seq && !quiet) el.feed.innerHTML = '<div class="ar-empty">' + icon('hm-zap') + '<h2>Couldn’t load matches</h2><button type="button" data-retry>Try again</button></div>'; })
+      .then(function () { if (id === seq) { el.feed.setAttribute('aria-busy', 'false'); root.classList.remove('is-busy'); } });
   }
-  function go(patch) { Object.assign(state, patch); syncTabs(); closeSheet(); load({ skeleton: true }); }
+  function go(patch, dir) { Object.assign(state, patch); if (patch.date != null || patch.game != null || patch.q != null) load(false, dir); else paint(); closeSheet(); }
+  function step(n) { go({ date: addDays(state.date, n) }, n > 0 ? 'next' : 'prev'); }
 
   function closeSheet() { if (gblock) gblock.classList.remove('is-open'); root.classList.remove('is-sheet'); document.documentElement.style.overflow = ''; }
   root.addEventListener('click', function (e) {
-    if (e.target.closest('[data-tl-gopen]')) { gblock.classList.add('is-open'); root.classList.add('is-sheet'); document.documentElement.style.overflow = 'hidden'; }
-    else if (e.target.closest('[data-tl-gclose]')) closeSheet();
+    var t = e.target;
+    if (t.closest('[data-tl-gopen]')) { gblock.classList.add('is-open'); root.classList.add('is-sheet'); document.documentElement.style.overflow = 'hidden'; return; }
+    if (t.closest('[data-tl-gclose]')) { closeSheet(); return; }
+    var seg = t.closest('#arena-seg [data-f]');
+    if (seg) { e.preventDefault(); go({ f: seg.dataset.f }); history.replaceState(null, '', (function () { var u = new URL(location.href); if (state.f !== 'all') u.searchParams.set('show', state.f); else u.searchParams.delete('show'); return u; })()); return; }
+    var g = t.closest('#arena-games [data-game]');
+    if (g) { e.preventDefault(); if (g.dataset.game !== state.game) go({ game: g.dataset.game }); else closeSheet(); return; }
+    var d = t.closest('button[data-date]');
+    if (d) { go({ date: d.dataset.date, f: state.f }, d.dataset.date > state.date ? 'next' : 'prev'); return; }
+    var s = t.closest('[data-step]');
+    if (s) { step(+s.dataset.step); return; }
+    var sh = t.closest('[data-show]');
+    if (sh) { go({ f: sh.dataset.show }); return; }
+    if (t.closest('[data-retry]')) load(false);
   });
-  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') closeSheet(); });
-  tabsEl.addEventListener('click', function (e) { var b = e.target.closest('[data-tab]'); if (!b) return; e.preventDefault(); if (b.dataset.tab !== state.tab) go({ tab: b.dataset.tab, date: '' }); });
-  gamesEl.addEventListener('click', function (e) { var b = e.target.closest('[data-game]'); if (!b) return; e.preventDefault(); if (b.dataset.game !== state.game) go({ game: b.dataset.game }); else closeSheet(); });
-  daysEl.addEventListener('click', function (e) { var b = e.target.closest('button[data-date]'); if (b) go({ date: b.dataset.date }); });
-  daysEl.addEventListener('change', function (e) { if (e.target.matches('[data-pick]') && e.target.value) go({ date: e.target.value }); });
-  root.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-go],[data-clear-date]');
-    if (!b) return;
-    if (b.hasAttribute('data-clear-date')) go({ date: '' }); else go({ tab: b.dataset.go, date: '' });
-  });
+  el.date.addEventListener('change', function () { if (el.date.value) go({ date: el.date.value }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { closeSheet(); stopPlayer(); } });
   var timer;
-  searchEl.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { go({ q: searchEl.value.trim() }); }, 350); });
-  setInterval(function () { if (!document.hidden) load({ loud: false }); }, 30000);
-  document.addEventListener('visibilitychange', function () { if (!document.hidden) load({ loud: false }); });
+  el.search.addEventListener('input', function () { clearTimeout(timer); timer = setTimeout(function () { go({ q: el.search.value.trim() }); }, 320); });
+
+  /* Swipe the feed sideways to change the day, like a pager */
+  var sx = 0, sy = 0, tracking = false;
+  el.feed.addEventListener('touchstart', function (e) { if (e.touches.length !== 1 || state.f === 'clips') return; sx = e.touches[0].clientX; sy = e.touches[0].clientY; tracking = true; }, { passive: true });
+  el.feed.addEventListener('touchend', function (e) {
+    if (!tracking) return; tracking = false;
+    var dx = e.changedTouches[0].clientX - sx, dy = e.changedTouches[0].clientY - sy;
+    if (Math.abs(dx) > 70 && Math.abs(dx) > Math.abs(dy) * 1.8) step(dx < 0 ? 1 : -1);
+  }, { passive: true });
+
+  setInterval(function () { if (!document.hidden && state.date === today()) load(true); }, 30000);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) load(true); });
 
   /* ── Player ───────────────────────────────────────────── */
-  var theater = document.getElementById('arena-theater');
-  var frame = document.getElementById('arena-theater-frame');
-  function embed(url) {
+  var player = document.getElementById('arena-player');
+  var frame = document.getElementById('arena-pl-frame');
+  function embedUrl(url) {
     if (!url || url === 'None') return '';
-    var u = /^https?:\/\//i.test(url) ? url : 'https://' + url;
-    var host = location.hostname;
+    var u = /^https?:\/\//i.test(url) ? url : 'https://' + url, host = location.hostname;
     var yt = u.match(/(?:youtube(?:-nocookie)?\.com\/(?:[^/]+\/.+\/|(?:v|e(?:mbed)?|live|shorts)\/|.*[?&]v=)|youtu\.be\/)([^"&?/\s]{11})/i);
-    if (yt) return 'https://www.youtube.com/embed/' + yt[1] + '?autoplay=1&mute=1&rel=0&origin=' + encodeURIComponent(location.origin);
+    if (yt) return 'https://www.youtube.com/embed/' + yt[1] + '?autoplay=1&rel=0&playsinline=1&origin=' + encodeURIComponent(location.origin);
     var tv = u.match(/twitch\.tv\/videos\/(\d+)/), tc = u.match(/twitch\.tv\/([A-Za-z0-9_]+)\/?$/);
     if (u.indexOf('player.twitch.tv') > -1) return u.indexOf('parent=') > -1 ? u : u + (u.indexOf('?') > -1 ? '&' : '?') + 'parent=' + host;
     if (tv) return 'https://player.twitch.tv/?video=' + tv[1] + '&parent=' + host + '&autoplay=true';
@@ -297,29 +279,32 @@
     if (u.indexOf('facebook.com') > -1 && u.indexOf('/videos/') > -1) return 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(u) + '&show_text=0&autoplay=1';
     return u;
   }
-  function stopPlayer() { theater.hidden = true; frame.src = 'about:blank'; }
-  document.addEventListener('click', function (e) {
-    var b = e.target.closest('[data-arena-open-stream]');
-    if (!b) return;
-    e.preventDefault();
-    var raw = b.dataset.rawUrl || b.dataset.streamEmbed;
-    var src = embed(b.dataset.streamEmbed) || embed(raw);
+  function stopPlayer() { if (player.hidden) return; player.hidden = true; frame.src = 'about:blank'; document.documentElement.style.overflow = ''; }
+  function openPlayer(b) {
+    var src = embedUrl(b.dataset.embed) || embedUrl(b.dataset.raw);
     if (!src) return;
-    document.getElementById('arena-theater-title').textContent = b.dataset.streamTitle || 'Stream';
-    document.getElementById('arena-theater-open').href = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
-    frame.src = src;
-    theater.hidden = false;
-    theater.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  });
-  document.getElementById('arena-theater-close').addEventListener('click', stopPlayer);
+    var raw = b.dataset.raw || b.dataset.embed;
+    document.getElementById('arena-pl-title').textContent = b.dataset.title || 'Player';
+    document.getElementById('arena-pl-ext').href = /^https?:\/\//i.test(raw) ? raw : 'https://' + raw;
+    var mu = document.getElementById('arena-pl-match'); mu.href = b.dataset.match || '#'; mu.hidden = !b.dataset.match;
+    frame.src = src; player.hidden = false; document.documentElement.style.overflow = 'hidden';
+  }
+  document.addEventListener('click', function (e) {
+    var b = e.target.closest('[data-play]');
+    if (b) { e.preventDefault(); e.stopPropagation(); openPlayer(b); return; }
+    if (e.target.closest('[data-pl-close]')) stopPlayer();
+  }, true);
+  /* Pull the sheet down to close it */
+  var py = 0, box = player.querySelector('.ar-pl__box');
+  box.addEventListener('touchstart', function (e) { py = e.touches[0].clientY; box.style.transition = 'none'; }, { passive: true });
+  box.addEventListener('touchmove', function (e) { var dy = e.touches[0].clientY - py; if (dy > 0) box.style.transform = 'translateY(' + dy + 'px)'; }, { passive: true });
+  box.addEventListener('touchend', function (e) {
+    var dy = e.changedTouches[0].clientY - py; box.style.transition = ''; box.style.transform = '';
+    if (dy > 110) stopPlayer();
+  }, { passive: true });
 
   /* ── Start ────────────────────────────────────────────── */
-  syncTabs();
-  if (initial && Array.isArray(initial.groups)) {
-    stage = Array.isArray(initial.stage) ? initial.stage : [];
-    renderStage();
-    if (initial.groups.length || stage.length) render(initial.groups, {});
-    else list.innerHTML = '<div class="ar-sk"></div><div class="ar-sk"></div><div class="ar-sk"></div>';
-  } else list.innerHTML = '<div class="ar-sk"></div><div class="ar-sk"></div><div class="ar-sk"></div>';
-  load({ loud: false });
+  if (!state.date) state.date = today();
+  if (data && data.groups) paint(); else load(false);
+  if (data && data.day && data.day !== state.date) load(false);
 })();
