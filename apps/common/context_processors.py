@@ -50,7 +50,7 @@ _FOOTER_PHONE_PATHS = ("",)
 
 
 def site_footer(request):
-    """Tell base.html which footer to render: ``full`` (public pages), ``legal`` (sign-in/sign-up flows) or ``none``.
+    """Tell base.html which footer to render: ``legal`` (the short footer, used almost everywhere), ``full`` (kept for templates that ask for it) or ``none``.
 
     Templates that render their own footer (home, team hub, dashboard, tournament hub) override the block and are
     unaffected; this only decides the default.
@@ -61,7 +61,7 @@ def site_footer(request):
     elif path.startswith(_FOOTER_NONE_PREFIXES) or any(seg in path for seg in _FOOTER_NONE_SEGMENTS):
         mode = "none"
     else:
-        mode = "full"
+        mode = "legal"  # the long footer lives on the home page (its own block); everywhere else stays short
     # Phones keep the footer on the home page only; elsewhere it just lengthens the page.
     keep = path.rstrip("/") in _FOOTER_PHONE_PATHS
     return {"site_footer_mode": mode, "site_footer_phone": keep}

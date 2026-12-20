@@ -22,8 +22,8 @@ OFFICIAL_IG = "https://www.instagram.com/ownlobbygg/"
 
 # ---------------------------------------------------------------- D1: footer
 @pytest.mark.parametrize("path,mode", [
-    ("/about/", "full"), ("/faq/", "full"), ("/tournaments/", "full"), ("/community/", "full"), ("/arena/", "none"), ("/tournaments/some-cup/matches/9/", "none"),
-    ("/orgs/", "full"), ("/competition/rankings/", "full"), ("/", "full"),
+    ("/about/", "legal"), ("/faq/", "legal"), ("/tournaments/", "legal"), ("/community/", "legal"), ("/arena/", "none"), ("/tournaments/some-cup/matches/9/", "none"),
+    ("/orgs/", "legal"), ("/competition/rankings/", "legal"), ("/", "legal"),
     ("/account/login/", "legal"), ("/account/signup/", "legal"), ("/account/verify/otp/", "legal"),
     ("/dashboard/competitive/", "none"), ("/wallet/", "none"), ("/me/settings/", "none"), ("/notifications/", "none"),
     ("/api/tournaments/", "none"), ("/teams/protocol-v/manage/", "none"), ("/orgs/x/control-plane/", "none"),
