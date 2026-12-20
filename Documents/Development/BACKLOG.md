@@ -354,6 +354,7 @@ Owner decision 2026-12-19: implement the approved design in the real pages, in o
 | TUI-14 | Verification and docs for TUI-11 to 13: tests, verify script, documentation and hygiene checks, contrast scans, screenshots, preview logins | DONE | All green; owner review requested once |
 
 | TUI-17 | Platform redesign, page 1: Home rebuilt as one responsive page on the shared competition tokens (dark and light), poster hero with 3D tilt, live ticker, event rail with game chips, steps, game rail, ladder and top squads, modes, roles; old desktop/mobile duplicates and four old home assets removed | DONE (owner review pending) | Siteui tests, hygiene and verify pass; phone and desktop checked in both themes |
+| TUI-22 | Notifications: complete redesign of the bell dropdown and the /notifications/ page (responsive, grouped by day, icon-first, clear unread state, native-app sheet on phones, fix the notifications_client.js CSP errors) | PLANNED (owner request 2026-12-20) | Dropdown overflows and the page is not responsive today |
 | TUI-18 | Platform redesign, page 2: Tournament list (/tournaments/) | PLANNED | Same tokens, poster cards, filter chips, native-app phone layout |
 | TUI-19 | Platform redesign, page 3: Public player profile | PLANNED | Same design language, icon-first status |
 | TUI-20 | Platform redesign, page 4: Team page and team list | PLANNED | Same design language |

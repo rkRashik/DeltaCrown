@@ -48,24 +48,29 @@
 
       <div class="hm-hero__stage">
         <!-- featured tournament -->
-        {% if f %}
-        <article class="hm-feat" data-tilt>
-          <a class="hm-feat__art" href="{{ f.view_url }}" tabindex="-1" aria-hidden="true"{% if f.poster_url %} style="background-image:url('{{ f.poster_url }}')"{% endif %}></a>
-          <div class="hm-feat__top">
-            <span class="hm-chip{% if f.status_label == 'Live now' %} is-live{% endif %}">{% if f.status_label == 'Live now' %}<span class="hm-dot is-live" aria-hidden="true"></span>{% endif %}{{ f.status_label }}</span>
-            {% if f.prize_pool_label %}<span class="hm-chip hm-chip--gold"><svg class="hm-i" aria-hidden="true"><use href="#hm-trophy"/></svg>{{ f.prize_pool_label }}</span>{% endif %}
+        {% if hero_slides %}
+        <div class="hm-car" data-hm-car>
+          <div class="hm-car__track">
+            {% for sl in hero_slides %}
+            <article class="hm-feat" data-tilt>
+              <span class="hm-feat__art"{% if sl.poster_url %} style="background-image:url('{{ sl.poster_url }}')"{% endif %}></span>
+              <div class="hm-feat__top">
+                <span class="hm-chip{% if sl.live %} is-live{% endif %}">{% if sl.live %}<span class="hm-dot is-live" aria-hidden="true"></span>{% endif %}{{ sl.status }}</span>
+                {% if sl.prize %}<span class="hm-chip hm-chip--gold"><svg class="hm-i" aria-hidden="true"><use href="#hm-trophy"/></svg>{{ sl.prize }}</span>{% endif %}
+              </div>
+              <div class="hm-feat__body">
+                <small>{{ sl.game }}{% if sl.format %} · {{ sl.format }}{% endif %}</small>
+                <h2><a class="hm-feat__link" href="{{ sl.url }}">{{ sl.name }}</a></h2>
+                <div class="hm-feat__row">
+                  {% if sl.slot_max %}<span class="hm-ring" style="--p:{{ sl.slot_fill_pct }}" title="{{ sl.slot_count }} of {{ sl.slot_max }}"><b>{{ sl.slot_count }}<i>/{{ sl.slot_max }}</i></b></span>{% endif %}
+                  <a class="hm-btn hm-btn--primary" href="{{ sl.cta_url }}">{{ sl.cta }}<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+                </div>
+              </div>
+            </article>
+            {% endfor %}
           </div>
-          <div class="hm-feat__body">
-            <small>{{ f.game_name }}{% if f.format_label %} · {{ f.format_label }}{% endif %}</small>
-            <h2><a href="{{ f.view_url }}">{{ f.name }}</a></h2>
-            <div class="hm-feat__row">
-              {% if f.slot_max %}
-              <span class="hm-ring" style="--p:{{ f.slot_fill_pct }}" title="{{ f.slot_count }} of {{ f.slot_max }} {{ f.slot_label }}"><b>{{ f.slot_count }}<i>/{{ f.slot_max }}</i></b></span>
-              {% endif %}
-              <a class="hm-btn hm-btn--primary" href="{{ featured_action.url }}">{{ featured_action.label }}<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
-            </div>
-          </div>
-        </article>
+          {% if hero_slides|length > 1 %}<div class="hm-car__dots" role="tablist" aria-label="Featured events">{% for sl in hero_slides %}<button type="button" role="tab" aria-label="{{ sl.name }}" aria-selected="{% if forloop.first %}true{% else %}false{% endif %}"></button>{% endfor %}</div>{% endif %}
+        </div>
         {% else %}
         <article class="hm-feat hm-feat--empty">
           <span class="hm-glyph"><svg class="hm-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg></span>
@@ -77,7 +82,7 @@
         {% with live=v3.live_ribbon|first %}{% if live %}
         <a class="hm-livecard" href="{{ live.match_url }}">
           <span class="hm-chip is-live"><span class="hm-dot is-live" aria-hidden="true"></span>Live</span>
-          <b>{{ live.team_a }} <i>{{ live.score_a }}–{{ live.score_b }}</i> {{ live.team_b }}</b>
+          <b>{{ live.team_a }} <i>{{ live.score_a }}–{{ live.score_b }}</i> {{ live.team_b }}</b><span class="hm-livecard__go">Watch match<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></span>
           <small>{{ live.game }}{% if live.map_label %} · {{ live.map_label }}{% endif %}</small>
         </a>
         {% endif %}{% endwith %}
@@ -169,7 +174,7 @@
         <header class="hm-head hm-head--in"><h2>The ladder</h2><a class="hm-more" href="/competition/ranking/about/">How points work<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
         <ol class="hm-tiers">
           {% for t in v3.tier_rail %}
-          <li class="t-{{ t.color }}{% if t.is_crown %} is-crown{% endif %}" style="--n:{{ forloop.counter }}"><span class="hm-glyph"><svg class="hm-i" aria-hidden="true"><use href="#hm-{% if t.is_crown %}crown{% else %}gem{% endif %}"/></svg></span><b>{{ t.name }}</b><small>{{ t.range }}</small></li>
+          <li class="tier-{{ t.name|slugify }}{% if t.is_crown %} is-crown{% endif %}"><span class="hm-glyph"><svg class="hm-i" aria-hidden="true"><use href="#hm-{% if t.name == 'Rookie' %}sprout{% elif t.name == 'Challenger' %}swords{% elif t.name == 'Elite' %}flame{% elif t.name == 'Master' %}gem{% elif t.name == 'Legend' %}medal{% else %}crown{% endif %}"/></svg></span><b>{{ t.name }}</b><small>{{ t.range }}</small></li>
           {% endfor %}
         </ol>
       </div>

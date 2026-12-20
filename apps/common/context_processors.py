@@ -46,6 +46,9 @@ _FOOTER_NONE_PREFIXES = (
 _FOOTER_NONE_SEGMENTS = ("/manage/", "/control-plane/", "/hub/")
 
 
+_FOOTER_PHONE_PATHS = ("", "/tournaments", "/teams", "/about", "/about-us")
+
+
 def site_footer(request):
     """Tell base.html which footer to render: ``full`` (public pages), ``legal`` (sign-in/sign-up flows) or ``none``.
 
@@ -59,7 +62,9 @@ def site_footer(request):
         mode = "none"
     else:
         mode = "full"
-    return {"site_footer_mode": mode}
+    # Phones keep the footer only on the discovery pages; elsewhere it just lengthens the page.
+    keep = path.rstrip("/") in _FOOTER_PHONE_PATHS
+    return {"site_footer_mode": mode, "site_footer_phone": keep}
 
 
 def game_assets_context(request):

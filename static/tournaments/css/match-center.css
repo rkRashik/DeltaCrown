@@ -190,3 +190,13 @@
   .mcc-state[data-tone="live"] .mcc-dot { animation: none; }
   .mcc-hl__item img { transition: none; }
 }
+
+.mcc-map.is-tab { cursor: pointer; transition: background .2s, box-shadow .2s; }
+.mcc-map.is-tab:hover { background: var(--mcc-card-3, var(--mcc-card-2)); }
+.mcc-map.is-tab[aria-pressed="true"] { box-shadow: inset 0 0 0 1.5px var(--mcc-accent, #e2b761); }
+.mcc-map.is-tab .mcc-map__sc::after { content: "\203A"; margin-left: 8px; color: var(--mcc-text-3); font-weight: 600; }
+.mcc-map.is-tab[aria-pressed="true"] .mcc-map__sc::after { color: var(--mcc-accent, #e2b761); transform: rotate(90deg); display: inline-block; }
+.mcc-maphead { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 10px; }
+.mcc-maphead b { font-size: 14px; }
+.mcc-maphead button { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--mcc-line); background: transparent; color: inherit; font: inherit; font-size: 12px; font-weight: 700; cursor: pointer; }
+[data-map-panel][hidden], [data-map-all][hidden] { display: none; }

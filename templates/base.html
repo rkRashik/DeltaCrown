@@ -91,6 +91,7 @@
     </script>
     <!-- Custom site CSS (tokens, components, nav, etc.) -->
     <link rel="stylesheet" href="{% static 'dist/tailwind.css' %}?v=20261018a" />
+    <style nonce="{{ request.csp_nonce }}">@media (max-width:1023px){.ol-foot-wrap[data-no-phone]{display:none}}</style>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     {% if request.user.is_authenticated %}
     <link rel="stylesheet" href="{% static 'siteui/css/notifications_v2050.css' %}?v=2.3-20260328a">
@@ -121,11 +122,13 @@
     </main>
 
     {% block footer %}
+    <div class="ol-foot-wrap"{% if not site_footer_phone %} data-no-phone{% endif %}>
     {% if site_footer_mode == 'full' %}
       {% include "partials/footer_modern.html" %}
     {% elif site_footer_mode == 'legal' %}
       {% include "partials/footer_legal.html" %}
     {% endif %}
+    </div>
     {% endblock %}
     {% include "partials/toasts.html" %}
 

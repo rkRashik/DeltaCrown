@@ -1495,15 +1495,24 @@ class MatchDetailView(DetailView):
                     player_name = p_ign or p_username or 'Unknown Player'
                     team_id = getattr(mps, 'team_id', None)
 
-                map_player_stats[mn]['players'].append({
+                row = {
                     'player_name': player_name,
+                    'display_name': player_name,
                     'team_id': team_id,
+                    'agent': getattr(mps, 'agent', '') or '',
                     'kills': mps.kills or 0,
                     'deaths': mps.deaths or 0,
                     'assists': mps.assists or 0,
+                    'kd_ratio': round((mps.kills or 0) / max(mps.deaths or 0, 1), 2),
                     'acs': float(mps.acs) if getattr(mps, 'acs', None) else 0.0,
                     'adr': float(mps.adr) if getattr(mps, 'adr', None) else 0.0,
-                })
+                    'hs_pct': float(mps.headshot_pct) if getattr(mps, 'headshot_pct', None) else 0.0,
+                    'first_kills': getattr(mps, 'first_kills', 0) or 0,
+                }
+                map_player_stats[mn]['players'].append(row)
+                side = 'team1' if team_id == match.participant1_id else 'team2' if team_id == match.participant2_id else None
+                if side:
+                    map_player_stats[mn].setdefault(side, []).append(row)
             context['map_player_stats'] = sorted(map_player_stats.values(), key=lambda x: x['map_number'])
         except ImportError:
             context['team1_stats'] = []

@@ -384,3 +384,32 @@
     border-color: rgba(127, 211, 160, 0.4);
     color: #9ce6b8;
 }
+
+/* ── Sign-in / sign-up stage: a floating game scene beside the card (desktop only) ── */
+.auth-stage { display: none; }
+@media (min-width: 1024px) {
+    .auth-container.has-stage { align-items: center; justify-content: center; gap: clamp(2rem, 6vw, 6rem); padding-top: 2rem; overflow: hidden; position: relative; }
+    .auth-stage { display: grid; place-items: center; align-content: center; gap: 1.5rem; position: relative; width: min(30rem, 42vw); aspect-ratio: 1; }
+    .auth-stage__aurora i { position: absolute; border-radius: 50%; filter: blur(70px); opacity: .55; animation: auth-drift 14s ease-in-out infinite alternate; }
+    .auth-stage__aurora i:nth-child(1) { width: 18rem; height: 18rem; left: 0; top: 4%; background: rgba(226, 183, 97, .35); }
+    .auth-stage__aurora i:nth-child(2) { width: 15rem; height: 15rem; right: 0; top: 30%; background: rgba(125, 187, 255, .28); animation-delay: -4s; }
+    .auth-stage__aurora i:nth-child(3) { width: 13rem; height: 13rem; left: 30%; bottom: 0; background: rgba(255, 107, 95, .2); animation-delay: -8s; }
+    .auth-stage__scene { position: relative; width: 100%; aspect-ratio: 1; perspective: 900px; animation: auth-spin 22s ease-in-out infinite alternate; }
+    .auth-orb { position: absolute; display: grid; place-items: center; width: 5.5rem; height: 5.5rem; border-radius: 1.6rem; background: linear-gradient(145deg, rgba(255,255,255,.14), rgba(255,255,255,.04)); border: 1px solid rgba(255,255,255,.16); box-shadow: 0 24px 50px -18px rgba(0,0,0,.7), inset 0 1px 0 rgba(255,255,255,.18); animation: auth-bob 6s ease-in-out infinite; }
+    .auth-orb svg { width: 2.4rem; height: 2.4rem; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+    .auth-orb--trophy { left: 38%; top: 6%; width: 7.5rem; height: 7.5rem; border-radius: 2.2rem; color: #f4c65b; transform: translateZ(60px); }
+    .auth-orb--trophy svg { width: 3.4rem; height: 3.4rem; }
+    .auth-orb--swords { left: 6%; top: 40%; color: #ff8a80; animation-delay: -2s; transform: translateZ(30px) rotate(-8deg); }
+    .auth-orb--pad { right: 4%; top: 46%; color: #7dbbff; animation-delay: -3.5s; transform: translateZ(40px) rotate(8deg); }
+    .auth-orb--crown { left: 36%; bottom: 8%; color: #5ed497; animation-delay: -1s; transform: translateZ(20px); }
+    .auth-ring { position: absolute; inset: 14%; border-radius: 50%; border: 1px dashed rgba(246, 241, 231, .16); animation: auth-turn 40s linear infinite; }
+    .auth-ring--b { inset: 4%; border-style: solid; border-color: rgba(246, 241, 231, .07); animation-duration: 60s; animation-direction: reverse; }
+    .auth-stage__line { margin: 0; font-size: 1.25rem; font-weight: 800; letter-spacing: -.01em; color: var(--ol-ivory, #F6F1E7); text-align: center; z-index: 1; }
+    .has-stage .auth-card { position: relative; z-index: 1; animation: auth-pop .7s cubic-bezier(.2, .8, .2, 1) both; background: linear-gradient(160deg, rgba(31, 32, 35, .92), rgba(20, 21, 23, .92)); box-shadow: 0 40px 80px -30px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.06); backdrop-filter: blur(14px); }
+}
+@keyframes auth-drift { to { transform: translate(30px, 24px) scale(1.12); } }
+@keyframes auth-bob { 50% { translate: 0 -12px; } }
+@keyframes auth-turn { to { transform: rotate(360deg); } }
+@keyframes auth-spin { from { transform: rotateY(-14deg) rotateX(4deg); } to { transform: rotateY(14deg) rotateX(-4deg); } }
+@keyframes auth-pop { from { opacity: 0; transform: translateY(24px) scale(.97); } }
+@media (prefers-reduced-motion: reduce) { .auth-stage *, .has-stage .auth-card { animation: none !important; } }

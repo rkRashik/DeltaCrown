@@ -97,6 +97,33 @@ _HOME_STATE_BY_MODE = {
 }
 
 
+def _hero_slides(v3, featured_action):
+    """Hero carousel: live events first, then the featured and other open events (max 4)."""
+    slides, seen = [], set()
+    f = v3.get("featured_tournament")
+    if f:
+        seen.add(f["view_url"])
+        slides.append({
+            "name": f["name"], "game": f["game_name"], "format": f.get("format_label", ""), "poster_url": f.get("poster_url", ""),
+            "status": f["status_label"], "live": f["status_label"] == "Live now", "prize": f.get("prize_pool_label", ""),
+            "slot_count": f.get("slot_count"), "slot_max": f.get("slot_max"), "slot_fill_pct": f.get("slot_fill_pct", 0),
+            "url": f["view_url"], "cta": (featured_action or {}).get("label") or "View tournament",
+            "cta_url": (featured_action or {}).get("url") or f["view_url"],
+        })
+    for t in v3.get("upcoming_tournaments") or []:
+        if t["url"] in seen:
+            continue
+        seen.add(t["url"])
+        slides.append({
+            "name": t["name"], "game": t["game_label"], "format": t.get("format_label", ""), "poster_url": t.get("poster_url", ""),
+            "status": t["status_label"], "live": bool(t.get("is_live")), "prize": t.get("prize_label", ""),
+            "slot_count": t.get("slot_count"), "slot_max": t.get("slot_max"), "slot_fill_pct": t.get("slot_fill_pct", 0),
+            "url": t["url"], "cta": t.get("cta_label") or "View tournament", "cta_url": t["url"],
+        })
+    slides.sort(key=lambda s: not s["live"])
+    return slides[:4]
+
+
 @never_cache
 def home(request):
     """DeltaCrown homepage — "Front Row Hybrid" body on the Monument hero."""
@@ -116,6 +143,7 @@ def home(request):
     if featured:
         label, url = _homepage_timed('featured_action', lambda: featured_tournament_action(featured, request.user))
         context['featured_action'] = {'label': label, 'url': url}
+    context["hero_slides"] = _hero_slides(context["v3"], context.get("featured_action"))
     context["home_state"] = _HOME_STATE_BY_MODE.get(
         (hero_ctx or {}).get("mode"), "guest"
     )

@@ -49,3 +49,24 @@
     if (img) { e.preventDefault(); open('image', img.getAttribute('data-mcc-image')); }
   });
 })();
+
+/* Valorant / CS2 / MLBB: tap a map to see that map's scoreboard; "All maps" returns to the match total. */
+(function () {
+  const tabs = document.querySelectorAll('[data-map-tab]');
+  if (!tabs.length) return;
+  const all = document.querySelector('[data-map-all]');
+  const panels = document.querySelectorAll('[data-map-panel]');
+  function show(n) {
+    panels.forEach(function (p) { p.hidden = p.getAttribute('data-map-panel') !== String(n); });
+    if (all) all.hidden = !!n && !!document.querySelector('[data-map-panel="' + n + '"]');
+    tabs.forEach(function (t) { t.setAttribute('aria-pressed', t.getAttribute('data-map-tab') === String(n) ? 'true' : 'false'); });
+  }
+  tabs.forEach(function (t) {
+    const n = t.getAttribute('data-map-tab');
+    if (!document.querySelector('[data-map-panel="' + n + '"]')) return;
+    t.classList.add('is-tab');
+    t.addEventListener('click', function () { show(t.getAttribute('aria-pressed') === 'true' ? 0 : n); });
+    t.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); t.click(); } });
+  });
+  document.addEventListener('click', function (e) { if (e.target.closest('[data-map-clear]')) show(0); });
+})();

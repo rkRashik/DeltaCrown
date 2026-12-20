@@ -29,7 +29,7 @@ OFFICIAL_IG = "https://www.instagram.com/ownlobbygg/"
     ("/api/tournaments/", "none"), ("/teams/protocol-v/manage/", "none"), ("/orgs/x/control-plane/", "none"),
 ])
 def test_footer_mode_by_path(path, mode):
-    assert site_footer(RequestFactory().get(path)) == {"site_footer_mode": mode}
+    assert site_footer(RequestFactory().get(path))["site_footer_mode"] == mode
 
 
 @pytest.mark.django_db
@@ -167,3 +167,9 @@ def test_bounty_cache_is_isolated_per_role_and_per_user(profile_user, django_use
     assert cache.get(key(other, "guest")) is None
     build_public_bounty_context_cached(profile_user, "owner")
     assert cache.get(key(profile_user, "owner")) is None  # owners never populate or read the shared entry
+
+
+@pytest.mark.parametrize("path,keep", [("/", True), ("/tournaments/", True), ("/teams/", True), ("/about/", True),
+                                       ("/tournaments/some-cup/", False), ("/arena/", False)])
+def test_phone_footer_only_on_discovery_pages(path, keep):
+    assert site_footer(RequestFactory().get(path))["site_footer_phone"] is keep

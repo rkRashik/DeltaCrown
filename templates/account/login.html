@@ -7,7 +7,8 @@
 {% endblock %}
 
 {% block content %}
-<div class="auth-container">
+<div class="auth-container has-stage">
+    {% include "account/_auth_stage.html" %}
     <div class="auth-card">
         <div class="auth-header">
             <h1 class="auth-title">{% if is_hub_destination %}Sign in to Tournament Hub{% else %}Sign in{% endif %}</h1>
