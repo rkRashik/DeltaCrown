@@ -544,50 +544,58 @@ class GroupStageService:
         
         # Get game and its tournament config
         game = game_service.get_game(game_slug)
-        if not game:
-            # Fallback: sort by points only
-            standings.sort(key=lambda s: -s.points)
-            for i, standing in enumerate(standings, start=1):
-                standing.rank = i
-                standing.save(update_fields=['rank'])
+        tournament_config = game_service.get_tournament_config(game) if game else None
+        # Without a game config: the goal-based order every score-driven game shares.
+        tiebreakers = (tournament_config.default_tiebreakers if tournament_config else None) or ['goal_difference', 'goals_for']
+        
+        # Games ranked by other figures (rounds, placement, kills...) keep their own sort.
+        scores_by_goals = {'points', 'wins', 'goal_difference', 'goals_for', 'goals_scored',
+                           'score_difference', 'score_for', 'head_to_head', 'h2h'}
+        if not set(tiebreakers) <= scores_by_goals:
+            def build_sort_key(standing):
+                key_parts = [-standing.points]
+                for tiebreaker in tiebreakers:
+                    value = {
+                        'matches_won': standing.matches_won, 'round_difference': standing.round_difference,
+                        'rounds_won': standing.rounds_won, 'placement_points': standing.placement_points,
+                        'total_kills': standing.total_kills, 'kda_ratio': standing.kda_ratio,
+                        'total_score': standing.total_score,
+                    }.get(tiebreaker)
+                    if value is not None:
+                        key_parts.append(-value)
+                return tuple(key_parts)
+            standings.sort(key=build_sort_key)
+            for rank, standing in enumerate(standings, start=1):
+                standing.update_rank(rank)
             return
-        
-        tournament_config = game_service.get_tournament_config(game)
-        tiebreakers = tournament_config.default_tiebreakers if tournament_config else []
-        
-        # Build dynamic sort key based on tiebreakers
-        def build_sort_key(standing):
-            """Build tuple for sorting based on configured tiebreakers."""
-            key_parts = [-standing.points]  # Always sort by points first
-            
-            for tiebreaker in tiebreakers:
-                if tiebreaker == 'goal_difference':
-                    key_parts.append(-standing.goal_difference)
-                elif tiebreaker == 'goals_for':
-                    key_parts.append(-standing.goals_for)
-                elif tiebreaker == 'matches_won':
-                    key_parts.append(-standing.matches_won)
-                elif tiebreaker == 'round_difference':
-                    key_parts.append(-standing.round_difference)
-                elif tiebreaker == 'rounds_won':
-                    key_parts.append(-standing.rounds_won)
-                elif tiebreaker == 'placement_points':
-                    key_parts.append(-standing.placement_points)
-                elif tiebreaker == 'total_kills':
-                    key_parts.append(-standing.total_kills)
-                elif tiebreaker == 'kda_ratio':
-                    key_parts.append(-standing.kda_ratio)
-                elif tiebreaker == 'total_score':
-                    key_parts.append(-standing.total_score)
-            
-            return tuple(key_parts)
-        
-        standings.sort(key=build_sort_key)
-        
-        # Assign ranks
+
+        # Same order as calculate_group_standings: points, then the game's rules with head-to-head
+        # (football: points, head-to-head, goal difference, goals scored). Level rows keep the stored order.
+        pid = lambda st: st.team_id or st.user_id
+        ids = {pid(st) for st in standings}
+        matches = [
+            m for m in Match.objects.filter(
+                tournament=group.tournament, bracket__isnull=True, state=Match.COMPLETED, is_deleted=False,
+            ).filter(Q(lobby_info__group_id=group.id) | Q(lobby_info__group_id=str(group.id)))
+            if m.participant1_id in ids and m.participant2_id in ids
+        ] or [
+            m for m in Match.objects.filter(
+                tournament=group.tournament, bracket__isnull=True, state=Match.COMPLETED, is_deleted=False,
+                participant1_id__in=ids, participant2_id__in=ids,
+            )
+        ]
+        rows = [{
+            'participant_id': pid(st), 'points': st.points, 'wins': st.matches_won,
+            'goal_diff': st.goal_difference, 'goals_for': st.goals_for, '_st': st,
+        } for st in standings]
+        points_system = {'win': 3, 'draw': 1, 'loss': 0}
+        ordered, _tied = GroupStageService._order_group(
+            rows, matches, ['points', *(r for r in tiebreakers if r != 'points')], points_system,
+        )
+        standings[:] = [row['_st'] for row in ordered]
         for rank, standing in enumerate(standings, start=1):
             standing.update_rank(rank)
-    
+
     @staticmethod
     def get_advancers(tournament_id: int) -> Dict[str, List[GroupStanding]]:
         """

@@ -664,3 +664,60 @@ def test_football_order_is_points_then_head_to_head_then_goal_difference():
     ordered, tied = GroupStageService._order_group(
         [row(1, 6, 5, 8), row(2, 6, 5, 8)], [], ['points', 'goal_difference', 'goals_scored'], {'win': 3, 'draw': 1, 'loss': 0})
     assert len(tied) == 1
+
+
+@pytest.mark.django_db
+def test_level_on_points_and_goal_difference_the_head_to_head_winner_ranks_first_on_every_path(tournament):
+    """Imran beat Speedo 5-4; both finish on 9 points and +10. Every ranking path must put Imran first."""
+    from apps.tournaments.api.toc.standings_service import TOCStandingsService
+    names = ['Imran', 'Speedo', 'C', 'D', 'E']
+    teams = [Team.objects.create(name=n, tag=n[:3].upper(), game=tournament.game.slug) for n in names]
+    imran, speedo, c, d, e = teams
+    stage = GroupStageService.create_groups(tournament_id=tournament.id, num_groups=1, group_size=5)
+    group = Group.objects.get(tournament=tournament)
+    GroupStageService.auto_balance_groups(stage_id=stage.id, participant_ids=[t.id for t in teams], is_team=True)
+    number = 0
+    for home, away, hs, as_ in [(imran, speedo, 5, 4), (imran, c, 5, 0), (imran, d, 4, 0),
+                                (speedo, c, 4, 0), (speedo, d, 4, 0), (speedo, e, 3, 0)]:
+        number += 1
+        Match.objects.create(
+            tournament=tournament, round_number=1, match_number=number,
+            participant1_id=home.id, participant2_id=away.id, participant1_score=hs, participant2_score=as_,
+            winner_id=home.id, loser_id=away.id, state=Match.COMPLETED, lobby_info={"group_id": group.id},
+        )
+
+    def first(rows):
+        return rows[0]["participant_id"] if isinstance(rows[0], dict) and "participant_id" in rows[0] else rows[0].team_id
+
+    assert first(GroupStageService.calculate_group_standings(stage.id)[group.id]) == imran.id
+    assert GroupStanding.objects.get(group=group, team_id=imran.id).rank == 1
+    # the older path ranks the same way
+    legacy = GroupStageService.calculate_standings(group.id, tournament.game.slug)
+    assert first(legacy) == imran.id
+    # TOC table, qualification tracker and the round snapshot agree
+    table = TOCStandingsService.get_standings(tournament)["groups"][0]["standings"]
+    assert table[0]["team_id"] == imran.id
+    tracker = TOCStandingsService.get_qualification_tracker(tournament)["groups"][0]["teams"]
+    assert tracker[0]["team_id"] == imran.id
+    snap = TOCStandingsService.get_standings_snapshot(tournament, round_number=1)["groups"][0]["standings"]
+    assert snap[0]["team_id"] == imran.id
+
+
+@pytest.mark.django_db
+def test_recalculate_command_is_a_dry_run_unless_applied(tournament):
+    from io import StringIO
+    from django.core.management import call_command
+    teams = [Team.objects.create(name=n, tag=n[:3].upper(), game=tournament.game.slug) for n in ("A1", "B1")]
+    stage = GroupStageService.create_groups(tournament_id=tournament.id, num_groups=1, group_size=2)
+    group = Group.objects.get(tournament=tournament)
+    GroupStageService.auto_balance_groups(stage_id=stage.id, participant_ids=[t.id for t in teams], is_team=True)
+    Match.objects.create(tournament=tournament, round_number=1, match_number=1, participant1_id=teams[1].id,
+                         participant2_id=teams[0].id, participant1_score=2, participant2_score=0,
+                         winner_id=teams[1].id, loser_id=teams[0].id, state=Match.COMPLETED,
+                         lobby_info={"group_id": group.id})
+    out = StringIO()
+    call_command("recalculate_group_standings", tournament_id=tournament.id, stdout=out)
+    assert "dry run" in out.getvalue()
+    assert not GroupStanding.objects.filter(group=group, team_id=teams[1].id, rank=1).exists()
+    call_command("recalculate_group_standings", tournament_id=tournament.id, apply=True, stdout=StringIO())
+    assert GroupStanding.objects.get(group=group, team_id=teams[1].id).rank == 1

@@ -457,8 +457,23 @@ class TOCStandingsService:
                     "goals_for": gf, "goals_against": ga,
                     "goal_difference": gf - ga,
                 })
-            # Re-sort by points desc, then goal_difference desc
-            group["standings"].sort(key=lambda r: (-r["points"], -r["goal_difference"], -r["goals_for"]))
+            # Same order as the live table: points, head-to-head, goal difference, goals scored.
+            from apps.tournaments.services.group_stage_service import GroupStageService
+            ids = {r["team_id"] or r["user_id"] for r in group["standings"]}
+            meetings = [
+                m for m in Match.objects.filter(
+                    tournament=tournament, state="completed", round_number__lte=round_number,
+                    participant1_id__in=ids, participant2_id__in=ids,
+                )
+            ]
+            for r in group["standings"]:
+                r["participant_id"] = r["team_id"] or r["user_id"]
+                r["goal_diff"] = r["goal_difference"]
+            ps = {"win": 3, "draw": 1, "loss": 0, **(group.get("points_system") or {})}
+            ordered, _tied = GroupStageService._order_group(
+                group["standings"], meetings, ["points", "goal_difference", "goals_for"], ps,
+            )
+            group["standings"] = ordered
             for i, row in enumerate(group["standings"]):
                 row["rank"] = i + 1
 
@@ -477,9 +492,8 @@ class TOCStandingsService:
         all_user_ids = set()
         for g in groups:
             standings = list(
-                GroupStanding.objects.filter(group=g, is_deleted=False).order_by(
-                    "-points", "-matches_won", "-goal_difference", "-goals_for", "id",
-                ).values("id", "team_id", "user_id", "points", "is_advancing", "is_eliminated")
+                # The persisted rank already applies the game's tiebreak order and any organizer decision.
+                GroupStanding.objects.filter(group=g, is_deleted=False).order_by("rank", "id").values("id", "team_id", "user_id", "points", "is_advancing", "is_eliminated")
             )
             all_standings_by_group[g] = standings
             for s in standings:
