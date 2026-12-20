@@ -8,860 +8,249 @@
 {% block twitter_title %}{{ brand.name }} | Competitive Gaming Platform{% endblock %}
 {% block twitter_description %}Discover tournaments, team profiles, rankings, match history, and competitive operations in one connected gaming platform.{% endblock %}
 {% block twitter_image %}{% static brand.social_image %}{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 
 {% block extra_css %}
-{# Sora (display/numerals) + JetBrains Mono (eyebrows/scores) — Inter ships from base.html #}
-<link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-<link rel="preload" href="{% static 'siteui/css/home.css' %}?v=20261018a" as="style">
-<link rel="stylesheet" href="{% static 'siteui/css/home.css' %}?v=20261018a">
-<link rel="stylesheet" href="{% static 'siteui/css/home-mobile.css' %}?v=20261018a">
-<link rel="stylesheet" href="{% static 'siteui/css/home-refinements.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'siteui/css/home.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block body_class %}home-page dc-home-page{% endblock %}
 
 {% block content %}
-{% comment %}
-  {{ brand.name }} homepage BODY — "Front Row Hybrid" on the Monument hero.
-  Ported from the Claude Design handoff ({{ brand.name }} Homepage.dc.html). The live
-  primary_navigation.html and footer_modern.html (included by base.html) are kept
-  as-is; only the body between them is implemented here. `data-home-state` is the
-  resolved hero state; sections carry `data-section` hooks per the handoff.
-{% endcomment %}
-<div class="dc-home" data-dc data-home-state="{{ home_state|default:'guest' }}" style="position:relative;width:100%;overflow-x:hidden;background:var(--bg);color:var(--fg);font-family:var(--text);-webkit-font-smoothing:antialiased;">
+{% include "partials/hm_icons.html" %}
+{% with s=v3.hero_stats f=v3.featured_tournament %}
+<div class="hm" data-home-state="{{ home_state|default:'guest' }}">
 
-  <!-- ============ 01 · HERO — MONUMENT ============ -->
-  <section data-screen-label="Hero" data-section="hero" style="position:relative;overflow:hidden;border-bottom:1px solid var(--hair);">
-    <!-- monument background -->
-    <div aria-hidden="true" data-anim style="position:absolute;left:50%;bottom:2%;width:min(760px,80vw);height:62%;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(226,183,97,.16),rgba(226,183,97,.06) 54%,transparent 76%);filter:blur(20px);animation:dch-breathe 11s ease-in-out infinite;"></div>
-    <svg aria-hidden="true" viewBox="0 0 1440 760" preserveAspectRatio="xMidYMax slice" style="position:absolute;inset:0;width:100%;height:100%;">
-      <defs>
-        <linearGradient id="hmF" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#E2B761" stop-opacity=".15"/><stop offset="60%" stop-color="#E2B761" stop-opacity=".05"/><stop offset="100%" stop-color="#E2B761" stop-opacity="0"/></linearGradient>
-        <linearGradient id="hmE" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#E2B761" stop-opacity=".28"/><stop offset="50%" stop-color="#E2C588" stop-opacity=".55"/><stop offset="100%" stop-color="#E2B761" stop-opacity=".28"/></linearGradient>
-      </defs>
-      <path d="M150 760 L360 400 L540 560 L720 320 L900 560 L1080 400 L1290 760 Z" fill="url(#hmF)"></path>
-      <path data-anim d="M150 760 L360 400 L540 560 L720 320 L900 560 L1080 400 L1290 760" fill="none" stroke="url(#hmE)" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="2600" stroke-dashoffset="2600" style="animation:dch-draw 3.6s .4s var(--eo) forwards;"></path>
-    </svg>
-    <div aria-hidden="true" style="position:absolute;left:50%;top:24%;width:130px;height:130px;transform:translateX(-50%);background:radial-gradient(closest-side,rgba(226,197,136,.2),transparent 70%);filter:blur(8px);"></div>
-    <div aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;"></div>
-
-    <div style="position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:clamp(48px,7vh,92px) clamp(18px,4vw,48px) clamp(56px,8vh,104px);display:flex;flex-wrap:wrap;align-items:center;gap:clamp(32px,4vw,72px);">
-      <!-- left -->
-      <div style="flex:1 1 460px;min-width:0;">
-        <div style="display:inline-flex;align-items:center;gap:10px;">
-          <span style="width:22px;height:1px;background:linear-gradient(90deg,transparent,var(--go4));"></span>
-          <span style="font-size:13px;color:var(--go4);">{{ brand.tagline }}</span>
-        </div>
-        <div style="margin-top:16px;display:inline-flex;align-items:center;gap:8px;padding:6px 13px 6px 10px;border:1px solid var(--stroke);border-radius:999px;background:var(--s1);">
-          <span style="width:6px;height:6px;border-radius:50%;background:var(--suc);"></span>
-          <span class="m" style="font-size:12px;letter-spacing:.1em;color:var(--mut);">{{ home_ui.status }}</span>
-        </div>
+  {# ───────── Hero ───────── #}
+  <section class="hm-hero" data-section="hero"{% if f.poster_url %} style="--hm-art:url('{{ f.poster_url }}')"{% endif %}>
+    <div class="hm-hero__bg" aria-hidden="true"><i></i><i></i><i></i></div>
+    <div class="hm-wrap hm-hero__in">
+      <div class="hm-hero__copy">
+        <a class="hm-pill" href="{% if v3.any_live_url %}{{ v3.any_live_url }}{% else %}/tournaments/{% endif %}">
+          {% if s.tournaments_live %}<span class="hm-dot is-live" aria-hidden="true"></span>{% else %}<svg class="hm-i" aria-hidden="true"><use href="#hm-sparkles"/></svg>{% endif %}
+          <span>{{ home_ui.status }}</span>
+          <svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg>
+        </a>
         {% include "partials/home_headline.html" %}
-        <p id="heroSub" style="margin:18px 0 0;max-width:48ch;font-size:16px;line-height:1.6;color:var(--mut);">{{ home_ui.summary }}</p>
-        <div style="margin-top:26px;display:flex;flex-wrap:wrap;gap:11px;align-items:center;">
-          {% if user.is_authenticated %}
-          <a href="{{ home_ui.primary_url }}" id="heroPrimaryBtn" class="cta press" style="display:inline-flex;align-items:center;gap:8px;padding:14px 24px;border-radius:13px;background:var(--az);color:#fff;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap;"><span>{{ home_ui.primary_label }}</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          <a href="{{ home_ui.secondary_url }}" id="heroSecondaryBtn" class="ghost press" style="display:inline-flex;align-items:center;padding:14px 22px;border-radius:13px;background:var(--s1);border:1px solid var(--stroke);color:var(--mut);font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap;"><span>{{ home_ui.secondary_label }}</span></a>
-          {% else %}
-          <a href="{{ home_ui.primary_url }}" id="heroPrimaryBtn" class="cta press" style="display:inline-flex;align-items:center;gap:8px;padding:14px 24px;border-radius:13px;background:var(--az);color:#fff;font-weight:700;font-size:15px;text-decoration:none;white-space:nowrap;"><span>{{ home_ui.primary_label }}</span><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          <a href="{{ home_ui.secondary_url }}" id="heroSecondaryBtn" class="ghost press" style="display:inline-flex;align-items:center;padding:14px 22px;border-radius:13px;background:var(--s1);border:1px solid var(--stroke);color:var(--mut);font-weight:600;font-size:15px;text-decoration:none;white-space:nowrap;"><span>{{ home_ui.secondary_label }}</span></a>
-          {% endif %}
+        <p class="hm-lead">{{ home_ui.summary }}</p>
+        <div class="hm-cta">
+          <a class="hm-btn hm-btn--primary" id="heroPrimaryBtn" href="{{ home_ui.primary_url }}">{{ home_ui.primary_label }}<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+          <a class="hm-btn hm-btn--ghost" id="heroSecondaryBtn" href="{{ home_ui.secondary_url }}">{{ home_ui.secondary_label }}</a>
         </div>
-        <!-- routing tiles -->
-        <div style="margin-top:28px;display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:10px;max-width:520px;">
-          <a href="/tournaments/" class="tile press" style="display:flex;flex-direction:column;gap:9px;padding:13px;border:1px solid var(--stroke);border-radius:14px;background:var(--s1);text-decoration:none;">
-            <span data-i style="display:inline-flex;color:var(--soft);transition:color .2s;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v3a5 5 0 0 1-10 0V4Z"/><path d="M9 14v3h6v-3M8 21h8M12 12v2"/></svg></span>
-            <span style="font-family:var(--disp);font-weight:600;font-size:13px;color:var(--fg);line-height:1.2;">Join a tournament</span>
-          </a>
-          <a href="/teams/" class="tile press" style="display:flex;flex-direction:column;gap:9px;padding:13px;border:1px solid var(--stroke);border-radius:14px;background:var(--s1);text-decoration:none;">
-            <span data-i style="display:inline-flex;color:var(--soft);transition:color .2s;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3"/><path d="M3 20c0-3 3-5 6-5s6 2 6 5"/><circle cx="17" cy="9" r="2"/><path d="M19 19c0-2-1.4-3.4-3-3.8"/></svg></span>
-            <span style="font-family:var(--disp);font-weight:600;font-size:13px;color:var(--fg);line-height:1.2;">Build or join a squad</span>
-          </a>
-          <a href="/dashboard/competitive/" class="tile press" style="display:flex;flex-direction:column;gap:9px;padding:13px;border:1px solid var(--stroke);border-radius:14px;background:var(--s1);text-decoration:none;">
-            <span data-i style="display:inline-flex;color:var(--soft);transition:color .2s;"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 9-12h-7l1-8Z"/></svg></span>
-            <span style="font-family:var(--disp);font-weight:600;font-size:13px;color:var(--fg);line-height:1.2;">Play competitive modes</span>
-          </a>
-        </div>
+        <dl class="hm-stats">
+          <div><dt><svg class="hm-i" aria-hidden="true"><use href="#hm-users"/></svg><span>Players</span></dt><dd data-count="{{ s.players|default:0 }}">{{ s.players|default:0 }}</dd></div>
+          <div><dt><svg class="hm-i" aria-hidden="true"><use href="#hm-radio"/></svg><span>Live now</span></dt><dd data-count="{{ s.tournaments_live|default:0 }}">{{ s.tournaments_live|default:0 }}</dd></div>
+          <div><dt><svg class="hm-i" aria-hidden="true"><use href="#hm-gamepad-2"/></svg><span>Games</span></dt><dd data-count="{{ s.games_count|default:0 }}">{{ s.games_count|default:0 }}</dd></div>
+          {% if s.active_prize_label %}<div><dt><svg class="hm-i" aria-hidden="true"><use href="#hm-trophy"/></svg><span>In prizes</span></dt><dd>{{ s.active_prize_label }}</dd></div>{% endif %}
+        </dl>
       </div>
-      <!-- right: competition hub card -->
-      <div style="flex:1 1 420px;min-width:0;display:flex;justify-content:flex-end;">
-        {% with f=v3.featured_tournament %}
+
+      <div class="hm-hero__stage">
+        <!-- featured tournament -->
         {% if f %}
-        {% include "partials/home_featured_tournament.html" %}
+        <article class="hm-feat" data-tilt>
+          <a class="hm-feat__art" href="{{ f.view_url }}" tabindex="-1" aria-hidden="true"{% if f.poster_url %} style="background-image:url('{{ f.poster_url }}')"{% endif %}></a>
+          <div class="hm-feat__top">
+            <span class="hm-chip{% if f.status_label == 'Live now' %} is-live{% endif %}">{% if f.status_label == 'Live now' %}<span class="hm-dot is-live" aria-hidden="true"></span>{% endif %}{{ f.status_label }}</span>
+            {% if f.prize_pool_label %}<span class="hm-chip hm-chip--gold"><svg class="hm-i" aria-hidden="true"><use href="#hm-trophy"/></svg>{{ f.prize_pool_label }}</span>{% endif %}
+          </div>
+          <div class="hm-feat__body">
+            <small>{{ f.game_name }}{% if f.format_label %} · {{ f.format_label }}{% endif %}</small>
+            <h2><a href="{{ f.view_url }}">{{ f.name }}</a></h2>
+            <div class="hm-feat__row">
+              {% if f.slot_max %}
+              <span class="hm-ring" style="--p:{{ f.slot_fill_pct }}" title="{{ f.slot_count }} of {{ f.slot_max }} {{ f.slot_label }}"><b>{{ f.slot_count }}<i>/{{ f.slot_max }}</i></b></span>
+              {% endif %}
+              <a class="hm-btn hm-btn--primary" href="{{ featured_action.url }}">{{ featured_action.label }}<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+            </div>
+          </div>
+        </article>
         {% else %}
-        <!-- empty-state module: no open tournaments -->
-        <div style="position:relative;width:100%;max-width:500px;border:1px solid var(--stroke);border-radius:22px;background:rgba(16,20,29,.72);overflow:hidden;">
-          <div aria-hidden="true" style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(226,183,97,.5) 30%,rgba(226,183,97,.5) 50%,rgba(226,197,136,.5) 70%,transparent);z-index:2;"></div>
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:13px 16px;border-bottom:1px solid var(--hair);">
-            <span style="display:inline-flex;align-items:center;gap:8px;"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--az4)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 11l9-8 9 8M5 10v10h14V10"/></svg><span class="m" style="font-size:12px;letter-spacing:.04em;color:var(--mut);">Competition Hub</span></span>
-            <span class="m" style="font-size:12px;letter-spacing:.06em;color:var(--soft);">Coming soon</span>
-          </div>
-          <div style="padding:30px 22px 26px;text-align:center;">
-            <span style="display:inline-grid;place-items:center;width:48px;height:48px;border-radius:14px;background:var(--tAz);border:1px solid rgba(226,183,97,.3);margin-bottom:14px;"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="var(--az4)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v3a5 5 0 0 1-10 0V4Z"/><path d="M9 14v3h6v-3M8 21h8M12 12v2"/></svg></span>
-            <div style="font-family:var(--disp);font-weight:700;font-size:19px;letter-spacing:-.01em;">No featured tournaments right now</div>
-            <p style="margin:9px auto 18px;max-width:34ch;font-size:13.5px;line-height:1.55;color:var(--mut);">Explore teams and games while new events are being scheduled. Registration dates appear on each tournament page.</p>
-            <a href="/tournaments/" class="cta press" style="display:inline-flex;align-items:center;gap:8px;padding:12px 20px;border-radius:12px;background:var(--az);color:#fff;font-weight:700;font-size:14px;text-decoration:none;">Explore tournaments<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          </div>
-        </div>
+        <article class="hm-feat hm-feat--empty">
+          <span class="hm-glyph"><svg class="hm-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg></span>
+          <h2>New events are being scheduled</h2>
+          <a class="hm-btn hm-btn--primary" href="/tournaments/">Explore tournaments<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+        </article>
         {% endif %}
-        {% endwith %}
-      </div>
-    </div>
-    <!-- proof row + supported-games dock: one balanced hero-bottom row on desktop -->
-    <div class="hero-bottom" style="position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:0 clamp(18px,4vw,48px) 32px;">
-      <div class="hero-proof m">
-        <span style="display:inline-flex;align-items:center;gap:6px;"><span style="width:5px;height:5px;border-radius:50%;background:var(--suc);"></span>Result submissions</span>
-        <span style="color:var(--dim);">·</span><span>Dispute-aware rooms</span>
-        <span style="color:var(--dim);">·</span><span>Published prize terms</span>
-        <span style="color:var(--dim);">·</span><span>Fair competition</span>
-      </div>
-      {% if v3.game_posters %}
-      <div class="hero-games">
-        <div class="hero-dock" role="group" aria-label="Supported games">
-          {% for g in v3.game_posters %}
-          <a href="{{ g.url }}" class="hero-dock-item" aria-label="{{ g.name }}" style="background-image:{% if g.poster_url %}url('{{ g.poster_url }}'){% else %}linear-gradient(135deg,var(--s2),var(--s1)){% endif %};">
-            <span class="hero-dock-tip" aria-hidden="true">{{ g.name }}</span>
-          </a>
-          {% endfor %}
-        </div>
-        <span class="m" style="flex-shrink:0;font-size:12px;letter-spacing:.04em;color:var(--mut);white-space:nowrap;">{{ home_ui.games_count }} games · mobile to PC</span>
-      </div>
-      {% endif %}
-    </div>
-  </section>
-
-  <!-- ============ 02 · WHY DELTACROWN — PROBLEM / SOLUTION ============ -->
-  <section data-screen-label="Why {{ brand.name }}" data-section="why-deltacrown" style="position:relative;overflow:hidden;border-bottom:1px solid var(--hair);">
-    <div style="position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:clamp(56px,8vh,96px) clamp(18px,4vw,48px);">
-      <div data-reveal class="rv" style="text-align:center;max-width:680px;margin:0 auto 36px;">
-
-        <h2 style="margin:10px 0 0;font-family:var(--disp);font-weight:700;font-size:clamp(26px,3vw,38px);letter-spacing:-.02em;">Your next match, organised. <span class="grad">Keep the details together.</span></h2>
-        <p style="margin:9px 0 0;font-size:15px;line-height:1.6;color:var(--mut);">Keep registration, match details and submitted results together. Each event explains what to submit and how disputed scores are reviewed.</p>
-      </div>
-      <div class="why-grid" style="display:grid;grid-template-columns:1fr auto 1fr;align-items:stretch;gap:clamp(14px,2.4vw,30px);">
-        <!-- before -->
-        <div class="wcard" style="border:1px solid var(--hair);border-radius:20px;background:rgba(17,21,30,.4);padding:22px;transition:border-color .3s;">
-          <div style="display:flex;align-items:center;gap:9px;margin-bottom:18px;">
-            <span class="m" style="padding:5px 11px;border-radius:999px;background:rgba(71,84,97,.16);border:1px solid var(--hair);font-size:12px;letter-spacing:.1em;color:var(--soft);">The old way</span>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:16px;">
-            {% for w in why_old %}
-            <div style="display:flex;gap:12px;align-items:flex-start;opacity:.78;">
-              <span style="width:28px;height:28px;flex-shrink:0;border-radius:8px;display:grid;place-items:center;background:rgba(71,84,97,.14);border:1px solid var(--hair);"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="var(--soft)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span>
-              <div><div style="font-family:var(--disp);font-weight:600;font-size:14px;color:var(--mut);">{{ w.title }}</div><div style="margin-top:3px;font-size:12.5px;line-height:1.5;color:var(--soft);">{{ w.desc }}</div></div>
-            </div>
-            {% endfor %}
-          </div>
-        </div>
-        <!-- arrow -->
-        <div class="deskonly" style="display:flex;align-items:center;justify-content:center;">
-          <span style="width:44px;height:44px;border-radius:50%;display:grid;place-items:center;border:1px solid rgba(226,183,97,.3);background:var(--tAz);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--az4)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-        </div>
-        <!-- deltacrown -->
-        <div style="position:relative;border:1px solid rgba(226,183,97,.28);border-radius:20px;background:linear-gradient(180deg,rgba(16,22,34,.75),rgba(14,17,28,.66));padding:22px;overflow:hidden;">
-          <div aria-hidden="true" style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(226,183,97,.5) 30%,rgba(226,183,97,.5) 60%,rgba(226,197,136,.4),transparent);"></div>
-          <div style="display:flex;align-items:center;gap:9px;margin-bottom:18px;">
-            <span class="m" style="display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:var(--tAz);border:1px solid rgba(226,183,97,.35);font-size:12px;letter-spacing:.1em;color:var(--az4);"><span style="width:5px;height:5px;border-radius:50%;background:var(--suc);"></span>With {{ brand.name }}</span>
-          </div>
-          <div style="display:flex;flex-direction:column;gap:16px;">
-            {% for w in why_new %}
-            <div style="display:flex;gap:12px;align-items:flex-start;">
-              <span style="width:28px;height:28px;flex-shrink:0;border-radius:8px;display:grid;place-items:center;background:var(--s2);border:1px solid var(--hair);"><span style="display:inline-flex;color:{{ w.color }};">{{ w.icon|safe }}</span></span>
-              <div><div style="font-family:var(--disp);font-weight:600;font-size:14px;color:var(--fg);">{{ w.title }}</div><div style="margin-top:3px;font-size:12.5px;line-height:1.5;color:var(--mut);">{{ w.desc }}</div></div>
-            </div>
-            {% endfor %}
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ 03 · LIVE TOURNAMENTS — STAGE ============ -->
-  <section data-screen-label="Tournaments" data-section="tournaments" style="position:relative;overflow:hidden;border-bottom:1px solid var(--hair);">
-    <div style="position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:clamp(56px,8vh,96px) clamp(18px,4vw,48px);">
-      <div data-reveal class="rv" style="display:flex;align-items:flex-end;justify-content:space-between;gap:18px;flex-wrap:wrap;margin-bottom:28px;">
-        <div>
-
-          <h2 style="margin:10px 0 0;font-family:var(--disp);font-weight:700;font-size:clamp(26px,3vw,38px);letter-spacing:-.02em;">Find your next tournament</h2>
-          <p style="margin:9px 0 0;max-width:54ch;font-size:15px;line-height:1.6;color:var(--mut);">Enter solo or bring your squad. Check each event for entry fees, eligibility, prize terms and result-review rules.</p>
-        </div>
-        <a href="/tournaments/" class="ghost press" style="display:inline-flex;align-items:center;gap:7px;padding:11px 18px;border-radius:11px;border:1px solid var(--stroke);background:var(--s1);color:var(--mut);font-weight:600;font-size:13px;text-decoration:none;white-space:nowrap;">All tournaments<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </div>
-      {% if v3.upcoming_tournaments %}
-      <div data-reveal class="rv" id="homeTfilters" role="group" aria-label="Filter tournaments" style="display:flex;gap:7px;flex-wrap:wrap;margin-bottom:20px;">
-        <button type="button" class="dc-tfilter press" data-filter-type="all" aria-pressed="true" style="padding:7px 14px;border-radius:999px;border:1px solid var(--stroke);background:var(--s1);color:var(--soft);font-size:12px;font-weight:600;white-space:nowrap;">All games</button>
-        {% regroup v3.upcoming_tournaments|slice:":4"|dictsort:"game_slug" by game_slug as t_game_groups %}
-        {% for grp in t_game_groups %}{% if grp.grouper %}
-        <button type="button" class="dc-tfilter press" data-filter-type="game" data-filter-value="{{ grp.grouper }}" aria-pressed="false" style="padding:7px 14px;border-radius:999px;border:1px solid var(--stroke);background:var(--s1);color:var(--soft);font-size:12px;font-weight:600;white-space:nowrap;">{{ grp.list.0.game_label|default:grp.list.0.game_name }}</button>
-        {% endif %}{% endfor %}
-        <button type="button" class="dc-tfilter press" data-filter-type="entry" data-filter-value="free" aria-pressed="false" style="padding:7px 14px;border-radius:999px;border:1px solid var(--stroke);background:var(--s1);color:var(--soft);font-size:12px;font-weight:600;white-space:nowrap;">Free entry</button>
-      </div>
-      <div id="homeTgrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:16px;">
-        {% for t in v3.upcoming_tournaments|slice:":4" %}
-        <a data-reveal class="rv tcard press dc-tcard" href="{{ t.url }}" data-game="{{ t.game_slug }}" data-entry="{% if t.is_free %}free{% else %}paid{% endif %}" data-status="{% if t.is_live %}live{% elif t.can_register %}open{% else %}upcoming{% endif %}" style="display:flex;flex-direction:column;border:1px solid var(--stroke);border-radius:18px;background:var(--s1);overflow:hidden;text-decoration:none;transition:transform .3s var(--eo),border-color .3s,box-shadow .3s;">
-          <div style="position:relative;height:118px;overflow:hidden;background:linear-gradient(135deg,var(--s2),var(--s1));">
-            {% if t.poster_url %}<img src="{{ t.poster_url }}" alt="" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 30%;">{% endif %}
-            <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,20,.15) 30%,rgba(17,21,30,.95));"></div>
-            <span style="position:absolute;top:10px;left:11px;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;{% if t.is_live %}background:var(--tLi);border:1px solid rgba(255,59,92,.4);{% elif t.slot_fill_pct >= 85 %}background:var(--tGo);border:1px solid rgba(207,167,90,.4);{% else %}background:var(--tAz);border:1px solid rgba(226,183,97,.4);{% endif %}"><span class="m" style="font-size:12px;letter-spacing:.1em;color:{% if t.is_live %}var(--live){% elif t.slot_fill_pct >= 85 %}var(--go4){% else %}var(--az4){% endif %};">{{ t.status_label }}</span></span>
-            {% if t.game_name %}<span class="m" style="position:absolute;bottom:9px;left:12px;font-size:12px;letter-spacing:.04em;color:rgba(255,255,255,.85);">{{ t.game_name }}</span>{% endif %}
-            <span class="m" style="position:absolute;bottom:9px;right:12px;font-size:12px;color:var(--go4);">{{ t.prize_label }}</span>
-          </div>
-          <div style="padding:14px;display:flex;flex-direction:column;gap:11px;flex:1;">
-            <div>
-              <div style="font-family:var(--disp);font-weight:600;font-size:16px;letter-spacing:-.01em;color:var(--fg);">{{ t.name }}</div>
-              {% if t.format_label %}<div class="m" style="margin-top:5px;font-size:12px;letter-spacing:.03em;color:var(--soft);">{{ t.format_label }}</div>{% endif %}
-            </div>
-            <div>
-              <div style="height:5px;border-radius:999px;background:var(--s3);overflow:hidden;margin-bottom:6px;"><span style="display:block;height:100%;width:{{ t.slot_fill_pct }}%;background:var(--brand);"></span></div>
-              <div style="display:flex;align-items:center;justify-content:space-between;">
-                <span class="m" style="font-size:12px;color:var(--soft);">{% if t.slot_max %}{{ t.slot_count }} / {{ t.slot_max }} teams{% else %}{{ t.slot_count }} registered{% endif %}</span>
-                <span class="m" style="font-size:12px;color:var(--az4);">{{ t.scheduled|default:"Open" }}</span>
-              </div>
-            </div>
-            <span class="joinp" style="margin-top:auto;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:10px;border-radius:11px;background:var(--s3);color:var(--fg);font-weight:700;font-size:13px;transition:background .2s,color .2s;">{% if not t.can_register %}View tournament{% elif t.is_free %}Join free{% else %}Join tournament{% endif %}</span>
-          </div>
+        <!-- end featured tournament -->
+        {% with live=v3.live_ribbon|first %}{% if live %}
+        <a class="hm-livecard" href="{{ live.match_url }}">
+          <span class="hm-chip is-live"><span class="hm-dot is-live" aria-hidden="true"></span>Live</span>
+          <b>{{ live.team_a }} <i>{{ live.score_a }}–{{ live.score_b }}</i> {{ live.team_b }}</b>
+          <small>{{ live.game }}{% if live.map_label %} · {{ live.map_label }}{% endif %}</small>
         </a>
-        {% endfor %}
-      </div>
-      <p id="homeTempty" role="status" style="display:none;text-align:center;color:var(--soft);font-size:14px;margin:26px 0 0;">No tournaments match this filter. <a href="/tournaments/" style="color:var(--az4);text-decoration:none;font-weight:600;">See all tournaments →</a></p>
-      {% else %}
-      <!-- empty-state: never fabricate tournaments -->
-      <div data-reveal class="rv" style="display:flex;flex-direction:column;align-items:center;text-align:center;gap:14px;padding:54px 22px;border:1px dashed var(--stroke);border-radius:20px;background:rgba(17,21,30,.4);">
-        <span style="display:inline-grid;place-items:center;width:52px;height:52px;border-radius:15px;background:var(--tAz);border:1px solid rgba(226,183,97,.3);"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="var(--az4)" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v3a5 5 0 0 1-10 0V4Z"/><path d="M9 14v3h6v-3M8 21h8M12 12v2"/></svg></span>
-        <div style="font-family:var(--disp);font-weight:700;font-size:20px;letter-spacing:-.01em;">No featured tournaments right now</div>
-        <p style="margin:0;max-width:46ch;font-size:14px;line-height:1.6;color:var(--mut);">Explore the tournament directory for upcoming events, entry requirements and registration dates.</p>
-        <a href="/tournaments/" class="cta press" style="display:inline-flex;align-items:center;gap:8px;padding:12px 22px;border-radius:12px;background:var(--az);color:#fff;font-weight:700;font-size:14px;text-decoration:none;">Explore tournaments<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-      </div>
-      {% endif %}
-    </div>
-  </section>
-
-  <!-- ============ 05 · COMPETITIVE HUB ============ -->
-  <section data-screen-label="Competitive Hub" data-section="competitive-hub" class="ol-section" style="position:relative;">
-    <div class="ol-container">
-      <div class="ol-split" style="align-items:start;">
-        <div data-reveal class="rv">
-          <p class="ol-eyebrow">Competitive Hub</p>
-          <h2 class="ol-h2">One hub for competitive play between tournaments</h2>
-          <p class="ol-lead">Showdown, Missions, Bounty and Dropzone are four modes inside your Competitive Hub. Create a free account to open it, earn {{ brand.features.ranking_points }} and build your record.</p>
-          <div style="margin-top:1.5rem;display:flex;flex-wrap:wrap;gap:.75rem;">
-            <a href="/dashboard/competitive/" class="ol-btn ol-btn--primary ol-btn--lg">Open the Competitive Hub</a>
-            <a href="/competition/ranking/about/" class="ol-btn ol-btn--secondary ol-btn--lg">How ranking works</a>
-          </div>
-        </div>
-        <ul class="ol-grid ol-grid--tiles" style="list-style:none;margin:0;padding:0;">
-          {% for o in daily_modes %}
-          <li data-reveal class="rv ol-card">
-            <span class="ol-iconbox" aria-hidden="true"><span style="display:inline-flex;">{{ o.icon|safe }}</span></span>
-            <h3 class="ol-card__title" style="margin-top:.75rem;">{{ o.name }}</h3>
-            <p class="ol-card__text">{{ o.desc }}</p>
-          </li>
-          {% endfor %}
-        </ul>
+        {% endif %}{% endwith %}
       </div>
     </div>
   </section>
 
-  <!-- ============ 06 · CROWN POINTS — ASCENT (GOLD) ============ -->
-  <section data-screen-label="{{ brand.features.ranking_points }}" data-section="crown-points" style="position:relative;overflow:hidden;border-bottom:1px solid var(--hair);">
-    <div style="position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:clamp(56px,8vh,96px) clamp(18px,4vw,48px);">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:clamp(32px,4vw,64px);">
-        <div data-reveal class="rv" style="flex:1 1 380px;min-width:0;">
-
-          <h2 style="margin:10px 0 0;font-family:var(--disp);font-weight:700;font-size:clamp(26px,3vw,38px);letter-spacing:-.02em;">Every result earns your climb to <span class="grad">The Crown</span></h2>
-          <p style="margin:12px 0 0;max-width:48ch;font-size:15px;line-height:1.6;color:var(--mut);">Win matches, place in tournaments, and complete ops to earn {{ brand.features.ranking_points }}. Your rank travels with you across every game — a single, verified record of how far you've risen.</p>
-          <div style="margin-top:22px;display:flex;flex-wrap:wrap;gap:10px;">
-            <a href="/dashboard/competitive/" class="cta press" style="display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:13px;background:var(--az);color:#fff;font-weight:700;font-size:14px;text-decoration:none;">See how ranking works<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-          </div>
-        </div>
-        <!-- ladder visual -->
-        <div data-reveal class="rv" style="flex:1 1 420px;min-width:0;">
-          <div style="border:1px solid var(--stroke);border-radius:20px;background:rgba(16,20,29,.66);padding:20px;">
-            <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;">
-              <span class="m" style="font-size:12px;letter-spacing:.12em;color:var(--mut);">The ladder</span>
-              <span class="m" style="font-size:12px;letter-spacing:.06em;color:var(--soft);">Rookie → <span style="color:var(--go4);">The Crown</span></span>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:8px;">
-              {% for r in crown_tiers %}
-              <div style="display:flex;align-items:center;gap:12px;padding:11px 13px;border-radius:13px;background:{{ r.row }};border:1px solid {{ r.rb }};">
-                <span style="width:10px;height:10px;border-radius:50%;background:{{ r.dot }};box-shadow:0 0 10px {{ r.glow }};flex-shrink:0;"></span>
-                <span style="font-family:var(--disp);font-weight:600;font-size:14px;color:{{ r.tx }};flex:1;">{{ r.name }}</span>
-                <span class="m" style="font-size:12px;color:var(--soft);">{{ r.cp }}</span>
-              </div>
-              {% endfor %}
-            </div>
-          </div>
-        </div>
-      </div>
+  {# ───────── Live ticker ───────── #}
+  {% if v3.ticker_items %}
+  <div class="hm-ticker" aria-label="Live and upcoming">
+    <div class="hm-ticker__track">
+      {% for pass in "ab" %}{% for t in v3.ticker_items %}<span class="hm-tick{% if t.kind == 'live' %} is-live{% endif %}"{% if pass == "b" %} aria-hidden="true"{% endif %}>{% if t.kind == 'live' %}<span class="hm-dot is-live"></span>{% else %}<svg class="hm-i"><use href="#hm-trophy"/></svg>{% endif %}{{ t.text }}</span>{% endfor %}{% endfor %}
     </div>
-  </section>
-
-  <!-- ============ 07 · TEAMS — VIOLET ============ -->
-  <section data-screen-label="Teams" data-section="teams" style="position:relative;overflow:hidden;border-bottom:1px solid var(--hair);">
-    <div style="position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:clamp(56px,8vh,96px) clamp(18px,4vw,48px);">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:clamp(32px,4vw,64px);">
-        <!-- team card (illustrative — roles & structure, no fabricated identity/stats) -->
-        <div data-reveal class="rv" style="flex:1 1 400px;min-width:0;order:2;">
-          <div style="border:1px solid rgba(226,183,97,.3);border-radius:20px;background:linear-gradient(180deg,rgba(23,24,26,.9),rgba(16,18,30,.66));overflow:hidden;">
-            <div style="display:flex;align-items:center;gap:14px;padding:18px 20px;">
-              <span style="width:54px;height:54px;border-radius:15px;display:grid;place-items:center;background:linear-gradient(140deg,#E2B761,#E2B761);flex-shrink:0;"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l2-9 4 5 3-7 3 7 4-5 2 9Z"/><path d="M3 20h18"/></svg></span>
-              <div style="flex:1;min-width:0;">
-                <div style="display:flex;align-items:center;gap:9px;flex-wrap:wrap;"><span style="font-family:var(--disp);font-weight:600;font-size:19px;letter-spacing:-.01em;">Your squad</span><span class="m" style="padding:3px 9px;border-radius:999px;font-size:12px;letter-spacing:.08em;color:var(--vi4);background:var(--tVi);border:1px solid rgba(226,183,97,.35);">Example roster</span></div>
-                <div class="m" style="margin-top:5px;font-size:12px;letter-spacing:.03em;color:var(--soft);">Captain · roles · invites — all in Team HQ</div>
-              </div>
-              <div style="text-align:right;flex-shrink:0;"><span style="display:inline-flex;color:var(--go4);"><svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17l2-9 4 5 3-7 3 7 4-5 2 9Z"/><path d="M3 20h18"/></svg></span><div class="m" style="font-size:12px;letter-spacing:.08em;color:var(--soft);">Ranking Points</div></div>
-            </div>
-            <div style="display:flex;gap:1px;background:var(--hair);border-top:1px solid var(--hair);">
-              {% for p in team_roles %}
-              <div style="flex:1;padding:12px 6px;background:rgba(16,18,30,.5);text-align:center;"><div style="width:30px;height:30px;border-radius:50%;margin:0 auto;background:{{ p.bg }};display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:600;color:#fff;">{{ p.code }}</div><div class="m" style="margin-top:6px;font-size:12px;letter-spacing:.04em;color:var(--soft);">{{ p.role }}</div></div>
-              {% endfor %}
-            </div>
-            <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 20px;border-top:1px solid var(--hair);background:rgba(226,183,97,.06);">
-              <span class="m" style="font-size:12px;letter-spacing:.04em;color:var(--mut);">Wins, rank &amp; {{ brand.features.ranking_points_short }} follow the crest</span>
-              <a href="/teams/" class="m lnk" style="font-size:12px;letter-spacing:.06em;color:var(--vi4);text-decoration:none;transition:color .2s;">Open Team HQ →</a>
-            </div>
-          </div>
-        </div>
-        <!-- copy -->
-        <div data-reveal class="rv" style="flex:1 1 380px;min-width:0;order:1;">
-
-          <h2 style="margin:10px 0 0;font-family:var(--disp);font-weight:700;font-size:clamp(26px,3vw,38px);letter-spacing:-.02em;">Build a squad that carries its record</h2>
-          <p style="margin:12px 0 0;max-width:48ch;font-size:15px;line-height:1.6;color:var(--mut);">Create a team or get recruited, manage your roster from Team HQ, run scrims, and register together. Wins, rank, and reputation follow the crest — not just the player.</p>
-          <div style="margin-top:20px;display:flex;flex-direction:column;gap:11px;">
-            {% for ft in team_features %}
-            <div style="display:flex;align-items:center;gap:12px;"><span style="width:30px;height:30px;border-radius:9px;display:grid;place-items:center;background:var(--tVi);border:1px solid rgba(226,183,97,.3);flex-shrink:0;"><span style="display:inline-flex;color:var(--vi4);">{{ ft.icon|safe }}</span></span><span style="font-size:14px;color:var(--mut);"><b style="color:var(--fg);font-weight:600;">{{ ft.title }}</b> {{ ft.desc }}</span></div>
-            {% endfor %}
-          </div>
-          <div style="margin-top:22px;display:flex;flex-wrap:wrap;gap:10px;">
-            <a href="/teams/create/" class="cta press" style="display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:13px;background:var(--vi);color:#fff;font-weight:700;font-size:14px;text-decoration:none;">Create a team<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-            <a href="/teams/" class="ghost press" style="display:inline-flex;align-items:center;padding:13px 20px;border-radius:13px;background:var(--s1);border:1px solid var(--stroke);color:var(--mut);font-weight:600;font-size:14px;text-decoration:none;">Find a team</a>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ 08 · TRUST — CLASSIC CALM ============ -->
-  <section data-screen-label="Trust" data-section="trust" style="position:relative;overflow:hidden;border-bottom:1px solid var(--hair);">
-    <div aria-hidden="true" style="position:absolute;left:clamp(18px,4vw,48px);top:64px;width:28px;height:28px;border-left:1.5px solid rgba(226,183,97,.28);border-top:1.5px solid rgba(226,183,97,.28);"></div>
-    <div aria-hidden="true" style="position:absolute;right:clamp(18px,4vw,48px);bottom:64px;width:28px;height:28px;border-right:1.5px solid rgba(226,183,97,.2);border-bottom:1.5px solid rgba(226,183,97,.2);"></div>
-    <div style="position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:clamp(56px,8vh,96px) clamp(18px,4vw,48px);">
-      <div data-reveal class="rv" style="text-align:center;max-width:640px;margin:0 auto 32px;">
-
-        <h2 style="margin:10px 0 0;font-family:var(--disp);font-weight:700;font-size:clamp(26px,3vw,38px);letter-spacing:-.02em;">A clear record, from entry to result.</h2>
-        <p style="margin:9px 0 0;font-size:15px;line-height:1.6;color:var(--mut);">Check the rules before joining. Submit scores and evidence in the match room, and use the review process when a result is disputed.</p>
-      </div>
-      <!-- proof flow -->
-      <div data-reveal class="rv" style="margin:0 auto 28px;max-width:980px;display:flex;align-items:stretch;gap:8px;flex-wrap:wrap;justify-content:center;">
-        {% for s in trust_flow %}
-        <div style="flex:1 1 150px;min-width:130px;display:flex;align-items:center;gap:8px;">
-          <div style="flex:1;display:flex;flex-direction:column;gap:7px;padding:14px 14px;border:1px solid var(--hair);border-radius:14px;background:rgba(17,21,30,.5);">
-            <span style="display:inline-flex;align-items:center;gap:7px;"><span class="m" style="font-size:12px;color:var(--soft);">{{ s.no }}</span><span style="width:24px;height:24px;border-radius:7px;display:grid;place-items:center;background:{{ s.tint }};border:1px solid var(--hair);">{{ s.icon|safe }}</span></span>
-            <span style="font-family:var(--disp);font-weight:600;font-size:12.5px;color:var(--fg);line-height:1.25;">{{ s.name }}</span>
-          </div>
-          {% if not forloop.last %}<svg class="deskonly" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--dim)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M5 12h14M13 6l6 6-6 6"/></svg>{% endif %}
-        </div>
-        {% endfor %}
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(238px,1fr));gap:14px;">
-        {% for t in trust_cards %}
-        <div data-reveal class="rv home-trust-item" style="padding:22px 20px;border:1px solid var(--hair);border-radius:18px;background:rgba(17,21,30,.5);">
-          <span style="width:40px;height:40px;border-radius:11px;display:grid;place-items:center;background:var(--s2);border:1px solid var(--hair);"><span style="display:inline-flex;color:{{ t.color }};">{{ t.icon|safe }}</span></span>
-          <div style="margin-top:14px;font-family:var(--disp);font-weight:600;font-size:16px;letter-spacing:-.01em;">{{ t.title }}</div>
-          <div style="margin-top:7px;font-size:13px;line-height:1.55;color:var(--mut);">{{ t.desc }}</div>
-        </div>
-        {% endfor %}
-      </div>
-      {% comment %} Compact, conditional proof — real recent (or live) verified results only; hidden when empty. Never faked. {% endcomment %}
-      {% with rib=v3.recent_ribbon|default:v3.live_ribbon %}
-      {% if rib %}
-      <div data-reveal class="rv" style="margin-top:32px;padding-top:24px;border-top:1px solid var(--hair);display:flex;align-items:center;gap:14px;flex-wrap:wrap;justify-content:center;">
-        <span class="m" style="display:inline-flex;align-items:center;gap:7px;flex-shrink:0;font-size:12px;letter-spacing:.04em;color:var(--soft);"><span style="width:6px;height:6px;border-radius:50%;background:{% if v3.recent_ribbon %}var(--suc){% else %}var(--live){% endif %};box-shadow:0 0 8px {% if v3.recent_ribbon %}var(--suc){% else %}var(--live){% endif %};"></span>{% if v3.recent_ribbon %}Recent results{% else %}Live matches{% endif %}</span>
-        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:center;max-width:100%;">
-          {% for r in rib|slice:":4" %}
-          <a href="{{ r.match_url }}" class="press" style="display:inline-flex;align-items:center;gap:8px;padding:7px 12px;border:1px solid var(--hair);border-radius:10px;background:rgba(17,21,30,.6);text-decoration:none;white-space:nowrap;">
-            <span class="m" style="font-size:12px;letter-spacing:.1em;color:var(--soft);">{{ r.game }}</span>
-            <span style="font-size:12px;font-weight:600;color:var(--fg);">{{ r.team_a }}</span>
-            <span class="m" style="font-size:12px;color:var(--go4);">{{ r.score_a }}–{{ r.score_b }}</span>
-            <span style="font-size:12px;font-weight:600;color:var(--fg);">{{ r.team_b }}</span>
-          </a>
-          {% endfor %}
-        </div>
-      </div>
-      {% endif %}
-      {% endwith %}
-    </div>
-  </section>
-
-  <!-- ============ 09 · ORGANIZER — HORIZON STRUCTURED ============ -->
-  <section data-screen-label="Organizer" data-section="organizer" style="position:relative;overflow:hidden;border-bottom:1px solid var(--hair);">
-    <div aria-hidden="true" style="position:absolute;left:0;right:0;bottom:0;height:54%;background:linear-gradient(180deg,transparent,rgba(226,183,97,.1));"></div>
-    <div aria-hidden="true" style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(226,183,97,.4),rgba(226,183,97,.4),transparent);"></div>
-    <div aria-hidden="true" data-anim style="position:absolute;left:50%;bottom:6%;width:min(1100px,92vw);height:2px;transform:translateX(-50%);background:linear-gradient(90deg,transparent,rgba(226,183,97,.35) 35%,rgba(226,183,97,.35) 65%,transparent);animation:dch-breathe 9s ease-in-out infinite;"></div>
-    <div style="position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:clamp(56px,8vh,96px) clamp(18px,4vw,48px);">
-      <div style="display:flex;flex-wrap:wrap;align-items:center;gap:clamp(32px,4vw,64px);">
-        <div data-reveal class="rv" style="flex:1 1 360px;min-width:0;">
-
-          <h2 style="margin:10px 0 0;font-family:var(--disp);font-weight:700;font-size:clamp(26px,3vw,38px);letter-spacing:-.02em;">Run world-class events, end to end</h2>
-          <p style="margin:12px 0 0;max-width:48ch;font-size:15px;line-height:1.6;color:var(--mut);">Manage registration, brackets, match rooms and result review. Publish the rules, prize terms and payout process for your event.</p>
-          <div style="margin-top:22px;"><a href="/dashboard/" class="cta press" style="display:inline-flex;align-items:center;gap:8px;padding:13px 22px;border-radius:13px;background:var(--az);color:#fff;font-weight:700;font-size:14px;text-decoration:none;">Create an event<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></div>
-        </div>
-        <div data-reveal class="rv" style="flex:1 1 420px;min-width:0;">
-          <div class="ol-card" style="padding:.5rem 1.5rem;">
-            <ul class="ol-list">
-              {% for r in ops_rows %}
-              <li><span class="ol-iconbox" aria-hidden="true">{{ r.icon|safe }}</span><div><p class="ol-card__title">{{ r.title|cut:" —" }}</p><p class="ol-card__text">{{ r.desc|capfirst }}</p></div></li>
-              {% endfor %}
-            </ul>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ 10 · PATHWAYS — FOUR WAYS IN ============ -->
-  <section data-screen-label="Pathways" data-section="pathways" style="position:relative;overflow:hidden;border-bottom:1px solid var(--hair);">
-    <div style="position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:clamp(56px,8vh,96px) clamp(18px,4vw,48px);">
-      <div data-reveal class="rv" style="text-align:center;max-width:640px;margin:0 auto 34px;">
-
-        <h2 style="margin:10px 0 0;font-family:var(--disp);font-weight:700;font-size:clamp(26px,3vw,38px);letter-spacing:-.02em;">One platform, <span class="grad">four ways in</span></h2>
-        <p style="margin:9px 0 0;font-size:15px;line-height:1.6;color:var(--mut);">Whether you're climbing the ladder, building a roster, running events, or backing the next wave of talent — there's a clean entry point here.</p>
-      </div>
-      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(244px,1fr));gap:14px;">
-        {% for p in pathways %}
-        <a data-reveal class="rv pathcard" href="{{ p.url }}" style="position:relative;display:flex;flex-direction:column;gap:14px;padding:24px 22px;border:1px solid var(--stroke);border-radius:18px;background:var(--s1);text-decoration:none;overflow:hidden;">
-          <span aria-hidden="true" style="position:absolute;top:0;left:0;right:0;height:2px;background:{{ p.accent }};opacity:.5;"></span>
-          <span style="width:46px;height:46px;border-radius:13px;display:grid;place-items:center;background:{{ p.tint }};border:1px solid {{ p.bd }};">{{ p.icon|safe }}</span>
-          <div style="flex:1;">
-            <div style="font-family:var(--disp);font-weight:700;font-size:18px;letter-spacing:-.01em;color:var(--fg);">{{ p.name }}</div>
-            <div style="margin-top:8px;font-size:13.5px;line-height:1.55;color:var(--mut);">{{ p.line }}</div>
-          </div>
-          <span class="pathcta m" style="display:inline-flex;align-items:center;gap:7px;font-size:12px;letter-spacing:.04em;color:{{ p.accent }};transition:gap .2s var(--eo);">{{ p.cta }}<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span>
-        </a>
-        {% endfor %}
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ 11 · SUPPORTED GAMES — HORIZON OPEN ============ -->
-  <section data-screen-label="Games" data-section="supported-games" style="position:relative;overflow:hidden;border-bottom:1px solid var(--hair);">
-    <div style="position:relative;z-index:1;max-width:1280px;margin:0 auto;padding:clamp(56px,8vh,96px) clamp(18px,4vw,48px);">
-      <div data-reveal class="rv" style="text-align:center;max-width:640px;margin:0 auto 32px;">
-
-        <h2 style="margin:10px 0 0;font-family:var(--disp);font-weight:700;font-size:clamp(26px,3vw,38px);letter-spacing:-.02em;">Bring your game. Find your people.</h2>
-        <p style="margin:9px 0 0;font-size:15px;line-height:1.6;color:var(--mut);">{% if v3.game_posters %}Tournaments run in {% for g in v3.game_posters %}{{ g.name }}{% if forloop.revcounter == 2 %} and {% elif not forloop.last %}, {% endif %}{% endfor %}. {% endif %}One identity and one record across every title you play.</p>
-      </div>
-      <div data-reveal class="rv dock" id="gameDock" style="padding-top:20px;">
-        {% for g in v3.game_posters %}
-        <a href="{{ g.url }}" class="dock-item" style="position:relative;display:block;width:128px;aspect-ratio:3/4;border-radius:14px;overflow:hidden;border:1px solid var(--stroke);background:var(--s2);text-decoration:none;">
-          {% if g.poster_url %}<img src="{{ g.poster_url }}" alt="" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">{% endif %}
-          <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,20,0) 38%,rgba(10,13,20,.92));"></div>
-          <div class="gover" style="position:absolute;inset:0;background:linear-gradient(165deg,rgba(226,183,97,.2),rgba(226,183,97,.08) 50%,transparent 70%);opacity:0;transition:opacity .3s;"></div>
-          <div class="dock-info" style="position:absolute;left:11px;right:11px;bottom:10px;">
-            <div style="font-family:var(--disp);font-weight:600;font-size:13px;color:#fff;line-height:1.2;">{{ g.name }}</div>
-            <div class="m" style="margin-top:3px;font-size:12px;letter-spacing:.05em;color:rgba(255,255,255,.78);">{{ g.meta }}</div>
-          </div>
-        </a>
-        {% endfor %}
-        <a href="/tournaments/" class="dock-item" style="display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;width:128px;aspect-ratio:3/4;border-radius:14px;border:1px dashed var(--stroke);background:var(--s1);text-decoration:none;color:var(--mut);"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M12 5v14"/></svg><span class="m" style="font-size:12px;letter-spacing:.06em;">All titles</span></a>
-      </div>
-    </div>
-  </section>
-
-  <!-- ============ 12 · FINAL CTA — MONUMENT GOLD ECHO ============ -->
-  <section data-screen-label="Join" data-section="final-cta" style="position:relative;overflow:hidden;">
-    <svg aria-hidden="true" viewBox="0 0 1440 620" preserveAspectRatio="xMidYMax slice" style="position:absolute;left:0;right:0;bottom:0;width:100%;height:72%;opacity:.5;">
-      <defs><linearGradient id="fmE" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#E2B761" stop-opacity=".22"/><stop offset="50%" stop-color="#E2C588" stop-opacity=".5"/><stop offset="100%" stop-color="#E2B761" stop-opacity=".22"/></linearGradient></defs>
-      <path data-anim d="M260 620 L450 330 L600 470 L720 280 L840 470 L990 330 L1180 620" fill="none" stroke="url(#fmE)" stroke-width="1.5" stroke-linejoin="round" stroke-dasharray="2200" stroke-dashoffset="2200" style="animation:dch-draw 3.4s .3s var(--eo) forwards;"></path>
-    </svg>
-    <!-- content-safe scrim -->
-    <div style="position:relative;z-index:1;max-width:760px;margin:0 auto;text-align:center;padding:clamp(64px,9vh,116px) clamp(18px,4vw,48px);">
-      <div data-reveal class="rv" style="display:inline-flex;align-items:center;gap:10px;margin-bottom:18px;"><span style="width:22px;height:1px;background:linear-gradient(90deg,transparent,var(--go4));"></span><span class="m" style="font-size:12px;letter-spacing:.26em;color:var(--go4);">{{ brand.tagline }}</span><span style="width:22px;height:1px;background:linear-gradient(90deg,var(--go4),transparent);"></span></div>
-      <h2 data-reveal class="rv" style="margin:0;font-family:var(--disp);font-weight:800;font-size:clamp(32px,5vw,60px);line-height:1.04;letter-spacing:-.03em;">Your arena is <span class="grad">waiting.</span></h2>
-      <p data-reveal class="rv" style="margin:18px auto 0;max-width:52ch;font-size:16px;line-height:1.6;color:var(--mut);">{% if user.is_authenticated and hero_ctx.outro_subcopy %}{{ hero_ctx.outro_subcopy }}{% else %}Create your account, choose your games and find your next event.{% endif %}</p>
-      <div data-reveal class="rv" style="margin-top:28px;display:flex;flex-wrap:wrap;gap:12px;justify-content:center;">
-        {% if user.is_authenticated %}
-        <a href="{{ hero_ctx.outro_primary_cta_url|default:'/dashboard/' }}" class="cta press" style="display:inline-flex;align-items:center;gap:8px;padding:15px 28px;border-radius:14px;background:var(--az);color:#fff;font-weight:700;font-size:15px;text-decoration:none;">{{ hero_ctx.outro_primary_cta_label|default:"My dashboard" }}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <a href="{{ hero_ctx.outro_secondary_cta_url|default:'/tournaments/' }}" class="ghost press" style="display:inline-flex;align-items:center;padding:15px 26px;border-radius:14px;background:var(--s1);border:1px solid var(--stroke);color:var(--fg);font-weight:600;font-size:15px;text-decoration:none;">{{ hero_ctx.outro_secondary_cta_label|default:"Browse tournaments" }}</a>
-        {% else %}
-        <a href="/account/signup/" class="cta press" style="display:inline-flex;align-items:center;gap:8px;padding:15px 28px;border-radius:14px;background:var(--az);color:#fff;font-weight:700;font-size:15px;text-decoration:none;">Create free account<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-        <a href="/tournaments/" class="ghost press" style="display:inline-flex;align-items:center;padding:15px 26px;border-radius:14px;background:var(--s1);border:1px solid var(--stroke);color:var(--fg);font-weight:600;font-size:15px;text-decoration:none;">Browse tournaments</a>
-        {% endif %}
-      </div>
-    </div>
-  </section>
-
-</div>
-
-{# ── MOBILE HOMEPAGE — "The Ascent" — visible at <1024px ─────────────────── #}
-<div class="dc-home-m" data-home-state="{{ home_state|default:'guest' }}" style="position:relative;width:100%;background:var(--bg);color:var(--fg);font-family:var(--text);-webkit-font-smoothing:antialiased;overflow-x:hidden;">
-<div class="m-stage" style="position:relative;width:100%;background:var(--bg);">
-
-{# ── 01 · HERO — cinematic arena ────────────────────────────────────────── #}
-<section data-section="hero" style="position:relative;min-height:600px;overflow:hidden;">
-  <div aria-hidden="true" style="position:absolute;inset:0;background:radial-gradient(150% 66% at 50% 4%,#1d2246,#0e1327 44%,#070910 100%);"></div>
-  <div aria-hidden="true" data-anim style="position:absolute;top:60px;left:-30%;width:160%;height:260px;background:linear-gradient(90deg,transparent,rgba(226,183,97,.34) 30%,rgba(226,183,97,.3) 58%,rgba(226,183,97,.16) 78%,transparent);filter:blur(46px);animation:dcm-auroraA 16s ease-in-out infinite;"></div>
-  <div aria-hidden="true" data-anim style="position:absolute;top:200px;left:-30%;width:160%;height:220px;background:linear-gradient(90deg,transparent,rgba(226,183,97,.26) 32%,rgba(226,197,136,.14) 60%,rgba(226,183,97,.2) 82%,transparent);filter:blur(50px);animation:dcm-auroraB 20s ease-in-out infinite;"></div>
-  <div aria-hidden="true" data-anim style="position:absolute;top:150px;left:-90px;width:300px;height:300px;background:radial-gradient(closest-side,rgba(226,183,97,.42),transparent 70%);filter:blur(26px);mix-blend-mode:screen;animation:dcm-driftA 22s ease-in-out infinite;"></div>
-  <div aria-hidden="true" data-anim style="position:absolute;top:120px;right:-90px;width:310px;height:310px;background:radial-gradient(closest-side,rgba(226,183,97,.34),transparent 70%);filter:blur(26px);mix-blend-mode:screen;animation:dcm-driftB 26s ease-in-out infinite;"></div>
-  <div aria-hidden="true" data-anim style="position:absolute;top:-60px;left:30%;width:60px;height:560px;background:linear-gradient(180deg,rgba(174,160,255,.22),transparent 70%);filter:blur(14px);animation:dcm-sweep 13s ease-in-out infinite;"></div>
-  <div aria-hidden="true" data-anim style="position:absolute;top:-60px;left:58%;width:48px;height:560px;background:linear-gradient(180deg,rgba(120,180,255,.2),transparent 70%);filter:blur(14px);animation:dcm-sweepB 17s ease-in-out 1.5s infinite;"></div>
-  <div aria-hidden="true" data-anim style="position:absolute;top:-50px;left:50%;width:260px;height:300px;transform:translateX(-50%);background:radial-gradient(60% 70% at 50% 0%,rgba(226,183,97,.3),transparent 72%);filter:blur(16px);animation:dcm-breathe 11s ease-in-out infinite;"></div>
-  <div aria-hidden="true" style="position:absolute;inset:0;overflow:hidden;pointer-events:none;">
-    <span data-anim style="position:absolute;left:16%;bottom:60px;width:3px;height:3px;border-radius:50%;background:rgba(226,197,136,.7);filter:blur(.5px);animation:dcm-mote 9s linear infinite;"></span>
-    <span data-anim style="position:absolute;left:40%;bottom:40px;width:2px;height:2px;border-radius:50%;background:rgba(174,160,255,.7);filter:blur(.5px);animation:dcm-mote 12s linear 1.4s infinite;"></span>
-    <span data-anim style="position:absolute;left:60%;bottom:70px;width:2px;height:2px;border-radius:50%;background:rgba(226,183,97,.7);filter:blur(.5px);animation:dcm-mote 10s linear .7s infinite;"></span>
-    <span data-anim style="position:absolute;left:80%;bottom:50px;width:3px;height:3px;border-radius:50%;background:rgba(226,183,97,.7);filter:blur(.5px);animation:dcm-mote 11s linear 2.1s infinite;"></span>
-  </div>
-  <div aria-hidden="true" style="position:absolute;inset:0;pointer-events:none;"></div>
-
-  <div style="position:relative;z-index:5;padding-top:28px;">
-    <p class="home-status">{{ home_ui.status }}</p>
-
-    <div data-anim style="text-align:center;padding:0 22px;animation:dcm-settle .6s var(--eo) both;">
-      <span style="font-size:13px;color:var(--go4);">{{ brand.tagline }}</span>
-      {% include "partials/home_headline.html" %}
-      <p style="margin:14px auto 0;max-width:32ch;font-size:13.5px;line-height:1.55;color:var(--mut);">{{ home_ui.summary }}</p>
-    </div>
-
-    {% if v3.game_posters %}
-    <div style="display:flex;gap:7px;justify-content:center;margin-top:22px;padding:0 16px;flex-wrap:nowrap;overflow:hidden;">
-      {% for g in v3.game_posters|slice:":4" %}
-      <a href="{{ g.url }}" aria-label="{{ g.name }}" style="flex:0 0 auto;width:38px;height:48px;border-radius:9px;border:1px solid var(--stroke);overflow:hidden;display:block;position:relative;background:var(--s2);">
-        {% if g.poster_url %}<img src="{{ g.poster_url }}" alt="" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">{% endif %}
-      </a>
-      {% endfor %}
-      {% with remaining=v3.game_posters|length %}
-      {% if remaining > 4 %}
-      <div class="m" style="flex:0 0 auto;width:38px;height:48px;border-radius:9px;background:rgba(24,29,39,.8);border:1px solid var(--hair);display:grid;place-items:center;color:var(--soft);font-size:12px;">+{{ remaining|add:"-4" }}</div>
-      {% endif %}
-      {% endwith %}
-    </div>
-    {% endif %}
-
-    <div class="home-hero-actions" style="display:flex;gap:9px;padding:22px 16px 0;">
-      <a href="{{ home_ui.primary_url }}" class="tap" style="flex:1;display:flex;align-items:center;justify-content:center;gap:7px;padding:15px;border-radius:14px;background:var(--az);color:#fff;font-weight:700;font-size:14.5px;text-decoration:none;">{{ home_ui.primary_label }}</a>
-      <a href="{{ home_ui.secondary_url }}" class="tap" style="padding:15px 18px;border-radius:14px;border:1px solid var(--stroke);background:rgba(20,24,34,.5);color:var(--mut);font-weight:600;font-size:14.5px;text-decoration:none;white-space:nowrap;">{{ home_ui.secondary_label }}</a>
-    </div>
-
-    <!-- Mobile featured tournament -->
-    {% with f=v3.featured_tournament %}
-    {% if f %}
-    <div class="home-featured-mobile">
-      {% include "partials/home_featured_tournament.html" %}
-    </div>
-    {% endif %}
-    {% endwith %}
-    <!-- End mobile featured tournament -->
-    <div style="display:flex;flex-direction:column;align-items:center;gap:3px;margin-top:22px;padding-bottom:8px;color:var(--soft);">
-      <span class="m" style="font-size:12px;letter-spacing:.04em;">SEE HOW IT WORKS</span>
-      <span data-anim style="font-size:13px;animation:dcm-floatCue 1.8s ease-in-out infinite;">⌄</span>
-    </div>
-  </div>
-</section>
-
-{# ── 02 · WHY {{ brand.name }} ─────────────────────────────────────────────────── #}
-<section id="why" data-section="why" style="position:relative;padding:40px 0 8px;">
-  <div style="text-align:center;max-width:32ch;margin:0 auto 22px;padding:0 16px;">
-
-    <h2 style="margin:9px 0 0;font-family:var(--disp);font-weight:700;font-size:22px;line-height:1.14;letter-spacing:-.02em;">Competitive gaming, <span class="gradv">done properly.</span></h2>
-    <p style="margin:9px 0 0;font-size:13px;line-height:1.55;color:var(--mut);">Find events, organise a roster and keep match details together. Each competition sets its own participation and review rules.</p>
-  </div>
-  <div class="scrollx">
-    <div class="snap" style="width:78%;border:1px solid var(--hair);border-radius:18px;background:rgba(17,21,30,.5);padding:18px;flex-shrink:0;">
-      <span class="m" style="display:inline-block;padding:5px 11px;border-radius:999px;background:rgba(71,79,97,.16);border:1px solid var(--hair);font-size:12px;letter-spacing:.1em;color:var(--soft);">The old way</span>
-      <div style="margin-top:14px;display:flex;flex-direction:column;gap:13px;">
-        <div style="display:flex;gap:10px;align-items:flex-start;opacity:.8;"><span style="width:24px;height:24px;flex-shrink:0;border-radius:7px;display:grid;place-items:center;background:rgba(71,79,97,.16);color:var(--soft);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span><div><div style="font-family:var(--disp);font-weight:600;font-size:13px;color:var(--mut);">Scattered group chats</div><div style="margin-top:2px;font-size:12px;line-height:1.45;color:var(--soft);">Brackets buried in DMs, screenshots as proof.</div></div></div>
-        <div style="display:flex;gap:10px;align-items:flex-start;opacity:.8;"><span style="width:24px;height:24px;flex-shrink:0;border-radius:7px;display:grid;place-items:center;background:rgba(71,79,97,.16);color:var(--soft);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span><div><div style="font-family:var(--disp);font-weight:600;font-size:13px;color:var(--mut);">Unclear payouts</div><div style="margin-top:2px;font-size:12px;line-height:1.45;color:var(--soft);">Prizes promised, rarely tracked or confirmed.</div></div></div>
-        <div style="display:flex;gap:10px;align-items:flex-start;opacity:.8;"><span style="width:24px;height:24px;flex-shrink:0;border-radius:7px;display:grid;place-items:center;background:rgba(71,79,97,.16);color:var(--soft);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg></span><div><div style="font-family:var(--disp);font-weight:600;font-size:13px;color:var(--mut);">Disputed scores</div><div style="margin-top:2px;font-size:12px;line-height:1.45;color:var(--soft);">No record, no referee — loudest voice wins.</div></div></div>
-      </div>
-    </div>
-    <div class="snap" style="width:78%;flex-shrink:0;position:relative;border:1px solid rgba(226,183,97,.28);border-radius:18px;background:linear-gradient(180deg,rgba(16,22,34,.7),rgba(14,17,28,.62));padding:18px;overflow:hidden;">
-      <div aria-hidden="true" style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(226,183,97,.5) 30%,rgba(226,183,97,.5) 60%,rgba(226,197,136,.4),transparent);"></div>
-      <span class="m" style="display:inline-flex;align-items:center;gap:7px;padding:5px 11px;border-radius:999px;background:var(--tAz);border:1px solid rgba(226,183,97,.35);font-size:12px;letter-spacing:.1em;color:var(--az4);"><span style="width:5px;height:5px;border-radius:50%;background:var(--suc);flex-shrink:0;"></span>With {{ brand.name }}</span>
-      <div style="margin-top:14px;display:flex;flex-direction:column;gap:13px;">
-        <div style="display:flex;gap:10px;align-items:flex-start;"><span style="width:24px;height:24px;flex-shrink:0;border-radius:7px;display:grid;place-items:center;background:var(--s2);color:var(--az4);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><div><div style="font-family:var(--disp);font-weight:600;font-size:13px;color:var(--fg);">Verified match rooms</div><div style="margin-top:2px;font-size:12px;line-height:1.45;color:var(--mut);">One operated page per match — score, evidence, dispute.</div></div></div>
-        <div style="display:flex;gap:10px;align-items:flex-start;"><span style="width:24px;height:24px;flex-shrink:0;border-radius:7px;display:grid;place-items:center;background:var(--s2);color:var(--go4);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="8"/><path d="M12 8v8M9.5 9.5h3.2a1.8 1.8 0 0 1 0 3.6H9.5"/></svg></span><div><div style="font-family:var(--disp);font-weight:600;font-size:13px;color:var(--fg);">Structured prizes</div><div style="margin-top:2px;font-size:12px;line-height:1.45;color:var(--mut);">Check entry fees, prize distribution and payout terms.</div></div></div>
-        <div style="display:flex;gap:10px;align-items:flex-start;"><span style="width:24px;height:24px;flex-shrink:0;border-radius:7px;display:grid;place-items:center;background:var(--s2);color:var(--suc);"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5 11 15l5-5.5"/></svg></span><div><div style="font-family:var(--disp);font-weight:600;font-size:13px;color:var(--fg);">Results that count</div><div style="margin-top:2px;font-size:12px;line-height:1.45;color:var(--mut);">Every confirmed match feeds your {{ brand.features.ranking_points }} record.</div></div></div>
-      </div>
-    </div>
-  </div>
-</section>
-
-{# ── 03 · FAIR PLAY / PROOF FLOW ─────────────────────────────────────────── #}
-<section data-section="fair" style="position:relative;padding:34px 16px 8px;">
-  <div style="border:1px solid var(--hair);border-radius:20px;background:rgba(17,21,30,.5);overflow:hidden;">
-    <div style="padding:18px 18px 4px;text-align:center;">
-
-      <h2 style="margin:8px 0 0;font-family:var(--disp);font-weight:700;font-size:20px;letter-spacing:-.02em;">Know the steps before you play</h2>
-      <p style="margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--mut);">Check the event rules, submit your result and keep evidence available for review.</p>
-    </div>
-    <div style="padding:18px;display:flex;align-items:flex-start;justify-content:space-between;gap:4px;">
-      <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;"><span style="width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--tGo);border:1px solid rgba(207,167,90,.3);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--go4)" stroke-width="1.7" stroke-linecap="round"><path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/></svg></span><span style="font-size:12px;font-weight:600;color:var(--fg);line-height:1.2;">Register</span></div>
-      <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;"><span style="width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--tAz);border:1px solid rgba(226,183,97,.3);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--az4)" stroke-width="1.7" stroke-linecap="round"><rect x="4" y="10" width="16" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg></span><span style="font-size:12px;font-weight:600;color:var(--fg);line-height:1.2;">Rules</span></div>
-      <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;"><span style="width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--tVi);border:1px solid rgba(226,183,97,.3);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--vi4)" stroke-width="1.7" stroke-linecap="round"><rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/><rect x="3" y="14" width="7" height="7" rx="1.5"/><rect x="14" y="14" width="7" height="7" rx="1.5"/></svg></span><span style="font-size:12px;font-weight:600;color:var(--fg);line-height:1.2;">Compete</span></div>
-      <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;"><span style="width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--tAz);border:1px solid rgba(226,183,97,.3);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--az4)" stroke-width="1.7" stroke-linecap="round"><path d="M12 3l7 3v5c0 4.5-3 7.5-7 9-4-1.5-7-4.5-7-9V6l7-3Z"/><path d="M9.5 12l1.8 1.8L15 10"/></svg></span><span style="font-size:12px;font-weight:600;color:var(--fg);line-height:1.2;">Review</span></div>
-      <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:7px;text-align:center;"><span style="width:38px;height:38px;border-radius:11px;display:grid;place-items:center;background:var(--tSu);border:1px solid rgba(46,204,113,.3);"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--suc)" stroke-width="1.7" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M8.5 12.5 11 15l5-5.5"/></svg></span><span style="font-size:12px;font-weight:600;color:var(--fg);line-height:1.2;">Result</span></div>
-    </div>
-  </div>
-</section>
-
-{# ── 04 · TOURNAMENTS — swipe carousel ───────────────────────────────────── #}
-<section data-section="tournaments" style="position:relative;padding:34px 0 8px;">
-  <div style="display:flex;align-items:flex-end;justify-content:space-between;padding:0 16px 14px;">
-    <div><h2 style="margin:5px 0 0;font-family:var(--disp);font-weight:700;font-size:21px;letter-spacing:-.02em;">Tournaments to join</h2></div>
-    <a href="/tournaments/" class="m tap" style="font-size:12px;color:var(--soft);text-decoration:none;padding:4px 0;">All →</a>
-  </div>
-  {% if v3.upcoming_tournaments %}
-  <div class="scrollx" id="mTcarousel">
-    {% for t in v3.upcoming_tournaments|slice:":3" %}
-    <div class="snap tap m-tcard" role="button" tabindex="0" aria-haspopup="dialog" aria-controls="mTournamentSheet" aria-label="Details for {{ t.name }}" style="width:272px;border:1px solid var(--stroke);border-radius:18px;background:var(--s1);overflow:hidden;cursor:pointer;transition:transform .2s var(--eo),border-color .2s;"
-         data-t-name="{{ t.name }}"
-         data-t-game="{{ t.game_label|default:'' }}"
-         data-t-prize="{{ t.prize_label }}"
-         data-t-format="{{ t.format_label }}"
-         data-t-slots="{{ t.slot_count }}/{{ t.slot_max }} teams"
-         data-t-pct="{{ t.slot_fill_pct }}"
-         data-t-countdown="{{ t.tournament_start_iso }}"
-         data-t-url="{{ t.url }}"
-          data-t-status="{{ t.status_label }}"
-         data-t-poster="{{ t.poster_url }}">
-      <div style="position:relative;height:124px;background:linear-gradient(135deg,var(--s2),var(--s1));">
-        {% if t.poster_url %}<img src="{{ t.poster_url }}" alt="" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 28%;">{% endif %}
-        <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,20,.1) 30%,rgba(17,21,30,.95));"></div>
-        <span style="position:absolute;top:10px;left:10px;display:inline-flex;align-items:center;gap:5px;padding:4px 10px;border-radius:999px;{% if t.is_live %}background:var(--tLi);border:1px solid rgba(255,59,92,.4);{% else %}background:var(--tAz);border:1px solid rgba(226,183,97,.4);{% endif %}">{% if t.is_live %}<span data-anim style="width:5px;height:5px;border-radius:50%;background:var(--live);flex-shrink:0;animation:dcm-pulse 1.4s infinite;"></span>{% endif %}<span class="m" style="font-size:12px;letter-spacing:.1em;color:{% if t.is_live %}var(--live){% elif t.slot_fill_pct >= 90 %}var(--go4){% else %}var(--az4){% endif %};">{% if t.is_live %}Live{% elif t.slot_fill_pct >= 90 %}Filling{% else %}Open{% endif %}</span></span>
-        <span class="m" style="position:absolute;bottom:9px;left:12px;font-size:12px;letter-spacing:.12em;color:rgba(255,255,255,.85);">{{ t.game_label|default:"—" }}</span>
-        <span class="m" style="position:absolute;bottom:9px;right:12px;font-size:12px;color:var(--go4);">{{ t.prize_label }}</span>
-      </div>
-      <div style="padding:13px;">
-        <div style="font-family:var(--disp);font-weight:600;font-size:15px;letter-spacing:-.01em;">{{ t.name }}</div>
-        <div class="m" style="margin-top:4px;font-size:12px;color:var(--soft);">{{ t.format_label }}</div>
-        <div style="margin-top:11px;height:5px;border-radius:999px;background:var(--s3);overflow:hidden;"><span style="display:block;height:100%;width:{{ t.slot_fill_pct }}%;background:var(--brand);border-radius:999px;"></span></div>
-        <div style="margin-top:7px;display:flex;align-items:center;justify-content:space-between;">
-          <span class="m" style="font-size:12px;color:var(--soft);">{{ t.slot_count }}/{{ t.slot_max }} teams</span>
-          {% if t.tournament_start_iso %}<span class="m" data-countdown="{{ t.tournament_start_iso }}" style="font-size:12px;color:var(--az4);">—</span>{% else %}<span class="m" style="font-size:12px;color:var(--soft);">{{ t.scheduled }}</span>{% endif %}
-        </div>
-      </div>
-    </div>
-    {% endfor %}
-  </div>
-  {% else %}
-  <div style="padding:24px 16px;text-align:center;border:1px solid var(--hair);border-radius:18px;margin:0 16px;">
-    <p style="margin:0 0 12px;font-size:13px;color:var(--mut);">No open tournaments right now.</p>
-    <a href="/tournaments/" class="tap" style="display:inline-block;padding:11px 20px;border-radius:12px;background:var(--tAz);border:1px solid rgba(226,183,97,.35);color:var(--az4);font-weight:600;font-size:13px;text-decoration:none;">Browse all tournaments →</a>
   </div>
   {% endif %}
-</section>
 
-{# ── 05 · TEAMS ──────────────────────────────────────────────────────────── #}
-<section data-section="teams" style="position:relative;padding:34px 16px 8px;">
-  <div style="position:relative;border:1px solid rgba(226,183,97,.28);border-radius:20px;background:linear-gradient(160deg,rgba(23,24,26,.9),rgba(14,16,26,.6));overflow:hidden;">
-    <div style="position:relative;padding:20px;">
-
-      <h2 style="margin:8px 0 0;font-family:var(--disp);font-weight:700;font-size:21px;letter-spacing:-.02em;">Build a squad with a record</h2>
-      <p style="margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--mut);">Create or join a team, manage your roster, and build a shared competitive history that follows the crest.</p>
-      <div style="margin-top:16px;display:flex;align-items:center;gap:8px;">
-        <div style="display:flex;margin-left:8px;">
-          <span style="width:34px;height:34px;border-radius:50%;background:linear-gradient(140deg,#E2B761,#E2B761);border:2px solid var(--bg);display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:600;color:#fff;margin-left:-8px;">VX</span>
-          <span style="width:34px;height:34px;border-radius:50%;background:linear-gradient(140deg,#E2B761,#3FA3FF);border:2px solid var(--bg);display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:600;color:#fff;margin-left:-8px;">Kz</span>
-          <span style="width:34px;height:34px;border-radius:50%;background:linear-gradient(140deg,#E2B761,#E2B761);border:2px solid var(--bg);display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:600;color:#fff;margin-left:-8px;">Re</span>
-          <span style="width:34px;height:34px;border-radius:50%;background:linear-gradient(140deg,#3FA3FF,#E2B761);border:2px solid var(--bg);display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:600;color:#fff;margin-left:-8px;">Ad</span>
-          <span style="width:34px;height:34px;border-radius:50%;background:linear-gradient(140deg,#E2B761,#E2B761);border:2px solid var(--bg);display:grid;place-items:center;font-family:var(--mono);font-size:12px;font-weight:600;color:#fff;margin-left:-8px;">Ny</span>
-        </div>
-         <span class="m" style="font-size:12px;color:var(--soft);">Example lineup</span>
+  {# ───────── Events ───────── #}
+  <section class="hm-sec" data-section="tournaments">
+    <div class="hm-wrap">
+      <header class="hm-head">
+        <h2>Find your next event</h2>
+        <a class="hm-more" href="/tournaments/">All tournaments<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+      </header>
+      {% if v3.upcoming_tournaments %}
+      <div class="hm-filter" role="group" aria-label="Filter by game" data-hm-filter hidden></div>
+      <div class="hm-rail" data-hm-rail>
+        {% for t in v3.upcoming_tournaments %}
+        <a class="hm-ev hm-rv" href="{{ t.url }}" data-game="{{ t.game_slug }}" data-label="{{ t.game_label }}" style="--i:{{ forloop.counter0 }}">
+          <span class="hm-ev__art"{% if t.poster_url %} style="background-image:url('{{ t.poster_url }}')"{% endif %}>
+            <span class="hm-chip{% if t.is_live %} is-live{% elif t.can_register %} is-ok{% endif %}">{% if t.is_live %}<span class="hm-dot is-live" aria-hidden="true"></span>{% endif %}{{ t.status_label }}</span>
+          </span>
+          <span class="hm-ev__body">
+            <small>{{ t.game_label }} · {{ t.format_label }}</small>
+            <b>{{ t.name }}</b>
+            <span class="hm-ev__meta">
+              <span class="hm-ring hm-ring--sm" style="--p:{{ t.slot_fill_pct }}" title="{{ t.slot_count }} of {{ t.slot_max }}"><b>{{ t.slot_count }}<i>/{{ t.slot_max }}</i></b></span>
+              <span class="hm-ev__when"><svg class="hm-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>{{ t.scheduled }}</span>
+              {% if t.is_free %}<span class="hm-chip hm-chip--soft">Free entry</span>{% elif t.prize_label %}<span class="hm-chip hm-chip--gold"><svg class="hm-i" aria-hidden="true"><use href="#hm-trophy"/></svg>{{ t.prize_label }}</span>{% endif %}
+            </span>
+          </span>
+        </a>
+        {% endfor %}
       </div>
-      <div style="margin-top:18px;display:flex;gap:9px;">
-        <a href="/teams/create/" class="ol-btn ol-btn--primary" style="flex:1;">Create a team</a>
-        <a href="/teams/" class="ol-btn ol-btn--secondary" style="flex:1;">Find a team</a>
+      {% else %}
+      <a class="hm-card hm-empty" href="/tournaments/"><span class="hm-glyph g-gold"><svg class="hm-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg></span><b>No open events right now</b><span>See every tournament</span><svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+      {% endif %}
+    </div>
+  </section>
+
+  {# ───────── How it works ───────── #}
+  <section class="hm-sec" data-section="how">
+    <div class="hm-wrap">
+      <header class="hm-head"><h2>From sign-up to the podium</h2></header>
+      <ol class="hm-steps">
+        <li class="hm-rv" style="--i:0"><span class="hm-glyph g-info"><svg class="hm-i" aria-hidden="true"><use href="#hm-search"/></svg></span><b>Find</b><span>Pick an event for your game</span></li>
+        <li class="hm-rv" style="--i:1"><span class="hm-glyph g-ok"><svg class="hm-i" aria-hidden="true"><use href="#hm-user-plus"/></svg></span><b>Join</b><span>Register solo or with your squad</span></li>
+        <li class="hm-rv" style="--i:2"><span class="hm-glyph g-warn"><svg class="hm-i" aria-hidden="true"><use href="#hm-swords"/></svg></span><b>Play</b><span>Match room, score, proof</span></li>
+        <li class="hm-rv" style="--i:3"><span class="hm-glyph g-gold"><svg class="hm-i" aria-hidden="true"><use href="#hm-trending-up"/></svg></span><b>Climb</b><span>Every result builds your record</span></li>
+      </ol>
+    </div>
+  </section>
+
+  {# ───────── Games ───────── #}
+  {% if v3.game_posters %}
+  <section class="hm-sec" data-section="games">
+    <div class="hm-wrap">
+      <header class="hm-head">
+        <h2>Pick your game</h2>
+        <a class="hm-more" href="/tournaments/">Browse all<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+      </header>
+      <div class="hm-games">
+        {% for g in v3.game_posters %}
+        <a class="hm-game hm-rv" href="{{ g.url }}" style="--gc:{{ g.primary_color|default:'#e2b761' }};--i:{{ forloop.counter0 }}">
+          <span class="hm-game__art"{% if g.poster_url %} style="background-image:url('{{ g.poster_url }}')"{% endif %}></span>
+          <span class="hm-game__b"><b>{{ g.name }}</b>{% if g.live_count %}<span class="hm-chip is-live"><span class="hm-dot is-live" aria-hidden="true"></span>{{ g.live_count }}</span>{% elif g.event_count %}<span class="hm-chip hm-chip--soft">{{ g.event_count }}</span>{% endif %}</span>
+        </a>
+        {% endfor %}
       </div>
     </div>
-  </div>
-</section>
+  </section>
+  {% endif %}
 
-{# ── 06 · COMPETITIVE HUB — one card, four modes (all live inside the hub) ──────── #}
-<section data-section="modes" style="position:relative;padding:34px 16px 8px;">
-  <h2 style="margin:5px 0 0;font-family:var(--disp);font-weight:700;font-size:21px;letter-spacing:-.02em;">One hub, four modes</h2>
-  <p style="margin:8px 0 0;font-size:14px;line-height:1.55;color:var(--mut);">Showdown, Missions, Bounty and Dropzone live in your Competitive Hub. Create a free account to open it.</p>
-  <ul class="ol-card" style="list-style:none;margin:16px 0 0;padding:.25rem 1rem;">
-    {% for o in daily_modes %}
-    <li style="display:flex;gap:12px;padding:12px 0;{% if not forloop.last %}border-bottom:1px solid var(--ol-border);{% endif %}"><span class="ol-iconbox" aria-hidden="true">{{ o.icon|safe }}</span><div><p class="ol-card__title">{{ o.name }}</p><p class="ol-card__text">{{ o.desc }}</p></div></li>
-    {% endfor %}
-  </ul>
-  <a href="/dashboard/competitive/" class="ol-btn ol-btn--primary ol-btn--block" style="margin-top:14px;">Open the Competitive Hub</a>
-</section>
-
-{# ── 07 · CROWN POINTS ───────────────────────────────────────────────────── #}
-<section data-section="crown" style="position:relative;padding:34px 16px 8px;">
-  <div style="position:relative;border:1px solid rgba(207,167,90,.25);border-radius:20px;background:linear-gradient(160deg,rgba(28,24,16,.7),rgba(16,18,28,.62));overflow:hidden;">
-    <div aria-hidden="true" style="position:absolute;top:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(226,197,136,.5),transparent);"></div>
-    <div style="padding:20px;">
-
-      <h2 style="margin:8px 0 0;font-family:var(--disp);font-weight:700;font-size:21px;letter-spacing:-.02em;">One rank. Every game.</h2>
-      <p style="margin:8px 0 0;font-size:12.5px;line-height:1.5;color:var(--mut);">Eligible results move you along the ladder — a single record of how far you've climbed, from Rookie to <i style="color:var(--go4);">The Crown</i>.</p>
-      <div style="margin-top:18px;display:flex;align-items:flex-end;gap:6px;height:70px;">
-        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="tier-bar" style="width:100%;height:24px;border-radius:6px 6px 3px 3px;background:#3a4256;"></div><span class="m" style="font-size:12px;letter-spacing:.02em;color:var(--soft);white-space:nowrap;">Rookie</span></div>
-        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="tier-bar" style="width:100%;height:34px;border-radius:6px 6px 3px 3px;background:var(--az);animation-delay:.1s;"></div><span class="m" style="font-size:12px;letter-spacing:.02em;color:var(--soft);white-space:nowrap;">Chall.</span></div>
-        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="tier-bar" style="width:100%;height:43px;border-radius:6px 6px 3px 3px;background:var(--az4);animation-delay:.2s;"></div><span class="m" style="font-size:12px;letter-spacing:.02em;color:var(--soft);white-space:nowrap;">Elite</span></div>
-        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="tier-bar" style="width:100%;height:52px;border-radius:6px 6px 3px 3px;background:var(--vi);animation-delay:.3s;"></div><span class="m" style="font-size:12px;letter-spacing:.02em;color:var(--soft);white-space:nowrap;">Master</span></div>
-        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="tier-bar" style="width:100%;height:61px;border-radius:6px 6px 3px 3px;background:var(--vi4);animation-delay:.4s;"></div><span class="m" style="font-size:12px;letter-spacing:.02em;color:var(--soft);white-space:nowrap;">Legend</span></div>
-        <div style="flex:1;display:flex;flex-direction:column;align-items:center;gap:6px;"><div class="tier-bar" style="width:100%;height:70px;border-radius:6px 6px 3px 3px;background:var(--go4);animation-delay:.5s;"></div><span class="m" style="font-size:12px;letter-spacing:.02em;color:var(--go4);white-space:nowrap;">Crown</span></div>
+  {# ───────── Ladder and top squads ───────── #}
+  {% if v3.tier_rail or v3.top_teams %}
+  <section class="hm-sec" data-section="climb">
+    <div class="hm-wrap hm-climb">
+      {% if v3.tier_rail %}
+      <div class="hm-card hm-rv">
+        <header class="hm-head hm-head--in"><h2>The ladder</h2><a class="hm-more" href="/competition/ranking/about/">How points work<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
+        <ol class="hm-tiers">
+          {% for t in v3.tier_rail %}
+          <li class="t-{{ t.color }}{% if t.is_crown %} is-crown{% endif %}" style="--n:{{ forloop.counter }}"><span class="hm-glyph"><svg class="hm-i" aria-hidden="true"><use href="#hm-{% if t.is_crown %}crown{% else %}gem{% endif %}"/></svg></span><b>{{ t.name }}</b><small>{{ t.range }}</small></li>
+          {% endfor %}
+        </ol>
       </div>
-      <a href="/dashboard/competitive/" class="tap" style="margin-top:18px;display:inline-flex;align-items:center;gap:7px;padding:11px 18px;border-radius:12px;background:var(--tGo);border:1px solid rgba(207,167,90,.35);color:var(--go4);font-weight:600;font-size:13px;text-decoration:none;">See how ranking works →</a>
+      {% endif %}
+      {% if v3.top_teams %}
+      <div class="hm-card hm-rv" style="--i:1">
+        <header class="hm-head hm-head--in"><h2>Top squads</h2><a class="hm-more" href="/teams/">All teams<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
+        <ol class="hm-top">
+          {% for t in v3.top_teams %}
+          <li><a href="{{ t.team_url }}">
+            <span class="hm-rank r-{{ t.rank }}">{{ t.rank }}</span>
+            <span class="hm-av">{% if t.team_logo %}<img src="{{ t.team_logo }}" alt="" loading="lazy" decoding="async">{% else %}{{ t.team_name|slice:":2"|upper }}{% endif %}</span>
+            <span class="hm-top__n"><b>{{ t.team_name }}</b><small>{{ t.meta }}</small></span>
+            <span class="hm-top__p">{{ t.cp_label }}<small>CP</small></span>
+          </a></li>
+          {% endfor %}
+        </ol>
+      </div>
+      {% endif %}
     </div>
-  </div>
-</section>
+  </section>
+  {% endif %}
 
-{# ── 08 · SUPPORTED GAMES — swipe dock ───────────────────────────────────── #}
-{% if v3.game_posters %}
-<section data-section="games" style="position:relative;padding:34px 0 8px;">
-  <div style="display:flex;align-items:flex-end;justify-content:space-between;padding:0 16px 14px;">
-    <div><h2 style="margin:5px 0 0;font-family:var(--disp);font-weight:700;font-size:21px;letter-spacing:-.02em;">Your game is here</h2></div>
-  </div>
-  <div class="scrollx">
-    {% for g in v3.game_posters %}
-    <a href="{{ g.url }}" class="snap tap" aria-label="{{ g.name }}" style="position:relative;flex-shrink:0;width:114px;height:152px;border-radius:16px;overflow:hidden;border:1px solid var(--stroke);background:var(--s2);text-decoration:none;display:block;">
-      {% if g.poster_url %}<img src="{{ g.poster_url }}" alt="" loading="lazy" decoding="async" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;">{% endif %}
-      <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,13,20,0) 42%,rgba(10,13,20,.92));"></div>
-      <div style="position:absolute;left:10px;right:10px;bottom:10px;"><div style="font-family:var(--disp);font-weight:600;font-size:12.5px;color:#fff;line-height:1.15;">{{ g.name }}</div></div>
-    </a>
-    {% endfor %}
-  </div>
-</section>
-{% endif %}
-
-{# ── 09 · TRUST ──────────────────────────────────────────────────────────── #}
-<section data-section="trust" style="position:relative;padding:34px 16px 8px;">
-  <div style="text-align:center;max-width:30ch;margin:0 auto 16px;">
-
-    <h2 style="margin:8px 0 0;font-family:var(--disp);font-weight:700;font-size:21px;letter-spacing:-.02em;">Rules and review, in one place</h2>
-  </div>
-  <dl class="home-trust-list">
-    {% for item in trust_cards %}
-    <div><dt>{{ item.icon|safe }}<span>{{ item.title }}</span></dt><dd>{{ item.desc }}</dd></div>
-    {% endfor %}
-  </dl>
-  <a href="/tournaments/" class="home-text-link">Read the rules on each event <span aria-hidden="true">&rarr;</span></a>
-</section>
-
-{# ── 10 · FINAL CTA ──────────────────────────────────────────────────────── #}
-<section data-section="final" style="position:relative;padding:40px 16px 60px;overflow:hidden;">
-  <div style="position:relative;z-index:1;text-align:center;">
-    <span class="m" style="font-size:12px;letter-spacing:.24em;color:var(--go4);">{{ brand.tagline }}</span>
-    <h2 style="margin:14px 0 0;font-family:var(--disp);font-weight:800;font-size:28px;line-height:1.06;letter-spacing:-.03em;">Your path to <span class="grad">The Crown</span> starts here.</h2>
-    <p style="margin:12px auto 0;max-width:30ch;font-size:13.5px;line-height:1.55;color:var(--mut);">{% if user.is_authenticated %}Continue your climb — tournaments, teams, and {{ brand.features.ranking_points }} are waiting.{% else %}Create your account, choose your games and find your next event.{% endif %}</p>
-    {% if user.is_authenticated %}
-    <a href="{{ hero_ctx.primary_cta_url|default:'/dashboard/' }}" class="tap" style="margin-top:22px;display:flex;align-items:center;justify-content:center;gap:8px;padding:16px;border-radius:15px;background:var(--az);color:#fff;font-weight:700;font-size:15px;text-decoration:none;">{{ hero_ctx.primary_cta_label|default:"Go to dashboard" }}<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-    {% else %}
-    <a href="/account/signup/" class="tap" style="margin-top:22px;display:flex;align-items:center;justify-content:center;gap:8px;padding:16px;border-radius:15px;background:var(--az);color:#fff;font-weight:700;font-size:15px;text-decoration:none;">Create free account<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a>
-    <a href="/tournaments/" class="tap" style="margin-top:10px;display:inline-block;padding:13px;font-weight:600;font-size:13.5px;color:var(--mut);text-decoration:none;">Browse tournaments first →</a>
-    {% endif %}
-    <div class="m" style="margin-top:24px;font-size:12px;letter-spacing:.04em;color:var(--dim);">Where Champions Rise ♕</div>
-  </div>
-</section>
-
-</div>{# /m-stage #}
-
-{# ── BOTTOM SHEET — tournament detail ────────────────────────────────────── #}
-<div class="m-sheet-scrim" aria-hidden="true"></div>
- <div id="mTournamentSheet" class="m-sheet" role="dialog" aria-modal="true" aria-labelledby="mSheetTitle">
-  <div style="position:sticky;top:0;background:var(--s1);padding:12px 0 4px;display:flex;justify-content:center;z-index:2;"><span style="width:40px;height:4px;border-radius:999px;background:var(--s3);"></span></div>
-  <div id="mSheetPoster" style="position:relative;height:172px;background:var(--s2) center 28%/cover no-repeat;">
-    <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(17,21,30,.2) 28%,rgba(17,21,30,.98));"></div>
-    <span style="position:absolute;top:14px;left:16px;display:inline-flex;align-items:center;gap:6px;padding:5px 11px;border-radius:999px;background:var(--tAz);border:1px solid rgba(226,183,97,.4);"><span id="mSheetStatus" class="m" style="font-size:12px;letter-spacing:.1em;color:var(--az4);">Tournament details</span></span>
-    <div style="position:absolute;left:16px;right:16px;bottom:14px;">
-      <div class="m" id="mSheetGame" style="font-size:12px;letter-spacing:.04em;color:rgba(255,255,255,.8);">—</div>
-      <div id="mSheetTitle" style="margin-top:5px;font-family:var(--disp);font-weight:700;font-size:20px;letter-spacing:-.01em;">—</div>
+  {# ───────── Competitive modes ───────── #}
+  {% if v3.competitive_pillars %}
+  <section class="hm-sec" data-section="modes">
+    <div class="hm-wrap">
+      <header class="hm-head"><h2>Play your way</h2><a class="hm-more" href="/dashboard/competitive/">Competitive hub<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
+      <div class="hm-modes">
+        {% for p in v3.competitive_pillars %}
+        <a class="hm-mode hm-rv" href="{{ p.url }}" style="--i:{{ forloop.counter0 }}">
+          <span class="hm-glyph {% cycle 'g-warn' 'g-info' 'g-ok' 'g-gold' %}"><svg class="hm-i" aria-hidden="true"><use href="#hm-{% cycle 'zap' 'target' 'flag-triangle-right' 'flame' %}"/></svg></span>
+          <b>{{ p.name }}</b><span>{{ p.tagline }}</span>
+        </a>
+        {% endfor %}
+      </div>
     </div>
-  </div>
-  <div style="padding:16px 16px 32px;">
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;">
-      <span id="mSheetFormat" class="m" style="padding:6px 11px;border-radius:9px;background:var(--s2);font-size:12px;letter-spacing:.04em;color:var(--mut);">—</span>
-      <span id="mSheetPrize" class="m" style="padding:6px 11px;border-radius:9px;background:var(--s2);font-size:12px;letter-spacing:.04em;color:var(--go4);">—</span>
+  </section>
+  {% endif %}
+
+  {# ───────── Who it is for ───────── #}
+  <section class="hm-sec" data-section="roles">
+    <div class="hm-wrap">
+      <header class="hm-head"><h2>One platform, four ways in</h2></header>
+      <div class="hm-roles">
+        <a class="hm-role hm-rv" href="/account/signup/" style="--i:0"><span class="hm-glyph g-ok"><svg class="hm-i" aria-hidden="true"><use href="#hm-gamepad-2"/></svg></span><b>Players</b><svg class="hm-i hm-role__go" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+        <a class="hm-role hm-rv" href="/teams/create/" style="--i:1"><span class="hm-glyph g-info"><svg class="hm-i" aria-hidden="true"><use href="#hm-users"/></svg></span><b>Teams</b><svg class="hm-i hm-role__go" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+        <a class="hm-role hm-rv" href="/dashboard/" style="--i:2"><span class="hm-glyph g-warn"><svg class="hm-i" aria-hidden="true"><use href="#hm-clipboard-list"/></svg></span><b>Organizers</b><svg class="hm-i hm-role__go" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+        <a class="hm-role hm-rv" href="/contact/" style="--i:3"><span class="hm-glyph g-gold"><svg class="hm-i" aria-hidden="true"><use href="#hm-handshake"/></svg></span><b>Sponsors</b><svg class="hm-i hm-role__go" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+      </div>
     </div>
-    <div style="display:flex;justify-content:space-between;margin-bottom:7px;"><span class="m" style="font-size:12px;letter-spacing:.05em;color:var(--soft);">Slots filling</span><span id="mSheetSlots" class="m" style="font-size:12px;color:var(--fg);">—</span></div>
-    <div style="height:7px;border-radius:999px;background:var(--s3);overflow:hidden;margin-bottom:18px;"><div id="mSheetBar" style="height:100%;width:0%;border-radius:999px;background:var(--brand);"></div></div>
-    <div style="display:flex;gap:13px;padding:14px;border-radius:14px;background:var(--s2);margin-bottom:18px;">
-      <div style="text-align:center;flex:1;"><div class="m" style="font-size:12px;letter-spacing:.08em;color:var(--soft);">Reg closes</div><div id="mSheetClock" class="m" style="margin-top:4px;font-size:16px;color:var(--az4);">—</div></div>
-      <div style="width:1px;background:var(--hair);"></div>
-      <div style="text-align:center;flex:1;"><div class="m" style="font-size:12px;letter-spacing:.08em;color:var(--soft);">Prize</div><div id="mSheetPrizeAlt" class="m" style="margin-top:4px;font-size:16px;color:var(--fg);">—</div></div>
+  </section>
+
+  {# ───────── Final call ───────── #}
+  <section class="hm-final" data-section="final-cta">
+    <div class="hm-wrap">
+      <h2>Your arena is waiting.</h2>
+      {% if user.is_authenticated and hero_ctx.outro_subcopy %}<p>{{ hero_ctx.outro_subcopy }}</p>{% endif %}
+      <div class="hm-cta hm-cta--center">
+        {% if user.is_authenticated %}
+        <a class="hm-btn hm-btn--primary" href="{{ hero_ctx.outro_primary_cta_url|default:'/dashboard/' }}">{{ hero_ctx.outro_primary_cta_label|default:"My dashboard" }}<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+        <a class="hm-btn hm-btn--ghost" href="{{ hero_ctx.outro_secondary_cta_url|default:'/tournaments/' }}">{{ hero_ctx.outro_secondary_cta_label|default:"Browse tournaments" }}</a>
+        {% else %}
+        <a class="hm-btn hm-btn--primary" href="/account/signup/">Create free account<svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
+        <a class="hm-btn hm-btn--ghost" href="/tournaments/">Browse tournaments</a>
+        {% endif %}
+      </div>
     </div>
-    <a id="mSheetUrl" href="#" class="tap" style="display:flex;align-items:center;justify-content:center;gap:8px;padding:16px;border-radius:14px;background:var(--az);color:#fff;font-weight:700;font-size:15px;text-decoration:none;">
-      {% if home_state == 'has_team' %}Register squad{% elif home_state == 'registered' %}View my slot{% elif home_state == 'match_live' %}Open match room{% elif home_state == 'organizer' %}Manage event{% elif user.is_authenticated %}View tournament{% else %}Sign up to join{% endif %}
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-    </a>
-    <button type="button" class="m-sheet-close tap" style="margin-top:10px;width:100%;padding:14px;border-radius:14px;border:1px solid var(--stroke);background:transparent;color:var(--mut);font-family:var(--text);font-weight:600;font-size:14px;cursor:pointer;">Close</button>
-  </div>
+  </section>
 </div>
-
-</div>{# /dc-home-m #}
-
+{% endwith %}
 {% endblock %}
 
 {% block footer %}
-{# Desktop footer — hidden at <1024px via home.css .dc-footer-desktop rule #}
-<div class="dc-footer-desktop">{% include "partials/footer_modern.html" %}</div>
-
-{# ── Compact Crown Footer — mobile/tablet only (<1024px) ──────────────── #}
-<footer class="dc-footer-mobile" aria-label="Site footer">
-
-  {# Top hairline accent #}
-  <div aria-hidden="true" style="height:1px;background:linear-gradient(90deg,transparent,rgba(255,255,255,.07) 22%,rgba(226,183,97,.26) 50%,rgba(255,255,255,.07) 78%,transparent);"></div>
-
-  <div class="dc-fm-inner">
-
-    {# Logo wordmark row #}
-    <div style="display:flex;align-items:center;gap:10px;margin-bottom:10px;">
-      {% include "partials/brand_logo.html" %}
-    </div>
-
-    {# Brand sentence #}
-    <p class="dc-fm-brand">Tournaments, teams and player profiles in one place.</p>
-
-    {# Quick-link chips #}
-    <nav aria-label="Footer navigation" style="display:flex;flex-wrap:wrap;gap:7px;margin-bottom:18px;">
-      <a href="/tournaments/" class="dc-fm-chip">Tournaments</a>
-      <a href="/teams/" class="dc-fm-chip">Teams</a>
-      <a href="/rules/" class="dc-fm-chip">Fair Play</a>
-      <a href="/contact/" class="dc-fm-chip">Support</a>
-    </nav>
-
-    {# Social icon row — compact 34×34 touch targets #}
-    <div style="display:flex;gap:9px;margin-bottom:20px;" role="group" aria-label="Social links">
-      <a href="{{ brand.social.facebook }}" class="dc-fm-social" target="_blank" rel="noopener noreferrer" aria-label="Facebook">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z"/></svg>
-      </a>
-      <a href="https://discord.gg/UaHRC8Cd" class="dc-fm-social" target="_blank" rel="noopener noreferrer" aria-label="Discord">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M20.317 4.37a19.791 19.791 0 00-4.885-1.515.074.074 0 00-.079.037c-.21.375-.444.864-.608 1.25a18.27 18.27 0 00-5.487 0 12.64 12.64 0 00-.617-1.25.077.077 0 00-.079-.037A19.736 19.736 0 003.677 4.37a.07.07 0 00-.032.027C.533 9.046-.32 13.58.099 18.057a.082.082 0 00.031.057 19.9 19.9 0 005.993 3.03.078.078 0 00.084-.028c.462-.63.874-1.295 1.226-1.994a.076.076 0 00-.041-.106 13.107 13.107 0 01-1.872-.892.077.077 0 01-.008-.128 10.2 10.2 0 00.372-.292.074.074 0 01.077-.01c3.928 1.793 8.18 1.793 12.062 0a.074.074 0 01.078.01c.12.098.246.198.373.292a.077.077 0 01-.006.127 12.299 12.299 0 01-1.873.892.077.077 0 00-.041.107c.36.698.772 1.362 1.225 1.993a.076.076 0 00.084.028 19.839 19.839 0 006.002-3.03.077.077 0 00.032-.054c.5-5.177-.838-9.674-3.549-13.66a.061.061 0 00-.031-.03z"/></svg>
-      </a>
-      {% if brand.social.youtube %}
-      <a href="{{ brand.social.youtube }}" class="dc-fm-social" target="_blank" rel="noopener noreferrer" aria-label="YouTube">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M23.498 6.186a3.016 3.016 0 00-2.122-2.136C19.505 3.545 12 3.545 12 3.545s-7.505 0-9.377.505A3.017 3.017 0 00.502 6.186C0 8.07 0 12 0 12s0 3.93.502 5.814a3.016 3.016 0 002.122 2.136c1.871.505 9.376.505 9.376.505s7.505 0 9.377-.505a3.015 3.015 0 002.122-2.136C24 15.93 24 12 24 12s0-3.93-.502-5.814zM9.545 15.568V8.432L15.818 12l-6.273 3.568z"/></svg>
-      </a>
-      {% endif %}
-      <a href="{{ brand.social.instagram }}" class="dc-fm-social" target="_blank" rel="noopener noreferrer" aria-label="Instagram">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 2.163c3.204 0 3.584.012 4.85.07 3.252.148 4.771 1.691 4.919 4.919.058 1.265.069 1.645.069 4.849 0 3.205-.012 3.584-.069 4.849-.149 3.225-1.664 4.771-4.919 4.919-1.266.058-1.644.07-4.85.07-3.204 0-3.584-.012-4.849-.07-3.26-.149-4.771-1.699-4.919-4.92-.058-1.265-.07-1.644-.07-4.849 0-3.204.013-3.583.07-4.849.149-3.227 1.664-4.771 4.919-4.919 1.266-.057 1.645-.069 4.849-.069zm0-2.163C8.741 0 8.333.014 7.053.072 2.695.272.273 2.69.073 7.052.014 8.333 0 8.741 0 12c0 3.259.014 3.668.072 4.948.2 4.358 2.618 6.78 6.98 6.98C8.333 23.986 8.741 24 12 24c3.259 0 3.668-.014 4.948-.072 4.354-.2 6.782-2.618 6.979-6.98.059-1.28.073-1.689.073-4.948 0-3.259-.014-3.667-.072-4.947-.196-4.354-2.617-6.78-6.979-6.98C15.668.014 15.259 0 12 0zm0 5.838a6.162 6.162 0 100 12.324 6.162 6.162 0 000-12.324zM12 16a4 4 0 110-8 4 4 0 010 8zm6.406-11.845a1.44 1.44 0 100 2.881 1.44 1.44 0 000-2.881z"/></svg>
-      </a>
-      <a href="https://wa.me/8801789560202" class="dc-fm-social" target="_blank" rel="noopener noreferrer" aria-label="WhatsApp">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/></svg>
-      </a>
-    </div>
-
-    {# Divider + legal row #}
-    <div style="border-top:1px solid rgba(255,255,255,.07);padding:13px 0 0;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
-      <div style="display:flex;align-items:center;gap:14px;">
-        <a href="/terms/" class="dc-fm-legal">Terms</a>
-        <a href="/privacy/" class="dc-fm-legal">Privacy</a>
-        <a href="/cookies/" class="dc-fm-legal">Cookies</a>
-      </div>
-      <span class="dc-fm-copy">© {% now "Y" %} {{ brand.name }}</span>
-    </div>
-
-  </div>
-
+<div class="hm-foot-desktop">{% include "partials/footer_modern.html" %}</div>
+<footer class="hm-foot" aria-label="Site footer">
+  <nav aria-label="Footer navigation"><a href="/tournaments/">Tournaments</a><a href="/teams/">Teams</a><a href="/rules/">Fair play</a><a href="/contact/">Support</a></nav>
+  <p><a href="/terms/">Terms</a><a href="/privacy/">Privacy</a><a href="/cookies/">Cookies</a><span>© {% now "Y" %} {{ brand.name }}</span></p>
 </footer>
 {% endblock %}
 
 {% block extra_js %}
-<script src="{% static 'siteui/js/home.js' %}?v=20261018a" defer></script>
-<script src="{% static 'siteui/js/home-mobile.js' %}?v=20261018a" defer></script>
+<script src="{% static 'siteui/js/home.js' %}?v={{ STATIC_VERSION }}" defer></script>
 {% endblock %}

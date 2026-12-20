@@ -490,13 +490,12 @@ class HeroViewTests(TestCase):
         self.assertNotIn(b"Create your account", resp.content)
 
     def test_empty_tournament_catalog_has_directory_ctas(self):
-        """Current desktop/mobile empty states link to the unfiltered directory."""
+        """The empty hero card links to the unfiltered directory."""
         from django.core.cache import cache
         cache.clear()
         self.addCleanup(cache.clear)
         resp = self.client.get("/")
-        self.assertContains(resp, "No featured tournaments right now")
-        self.assertContains(resp, "No open tournaments right now.")
+        self.assertContains(resp, "New events are being scheduled")
         self.assertContains(resp, 'href="/tournaments/"')
 
     def test_footer_renders_official_youtube_channel(self):

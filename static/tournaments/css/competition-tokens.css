@@ -2,7 +2,7 @@
    and Arena. Dark is the platform default. Light comes from the saved preference: data-ol-theme="light" on <html>
    (set before paint in base.html), mirrored on the Hub shell as data-theme="light".
    Colour carries meaning only: gold = your move, green = good / open, red = live, amber = waiting, grey = done. */
-:where(.hub-shell, .ol-rewards, #match-room-shell, .ar, .dx, .mcp) {
+:where(.hub-shell, .ol-rewards, #match-room-shell, .ar, .dx, .mcp, .hm) {
   --olc-canvas: #0b0c0c;
   --olc-raised: #161719;
   --olc-high: #1d1e21;
@@ -48,13 +48,13 @@
   color-scheme: dark;
 }
 @supports (transition-timing-function: linear(0, 1)) {
-  :where(.hub-shell, .ol-rewards, #match-room-shell, .ar, .dx, .mcp) {
+  :where(.hub-shell, .ol-rewards, #match-room-shell, .ar, .dx, .mcp, .hm) {
     --olc-spring: linear(0, .006, .025 2.8%, .101 6.1%, .539 18.9%, .721 25.3%, .849 31.5%, .937 38.1%, .968 41.8%, .991 45.7%, 1.006 50.1%, 1.015 55%, 1.017 63.9%, 1.001);
   }
 }
 
 /* Light: warm canvas, white cards. Text colours are the ones that pass AA on these surfaces. */
-html[data-ol-theme="light"] :where(.ar, .dx, .mcp, .ol-rewards),
+html[data-ol-theme="light"] :where(.ar, .dx, .mcp, .hm, .ol-rewards),
 .hub-shell[data-theme="light"],
 .hub-shell[data-theme="light"] .ol-rewards {
   --olc-canvas: #f2f1ee;

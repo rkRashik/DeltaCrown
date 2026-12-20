@@ -55,7 +55,7 @@ def test_auth_pages_get_the_compact_legal_footer_only(client, path):
 @pytest.mark.django_db
 def test_homepage_keeps_its_own_footers(client):
     html = client.get("/").content.decode()
-    assert "dc-footer-desktop" in html and "dc-footer-mobile" in html  # home overrides the block: no third footer
+    assert "hm-foot-desktop" in html and 'class="hm-foot"' in html  # home overrides the block: no third footer
     assert html.count("<footer") == 2
 
 
