@@ -279,11 +279,13 @@ class TournamentLeaderboardView(DetailView):
                 'is_advancing': gs.is_advancing,
                 'is_eliminated': gs.is_eliminated,
                 'group_name': gs.group.name if gs.group else '',
+                '_rank': gs.rank or 10 ** 6,
             })
 
         # Already sorted by queryset order; assign ranks per group
         # Sort by group_name first, then by points/GD within each group
-        standings.sort(key=lambda s: (s['group_name'], -s['points'], -s['goal_diff'], -s['goals_for']))
+        # The stored rank carries the game's tiebreak order (football: head-to-head before goal difference).
+        standings.sort(key=lambda s: (s['group_name'], s['_rank'], -s['points'], -s['goal_diff'], -s['goals_for']))
         current_group = None
         rank_in_group = 0
         for s in standings:

@@ -419,21 +419,24 @@ class TOCStandingsService:
         if round_number <= 0:
             return result
 
-        # Filter form to only include matches up to requested round
+        # Only this group's own, live group-stage results up to the round: no deleted matches,
+        # no knockout matches, nothing from another group.
+        from apps.tournaments.services.group_stage_service import GroupStageService
         for group in result["groups"]:
+            gid = group.get("group_id")
+            played = [
+                m for m in Match.objects.filter(
+                    tournament=tournament, state="completed", is_deleted=False,
+                    bracket__isnull=True, round_number__lte=round_number,
+                ).filter(Q(lobby_info__group_id=gid) | Q(lobby_info__group_id=str(gid)))
+            ]
+            ps = {"win": 3, "draw": 1, "loss": 0, **(group.get("points_system") or {})}
             for row in group["standings"]:
-                # Recalculate based on matches up to this round
                 pid = row["team_id"] or row["user_id"]
-                if not pid:
-                    continue
-                matches = Match.objects.filter(
-                    tournament=tournament,
-                    state="completed",
-                    round_number__lte=round_number,
-                ).filter(Q(participant1_id=pid) | Q(participant2_id=pid))
-
                 wins = losses = draws = gf = ga = 0
-                for m in matches:
+                for m in played:
+                    if pid not in (m.participant1_id, m.participant2_id):
+                        continue
                     is_p1 = m.participant1_id == pid
                     if m.winner_id == pid:
                         wins += 1
@@ -441,26 +444,21 @@ class TOCStandingsService:
                         draws += 1
                     else:
                         losses += 1
-                    if is_p1:
-                        gf += m.participant1_score or 0
-                        ga += m.participant2_score or 0
-                    else:
-                        gf += m.participant2_score or 0
-                        ga += m.participant1_score or 0
-
-                ps = group.get("points_system", {})
-                pts = wins * ps.get("win", 3) + draws * ps.get("draw", 1) + losses * ps.get("loss", 0)
+                    gf += (m.participant1_score if is_p1 else m.participant2_score) or 0
+                    ga += (m.participant2_score if is_p1 else m.participant1_score) or 0
                 row.update({
                     "matches_played": wins + draws + losses,
                     "wins": wins, "draws": draws, "losses": losses,
-                    "points": pts,
-                    "goals_for": gf, "goals_against": ga,
-                    "goal_difference": gf - ga,
+                    "points": wins * ps["win"] + draws * ps["draw"] + losses * ps["loss"],
+                    "goals_for": gf, "goals_against": ga, "goal_difference": gf - ga,
+                    "participant_id": pid, "goal_diff": gf - ga,
                 })
-            # Re-sort by points desc, then goal_difference desc
-            group["standings"].sort(key=lambda r: (-r["points"], -r["goal_difference"], -r["goals_for"]))
-            for i, row in enumerate(group["standings"]):
-                row["rank"] = i + 1
+            ordered, _tied = GroupStageService._order_group(
+                group["standings"], played, GroupStageService.rules_for(tournament.game.slug), ps,
+            )
+            group["standings"] = ordered
+            for i, row in enumerate(group["standings"], start=1):
+                row["rank"] = i
 
         return result
 
@@ -477,9 +475,8 @@ class TOCStandingsService:
         all_user_ids = set()
         for g in groups:
             standings = list(
-                GroupStanding.objects.filter(group=g, is_deleted=False).order_by(
-                    "-points", "-matches_won", "-goal_difference", "-goals_for", "id",
-                ).values("id", "team_id", "user_id", "points", "is_advancing", "is_eliminated")
+                # The persisted rank already applies the game's tiebreak order and any organizer decision.
+                GroupStanding.objects.filter(group=g, is_deleted=False).order_by("rank", "id").values("id", "team_id", "user_id", "points", "is_advancing", "is_eliminated")
             )
             all_standings_by_group[g] = standings
             for s in standings:
