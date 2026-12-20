@@ -220,7 +220,7 @@ def test_list_page_uses_responsive_images_for_cards_and_logos(game, stored):
     with ON:
         page = Client().get("/tournaments/").content.decode()
     card = f"/files/derived/tournaments.tournament/banner_image/{t.pk}/"
-    assert f'srcset="{card}' in page and "1280w" in page and "(min-width: 768px) 50vw, 100vw" in page
+    assert f'srcset="{card}' in page and "1280w" in page and "(min-width: 1100px) 30vw, (min-width: 700px) 50vw, 100vw" in page
     assert f"/files/derived/games.game/icon/{game.pk}/icon/" in page  # the 40px logo uses the 128px variant
     assert f'src="/files/tournaments.tournament/banner_image/{t.pk}/"' not in page
     with override_settings(OWNLOBBY_PUBLIC_DERIVATIVES=False):
