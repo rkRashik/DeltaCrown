@@ -101,6 +101,43 @@ def acquire(small=False):
             _waiting[small] -= 1
 
 
+# --- provider-outage breaker ---------------------------------------------------------------------------------
+# Supabase quota restriction (HTTP 402/403 from storage) fails every read. Without a breaker each page view re-hits
+# the dead origin once per image. After a real provider failure the origin is skipped for BREAKER_SECONDS and media
+# degrades to placeholders. MEDIA_ORIGIN_DEGRADED=1 forces this state (kill switch, no deploy needed to undo).
+BREAKER_SECONDS = float(os.getenv("MEDIA_ORIGIN_BREAKER_SECONDS", "120"))
+_open_until = 0.0
+
+
+def is_open():
+    return os.getenv("MEDIA_ORIGIN_DEGRADED") == "1" or time.monotonic() < _open_until
+
+
+UPLOAD_UNAVAILABLE = (
+    "File uploads are temporarily unavailable. Your score and notes are not affected: "
+    "send the screenshot to the organizer on Messenger, or paste a link instead."
+)
+
+
+def is_provider_error(exc):
+    """Quota/billing/outage or connectivity failures only. A missing key (404), a bad request (400) or a bug in our
+    own code must never switch media off for everyone."""
+    from boto3.exceptions import S3UploadFailedError
+    from botocore.exceptions import ClientError, ConnectionError, EndpointConnectionError, HTTPClientError
+    if isinstance(exc, ClientError):
+        status = exc.response.get('ResponseMetadata', {}).get('HTTPStatusCode')
+        return status in (402, 403, 429) or (isinstance(status, int) and status >= 500)
+    return isinstance(exc, (S3UploadFailedError, ConnectionError, EndpointConnectionError, HTTPClientError))
+
+
+def trip():
+    """Call only on a provider failure (not on 404 or local back-pressure)."""
+    global _open_until
+    if not is_open():
+        log.warning("media origin unavailable: serving placeholders for %ss", int(BREAKER_SECONDS))
+    _open_until = time.monotonic() + BREAKER_SECONDS
+
+
 # --- tiny bounded cache for immutable derivative bytes -------------------------------------------------------
 CACHE_BYTES = int(os.getenv("MEDIA_DERIVATIVE_CACHE_BYTES", str(6 * 1024 * 1024)))  # well under the 512 MiB budget
 CACHE_ENTRY_MAX = 256 * 1024

@@ -48,7 +48,12 @@ def download(request, label, field_name, pk):
     if etag and etag in parse_etags(request.headers.get('If-None-Match', '')):
         response = _apply_media_headers(HttpResponseNotModified())  # authorized above: no origin read, no bytes
     else:
+        degradable = (model._meta.label_lower, field_name) in derivatives.POLICY
+        if degradable and isinstance(blob.storage, ProtectedS3Storage) and origin.is_open():
+            return _placeholder(obj)  # provider outage: no origin call, no retry storm
         response = serve_blob(blob, request)
+        if degradable and response.status_code == 503 and origin.is_open():
+            return _placeholder(obj)
     # Artwork meant for the public may be reused by the user's own browser (never a shared cache): stable art
     # for 15 minutes, visibility-dependent art only after revalidation (the 304 above). Evidence, KYC, other
     # media and every error response stay `private, no-store`.
@@ -71,6 +76,8 @@ def serve_derivative(storage, key, lease=None):
         if data is not None:
             return HttpResponse(data, content_type='image/webp')
         body = None
+        if origin.is_open():
+            return HttpResponse('Media temporarily unavailable.', status=503)
         lease = lease or origin.acquire(small=True)  # the derivative view already holds the request's slot
         if lease is None:
             return _busy()
@@ -98,6 +105,8 @@ def serve_derivative(storage, key, lease=None):
             if code in {'404', 'NoSuchKey', 'NotFound'}:
                 return None  # not generated yet: the authorized original route still works
             # A transient provider error or timeout: retry the (tiny) derivative; do not redirect to a multi-MB original.
+            if origin.is_provider_error(exc):
+                origin.trip()
             response = HttpResponse('Media temporarily unavailable.', status=503)
             response['Retry-After'] = '2'
             return response
@@ -162,6 +171,8 @@ def _derivative(request, label, field_name, pk, variant, ver, gate):
         response = HttpResponseRedirect(original)
         response['Cache-Control'] = 'private, max-age=60'
         return response
+    if response.status_code == 503 and origin.is_open():
+        return _placeholder(obj)
     if response.status_code == 503:
         return _apply_media_headers(response)  # shed: never cacheable, never carries the ETag
     if response.status_code == 200:
@@ -202,6 +213,30 @@ class _S3Chunks:
 def _release_origin(body, lease):
     lease.release()  # free the slot first: closing a half-read body can wait for a stalled socket read
     body.close()
+
+
+_PLACEHOLDER_SVG = (
+    "<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' fill='#2A2F3A'/>"
+    "<text x='50' y='50' font-family='Arial,sans-serif' font-size='40' font-weight='700' fill='#F6F1E7' "
+    "text-anchor='middle' dominant-baseline='central'>{}</text></svg>"
+)
+
+
+def _placeholder(obj):
+    """Initials tile for public artwork while the object store is unavailable (already authorized; no origin I/O)."""
+    try:
+        user = getattr(obj, 'user', None)
+        name = (user.get_full_name() or user.username) if user else (getattr(obj, 'name', '') or getattr(obj, 'title', ''))
+    except Exception:
+        name = ''
+    # First letter of up to two words; letters/digits only (any script, incl. Bangla), so never markup.
+    words = [w for w in str(name).split() if w[:1].isalnum()][:2]
+    initials = ''.join(w[0] for w in words).upper() or 'OL'
+    response = HttpResponse(_PLACEHOLDER_SVG.format(initials), content_type='image/svg+xml')
+    _apply_media_headers(response)
+    response['Cache-Control'] = 'private, max-age=60'  # browser will not re-ask for a minute; recovers by itself
+    response['X-Media-Degraded'] = '1'
+    return response
 
 
 def _busy():
@@ -246,12 +281,16 @@ def _serve_private_s3(blob, request=None):
         code = exc.response.get('Error', {}).get('Code')
         if str(code) in {'404', 'NoSuchKey', 'NotFound'}:
             raise Http404 from None
+        if origin.is_provider_error(exc):
+            origin.trip()
         response = HttpResponse('Media temporarily unavailable.', status=503)
         response['Retry-After'] = '30'
-    except Exception:
+    except Exception as exc:
         if body is not None:
             body.close()
         lease.release()
+        if origin.is_provider_error(exc):
+            origin.trip()
         response = HttpResponse('Media temporarily unavailable.', status=503)
         response['Retry-After'] = '30'
     return response

@@ -200,16 +200,29 @@ class DisputeAddEvidenceView(TOCBaseView):
 
     def post(self, request, slug, pk):
         from rest_framework.parsers import MultiPartParser, FormParser, JSONParser
+        from apps.common.media import origin
         evidence_file = request.FILES.get('evidence_file')
-        data = TOCDisputesService.add_evidence(
-            dispute_id=pk,
-            tournament=self.tournament,
-            evidence_type=request.data.get('evidence_type', 'screenshot'),
-            url=request.data.get('url', ''),
-            evidence_file=evidence_file,
-            notes=request.data.get('notes', ''),
-            user_id=request.user.id,
+        unavailable = Response(
+            {'error': origin.UPLOAD_UNAVAILABLE, 'code': 'storage_unavailable'},
+            status=status.HTTP_503_SERVICE_UNAVAILABLE,
         )
+        if evidence_file is not None and origin.is_open():
+            return unavailable
+        try:
+            data = TOCDisputesService.add_evidence(
+                dispute_id=pk,
+                tournament=self.tournament,
+                evidence_type=request.data.get('evidence_type', 'screenshot'),
+                url=request.data.get('url', ''),
+                evidence_file=evidence_file,
+                notes=request.data.get('notes', ''),
+                user_id=request.user.id,
+            )
+        except Exception as exc:
+            if evidence_file is None or not origin.is_provider_error(exc):
+                raise
+            origin.trip()
+            return unavailable
         bump_toc_scopes(self.tournament.id, 'disputes')
         return Response(data, status=status.HTTP_201_CREATED)
 

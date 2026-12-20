@@ -34,6 +34,7 @@ from django.views import View
 from django.views.decorators.csrf import csrf_protect
 from django.views.generic import DetailView
 
+from apps.common.media import origin
 from apps.tournaments.models import Match, MatchResultSubmission
 from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.services.match_lobby_service import (
@@ -2085,6 +2086,27 @@ def _broadcast_match_room_event(match: Match, event_name: str, payload: Dict[str
         logger.exception("Failed broadcasting match room event", extra={"match_id": match.id, "event": event_name})
 
 
+
+def _save_tolerating_storage_outage(submission) -> bool:
+    """Save a result submission; if the evidence image cannot be stored (provider outage) save the score without it.
+
+    The score and confirmation flow must never depend on object storage. Returns True when the image was dropped.
+    """
+    proof = submission.proof_screenshot
+    pending = bool(proof) and not getattr(proof, "_committed", True)
+    if not (pending and origin.is_open()):
+        try:
+            submission.save()
+            return False
+        except Exception as exc:
+            if not pending or not origin.is_provider_error(exc):
+                raise
+            origin.trip()
+    submission.proof_screenshot = None
+    submission.save()
+    return True
+
+
 class MatchRoomView(LoginRequiredMixin, DetailView):
     """Participant/staff match room."""
 
@@ -2664,7 +2686,10 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
             else:
                 submission.game_number = None
 
-            submission.save()
+            proof_dropped = _save_tolerating_storage_outage(submission)
+            if proof_dropped:
+                proof_file = None  # no evidence stored: skip auto-OCR below
+            submission._proof_dropped = proof_dropped
 
             # P3.1 — Auto-OCR: enqueue via Celery **worker** (not beat) after
             # save so the participant's HTTP response is never delayed.
@@ -3323,6 +3348,8 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                     match.state = Match.PENDING_RESULT
                     message = "Score mismatch detected. Awaiting staff resolution."
 
+            if getattr(submission, "_proof_dropped", False):
+                message = f"{message} {origin.UPLOAD_UNAVAILABLE}"
             changed = True
 
         elif action == "admin_override_result":

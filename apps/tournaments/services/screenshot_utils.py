@@ -47,6 +47,8 @@ import uuid
 from difflib import SequenceMatcher
 from typing import Any, Dict, Tuple
 
+from apps.common.media import origin
+
 logger = logging.getLogger(__name__)
 
 
@@ -130,6 +132,15 @@ def build_storage_path(*segments: str, original_filename: str = "") -> str:
 
 # ── Supabase Storage REST: upload / delete ────────────────────────────────
 
+def _storage_unavailable(storage_path: str, status: int = 0) -> "ScreenshotUploadError":
+    return ScreenshotUploadError(
+        "Screenshot storage is temporarily unavailable, so the scan can't run right now. "
+        "Enter the score manually, or send the screenshot to the organizer on Messenger.",
+        code="storage_unavailable",
+        details={"status": status, "path": storage_path},
+    )
+
+
 def upload_screenshot(
     image_bytes: bytes,
     content_type: str,
@@ -151,6 +162,9 @@ def upload_screenshot(
     base = _supabase_base_url()
     url = f"{base}/storage/v1/object/{bucket}/{storage_path}"
 
+    if origin.is_open():  # provider outage already detected: fail fast, no request
+        raise _storage_unavailable(storage_path)
+
     headers = _supabase_headers()
     headers["Content-Type"] = content_type or "image/jpeg"
     # uuid in path → no collisions; explicit false makes overwrites loud.
@@ -166,6 +180,9 @@ def upload_screenshot(
             details={"path": storage_path},
         ) from exc
 
+    if resp.status_code in (402, 403, 429) or resp.status_code >= 500:
+        origin.trip()
+        raise _storage_unavailable(storage_path, resp.status_code)
     if resp.status_code >= 300:
         # Avoid leaking the service key — log only status + path + truncated body.
         logger.warning(
