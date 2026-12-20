@@ -29,9 +29,22 @@ class ConnectionGuard(unittest.TestCase):
     def test_hosted_allowed_only_on_render_runtime(self):
         check(HOSTED, env={"RENDER": "true"})
 
+    def test_render_build_with_ci_flag_is_production_not_a_test(self):
+        for argv in (("manage.py", "collectstatic"), ("manage.py", "migrate"), ("daphne",)):
+            self.assertFalse(g.is_test_context({"RENDER": "true", "CI": "true"}, list(argv), set()))
+        check(HOSTED, env={"RENDER": "true", "CI": "true"}, argv=["manage.py", "collectstatic"])
+
+    def test_ci_and_tests_stay_isolated(self):
+        self.assertTrue(g.is_test_context({"CI": "true"}, ["x"], set()))
+        self.assertTrue(g.is_test_context({"GITHUB_ACTIONS": "true", "RENDER": "true"}, ["x"], set()))
+        self.assertTrue(g.is_test_context({"RENDER": "true", "CI": "true"}, ["manage.py", "test"], set()))
+        self.assertTrue(g.is_test_context({"RENDER": "true", "CI": "true", "PYTEST_CURRENT_TEST": "t"}, ["x"], set()))
+        self.assertTrue(g.is_test_context({"RENDER": "true", "CI": "true"}, ["x"], {"pytest"}))
+        self.assertTrue(g.is_test_context({"RENDER": "1", "DJANGO_SETTINGS_MODULE": "deltacrown.settings_test"}, ["x"], set()))
+
     def test_render_flag_does_not_unlock_tests_or_ci(self):
         for env, argv, mods in (
-            ({"RENDER": "true", "CI": "true"}, ("manage.py", "migrate"), ()),
+            ({"RENDER": "true", "GITHUB_ACTIONS": "true"}, ("manage.py", "migrate"), ()),
             ({"RENDER": "true"}, ("manage.py", "test"), ()),
             ({"RENDER": "true"}, ("x",), ("pytest",)),
             ({"RENDER": "true", "DJANGO_SETTINGS_MODULE": "deltacrown.settings_media_qa"}, ("x",), ()),

@@ -37,8 +37,9 @@ def is_test_context(env=None, argv=None, modules=None) -> bool:
     argv = sys.argv if argv is None else argv
     modules = sys.modules if modules is None else modules
     settings = env.get("DJANGO_SETTINGS_MODULE", "").lower()
+    # Render's build sets CI=true: with RENDER set, the bare CI flag is a production build, not a test.
     return bool(
-        env.get("CI") or env.get("GITHUB_ACTIONS") or env.get("PYTEST_CURRENT_TEST")
+        env.get("GITHUB_ACTIONS") or (env.get("CI") and not env.get("RENDER")) or env.get("PYTEST_CURRENT_TEST")
         or "pytest" in modules or "test" in argv
         or any(m in settings.rsplit(".", 1)[-1] for m in _TEST_MARKERS)
     )
