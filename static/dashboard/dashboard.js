@@ -98,7 +98,7 @@
     }).catch(function () { ci.disabled = false; say("error", "Could not check in. Open the room instead."); });
   });
 
-  /* Add the next match to a calendar. The file carries a 15 minute alarm, so the phone itself does the reminding. */
+  /* Add the next match to Google Calendar. */
   var cal = root.querySelector(".db-cal");
   if (cal) cal.addEventListener("click", function (e) {
     var b = e.target.closest("[data-cal]"); if (!b) return;
@@ -106,18 +106,7 @@
     var f = function (d) { return d.toISOString().replace(/[-:]/g, "").replace(/\.\d+/, ""); };
     var link = location.origin + cal.dataset.url, text = (cal.dataset.title || "Match") + " · " + (cal.dataset.where || "");
     if (isNaN(s)) return;
-    if (b.dataset.cal === "google") {
-      window.open("https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(text) + "&dates=" + f(s) + "/" + f(en) + "&details=" + encodeURIComponent("Open the match: " + link), "_blank", "noopener");
-      return;
-    }
-    var esc = function (v) { return String(v).replace(/[\\;,]/g, "\\$&").replace(/\n/g, "\\n"); };
-    var ics = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//OwnLobby//Dashboard//EN", "BEGIN:VEVENT", "UID:match-" + s.getTime() + "@ownlobby", "DTSTAMP:" + f(new Date()),
-      "DTSTART:" + f(s), "DTEND:" + f(en), "SUMMARY:" + esc(text), "DESCRIPTION:" + esc("Open the match: " + link), "URL:" + link,
-      "BEGIN:VALARM", "TRIGGER:-PT15M", "ACTION:DISPLAY", "DESCRIPTION:" + esc(text + " starts in 15 minutes"), "END:VALARM", "END:VEVENT", "END:VCALENDAR"].join("\r\n");
-    var a = document.createElement("a");
-    a.href = URL.createObjectURL(new Blob([ics], { type: "text/calendar" })); a.download = "ownlobby-match.ics";
-    document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(a.href); }, 1000);
-    say("success", "Saved. Open it to add the match with a 15 minute reminder.");
+    window.open("https://calendar.google.com/calendar/render?action=TEMPLATE&text=" + encodeURIComponent(text) + "&dates=" + f(s) + "/" + f(en) + "&details=" + encodeURIComponent("Open the match: " + link), "_blank", "noopener");
   });
 
   /* Pin a squad: it leads the Dashboard from now on. */

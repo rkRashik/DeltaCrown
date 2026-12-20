@@ -238,3 +238,8 @@ a.db-row:hover { background: var(--olc-higher, var(--olc-high)); } a.db-row:acti
 }
 @media (hover: none) { a.db-stat:hover, .db-ev:hover { transform: none; } }
 @media (prefers-reduced-motion: reduce) { .db *, .db *::before, .db *::after { animation: none !important; transition: none !important; } }
+
+/* Win-rate tile: the form dots get their own row; check-in stacks under the countdown on phones. */
+.db-stat--wr { flex-wrap: wrap; } .db-stat--wr .db-form { flex: 1 0 100%; justify-content: space-between; gap: 4px; margin-top: 2px; } .db-stat--wr .db-form em { flex: 1; max-width: 34px; width: auto; height: 22px; }
+.db-cal { justify-content: flex-start; } .db-cal button { background: none; border-color: transparent; padding: 0 6px; color: var(--olc-accent-text); }
+@media (max-width: 760px) { .db-next__go, .db-next__go:not(:has(.db-count)) { grid-template-columns: 1fr; } .db-count { justify-items: start; } .db-next__go .db-btn { width: 100%; white-space: nowrap; } .db-cal { justify-content: center; } }

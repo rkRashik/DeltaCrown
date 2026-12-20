@@ -65,7 +65,7 @@
         </div>
         {% endif %}
         {% if up_next.can_check_in %}
-        <button type="button" class="db-btn db-btn--go" id="dbCheckin" data-url="{{ up_next.check_in_url }}" data-room="{{ up_next.room_url }}"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-shield-check"/></svg>I am ready · check in</button>
+        <button type="button" class="db-btn db-btn--go" id="dbCheckin" data-url="{{ up_next.check_in_url }}" data-room="{{ up_next.room_url }}"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-shield-check"/></svg>Check in</button>
         {% elif up_next.room_open %}
         <a class="db-btn db-btn--go" href="{{ up_next.room_url }}"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-swords"/></svg>Enter match room</a>
         {% else %}
@@ -73,8 +73,7 @@
         {% endif %}
         {% if up_next.scheduled_time and not up_next.is_live and not up_next.overdue %}
         <div class="db-cal" data-title="{{ profile.display_name }} vs {{ up_next.opponent_name }}" data-where="{{ up_next.tournament_name }}" data-start="{{ up_next.scheduled_time|date:'c' }}" data-url="{{ up_next.hub_url }}">
-          <button type="button" data-cal="google"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>Google</button>
-          <button type="button" data-cal="ics"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-clock"/></svg>Reminder file</button>
+          <button type="button" data-cal="google"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>Add to calendar</button>
         </div>
         {% endif %}
       </div>
@@ -136,9 +135,9 @@
         <span class="db-glyph">{% include "partials/hm_tier_icon.html" with name=rank.tier|default:"Rookie" %}</span>
         <span class="db-stat__t"><small>Rank</small><b>{{ rank.tier|default:"Rookie" }}</b><i>{% if rank.cp %}{{ rank.cp }} pts{% else %}Unranked{% endif %}</i></span>
       </a>
-      <div class="db-stat">
+      <div class="db-stat db-stat--wr">
         <span class="db-pie" style="--p:{{ match_stats.win_rate }}"><b>{{ match_stats.win_rate }}%</b></span>
-        <span class="db-stat__t"><small>Win rate</small><b>{{ match_stats.wins }}<em>W</em> {{ match_stats.losses }}<em>L</em></b><i>{{ match_stats.total }} played</i>{% if form %}<span class="db-form" aria-label="Last {{ form|length }} results">{% for r in form %}<em class="is-{{ r }}" title="{% if r == 'W' %}Win{% elif r == 'L' %}Loss{% else %}Draw{% endif %}">{{ r }}</em>{% endfor %}</span>{% endif %}</span>
+        <span class="db-stat__t"><small>Win rate</small><b>{{ match_stats.wins }}<em>W</em> {{ match_stats.losses }}<em>L</em></b><i>{{ match_stats.total }} played</i></span>{% if form %}<span class="db-form" aria-label="Last {{ form|length }} results">{% for r in form %}<em class="is-{{ r }}" title="{% if r == 'W' %}Win{% elif r == 'L' %}Loss{% else %}Draw{% endif %}">{{ r }}</em>{% endfor %}</span>{% endif %}
       </div>
       <a class="db-stat" href="{% url 'tournaments:browse' %}">
         <span class="db-glyph db-glyph--gold"><svg class="tl-i db-i ic-trophy" aria-hidden="true"><use href="#hm-trophy"/></svg></span>
