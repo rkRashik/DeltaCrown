@@ -1442,12 +1442,17 @@ def _up_next(next_match, imminent):
         return None
     lobby = imminent if imminent and imminent.get("match_id") == nm["match_id"] else nm
     state = nm.get("state") or nm.get("match_state") or ""
+    room_open = state in ("live", "check_in", "ready") or bool(lobby.get("lobby_open"))
+    hint = ("Your match is live. Jump in." if state == "live" else
+            "Check-in is open. Confirm you are ready." if state == "check_in" else
+            "The room is open." if room_open else "The room opens close to kick-off.")
     return {
         "tournament_name": nm.get("tournament_name", ""),
         "opponent_name": nm.get("opponent_name", ""),
         "scheduled_time": nm.get("scheduled_time"),
         "is_live": state == "live",
-        "room_open": state in ("live", "check_in", "ready") or bool(lobby.get("lobby_open")),
+        "hint": hint,
+        "room_open": room_open,
         "room_url": nm.get("match_room_url", ""),
         "hub_url": "/tournaments/%s/hub/" % nm.get("tournament_slug", ""),
         "game_icon": nm.get("game_icon") or "",
@@ -2044,6 +2049,17 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
     context.update(secondary)
 
     context["up_next"] = _up_next(next_match_info, imminent_lobby_alert)
+    hour = timezone.localtime(now).hour
+    context["greeting"] = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
+    context["match_today"] = bool(
+        context["up_next"] and context["up_next"]["scheduled_time"]
+        and timezone.localtime(context["up_next"]["scheduled_time"]).date() == timezone.localdate(now)
+    )
+    # A reschedule proposal waiting for an answer is the most time-sensitive thing after the match itself.
+    context["proposal"] = next(
+        (n for n in context.get("recent_notifications", []) if not n["is_read"] and "time was proposed" in (n.get("title") or "").lower()),
+        None,
+    )
     team_requests = sum(int(t.get("pending_jr_count") or 0) for t in my_teams)
     context["team_request_count"] = team_requests
     context["has_team_requests"] = team_requests > 0

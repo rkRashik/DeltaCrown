@@ -29,7 +29,7 @@
     <header class="db-head">
       <span class="db-av">{% if profile.avatar_url %}<img src="{{ profile.avatar_url }}" alt="" width="52" height="52" decoding="async">{% else %}{{ profile.display_name|slice:":1"|upper }}{% endif %}</span>
       <div class="db-hello">
-        <h1>Hey, {{ profile.display_name }}</h1>
+        <h1>{% if match_today %}Match day,{% else %}{{ greeting }},{% endif %} {{ profile.display_name }}</h1>
         <p>{% now "l, j F" %}{% if dr and dr.current_streak %} · <span class="db-streak"><svg class="tl-i db-i ic-flame" aria-hidden="true"><use href="#hm-flame"/></svg>{{ dr.current_streak }} day streak</span>{% endif %}</p>
       </div>
       <a class="db-lvl" href="{% url 'user_profile:profile' username=request.user.username %}" aria-label="Level {{ profile.level }}, {{ profile.xp_pct }} percent to the next">
@@ -55,6 +55,7 @@
         </p>
         <h2>{{ up_next.opponent_name|default:"Opponent to be set" }}</h2>
         <p class="db-next__sub">{{ up_next.tournament_name }}</p>
+        <p class="db-next__hint">{{ up_next.hint }}</p>
       </div>
       <div class="db-next__go">
         {% if up_next.scheduled_time and not up_next.is_live %}
@@ -97,10 +98,13 @@
     {% endif %}
 
     {# ───────── Needs you ───────── #}
-    {% if pending_invites or dr.today_claimable or unread_notif_count or has_team_requests %}
+    {% if pending_invites or dr.today_claimable or unread_notif_count or has_team_requests or proposal %}
     <section class="db-needs" aria-label="Needs your attention">
       {% if dr.today_claimable %}
       <button type="button" class="db-need db-need--gold" id="dbClaim"><span class="db-need__i"><svg class="tl-i db-i ic-gift" aria-hidden="true"><use href="#hm-sparkles"/></svg></span><b>Claim today</b><small>+{{ dr.today_xp }} XP{% if dr.today_dc %} · +{{ dr.today_dc }} coins{% endif %}</small></button>
+      {% endif %}
+      {% if proposal %}
+      <a class="db-need db-need--amber" href="{{ proposal.url|default:'/notifications/' }}"><span class="db-need__i"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-clock"/></svg></span><b>New match time</b><small>Review the proposal</small></a>
       {% endif %}
       {% if pending_invites %}
       <a class="db-need db-need--blue" href="#db-invites"><span class="db-need__i"><svg class="tl-i db-i ic-mail" aria-hidden="true"><use href="#hm-user-plus"/></svg></span><b>{{ invite_count }} invite{{ invite_count|pluralize }}</b><small>Teams want you</small></a>
@@ -220,17 +224,34 @@
 
         {# ───────── Week ───────── #}
         {% if week_schedule %}
-        <section class="db-sec" aria-labelledby="db-h-week">
-          <header class="db-sec__h"><h2 id="db-h-week"><svg class="db-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>This week</h2>
-            <span class="db-weeknav"><a href="?week={{ week_offset|add:'-1' }}" aria-label="Previous week" rel="nofollow"><svg class="tl-i db-i db-flip" aria-hidden="true"><use href="#hm-chevron-right"/></svg></a>{% if week_offset %}<a href="?" rel="nofollow">Today</a>{% endif %}<a href="?week={{ week_offset|add:'1' }}" aria-label="Next week" rel="nofollow"><svg class="db-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></a></span></header>
-          <ol class="db-week">
+        <section class="db-sec" id="dbWeek" aria-labelledby="db-h-week">
+          <header class="db-sec__h"><h2 id="db-h-week"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg>Next 7 days</h2>
+            <span class="db-weeknav"><a href="?week={{ week_offset|add:'-1' }}" aria-label="Previous week" rel="nofollow"><svg class="tl-i db-i db-flip" aria-hidden="true"><use href="#hm-chevron-right"/></svg></a>{% if week_offset %}<a href="?" rel="nofollow">Today</a>{% endif %}<a href="?week={{ week_offset|add:'1' }}" aria-label="Next week" rel="nofollow"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></a></span></header>
+          <ol class="db-week" role="tablist" aria-label="Pick a day">
             {% for d in week_schedule %}
-            <li class="{% if d.is_today %}is-today{% endif %}{% if d.events %} has-ev{% endif %}">
+            <li role="presentation"><button type="button" role="tab" class="db-day{% if d.is_today %} is-today{% endif %}{% if d.events %} has-ev{% endif %}" data-day="{{ forloop.counter0 }}" aria-selected="false">
               <small>{{ d.dow }}</small><b>{{ d.day_num }}</b>
-              <span class="db-week__ev">{% for e in d.events|slice:":2" %}<i class="{% if e.type == 'match' %}{% if e.label == 'live' %}is-live{% elif e.label == 'done' %}is-done{% else %}is-match{% endif %}{% else %}is-exp{% endif %}">{{ e.label }}</i>{% endfor %}</span>
-            </li>
+              <span class="db-day__dots" aria-hidden="true">{% for e in d.events|slice:":3" %}<i class="is-{{ e.state }}"></i>{% endfor %}</span>
+            </button></li>
             {% endfor %}
           </ol>
+          {% for d in week_schedule %}
+          <div class="db-dayp" data-panel="{{ forloop.counter0 }}" role="tabpanel" hidden>
+            {% if d.events %}
+            <ul class="db-list">
+              {% for e in d.events %}
+              <li><a class="db-row db-ev2 is-{{ e.state }}" href="{{ e.url }}">
+                <span class="db-ev2__t">{% if e.time %}{{ e.time }}{% else %}<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>{% endif %}</span>
+                <span class="db-row__t"><b>{% if e.type == 'match' %}vs {% endif %}{{ e.title }}</b>{% if e.where %}<small>{{ e.where }}</small>{% endif %}</span>
+                {% if e.state == 'live' %}<span class="db-state db-state--live"><i class="db-dot"></i>Live</span>{% elif e.state == 'done' %}<span class="db-pill db-pill--green" title="Played"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-check"/></svg></span>{% endif %}
+              </a></li>
+              {% endfor %}
+            </ul>
+            {% else %}
+            <p class="db-fine db-fine--c"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-sparkles"/></svg>Nothing planned. A free day.</p>
+            {% endif %}
+          </div>
+          {% endfor %}
         </section>
         {% endif %}
       </div>

@@ -544,76 +544,80 @@ def _load_daily_reward(profile) -> dict:
 # ── Section 22: This-Week schedule ──────────────────────────────────────
 
 def _load_week_schedule(user, team_ids: list, now, *, week_offset: int = 0) -> dict:
+    """Seven days from today (shifted by whole weeks): your matches, with who and where, plus invites about to expire.
+
+    A match is yours when you, one of your teams or one of your registrations is a side of it, so solo players see theirs too.
+    """
     from datetime import timedelta
 
-    today = now.date()
-    # Platform week starts Thursday
-    days_since_thu = (today.weekday() - 3) % 7
-    this_thursday = today - timedelta(days=days_since_thu)
-    # Apply week offset (±N weeks from current Thursday)
-    thursday = this_thursday + timedelta(days=week_offset * 7)
-    dow_names = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"]
+    from django.utils import timezone as tz
 
+    today = tz.localtime(now).date()
+    start = today + timedelta(days=week_offset * 7)
     week = [
         {
-            "date": thursday + timedelta(days=i),
-            "dow": dow_names[i],
-            "day_num": (thursday + timedelta(days=i)).day,
-            "is_today": (thursday + timedelta(days=i)) == today,
+            "date": start + timedelta(days=i),
+            "dow": (start + timedelta(days=i)).strftime("%a"),
+            "day_num": (start + timedelta(days=i)).day,
+            "is_today": (start + timedelta(days=i)) == today,
             "events": [],
         }
         for i in range(7)
     ]
     day_map = {w["date"]: w for w in week}
-    week_end = thursday + timedelta(days=7)
+    end = start + timedelta(days=7)
 
-    # Upcoming matches
     try:
         Match = _safe_model("tournaments.Match")
-        if Match and team_ids:
-            from django.db.models import Q as DQ
+        Registration = _safe_model("tournaments.Registration")
+        if Match:
+            ids = {user.id, *team_ids}
+            if Registration:
+                ids.update(Registration.objects.filter(user=user, is_deleted=False).values_list("id", flat=True))
             matches = (
                 Match.objects.filter(
-                    DQ(participant1_id__in=team_ids) | DQ(participant2_id__in=team_ids),
+                    Q(participant1_id__in=ids) | Q(participant2_id__in=ids),
                     scheduled_time__isnull=False,
-                    scheduled_time__date__gte=thursday,
-                    scheduled_time__date__lt=week_end,
+                    scheduled_time__date__gte=start - timedelta(days=1),
+                    scheduled_time__date__lte=end,
                     is_deleted=False,
                 )
-                .only("scheduled_time", "state")[:30]
+                .exclude(state="cancelled")
+                .select_related("tournament")
+                .order_by("scheduled_time")[:60]
             )
             for m in matches:
-                d = m.scheduled_time.date()
-                if d in day_map:
-                    state = getattr(m, "state", "") or ""
-                    if state == "live":
-                        label = "live"
-                    elif state == "completed":
-                        label = "done"
-                    else:
-                        try:
-                            label = m.scheduled_time.strftime("%I%p").lstrip("0").lower()
-                        except Exception:
-                            label = "match"
-                    day_map[d]["events"].append({"type": "match", "label": label})
+                local = tz.localtime(m.scheduled_time)
+                day = day_map.get(local.date())
+                if not day:
+                    continue
+                mine_first = m.participant1_id in ids
+                state = m.state or ""
+                slug = m.tournament.slug if m.tournament else ""
+                day["events"].append({
+                    "type": "match",
+                    "state": "live" if state == "live" else "done" if state in ("completed", "forfeit") else "soon",
+                    "time": local.strftime("%I:%M %p").lstrip("0"),
+                    "title": (m.participant2_name if mine_first else m.participant1_name) or "Opponent to be set",
+                    "where": m.tournament.name if m.tournament else "",
+                    "url": ("/tournaments/%s/matches/%s/" % (slug, m.id)) if state in ("completed", "forfeit") else "/tournaments/%s/hub/" % slug,
+                })
     except Exception:
-        pass
+        logger.debug("Dashboard: week matches failed", exc_info=True)
 
-    # Invite expiries
     try:
         from apps.organizations.models.team_invite import TeamInvite
-        invites = TeamInvite.objects.filter(
-            invited_user=user, status="PENDING",
-            expires_at__date__gte=thursday, expires_at__date__lt=week_end,
-        ).only("expires_at")[:10]
-        for inv in invites:
-            d = inv.expires_at.date()
-            if d in day_map:
-                day_map[d]["events"].append({"type": "exp", "label": "Invite exp"})
+        for inv in TeamInvite.objects.filter(
+            invited_user=user, status="PENDING", expires_at__date__gte=start, expires_at__date__lt=end,
+        ).select_related("team")[:10]:
+            day = day_map.get(tz.localtime(inv.expires_at).date())
+            if day:
+                day["events"].append({"type": "invite", "state": "soon", "time": "", "title": "Invite from %s expires" % inv.team.name,
+                                      "where": "", "url": "/teams/invites/"})
     except Exception:
-        pass
+        logger.debug("Dashboard: week invites failed", exc_info=True)
 
-    return {"week_schedule": week}
+    return {"week_schedule": week, "week_range": (start, end - timedelta(days=1))}
 
 
 # ── Section 23: Join Requests (sent by the user) ─────────────────────────

@@ -73,6 +73,20 @@
     }
   });
 
+  /* Next 7 days: tap a day to see its matches. Opens on today, else the first day with something on. */
+  var week = document.getElementById("dbWeek");
+  if (week) {
+    var days = [].slice.call(week.querySelectorAll(".db-day")), panels = [].slice.call(week.querySelectorAll(".db-dayp"));
+    var pick = function (i) {
+      days.forEach(function (d, k) { d.setAttribute("aria-selected", k === i ? "true" : "false"); });
+      panels.forEach(function (p, k) { p.hidden = k !== i; });
+    };
+    week.addEventListener("click", function (e) { var d = e.target.closest(".db-day"); if (d) pick(+d.dataset.day); });
+    var first = days.findIndex(function (d) { return d.classList.contains("is-today"); });
+    if (first < 0) first = Math.max(0, days.findIndex(function (d) { return d.classList.contains("has-ev"); }));
+    pick(first);
+  }
+
   /* Mark all read */
   var all = document.getElementById("dbReadAll");
   if (all) all.addEventListener("click", function () {
