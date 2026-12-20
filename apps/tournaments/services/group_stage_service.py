@@ -973,6 +973,38 @@ class GroupStageService:
 
         return total_matches
     
+    GOAL_RULES = frozenset({
+        'points', 'wins', 'goal_difference', 'goals_for', 'goals_scored', 'score_difference', 'score_for',
+        'head_to_head', 'h2h',
+    })
+
+    @staticmethod
+    def effective_rules(rules):
+        """The order a group is actually ranked by.
+
+        Goal-based games (football): points, head-to-head, goal difference, goals scored, wherever the
+        game's configured list puts head-to-head. Other games keep their list, with head-to-head right
+        after points when they do not name it.
+        """
+        rules = ['points', *(r for r in rules if r != 'points')]
+        if set(rules) <= GroupStageService.GOAL_RULES:
+            return ['points', 'head_to_head', 'goal_difference', 'goals_for']
+        if not any(r in ('head_to_head', 'h2h') for r in rules):
+            rules = [rules[0], 'head_to_head', *rules[1:]]
+        return rules
+
+    @staticmethod
+    def rules_for(game_slug, stage_config=None):
+        """Configured tiebreak list for a game (stage config as the fallback), already normalised."""
+        from apps.games.services.game_service import GameService
+        default = (stage_config or {}).get('tiebreaker_rules', ['points', 'wins', 'goal_difference', 'goals_for'])
+        try:
+            config = GameService.get_tournament_config_by_slug(game_slug)
+            rules = config.default_tiebreakers if config and getattr(config, 'default_tiebreakers', None) else default
+        except (ValueError, AttributeError):
+            rules = default
+        return GroupStageService.effective_rules(rules)
+
     @staticmethod
     def _order_group(rows, matches, rules, points_system):
         """Order one group by the configured rules, then a head-to-head mini-table.
@@ -986,9 +1018,7 @@ class GroupStageService:
             'goal_difference': 'goal_diff', 'score_difference': 'goal_diff',
             'goals_for': 'goals_for', 'goals_scored': 'goals_for', 'score_for': 'goals_for',
         }
-        if not any(rule in head_to_head for rule in rules):
-            # Points, then the players' own meeting(s), then goal difference and goals scored.
-            rules = [rules[0], 'head_to_head', *rules[1:]] if rules and rules[0] == 'points' else ['head_to_head', *rules]
+        rules = GroupStageService.effective_rules(rules)
         tied = []
 
         def mini_table(block):

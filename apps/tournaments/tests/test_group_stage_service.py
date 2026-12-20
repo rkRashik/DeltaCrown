@@ -721,3 +721,89 @@ def test_recalculate_command_is_a_dry_run_unless_applied(tournament):
     assert not GroupStanding.objects.filter(group=group, team_id=teams[1].id, rank=1).exists()
     call_command("recalculate_group_standings", tournament_id=tournament.id, apply=True, stdout=StringIO())
     assert GroupStanding.objects.get(group=group, team_id=teams[1].id).rank == 1
+
+
+def _row(pid, pts, gd, gf, wins=0):
+    return {'participant_id': pid, 'points': pts, 'wins': wins, 'goal_diff': gd, 'goals_for': gf}
+
+
+@pytest.mark.parametrize("configured", [
+    ['goal_difference', 'goals_scored', 'head_to_head'],        # head-to-head already last
+    ['points', 'goal_difference', 'head_to_head', 'goals_for'],  # in the middle
+    ['head_to_head', 'goal_difference', 'goals_for'],
+    ['points', 'wins', 'head_to_head', 'goal_difference', 'goals_for'],
+])
+def test_football_head_to_head_outranks_goal_difference_wherever_it_is_configured(configured):
+    from types import SimpleNamespace as M
+    rows = [_row(1, 9, 12, 20), _row(2, 9, 10, 14)]
+    meeting = M(participant1_id=1, participant2_id=2, participant1_score=0, participant2_score=1, winner_id=2)
+    ordered, tied = GroupStageService._order_group(rows, [meeting], configured, {'win': 3, 'draw': 1, 'loss': 0})
+    assert [r['participant_id'] for r in ordered] == [2, 1] and not tied
+    assert GroupStageService.effective_rules(configured) == ['points', 'head_to_head', 'goal_difference', 'goals_for']
+
+
+def test_other_games_keep_their_own_rule_order():
+    assert GroupStageService.effective_rules(['round_diff', 'rounds_won'])[:2] == ['points', 'head_to_head']
+    assert GroupStageService.effective_rules(['head_to_head', 'round_diff']) == ['points', 'head_to_head', 'round_diff']
+
+
+@pytest.mark.django_db
+def test_historical_snapshot_ignores_deleted_knockout_and_other_group_matches(tournament):
+    from apps.tournaments.api.toc.standings_service import TOCStandingsService
+    from apps.tournaments.models import Bracket
+    teams = [Team.objects.create(name=n, tag=n, game=tournament.game.slug) for n in ("AA", "BB", "CC", "DD")]
+    stage = GroupStageService.create_groups(tournament_id=tournament.id, num_groups=2, group_size=2)
+    groups = list(Group.objects.filter(tournament=tournament).order_by('id'))
+    GroupStageService.assign_participant(stage_id=stage.id, participant_id=teams[0].id, is_team=True, group_id=groups[0].id)
+    GroupStageService.assign_participant(stage_id=stage.id, participant_id=teams[1].id, is_team=True, group_id=groups[0].id)
+    GroupStageService.assign_participant(stage_id=stage.id, participant_id=teams[2].id, is_team=True, group_id=groups[1].id)
+    GroupStageService.assign_participant(stage_id=stage.id, participant_id=teams[3].id, is_team=True, group_id=groups[1].id)
+    a, b, c, d = teams
+    bracket = Bracket.objects.create(tournament=tournament, format=Bracket.SINGLE_ELIMINATION, total_rounds=1, total_matches=1)
+
+    def make(n, p1, p2, s1, s2, **kw):
+        winner, loser = (p1, p2) if s1 > s2 else (p2, p1)
+        return Match.objects.create(
+            tournament=tournament, round_number=1, match_number=n, participant1_id=p1.id, participant2_id=p2.id,
+            participant1_score=s1, participant2_score=s2, winner_id=winner.id, loser_id=loser.id,
+            state=Match.COMPLETED, **kw)
+
+    make(1, a, b, 1, 0, lobby_info={"group_id": groups[0].id})                       # counts: AA 3 pts
+    make(2, b, a, 9, 0, lobby_info={"group_id": groups[0].id}, is_deleted=True)        # deleted
+    make(3, b, a, 7, 0, bracket=bracket)                                                # knockout, no group tag
+    make(4, b, a, 6, 0, lobby_info={"group_id": groups[1].id})                       # tagged to the other group
+    snap = TOCStandingsService.get_standings_snapshot(tournament, round_number=1)
+    first = next(g for g in snap["groups"] if g["group_id"] == groups[0].id)["standings"]
+    by_team = {r["team_id"]: r for r in first}
+    assert by_team[a.id]["points"] == 3 and by_team[a.id]["goals_for"] == 1 and by_team[b.id]["points"] == 0
+    assert first[0]["team_id"] == a.id
+
+
+@pytest.mark.django_db
+def test_recalculate_preview_reports_flags_and_unresolved_ties(tournament):
+    from io import StringIO
+    from django.core.management import call_command
+    teams = [Team.objects.create(name=n, tag=n, game=tournament.game.slug) for n in ("P1", "P2")]
+    stage = GroupStageService.create_groups(tournament_id=tournament.id, num_groups=1, group_size=2, advancement_count_per_group=1)
+    group = Group.objects.get(tournament=tournament)
+    GroupStageService.auto_balance_groups(stage_id=stage.id, participant_ids=[t.id for t in teams], is_team=True)
+    Match.objects.create(tournament=tournament, round_number=1, match_number=1, participant1_id=teams[0].id,
+                         participant2_id=teams[1].id, participant1_score=1, participant2_score=1, winner_id=None,
+                         state=Match.COMPLETED, lobby_info={"group_id": group.id})
+    out = StringIO()
+    call_command("recalculate_group_standings", tournament_id=tournament.id, stdout=out)
+    text = out.getvalue()
+    assert "unresolved ties 0 -> 1" in text and "advancing" in text and "dry run" in text
+    group.refresh_from_db()
+    assert not (group.config or {}).get("unresolved_ties")        # nothing was written
+    call_command("recalculate_group_standings", tournament_id=tournament.id, apply=True, stdout=StringIO())
+    group.refresh_from_db()
+    assert len(group.config["unresolved_ties"]) == 1
+
+
+@pytest.mark.django_db
+def test_detail_note_follows_the_games_rules(tournament):
+    from apps.tournaments.views.detail_page import tiebreak_note
+    note = tiebreak_note(tournament)
+    assert note.startswith("Teams or players level on points are ranked by ")
+    assert "organizer" not in note

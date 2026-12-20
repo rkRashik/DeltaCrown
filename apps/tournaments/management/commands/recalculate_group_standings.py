@@ -7,7 +7,7 @@ the standings (rank, advancing/eliminated flags, unresolved-tie notes).
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.tournaments.models import GroupStage, GroupStanding, Tournament
+from apps.tournaments.models import Group, GroupStage, GroupStanding, Tournament
 from apps.tournaments.services.group_stage_service import GroupStageService
 
 
@@ -27,20 +27,33 @@ class Command(BaseCommand):
         if not stage:
             raise CommandError("This tournament has no group stage")
 
-        def ranks():
-            rows = GroupStanding.objects.filter(group__tournament=tournament, is_deleted=False)
-            return {s.id: (s.group.name, s.rank, s.is_advancing) for s in rows.select_related("group")}
+        def state():
+            rows = GroupStanding.objects.filter(group__tournament=tournament, is_deleted=False).select_related("group", "user")
+            standings = {
+                s.id: {
+                    "group": s.group.name, "who": f"team {s.team_id}" if s.team_id else s.user.username,
+                    "rank": s.rank, "advancing": s.is_advancing, "eliminated": s.is_eliminated,
+                } for s in rows
+            }
+            ties = {g.name: (g.config or {}).get("unresolved_ties") or [] for g in Group.objects.filter(
+                tournament=tournament, is_deleted=False)}
+            return standings, ties
 
-        before = ranks()
+        before, ties_before = state()
         with transaction.atomic():
             GroupStageService.calculate_group_standings(stage.id)
-            after = ranks()
-            names = {s.id: str(s.team_id or s.user.username) for s in GroupStanding.objects.filter(
-                group__tournament=tournament, is_deleted=False).select_related("user")}
+            after, ties_after = state()
             if not apply:
                 transaction.set_rollback(True)
-        changed = [(i, before[i], after[i]) for i in after if before.get(i) != after[i]]
-        for i, old, new in sorted(changed, key=lambda c: (c[2][0], c[2][1])):
-            self.stdout.write(f"{new[0]}: {names[i]} rank {old[1]} -> {new[1]} (advancing {old[2]} -> {new[2]})")
+        changed = [(i, before.get(i), after[i]) for i in after if before.get(i) != after[i]]
+        for i, old, new in sorted(changed, key=lambda c: (c[2]["group"], c[2]["rank"])):
+            old = old or {}
+            self.stdout.write(
+                f"{new['group']}: {new['who']} rank {old.get('rank')} -> {new['rank']}, "
+                f"advancing {old.get('advancing')} -> {new['advancing']}, "
+                f"eliminated {old.get('eliminated')} -> {new['eliminated']}")
+        for name in sorted(ties_after):
+            if ties_before.get(name) != ties_after[name]:
+                self.stdout.write(f"{name}: unresolved ties {len(ties_before.get(name) or [])} -> {len(ties_after[name])}")
         self.stdout.write(self.style.SUCCESS(
             f"{len(changed)} row(s) {'updated' if apply else 'would change (dry run, nothing written)'}"))

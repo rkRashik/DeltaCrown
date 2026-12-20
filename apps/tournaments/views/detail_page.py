@@ -14,6 +14,34 @@ from datetime import datetime
 from django.urls import reverse
 from django.utils import timezone
 
+_RULE_WORDS = {
+    'head_to_head': 'head-to-head results', 'h2h': 'head-to-head results',
+    'goal_difference': 'goal difference', 'score_difference': 'goal difference',
+    'goals_for': 'goals scored', 'goals_scored': 'goals scored', 'score_for': 'goals scored',
+    'wins': 'wins', 'round_diff': 'round difference', 'round_difference': 'round difference',
+    'rounds_won': 'rounds won', 'matches_won': 'wins', 'total_kills': 'kills', 'kda_ratio': 'KDA',
+    'placement_points': 'placement points', 'total_points': 'total points', 'total_score': 'total score',
+}
+
+
+def tiebreak_note(tournament):
+    """"Level on points are ranked by A, B and C, in that order", from the rules this game really uses."""
+    from apps.tournaments.services.group_stage_service import GroupStageService
+    try:
+        rules = GroupStageService.rules_for(tournament.game.slug)
+    except Exception:
+        return ''
+    words = []
+    for rule in rules[1:]:
+        word = _RULE_WORDS.get(rule)
+        if word and word not in words:
+            words.append(word)
+    if not words:
+        return ''
+    listed = words[0] if len(words) == 1 else ', '.join(words[:-1]) + ', and ' + words[-1]
+    return f'Teams or players level on points are ranked by {listed}, in that order.'
+
+
 KIND_TERMS = {
     'sport': {'matches': 'Fixtures', 'table': 'Table', 'start': 'Kick-off', 'diff': 'GD', 'done': 'FT'},
     'fps': {'matches': 'Matches', 'table': 'Standings', 'start': 'Start', 'diff': 'Maps', 'done': 'Final'},
@@ -738,7 +766,7 @@ def build(tournament, context, user):
     filled, total = context.get('slots_filled') or 0, context.get('slots_total') or 0
     rule_keys, rule_steps = _rule_keys(tournament, matches, kind)
     return {
-        'kind': kind, 'terms': terms, 'phase': page_phase, 'tabs': tabs, 'tab_keys': [t[0] for t in tabs],
+        'tiebreak_note': tiebreak_note(tournament), 'kind': kind, 'terms': terms, 'phase': page_phase, 'tabs': tabs, 'tab_keys': [t[0] for t in tabs],
         'poster': poster, 'thumb': thumb, 'step': step, 'layout': layout,
         'game_art': getattr(tournament.game, 'card_image', None) or getattr(tournament.game, 'banner', None) or None,
         'game_logo': getattr(tournament.game, 'logo', None) or getattr(tournament.game, 'icon', None) or None,

@@ -2,4 +2,4 @@
 <div class="dx-tgrid"{% if not dx.has_groups %} style="grid-template-columns:minmax(0,1fr)"{% endif %}>
   {% for g in dx.groups %}{% include "tournaments/detailPages/_table.html" with limit=0 %}{% endfor %}
 </div>
-<p class="dx-fine"><i data-lucide="info" aria-hidden="true"></i>{% if dx.kind == 'sport' %}Ties split by goal difference, then goals scored.{% elif dx.kind == 'br' %}Points come from placement plus kills.{% else %}Ties split by {{ dx.terms.diff|lower }} difference.{% endif %} Tables update when the organizer confirms a score.</p>
+<p class="dx-fine"><i data-lucide="info" aria-hidden="true"></i>{% if dx.kind == 'br' %}Points come from placement plus kills.{% elif dx.tiebreak_note %}{{ dx.tiebreak_note }}{% else %}Teams or players level on points are ranked by {{ dx.terms.diff|lower }} difference.{% endif %}</p>
