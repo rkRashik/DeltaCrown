@@ -16,7 +16,7 @@ Opened 2026-12-20. Context: the Supabase Free org exceeded its uncached-egress q
 |---|---|---|
 | 0-1 | ISO-01 isolation, PRs #124, #127, #130 | merged and deployed |
 | 2 | EGR-01 bandwidth and egress investigation (this section's results) | **review gate**: no deploy, no production change |
-| 3 | Media delivery fixes (P3-1..P3-6) and compression | planned, not started |
+| 3 | Media delivery fixes and compression | **review gate** (2026-12-21): PRs #133-#136 open, nothing merged or deployed |
 
 Status key: **Confirmed** = proven from code or provider data; **Hypothesis** = plausible, not yet measured.
 
@@ -89,6 +89,40 @@ Session row: 232-235 bytes. A 304 derivative still costs 2 queries (anon) and 5 
 
 Using only measured per-view numbers: **1,000 Detail views/day x 93 KB = 93 MB/day = 2.8 GB/month of pooler traffic** at a 24-player roster; the observed 5.36 GB pooler month is about 58k such views. Render side: the observed 438 MB/day equals about 2,900 uncompressed 153 KB Detail views, or about 18,000 gzipped ones; 24 uncached 300 KB avatars add 7 MB per Detail view if real originals are that large (unmeasured). Targets for Phase 3-4 below keep both under 4 GB/month with margin.
 
+## Phase 3 results (2026-12-21)
+
+Provider evidence (ChatGPT): 177 avatar objects, 12.97 MB; mean 73.3 KB, median 22.7 KB, P95 305 KB, max 968.6 KB; 40 above 100 KB, 4 above 500 KB. `OWNLOBBY_PUBLIC_DERIVATIVES` and `OWNLOBBY_MEDIA_MODE` exist in Render, values unverified; live `Content-Encoding` unverified.
+
+| PR | Task | Content | State |
+|---|---|---|---|
+| #132 | audit | Phase 2 results, probe v2 (cold media fetch, timings), compression bench, this section | open |
+| #133 | EGR-08 | **PR #133**  Hub roster 500 fix, solo + team regression tests | open |
+| #134 | EGR-07 | **PR #134**  `SelectiveGZipMiddleware` (text only; skips media, streaming, SSE, `/files/`, already-encoded, `no-transform`); `OWNLOBBY_GZIP=0` disables | open |
+| #135 | MED-04, MED-05 | `get_avatar_url(variant)` (icon/thumb) at ~60 call sites, avatars keep 3 variants, bounded `max-age=120, must-revalidate` only while plainly public, private stays `no-cache`; originals unchanged | open |
+| #136 | MED-06 | **PR #136**  EXIF-orientation fix for derivatives, backfill `--max-source-mb` / `--sleep`, quality tests | open |
+
+### Before / after (local, synthetic, 24 players; **not production savings**)
+
+| Metric | Before | After | Source |
+|---|---|---|---|
+| Cold Detail view, avatar bytes (307 KB originals) | 7,373,712 B / 24 requests | 6,960 B | probe, #135 |
+| Cold Detail view, avatar bytes (648 KB originals) | 15,563,952 B | 34,104 B | probe, #135 |
+| Same, from the real distribution (mean 73 KB x 24) | about 1.75 MB | about 50-150 KB (**Estimate**, icons of real photos are 2-6 KB) | derived |
+| Media queries per cold Detail view | 143 | 150 (one extra non-avatar image) | probe |
+| Detail page queries / DB bytes / handler time | 100 / 95 KB / 243 ms | unchanged (query diet is EGR-03, not in this phase) | probe |
+| 89 KB HTML page | 89,426 B | 20,577 B gzip, 1.95 ms CPU, +0.3 MB peak | `compression_bench.py`, #134 |
+| 435 KB (tiled sample) | 435,000 B | 99,079 B, 10.5 ms, +0.6 MB peak | same |
+| Detail HTML (probe, gzip 6) | 153 KB | 25 KB | probe |
+
+Privacy: no `immutable`, no long max-age. A revocation reaches an already-loaded browser within 120 s at worst; private accounts, drafts and non-public teams never get a freshness window; the 304 path runs authorization first (tested, including a private-account 404 with a valid ETag).
+
+### Limits and remaining checks
+- Compression: CPU measured on a workstation, not Render's share; the tiled 435 KB sample overstates repetition. Whether Render/Cloudflare already compress is still unverified (CHK-9): diff `Content-Encoding` before/after deploy.
+- Avatar savings need `OWNLOBBY_PUBLIC_DERIVATIVES=1` **and** derivatives to exist; until then a derivative URL costs a redirect to the original (60 s cache). Do not enable the flag before the batch run.
+- Existing media: no on-request generation by design; the backfill command is the only path (batch, `--max-source-mb`, `--sleep`, owner approval, off-hours).
+- Not done: tournament/team thumbnails already use derivative tags where templates import them (about 19 templates); remaining non-avatar `.url` call sites were not audited again. ICC-profile conversion to sRGB for wide-gamut photos is not done (profile is dropped). Team-tournament Hub pages and WebSocket traffic were not probed.
+- Rollout order (owner approval at each step, none taken): merge #133, #134 (watch `/healthz/`, one page, SSE, compare bytes) then #135/#136; run the avatar backfill in small batches; set the flag; watch Render bandwidth and Supabase egress for 3 days; rollback = unset flag / `OWNLOBBY_GZIP=0` / revert.
+
 ## Existing vs missing media optimization
 
 | Capability | State | Evidence |
@@ -113,12 +147,12 @@ Using only measured per-view numbers: **1,000 Detail views/day x 93 KB = 93 MB/d
 
 | Rank | Opportunity | Impact | Risk | Task |
 |---|---|---|---|---|
-| 1 | Route every avatar `<img>` through one derivative-aware helper (icon/thumb), then backfill and enable derivatives | Render bandwidth + storage egress + media queries: very high | Low-medium: fallback to original exists; flag off = instant rollback | MED-04 |
+| 1 | Route every avatar `<img>` through one derivative-aware helper (icon/thumb), then backfill and enable derivatives | Render bandwidth + storage egress + media queries: very high | Low-medium: fallback to original exists; flag off = instant rollback | MED-04 | **PR #135** 
 | 2 | Compress HTML/JSON (verify the edge first; else `GZipMiddleware`) | Render bandwidth about -80% on pages: very high | Low (CPU on a small instance, measure; BREACH note: Django masks CSRF tokens) | EGR-07 |
 | 3 | Detail page query diet: `only()`/projection for registrations and users, one fetch per participant, no N+1 | Supabase pooler: about -70% of Detail DB bytes | Low-medium, `assertNumQueries` pins it | EGR-03 |
 | 4 | Cache the public Detail/Leaderboard/Match-center HTML and public Hub JSON per tournament for 10-30 s (single instance LocMem is enough); per-user parts stay dynamic | Supabase queries and CPU: high during live events | Medium: per-user data and CSRF/CSP nonce must not leak (see `test_batch_c_reliability`) | EGR-04 |
 | 5 | Hub `state`/`unified` and `matches`/`bracket`: shared per-tournament cache + ETag/304, projection | 30-56 queries per poll to about 3-6 | Medium | EGR-03/05 |
-| 6 | Immutable cache headers for content-versioned avatar/banner derivative URLs | Removes most per-view avatar requests (each costs 2-5 queries even as 304) | Medium: profile privacy revocation visible in an already-cached browser until expiry; owner decision | MED-05 |
+| 6 | Immutable cache headers for content-versioned avatar/banner derivative URLs | Removes most per-view avatar requests (each costs 2-5 queries even as 304) | Medium: profile privacy revocation visible in an already-cached browser until expiry; owner decision | MED-05 | **PR #135 (bounded 120 s revalidated, not immutable, per owner)** 
 | 7 | Fix Hub roster 500 (`CheckIn.select_related('team')`) | Stops error traffic, restores feature | Low | EGR-08 |
 | 8 | Slim the per-request user load (session + full user row, 3 queries on media) | About 0.8 KB x every authenticated request | Medium (auth path) | EGR-07 | Compress HTML/JSON: verify edge encoding (CHK-9), else add `GZipMiddleware` after `SecurityMiddleware`, skip already-compressed media and SSE | P0 | 3 | E2 | Measure CPU/latency on the probe first | CHK-9 | `Content-Encoding: gzip` on HTML/JSON, absent on `/files/`, `/notifications/stream/` and images; page tests green; Detail p95 latency not worse | -80% HTML/JSON bytes | One middleware line; rollback revert. Verify `/healthz/`, one page, SSE |
 | EGR-08 | Fix Hub roster 500 (`lobby_service.py:245`) and add a regression test | P1 | 3 | E7 | Drop `'team'` from `select_related`, resolve team via registration | none | test: roster API 200 on solo and team tournaments | Removes an error path | Code only |

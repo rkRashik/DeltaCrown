@@ -12,6 +12,7 @@ import gzip
 import io
 import json
 import re
+import time
 from collections import Counter
 from datetime import timedelta
 from unittest import mock
@@ -78,7 +79,7 @@ def _noisy_jpeg(side, quality=88):
     img = Image.frombytes("RGB", (side, side), raw).resize((side, side))
     # blend noise with a gradient so the JPEG is a plausible phone-photo size (~100-250 KB), not pathological
     grad = Image.linear_gradient("L").resize((side, side)).convert("RGB")
-    img = Image.blend(img, grad, 0.85)
+    img = Image.blend(img, grad, 0.5)
     buf = io.BytesIO()
     img.save(buf, "JPEG", quality=quality)
     return buf.getvalue()
@@ -127,8 +128,10 @@ class EgressProbe(TestCase):
         out = None
         for i in range(repeat):
             _Meter.reset()
+            t0 = time.perf_counter()
             with CaptureQueriesContext(connection) as ctx, connection.execute_wrapper(_track):
                 r = c.get(url, **(headers or {}))
+            ms = round((time.perf_counter() - t0) * 1000)
             body = b"".join(r.streaming_content) if getattr(r, "streaming", False) else r.content
             sqls = [re.sub(r"\d+", "N", q["sql"])[:200] for q in ctx.captured_queries]
             dup = sum(v - 1 for v in Counter(sqls).values() if v > 1)
@@ -137,7 +140,7 @@ class EgressProbe(TestCase):
                        gzip=len(gzip.compress(body, 6)) if body else 0,
                        enc=r.get("Content-Encoding", "-"), cc=r.get("Cache-Control", "-"),
                        etag=bool(r.get("ETag")), type=r.get("Content-Type", "-").split(";")[0],
-                       top=[(k, v) for k, v in _Meter.per.most_common(3)])
+                       top=[(k, v) for k, v in _Meter.per.most_common(3)], ms=ms)
         self.rows.append(out)
         return out
 
@@ -209,6 +212,16 @@ class EgressProbe(TestCase):
                     self.rows.append(dict(label=f"{label} flag={flag}: /files/ refs", n=len(media), uniq=len(set(media)),
                                           kinds=dict(kinds)))
                     self.rows.append(dict(label=f"{label} flag={flag}: data: URIs", n=html.count("data:image")))
+                    # cold browser: fetch every unique media URL once, as a new visitor would
+                    total_b, total_q, t0 = 0, 0, time.perf_counter()
+                    for u in sorted(set(media)):
+                        with CaptureQueriesContext(connection) as q:
+                            resp = c.get(u, follow=True)
+                        total_b += len(b"".join(resp.streaming_content) if getattr(resp, "streaming", False) else resp.content)
+                        total_q += len(q)
+                    if media:
+                        self.rows.append(dict(label=f"{label} flag={flag}: cold media fetch", requests=len(set(media)),
+                                              bytes=total_b, queries=total_q, ms=round((time.perf_counter() - t0) * 1000)))
 
         self._report()
 
