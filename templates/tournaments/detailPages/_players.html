@@ -6,7 +6,7 @@
   <div class="dx-pl" data-name="{{ p.name|lower }}">
     {% dx_av p.name p.image 40 %}
     <span><b>{{ p.name }}</b>{% if p.is_current_user %}<span class="dx-you">You</span>{% endif %}{% if p.sub_label %}<small>{{ p.sub_label }}</small>{% elif p.region %}<small>{{ p.region }}</small>{% endif %}</span>
-    {% if p.roster_avatars %}<span class="dx-stack" aria-hidden="true">{% for a in p.roster_avatars|slice:":4" %}{% dx_av a.name a.avatar 26 %}{% endfor %}</span>{% endif %}
+    {% if p.roster_avatars %}<span class="dx-stack">{% for a in p.roster_avatars|slice:":4" %}{% dx_av a.name a.avatar 26 tip=1 %}{% endfor %}</span>{% endif %}
     {% if p.checked_in %}<span class="dx-pl__st t-ok" title="Checked in"><i data-lucide="check-check" aria-hidden="true"></i><span class="sr-only">Checked in</span></span>
     {% elif p.status == 'confirmed' %}<span class="dx-pl__st t-ok" title="Confirmed"><i data-lucide="check" aria-hidden="true"></i><span class="sr-only">Confirmed</span></span>
     {% else %}<span class="dx-pl__st t-warn" title="Waiting for approval"><i data-lucide="clock" aria-hidden="true"></i><span class="sr-only">Waiting for approval</span></span>{% endif %}

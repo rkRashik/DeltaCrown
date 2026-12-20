@@ -1797,6 +1797,15 @@
     return parts.join(' · ');
   }
 
+  // Full-time screen stats that have no input of their own: kept from the screenshot read (or the saved match) and sent on save.
+  var FOOTBALL_EXTRA_KEYS = ['passes_attempted', 'fouls', 'offsides', 'corner_kicks', 'free_kicks', 'crosses', 'interceptions', 'tackles', 'saves'];
+  var footballExtra = { t1: {}, t2: {} };
+  function _pickExtra(src) {
+    var out = {};
+    FOOTBALL_EXTRA_KEYS.forEach(function (k) { if (src && src[k] != null) out[k] = src[k]; });
+    return out;
+  }
+
   function _fillSportsInputs(p1Score, p2Score, p1Stats, p2Stats, hasPenalties) {
     var inputA = $('#score-input-a');
     var inputB = $('#score-input-b');
@@ -1813,6 +1822,7 @@
     var s2 = (p2Stats && typeof p2Stats === 'object') ? p2Stats : {};
     var hasAnyStats = Object.keys(s1).length > 0 || Object.keys(s2).length > 0;
     if (hasAnyStats) {
+      footballExtra = { t1: _pickExtra(s1), t2: _pickExtra(s2) };
       function setStat(id, val) {
         var el = document.getElementById(id);
         if (!el) return;
@@ -2083,6 +2093,7 @@
     if (typeof existing !== 'object') existing = {};
     var et1 = (existing.team1 && typeof existing.team1 === 'object') ? existing.team1 : {};
     var et2 = (existing.team2 && typeof existing.team2 === 'object') ? existing.team2 : {};
+    footballExtra = { t1: _pickExtra(et1), t2: _pickExtra(et2) };
 
     function setVal(id, value) {
       var el = document.getElementById(id);
@@ -2117,8 +2128,8 @@
     }
     function maybe(obj, key, value) { if (value !== null) obj[key] = value; }
 
-    var t1 = { display_name: m.participant1_name || 'Team A' };
-    var t2 = { display_name: m.participant2_name || 'Team B' };
+    var t1 = Object.assign({ display_name: m.participant1_name || 'Team A' }, footballExtra.t1);
+    var t2 = Object.assign({ display_name: m.participant2_name || 'Team B' }, footballExtra.t2);
     maybe(t1, 'penalties', readInt('score-football-t1-pens'));
     maybe(t2, 'penalties', readInt('score-football-t2-pens'));
     maybe(t1, 'possession_pct', readInt('score-football-t1-poss'));

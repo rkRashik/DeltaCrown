@@ -125,6 +125,12 @@ def _validate_side_stats(raw_stats: Any) -> Dict[str, int | None]:
         out["passes_completed"] = passes_completed
     if pass_accuracy_pct is not None:
         out["pass_accuracy_pct"] = pass_accuracy_pct
+    if passes_attempted is not None:
+        out["passes_attempted"] = passes_attempted
+    for key in ("fouls", "offsides", "corner_kicks", "free_kicks", "crosses", "interceptions", "tackles", "saves"):
+        value = _coerce_optional_int(raw_stats.get(key), minimum=0, maximum=999)
+        if value is not None:
+            out[key] = value
     return out
 
 
@@ -158,6 +164,7 @@ Extract from the screenshot:
    - passes_attempted: Total "Passes" attempted as integer (if shown).
    - passes_completed: "Successful Passes" or "Passes Completed" as integer.
    - pass_accuracy_pct: Pass Accuracy % as integer 0-100 (if explicitly shown; otherwise null).
+   - fouls, offsides, corner_kicks (Corner Kicks), free_kicks (Free Kicks), crosses, interceptions, tackles, saves: integers (null if not shown).
    - penalties: Penalty shootout score as integer ONLY if a penalty shootout occurred; otherwise null.
 6. has_penalties: true ONLY if the match went to a penalty shootout; otherwise false.
 
@@ -177,7 +184,15 @@ Return ONLY a single JSON object with this EXACT shape — no prose, no markdown
     "shots_on_target": <int|null>,
     "passes_attempted": <int|null>,
     "passes_completed": <int|null>,
-    "pass_accuracy_pct": <int|null>
+    "pass_accuracy_pct": <int|null>,
+    "fouls": <int|null>,
+    "offsides": <int|null>,
+    "corner_kicks": <int|null>,
+    "free_kicks": <int|null>,
+    "crosses": <int|null>,
+    "interceptions": <int|null>,
+    "tackles": <int|null>,
+    "saves": <int|null>
   }},
   "away_stats": {{
     "penalties": <int|null>,
@@ -186,7 +201,15 @@ Return ONLY a single JSON object with this EXACT shape — no prose, no markdown
     "shots_on_target": <int|null>,
     "passes_attempted": <int|null>,
     "passes_completed": <int|null>,
-    "pass_accuracy_pct": <int|null>
+    "pass_accuracy_pct": <int|null>,
+    "fouls": <int|null>,
+    "offsides": <int|null>,
+    "corner_kicks": <int|null>,
+    "free_kicks": <int|null>,
+    "crosses": <int|null>,
+    "interceptions": <int|null>,
+    "tackles": <int|null>,
+    "saves": <int|null>
   }}
 }}
 """

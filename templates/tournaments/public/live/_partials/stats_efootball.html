@@ -19,6 +19,7 @@
     {% if football %}<span class="mcc-src" data-mc-source-badge>{% if match_stats.source == 'api' %}<i data-lucide="badge-check"></i>Verified data{% else %}<i data-lucide="pencil-line"></i>Organizer entry{% endif %}</span>{% endif %}
   </div>
   {% if football %}
+    <div class="mcc-duel" aria-hidden="true"><span><i class="mcc-a"></i>{{ core.participant1_name }}</span><span><i class="mcc-b"></i>{{ core.participant2_name }}</span></div>
     {% if football.possession %}
     <div class="mcc-poss">
       <div class="mcc-poss__lbl"><span>{{ football.possession.a }}%</span><span>Possession</span><span>{{ football.possession.b }}%</span></div>

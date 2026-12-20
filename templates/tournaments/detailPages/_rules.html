@@ -1,6 +1,10 @@
 {% load tournament_filters %}
 <div class="dx-narrow">
-  <div class="dx-keys">{% for k in dx.rule_keys %}<div class="dx-card dx-key dx-rv" style="--i:{{ forloop.counter0 }}"><span class="dx-glyph g-{{ k.tone }}" style="--gs:38px" aria-hidden="true"><i data-lucide="{{ k.icon }}"></i></span><b>{{ k.value }}</b><span>{{ k.label }}</span></div>{% endfor %}</div>
+  <section class="dx-card dx-tl dx-rv" aria-label="Match day timeline">
+    <h3>On match day</h3>
+    <ol>{% for s in dx.rule_steps %}<li class="g-{{ s.tone }}"><small>{{ s.at }}</small><span class="dx-glyph g-{{ s.tone }}" style="--gs:42px" aria-hidden="true"><i data-lucide="{{ s.icon }}"></i></span><b>{{ s.title }}</b><span>{{ s.text }}</span></li>{% endfor %}</ol>
+  </section>
+  <div class="dx-keys">{% for k in dx.rule_keys %}{% if not k.when %}<div class="dx-card dx-key dx-rv" style="--i:{{ forloop.counter0 }}"><span class="dx-glyph g-{{ k.tone }}" style="--gs:38px" aria-hidden="true"><i data-lucide="{{ k.icon }}"></i></span><b>{{ k.value }}</b><span>{{ k.label }}</span></div>{% endif %}{% endfor %}</div>
   <div class="dx-acc">
     <details class="dx-card" open>
       <summary><span class="dx-glyph g-accent" style="--gs:36px" aria-hidden="true"><i data-lucide="book-open"></i></span><b>Rulebook</b><i data-lucide="chevron-down" aria-hidden="true"></i></summary>

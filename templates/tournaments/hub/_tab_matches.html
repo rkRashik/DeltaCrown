@@ -12,13 +12,13 @@
     </div>
   </header>
 
+  <section id="hub-mm-ribbon" class="hx-rib" aria-label="Your results so far" hidden></section>
+
   {% comment %}── Check-in ─{% endcomment %}
   {% if check_in_status == 'open' or check_in_status == 'not_open' %}
   <section class="hx-card hx-banner">
-    <div>
-      <p class="hx-eyebrow">Check-in</p>
-      <p><b>{% if is_checked_in %}You're checked in{% elif check_in_status == 'open' %}Confirm you're here{% else %}Opens soon{% endif %}</b></p>
-    </div>
+    <span class="hx-glyph" data-tone="{% if is_checked_in %}success{% elif check_in_status == 'open' %}warning{% else %}info{% endif %}"><i data-lucide="{% if is_checked_in %}circle-check-big{% elif check_in_status == 'open' %}hand{% else %}clock-3{% endif %}" aria-hidden="true"></i></span>
+    <p><b>{% if is_checked_in %}You're checked in{% elif check_in_status == 'open' %}Check in now{% else %}Check-in opens soon{% endif %}</b></p>
     {% if check_in_status == 'open' and not is_checked_in %}
     <button id="hub-checkin-btn-lobby" class="hx-btn hx-btn--primary" {% if hub_critical_locked %}disabled{% endif %} data-click="HubEngine.performCheckIn"><i data-lucide="check-circle" aria-hidden="true"></i>Check in</button>
     {% elif is_checked_in %}
@@ -28,8 +28,8 @@
   {% endif %}
 
   {% comment %}── Active ─{% endcomment %}
-  <section>
-    <div class="hx-card__h"><h2>{% if tournament.format == 'battle_royale' %}Lobbies{% else %}Playing now{% endif %}</h2></div>
+  <section class="hx-mmwrap">
+    {% if tournament.format == 'battle_royale' %}<div class="hx-card__h"><h2>Lobbies</h2></div>{% endif %}
     <div id="matches-skeleton" class="hx-skel" aria-hidden="true"><span></span><span></span></div>
     <div id="hub-match-cards" class="hx-stack hidden"></div>
     <div id="matches-empty" class="hx-empty hidden">
@@ -44,7 +44,7 @@
 
   {% comment %}── History ─{% endcomment %}
   <section>
-    <div class="hx-card__h"><h2>History</h2></div>
+    <div class="hx-card__h"><h2>Played</h2></div>
     <div id="hub-match-history" class="hx-stack">
       <div id="match-history-empty" class="hx-empty hidden"><p>No finished matches yet.</p></div>
     </div>

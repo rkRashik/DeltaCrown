@@ -126,6 +126,9 @@ def _football_team_rows(match, *, team1_label, team2_label):
             'shots_on_target': _safe_int(side_payload.get('shots_on_target'), fallback=0, minimum=0, maximum=99),
             'passes_completed': _safe_int(side_payload.get('passes_completed'), fallback=0, minimum=0, maximum=9999),
             'pass_accuracy_pct': _safe_int(side_payload.get('pass_accuracy_pct'), fallback=0, minimum=0, maximum=100),
+            'passes_attempted': _safe_int(side_payload.get('passes_attempted'), fallback=0, minimum=0, maximum=9999),
+            **{key: _safe_int(side_payload.get(key), fallback=0, minimum=0, maximum=999)
+               for key in ('fouls', 'offsides', 'corner_kicks', 'free_kicks', 'crosses', 'interceptions', 'tackles', 'saves')},
         }
 
     if not raw:
@@ -136,11 +139,21 @@ def _football_team_rows(match, *, team1_label, team2_label):
     return [team1_row], [team2_row]
 
 
+# In the order of the in-game full-time screen; the third value marks stats where fewer is better.
 _FOOTBALL_COMPARE = (
-    ('shots', 'Shots'),
-    ('shots_on_target', 'Shots on target'),
-    ('passes_completed', 'Passes completed'),
-    ('pass_accuracy_pct', 'Pass accuracy'),
+    ('shots', 'Shots', False),
+    ('shots_on_target', 'Shots on target', False),
+    ('fouls', 'Fouls', True),
+    ('offsides', 'Offsides', True),
+    ('corner_kicks', 'Corner kicks', False),
+    ('free_kicks', 'Free kicks', False),
+    ('passes_attempted', 'Passes', False),
+    ('passes_completed', 'Successful passes', False),
+    ('pass_accuracy_pct', 'Pass accuracy', False),
+    ('crosses', 'Crosses', False),
+    ('interceptions', 'Interceptions', False),
+    ('tackles', 'Tackles', False),
+    ('saves', 'Saves', False),
 )
 
 
@@ -151,15 +164,17 @@ def _football_compare_rows(team1_rows, team2_rows):
     if not t1 or not t2:
         return None
     rows = []
-    for key, label in _FOOTBALL_COMPARE:
+    for key, label, fewer_is_better in _FOOTBALL_COMPARE:
         a, b = int(t1.get(key) or 0), int(t2.get(key) or 0)
         if not a and not b:
             continue
         suffix = '%' if key.endswith('_pct') else ''
+        best = (a < b) if fewer_is_better else (a > b)
+        worst = (b < a) if fewer_is_better else (b > a)
         rows.append({
             'label': label, 'a': f'{a}{suffix}', 'b': f'{b}{suffix}',
             'a_share': round(a * 100 / (a + b)), 'b_share': round(b * 100 / (a + b)),
-            'lead': 'a' if a > b else ('b' if b > a else ''),
+            'lead': 'a' if best else ('b' if worst else ''),
         })
     pa, pb = int(t1.get('possession_pct') or 0), int(t2.get('possession_pct') or 0)
     return {
@@ -169,7 +184,7 @@ def _football_compare_rows(team1_rows, team2_rows):
     }
 
 
-_PLATFORM_LABELS = {'youtube': 'YouTube', 'twitch': 'Twitch', 'facebook': 'Facebook', 'kick': 'Kick'}
+_PLATFORM_LABELS = {'youtube': 'YouTube', 'twitch': 'Twitch', 'facebook': 'Facebook', 'kick': 'Kick', 'drive': 'Google Drive'}
 
 _BR_WIN_LINE = {
     'pubg': 'Winner winner chicken dinner', 'pubgm': 'Winner winner chicken dinner',
@@ -1682,10 +1697,12 @@ class MatchDetailView(DetailView):
             embed = _resolve_embed_stream(item.get('url'), request=self.request)
             platform = embed.get('platform', '')
             yt = re.search(r'/embed/([\w-]{6,20})', embed.get('embed_url', '')) if platform == 'youtube' else None
+            drive = re.search(r'/file/d/([\w-]+)/preview', embed.get('embed_url', '')) if platform == 'drive' else None
             highlights.append({
                 **item, 'embed_url': embed.get('embed_url', ''), 'platform': platform,
                 'platform_label': embed.get('platform_label', ''),
-                'thumb_url': f'https://i.ytimg.com/vi/{yt.group(1)}/hqdefault.jpg' if yt else '',
+                'thumb_url': (f'https://i.ytimg.com/vi/{yt.group(1)}/hqdefault.jpg' if yt
+                              else f'https://drive.google.com/thumbnail?id={drive.group(1)}&sz=w800' if drive else ''),
             })
 
         context['match_media'] = {

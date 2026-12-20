@@ -5866,6 +5866,134 @@ const HubEngine = (() => {
     el.classList.remove('hidden');
   }
 
+  // ── My matches: season ribbon, one next-up card, then upcoming rows grouped by day ──
+  // A finished match from the viewer's side: win, loss or draw ('' when it isn't theirs or isn't finished).
+  function _outcome(m) {
+    if (!m || !m.is_my_match || m.is_staff_view) return '';
+    if (!['completed', 'forfeit'].includes(String(m.state || '').toLowerCase())) return '';
+    const y = Number(m.your_score), o = Number(m.opponent_score);
+    if (Number.isFinite(y) && Number.isFinite(o) && y !== o) return y > o ? 'win' : 'loss';
+    return m.is_winner === true ? 'win' : m.is_winner === false ? 'loss' : 'draw';
+  }
+
+  const _OUTCOME_GLYPH = { win: ['circle-check', 'Won'], loss: ['circle-x', 'Lost'], draw: ['circle-minus', 'Draw'] };
+
+  function _renderMatchRibbon(active, history, isStaff) {
+    const box = document.getElementById('hub-mm-ribbon');
+    if (!box) return;
+    const mine = [...history, ...active].filter((m) => m.is_my_match && !m.is_staff_view && m.state !== 'cancelled');
+    if (isStaff || mine.length < 2) { box.hidden = true; return; }
+    mine.sort((a, b) => (_toValidDate(a.scheduled_at)?.getTime() || Infinity) - (_toValidDate(b.scheduled_at)?.getTime() || Infinity));
+    const count = { win: 0, loss: 0, left: 0 };
+    const dots = mine.map((m) => {
+      const out = _outcome(m);
+      const tone = _rowTone(m);
+      let cls = 'is-up', icon = '', label = 'Coming up';
+      if (out) { cls = `is-${out}`; [icon, label] = _OUTCOME_GLYPH[out]; if (count[out] !== undefined) count[out]++; }
+      else if (tone === 'live') { cls = 'is-live'; label = 'Live now'; count.left++; }
+      else if (tone === 'closed') { cls = 'is-closed'; icon = 'alarm-clock-off'; label = 'Room expired'; count.left++; }
+      else if (tone === 'done') { cls = 'is-draw'; icon = 'circle-minus'; label = 'Finished'; }
+      else count.left++;
+      const vs = m.opponent_name ? `vs ${m.opponent_name}` : 'Match';
+      return `<span class="hx-rib__d ${cls}" title="${_esc(`${vs}: ${label}`)}">${icon ? `<i data-lucide="${icon}" aria-hidden="true"></i>` : ''}</span>`;
+    }).join('');
+    box.hidden = false;
+    box.innerHTML = `<div class="hx-rib__n">
+        <span class="is-win" title="Won"><i data-lucide="circle-check" aria-hidden="true"></i>${count.win}</span>
+        <span class="is-loss" title="Lost"><i data-lucide="circle-x" aria-hidden="true"></i>${count.loss}</span>
+        <span title="Still to play"><i data-lucide="clock-3" aria-hidden="true"></i>${count.left}</span>
+      </div><div class="hx-rib__dots">${dots}</div>`;
+    if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [box] });
+  }
+
+  function _dayHead(iso) {
+    const d = _toValidDate(iso);
+    if (!d) return ['Time to be set', ''];
+    const sod = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    const diff = Math.round((sod(d) - sod(new Date())) / 864e5);
+    const full = _formatDateTime(iso, { weekday: 'short', month: 'short', day: 'numeric' });
+    return [diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : _formatDateTime(iso, { weekday: 'long' }), diff === 0 || diff === 1 || diff === -1 ? full : _formatDateTime(iso, { month: 'short', day: 'numeric' })];
+  }
+
+  // The matchup as a row label: the opponent for a player's own match, both sides for staff.
+  function _upSides(m) {
+    const own = m.is_my_match && !m.is_staff_view;
+    const crest = (name, logo) => `<span class="hx-up__c">${_renderAvatarInner(name, logo || '', 'hx-ini', 'hx-img')}</span>`;
+    if (own) {
+      const name = m.opponent_name || m.p2_name || 'TBD';
+      return { crest: crest(name, m.opponent_logo_url || m.p2_logo_url), name, vs: true };
+    }
+    const p1 = m.p1_name || 'TBD', p2 = m.p2_name || 'TBD';
+    return { crest: `<span class="hx-up__cc">${crest(p1, m.p1_logo_url)}${crest(p2, m.p2_logo_url)}</span>`, name: `${p1} vs ${p2}`, vs: false };
+  }
+
+  function _upRow(m) {
+    const tone = _rowTone(m);
+    const sides = _upSides(m);
+    const time = m.scheduled_at ? _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' }).split(' ') : ['TBD'];
+    const glyph = tone === 'closed' ? '<i data-lucide="alarm-clock-off" aria-hidden="true"></i>'
+      : tone === 'wait' ? '<i data-lucide="hourglass" aria-hidden="true"></i>'
+      : '<i data-lucide="chevron-right" aria-hidden="true"></i>';
+    const hint = tone === 'closed' ? 'Room expired' : tone === 'wait' ? 'Waiting for the result' : 'Open Match Center';
+    return `<article class="hx-up is-${tone}" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]' role="button" tabindex="0" aria-label="${_esc(sides.name)}, ${_esc(hint)}">
+        <span class="hx-up__t"><b>${_esc(time[0])}</b>${time[1] ? `<small>${_esc(time[1])}</small>` : ''}</span>
+        ${sides.crest}
+        <span class="hx-up__b"><b>${sides.vs ? '<em>vs</em> ' : ''}${_esc(sides.name)}</b><small>${_groupTile(m.group_name)}<span>${_esc(m.round_name || 'Round')} · #${_esc(String(m.match_number || ''))}</span>${_boPips(m.best_of)}</small></span>
+        <span class="hx-up__s" title="${_esc(hint)}">${glyph}</span>
+      </article>`;
+  }
+
+  function _nextUpCard(m, isStaff) {
+    const stateRaw = String(m?.state || '').toLowerCase();
+    const isLive = stateRaw === 'live';
+    const lobbyWindow = _resolveLobbyWindow(m);
+    const lobbyOpen = Boolean(m?.match_room_url) && lobbyWindow.isOpen;
+    const tone = isLive ? 'live' : (lobbyOpen || stateRaw === 'ready' ? 'ready' : (_rowTone(m) === 'soon' ? 'soon' : 'up'));
+    const p1Name = m?.p1_name || (!isStaff ? 'You' : 'TBD');
+    const p2Name = m?.p2_name || m?.opponent_name || 'TBD';
+    const own = Boolean(m.is_my_match && !m.is_staff_view);
+    const opp = String(m?.opponent_name || '').trim().toLowerCase();
+    const p1You = own && String(m?.p1_name || '').trim().toLowerCase() !== opp;
+    const side = (name, logo, you) => `<div class="hx-mside${you ? ' is-me' : ''}">
+        <div class="hx-crest hx-mside__crest">${_renderAvatarInner(name, logo || '', 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover')}</div>
+        <b class="hx-mside__name">${_esc(name)}</b></div>`;
+    const lobbyCode = m.lobby_info?.lobby_code || '';
+    const chips = [
+      m.lobby_info?.map ? `<span><i data-lucide="map-pin" aria-hidden="true"></i>${_esc(m.lobby_info.map)}</span>` : '',
+      m.lobby_info?.server ? `<span><i data-lucide="globe" aria-hidden="true"></i>${_esc(m.lobby_info.server)}</span>` : '',
+      lobbyCode ? `<span class="is-room"><i data-lucide="key-round" aria-hidden="true"></i>Room ${_esc(lobbyCode)}</span>` : '',
+    ].join('');
+    return `<article class="hx-nx" data-tone="${tone}">
+        <div class="hx-nx__top"><span class="hx-card-stage">${_groupTile(m.group_name)}<span>${_esc(m.round_name || 'Round')} · #${_esc(String(m.match_number || ''))}</span>${_boPips(m.best_of)}</span></div>
+        <div class="hx-nx__vs">${side(p1Name, m.p1_logo_url, p1You)}<div class="hx-nx__mid">${_midWhen(m, isLive)}</div>${side(p2Name, m.p2_logo_url || m.opponent_logo_url, !p1You && own)}</div>
+        ${chips ? `<div class="hx-nx__meta">${chips}</div>` : ''}
+        <div class="hx-nx__act">${_renderNextStep(m)}${_renderMatchActionControls(m)}</div>
+      </article>`;
+  }
+
+  function _myMatchesHtml(active, isStaff) {
+    const focus = active.find((m) => _rowTone(m) !== 'closed') || null;
+    const rest = active.filter((m) => m !== focus);
+    const attention = rest.filter((m) => ['closed', 'wait'].includes(_rowTone(m)));
+    const later = rest.filter((m) => !attention.includes(m))
+      .sort((a, b) => (_toValidDate(a.scheduled_at)?.getTime() || Infinity) - (_toValidDate(b.scheduled_at)?.getTime() || Infinity));
+    let html = '';
+    if (focus) html += `<section class="hx-mm">${_nextUpCard(focus, isStaff)}</section>`;
+    if (attention.length) {
+      html += `<section class="hx-mm"><h3 class="hx-mday is-alert"><i data-lucide="triangle-alert" aria-hidden="true"></i>Needs attention</h3><div class="hx-uplist">${attention.map(_upRow).join('')}</div></section>`;
+    }
+    const days = [];
+    later.forEach((m) => {
+      const [head, sub] = _dayHead(m.scheduled_at);
+      const last = days[days.length - 1];
+      if (last && last.head === head && last.sub === sub) last.items.push(m); else days.push({ head, sub, items: [m] });
+    });
+    days.forEach((g) => {
+      html += `<section class="hx-mm"><h3 class="hx-mday">${_esc(g.head)}${g.sub ? `<small>${_esc(g.sub)}</small>` : ''}</h3><div class="hx-uplist">${g.items.map(_upRow).join('')}</div></section>`;
+    });
+    return html;
+  }
+
   function _renderMatches(data) {
     _hide('matches-skeleton');
     if (Array.isArray(data?.br_lobbies)) {
@@ -5880,94 +6008,13 @@ const HubEngine = (() => {
     const historyMatches = _sortMatchHistory(data?.match_history || []);
     const isStaff = activeMatches.some((m) => m.is_staff_view) || historyMatches.some((m) => m.is_staff_view);
 
-    // Active matches
+    // Active matches: one "next up" card, then the rest by day
     const cardsEl = document.getElementById('hub-match-cards');
+    _renderMatchRibbon(activeMatches, historyMatches, isStaff);
     if (cardsEl) {
       if (activeMatches.length > 0) {
         _hide('matches-empty');
-        let html = '';
-        // Group active matches by stage for section headers
-        const knockoutActive = activeMatches.filter(m => m.is_knockout || (m.stage || '').toLowerCase().includes('knockout'));
-        const groupActive = activeMatches.filter(m => !m.is_knockout && !(m.stage || '').toLowerCase().includes('knockout'));
-        const hasMultipleActiveStages = knockoutActive.length > 0 && groupActive.length > 0;
-
-        if (hasMultipleActiveStages && knockoutActive.length > 0) {
-          html += `<div class="flex items-center gap-2 mb-3 mt-2"><i data-lucide="trophy" class="w-4 h-4 text-[#FFB800]"></i><span class="text-xs font-black text-[#FFB800]">Knockout Stage</span><div class="flex-1 h-px bg-white/5"></div></div>`;
-        }
-        const renderCard = (m) => {
-          const stateRaw = String(m?.state || '').toLowerCase();
-          const isLive = stateRaw === 'live';
-          const isReady = stateRaw === 'ready';
-          const hasLobby = Boolean(m?.match_room_url);
-          const lobbyWindow = _resolveLobbyWindow(m);
-          const lobbyOpen = hasLobby && lobbyWindow.isOpen;
-          const lobbyClosed = lobbyWindow.isClosed;
-
-          const tone = isLive || lobbyClosed ? 'alert' : (lobbyOpen || isReady ? 'ready' : 'neutral');
-          const statusLabel = m.result_state_label || (lobbyClosed && !isLive
-            ? 'Lobby closed'
-            : (lobbyOpen && !isLive ? 'Lobby open' : (m.state_display || m.state || 'Scheduled')));
-
-          const p1Name = m?.p1_name || (!isStaff ? 'You' : 'TBD');
-          const p2Name = m?.p2_name || m?.opponent_name || 'TBD';
-          const p1Logo = m?.p1_logo_url || '';
-          const p2Logo = m?.p2_logo_url || m?.opponent_logo_url || '';
-          const p1AvatarHtml = _renderAvatarInner(p1Name, p1Logo, 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
-          const p2AvatarHtml = _renderAvatarInner(p2Name, p2Logo, 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
-          const lobbyCode = m.lobby_info?.lobby_code || '';
-
-          // Presence indicator dots
-          const p1OnlineDot = m.p1_online
-            ? '<span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0b0c0c]" style="background:#7fd3a0"></span>'
-            : '<span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0b0c0c]" style="background:#4B5563"></span>';
-          const p2OnlineDot = m.p2_online
-            ? '<span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0b0c0c]" style="background:#7fd3a0"></span>'
-            : '<span class="absolute -bottom-0.5 -right-0.5 w-2.5 h-2.5 rounded-full border-2 border-[#0b0c0c]" style="background:#4B5563"></span>';
-
-          // Determine which side is "you"
-          const isParticipantOwn = Boolean(m.is_my_match && !m.is_staff_view);
-          const opponentName = String(m?.opponent_name || '').trim().toLowerCase();
-          const isP1You = isParticipantOwn && String(m?.p1_name || '').trim().toLowerCase() !== opponentName;
-
-          html += `
-            <article class="hub-match-record hx-mcard" data-tone="${tone}">
-              <div class="hx-mcard__top">
-                <span class="hx-card-stage">${_groupTile(m.group_name)}<span>${_esc(m.round_name || 'Round')} · #${_esc(String(m.match_number || ''))}</span>${_boPips(m.best_of)}</span>
-                <span class="hx-card-state" aria-label="${_esc(statusLabel)}">${(_rowTone(m) === 'live' || _ROW_GLYPH[_rowTone(m)]) ? _rowWhen(m, _rowTone(m)) : ''}</span>
-              </div>
-              <div class="hx-mcard__vs">
-                <div class="hx-mside${isP1You ? ' is-me' : ''}">
-                  <div class="hx-crest hx-mside__crest">${p1AvatarHtml}${p1OnlineDot}</div>
-                  <b class="hx-mside__name">${_esc(p1Name)}</b>
-                </div>
-                <div class="hx-mcard__mid">${_midWhen(m, isLive)}</div>
-                <div class="hx-mside${(!isP1You && isParticipantOwn) ? ' is-me' : ''}">
-                  <div class="hx-crest hx-mside__crest">${p2AvatarHtml}${p2OnlineDot}</div>
-                  <b class="hx-mside__name">${p2Name ? _esc(p2Name) : 'TBD'}</b>
-                </div>
-              </div>
-              <div class="hx-mcard__meta">
-                ${m.lobby_info?.map ? `<span><i data-lucide="map-pin" aria-hidden="true"></i>${_esc(m.lobby_info.map)}</span>` : ''}
-                ${m.lobby_info?.server ? `<span><i data-lucide="globe" aria-hidden="true"></i>${_esc(m.lobby_info.server)}</span>` : ''}
-                ${lobbyCode ? `<span class="is-room"><i data-lucide="key-round" aria-hidden="true"></i>Room ${_esc(lobbyCode)}</span>` : ''}
-                ${m.result_state_label === 'Staff Review' ? '<span class="is-warn"><i data-lucide="shield-alert" aria-hidden="true"></i>Staff review</span>' : ''}
-                ${m.result_state_label === 'Awaiting Result' ? '<span class="is-warn"><i data-lucide="hourglass" aria-hidden="true"></i>Awaiting result</span>' : ''}
-              </div>
-              <div class="hx-mcard__act">
-                ${_renderNextStep(m)}
-                ${_renderMatchActionControls(m)}
-              </div>
-            </article>`;
-        };
-
-        // Render knockout active matches first, then group stage
-        knockoutActive.forEach(m => { renderCard(m); });
-        if (hasMultipleActiveStages && groupActive.length > 0) {
-          html += `<div class="flex items-center gap-2 mb-3 mt-5"><i data-lucide="users" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i><span class="text-xs font-black text-[color:var(--ol-saffron)]">Group Stage</span><div class="flex-1 h-px bg-white/5"></div></div>`;
-        }
-        groupActive.forEach(m => { renderCard(m); });
-
-        cardsEl.innerHTML = html;
+        cardsEl.innerHTML = _myMatchesHtml(activeMatches, isStaff);
         cardsEl.classList.remove('hidden');
         if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [cardsEl] });
       } else {
@@ -5987,31 +6034,7 @@ const HubEngine = (() => {
         // Store match data for map viewer access
         window._hubMatchHistory = historyMatches;
 
-        // Group history by stage for section headers
-        const knockoutHistory = historyMatches.filter(m => m.is_knockout || (m.stage || '').toLowerCase().includes('knockout'));
-        const groupHistory = historyMatches.filter(m => !m.is_knockout && !(m.stage || '').toLowerCase().includes('knockout'));
-        const hasMultipleStages = knockoutHistory.length > 0 && groupHistory.length > 0;
-
-        let html = '';
-        let globalIdx = 0;
-
-        function renderHistoryCard(m) {
-          html += _mcRow(m);
-        }
-
-        // Render with stage section headers
-        if (hasMultipleStages && knockoutHistory.length) {
-          html += `<div class="flex items-center gap-3 mb-3 mt-2"><span class="text-xs font-black text-[color:var(--ol-saffron)] ">Knockout Stage</span><div class="h-px flex-1 bg-white/10"></div></div>`;
-          knockoutHistory.forEach((m) => { renderHistoryCard(m); globalIdx++; });
-        }
-        if (hasMultipleStages && groupHistory.length) {
-          html += `<div class="flex items-center gap-3 mb-3 mt-6"><span class="text-xs font-black text-gray-500 ">Group Stage</span><div class="h-px flex-1 bg-white/10"></div></div>`;
-          groupHistory.forEach((m) => { renderHistoryCard(m); globalIdx++; });
-        }
-        if (!hasMultipleStages) {
-          historyMatches.forEach((m) => { renderHistoryCard(m); globalIdx++; });
-        }
-
+        const html = historyMatches.map((m) => _mcRow(m)).join('');
         historyEl.innerHTML = `<div class="hx-list">${html}</div>`;
         if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [historyEl] });
       } else {
@@ -6288,7 +6311,7 @@ const HubEngine = (() => {
     const marks = (m.has_stream ? `<span class="hx-mk${tone === 'live' ? ' is-live' : ''}" title="${tone === 'live' ? 'Watch live' : 'Stream'}"><i data-lucide="tv" aria-hidden="true"></i></span>` : '')
       + (m.has_highlights ? '<span class="hx-mk" title="Highlights"><i data-lucide="clapperboard" aria-hidden="true"></i></span>' : '');
     const row = `<article class="hx-row is-${tone}${m.is_my_match ? ' is-mine' : ''}" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]' role="button" tabindex="0" aria-label="${_esc(p1)} vs ${_esc(p2)}, open Match Center">`
-      + _rowWhen(m, tone)
+      + (_outcome(m) ? `<span class="hx-when is-${_outcome(m)}" title="${_OUTCOME_GLYPH[_outcome(m)][1]}"><i data-lucide="${_OUTCOME_GLYPH[_outcome(m)][0]}" aria-hidden="true"></i><span class="hx-sr">${_OUTCOME_GLYPH[_outcome(m)][1]}</span></span>` : _rowWhen(m, tone))
       + `<div class="hx-teams">${side(p1, m.p1_logo_url, s1, win === 1, win === 2)}${side(p2, m.p2_logo_url || m.opponent_logo_url, s2, win === 2, win === 1)}</div>`
       + `<div class="hx-meta">${_groupTile(m.group_name)}${_boPips(m.best_of)}${marks ? `<span class="hx-mks">${marks}</span>` : ''}</div>`
       + '</article>';

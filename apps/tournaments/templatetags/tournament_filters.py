@@ -109,8 +109,7 @@ def initials(value, length=2):
     return re.sub(r'[^0-9A-Za-z]', '', text)[:length].upper() or text[:length].upper()
 
 
-@register.simple_tag
-def dx_av(name, image='', size=32, extra=''):
+def _dx_av(name, image, size, extra):
     """Avatar for the tournament page: the real image when there is one, else initials on a stable hue."""
     import re
     import zlib
@@ -129,3 +128,13 @@ def dx_av(name, image='', size=32, extra=''):
         initials = text[:2].upper()
     hue = zlib.crc32(text.encode('utf-8')) % 360
     return format_html('<span class="dx-av {}" style="--s:{}px;--h:{}" aria-hidden="true">{}</span>', extra, size, hue, initials)
+
+
+@register.simple_tag
+def dx_av(name, image='', size=32, extra='', tip=False):
+    """An avatar; with tip=1 hovering or focusing it shows the full name."""
+    from django.utils.html import format_html
+    html = _dx_av(name, image, size, extra)
+    if tip and str(name or '').strip():
+        return format_html('<span class="dx-tip" data-tip="{}" tabindex="0">{}</span>', str(name).strip(), html)
+    return html

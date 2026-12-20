@@ -17,7 +17,7 @@ def test_football_compare_rows_split_each_stat_and_skip_empty_ones():
     t2 = [{'possession_pct': 42, 'shots': 6, 'shots_on_target': 0, 'passes_completed': 301, 'pass_accuracy_pct': 79, 'penalties': 0}]
     out = _football_compare_rows(t1, t2)
     assert out['possession'] == {'a': 58, 'b': 42}
-    assert [r['label'] for r in out['rows']] == ['Shots', 'Passes completed', 'Pass accuracy']  # 0 v 0 is dropped
+    assert [r['label'] for r in out['rows']] == ['Shots', 'Successful passes', 'Pass accuracy']  # 0 v 0 is dropped
     shots = out['rows'][0]
     assert (shots['a'], shots['b'], shots['a_share'], shots['b_share'], shots['lead']) == ('14', '6', 70, 30, 'a')
     assert out['rows'][2]['a'] == '86%'

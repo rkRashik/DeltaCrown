@@ -8,8 +8,7 @@
     <div class="dx-bk__col{% if r.halves %} is-halves{% endif %}">
       <h4>{{ r.title }}</h4>
       <div class="dx-bk__body">
-        {% if r.pairs %}{% for pair in r.pairs %}<div class="dx-bk__pair">{% for m in pair %}{% include "tournaments/detailPages/_bm.html" %}{% endfor %}</div>{% endfor %}
-        {% else %}{% for m in r.items %}{% include "tournaments/detailPages/_bm.html" %}{% endfor %}{% endif %}
+        {% for m in r.items %}<div class="dx-bk__slot">{% include "tournaments/detailPages/_bm.html" %}</div>{% endfor %}
       </div>
     </div>
     {% endfor %}
@@ -24,10 +23,10 @@
     <div class="dx-bk__col{% if r.halves %} is-halves{% endif %}">
       <h4>{{ r.title }}</h4>
       <div class="dx-bk__body">
-        {% for pair in r.pairs %}<div class="dx-bk__pair">{% for it in pair %}
+        {% for it in r.items %}<div class="dx-bk__slot">
         <div class="dx-bm t-idle"><span class="dx-bm__h"><span>{{ it.code }}</span></span>
           {% for sl in it.slots %}<span class="dx-bm__r{% if sl.ghost %} is-lose{% endif %}"><span class="dx-seed">{% if sl.seed %}{{ sl.seed }}{% else %}<i data-lucide="corner-down-right" aria-hidden="true"></i>{% endif %}</span><span class="nm">{{ sl.name }}</span></span>{% endfor %}
-        </div>{% endfor %}</div>{% endfor %}
+        </div></div>{% endfor %}
       </div>
     </div>
     {% endfor %}

@@ -333,6 +333,12 @@ def _road(tournament, matches, context):
     return road
 
 
+def _mark_halves(rounds):
+    """Flag the rounds whose matches feed half as many matches in the next round (they get connector lines)."""
+    for i, r in enumerate(rounds):
+        r['halves'] = i + 1 < len(rounds) and len(rounds[i + 1]['items']) * 2 == len(r['items'])
+
+
 def _bracket(context, matches, fmt):
     """Round columns for the tree. Single elimination gets TBD rounds up to the final."""
     rounds = []
@@ -349,6 +355,8 @@ def _bracket(context, matches, fmt):
         main = [r for r in rounds if r['lane'] == 'main']
         if main:
             secs[0]['rounds'] = main + secs[0]['rounds']
+        for s in secs:
+            _mark_halves(s['rounds'])
         return [s for s in secs if s['rounds']]
     if not rounds:
         return []
@@ -357,9 +365,7 @@ def _bracket(context, matches, fmt):
         rounds.append({'title': {1: 'Final', 2: 'Semi-finals', 4: 'Quarter-finals'}.get(n, f'Round of {n * 2}'),
                        'lane': 'main', 'items': [{'tbd': True} for _ in range(n)]})
         n //= 2
-    for i, r in enumerate(rounds):
-        r['pairs'] = [r['items'][j:j + 2] for j in range(0, len(r['items']), 2)]
-        r['halves'] = i + 1 < len(rounds) and len(rounds[i + 1]['items']) * 2 == len(r['items'])
+    _mark_halves(rounds)
     return [{'key': 'main', 'title': '', 'rounds': rounds}]
 
 
@@ -401,13 +407,24 @@ def _pre_bracket(pre):
                 slots.append(_seed_slot(t))
             items.append({'code': f'{short} {j + 1}' if len(ms) > 1 else short, 'slots': slots})
         rounds.append({'title': title, 'code': short, 'items': items})
-    for i, r in enumerate(rounds):
-        r['pairs'] = [r['items'][j:j + 2] for j in range(0, len(r['items']), 2)]
-        r['halves'] = i + 1 < len(rounds) and len(rounds[i + 1]['items']) * 2 == len(r['items'])
+    _mark_halves(rounds)
     return {'rounds': rounds, 'live': bool(pre.get('provisional_from_standings'))}
 
 
-def _podium(tournament, completed):
+def _semifinal_losers(context):
+    """The two knockout semi-finalists who went out (third place when no bronze match was played)."""
+    out = []
+    for rnd in context.get('bracket_rounds') or []:
+        if _round_short(rnd.get('round_label')) != 'SF':
+            continue
+        for m in rnd.get('matches') or []:
+            for side, other in (('1', '2'), ('2', '1')):
+                if m.get(f'team{side}_is_winner') and m.get(f'team{other}_name'):
+                    out.append({'name': m[f'team{other}_name'], 'image': m.get(f'team{other}_logo_url') or ''})
+    return out
+
+
+def _podium(tournament, completed, losers=()):
     from apps.tournaments.services.rewards_read_model import TournamentRewardsReadModel
     from apps.tournaments.templatetags.tournament_filters import reward_amount
     try:
@@ -426,6 +443,8 @@ def _podium(tournament, completed):
                      'amount': ' + '.join(parts) or (f"{p.get('percent')}%" if p.get('percent') else ''),
                      'pct': p.get('percent') or 0, 'winner': winner.get('name') or '', 'image': winner.get('avatar_url') or winner.get('logo_url') or ''})
     top = {r['rank']: r for r in rows if r['rank'] in (1, 2, 3)}
+    if completed and 3 in top and not top[3]['winner'] and losers:
+        top[3]['group'] = list(losers)[:2]
     podium = [top[k] for k in (2, 1, 3) if k in top]
     awards = []
     for a in payload.get('special_awards') or []:
@@ -444,19 +463,30 @@ def _podium(tournament, completed):
 
 def _rule_keys(tournament, matches, kind):
     from apps.tournaments.services.match_lobby_service import LOBBY_CLOSES_AFTER_MINUTES, LOBBY_OPENS_BEFORE_MINUTES
-    keys = [('door-open', 'ok', f'−{LOBBY_OPENS_BEFORE_MINUTES} min', 'Match room opens'),
-            ('timer', 'warn', f'+{LOBBY_CLOSES_AFTER_MINUTES} min', 'Late limit, then no-show review')]
-    if getattr(tournament, 'enable_check_in', False) and getattr(tournament, 'check_in_minutes_before', None):
-        keys.append(('hand', 'info', f'{tournament.check_in_minutes_before} min', 'Check-in opens before the start'))
+    check_in = getattr(tournament, 'check_in_minutes_before', None) if getattr(tournament, 'enable_check_in', False) else None
+    keys = [('door-open', 'ok', f'{LOBBY_OPENS_BEFORE_MINUTES} min before', 'Your match room opens', True),
+            ('timer', 'warn', f'{LOBBY_CLOSES_AFTER_MINUTES} min after', 'Late limit, then a no-show review', True)]
+    if check_in:
+        keys.append(('hand', 'info', f'{check_in} min before', 'Check in to hold your spot', True))
     else:
-        keys.append(('upload', 'info', 'Screenshot', 'The winner uploads the final score'))
+        keys.append(('upload', 'info', 'Screenshot', 'The winner uploads the final score', False))
     if kind == 'br':
-        keys.append(('crosshair', 'accent', 'Place + kills', 'Points for placement, plus kills'))
+        keys.append(('crosshair', 'accent', 'Place + kills', 'Points for finishing high, plus every kill', False))
     else:
         bos = sorted({m.get('best_of') or 1 for m in matches}) or [1]
-        keys.append(('swords', 'accent', f'BO{bos[0]}' + (f' → BO{bos[-1]}' if bos[-1] != bos[0] else ''),
-                     'Series length' if len(bos) == 1 else 'Series get longer each stage'))
-    return [{'icon': i, 'tone': t, 'value': v, 'label': lab} for i, t, v, lab in keys]
+        if len(bos) > 1:
+            keys.append(('swords', 'accent', f'Best of {bos[0]} → {bos[-1]}', 'Series get longer in later rounds', False))
+        else:
+            keys.append(('swords', 'accent', f'Best of {bos[0]}', 'One game decides the match' if bos[0] == 1 else f'First to {bos[0] // 2 + 1} wins takes it', False))
+    steps = [(-LOBBY_OPENS_BEFORE_MINUTES, 'door-open', 'ok', 'Room opens', 'Your private match room'),
+             (0, 'play', 'accent', 'Kick-off', 'Play your match'),
+             (LOBBY_CLOSES_AFTER_MINUTES, 'timer', 'warn', 'Late limit', 'After this, a no-show review')]
+    if check_in:
+        steps.append((-check_in, 'hand', 'info', 'Check in', 'Tap to confirm you are here'))
+    steps.sort(key=lambda s: s[0])
+    return ([{'icon': i, 'tone': t, 'value': v, 'label': lab, 'when': w} for i, t, v, lab, w in keys],
+            [{'icon': i, 'tone': t, 'title': ti, 'text': tx,
+              'at': 'Kick-off' if off == 0 else f'{abs(off)} min {"before" if off < 0 else "after"}'} for off, i, t, ti, tx in steps])
 
 
 def _step(context, matches, groups, viewer_ids, terms, slug, page_phase):
@@ -648,7 +678,7 @@ def build(tournament, context, user):
     if feature and len(feed) == 1 and feed[0] is feature:
         feed = []  # one match: the feature card already shows it
     completed = bool(context.get('is_completed_phase'))
-    podium, prize_rows, awards = _podium(tournament, completed)
+    podium, prize_rows, awards = _podium(tournament, completed, _semifinal_losers(context))
     road = _road(tournament, matches, context)
     now_seg = next((s['label'] for s in road if s['state'] == 'now'), '')
     champion = next((p for p in podium if p['rank'] == 1 and p['winner']), None)
@@ -708,6 +738,7 @@ def build(tournament, context, user):
         venue=str(getattr(tournament, 'mode', '') or '').lower() in ('lan', 'hybrid') and bool(getattr(tournament, 'venue_name', '')),
         about=bool(context.get('event_description')))
     filled, total = context.get('slots_filled') or 0, context.get('slots_total') or 0
+    rule_keys, rule_steps = _rule_keys(tournament, matches, kind)
     return {
         'kind': kind, 'terms': terms, 'phase': page_phase, 'tabs': tabs, 'tab_keys': [t[0] for t in tabs],
         'poster': poster, 'step': step, 'layout': layout,
@@ -722,7 +753,7 @@ def build(tournament, context, user):
         'feature': feature, 'feature_title': feature_title, 'live_count': len(live),
         'snap_group': snap_group, 'snap_round': snap_round, 'road': road, 'now_label': now_seg,
         'champion': champion, 'podium': podium, 'prize_rows': prize_rows, 'awards': awards, 'prize_total': prize_total,
-        'rule_keys': _rule_keys(tournament, matches, kind), 'slots_left': max(total - filled, 0),
+        'rule_keys': rule_keys, 'rule_steps': rule_steps, 'slots_left': max(total - filled, 0),
         'slots_pct': round(filled * 100 / total) if total else 0,
         'slots_off': 100 - (round(filled * 100 / total) if total else 0),
         'start_off': _start_offset(tournament, now),
