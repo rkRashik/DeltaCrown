@@ -107,3 +107,25 @@ def initials(value, length=2):
     if len(letters) >= 2:
         return ''.join(letters[:length]).upper()
     return re.sub(r'[^0-9A-Za-z]', '', text)[:length].upper() or text[:length].upper()
+
+
+@register.simple_tag
+def dx_av(name, image='', size=32, extra=''):
+    """Avatar for the tournament page: the real image when there is one, else initials on a stable hue."""
+    import re
+    import zlib
+    from django.utils.html import format_html
+    text = str(name or '').strip()
+    if not text or text.upper() == 'TBD':
+        return format_html('<span class="dx-av dx-av--tbd {}" style="--s:{}px" aria-hidden="true"><i data-lucide="hourglass"></i></span>', extra, size)
+    if image:
+        return format_html('<span class="dx-av {}" style="--s:{}px" aria-hidden="true"><img src="{}" alt="" loading="lazy" decoding="async"></span>', extra, size, image)
+    words = [w for w in re.split(r"[\s_\-.]+", text) if w]
+    if not text[0].isascii():
+        initials = text[0]
+    elif len(words) > 1:
+        initials = (words[0][0] + words[1][0]).upper()
+    else:
+        initials = text[:2].upper()
+    hue = zlib.crc32(text.encode('utf-8')) % 360
+    return format_html('<span class="dx-av {}" style="--s:{}px;--h:{}" aria-hidden="true">{}</span>', extra, size, hue, initials)

@@ -643,8 +643,10 @@ class CreateAPIFeeIntegrationTest(TestCase):
 
         page = self.client.get(reverse("tournaments:detail", kwargs={"slug": tournament.slug}))
 
+        from apps.tournaments.templatetags.tournament_filters import configured_placement_rewards
         self.assertContains(page, "A knockout cup.")
-        self.assertContains(page, "150 Coins")
+        self.assertIn("150", configured_placement_rewards(tournament))
+        self.assertContains(page, configured_placement_rewards(tournament))
         self.assertNotContains(page, "internal-reference")
 
         detail_url = reverse("tournaments_api:tournament-detail", kwargs={"pk": tournament.pk})

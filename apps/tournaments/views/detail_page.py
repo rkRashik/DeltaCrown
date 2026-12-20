@@ -1,0 +1,730 @@
+"""Presentation model for the public tournament page (templates/tournaments/detailPages).
+
+The view gathers facts; this module turns them into what the page shows: one tone and one symbol per match state,
+the day strip, the stage road, tables with qualification zones and form, the podium, the key rules and the wording
+for each kind of game. Templates read ``dx`` and keep no decision logic.
+
+Tones carry meaning only: live = red, ok = green (open / good), accent = gold (your move), warn = amber (waiting),
+done = grey (finished), idle = grey (not yet).
+"""
+import re
+from collections import Counter, defaultdict
+from datetime import datetime
+
+from django.urls import reverse
+from django.utils import timezone
+
+KIND_TERMS = {
+    'sport': {'matches': 'Fixtures', 'table': 'Table', 'start': 'Kick-off', 'diff': 'GD', 'done': 'FT'},
+    'fps': {'matches': 'Matches', 'table': 'Standings', 'start': 'Start', 'diff': 'Maps', 'done': 'Final'},
+    'moba': {'matches': 'Matches', 'table': 'Standings', 'start': 'Start', 'diff': 'Games', 'done': 'Final'},
+    'br': {'matches': 'Lobbies', 'table': 'Standings', 'start': 'Drop', 'diff': 'Kills', 'done': 'Done'},
+    'vs': {'matches': 'Matches', 'table': 'Standings', 'start': 'Start', 'diff': 'Diff', 'done': 'Final'},
+}
+LIVE_STATES = {'live'}
+OPEN_STATES = {'ready', 'check_in'}
+WAIT_STATES = {'pending_result', 'disputed'}
+DONE_STATES = {'completed', 'forfeit'}
+SCORE_STATES = LIVE_STATES | WAIT_STATES | DONE_STATES
+ROUND_SHORT = {
+    'final': 'Final', 'grand final': 'Grand final', 'semi final': 'SF', 'semi-final': 'SF', 'semi finals': 'SF',
+    'semi-finals': 'SF', 'quarter final': 'QF', 'quarter-final': 'QF', 'quarter finals': 'QF',
+    'quarter-finals': 'QF', 'round of 16': 'R16', 'round of 32': 'R32', 'third place': '3rd place',
+}
+ROUND_FULL = {'SF': 'Semi-finals', 'QF': 'Quarter-finals', 'R16': 'Round of 16', 'R32': 'Round of 32'}
+
+
+def game_kind(game):
+    from apps.tournaments.views.live import _detect_game_family
+    family = _detect_game_family(game)
+    if family == 'br':
+        return 'br'
+    if family == 'efootball':
+        return 'sport'
+    category = str(getattr(game, 'category', '') or '').upper()
+    return {'FPS': 'fps', 'MOBA': 'moba'}.get(category, 'vs')
+
+
+def _local(dt):
+    if not dt:
+        return None
+    if isinstance(dt, str):
+        try:
+            dt = datetime.fromisoformat(dt)
+        except ValueError:
+            return None
+    return timezone.localtime(dt) if timezone.is_aware(dt) else dt
+
+
+def _round_short(label):
+    text = str(label or '').strip()
+    return ROUND_SHORT.get(text.lower(), text)
+
+
+def _stage_short(m, fmt, kind):
+    if kind == 'br':
+        session = (m.get('lobby_info') or {}).get('br_session') or m.get('round_number')
+        return f'Lobby {session}' if session else 'Lobby'
+    group = str(m.get('group_name') or '').strip()
+    if group:
+        return 'Grp ' + group.replace('Group ', '').strip()
+    if fmt == 'round_robin':
+        return f"MD {m.get('round_number') or 1}"
+    label = m.get('round_label') or m.get('stage_label') or ''
+    return _round_short(label) or f"R{m.get('round_number') or 1}"
+
+
+def _identity_keys(tournament):
+    is_team = str(getattr(tournament, 'participation_type', '') or '').lower() == 'team'
+    return is_team, ('team-' if is_team else 'user-')
+
+
+def _apply_identities(tournament, context):
+    """One name and one image per participant on every panel (fixtures, tables, bracket, players)."""
+    from apps.tournaments.services.participant_identity import ParticipantIdentityService
+
+    is_team, prefix = _identity_keys(tournament)
+    matches = context.get('matches') or []
+    rows = context.get('standings_primary') or []
+    ids = set()
+    for m in matches:
+        ids.update(x for x in (m.get('team1_id'), m.get('team2_id')) if x)
+    for r in rows:
+        pid = str(r.get('participant_id') or '')
+        if pid.startswith(prefix) and pid[len(prefix):].isdigit():
+            ids.add(int(pid[len(prefix):]))
+    for p in context.get('participants') or []:
+        if p.get('id'):
+            ids.add(p['id'])
+    try:
+        idents = ParticipantIdentityService.for_match_participants(tournament, ids)
+    except Exception:
+        idents = {}
+
+    def name_of(pid, fallback):
+        ident = idents.get(pid) if pid else None
+        return (ident or {}).get('name') or fallback
+
+    def image_of(pid, fallback):
+        ident = idents.get(pid) if pid else None
+        return (ident or {}).get('logo_url') or (ident or {}).get('avatar_url') or fallback or ''
+
+    for m in matches:
+        for side in ('1', '2'):
+            pid = m.get(f'team{side}_id')
+            if pid:
+                m[f'team{side}_name'] = name_of(pid, m.get(f'team{side}_name'))
+                m[f'team{side}_logo_url'] = image_of(pid, m.get(f'team{side}_logo_url'))
+    for r in rows:
+        pid = str(r.get('participant_id') or '')
+        key = int(pid[len(prefix):]) if pid.startswith(prefix) and pid[len(prefix):].isdigit() else None
+        r['name'] = name_of(key, r.get('name'))
+        r['logo_url'] = image_of(key, r.get('logo_url'))
+        r['pid'] = key
+    for p in context.get('participants') or []:
+        p['name'] = name_of(p.get('id'), p.get('name'))
+        p['image'] = image_of(p.get('id'), p.get('logo') or p.get('avatar'))
+
+
+def _match_view(m, *, slug, fmt, kind, terms, viewer_ids, now, today, time_fmt):
+    state = str(m.get('state') or '').lower()
+    at = _local(m.get('starts_at'))
+    me1, me2 = m.get('team1_id') in viewer_ids, m.get('team2_id') in viewer_ids
+    mine = me1 or me2
+    time_txt = at.strftime('%H:%M') if (at and time_fmt == '24h') else (at.strftime('%I:%M %p').lstrip('0') if at else 'TBA')
+    tone, icon, short, note = 'idle', 'clock', time_txt, ''
+    if state in LIVE_STATES:
+        tone, icon, short = 'live', 'radio', 'Live'
+    elif state in OPEN_STATES:
+        tone, icon = 'ok', 'door-open'
+        note = 'Your room is open' if mine else ''
+    elif state == 'pending_result':
+        tone, icon, note = 'warn', 'hourglass', 'Score being checked'
+    elif state == 'disputed':
+        tone, icon, note = 'warn', 'shield-alert', 'Under review'
+    elif state == 'completed':
+        tone, icon, short = 'done', 'check', terms['done']
+    elif state == 'forfeit':
+        tone, icon, short = 'done', 'flag', 'W/O'
+    elif state == 'cancelled':
+        tone, icon, short, note = 'idle', 'ban', '—', 'Cancelled'
+    elif mine:
+        tone = 'accent'
+    show_scores = state in SCORE_STATES and m.get('score1') is not None
+    winner = 1 if m.get('team1_is_winner') else 2 if m.get('team2_is_winner') else 0
+    if mine and state in OPEN_STATES | LIVE_STATES:
+        section = 'you'
+    elif state in LIVE_STATES:
+        section = 'live'
+    elif state in WAIT_STATES:
+        section = 'wait'
+    elif state in DONE_STATES:
+        section = 'done'
+    elif state == 'cancelled':
+        section = 'other'
+    else:
+        section = 'next'
+    match_id = m.get('id')
+    return {
+        'tone': tone, 'icon': icon, 'short': short, 'note': note, 'section': section, 'mine': mine, 'me1': me1, 'me2': me2,
+        'stage': _stage_short(m, fmt, kind), 'bo': f"BO{m.get('best_of') or 1}",
+        'group': str(m.get('group_name') or '').strip(), 'day': m.get('schedule_day_key') or 'tba',
+        'ts': int(at.timestamp()) if at else 0, 'time': time_txt, 'at': at,
+        'scores': (m.get('score1'), m.get('score2')) if show_scores else None, 'winner': winner,
+        'map': (m.get('lobby_info') or {}).get('map_name') or '',
+        'href': reverse('tournaments:match_detail', args=[slug, match_id]) if match_id else '',
+        'room': reverse('tournaments:match_room', kwargs={'slug': slug, 'match_id': match_id})
+        if (match_id and mine and state in OPEN_STATES | LIVE_STATES) else '',
+        'tbd1': not m.get('team1_id') and str(m.get('team1_name') or 'TBD').upper() == 'TBD',
+        'tbd2': not m.get('team2_id') and str(m.get('team2_name') or 'TBD').upper() == 'TBD',
+    }
+
+
+SECTION_META = [('you', 'Your match', 'accent'), ('live', 'Live now', 'live'), ('next', 'Up next', 'ok'),
+                ('wait', 'Waiting on scores', 'warn'), ('done', 'Results', 'done'), ('other', 'Other', 'idle')]
+SMART_ORDER = {'you': 0, 'live': 1, 'wait': 2, 'next': 3, 'done': 4, 'other': 5}
+
+
+def _sections(day_matches):
+    out = []
+    for key, title, tone in SECTION_META:
+        items = [m for m in day_matches if m['dx']['section'] == key]
+        if key == 'done':
+            items = list(reversed(items))
+        if items:
+            out.append({'key': key, 'title': title, 'tone': tone, 'items': items})
+    return out
+
+
+def _days(matches, today):
+    by_day = defaultdict(list)
+    for m in matches:
+        by_day[m['dx']['day']].append(m)
+    days = []
+    for key in sorted(k for k in by_day if k != 'tba') + (['tba'] if 'tba' in by_day else []):
+        ms = by_day[key]
+        try:
+            d = datetime.strptime(key, '%Y-%m-%d').date()
+        except ValueError:
+            d = None
+        days.append({
+            'key': key, 'is_today': d == today, 'label': 'Today' if d == today else (d.strftime('%a') if d else 'TBA'),
+            'num': d.day if d else '–', 'month': d.strftime('%b') if d else '',
+            'live': any(m['dx']['section'] == 'live' for m in ms), 'mine': any(m['dx']['mine'] for m in ms),
+            'count': len(ms), 'sections': _sections(ms),
+        })
+    keys = [d['key'] for d in days]
+    today_key = today.isoformat()
+    default = today_key if today_key in keys else next((k for k in keys if k != 'tba' and k > today_key), keys[-1] if keys else '')
+    return days, default
+
+
+def _form_map(matches, prefix):
+    form = defaultdict(list)
+    for m in sorted((m for m in matches if str(m.get('state')) == 'completed'), key=lambda x: x['dx']['ts']):
+        for side, other in (('1', '2'), ('2', '1')):
+            pid = m.get(f'team{side}_id')
+            if not pid:
+                continue
+            if m.get(f'team{side}_is_winner'):
+                form[pid].append('w')
+            elif m.get(f'team{other}_is_winner'):
+                form[pid].append('l')
+            else:
+                form[pid].append('d')
+    return {pid: rs[-3:] for pid, rs in form.items()}
+
+
+def _groups(rows, form, viewer_ids):
+    groups, order = defaultdict(list), []
+    for r in rows:
+        name = r.get('group_name') or ''
+        if name not in order:
+            order.append(name)
+        r['form'] = form.get(r.get('pid'), [])
+        r['zone'] = 'qf' if r.get('is_advancing') else ''
+        r['is_me'] = bool(viewer_ids) and r.get('pid') in viewer_ids
+        gd = r.get('goal_difference')
+        diff = gd if gd is not None else (r.get('map_differential') or r.get('round_difference') or r.get('kill_difference') or 0)
+        r['diff'] = diff or 0
+        groups[name].append(r)
+    out = []
+    for n in order:
+        advance = sum(1 for r in groups[n] if r['zone'])
+        out.append({'name': n or 'Table', 'rows': groups[n], 'mine': any(r['is_me'] for r in groups[n]),
+                    'advance': advance, 'note': f'Top {advance} go through' if advance else ''})
+    out.sort(key=lambda g: (g["name"].lower(), g["name"]))
+    return out
+
+
+def _segment_state(ms, live_phase, completed_phase):
+    if completed_phase:
+        return 'done'
+    if ms and all(str(m.get('state')) in DONE_STATES | {'cancelled'} for m in ms):
+        return 'done'
+    return 'now' if (live_phase and ms) else 'next'
+
+
+def _dates(ms):
+    ds = sorted({m['dx']['at'].date() for m in ms if m['dx']['at']})
+    if not ds:
+        return ''
+    a, b = ds[0], ds[-1]
+    if a == b:
+        return f'{a.day} {a:%b}'
+    return f'{a.day}–{b.day} {b:%b}' if a.month == b.month else f'{a.day} {a:%b} – {b.day} {b:%b}'
+
+
+def _bo(ms):
+    c = Counter(m.get('best_of') or 1 for m in ms)
+    return c.most_common(1)[0][0] if c else 0
+
+
+def _road(tournament, matches, context):
+    fmt = tournament.format
+    live, done = bool(context.get('is_live_phase')), bool(context.get('is_completed_phase'))
+    segs = []
+    if fmt in ('round_robin', 'swiss') or game_kind(tournament.game) == 'br':
+        if game_kind(tournament.game) == 'br':
+            by_day = defaultdict(list)
+            for m in matches:
+                by_day[m['dx']['day']].append(m)
+            for i, key in enumerate(sorted(k for k in by_day if k != 'tba'), 1):
+                segs.append((f'Day {i}', by_day[key]))
+        else:
+            segs.append(('League' if fmt == 'round_robin' else 'Swiss rounds', matches))
+    else:
+        if fmt == 'group_playoff':
+            segs.append(('Groups', [m for m in matches if m.get('group_name')]))
+        knock = [m for m in matches if not m.get('group_name')]
+        if fmt == 'double_elimination':
+            lanes = [('Upper bracket', 'winners'), ('Lower bracket', 'losers'), ('Grand final', 'grand_final')]
+            for label, lane in lanes:
+                segs.append((label, [m for m in knock if (m.get('bracket_type') or 'main') in (lane, 'main' if lane == 'winners' else '-')]))
+        else:
+            rounds = defaultdict(list)
+            for m in knock:
+                rounds[m.get('round_number') or 1].append(m)
+            labels = [(ROUND_FULL.get(_round_short(rounds[r][0].get('round_label')), rounds[r][0].get('round_label') or f'Round {r}'), rounds[r]) for r in sorted(rounds)]
+            if not labels and fmt == 'group_playoff':
+                labels = [(rnd.get('round_label'), []) for rnd in (context.get('detail_pre_bracket') or {}).get('rounds', [])]
+            if not labels and fmt == 'single_elimination' and (context.get('slots_total') or 0) >= 2:
+                size = 1 << ((context['slots_total'] - 1).bit_length())
+                while size >= 2:
+                    labels.append(({8: 'Quarter-finals', 4: 'Semi-finals', 2: 'Final'}.get(size, f'Round of {size}'), []))
+                    size //= 2
+            segs.extend(labels)
+            if labels and fmt in ('single_elimination', 'group_playoff') and labels[-1][0] != 'Final':
+                n = len(labels[-1][1]) // 2 if labels[-1][1] else 0
+                while n >= 1:
+                    segs.append(({1: 'Final', 2: 'Semi-finals', 4: 'Quarter-finals'}.get(n, f'Round of {n * 2}'), []))
+                    n //= 2
+    road, seen_now = [], False
+    for label, ms in segs:
+        st = _segment_state(ms, live, done)
+        if st == 'now':
+            st = 'next' if seen_now else 'now'
+            seen_now = True
+        road.append({'label': label, 'dates': _dates(ms), 'bo': _bo(ms), 'state': st})
+    if live and not seen_now:
+        nxt = next((s for s in road if s['state'] == 'next'), None)
+        if nxt:
+            nxt['state'] = 'now'
+    return road
+
+
+def _bracket(context, matches, fmt):
+    """Round columns for the tree. Single elimination gets TBD rounds up to the final."""
+    rounds = []
+    for rnd in context.get('bracket_rounds') or []:
+        items = [m for m in rnd.get('matches') or [] if not m.get('group_name')]
+        if items:
+            rounds.append({'title': ROUND_FULL.get(_round_short(rnd.get('round_label')), rnd.get('round_label')),
+                           'lane': rnd.get('lane') or 'main', 'items': items})
+    if fmt == 'double_elimination':
+        lanes = [('winners', 'Upper bracket', 'chevrons-up', 'ok'), ('losers', 'Lower bracket', 'repeat', 'warn'),
+                 ('grand_final', 'Grand final', 'crown', 'gold')]
+        secs = [{'key': k, 'title': t, 'icon': i, 'tone': tone, 'rounds': [r for r in rounds if r['lane'] == k]}
+                for k, t, i, tone in lanes]
+        main = [r for r in rounds if r['lane'] == 'main']
+        if main:
+            secs[0]['rounds'] = main + secs[0]['rounds']
+        return [s for s in secs if s['rounds']]
+    if not rounds:
+        return []
+    n = len(rounds[-1]['items']) // 2
+    while n >= 1:
+        rounds.append({'title': {1: 'Final', 2: 'Semi-finals', 4: 'Quarter-finals'}.get(n, f'Round of {n * 2}'),
+                       'lane': 'main', 'items': [{'tbd': True} for _ in range(n)]})
+        n //= 2
+    for i, r in enumerate(rounds):
+        r['pairs'] = [r['items'][j:j + 2] for j in range(0, len(r['items']), 2)]
+        r['halves'] = i + 1 < len(rounds) and len(rounds[i + 1]['items']) * 2 == len(r['items'])
+    return [{'key': 'main', 'title': '', 'rounds': rounds}]
+
+
+def _seed_slot(text):
+    """'A1 · Name' -> seed A1 + name; 'Seed #3' -> seed #3; 'Winner QF1' -> a path from the previous round."""
+    text = str(text or 'TBD').strip()
+    if ' · ' in text:
+        seed, name = text.split(' · ', 1)
+        return {'seed': seed.strip(), 'name': name.strip(), 'ghost': False}
+    if text.lower().startswith('seed #'):
+        num = text[6:].split(' ', 1)[0]
+        return {'seed': f'#{num}', 'name': 'Qualifier', 'ghost': True}
+    if text.lower().startswith('winner'):
+        return {'seed': '', 'name': text, 'ghost': True}
+    if len(text) <= 3 and text[:1].isalpha() and text[1:].isdigit():
+        return {'seed': text, 'name': f'Group {text[0]} #{text[1:]}', 'ghost': True}
+    return {'seed': '', 'name': text, 'ghost': text.upper() == 'TBD'}
+
+
+def _pre_bracket(pre):
+    """The projected knockout tree for Group + Playoff before knockout matches exist."""
+    if not pre or not pre.get('rounds'):
+        return None
+    rounds = []
+    for rnd in pre['rounds']:
+        label = rnd.get('round_label') or ''
+        short = _round_short(label)
+        short = {'Grand Final': 'Final'}.get(short, short)
+        title = ROUND_FULL.get(short, 'Final' if short == 'Final' else label)
+        ms = rnd.get('matches') or []
+        prev = rounds[-1] if rounds else None
+        items = []
+        for j, pm in enumerate(ms):
+            slots = []
+            for k, key in enumerate(('team1', 'team2')):
+                t = pm.get(key)
+                if prev and str(t).startswith('Winner Prev'):
+                    t = f"Winner {prev['code']} {2 * j + k + 1}"
+                slots.append(_seed_slot(t))
+            items.append({'code': f'{short} {j + 1}' if len(ms) > 1 else short, 'slots': slots})
+        rounds.append({'title': title, 'code': short, 'items': items})
+    for i, r in enumerate(rounds):
+        r['pairs'] = [r['items'][j:j + 2] for j in range(0, len(r['items']), 2)]
+        r['halves'] = i + 1 < len(rounds) and len(rounds[i + 1]['items']) * 2 == len(r['items'])
+    return {'rounds': rounds, 'live': bool(pre.get('provisional_from_standings'))}
+
+
+def _podium(tournament, completed):
+    from apps.tournaments.services.rewards_read_model import TournamentRewardsReadModel
+    from apps.tournaments.templatetags.tournament_filters import reward_amount
+    try:
+        payload = TournamentRewardsReadModel.public_payload(tournament)
+    except Exception:
+        return [], [], []
+    rows = []
+    for p in payload.get('placements') or []:
+        parts = []
+        if p.get('fiat'):
+            parts.append(reward_amount(p['fiat'], payload.get('currency') or 'BDT'))
+        if p.get('coins'):
+            parts.append(f"{p['coins']:,} coins")
+        winner = (p.get('winner') or {}) if completed else {}
+        rows.append({'rank': p.get('rank'), 'label': p.get('rank_label'), 'title': p.get('title'),
+                     'amount': ' + '.join(parts) or (f"{p.get('percent')}%" if p.get('percent') else ''),
+                     'pct': p.get('percent') or 0, 'winner': winner.get('name') or '', 'image': winner.get('avatar_url') or winner.get('logo_url') or ''})
+    top = {r['rank']: r for r in rows if r['rank'] in (1, 2, 3)}
+    podium = [top[k] for k in (2, 1, 3) if k in top]
+    awards = []
+    for a in payload.get('special_awards') or []:
+        parts = []
+        if a.get('fiat'):
+            parts.append(reward_amount(a['fiat'], payload.get('currency') or 'BDT'))
+        if a.get('coins'):
+            parts.append(f"{a['coins']:,} coins")
+        who = '' if (a.get('awaiting_recipient') or a.get('pre_completion_pending')) else (a.get('recipient_name') or '')
+        icon = str(a.get('icon') or '')
+        awards.append({'title': a.get('title') or 'Special award', 'icon': icon if re.fullmatch(r'[a-z0-9-]{2,30}', icon) else 'medal',
+                       'text': a.get('description') or '', 'amount': ' + '.join(parts) or a.get('reward_text') or '',
+                       'who': who, 'image': (a.get('avatar_url') or a.get('image_url') or '') if who else ''})
+    return podium, [r for r in rows if r['rank'] not in (1, 2, 3)], awards
+
+
+def _rule_keys(tournament, matches, kind):
+    from apps.tournaments.services.match_lobby_service import LOBBY_CLOSES_AFTER_MINUTES, LOBBY_OPENS_BEFORE_MINUTES
+    keys = [('door-open', 'ok', f'−{LOBBY_OPENS_BEFORE_MINUTES} min', 'Match room opens'),
+            ('timer', 'warn', f'+{LOBBY_CLOSES_AFTER_MINUTES} min', 'Late limit, then no-show review')]
+    if getattr(tournament, 'enable_check_in', False) and getattr(tournament, 'check_in_minutes_before', None):
+        keys.append(('hand', 'info', f'{tournament.check_in_minutes_before} min', 'Check-in opens before the start'))
+    else:
+        keys.append(('upload', 'info', 'Screenshot', 'The winner uploads the final score'))
+    if kind == 'br':
+        keys.append(('crosshair', 'accent', 'Place + kills', 'Points for placement, plus kills'))
+    else:
+        bos = sorted({m.get('best_of') or 1 for m in matches}) or [1]
+        keys.append(('swords', 'accent', f'BO{bos[0]}' + (f' → BO{bos[-1]}' if bos[-1] != bos[0] else ''),
+                     'Series length' if len(bos) == 1 else 'Series get longer each stage'))
+    return [{'icon': i, 'tone': t, 'value': v, 'label': lab} for i, t, v, lab in keys]
+
+
+def _step(context, matches, groups, viewer_ids, terms, slug, page_phase):
+    """The viewer's one next move: organizer tools, or the participant's match-day step."""
+    if context.get('viewer_can_manage') and not context.get('view_as_spectator'):
+        return {'tone': 'accent', 'icon': 'settings-2', 'kicker': 'You run this event', 'title': 'Organizer tools',
+                'text': 'Scores, schedule, check-ins and announcements live in the Tournament Operations Center.',
+                'url': f'/toc/{slug}/', 'label': 'Manage in TOC', 'organizer': True}
+    if not viewer_ids:
+        return None
+    hub = reverse('tournaments:tournament_hub', kwargs={'slug': slug})
+    mine = [m for m in matches if m['dx']['mine']]
+
+    def vs(m):
+        return m.get('team2_name') if m['dx']['me1'] else m.get('team1_name')
+
+    def pick(section):
+        return next((m for m in mine if m['dx']['section'] == section), None)
+
+    m = pick('you')
+    if m and str(m.get('state')) == 'live':
+        return {'tone': 'live', 'icon': 'swords', 'kicker': 'Your match', 'title': 'You are playing',
+                'text': f"vs {vs(m) or 'TBD'} · {m['dx']['stage']}. Send the score from the match room when you finish.",
+                'url': m['dx']['room'], 'label': 'Open match room'}
+    if m:
+        return {'tone': 'ok', 'icon': 'door-open', 'kicker': 'Your next step', 'title': 'Your room is open',
+                'text': f"vs {vs(m) or 'TBD'} · {m['dx']['stage']} · {m['dx']['bo']}. Check in, get the room code, play, then send the score.",
+                'url': m['dx']['room'], 'label': 'Open match room'}
+    m = pick('wait')
+    if m:
+        sc = m['dx']['scores'] or ('', '')
+        return {'tone': 'warn', 'icon': 'hourglass', 'kicker': 'Your last match', 'title': 'Score being checked',
+                'text': f"vs {vs(m) or 'TBD'} · {sc[0]}–{sc[1]}. The organizer confirms it soon.",
+                'url': m['dx']['href'], 'label': 'Open Match Center'}
+    m = pick('next')
+    if m:
+        at = m['dx']['at']
+        when = f"{at:%a} {at.day} {at:%b} · {m['dx']['time']}" if at else 'Time to be set'
+        return {'tone': 'accent', 'icon': 'calendar-clock', 'kicker': f"Your next {terms['start'].lower()}", 'title': when,
+                'text': f"vs {vs(m) or 'TBD'} · {m['dx']['stage']} · {m['dx']['bo']}. The room opens 30 min before.",
+                'url': hub, 'label': 'Open my Hub'}
+    if page_phase in ('registration', 'upcoming'):
+        return {'tone': 'ok', 'icon': 'check', 'kicker': 'Registered', 'title': 'You are in',
+                'text': 'Your matches appear here and in your Hub once the draw is out.', 'url': hub, 'label': 'Open my Hub'}
+    row = next((r for g in groups for r in g['rows'] if r.get('is_me')), None)
+    if row and row.get('zone') and page_phase == 'live':
+        return {'tone': 'ok', 'icon': 'party-popper', 'kicker': 'Group stage', 'title': 'You are through',
+                'text': 'You finished in a qualifying spot. Your next match appears here once it is drawn.',
+                'url': hub, 'label': 'Open my Hub'}
+    return {'tone': 'idle', 'icon': 'flag', 'kicker': 'Your matches', 'title': 'All played',
+            'text': 'Thanks for playing. Follow the rest of the event here.', 'url': hub, 'label': 'Open my Hub'}
+
+
+def _pair(cards, narrow_first=False):
+    """Bento rows: each wide card (7/12) sits beside the next narrow one (5/12); anything left spans the row."""
+    wides = [k for k, t in cards if t == 'w']
+    narrows = [k for k, t in cards if t == 'n']
+    out = []
+    while wides or narrows:
+        if wides and narrows:
+            w, n = wides.pop(0), narrows.pop(0)
+            out += [(n, 5), (w, 7)] if narrow_first else [(w, 7), (n, 5)]
+        else:
+            out.append(((wides or narrows).pop(0), 12))
+    return out
+
+
+def _widgets(widgets):
+    """Organizer widgets that have content. Empty or switched-off widgets never render."""
+    w = widgets or {}
+
+    def on(key):
+        return bool((w.get(key) or {}).get('enabled'))
+
+    cards = []
+    poll = w.get('poll') or {}
+    placeholder = {'option a', 'option b'}
+    real_questions = [q for q in poll.get('questions') or []
+                      if q.get('options') and {str(o.get('name', '')).strip().lower() for o in q['options']} - placeholder]
+    if on('poll') and poll.get('active', True) and real_questions:
+        cards.append(('poll', 'w'))
+    if on('bottom_board') and ((w['bottom_board'].get('banner_url')) or w['bottom_board'].get('logos')):
+        cards.append(('partners', 'w'))
+    if on('sponsor') and (w['sponsor'].get('title') or w['sponsor'].get('logo_url')):
+        cards.append(('sponsor', 'n'))
+    if on('talent') and w['talent'].get('items'):
+        cards.append(('talent', 'n'))
+    if on('bounty') and (w['bounty'].get('title') or w['bounty'].get('task')):
+        cards.append(('bounty', 'n'))
+    return cards
+
+
+def _layout(page_phase, *, step, feature, feed, snap, champ, media, stream, prizes, widgets, venue, about):
+    rows = []
+    if page_phase == 'cancelled':
+        rows.append(('cancel', 12))
+    elif page_phase in ('registration', 'upcoming'):
+        first = 'reg' if page_phase == 'registration' else 'start'
+        rows += _pair([(first, 'n'), ('step' if step else 'how', 'w')], narrow_first=True)
+    elif page_phase == 'completed':
+        rows += _pair(([('champ', 'w')] if champ else []) + ([('snap', 'n')] if snap else [])
+                      + ([('feed', 'w')] if feed else []))
+    else:
+        top = 'stream' if stream else ('feature' if feature else None)
+        cards = [(top, 'w')] if top else []
+        if step:
+            cards.append(('step', 'n'))
+        elif top == 'stream' and feature:
+            cards.append(('feature', 'n'))
+        if feed:
+            cards.append(('feed', 'w'))
+        if snap:
+            cards.append(('snap', 'n'))
+        if prizes and sum(t == 'n' for _, t in cards) < sum(t == 'w' for _, t in cards):
+            cards.append(('prize', 'n'))  # visitors have no next-step card: the prizes fill that slot
+            prizes = False
+        rows += _pair(cards)
+    if media:
+        rows.append(('media', 12))
+    if stream and page_phase != 'live':
+        rows.append(('stream', 12))
+    rows += _pair([('rules', 'w')] + ([('prize', 'n')] if prizes else []))
+    rows += _pair(widgets)
+    if venue:
+        rows.append(('venue', 12))
+    rows += _pair(([('about', 'w')] if about else []) + [('org', 'n')])
+    return rows
+
+
+def _start_offset(tournament, now):
+    """Ring for the countdown: fills up over the last seven days before the start."""
+    start = getattr(tournament, 'tournament_start', None)
+    if not start:
+        return 100
+    days = max((start - now).total_seconds(), 0) / 86400
+    return round(min(days, 7) * 100 / 7)
+
+
+def _smart(items, n):
+    return sorted(items, key=lambda m: (SMART_ORDER[m['dx']['section']], m['dx']['ts']))[:n]
+
+
+def build(tournament, context, user):
+    """Return the ``dx`` presentation dict for detail.html. Mutates match/standing/participant rows in place."""
+    from apps.tournaments.templatetags.tournament_filters import configured_placement_rewards
+
+    kind = game_kind(tournament.game)
+    is_team, prefix = _identity_keys(tournament)
+    terms = dict(KIND_TERMS[kind])
+    terms['unit'] = ('Squad' if kind == 'br' else 'Team') if is_team else 'Player'
+    terms['units'] = terms['unit'] + 's'
+    _apply_identities(tournament, context)
+
+    now = timezone.localtime()
+    today = now.date()
+    viewer_ids = set(int(x) for x in (context.get('viewer_participant_ids') or []))
+    if context.get('view_as_spectator'):
+        viewer_ids = set()
+    matches = list(context.get('matches') or [])
+    for m in matches:
+        m['dx'] = _match_view(m, slug=tournament.slug, fmt=tournament.format, kind=kind, terms=terms,
+                              viewer_ids=viewer_ids, now=now, today=today,
+                              time_fmt=context.get('detail_time_format') or '12h')
+    matches.sort(key=lambda m: (m['dx']['ts'] or 10 ** 12, m.get('match_number') or 0))
+    days, default_day = _days(matches, today)
+    form = _form_map(matches, prefix)
+    groups = _groups(list(context.get('standings_primary') or []), form, viewer_ids)
+    fmt = tournament.format
+
+    todays = [m for m in matches if m['dx']['day'] == today.isoformat()]
+    if todays:
+        feed_title, feed = 'Today', _smart(todays, 5)
+    else:
+        upcoming = [m for m in matches if m['dx']['section'] in ('you', 'live', 'next', 'wait')]
+        feed_title, feed = ('Up next', _smart(upcoming, 5)) if upcoming else (
+            'Latest results', list(reversed([m for m in matches if m['dx']['section'] == 'done']))[:5])
+    live = [m for m in matches if m['dx']['section'] in ('live', 'you') and str(m.get('state')) == 'live']
+    feature = next((m for m in live if not m['dx']['mine']), live[0] if live else None)
+    feature_title = 'Live now' if feature else ''
+    if not feature:
+        nxt = [m for m in matches if m['dx']['section'] in ('next', 'you') and not (m['dx']['tbd1'] and m['dx']['tbd2'])]
+        if nxt:
+            feature, feature_title = nxt[0], 'Up next'
+        else:
+            done = [m for m in matches if m['dx']['section'] == 'done']
+            if done:
+                feature, feature_title = done[-1], 'Latest result'
+
+    if feature and len(feed) == 1 and feed[0] is feature:
+        feed = []  # one match: the feature card already shows it
+    completed = bool(context.get('is_completed_phase'))
+    podium, prize_rows, awards = _podium(tournament, completed)
+    road = _road(tournament, matches, context)
+    now_seg = next((s['label'] for s in road if s['state'] == 'now'), '')
+    champion = next((p for p in podium if p['rank'] == 1 and p['winner']), None)
+    if not champion and completed and context.get('podium'):
+        first = context['podium'][0]
+        name = getattr(getattr(first, 'team', None), 'name', '') or getattr(getattr(first, 'player', None), 'username', '')
+        champion = {'winner': name, 'image': ''} if name else None
+
+    phase = context.get('tournament_phase') or tournament.status
+    if context.get('is_cancelled'):
+        page_phase = 'cancelled'
+    elif completed:
+        page_phase = 'completed'
+    elif context.get('is_live_phase'):
+        page_phase = 'live'
+    elif phase == 'registration_open':
+        page_phase = 'registration'
+    else:
+        page_phase = 'upcoming'
+
+    has_table = bool(groups) and (fmt in ('group_playoff', 'round_robin', 'swiss') or kind == 'br')
+    bracket = _bracket(context, matches, fmt) if fmt in ('single_elimination', 'double_elimination', 'group_playoff') else []
+    snap_group = groups[0] if (groups and has_table) else None
+    snap_round = None
+    if not has_table and bracket:
+        sec = bracket[0]
+        snap_round = next((r for r in sec['rounds'] if any(not i.get('tbd') and i['dx']['section'] != 'done' for i in r['items'])), sec['rounds'][-1])
+        snap_round = {'title': (sec['title'] + ' · ' if sec['title'] else '') + snap_round['title'],
+                      'items': [i for i in snap_round['items'] if not i.get('tbd')]} if snap_round else None
+
+    tabs = [('overview', 'Overview', '')]
+    if matches:
+        badge = f"{len(todays)} today" if (todays and page_phase == 'live') else ''
+        tabs.append(('matches', terms['matches'], badge))
+    if has_table:
+        tabs.append(('standings', terms['table'], ''))
+    if bracket or (fmt == 'group_playoff' and context.get('detail_pre_bracket')):
+        tabs.append(('bracket', 'Bracket', ''))
+    if context.get('show_participants', True):
+        tabs.append(('players', terms['units'], ''))
+    tabs += [('rules', 'Rules', ''), ('prizes', 'Prizes', '')]
+
+    poster = None
+    for field in ('banner_image', 'thumbnail_image'):
+        if getattr(tournament, field, None):
+            poster = getattr(tournament, field)
+            break
+
+    prize_total = configured_placement_rewards(tournament)
+    step = _step(context, matches, groups, viewer_ids, terms, tournament.slug, page_phase)
+    stream = context.get('featured_stream') or {}
+    layout = _layout(
+        page_phase, step=step, feature=feature, feed=feed, snap=snap_group or snap_round, champ=bool(podium or champion),
+        media=bool(context.get('announcements')), stream=bool(stream.get('embed_url')),
+        prizes=bool(podium or prize_rows or awards) and not (completed and (podium or champion)),
+        widgets=_widgets(context.get('detail_widgets')),
+        venue=str(getattr(tournament, 'mode', '') or '').lower() in ('lan', 'hybrid') and bool(getattr(tournament, 'venue_name', '')),
+        about=bool(context.get('event_description')))
+    filled, total = context.get('slots_filled') or 0, context.get('slots_total') or 0
+    return {
+        'kind': kind, 'terms': terms, 'phase': page_phase, 'tabs': tabs, 'tab_keys': [t[0] for t in tabs],
+        'poster': poster, 'step': step, 'layout': layout,
+        'game_art': getattr(tournament.game, 'card_image', None) or getattr(tournament.game, 'banner', None) or None,
+        'game_logo': getattr(tournament.game, 'logo', None) or getattr(tournament.game, 'icon', None) or None,
+        'pre_bracket': _pre_bracket(context.get('detail_pre_bracket')) if not bracket else None,
+        'started': bool(tournament.tournament_start and tournament.tournament_start <= timezone.now()),
+        'matches': matches, 'days': days, 'default_day': default_day, 'groups': groups,
+        'has_groups': len(groups) > 1, 'has_table': has_table, 'bracket': bracket,
+        'group_keys': sorted({m['dx']['group'] for m in matches if m['dx']['group']}),
+        'feed_title': feed_title, 'feed': feed, 'feed_count': len(todays) if todays else len(matches),
+        'feature': feature, 'feature_title': feature_title, 'live_count': len(live),
+        'snap_group': snap_group, 'snap_round': snap_round, 'road': road, 'now_label': now_seg,
+        'champion': champion, 'podium': podium, 'prize_rows': prize_rows, 'awards': awards, 'prize_total': prize_total,
+        'rule_keys': _rule_keys(tournament, matches, kind), 'slots_left': max(total - filled, 0),
+        'slots_pct': round(filled * 100 / total) if total else 0,
+        'slots_off': 100 - (round(filled * 100 / total) if total else 0),
+        'start_off': _start_offset(tournament, now),
+        'viewer_is_participant': bool(viewer_ids), 'has_media': bool(poster) or bool(context.get('announcements')),
+    }

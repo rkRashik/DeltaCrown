@@ -6,7 +6,7 @@
  *   - Loser team panel (subdued).
  *   - Big score readout with monospaced tabular numerals.
  *   - BO3/BO5 awareness: shows series wins + per-game record.
- *   - Match report status badge.
+ *   - Match Center link.
  *   - Next-action CTAs: View Bracket / Back to Hub.
  *
  * Reads ``workflow.final_result``, ``workflow.series`` (P2.C),
@@ -98,7 +98,7 @@
         _teamRow(c, p2, p2Score, winnerSide === 2) + '</ul>' +
         _seriesGames(c, c.asObject(workflow.series), p1.name, p2.name) +
         '<div class="room-result-actions"><a class="room-primary-action" href="' + c.esc(next) + '">' + nextLabel + '</a>' +
-        '<a href="' + c.esc(urls.match_detail || urls.hub) + '">Match report</a>' + clipsBtn + '</div></section>';
+        '<a href="' + c.esc(urls.match_detail || urls.hub) + '">Match Center</a>' + clipsBtn + '</div></section>';
     },
 
     onAction: async function (action, trigger, c) {

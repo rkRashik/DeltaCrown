@@ -30,6 +30,7 @@ from typing import Dict, Any, List
 from apps.tournaments.models import Tournament, TournamentAnnouncement, TournamentFanPredictionVote
 from apps.tournaments.services.registration_service import RegistrationService
 from apps.tournaments.services.public_presentation import public_description
+from apps.tournaments.views import detail_page
 from apps.games.services import game_service
 from apps.common.game_poster_preview import static_poster
 from apps.common.seo import absolute_url, breadcrumb_schema, build_seo, truncate_meta
@@ -469,7 +470,9 @@ class TournamentDetailView(DetailView):
             viewer=user,
         )
         context['detail_widgets'] = detail_widgets
-        context['can_manage_detail_widgets'] = _viewer_can_manage_tournament(tournament, user)
+        context['can_manage_detail_widgets'] = (
+            _viewer_can_manage_tournament(tournament, user) and not context.get('view_as_spectator')
+        )
         context['detail_widgets_save_url'] = reverse(
             'tournaments:detail_widgets_save',
             kwargs={'slug': tournament.slug},
@@ -487,6 +490,7 @@ class TournamentDetailView(DetailView):
             if gn and gn not in seen_groups:
                 seen_groups.append(gn)
         context['match_filter_groups'] = sorted(seen_groups)
+        context['dx'] = detail_page.build(tournament, context, user)
 
         return context
 

@@ -1,5 +1,5 @@
 {% load static tournament_filters %}
-<div class="hub-overview-page">
+<div class="hx-home">
   <div id="hub-overview-outcome-spotlight" class="hub-outcome-overlay hidden" aria-hidden="true">
     <canvas id="hub-overview-spotlight-fx-canvas" class="hub-outcome-fx-canvas" aria-hidden="true"></canvas>
 
@@ -87,7 +87,6 @@
       </div>
     </section>
   </div>
-
   {% if tournament.format == 'group_playoff' %}
   <section id="hub-draw-focus" class="hub-draw-focus" aria-labelledby="hub-draw-heading" data-draw-url="{% url 'tournaments:group_draw_live' tournament.slug %}" {% if hub_participation.key != 'draw_live' or hub_command_center.show %}hidden{% endif %}>
     <header class="hub-draw-focus-head">
@@ -99,495 +98,196 @@
     <footer><a href="{% url 'tournaments:group_draw_live' tournament.slug %}">Open in full screen →</a></footer>
   </section>
   {% endif %}
-  <section class="hub-event-hero" aria-labelledby="hub-event-name">
-    <div class="hub-event-cover">
-      <picture class="hub-event-hero-art" aria-hidden="true">
-        <img src="{% if tournament.banner_image %}{{ tournament.banner_image.url }}{% else %}{{ tournament|tournament_fallback_art }}{% endif %}" alt="" decoding="async">
-      </picture>
-        <header class="hub-event-heading">
-          <p>{{ game_name|default:"Tournament" }} <span aria-hidden="true">&middot;</span> {{ tournament.get_format_display }}</p>
-          <h1 id="hub-event-name">{{ tournament.name }}</h1>
-          {% if tournament.format == 'group_playoff' %}
-          <div class="hub-stage-pills" aria-label="Tournament stages">
-            <span class="hub-stage-pill{% if current_stage == 'group_stage' or not current_stage %} is-active{% endif %}">1. Groups</span>
-            {% if playoff_cross_group %}
-            <span class="hub-stage-sep" aria-hidden="true">→</span>
-            <span class="hub-stage-pill{% if current_stage == 'knockout_stage' %} is-active{% endif %}">2. Playoff · QF · SF · Final</span>
-            {% else %}
-            <span class="hub-stage-sep" aria-hidden="true">→</span>
-            <span class="hub-stage-pill{% if current_stage == 'play_in_stage' %} is-active{% endif %}">2. Second Chance</span>
-            <span class="hub-stage-sep" aria-hidden="true">→</span>
-            <span class="hub-stage-pill{% if current_stage == 'knockout_stage' %} is-active{% endif %}">3. Knockout</span>
-            {% endif %}
-          </div>
-          {% endif %}
-        </header>
-      {% if hub_share_url %}
-        <details class="hub-event-share" data-hub-sharing>
-          <summary class="hub-share-trigger" aria-label="Sharing options"><i data-lucide="share" aria-hidden="true"></i><span>Share</span></summary>
-          <div class="hub-share-menu">
-          <button type="button" class="hub-event-utility" data-hub-share="{{ hub_invite_url }}" data-hub-invite{% if effective_status != 'registration_open' or not hub_registration_open %} hidden{% endif %}>
-            <i data-lucide="user-plus" aria-hidden="true"></i> Invite friends
-          </button>
-          <button type="button" class="hub-event-utility" data-hub-share="{{ hub_share_url }}">
-            <i data-lucide="share-2" aria-hidden="true"></i> Share tournament
-          </button>
-          <p data-hub-share-feedback role="status" class="hub-event-share-feedback"></p>
-          <input data-hub-share-link aria-label="Link to share" class="hub-event-share-link" type="url" readonly hidden>
-          </div>
-        </details>
+
+  <header class="hx-mini">
+    <span class="hx-mini__amb" aria-hidden="true" style="background-image:url('{% if tournament.banner_image %}{{ tournament.banner_image.url }}{% else %}{{ tournament|tournament_fallback_art }}{% endif %}')"></span>
+    <img class="hx-mini__img" src="{% if tournament.banner_image %}{{ tournament.banner_image.url }}{% else %}{{ tournament|tournament_fallback_art }}{% endif %}" alt="" decoding="async">
+    <div class="hx-mini__t">
+      <p class="hx-mini__g">{{ game_name|default:"Tournament" }} <span aria-hidden="true">&middot;</span> {{ tournament.get_format_display }}</p>
+      <h1>{{ tournament.name }}</h1>
+      <p class="hx-mini__s{% if effective_status == 'live' %} is-live{% endif %}"><span class="hx-dot{% if effective_status == 'live' %} is-pulse{% endif %}" aria-hidden="true"></span>{% if effective_status == 'live' %}Live{% if stage_display %} · {{ stage_display }}{% endif %}{% else %}{{ effective_status_display|default:tournament.get_status_display }}{% endif %}</p>
+    </div>
+  </header>
+
+  <div class="hx-grid">
+  <div class="hx-col hx-col--main">
+
+  {# The match pass: one card for the one thing the participant has to do next #}
+  <section id="hub-overview-action-card" class="hx-pass{% if not hub_command_center.show %} hidden{% endif %}" data-tone="{{ hub_command_center.badge_tone|default:'info' }}" data-lobby-state="{{ hub_command_center.lobby_state }}" data-outcome-state="{{ hub_command_center.outcome_state|default:'' }}" aria-label="Your next step">
+    <div class="hx-pass__main">
+      <div class="hx-pass__top">
+        <span class="hx-glyph" aria-hidden="true">
+          <i data-lucide="radio" class="hx-glyph__danger"></i><i data-lucide="check" class="hx-glyph__success"></i><i data-lucide="hourglass" class="hx-glyph__warning"></i><i data-lucide="calendar" class="hx-glyph__info"></i>
+        </span>
+        <p id="hub-overview-action-badge" class="hx-pass__badge">{{ hub_command_center.badge_label }}</p>
+        <p id="hub-overview-action-meta" class="hx-pass__meta">{% if hub_command_center.match_stage_label %}{{ hub_command_center.match_stage_label }}{% endif %}{% if hub_command_center.match_round_name %} &middot; {{ hub_command_center.match_round_name }}{% endif %}{% if hub_command_center.match_number %} &middot; Match #{{ hub_command_center.match_number }}{% endif %}</p>
+      </div>
+      <h2 id="hub-overview-action-title" class="hx-pass__title">{{ hub_command_center.title }}</h2>
+      <div id="hub-overview-fixture" class="hx-vs" hidden>
+        <div class="hx-vs__p"><span class="hx-vs__av" id="hub-decision-portrait-a" aria-hidden="true"></span><span id="hub-decision-name-a"></span></div>
+        <span id="hub-decision-center" class="hx-vs__mid">v</span>
+        <div class="hx-vs__p"><span class="hx-vs__av" id="hub-decision-portrait-b" aria-hidden="true"></span><span id="hub-decision-name-b"></span></div>
+      </div>
+      <p id="hub-overview-action-subtitle" class="hx-pass__sub">{{ hub_command_center.subtitle }}</p>
+    </div>
+    <div class="hx-pass__tear" aria-hidden="true"></div>
+    <div class="hx-pass__stub">
+      <div class="hx-clock">
+        <div class="hx-ring">
+          <svg viewBox="0 0 44 44" aria-hidden="true"><circle class="hx-ring__bg" cx="22" cy="22" r="19"/><circle class="hx-ring__fg" cx="22" cy="22" r="19" pathLength="100"/></svg>
+          <b id="hub-overview-action-time" class="hx-ring__in" data-match-time="{% if hub_command_center.countdown_mode == 'live' %}live{% elif hub_command_center.countdown_target %}countdown{% endif %}">{% if hub_command_center.countdown_mode == 'live' %}LIVE{% elif hub_command_center.countdown_target %}--:--{% else %}{{ hub_command_center.countdown_text }}{% endif %}</b>
+        </div>
+        <div class="hx-clock__t">
+          <span id="hub-overview-action-time-label">{{ hub_command_center.countdown_label }}</span>
+          <small id="hub-overview-action-hint">{{ hub_command_center.hint }}</small>
+        </div>
+      </div>
+      <ol id="hub-overview-steps" class="hx-steps"{% if not hub_command_center.steps %} hidden{% endif %}>
+        {% for step in hub_command_center.steps %}<li class="is-{{ step.status }}"><span class="hx-steps__dot"><i data-lucide="{% if step.status == 'done' %}check{% else %}{{ step.icon }}{% endif %}" aria-hidden="true"></i></span><b>{{ step.label }}</b></li>{% endfor %}
+      </ol>
+    </div>
+    <div class="hx-pass__cta">
+      <button
+        id="hub-overview-action-btn"
+        data-hub-action="{{ hub_command_center.cta_action }}"
+        {% if hub_command_center.cta_disabled %}disabled{% endif %}
+        {% if hub_command_center.cta_action == 'check_in' %}
+          data-click="HubEngine.performCheckIn"
+        {% elif hub_command_center.cta_action == 'enter_lobby' and hub_command_center.cta_url %}
+          data-click-href="{{ hub_command_center.cta_url }}"
+        {% elif hub_command_center.cta_action == 'respond_reschedule' and hub_command_center.match_id %}
+          data-click="HubEngine.respondReschedule" data-click-args='["{{ hub_command_center.match_id }}"]'
+        {% elif hub_command_center.cta_action == 'open_organizer' %}
+          data-click-href="{{ hub_command_center.cta_url }}"
+        {% elif hub_command_center.cta_action == 'open_matches' %}
+          data-click="HubEngine.switchTab" data-click-args='["matches"]'
+        {% elif hub_command_center.cta_action == 'open_results' %}
+          data-click="HubEngine.switchTab" data-click-args='["results-achievements"]'
+        {% elif hub_command_center.cta_action == 'open_bracket' %}
+          data-click="HubEngine.switchTab" data-click-args='["bracket"]'
+        {% elif hub_command_center.cta_action == 'open_standings' %}
+          data-click="HubEngine.switchTab" data-click-args='["standings"]'
+        {% elif hub_command_center.cta_action == 'open_support' %}
+          data-click="HubEngine.switchTab" data-click-args='["support"]'
+        {% elif hub_command_center.cta_action == 'open_announcements' %}
+          data-click="HubEngine.switchTab" data-click-args='["announcements"]'
+        {% else %}
+          data-click="HubEngine.switchTab" data-click-args='["schedule"]'
         {% endif %}
-    </div>
-    <div class="hub-event-hero-layout">
-      <div class="hub-event-hero-body">
-  <div id="hub-overview-action-card" class="hub-overview-hero-card{% if not hub_command_center.show %} hidden{% endif %}" data-lobby-state="{{ hub_command_center.lobby_state }}" data-outcome-state="{{ hub_command_center.outcome_state|default:'' }}">
-    <div class="hub-overview-hero-grid">
-      <div class="hub-overview-hero-left">
-        <div class="hub-decision-heading">
-        <img src="{% static 'tournaments/art/competition-cup.svg' %}" alt="" class="hub-decision-award">
-        <p id="hub-overview-action-badge" class="hub-overview-action-badge">{{ hub_command_center.badge_label }}</p>
-        <h2 id="hub-overview-action-title" class="hub-overview-hero-title">{{ hub_command_center.title }}</h2>
-        <p id="hub-overview-action-meta" class="hub-overview-hero-meta">
-          {% if hub_command_center.match_stage_label %}{{ hub_command_center.match_stage_label }}{% endif %}
-          {% if hub_command_center.match_round_name %} &middot; {{ hub_command_center.match_round_name }}{% endif %}
-          {% if hub_command_center.match_number %} &middot; Match #{{ hub_command_center.match_number }}{% endif %}
-        </p>
-
-        </div>
-        <div id="hub-overview-fixture" class="hub-decision-fixture" hidden>
-          <div class="hub-decision-player">
-            <span class="hub-decision-portrait" id="hub-decision-portrait-a" aria-hidden="true"></span>
-            <span class="hub-decision-player-name" id="hub-decision-name-a"></span>
-          </div>
-          <span id="hub-decision-center" class="hub-decision-versus">v</span>
-          <div class="hub-decision-player">
-            <span class="hub-decision-portrait" id="hub-decision-portrait-b" aria-hidden="true"></span>
-            <span class="hub-decision-player-name" id="hub-decision-name-b"></span>
-          </div>
-        </div>
-        <p id="hub-overview-action-subtitle" class="hub-overview-hero-copy">{{ hub_command_center.subtitle }}</p>
-
-        <div class="hub-overview-hero-actions">
-          <button
-            id="hub-overview-action-btn"
-            data-hub-action="{{ hub_command_center.cta_action }}"
-            {% if hub_command_center.cta_disabled %}disabled{% endif %}
-            {% if hub_command_center.cta_action == 'check_in' %}
-              data-click="HubEngine.performCheckIn"
-            {% elif hub_command_center.cta_action == 'enter_lobby' and hub_command_center.cta_url %}
-              data-click-href="{{ hub_command_center.cta_url }}"
-            {% elif hub_command_center.cta_action == 'respond_reschedule' and hub_command_center.match_id %}
-              data-click="HubEngine.respondReschedule" data-click-args='["{{ hub_command_center.match_id }}"]'
-            {% elif hub_command_center.cta_action == 'open_organizer' %}
-              data-click-href="{{ hub_command_center.cta_url }}"
-            {% elif hub_command_center.cta_action == 'open_matches' %}
-              data-click="HubEngine.switchTab" data-click-args='["matches"]'
-            {% elif hub_command_center.cta_action == 'open_results' %}
-              data-click="HubEngine.switchTab" data-click-args='["results-achievements"]'
-            {% elif hub_command_center.cta_action == 'open_bracket' %}
-              data-click="HubEngine.switchTab" data-click-args='["bracket"]'
-            {% elif hub_command_center.cta_action == 'open_standings' %}
-              data-click="HubEngine.switchTab" data-click-args='["standings"]'
-            {% elif hub_command_center.cta_action == 'open_support' %}
-              data-click="HubEngine.switchTab" data-click-args='["support"]'
-            {% elif hub_command_center.cta_action == 'open_announcements' %}
-              data-click="HubEngine.switchTab" data-click-args='["announcements"]'
-            {% else %}
-              data-click="HubEngine.switchTab" data-click-args='["schedule"]'
-            {% endif %}
-            class="hub-overview-btn primary"
-          >
-            {% if hub_command_center.cta_action == 'check_in' %}
-              <i data-lucide="shield-alert" class="w-4 h-4"></i>
-            {% elif hub_command_center.cta_action == 'enter_lobby' %}
-              <i data-lucide="swords" class="w-4 h-4"></i>
-            {% elif hub_command_center.cta_action == 'respond_reschedule' %}
-              <i data-lucide="clock-3" class="w-4 h-4"></i>
-            {% elif hub_command_center.cta_action == 'open_bracket' %}
-              <i data-lucide="git-branch" class="w-4 h-4"></i>
-            {% elif hub_command_center.cta_action == 'open_standings' %}
-              <i data-lucide="list-ordered" class="w-4 h-4"></i>
-            {% elif hub_command_center.cta_action == 'open_support' %}
-              <i data-lucide="life-buoy" class="w-4 h-4"></i>
-            {% elif hub_command_center.cta_action == 'open_announcements' %}
-              <i data-lucide="megaphone" class="w-4 h-4"></i>
-            {% else %}
-              <i data-lucide="calendar" class="w-4 h-4"></i>
-            {% endif %}
-            <span>{{ hub_command_center.cta_label }}</span>
-          </button>
-
-          <button id="hub-overview-secondary-btn" type="button" class="hub-overview-btn secondary" data-click="HubEngine.switchTab" data-click-args='["matches"]'>
-            <i data-lucide="swords" class="w-4 h-4" aria-hidden="true"></i>
-            <span>My matches</span>
-          </button>
-
-          {% if clips_enabled %}
-          <button id="hub-overview-clips-btn" type="button" class="hub-overview-btn tertiary" data-click="HubEngine.switchTab" data-click-args='["clips"]'>
-            <i data-lucide="film" class="w-4 h-4" aria-hidden="true"></i>
-            <span>Share Clips</span>
-          </button>
-          {% endif %}
-
-          <button id="hub-overview-spotlight-btn" type="button" class="hub-overview-btn tertiary hub-overview-btn-reveal hidden" data-click="HubEngine.openOutcomeSpotlight">
-            <i data-lucide="sparkles" class="w-4 h-4"></i>
-            <span>Reveal</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="hub-overview-hero-right">
-        <div class="hub-overview-hero-tile" hidden>
-          <div class="hub-overview-hero-tile-head">
-            <p class="hub-overview-hero-tile-label">Status</p>
-            <div class="hub-overview-game-logo-wrap" aria-hidden="true">
-              <img id="hub-overview-game-logo" src="{% static brand.symbol_dark %}" alt="" class="hub-overview-game-logo-img hidden">
-              <i data-lucide="gamepad-2" class="w-4 h-4 text-[color:var(--ol-saffron)]"></i>
-            </div>
-          </div>
-          <p id="hub-overview-hero-outcome" class="hub-overview-hero-tile-value">Standby</p>
-          <p id="hub-overview-hero-game-name" class="hub-overview-hero-tile-sub">{{ game_name|default:'Tournament' }}</p>
-        </div>
-
-        <div class="hub-overview-hero-tile hub-decision-time">
-          <p id="hub-overview-action-time-label" class="hub-overview-hero-tile-label">{{ hub_command_center.countdown_label }}</p>
-          <p id="hub-overview-action-time" class="hub-overview-hero-time" data-match-time="{% if hub_command_center.countdown_mode == 'live' %}live{% elif hub_command_center.countdown_target %}countdown{% endif %}">
-            {% if hub_command_center.countdown_mode == 'live' %}
-              LIVE NOW
-            {% elif hub_command_center.countdown_target %}
-              --:--
-            {% else %}
-              {{ hub_command_center.countdown_text }}
-            {% endif %}
-          </p>
-          <p id="hub-overview-action-hint" class="hub-overview-hero-tile-sub">{{ hub_command_center.hint }}</p>
-        </div>
-      </div>
-    </div>
-  </div>
-
-  <div id="hub-overview-standby-card" class="hub-status-card {% if hub_command_center.show %}hidden{% endif %}" data-tone="{{ hub_participation.tone|default:'info' }}">
-    <div class="hub-state-mark" aria-hidden="true"><i data-lucide="check" class="hub-mark-confirmed"></i><i data-lucide="calendar-clock" class="hub-mark-scheduled"></i><i data-lucide="hourglass" class="hub-mark-waiting"></i><i data-lucide="layout-grid" class="hub-mark-group"></i><i data-lucide="trophy" class="hub-mark-complete"></i></div>
-    <div class="hub-standby-copy">
-    <p id="hub-participation-label" class="hub-status-card-label">{{ hub_participation.label|default:effective_status_display }}</p>
-    <h2 id="hub-participation-title" class="hub-status-card-title">{{ hub_participation.title|default:tournament.name }}</h2>
-    <p id="hub-participation-message" class="hub-status-card-message">{{ hub_participation.message }}</p>
-    <time id="hub-draw-countdown" class="hub-draw-countdown" datetime="{{ hub_participation.draw_at|default:'' }}" {% if not hub_participation.draw_at %}hidden{% endif %} aria-live="off"></time>
-    <div id="hub-participation-next-wrap" class="hub-status-card-next" {% if not hub_participation.next_step %}hidden{% endif %}>
-      <p id="hub-participation-next">{{ hub_participation.next_step }}</p>
-    </div>
-    </div>
-    <a id="hub-participation-link" class="hub-status-card-action"{% if hub_participation.action_url %} href="{{ hub_participation.action_url }}"{% else %} hidden{% endif %}>{{ hub_participation.action_label }}</a>
-    <button type="button" id="hub-participation-action" class="hub-status-card-action" data-click="HubEngine.switchTab" data-click-args='["{{ hub_participation.action_tab|default:'schedule' }}"]'{% if hub_participation.action_url %} hidden{% endif %}>{{ hub_participation.action_label|default:'View schedule' }}</button>
-  </div>
-
-  <section id="hub-overview-my-fixtures" class="hub-ov-fixtures" aria-label="Your upcoming matches" hidden></section>
-
-      </div>
-    </div>
-    <div class="hub-event-context">
-    <div id="hub-overview-group-preview" class="hub-group-preview" hidden></div>
-    <button type="button" id="hub-overview-my-group" class="hub-overview-group-link" data-click="HubEngine.switchTab" data-click-args='["standings"]'{% if not hub_command_center.show or hub_participation.key != 'grouped' %} hidden{% endif %}>
-      <span>My group</span>
-      <strong id="hub-overview-my-group-name">{% if hub_participation.key == 'grouped' %}{{ hub_participation.title }}{% endif %}</strong>
-      <span class="hub-overview-group-arrow" aria-hidden="true">→</span>
-    </button>
-    <div class="hub-event-facts">
-      <div class="hub-event-fact">
-        <span class="hub-event-fact-label">{% if is_team %}Confirmed teams{% else %}Confirmed players{% endif %}</span>
-        <p class="hub-event-fact-value"><span id="hub-reg-count">{{ reg_count }}</span><span id="hub-capacity-label"{% if not hub_show_capacity %} hidden{% endif %}> / {{ tournament.max_participants }}</span></p>
-        <progress id="hub-registration-progress" aria-label="Confirmed entries" max="{{ tournament.max_participants }}" value="{{ reg_count }}"{% if not hub_show_capacity %} hidden{% endif %}></progress>
-      </div>
-      <div class="hub-event-fact">
-        <span class="hub-event-fact-label" id="hub-next-event-label">{{ phase_event.label|default:"Event schedule" }}</span>
-        <div class="hub-event-fact-value hub-event-countdown" id="hub-countdown" data-target="{{ phase_event.target|default:'' }}"{% if not phase_event.target or hub_command_center.show and phase_event.target == hub_command_center.countdown_target %} hidden{% endif %} role="timer" aria-live="off">
-          <span id="hub-cd-hours">--</span>:<span id="hub-cd-minutes">--</span>:<span id="hub-cd-seconds">--</span>
-        </div>
-        <button type="button" class="hub-event-text-button" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>View schedule</button>
-      </div>
-    </div>
-    <details id="hub-upcoming-dates" class="hub-event-upcoming"{% if not phase_event.upcoming %} hidden{% endif %}>
-      <summary>Upcoming dates <i data-lucide="chevron-down" aria-hidden="true"></i></summary>
-      <ul id="hub-later-milestones" class="hub-event-milestones">
-        {% for item in phase_event.upcoming %}
-        <li>{{ item.label }} <time datetime="{{ item.target }}">{{ item.display }}</time></li>
-        {% endfor %}
-      </ul>
-    </details>
+        class="hx-btn hx-btn--primary"
+      >
+        <i data-lucide="{% if hub_command_center.cta_action == 'check_in' %}shield-check{% elif hub_command_center.cta_action == 'enter_lobby' %}swords{% elif hub_command_center.cta_action == 'respond_reschedule' %}clock-3{% elif hub_command_center.cta_action == 'open_bracket' %}git-branch{% elif hub_command_center.cta_action == 'open_standings' %}list-ordered{% elif hub_command_center.cta_action == 'open_support' %}life-buoy{% elif hub_command_center.cta_action == 'open_announcements' %}megaphone{% else %}calendar{% endif %}" aria-hidden="true"></i>
+        <span>{{ hub_command_center.cta_label }}</span>
+      </button>
+      <button id="hub-overview-secondary-btn" type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.switchTab" data-click-args='["matches"]'>
+        <i data-lucide="swords" aria-hidden="true"></i><span>My matches</span>
+      </button>
+      <button id="hub-overview-spotlight-btn" type="button" class="hx-btn hx-btn--quiet hidden" data-click="HubEngine.openOutcomeSpotlight">
+        <i data-lucide="sparkles" aria-hidden="true"></i><span>Reveal</span>
+      </button>
     </div>
   </section>
 
-  {% if hub_primary_alert %}
-  <aside class="hub-event-alert" aria-label="Latest personal alert">
-    <i data-lucide="{{ hub_primary_alert.icon }}" aria-hidden="true"></i>
+  <section id="hub-overview-standby-card" class="hx-card hx-standby{% if hub_command_center.show %} hidden{% endif %}" data-tone="{{ hub_participation.tone|default:'info' }}">
+    <span class="hx-glyph" aria-hidden="true"><i data-lucide="check" class="hx-glyph__success"></i><i data-lucide="calendar-clock" class="hx-glyph__info"></i><i data-lucide="hourglass" class="hx-glyph__warning"></i><i data-lucide="trophy" class="hx-glyph__gold"></i></span>
+    <div class="hx-standby__t">
+      <p id="hub-participation-label" class="hx-eyebrow">{{ hub_participation.label|default:effective_status_display }}</p>
+      <h2 id="hub-participation-title">{{ hub_participation.title|default:tournament.name }}</h2>
+      <p id="hub-participation-message">{{ hub_participation.message }}</p>
+      <time id="hub-draw-countdown" class="hx-standby__draw" datetime="{{ hub_participation.draw_at|default:'' }}" {% if not hub_participation.draw_at %}hidden{% endif %} aria-live="off"></time>
+      <p id="hub-participation-next" class="hx-standby__next"{% if not hub_participation.next_step %} hidden{% endif %}>{{ hub_participation.next_step }}</p>
+    </div>
+    <a id="hub-participation-link" class="hx-btn hx-btn--primary"{% if hub_participation.action_url %} href="{{ hub_participation.action_url }}"{% else %} hidden{% endif %}>{{ hub_participation.action_label }}</a>
+    <button type="button" id="hub-participation-action" class="hx-btn hx-btn--primary" data-click="HubEngine.switchTab" data-click-args='["{{ hub_participation.action_tab|default:'schedule' }}"]'{% if hub_participation.action_url %} hidden{% endif %}>{{ hub_participation.action_label|default:'View schedule' }}</button>
+  </section>
+
+  {% if hub_primary_alert and not hub_command_center.show %}{# the next-step card already says it #}
+  <aside class="hx-card hx-alert" aria-label="Latest personal alert">
+    <span class="hx-glyph" data-tone="warning" aria-hidden="true"><i data-lucide="{{ hub_primary_alert.icon }}"></i></span>
     <div><h2>{{ hub_primary_alert.title }}</h2><p>{{ hub_primary_alert.body }}</p></div>
-    {% if hub_primary_alert.target_url %}<a href="{{ hub_primary_alert.target_url }}" class="hub-event-utility">{{ hub_primary_alert.action_label }}</a>{% endif %}
+    {% if hub_primary_alert.target_url %}<a href="{{ hub_primary_alert.target_url }}" class="hx-btn hx-btn--quiet">{{ hub_primary_alert.action_label }}</a>{% endif %}
   </aside>
   {% endif %}
 
-  <section class="hub-event-overview-grid">
-    <div class="hub-editorial-feed">
-    {% if not is_staff_view %}
-    {% if is_post_completion %}
-    <div id="hub-overview-final-result-card" class="lg:col-span-7 hub-overview-intel-card hub-overview-system-card premium-glass-card">
-      <div class="hub-overview-card-head hub-overview-card-head--compact">
-        <div class="hub-overview-section-title">
-          <p class="hub-overview-title-eyebrow">Tournament Result</p>
-          <h3 class="hub-overview-card-title">
-            <span class="hub-overview-title-icon is-cyan" aria-hidden="true">
-              <i data-lucide="trophy" class="w-4 h-4"></i>
-            </span>
-            <span class="hub-overview-title-text">{{ hub_command_center.title|default:'Tournament Completed' }}</span>
-          </h3>
-        </div>
-        <span class="hub-overview-action-badge success">Completed</span>
-      </div>
+  <section id="hub-overview-my-fixtures" class="hx-fixtures" aria-label="Your upcoming matches" hidden></section>
 
-      <div class="p-5 md:p-6 space-y-4">
-        {% if hub_command_center.outcome_state == 'champion' %}
-        <p class="text-sm text-emerald-300 font-bold">{{ hub_command_center.subtitle }}</p>
-        {% elif hub_command_center.outcome_state == 'runner_up' or hub_command_center.outcome_state == 'third_place' %}
-        <p class="text-sm text-amber-200 font-bold">{{ hub_command_center.subtitle }}</p>
-        {% else %}
-        <p class="text-sm text-zinc-300">{{ hub_command_center.subtitle|default:'Final standings and prizes are now available.' }}</p>
-        {% endif %}
-
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          {% if hub_command_center.champion_name %}
-          <div class="rounded-xl border border-amber-300/25 bg-amber-300/5 px-4 py-3">
-            <p class="text-xs font-bold text-amber-300">Champion</p>
-            <p class="mt-1 text-sm font-bold text-white truncate">{{ hub_command_center.champion_name }}</p>
-          </div>
-          {% endif %}
-          {% if hub_command_center.runner_up_name %}
-          <div class="rounded-xl border border-zinc-300/15 bg-zinc-500/5 px-4 py-3">
-            <p class="text-xs font-bold text-zinc-300">Runner-Up</p>
-            <p class="mt-1 text-sm font-bold text-white truncate">{{ hub_command_center.runner_up_name }}</p>
-          </div>
-          {% endif %}
-          {% if hub_command_center.third_place_name %}
-          <div class="rounded-xl border border-orange-300/15 bg-orange-300/5 px-4 py-3">
-            <p class="text-xs font-bold text-orange-300">Third Place</p>
-            <p class="mt-1 text-sm font-bold text-white truncate">{{ hub_command_center.third_place_name }}</p>
-          </div>
-          {% endif %}
-        </div>
-
-        <div class="hub-overview-intel-actions">
-          <button type="button" data-click="HubEngine.switchTab" data-click-args='["results-achievements"]' class="hub-overview-intel-action-btn">
-            View Hall of Champions
-          </button>
-          {% if hub_has_claimable_prize %}
-          <button type="button" data-click="HubEngine.switchTab" data-click-args='["results-achievements"]' class="hub-overview-intel-action-btn secondary">
-            Claim Prize
-          </button>
-          {% endif %}
-          <button type="button" data-click="HubEngine.switchTab" data-click-args='["bracket"]' class="hub-overview-intel-action-btn secondary">
-            View Bracket
-          </button>
-        </div>
-      </div>
-    </div>
-    {% else %}
-    <details id="hub-overview-intel-card" class="{% if not hub_command_center.match_id %}hidden {% endif %}lg:col-span-7 hub-overview-intel-card hub-overview-system-card premium-glass-card">
-      <summary class="hub-overview-card-head hub-overview-card-head--compact">
-        <div class="hub-overview-section-title">
-          <h3 class="hub-overview-card-title">
-            <span class="hub-overview-title-icon is-cyan" aria-hidden="true">
-              <i data-lucide="radar" class="w-4 h-4"></i>
-            </span>
-            <span id="hub-overview-intel-title" class="hub-overview-title-text">Match insights</span>
-          </h3>
-        </div><i data-lucide="chevron-down" aria-hidden="true" class="hub-insight-chevron"></i>
-      </summary>
-
-      <div class="hub-overview-intel-shell">
-        <div class="hub-overview-intel-top">
-          <div class="hub-overview-intel-profile">
-            <div class="hub-overview-intel-avatar" aria-hidden="true">
-              <img id="hub-overview-intel-avatar" src="{% static brand.symbol_dark %}" alt="" class="hub-overview-intel-avatar-img hidden">
-              <span id="hub-overview-intel-avatar-fallback" class="hub-overview-intel-avatar-fallback">OP</span>
-            </div>
-
-            <div class="hub-overview-intel-opponent-meta min-w-0">
-              <p id="hub-overview-intel-opponent" class="hub-overview-intel-opponent">Stand By</p>
-              <p id="hub-overview-intel-stage" class="hub-overview-intel-context">No verified matchup is available yet.</p>
-              <p id="hub-overview-intel-kicker" class="hidden"></p>
-              <p id="hub-overview-intel-micro-label" class="hidden"></p>
-              <div id="hub-overview-intel-signals" class="hidden"></div>
-            </div>
-          </div>
-
-          <div id="hub-overview-intel-view-toggle" class="hub-overview-intel-view-toggle" role="tablist" aria-label="Intel mode">
-            <button id="hub-overview-intel-toggle-opponent" type="button" data-click="HubEngine.setOverviewIntelView" data-click-args='["opponent"]' class="hub-overview-intel-toggle-btn" aria-pressed="false">Scouting</button>
-            <button id="hub-overview-intel-toggle-my" type="button" data-click="HubEngine.setOverviewIntelView" data-click-args='["my"]' class="hub-overview-intel-toggle-btn active" aria-pressed="true">My Snapshot</button>
-          </div>
-        </div>
-
-        <div class="hub-overview-intel-form-row">
-          <p class="hub-overview-intel-form-label">Recent Form</p>
-          <div id="hub-overview-intel-form" class="hub-overview-intel-form">
-            <span class="hub-overview-form-pill muted">-</span>
-            <span class="hub-overview-form-pill muted">-</span>
-            <span class="hub-overview-form-pill muted">-</span>
-            <span class="hub-overview-form-pill muted">-</span>
-          </div>
-        </div>
-
-        <div class="hub-overview-intel-stats-clean">
-          <div class="hub-overview-intel-stat-clean">
-            <p id="hub-overview-intel-stat-winrate-label" class="hub-overview-intel-stat-label">Win Rate</p>
-            <p id="hub-overview-intel-stat-winrate" class="hub-overview-intel-stat-value">—</p>
-          </div>
-          <div class="hub-overview-intel-stat-clean">
-            <p id="hub-overview-intel-stat-record-label" class="hub-overview-intel-stat-label">Avg Goals / Match</p>
-            <p id="hub-overview-intel-stat-record" class="hub-overview-intel-stat-value">—</p>
-          </div>
-          <div class="hub-overview-intel-stat-clean">
-            <p id="hub-overview-intel-stat-live-label" class="hub-overview-intel-stat-label">Clean Sheets</p>
-            <p id="hub-overview-intel-stat-live" class="hub-overview-intel-stat-value">—</p>
-          </div>
-        </div>
-
-        <p id="hub-overview-intel-note" class="hub-overview-intel-support-line">No verified matchup is available yet.</p>
-        <p id="hub-overview-intel-note-title" class="hidden"></p>
-
-        <div class="hub-overview-intel-actions">
-          <button type="button" data-click="HubEngine.switchTab" data-click-args='["matches"]' class="hub-overview-intel-action-btn">
-            Open Matches
-          </button>
-          <button type="button" data-click="HubEngine.switchTab" data-click-args='["bracket"]' class="hub-overview-intel-action-btn secondary">
-            View Bracket
-          </button>
-        </div>
-      </div>
-    </details>
-    {% endif %}
-    {% endif %}
-    <div class="lg:col-span-5 hub-overview-feed-card hub-overview-system-card premium-glass-card">
-      <div class="hub-overview-card-head hub-overview-card-head--compact">
-        <div class="hub-overview-section-title">
-
-          <h3 class="hub-overview-card-title">
-            <span class="hub-overview-title-icon hub-overview-title-icon--ghost is-cyan" aria-hidden="true">
-              <i data-lucide="radio" class="w-4 h-4"></i>
-            </span>
-            <span class="hub-overview-title-text">Announcements</span>
-          </h3>
-        </div>
-        <button type="button" data-click="HubEngine.switchTab" data-click-args='["announcements"]' class="hub-overview-chip-btn">All updates</button>
-      </div>
-
-      <div id="hub-overview-announcements-feed" class="space-y-0">
-        {% for ann in announcements|slice:":5" %}
-        <article class=" hub-overview-ann-item {% if forloop.first %} latest {% endif %}">
-          <div class=" hub-overview-ann-icon {% if ann.type == 'urgent' %} urgent {% elif ann.type == 'warning' %} warning {% elif ann.type == 'success' %} success {% else %} info {% endif %}">
-            <i data-lucide="{{ ann.icon|default:'megaphone' }}" class="w-3.5 h-3.5"></i>
-          </div>
-          <div class="flex-1 min-w-0">
-            <div class="flex justify-between gap-3 mb-1">
-              <p class="hub-overview-ann-title text-xs md:text-sm font-bold text-white truncate">{{ ann.title|default:'Announcement' }}</p>
-              <span class="hub-overview-ann-time text-xs md:text-xs text-gray-500 whitespace-nowrap" data-ann-created-at="{{ ann.created_at|default:'' }}">{{ ann.time_ago }}</span>
-            </div>
-            <p class="hub-overview-ann-body text-xs text-zinc-400 leading-relaxed">{{ ann.message }}</p>
-          </div>
-        </article>
-        {% empty %}
-        <div class="text-center py-8">
-          <p class="hub-event-muted">Organizer updates will appear here.</p>
-        </div>
-        {% endfor %}
-      </div>
-    </div>
-    </div>
-    {% if not is_staff_view %}
-    <aside class="lg:col-span-4 hub-overview-id-pass hub-overview-system-card premium-glass-card p-5 md:p-6 flex flex-col justify-between">
-      <div class="flex justify-between items-start">
-        <div class="pr-2 min-w-0">
-          <p class="hub-overview-title-eyebrow mb-1">Your entry</p>
-          <h3 class="hub-overview-pass-name">{{ hub_official_pass.display_name }}</h3>
-          <p class="hub-overview-pass-meta">{{ hub_official_pass.participant_label }}</p>
-        </div>
-        <div class="hub-overview-pass-qr">
-          <i data-lucide="qr-code" class="w-5 h-5 md:w-6 md:h-6 text-zinc-300"></i>
-        </div>
-      </div>
-
-      <div class="mt-5 md:mt-6 space-y-1">
-        <div class="hub-overview-pass-row">
-          <span class="text-xs md:text-xs text-zinc-500">Entry</span>
-          <span class=" text-xs md:text-xs font-bold {% if hub_official_pass.entry_verified %} text-[#66FFAE] {% else %} text-amber-300 {% endif %} flex items-center gap-1.5 ">
-            <i data-lucide="{% if hub_official_pass.entry_verified %}check-circle{% else %}hourglass{% endif %}" class="w-3.5 h-3.5"></i>
-            {{ hub_official_pass.entry_status_label }}
-          </span>
-        </div>
-        <div class="hub-overview-pass-row">
-          <span class="text-xs md:text-xs text-zinc-500">Fee</span>
-          <span class="text-xs md:text-xs font-bold text-white">{{ hub_official_pass.fee_text }}</span>
-        </div>
-        <button id="openTicketModal" type="button" data-click="HubEngine.openTicketModal" class="hub-overview-btn tertiary w-full mt-2 justify-center">
-          <i data-lucide="ticket" class="w-4 h-4"></i>
-          View entry pass
-        </button>
-      </div>
-    </aside>
-    {% endif %}
-  </section>
-
-  <section class="hub-overview-resources grid grid-cols-1 gap-5">
-    <div class="hub-overview-lower-card hub-overview-system-card premium-glass-card">
-      <div class="hub-overview-card-head hub-overview-card-head--compact">
-        <div class="hub-overview-section-title">
-          <h3 class="hub-overview-card-title">
-            <span class="hub-overview-title-icon hub-overview-title-icon--ghost is-amber" aria-hidden="true">
-              <i data-lucide="book-open" class="w-4 h-4"></i>
-            </span>
-            <span class="hub-overview-title-text">Rules and Resources</span>
-          </h3>
-        </div>
-      </div>
-
-      <div class="hub-resource-links">
-        <button type="button" data-click="HubEngine.switchTab" data-click-args='["rulebook"]' class="hub-overview-resource-item">
-          <div class="hub-overview-resource-icon danger">
-            <i data-lucide="shield-alert" class="w-4 h-4"></i>
-          </div>
-          <div class="hub-overview-resource-copy">
-            <p class="text-xs font-bold text-white">Rulebook</p>
-            <p class="text-xs md:text-xs text-gray-500">How matches are played and reported.</p>
-          </div>
-          <span class="hub-overview-resource-arrow" aria-hidden="true">
-            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
-          </span>
-        </button>
-
-        <button type="button" data-click="HubEngine.switchTab" data-click-args='["schedule"]' class="hub-overview-resource-item">
-          <div class="hub-overview-resource-icon warning">
-            <i data-lucide="clock" class="w-4 h-4"></i>
-          </div>
-          <div class="hub-overview-resource-copy">
-            <p class="text-xs font-bold text-white">Schedule</p>
-            <p class="text-xs md:text-xs text-gray-500">Dates and match times.</p>
-          </div>
-          <span class="hub-overview-resource-arrow" aria-hidden="true">
-            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
-          </span>
-        </button>
-
-        <button type="button" data-click="HubEngine.switchTab" data-click-args='["support"]' class="hub-overview-resource-item">
-          <div class="hub-overview-resource-icon info">
-            <i data-lucide="life-buoy" class="w-4 h-4"></i>
-          </div>
-          <div class="hub-overview-resource-copy">
-            <p class="text-xs font-bold text-white">Support and Disputes</p>
-            <p class="text-xs md:text-xs text-gray-500">Ask the organizer or report a problem.</p>
-          </div>
-          <span class="hub-overview-resource-arrow" aria-hidden="true">
-            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
-          </span>
-        </button>
-      </div>
-
+  {% if is_post_completion and not is_staff_view %}
+  <section id="hub-overview-final-result-card" class="hx-card hx-final">
+    <header class="hx-card__h"><h2>{{ hub_command_center.title|default:'Tournament complete' }}</h2></header>
+    <p class="hx-final__line">{{ hub_command_center.subtitle|default:'Final standings and prizes are now available.' }}</p>
+    <ol class="hx-podium">
+      {% if hub_command_center.champion_name %}<li class="is-1"><span class="hx-medal">1</span><b>{{ hub_command_center.champion_name }}</b><small>Champion</small></li>{% endif %}
+      {% if hub_command_center.runner_up_name %}<li class="is-2"><span class="hx-medal">2</span><b>{{ hub_command_center.runner_up_name }}</b><small>Runner-up</small></li>{% endif %}
+      {% if hub_command_center.third_place_name %}<li class="is-3"><span class="hx-medal">3</span><b>{{ hub_command_center.third_place_name }}</b><small>Third place</small></li>{% endif %}
+    </ol>
+    <div class="hx-final__a">
+      <button type="button" data-click="HubEngine.switchTab" data-click-args='["results-achievements"]' class="hx-btn hx-btn--primary">{% if hub_has_claimable_prize %}Claim prize{% else %}Hall of champions{% endif %}</button>
+      <button type="button" data-click="HubEngine.switchTab" data-click-args='["bracket"]' class="hx-btn hx-btn--quiet">Bracket</button>
     </div>
   </section>
+  {% endif %}
+
+
+  </div>
+  <aside class="hx-col hx-col--side">
+
+  <div class="hx-tiles">
+    <button type="button" id="hub-overview-group-preview" class="hx-card hx-tile" data-click="HubEngine.switchTab" data-click-args='["standings"]' hidden></button>
+    {% if not is_staff_view %}{# entry pass: the QR stays one tap away #}
+    <button type="button" id="openTicketModal" class="hx-card hx-tile" data-click="HubEngine.openTicketModal" data-tone="{% if hub_official_pass.entry_verified %}success{% else %}warning{% endif %}">
+      <span class="hx-tile__h"><i data-lucide="ticket" aria-hidden="true"></i>Entry</span>
+      <b class="hx-tile__big">{{ hub_official_pass.entry_status_label }}</b>
+      <span class="hx-tile__s">{{ hub_official_pass.display_name }}</span>
+    </button>
+    {% endif %}
+    {% if effective_status == 'registration_open' or effective_status == 'published' %}{# entries matter only while they are open #}
+    <div class="hx-card hx-tile">
+      <span class="hx-tile__h"><i data-lucide="users" aria-hidden="true"></i>{% if is_team %}Teams{% else %}Players{% endif %}</span>
+      <b class="hx-tile__big"><span id="hub-reg-count">{{ reg_count }}</span><small id="hub-capacity-label"{% if not hub_show_capacity %} hidden{% endif %}> / {{ tournament.max_participants }}</small></b>
+      <progress id="hub-registration-progress" class="hx-bar" aria-label="Confirmed entries" max="{{ tournament.max_participants }}" value="{{ reg_count }}"{% if not hub_show_capacity %} hidden{% endif %}></progress>
+    </div>
+    {% endif %}
+    <div class="hx-card hx-tile">
+      <span class="hx-tile__h"><i data-lucide="calendar-clock" aria-hidden="true"></i><span id="hub-next-event-label">{{ phase_event.label|default:"Schedule" }}</span></span>
+      <b id="hub-countdown" class="hx-tile__big" data-target="{{ phase_event.target|default:'' }}"{% if not phase_event.target or hub_command_center.show and phase_event.target == hub_command_center.countdown_target %} hidden{% endif %} role="timer" aria-live="off"><span id="hub-cd-hours">--</span>:<span id="hub-cd-minutes">--</span>:<span id="hub-cd-seconds">--</span></b>
+      <button type="button" class="hx-link" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Schedule</button>
+      <ul id="hub-later-milestones" class="hx-miles"{% if not phase_event.upcoming %} hidden{% endif %}>
+        {% for item in phase_event.upcoming %}<li>{{ item.label }} <time datetime="{{ item.target }}">{{ item.display }}</time></li>{% endfor %}
+      </ul>
+    </div>
+  </div>
+
+  {% if hub_lifecycle_pipeline.steps %}
+  <section class="hx-card hx-road" aria-label="Road to the trophy">
+    <header class="hx-card__h"><h2>Road to the trophy</h2></header>
+    <ol>
+      {% for step in hub_lifecycle_pipeline.steps %}
+      <li class="{% if step.completed %}is-done{% elif step.active %}is-now{% endif %}{% if step.key == 'rewards' %} is-cup{% endif %}"{% if step.active %} aria-current="step"{% endif %}>
+        <span class="hx-road__dot"><i data-lucide="{% if step.completed %}check{% else %}{{ step.icon }}{% endif %}" aria-hidden="true"></i></span><b>{{ step.label }}</b>
+      </li>
+      {% endfor %}
+    </ol>
+  </section>
+  {% endif %}
+
+  <section class="hx-card hx-feed" aria-labelledby="hx-feed-title">
+    <header class="hx-card__h">
+      <h2 id="hx-feed-title">Updates</h2>
+      <button type="button" data-click="HubEngine.switchTab" data-click-args='["announcements"]' class="hx-link">All</button>
+    </header>
+    <div id="hub-overview-announcements-feed">
+      {% for ann in announcements|slice:":4" %}
+      <article class="hx-note{% if ann.type == 'urgent' %} is-urgent{% elif ann.type == 'warning' %} is-warning{% endif %}">
+        <span class="hx-note__i" aria-hidden="true"><i data-lucide="{{ ann.icon|default:'megaphone' }}"></i></span>
+        <div><p class="hx-note__t">{{ ann.title|default:'Announcement' }}</p><p class="hx-note__b">{{ ann.message }}</p></div>
+        <time class="hx-note__time" data-ann-created-at="{{ ann.created_at|default:'' }}">{{ ann.time_ago }}</time>
+      </article>
+      {% empty %}
+      <p class="hx-empty">Organizer updates will appear here.</p>
+      {% endfor %}
+    </div>
+  </section>
+
+  </aside>
+  </div>
 </div>

@@ -38,6 +38,7 @@ from apps.tournaments.models import Match, MatchResultSubmission
 from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.services.match_lobby_service import (
     LOBBY_OPENS_BEFORE_MINUTES,
+    public_lobby_info,
     resolve_participant_lobby_access,
 )
 from apps.tournaments.services.lobby_policy_profile import (
@@ -1757,6 +1758,13 @@ def _build_room_payload(
     user_side = access.get("user_side")
     is_host = user_side == 1
     workflow_payload = _safe_dict(workflow)
+    # The platform's auto-generated match code is not a room number: show one only once the host has entered it.
+    shown_info = public_lobby_info(lobby_info)
+    if str(_safe_dict(lobby_info).get("lobby_code") or "").strip() and not shown_info.get("lobby_code"):
+        creds = dict(_safe_dict(workflow_payload.get("credentials")))
+        creds["lobby_code"] = ""
+        workflow_payload["credentials"] = creds
+        lobby_info = shown_info
     workflow_payload["phase_order"] = _safe_list(runtime.get("phase_order"))
     _resolved_phase1_kind = str(runtime.get("phase1_kind") or workflow_payload.get("phase1_kind") or "none")
     workflow_payload["phase1_kind"] = _resolved_phase1_kind
@@ -2855,6 +2863,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
             workflow["credentials"] = credentials
 
             lobby_info["lobby_code"] = str(credentials.get("lobby_code") or "")
+            lobby_info["auto_created"] = False
             lobby_info["room_number"] = str(credentials.get("lobby_code") or "")
             lobby_info["code"] = str(credentials.get("lobby_code") or "")
             lobby_info["password"] = str(credentials.get("password") or "")
@@ -2910,7 +2919,7 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
 
             # Ensure lobby credentials exist before going live (unless admin override)
             credentials = _safe_dict(workflow.get("credentials"))
-            if not credentials.get("lobby_code") and not is_admin_mode:
+            if not public_lobby_info({**lobby_info, "lobby_code": credentials.get("lobby_code") or ""}).get("lobby_code") and not is_admin_mode:
                 raise ValueError("Lobby credentials must be shared before starting the match.")
 
             # Time gate: participants cannot start the match before scheduled kickoff.

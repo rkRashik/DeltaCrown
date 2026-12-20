@@ -1,0 +1,106 @@
+/* Platform light theme. Pages that support it include partials/ol_theme_boot.html, which sets html[data-ol-theme]
+   before paint; every other page has no attribute and stays dark. This file holds the theme switch and the light
+   look of the shared chrome (header, bottom bar, drawer, search, menus, footer). Page bodies read
+   competition-tokens.css. The chrome templates use inline colours, so some rules here need !important. */
+.ol-theme-toggle { display: none; }
+html[data-ol-theme] .ol-theme-toggle { display: flex; }
+.ol-theme-toggle svg { transition: transform .5s cubic-bezier(.2, .8, .2, 1), opacity .3s; }
+html[data-ol-theme="light"] .ol-theme-toggle .i-sun, html[data-ol-theme="dark"] .ol-theme-toggle .i-moon { display: none; }
+html[data-ol-theme] .ol-theme-toggle:active svg { transform: rotate(-40deg) scale(.85); }
+
+html[data-ol-theme="light"] {
+  --ol-canvas: #f2f1ee;
+  --ol-surface: #ffffff;
+  --ol-surface-raised: #f7f6f3;
+  --ol-ivory: #121314;
+  --ol-text: #121314;
+  --ol-text-muted: #635d54;
+  --ol-hairline: #e3e0d9;
+  --ol-border: #d9d5cd;
+  --ol-border-strong: #b8b3aa;
+  --ol-page: #f2f1ee;
+  --ol-copy: #121314;
+  --ol-accent: #8a5f1e;
+  --ol-focus: #8a5f1e;
+}
+html[data-ol-theme="light"] body { background: #f2f1ee !important; color: #121314; }
+/* Saffron fills keep dark text; the canvas token they read is light here. */
+html[data-ol-theme="light"] :is(.ol-btn--primary, .ol-btn--primary:hover, .ol-primary-button, .dc-cc .btn-primary) { color: #17120a; }
+html[data-ol-theme="light"] .ol-logo--auto .ol-logo__dark { display: none; }
+html[data-ol-theme="light"] .ol-logo--auto .ol-logo__light { display: block !important; }
+
+/* Header, phone header, bottom bar: frosted paper instead of smoked glass. */
+html[data-ol-theme="light"] #dc-navbar,
+html[data-ol-theme="light"] #dc-navbar.scrolled {
+  background: rgb(248 247 244 / .86) !important;
+  border-bottom: 1px solid rgb(18 19 20 / .08) !important;
+  box-shadow: 0 1px 0 rgb(255 255 255 / .8) inset, 0 8px 24px -16px rgb(18 19 20 / .18) !important;
+}
+html[data-ol-theme="light"] :is(#dc-mobile-header, #dc-bottom-nav) {
+  background: rgb(248 247 244 / .96) !important;
+  border-color: rgb(18 19 20 / .08) !important;
+}
+html[data-ol-theme="light"] #dc-navbar :is(a, button):focus-visible { outline-color: #8a5f1e; }
+html[data-ol-theme="light"] :is(.dcv4-navbtn, .dcv4-nlink) { color: #5b564e; }
+html[data-ol-theme="light"] :is(.dcv4-navbtn, .dcv4-nlink):is(:hover, .active) { color: #121314; }
+html[data-ol-theme="light"] :is(.dcv4-navbtn, .dcv4-nlink):hover { background: rgb(18 19 20 / .05); }
+html[data-ol-theme="light"] .dcv4-activedot { background: #8a5f1e; }
+html[data-ol-theme="light"] :is(.dcv4-icon-btn, .dcv4-disclosure, .dcv4-micon, #dc-mobile-menu-toggle) { color: #4a453e !important; }
+html[data-ol-theme="light"] :is(.dcv4-icon-btn, .dcv4-disclosure, .dcv4-avatar-btn):hover,
+html[data-ol-theme="light"] .dcv4-micon:active { background: rgb(18 19 20 / .06); color: #121314 !important; }
+html[data-ol-theme="light"] .dcv4-actions > div[style*="width:1px"] { background: rgb(18 19 20 / .12) !important; }
+
+/* Menus and the search sheet. */
+html[data-ol-theme="light"] :is(.dcv4-menu, #dc-search-modal) {
+  background: #fff !important;
+  border-color: #e3e0d9 !important;
+  box-shadow: 0 24px 60px -20px rgb(18 19 20 / .3), 0 0 0 1px rgb(18 19 20 / .06) !important;
+}
+html[data-ol-theme="light"] :is(.dcv4-mi-title, .dcv4-mi-flat) { color: #121314; }
+html[data-ol-theme="light"] .dcv4-mi-sub { color: #635d54; }
+html[data-ol-theme="light"] .dcv4-menu-item:hover { background: rgb(18 19 20 / .05); }
+html[data-ol-theme="light"] .dcv4-menu-sep { background: rgb(18 19 20 / .08); }
+html[data-ol-theme="light"] .dcv4-mi-danger { color: #a61d12; }
+html[data-ol-theme="light"] #dc-search-overlay { background: rgb(18 19 20 / .28); }
+html[data-ol-theme="light"] :is(#dc-navbar, #dc-mobile-drawer, #dc-search-overlay) [style*="color:#F4F6FA"] { color: #121314 !important; }
+html[data-ol-theme="light"] :is(#dc-navbar, #dc-mobile-drawer, #dc-search-overlay) [style*="color:#A7A198"] { color: #635d54 !important; }
+html[data-ol-theme="light"] #dc-search-overlay [style*="background:#2C2C2E"] { background: #efede8 !important; border-color: #e3e0d9 !important; }
+html[data-ol-theme="light"] #dc-search-overlay [style*="border-bottom"] { border-color: rgb(18 19 20 / .08) !important; }
+
+/* Bottom bar tabs: idle icons and labels at AA on paper, the active tab in deep gold. */
+html[data-ol-theme="light"] .dcv4-tab svg[stroke="#A7A198"] { stroke: #635d54; }
+html[data-ol-theme="light"] .dcv4-tab span[style*="#A7A198"] { color: #635d54 !important; }
+html[data-ol-theme="light"] .dcv4-tab.active svg { stroke: #8a5f1e; }
+html[data-ol-theme="light"] .dcv4-tab.active span[style*="#E2B761"] { color: #8a5f1e !important; }
+html[data-ol-theme="light"] .dcv4-tab-ind { background: #8a5f1e; }
+html[data-ol-theme="light"] .dcv4-tab-livedot { border-color: #f8f7f4; }
+
+/* Drawer. */
+html[data-ol-theme="light"] #dc-mobile-drawer { background: #fff !important; border-left-color: #e3e0d9 !important; }
+html[data-ol-theme="light"] #dc-mobile-drawer > div[style*="border-"] { border-color: rgb(18 19 20 / .08) !important; }
+html[data-ol-theme="light"] .dcv4-drawer-ico { background: rgb(18 19 20 / .05); }
+html[data-ol-theme="light"] .dcv4-drawer-item:active { background: rgb(18 19 20 / .05); }
+html[data-ol-theme="light"] .dcv4-drawer-close { color: #4a453e; background: rgb(18 19 20 / .05); }
+html[data-ol-theme="light"] .ol-drawer-heading { color: #635d54; }
+html[data-ol-theme="light"] .ol-drawer-link { color: #121314; }
+html[data-ol-theme="light"] .ol-drawer-ico { color: #635d54; }
+html[data-ol-theme="light"] #dc-backdrop { background: rgb(18 19 20 / .3) !important; }
+
+/* Footer: the legacy markup uses fixed utility colours. */
+html[data-ol-theme="light"] .ol-footer-legacy { background: #ebe9e4; border-top-color: #e3e0d9; }
+html[data-ol-theme="light"] .ol-footer-legacy :is(.text-white, .text-gray-200, .text-gray-300) { color: #121314; }
+html[data-ol-theme="light"] .ol-footer-legacy :is(.text-gray-400, .text-gray-500) { color: #5b564e; }
+html[data-ol-theme="light"] .ol-footer-legacy :is(.text-gray-600, .text-gray-700) { color: #5f594f; }
+html[data-ol-theme="light"] .ol-footer-legacy .text-red-400 { color: #a61d12; }
+html[data-ol-theme="light"] .ol-footer-legacy :is(.text-dc-cyan, .text-dc-gold, .text-dc-purple) { color: #7d5518; }
+html[data-ol-theme="light"] .ol-footer-legacy .bg-gray-600 { background: #b8b3aa; }
+html[data-ol-theme="light"] .ol-footer-legacy .bg-white\/5 { background: rgb(18 19 20 / .04); }
+html[data-ol-theme="light"] .ol-footer-legacy :is(.border-white\/10, .border-white\/5) { border-color: rgb(18 19 20 / .1); }
+html[data-ol-theme="light"] .ol-footer-legacy a:hover { color: #121314; }
+
+/* Shared chrome pieces whose colours were tuned for dark only. */
+html[data-ol-theme="light"] .dcv4-live { color: #a61d12; background: rgb(166 29 18 / .08); border-color: rgb(166 29 18 / .22); }
+html[data-ol-theme="light"] .dcv4-signup { color: #17120a !important; }
+html[data-ol-theme="light"] .skip-link { background: #ffffff; color: #121314; border-color: rgb(18 19 20 / .16); }
+
+@media (prefers-reduced-motion: reduce) { .ol-theme-toggle svg { transition: none; } }

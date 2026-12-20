@@ -1,0 +1,27 @@
+{% load tournament_filters %}{% with d=m.dx %}
+<a class="dx-sb k-{{ dx.kind }}" href="{{ d.href|default:'#' }}" aria-label="Open the Match Center for {{ m.team1_name|default:'TBD' }} vs {{ m.team2_name|default:'TBD' }}">
+  <span class="dx-sb__bg" aria-hidden="true"></span>
+  {% if dx.kind == 'br' %}
+  <div class="dx-sb__lobby">
+    <span class="dx-plate" style="--s:48px;--h:{{ d.ts|stringformat:'s'|slice:'-3:' }}" aria-hidden="true"><i>{{ d.map|default:'L'|slice:':1' }}</i></span>
+    <div><b>{{ d.map|default:d.stage }}</b><span>{% if d.map %}{{ d.stage }} · {% endif %}{{ d.time }}</span></div>
+  </div>
+  <div class="dx-sb__squads">{% if not d.tbd1 %}<span>{% dx_av m.team1_name m.team1_logo_url 28 %}{{ m.team1_name }}</span>{% endif %}{% if not d.tbd2 %}<span>{% dx_av m.team2_name m.team2_logo_url 28 %}{{ m.team2_name }}</span>{% endif %}</div>
+  <div class="dx-sb__meta"><span class="dx-sb__clk t-{{ d.tone }}">{% if d.tone == 'live' %}<span class="dx-dot is-pulse t-live" aria-hidden="true"></span>Live now{% elif d.tone == 'done' %}Finished{% else %}{{ dx.terms.start }} {{ d.time }}{% endif %}</span></div>
+  {% else %}
+  <div class="dx-sb__row">
+    <div class="dx-sb__tm{% if d.winner == 2 %} is-lose{% endif %}">{% dx_av m.team1_name m.team1_logo_url 60 %}<b>{{ m.team1_name|default:'TBD' }}</b></div>
+    <div class="dx-sb__mid">
+      {% if d.scores %}
+      <div class="dx-sb__sc"><b{% if d.winner == 2 %} class="is-dim"{% endif %}>{{ d.scores.0 }}</b><i aria-hidden="true">:</i><b{% if d.winner == 1 %} class="is-dim"{% endif %}>{{ d.scores.1 }}</b></div>
+      {% else %}
+      <div class="dx-sb__sc dx-sb__sc--t">{{ d.time }}</div>
+      {% endif %}
+      <span class="dx-sb__clk t-{{ d.tone }}">{% if d.tone == 'live' %}<span class="dx-dot is-pulse t-live" aria-hidden="true"></span>Live{% elif d.tone == 'done' %}{% if dx.kind == 'sport' %}Full time{% else %}Final{% endif %}{% elif d.tone == 'warn' %}{{ d.note }}{% elif d.at %}{{ d.at|date:"D j M" }}{% else %}To be scheduled{% endif %}</span>
+    </div>
+    <div class="dx-sb__tm{% if d.winner == 1 %} is-lose{% endif %}">{% dx_av m.team2_name m.team2_logo_url 60 %}<b>{{ m.team2_name|default:'TBD' }}</b></div>
+  </div>
+  <div class="dx-sb__meta"><span>{{ d.stage }}</span><span>{{ d.bo }}</span>{% if d.map %}<span>{{ d.map }}</span>{% endif %}</div>
+  {% endif %}
+</a>
+{% endwith %}

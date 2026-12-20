@@ -112,7 +112,8 @@ class DesignFoundationTests(TestCase):
         from pathlib import Path
         from django.conf import settings
         for rel in ("tournaments/list.html", "tournaments/detailPages/detail.html",
-                    "tournaments/detailPages/_detail_mobile.html", "partials/primary_navigation.html",
+                    "tournaments/detailPages/_hero.html", "tournaments/detailPages/_ov_card.html",
+                    "tournaments/detailPages/_cta.html", "partials/primary_navigation.html",
                     "partials/nav_browse_links.html"):
             text = (Path(settings.BASE_DIR) / "templates" / rel).read_text(encoding="utf-8")
             for phrase in self.BANNED:
@@ -192,7 +193,7 @@ class EcosystemPagesBatchBTests(TestCase):
         html = self.client.get("/arena/").content.decode()
         for jargon in ("Global Command Center", "Experience the ecosystem", "No Active Operations", "No Highlights Available"):
             self.assertNotIn(jargon, html)
-        self.assertIn("Follow live matches", html)
+        self.assertIn("Search teams or tournaments", html)
 
     def test_organization_directory_uses_plain_labels_and_labelled_filters(self):
         html = self.client.get("/orgs/").content.decode()

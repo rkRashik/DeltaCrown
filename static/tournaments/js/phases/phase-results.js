@@ -111,7 +111,7 @@
           '</div>' +
           '<div class="flex-1 min-w-0">' +
             '<p class="text-sm font-black text-green-300 uppercase tracking-widest">Result Verified</p>' +
-            '<p class="text-xs text-gray-200 mt-1">Match report archived. The bracket is being updated.</p>' +
+            '<p class="text-xs text-gray-200 mt-1">Result saved. The bracket is being updated.</p>' +
           '</div>' +
         '</div>' +
         _nextStepCTAs(c) +

@@ -12,6 +12,7 @@ state from this helper or its serialised output.
 
 from __future__ import annotations
 
+import re
 import secrets
 from datetime import timedelta
 from typing import Any, Dict, Optional, Tuple
@@ -224,6 +225,25 @@ def build_match_lobby_code(match) -> str:
 	match_part = f"{int(getattr(match, 'match_number', 0) or 0):03d}"
 	entropy = secrets.token_hex(2).upper()
 	return f"{prefix}{round_part}{match_part}{entropy}"
+
+
+_AUTO_CODE = re.compile(r"^[A-Z0-9]{4}\d{5}[0-9A-F]{4}$")
+
+
+def public_lobby_info(lobby_info: Dict[str, Any]) -> Dict[str, Any]:
+	"""Copy of ``lobby_info`` without the platform's auto-generated match code.
+
+	``build_match_lobby_code`` makes an internal reference, not the in-game room number the host shares.
+	Players must see a room number only once a host has entered one, so the placeholder is blanked here
+	(stored data is left alone). A code the host typed is kept even if the flag is still set.
+	"""
+	info = dict(lobby_info or {})
+	code = str(info.get("lobby_code") or "").strip()
+	if info.get("auto_created") and _AUTO_CODE.match(code):
+		for key in ("lobby_code", "room_number", "code"):
+			if key in info:
+				info[key] = ""
+	return info
 
 
 def hydrate_match_lobby_info(

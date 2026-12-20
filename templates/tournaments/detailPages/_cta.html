@@ -1,0 +1,32 @@
+{# The page's one primary action, in player words, plus a secondary on the hero. `compact` drops the secondary. #}
+{% with p=detail_cta_primary %}
+{% if p.url and not p.disabled %}
+<a class="dx-btn dx-btn--primary" href="{{ p.url }}" data-dx-cta>{% if p.kind == 'enter_lobby' %}<i data-lucide="door-open" aria-hidden="true"></i>Open match room{% elif p.kind == 'hub' %}Open my Hub<i data-lucide="chevron-right" aria-hidden="true"></i>{% elif p.kind == 'manage' %}<i data-lucide="settings-2" aria-hidden="true"></i>Manage in TOC{% elif p.kind == 'login' %}Sign in to register{% else %}{{ p.label }}{% if not tournament.has_entry_fee %} · it’s free{% endif %}{% endif %}</a>
+{% elif is_live_phase and featured_stream %}
+<a class="dx-btn dx-btn--primary" href="{{ featured_stream.url }}" target="_blank" rel="noopener" data-dx-cta><i data-lucide="play" aria-hidden="true"></i>Watch live</a>
+{% elif is_completed_phase %}
+<button type="button" class="dx-btn dx-btn--primary" data-dx-go="{% if dx.bracket %}bracket{% elif dx.has_table %}standings{% else %}matches{% endif %}" data-dx-cta><i data-lucide="trophy" aria-hidden="true"></i>See final results</button>
+{% elif tournament_phase == 'registration_open' and tournament.participation_type == 'team' %}
+<a class="dx-btn dx-btn--primary" href="/teams/find/" data-dx-cta><i data-lucide="users" aria-hidden="true"></i>Find a team</a>
+{% elif is_live_phase and dx.matches %}
+<button type="button" class="dx-btn dx-btn--primary" data-dx-go="matches" data-dx-cta><i data-lucide="radio" aria-hidden="true"></i>Follow the {{ dx.terms.matches|lower }}</button>
+{% else %}
+<span class="dx-btn dx-btn--secondary" aria-disabled="true" data-dx-cta><i data-lucide="{% if is_cancelled %}ban{% else %}lock{% endif %}" aria-hidden="true"></i>{{ p.label|default:'Registration closed'|lower|capfirst }}</span>
+{% endif %}
+{% if compact and p.kind == 'enter_lobby' and detail_cta_secondary.kind == 'hub' and detail_cta_secondary.url %}
+<a class="dx-btn dx-btn--secondary dx-btn--icon" href="{{ detail_cta_secondary.url }}" title="Open my Hub" aria-label="Open my Hub"><i data-lucide="layout-dashboard" aria-hidden="true"></i></a>
+{% endif %}
+{% if not compact %}
+{% if detail_cta_secondary and not detail_cta_secondary.disabled %}
+<a class="dx-btn dx-btn--secondary" href="{{ detail_cta_secondary.url }}">{% if detail_cta_secondary.kind == 'hub' %}<i data-lucide="layout-dashboard" aria-hidden="true"></i>Open {% if detail_cta_state == 'organizer' %}the{% else %}my{% endif %} Hub{% else %}<i data-lucide="settings-2" aria-hidden="true"></i>Manage in TOC{% endif %}</a>
+{% elif is_live_phase and featured_stream and p.url and not p.disabled %}
+<a class="dx-btn dx-btn--secondary" href="{{ featured_stream.url }}" target="_blank" rel="noopener"><i data-lucide="play" aria-hidden="true"></i>Watch live</a>
+{% elif tournament_phase == 'registration_open' and tournament.participation_type == 'team' and p.disabled %}
+<a class="dx-btn dx-btn--secondary" href="/teams/create/">Create a team</a>
+{% elif is_completed_phase %}
+<a class="dx-btn dx-btn--secondary" href="{% url 'tournaments:results' tournament.slug %}"><i data-lucide="list-ordered" aria-hidden="true"></i>View results</a>
+{% elif not is_cancelled %}
+<button type="button" class="dx-btn dx-btn--secondary" data-dx-go="rules"><i data-lucide="book-open" aria-hidden="true"></i>Read the rules</button>
+{% endif %}
+{% endif %}
+{% endwith %}

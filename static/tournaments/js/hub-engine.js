@@ -26,7 +26,7 @@ const HubEngine = (() => {
   const HUB_TABS = new Set([
     'overview', 'announcements', 'matches', 'squad', 'schedule',
     'bracket', 'standings', 'results-achievements', 'prizes', 'resources',
-    'clips', 'participants', 'rulebook', 'support', 'lobby',
+    'clips', 'participants', 'rulebook', 'support',
   ]);
   const TAB_ALIASES = {
     disputes: 'support',
@@ -41,7 +41,6 @@ const HubEngine = (() => {
   };
   const LOCKED_TABS_WHEN_UNVERIFIED = new Set([
     'matches',
-    'lobby',
     'squad',
     'schedule',
     'bracket',
@@ -84,31 +83,10 @@ const HubEngine = (() => {
   };
   const DEFAULT_TIMEZONE = 'Asia/Dhaka';
   const DEFAULT_TIME_FORMAT = '12h';
-  const OVERVIEW_BADGE_BASE_CLASS = 'hub-overview-action-badge';
-  const OVERVIEW_BADGE_TONE_CLASS = {
-    danger: 'danger',
-    success: 'success',
-    warning: 'warning',
-    info: 'info',
-  };
-  const OVERVIEW_PRIMARY_BTN_BASE_CLASS = 'hub-overview-btn primary';
-  const OVERVIEW_SECONDARY_BTN_CLASS = 'hub-overview-btn secondary';
-  const OVERVIEW_TERTIARY_BTN_CLASS = 'hub-overview-btn tertiary';
-  const OVERVIEW_FORM_PILL_CLASS = {
-    win: 'hub-overview-form-pill win',
-    loss: 'hub-overview-form-pill loss',
-    draw: 'hub-overview-form-pill draw',
-    muted: 'hub-overview-form-pill muted',
-  };
-  const OVERVIEW_ANN_ITEM_CLASS = 'hub-overview-ann-item grid grid-cols-[auto,1fr] gap-3 rounded-xl border border-white/10 px-3 py-3';
-  const OVERVIEW_ANN_ITEM_LATEST_CLASS = 'ring-1 ring-cyan-300/35 bg-zinc-900/78';
-  const OVERVIEW_ANN_ITEM_DEFAULT_CLASS = 'bg-zinc-950/55';
-  const OVERVIEW_ANN_ICON_CLASS = {
-    urgent: 'border-rose-300/50 bg-rose-500/15 text-rose-100',
-    warning: 'border-amber-300/50 bg-amber-500/15 text-amber-100',
-    success: 'border-emerald-300/50 bg-emerald-500/15 text-emerald-100',
-    info: 'border-transparent bg-[color:var(--ol-surface-raised)] text-[color:var(--ol-saffron)]',
-  };
+  const OVERVIEW_BADGE_BASE_CLASS = 'hx-pass__badge';
+  const OVERVIEW_PRIMARY_BTN_BASE_CLASS = 'hx-btn hx-btn--primary';
+  const OVERVIEW_SECONDARY_BTN_CLASS = 'hx-btn hx-btn--quiet';
+  const OVERVIEW_TERTIARY_BTN_CLASS = 'hx-btn hx-btn--quiet';
 
   // ── State ───────────────────────────────────────────────
   let _shell       = null;
@@ -158,7 +136,6 @@ const HubEngine = (() => {
   let _lastPolledState = null;
   let _scheduleFilter = 'all';
   let _overviewMatchRefreshInFlight = false;
-  let _overviewIntelViewMode = 'auto';
   let _rescheduleModalState = null;
   let _rescheduleModalBusy = false;
 
@@ -187,8 +164,6 @@ const HubEngine = (() => {
   let _latestOutcomeCommand = null;
   let _outcomeSharePayload = null;
   let _overviewGameBranding = null;
-  let _heroFxAnimId = null;
-  let _heroFxParticles = [];
   let _outcomeFxAnimId = null;
   let _outcomeFxParticles = [];
 
@@ -538,16 +513,30 @@ const HubEngine = (() => {
   }
 
   // ── Init ────────────────────────────────────────────────
+  // Platform theme (partials/ol_theme_boot.html): dark by default, light on request, remembered on this device.
+  function toggleTheme() {
+    if (!_shell) return;
+    const next = _shell.dataset.theme === 'light' ? 'dark' : 'light';
+    const apply = () => { _applyTheme(next); if (window.olSetTheme) window.olSetTheme(next); };
+    const calm = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (document.startViewTransition && !calm) document.startViewTransition(apply); else apply();
+  }
+
+  function _applyTheme(theme) {
+    _shell.dataset.theme = theme;
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', theme === 'light' ? '#f2f1ee' : '#0b0c0c');
+  }
+
   function init() {
     _shell = document.getElementById('hub-shell');
     if (!_shell) return;
+    _applyTheme(_shell.dataset.theme === 'light' ? 'light' : 'dark');
 
     _bindEventSharing();
     _loadBrokenAvatarUrlCache();
     _loadOutcomeDismissState();
     _mountOutcomeSpotlightToBody();
     _applyOverviewGameBranding();
-    _startOverviewHeroFx();
     _hydrateOverviewAnnouncementTimesFromDom();
     _hydrateAnnouncementTimesFromDom('#hub-announcements-lifecycle-strip');
     _hydrateAnnouncementTimesFromDom('#hub-announcements-feed');
@@ -640,7 +629,6 @@ const HubEngine = (() => {
     _onWindowResize = () => {
       clearTimeout(_resizeTimer);
       _resizeTimer = setTimeout(_redrawBracketLines, 150);
-      _startOverviewHeroFx();
 
       if (!_shell) return;
 
@@ -657,6 +645,8 @@ const HubEngine = (() => {
       }
     };
     window.addEventListener('resize', _onWindowResize);
+
+    _paintStatusChip((document.getElementById('hub-status-label')?.textContent || '').trim());
 
     // Resolve and hydrate initial tab state from URL without causing extra history entries.
     const initialTab = _resolveInitialTab() || 'overview';
@@ -801,6 +791,13 @@ const HubEngine = (() => {
       }
     });
 
+    // Header names the open section; the phone overview hides it (the small hero carries the event).
+    _shell.dataset.tab = normalizedTab;
+    const pageTitle = document.getElementById('hub-page-title');
+    const navLabel = document.querySelector(`#hub-sidebar-desktop [data-hub-tab="${normalizedTab}"] .hub-nav-label`)
+      || document.querySelector(`[data-hub-tab="${normalizedTab}"] .hub-nav-label`);
+    if (pageTitle) pageTitle.textContent = navLabel ? navLabel.textContent.trim() : 'Overview';
+
     const inDock = Boolean(document.querySelector('.hub-app-dock [data-hub-tab].active'));
     document.getElementById('hub-mobile-more')?.classList.toggle('hub-more-current', !inDock);
     _currentTab = normalizedTab;
@@ -852,14 +849,6 @@ const HubEngine = (() => {
     }
     if (normalizedTab === 'participants' && !_participantsCache) {
       _fetchParticipants({ reset: true });
-    }
-    if (normalizedTab === 'lobby') {
-      const _lobbyStale = !_matchesCache || (Date.now() - _matchesCacheFetchedAt) > 30000;
-      if (_lobbyStale) {
-        _fetchMatches();
-      } else {
-        _renderMobileLobby(_matchesCache);
-      }
     }
     if (normalizedTab === 'standings' && !_participantsCache) {
       _fetchParticipants({ reset: true });
@@ -1325,10 +1314,7 @@ const HubEngine = (() => {
       const statusEl = document.getElementById('hub-status-label');
       if (statusEl && data.user_status) {
         statusEl.textContent = data.user_status;
-      }
-      const overviewStatusEl = document.getElementById('hub-overview-status-label');
-      if (overviewStatusEl && data.user_status) {
-        overviewStatusEl.textContent = data.user_status;
+        _paintStatusChip(data.user_status);
       }
 
       // Update check-in state if it changed
@@ -1525,18 +1511,6 @@ const HubEngine = (() => {
     _pollAnnouncements({ append: false });
   }
 
-  function _normalizeAnnouncementLegacyTime(rawLabel) {
-    const text = String(rawLabel || '').trim();
-    if (!text) return '';
-    const lowered = text.toLowerCase();
-    if (lowered === 'just now' || lowered === 'now' || lowered === 'moments ago') return 'Just now';
-    return text
-      .replace(/minutes?/i, 'min')
-      .replace(/hours?/i, 'hr')
-      .replace(/\s+/g, ' ')
-      .trim();
-  }
-
   function _formatAnnouncementRelativeTime(createdAt) {
     const dt = _toValidDate(createdAt);
     if (!dt) return '';
@@ -1670,6 +1644,24 @@ const HubEngine = (() => {
     });
   }
 
+  // One announcement, as a note row. Type sets the glyph and tone; pinned gets a pin.
+  const _ANN_GLYPH = { urgent: 'siren', warning: 'triangle-alert', success: 'trophy' };
+  function _annNote(ann) {
+    const type = String(ann?.type || 'info').toLowerCase();
+    const tone = ['urgent', 'warning', 'success'].includes(type) ? ` is-${type}` : '';
+    const pin = ann.is_pinned ? '<i data-lucide="pin" class="hx-note__pin" aria-label="Pinned"></i>' : '';
+    return `
+      <article class="hx-note${tone}${ann.is_pinned ? ' is-pinned' : ''}">
+        <span class="hx-note__i" aria-hidden="true"><i data-lucide="${_esc(ann.icon || _ANN_GLYPH[type] || 'megaphone')}"></i></span>
+        <div><p class="hx-note__t">${pin}${_esc(ann.title || 'Announcement')}</p><p class="hx-note__b">${_esc(ann.message || '')}</p></div>
+        <time class="hx-note__time" data-ann-created-at="${_esc(ann.created_at || ann.createdAt || ann.timestamp || '')}">${_esc(_resolveAnnouncementTimeLabel(ann))}</time>
+      </article>`;
+  }
+
+  function _annEmpty(title, hint) {
+    return `<div class="hx-empty"><span class="hx-empty__g"><i data-lucide="megaphone"></i></span><p><b>${_esc(title)}</b>${_esc(hint)}</p></div>`;
+  }
+
   function _renderAnnouncementsFeed(items) {
       const feed = document.getElementById('hub-announcements-feed');
 
@@ -1686,37 +1678,16 @@ const HubEngine = (() => {
         return true;
       });
 
-      const html = filtered.map((ann) => {
-        const type = String(ann.type || 'info').toLowerCase();
-        const timeLabel = _resolveAnnouncementTimeLabel(ann);
-
-        return `
-          <article class="hub-announcement-entry" data-urgent="${type === 'urgent'}">
-            <header>
-              ${ann.is_pinned ? '<span>Pinned</span>' : ''}
-              ${type === 'urgent' ? '<strong>Urgent</strong>' : ''}
-              <span data-ann-created-at="${_esc(ann.created_at || ann.createdAt || ann.timestamp || '')}">${_esc(timeLabel)}</span>
-            </header>
-            ${ann.title ? `<h3>${_esc(ann.title)}</h3>` : ''}
-            <p>${_esc(ann.message)}</p>
-          </article>`;
-      }).join('');
+      const html = filtered.map((ann) => _annNote(ann)).join('');
 
       if (feed) {
-        feed.innerHTML = html || '<div class="hub-announcement-empty py-6"><p>No announcements yet</p></div>';
+        feed.innerHTML = html || _annEmpty(_announcementFilter === 'all' ? 'All quiet' : 'Nothing here', _announcementFilter === 'all' ? 'Organizer updates appear here as they happen.' : 'Try another filter.');
       }
 
       _renderOverviewAnnouncements(source);
 
-      // Update count
       const countEl = document.getElementById('hub-ann-count');
-      if (countEl) {
-        const n = filtered.length;
-        const total = source.length;
-        countEl.textContent = n === total
-          ? `${n} update${n !== 1 ? 's' : ''}`
-          : `${n}/${total} updates`;
-      }
+      if (countEl) countEl.textContent = source.length ? `${source.length} update${source.length !== 1 ? 's' : ''}` : '';
 
       const loadMoreWrap = document.getElementById('hub-ann-load-more-wrap');
       if (loadMoreWrap) {
@@ -1726,15 +1697,9 @@ const HubEngine = (() => {
 
       const filters = document.getElementById('hub-ann-filters');
       if (filters) {
-        filters.querySelectorAll('[data-hub-feed-filter]').forEach((btn) => {
-          const f = btn.getAttribute('data-hub-feed-filter');
-          const active = f === _announcementFilter || (f === 'all' && _announcementFilter === 'all');
-          btn.classList.toggle('bg-white/10', active);
-          btn.classList.toggle('text-white', active);
-          btn.classList.toggle('font-bold', active);
-          btn.classList.toggle('text-gray-500', !active);
-          btn.classList.toggle('font-medium', !active);
-        });
+        const btns = Array.from(filters.querySelectorAll('[data-hub-feed-filter]'));
+        btns.forEach((btn) => btn.classList.toggle('is-on', btn.getAttribute('data-hub-feed-filter') === _announcementFilter));
+        filters.style.setProperty('--i', String(Math.max(0, btns.findIndex((b) => b.classList.contains('is-on')))));
       }
 
       if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -1744,28 +1709,9 @@ const HubEngine = (() => {
       const feed = document.getElementById('hub-overview-announcements-feed');
       if (!feed) return;
 
-      const source = _sortAnnouncementsCanonical(items).slice(0, 5);
-      const html = source.map((ann, index) => {
-        const type = String(ann?.type || 'info').toLowerCase();
-        const iconClass = OVERVIEW_ANN_ICON_CLASS[type] || OVERVIEW_ANN_ICON_CLASS.info;
-        const cardToneClass = index === 0 ? OVERVIEW_ANN_ITEM_LATEST_CLASS : OVERVIEW_ANN_ITEM_DEFAULT_CLASS;
-        const timeLabel = _resolveAnnouncementTimeLabel(ann);
-        return `
-          <article class="${OVERVIEW_ANN_ITEM_CLASS} ${cardToneClass}">
-            <div class="${iconClass} mt-0.5 inline-flex h-9 w-9 items-center justify-center rounded-lg border">
-              <i data-lucide="${_esc(ann.icon || 'megaphone')}" class="w-3.5 h-3.5"></i>
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center justify-between gap-2">
-                <p class="truncate text-sm font-semibold text-white">${_esc(ann.title || 'Announcement')}</p>
-                <span class="shrink-0 text-xs text-zinc-500" data-ann-created-at="${_esc(ann.created_at || '')}">${_esc(timeLabel)}</span>
-              </div>
-              <p class="mt-1 text-xs leading-relaxed text-zinc-400">${_esc(ann.message || '')}</p>
-            </div>
-          </article>`;
-      }).join('');
+      const html = _sortAnnouncementsCanonical(items).slice(0, 4).map((ann) => _annNote(ann)).join('');
 
-      feed.innerHTML = html || '<div class="flex flex-col items-center justify-center rounded-xl border border-white/8 bg-black/20 py-10 text-center"><i data-lucide="radio" class="mb-3 h-8 w-8 text-zinc-700"></i><p class="text-sm text-zinc-500">No announcements yet</p><p class="mt-1 text-xs text-zinc-600">Organizer updates will appear here.</p></div>';
+      feed.innerHTML = html;
   }
 
   // ──────────────────────────────────────────────────────────
@@ -2608,7 +2554,6 @@ const HubEngine = (() => {
   // ── DOM helpers ──
   function _show(id) { const el = document.getElementById(id); if (el) el.classList.remove('hidden'); }
   function _hide(id) { const el = document.getElementById(id); if (el) el.classList.add('hidden'); }
-  function _formatNumber(n) { return n.toLocaleString('en-US', { maximumFractionDigits: 2 }); }
   function _ordinal(n) {
     const num = parseInt(n);
     if (isNaN(num)) return n;
@@ -2724,7 +2669,6 @@ const HubEngine = (() => {
     const branding = _resolveOverviewGameBranding();
     const logoSlots = [
       'hub-overview-game-logo',
-      'hub-overview-intel-game-logo',
       'hub-overview-outcome-spotlight-logo',
       'hub-overview-share-preview-logo',
     ];
@@ -2760,111 +2704,6 @@ const HubEngine = (() => {
     if (heroGameName && branding.displayName) {
       heroGameName.textContent = branding.displayName;
     }
-  }
-
-  function _stopOverviewHeroFx() {
-    if (_heroFxAnimId) {
-      cancelAnimationFrame(_heroFxAnimId);
-      _heroFxAnimId = null;
-    }
-
-    const canvas = document.getElementById('hub-overview-hero-fx-canvas');
-    if (!canvas || typeof canvas.getContext !== 'function') {
-      _heroFxParticles = [];
-      return;
-    }
-
-    const ctx = canvas.getContext('2d');
-    if (ctx) {
-      ctx.clearRect(0, 0, canvas.width || 0, canvas.height || 0);
-    }
-    _heroFxParticles = [];
-  }
-
-  function _startOverviewHeroFx() {
-    const card = document.getElementById('hub-overview-action-card');
-    const canvas = document.getElementById('hub-overview-hero-fx-canvas');
-    if (!card || !canvas || typeof canvas.getContext !== 'function') return;
-
-    const reducedMotion = Boolean(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    if (card.classList.contains('hidden') || reducedMotion) {
-      _stopOverviewHeroFx();
-      return;
-    }
-
-    if (_heroFxAnimId) {
-      return;
-    }
-
-    const ratio = Math.max(1, Math.min(window.devicePixelRatio || 1, 2));
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-
-    const resizeCanvas = () => {
-      const rect = card.getBoundingClientRect();
-      const width = Math.max(1, Math.floor(rect.width));
-      const height = Math.max(1, Math.floor(rect.height));
-      canvas.width = Math.floor(width * ratio);
-      canvas.height = Math.floor(height * ratio);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      return { width, height };
-    };
-
-    let bounds = resizeCanvas();
-    const desiredCount = Math.max(16, Math.round(bounds.width / 52));
-    _heroFxParticles = Array.from({ length: desiredCount }).map(() => ({
-      x: Math.random() * bounds.width,
-      y: Math.random() * bounds.height,
-      vx: (Math.random() - 0.5) * 0.18,
-      vy: -(Math.random() * 0.26 + 0.06),
-      size: Math.random() * 1.7 + 0.6,
-      alpha: Math.random() * 0.26 + 0.08,
-      decay: Math.random() * 0.0014 + 0.0005,
-    }));
-
-    const frame = () => {
-      if (!canvas.isConnected || card.classList.contains('hidden')) {
-        _stopOverviewHeroFx();
-        return;
-      }
-
-      const nextRect = card.getBoundingClientRect();
-      if (Math.abs(nextRect.width - bounds.width) > 1 || Math.abs(nextRect.height - bounds.height) > 1) {
-        bounds = resizeCanvas();
-      }
-
-      ctx.clearRect(0, 0, bounds.width, bounds.height);
-
-      _heroFxParticles.forEach((p) => {
-        p.x += p.vx;
-        p.y += p.vy;
-        p.alpha = Math.max(0, p.alpha - p.decay);
-
-        if (p.y < -8 || p.alpha <= 0) {
-          p.x = Math.random() * bounds.width;
-          p.y = bounds.height + (Math.random() * 16);
-          p.alpha = Math.random() * 0.26 + 0.08;
-          p.size = Math.random() * 1.7 + 0.6;
-        }
-
-        if (p.x < -10) p.x = bounds.width + 8;
-        if (p.x > bounds.width + 10) p.x = -8;
-
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, p.size, 0, Math.PI * 2);
-        ctx.fillStyle = `rgba(56, 189, 248, ${Math.max(0.04, p.alpha)})`;
-        ctx.shadowBlur = 8;
-        ctx.shadowColor = 'rgba(34, 211, 238, 0.24)';
-        ctx.fill();
-      });
-
-      ctx.shadowBlur = 0;
-      _heroFxAnimId = requestAnimationFrame(frame);
-    };
-
-    frame();
   }
 
   function _mountOutcomeSpotlightToBody() {
@@ -3192,12 +3031,12 @@ const HubEngine = (() => {
     return labels[status] || (status ? (status.charAt(0).toUpperCase() + status.slice(1).replace(/_/g, ' ')) : 'Status');
   }
 
-  function _statusBadgeClass(rawStatus) {
+  function _statusTone(rawStatus) {
     const status = String(rawStatus || '').toLowerCase();
-    if (status === 'live') return 'hub-badge-live';
-    if (status === 'check_in') return 'hub-badge-warning';
-    if (status === 'completed' || status === 'cancelled') return 'hub-badge-neutral';
-    return 'hub-badge-info';
+    if (status === 'live') return 'live';
+    if (status === 'check_in') return 'warn';
+    if (status === 'completed' || status === 'cancelled') return 'idle';
+    return 'info';
   }
 
   function _syncTournamentStatusUi(rawStatus, currentStage) {
@@ -3208,21 +3047,6 @@ const HubEngine = (() => {
       _shell.dataset.tournamentStatus = status;
     }
 
-    const contextual = document.getElementById('hub-mobile-context');
-    if (contextual) {
-      const pre = ['registration_open','published'].includes(status);
-      const tab = pre ? contextual.dataset.registrationTab : (['completed','archived'].includes(status) || contextual.dataset.battleRoyale === 'battle_royale' ? 'prizes' : 'schedule');
-      if (contextual.dataset.hubTab !== tab) {
-        contextual.dataset.hubTab = tab;
-        contextual.dataset.clickArgs = JSON.stringify([tab]);
-        const label = contextual.querySelector('.hub-nav-label');
-        label.textContent = ({squad:'Squad',participants:'Players',schedule:'Schedule',prizes:'Rewards'})[tab];
-        const icon = contextual.querySelector('svg,i');
-        if (icon) { const next = document.createElement('i'); next.dataset.lucide = ({squad:'shield',participants:'users',schedule:'calendar',prizes:'trophy'})[tab]; next.className = 'w-5 h-5'; next.setAttribute('aria-hidden','true'); icon.replaceWith(next); if (window.lucide) window.lucide.createIcons(); }
-        contextual.classList.toggle('active', _currentTab === tab);
-        if (_currentTab === tab) contextual.setAttribute('aria-current','page'); else contextual.removeAttribute('aria-current');
-      }
-    }
     const playoff = document.getElementById('hub-standings-playoff');
     if (playoff) {
       if (currentStage !== undefined) playoff.dataset.stage = currentStage || '';
@@ -3233,7 +3057,7 @@ const HubEngine = (() => {
 
     const badge = document.getElementById('hub-tournament-status-badge');
     if (badge) {
-      badge.className = `hub-badge ${_statusBadgeClass(status)}`;
+      badge.className = `hx-status is-${_statusTone(status)}`;
     }
 
     const badgeText = document.getElementById('hub-tournament-status-text');
@@ -3242,11 +3066,7 @@ const HubEngine = (() => {
     }
 
     const dot = document.getElementById('hub-tournament-status-dot');
-    if (dot) {
-      const isLive = status === 'live';
-      dot.classList.toggle('hidden', !isLive);
-      dot.className = `w-1.5 h-1.5 rounded-full ${isLive ? 'bg-[#7fd3a0] animate-pulse' : 'bg-transparent hidden'}`;
-    }
+    if (dot) dot.className = status === 'live' ? 'hx-dot is-pulse' : 'hx-dot hidden';
 
   }
 
@@ -3269,7 +3089,7 @@ const HubEngine = (() => {
     if (milestone) milestone.textContent = phaseEvent?.label || 'Event schedule';
     const later = document.getElementById('hub-later-milestones');
     if (later && Array.isArray(phaseEvent?.upcoming)) {
-      later.closest('details').hidden = phaseEvent.upcoming.length === 0;
+      later.hidden = phaseEvent.upcoming.length === 0;
       const signature = JSON.stringify(phaseEvent.upcoming);
       if (later.dataset.signature !== signature) {
         later.dataset.signature = signature;
@@ -3547,98 +3367,6 @@ const HubEngine = (() => {
     switchTab('schedule');
   }
 
-  function _renderOutcomeCtaButtons(containerEl, ctas, backendCommand, variant) {
-    if (!containerEl) return;
-    if (variant === 'spotlight') {
-      containerEl.innerHTML = '';
-      return;
-    }
-    const rows = Array.isArray(ctas) ? ctas : [];
-
-    const outcomeState = String(backendCommand?.outcome_state || backendCommand?.outcome_experience?.state || '').toLowerCase();
-    const iconMap = {
-      enter_lobby: 'swords',
-      open_bracket: 'git-branch',
-      open_matches: 'swords',
-      view_next_assignment: 'crosshair',
-      open_announcements: 'megaphone',
-      open_standings: 'list-ordered',
-      open_support: 'life-buoy',
-      open_result_spotlight: 'sparkles',
-      open_outcome_share: 'send',
-      share_result: 'send',
-    };
-
-    const normalizeRows = (inputRows) => {
-      const unique = new Map();
-      inputRows.forEach((cta) => {
-        const action = String(cta?.action || '').trim().toLowerCase();
-        if (!action || unique.has(action)) return;
-        const label = String(cta?.label || action || 'Open').trim() || 'Open';
-        unique.set(action, { action, label });
-      });
-      return Array.from(unique.values());
-    };
-
-    let actionRows = [];
-    if (variant === 'spotlight') {
-      const spotlightRows = normalizeRows(rows.filter((cta) => {
-        const action = String(cta?.action || '').toLowerCase();
-        return action !== 'open_outcome_share' && action !== 'share_result';
-      }));
-
-      const priorityOrder = outcomeState === 'eliminated'
-        ? ['open_standings', 'open_bracket', 'open_support', 'open_announcements', 'open_matches']
-        : ['enter_lobby', 'open_matches', 'view_next_assignment', 'open_bracket', 'open_announcements', 'open_standings', 'open_support'];
-
-      const seenActions = new Set();
-      priorityOrder.forEach((action) => {
-        const row = spotlightRows.find((item) => item.action === action);
-        if (!row || seenActions.has(action)) return;
-        seenActions.add(action);
-        actionRows.push(row);
-      });
-
-      spotlightRows.forEach((row) => {
-        if (seenActions.has(row.action)) return;
-        seenActions.add(row.action);
-        actionRows.push(row);
-      });
-
-      if (!actionRows.length) {
-        actionRows.push({
-          action: outcomeState === 'eliminated' ? 'open_standings' : 'open_bracket',
-          label: outcomeState === 'eliminated' ? 'View Standings' : 'View Bracket',
-        });
-      }
-
-      actionRows = actionRows.slice(0, 2);
-    } else {
-      actionRows = normalizeRows(rows).slice(0, 4);
-    }
-
-    containerEl.innerHTML = actionRows.map((cta, index) => {
-      const action = String(cta?.action || '').trim().toLowerCase();
-      const label = String(cta?.label || action || 'Open').trim() || 'Open';
-      const icon = iconMap[action] || 'arrow-up-right';
-      const buttonClass = variant === 'spotlight'
-        ? `hub-outcome-cta-btn ${index === 0 ? 'primary' : 'secondary'}`
-        : 'hub-outcome-cta-btn secondary';
-      return `<button type="button" data-outcome-action="${_esc(action)}" class="${buttonClass}"><i data-lucide="${icon}" class="w-3.5 h-3.5"></i><span>${_esc(label)}</span></button>`;
-    }).join('');
-
-    Array.from(containerEl.querySelectorAll('[data-outcome-action]')).forEach((btn) => {
-      btn.onclick = () => {
-        const action = btn.getAttribute('data-outcome-action');
-        _runOverviewCommandAction(action, backendCommand);
-      };
-    });
-
-    if (typeof lucide !== 'undefined') {
-      lucide.createIcons();
-    }
-  }
-
   function _resolveOutcomeMatchContext(backendCommand, source, target) {
     const allMatches = [
       ...((source && Array.isArray(source.active_matches)) ? source.active_matches : []),
@@ -3814,11 +3542,16 @@ const HubEngine = (() => {
     }
   }
 
+  function _renderPassSteps(steps) {
+    const list = document.getElementById('hub-overview-steps');
+    if (!list) return;
+    list.hidden = !Array.isArray(steps) || !steps.length;
+    list.innerHTML = (steps || []).map((step) => `<li class="is-${_esc(step.status)}"><span class="hx-steps__dot"><i data-lucide="${step.status === 'done' ? 'check' : _esc(step.icon)}" aria-hidden="true"></i></span><b>${_esc(step.label)}</b></li>`).join('');
+  }
+
   function _setOverviewBadgeTone(el, tone, label) {
     if (!el) return;
-    const safeTone = ['danger', 'success', 'warning', 'info'].includes(tone) ? tone : 'info';
-    const toneClass = OVERVIEW_BADGE_TONE_CLASS[safeTone] || OVERVIEW_BADGE_TONE_CLASS.info;
-    el.className = `${OVERVIEW_BADGE_BASE_CLASS} ${toneClass}`.trim();
+    el.className = OVERVIEW_BADGE_BASE_CLASS;
     el.textContent = label || 'Standby';
   }
 
@@ -3958,855 +3691,6 @@ const HubEngine = (() => {
     };
   }
 
-  function _matchFormToken(match) {
-    const explicitWin = match?.is_winner;
-    if (explicitWin === true) return 'W';
-    if (explicitWin === false) return 'L';
-
-    const yourScore = Number(match?.your_score);
-    const oppScore = Number(match?.opponent_score);
-    if (Number.isFinite(yourScore) && Number.isFinite(oppScore)) {
-      if (yourScore > oppScore) return 'W';
-      if (yourScore < oppScore) return 'L';
-      return 'D';
-    }
-
-    if (match?.is_staff_view) {
-      const p1Score = Number(match?.p1_score);
-      const p2Score = Number(match?.p2_score);
-      if (Number.isFinite(p1Score) && Number.isFinite(p2Score)) {
-        if (p1Score > p2Score) return 'W';
-        if (p1Score < p2Score) return 'L';
-        return 'D';
-      }
-    }
-
-    const result = String(match?.result || match?.outcome || '').toLowerCase();
-    if (result.includes('win')) return 'W';
-    if (result.includes('loss') || result.includes('lose')) return 'L';
-    if (result.includes('draw') || result.includes('tie')) return 'D';
-    return '-';
-  }
-
-  function _rerenderOverviewIntelFromCache() {
-    const source = _matchesCache || {};
-    const allMatches = [
-      ...(Array.isArray(source.active_matches) ? source.active_matches : []),
-      ...(Array.isArray(source.match_history) ? source.match_history : []),
-    ];
-    const target = _pickOverviewTargetMatch(allMatches);
-    _renderOverviewIntelligence(target, source, _lastPolledState);
-  }
-
-  function setOverviewIntelView(view = 'auto') {
-    const normalized = String(view || '').toLowerCase();
-    if (normalized === 'my' || normalized === 'opponent') {
-      _overviewIntelViewMode = normalized;
-    } else {
-      _overviewIntelViewMode = 'auto';
-    }
-    _rerenderOverviewIntelFromCache();
-  }
-
-  function _renderOverviewIntelligence(target, source, stateData = null) {
-    const opponentEl = document.getElementById('hub-overview-intel-opponent');
-    const stageEl = document.getElementById('hub-overview-intel-stage');
-    const kickerEl = document.getElementById('hub-overview-intel-kicker');
-    const microLabelEl = document.getElementById('hub-overview-intel-micro-label');
-    const formLabelEl = document.querySelector('#hub-overview-intel-card .hub-overview-intel-form-label');
-    const formEl = document.getElementById('hub-overview-intel-form');
-    const winrateEl = document.getElementById('hub-overview-intel-stat-winrate');
-    const recordEl = document.getElementById('hub-overview-intel-stat-record');
-    const liveEl = document.getElementById('hub-overview-intel-stat-live');
-    const winrateLabelEl = document.getElementById('hub-overview-intel-stat-winrate-label');
-    const recordLabelEl = document.getElementById('hub-overview-intel-stat-record-label');
-    const liveLabelEl = document.getElementById('hub-overview-intel-stat-live-label');
-    const signalsEl = document.getElementById('hub-overview-intel-signals');
-    const noteTitleEl = document.getElementById('hub-overview-intel-note-title');
-    const noteEl = document.getElementById('hub-overview-intel-note');
-    const intelAvatarEl = document.getElementById('hub-overview-intel-avatar');
-    const intelAvatarFallbackEl = document.getElementById('hub-overview-intel-avatar-fallback');
-    const toggleMyBtn = document.getElementById('hub-overview-intel-toggle-my');
-    const toggleOpponentBtn = document.getElementById('hub-overview-intel-toggle-opponent');
-    if (!opponentEl || !stageEl || !formEl || !winrateEl || !recordEl || !liveEl || !noteEl) {
-      return;
-    }
-
-    const getPathValue = (obj, path) => {
-      if (!obj || !path) return undefined;
-      return String(path)
-        .split('.')
-        .reduce((acc, key) => (acc && Object.prototype.hasOwnProperty.call(acc, key) ? acc[key] : undefined), obj);
-    };
-
-    const firstNonEmptyValue = (...values) => {
-      for (const value of values) {
-        if (value === null || value === undefined) continue;
-        const text = String(value).trim();
-        if (text) return value;
-      }
-      return '';
-    };
-
-    const readNumber = (value) => {
-      if (value === null || value === undefined || value === '') return null;
-      const parsed = Number(String(value).replace(/[^0-9.-]/g, ''));
-      return Number.isFinite(parsed) ? parsed : null;
-    };
-
-    const normalizeMetric = (value, { percent = false, precision = 1 } = {}) => {
-      const text = String(value ?? '').trim();
-      if (!text) return '';
-      if (percent) {
-        if (text.includes('%')) return text;
-        const percentNum = readNumber(text);
-        if (percentNum === null) return '';
-        return `${Math.round(percentNum)}%`;
-      }
-      const asNumber = readNumber(text);
-      if (asNumber === null) return text;
-      if (Number.isInteger(asNumber)) return String(asNumber);
-      return asNumber.toFixed(precision);
-    };
-
-    const averageFromHistory = (paths, { precision = 1 } = {}) => {
-      const values = [];
-      orderedHistory.forEach((match) => {
-        const raw = firstNonEmptyValue(...paths.map((path) => getPathValue(match, path)));
-        const parsed = readNumber(raw);
-        if (parsed !== null) values.push(parsed);
-      });
-      if (!values.length) return '';
-      const avg = values.reduce((sum, v) => sum + v, 0) / values.length;
-      return Number.isInteger(avg) ? String(avg) : avg.toFixed(precision);
-    };
-
-    const sumFromHistory = (paths) => {
-      let total = 0;
-      let found = false;
-      orderedHistory.forEach((match) => {
-        const raw = firstNonEmptyValue(...paths.map((path) => getPathValue(match, path)));
-        const parsed = readNumber(raw);
-        if (parsed === null) return;
-        total += parsed;
-        found = true;
-      });
-      return found ? total : null;
-    };
-
-    const ratioFromHistory = (numeratorPaths, denominatorPaths, precision = 2) => {
-      const numerator = sumFromHistory(numeratorPaths);
-      const denominator = sumFromHistory(denominatorPaths);
-      if (numerator === null || denominator === null || denominator <= 0) return '';
-      const ratio = numerator / denominator;
-      return Number.isInteger(ratio) ? String(ratio) : ratio.toFixed(precision);
-    };
-
-    const resolveTargetMetric = (paths, opts = {}) => {
-      if (!target || typeof target !== 'object') return '';
-      const raw = firstNonEmptyValue(...paths.map((path) => getPathValue(target, path)));
-      return normalizeMetric(raw, opts);
-    };
-
-    const normalizeAvatarCandidateUrl = (value) => {
-      const raw = String(value || '').trim();
-      if (!raw) return '';
-
-      if (/^(?:https?:|data:|blob:)/i.test(raw)) return raw;
-      if (raw.startsWith('//')) return `${window.location.protocol}${raw}`;
-      if (raw.startsWith('/')) return raw;
-
-      const cleaned = raw.replace(/^\.\/?/, '');
-      if (!cleaned) return '';
-      if (cleaned.startsWith('user_avatars/') || cleaned.startsWith('team_logos/')) {
-        return `/media/${cleaned}`;
-      }
-      return `/${cleaned}`;
-    };
-
-    const areAvatarUrlsEqual = (left, right) => {
-      const a = normalizeAvatarCandidateUrl(left);
-      const b = normalizeAvatarCandidateUrl(right);
-      return Boolean(a && b && a === b);
-    };
-
-    const resolveNavbarAvatarUrl = () => {
-      const el = document.querySelector('#hub-navbar a[href="/dashboard/"] img');
-      return normalizeAvatarCandidateUrl(el?.getAttribute('src') || '');
-    };
-
-    const resolveSelfAvatarUrl = (match) => {
-      const navbarAvatar = resolveNavbarAvatarUrl();
-      if (!match || typeof match !== 'object') return navbarAvatar;
-
-      const opponentLogo = normalizeAvatarCandidateUrl(match.opponent_logo_url);
-      const p1Logo = normalizeAvatarCandidateUrl(match.p1_logo_url);
-      const p2Logo = normalizeAvatarCandidateUrl(match.p2_logo_url);
-
-      if (opponentLogo && p1Logo && areAvatarUrlsEqual(opponentLogo, p1Logo) && p2Logo) {
-        return p2Logo;
-      }
-      if (opponentLogo && p2Logo && areAvatarUrlsEqual(opponentLogo, p2Logo) && p1Logo) {
-        return p1Logo;
-      }
-
-      const sideCandidates = [p1Logo, p2Logo]
-        .filter(Boolean)
-        .filter((url) => !areAvatarUrlsEqual(url, opponentLogo));
-
-      const candidates = [
-        match.profile_avatar_url,
-        match.avatar_url,
-        navbarAvatar,
-        ...sideCandidates,
-        match.team_avatar_url,
-        match.logo_url,
-        match.team_logo_url,
-      ];
-
-      for (const candidate of candidates) {
-        const normalized = normalizeAvatarCandidateUrl(candidate);
-        if (normalized) return normalized;
-      }
-      return '';
-    };
-
-    const resolveOpponentAvatarUrl = (match) => {
-      if (!match || typeof match !== 'object') return '';
-
-      const directCandidates = [
-        match.opponent_avatar_url,
-        match.opponent_profile_avatar_url,
-        match.opponent_logo_url,
-        match.opponent_photo_url,
-      ];
-      for (const candidate of directCandidates) {
-        const normalized = normalizeAvatarCandidateUrl(candidate);
-        if (normalized) return normalized;
-      }
-
-      const inferredSelf = resolveSelfAvatarUrl(match);
-      const sideCandidates = [
-        match.p1_logo_url,
-        match.p2_logo_url,
-      ]
-        .map((url) => normalizeAvatarCandidateUrl(url))
-        .filter(Boolean)
-        .filter((url) => !areAvatarUrlsEqual(url, inferredSelf));
-      if (sideCandidates.length) {
-        return sideCandidates[0];
-      }
-
-      const fallbackCandidates = [
-        match.team_logo_url,
-        match.team_avatar_url,
-        match.logo_url,
-        match.avatar_url,
-      ];
-      for (const candidate of fallbackCandidates) {
-        const normalized = normalizeAvatarCandidateUrl(candidate);
-        if (normalized && !areAvatarUrlsEqual(normalized, inferredSelf)) return normalized;
-      }
-      return '';
-    };
-
-    const resolveIntelAvatarUrl = (match, preference = 'auto') => {
-      const mode = String(preference || 'auto').toLowerCase();
-      if (mode === 'self') {
-        return resolveSelfAvatarUrl(match);
-      }
-      if (mode === 'opponent') {
-        return resolveOpponentAvatarUrl(match);
-      }
-      return resolveOpponentAvatarUrl(match) || resolveSelfAvatarUrl(match);
-    };
-
-    const syncIntelAvatar = (displayName, match, preference = 'auto') => {
-      if (!intelAvatarEl && !intelAvatarFallbackEl) return;
-
-      const avatarShell = intelAvatarEl ? intelAvatarEl.closest('.hub-overview-intel-avatar') : null;
-
-      const safeName = String(displayName || '').trim();
-      const initials = safeName
-        ? safeName
-            .split(/\s+/)
-            .filter(Boolean)
-            .slice(0, 2)
-            .map((part) => part.charAt(0))
-            .join('')
-            .toUpperCase()
-        : 'OP';
-
-      if (intelAvatarFallbackEl) {
-        intelAvatarFallbackEl.textContent = initials || 'OP';
-      }
-
-      if (!intelAvatarEl) return;
-
-      const avatarUrl = resolveIntelAvatarUrl(match, preference);
-      if (avatarUrl && !_brokenAvatarUrls.has(avatarUrl)) {
-        intelAvatarEl.onerror = null;
-        intelAvatarEl.src = avatarUrl;
-        intelAvatarEl.alt = safeName ? `${safeName} avatar` : 'Intel avatar';
-        intelAvatarEl.classList.remove('hidden');
-        if (avatarShell) {
-          avatarShell.classList.add('has-image');
-        }
-        if (intelAvatarFallbackEl) {
-          intelAvatarFallbackEl.classList.add('hidden');
-        }
-        intelAvatarEl.onerror = () => {
-          _markAvatarUrlBroken(avatarUrl);
-          intelAvatarEl.removeAttribute('src');
-          intelAvatarEl.classList.add('hidden');
-          if (intelAvatarFallbackEl) {
-            intelAvatarFallbackEl.classList.remove('hidden');
-          }
-        };
-        return;
-      }
-
-      intelAvatarEl.removeAttribute('src');
-      intelAvatarEl.classList.add('hidden');
-      if (avatarShell) {
-        avatarShell.classList.remove('has-image');
-      }
-      if (intelAvatarFallbackEl) {
-        intelAvatarFallbackEl.classList.remove('hidden');
-      }
-    };
-
-    const normalizeFormTokens = (tokens) => {
-      const normalized = Array.isArray(tokens)
-        ? tokens
-            .map((token) => String(token || '').trim().toUpperCase())
-            .map((token) => (token === 'W' || token === 'L' || token === 'D' ? token : '-'))
-        : [];
-      while (normalized.length < 4) {
-        normalized.push('-');
-      }
-      return normalized.slice(0, 4);
-    };
-
-    const renderFormTokens = (tokens) => {
-      const normalized = normalizeFormTokens(tokens);
-      formEl.innerHTML = normalized
-        .map((token) => {
-          if (token === 'W') return `<span class="${OVERVIEW_FORM_PILL_CLASS.win}">W</span>`;
-          if (token === 'L') return `<span class="${OVERVIEW_FORM_PILL_CLASS.loss}">L</span>`;
-          if (token === 'D') return `<span class="${OVERVIEW_FORM_PILL_CLASS.draw}">D</span>`;
-          return `<span class="${OVERVIEW_FORM_PILL_CLASS.muted}">-</span>`;
-        })
-        .join('');
-    };
-
-    const branding = _resolveOverviewGameBranding();
-    const gameKey = String(branding?.normalized || '').toLowerCase();
-    const username = String(_shell?.dataset.username || '').trim();
-
-    const resolveGameProfile = (key) => {
-      const value = String(key || '').toLowerCase();
-      if (['efootball', 'pes', 'proevolutionsoccer', 'fifa', 'fc24'].some((item) => value.includes(item))) {
-        return 'football';
-      }
-      if (['valorant', 'cs2', 'csgo', 'rainbowsix', 'r6'].some((item) => value.includes(item))) {
-        return 'tactical';
-      }
-      if (['pubg', 'pubgm', 'pubgmobile', 'freefire', 'ff', 'fortnite', 'apex'].some((item) => value.includes(item))) {
-        return 'battle-royale';
-      }
-      if (['dota', 'dota2', 'league', 'lol'].some((item) => value.includes(item))) {
-        return 'moba';
-      }
-      return 'generic';
-    };
-
-    const gameProfile = resolveGameProfile(gameKey);
-    const intelCardEl = document.getElementById('hub-overview-intel-card');
-    if (intelCardEl) {
-      intelCardEl.setAttribute('data-intel-game-profile', gameProfile);
-    }
-
-    const historyMatches = Array.isArray(source?.match_history) ? source.match_history : [];
-    const orderedHistory = historyMatches.slice().sort((a, b) => {
-      const aDate = _toValidDate(a?.scheduled_at);
-      const bDate = _toValidDate(b?.scheduled_at);
-      const aTs = aDate ? aDate.getTime() : 0;
-      const bTs = bDate ? bDate.getTime() : 0;
-      if (aTs !== bTs) return aTs - bTs;
-      return Number(a?.id || 0) - Number(b?.id || 0);
-    });
-
-    const latestHistory = orderedHistory.length ? orderedHistory[orderedHistory.length - 1] : null;
-    const tournamentStatus = String(stateData?.tournament_status || _shell?.dataset.tournamentStatus || '').toLowerCase();
-    const outcomeState = String(stateData?.command_center?.outcome_state || stateData?.command_center?.outcome_experience?.state || '').toLowerCase();
-    const runEnded = outcomeState === 'eliminated' || ['completed', 'complete', 'finished', 'closed', 'archived'].includes(tournamentStatus);
-
-    const resolveOpponentIdentity = (match) => {
-      if (!match || typeof match !== 'object') {
-        return { name: '', isVerified: false };
-      }
-
-      let name = String(match?.opponent_name || '').trim();
-      const p1Name = String(match?.p1_name || '').trim();
-      const p2Name = String(match?.p2_name || '').trim();
-      const userLower = username.toLowerCase();
-
-      if (!name) {
-        const candidates = [p1Name, p2Name].filter(Boolean);
-        const external = candidates.find((candidate) => String(candidate).toLowerCase() !== userLower);
-        name = external || candidates[0] || '';
-      }
-
-      const lowered = String(name || '').toLowerCase();
-      const isPlaceholder = !name
-        || lowered === 'tbd'
-        || lowered.includes('awaiting')
-        || lowered.includes('pending');
-
-      return {
-        name: name || 'Stand By',
-        isVerified: !isPlaceholder,
-      };
-    };
-
-    const formatMatchContext = (match) => {
-      if (!match || typeof match !== 'object') return '';
-      const parts = [];
-      if (match?.stage_label || match?.match_stage_label) parts.push(match.stage_label || match.match_stage_label);
-      if (match?.round_name) parts.push(match.round_name);
-      if (match?.match_number) parts.push(`Match #${match.match_number}`);
-      return parts.join(' · ');
-    };
-
-    const resolveLastResult = (match) => {
-      const token = _matchFormToken(match);
-      if (token === 'W') return 'Win';
-      if (token === 'L') return 'Loss';
-      if (token === 'D') return 'Draw';
-      return '—';
-    };
-
-    const resolveScoreline = (match) => {
-      if (!match || typeof match !== 'object') return '—';
-      const yourScore = readNumber(match?.your_score);
-      const oppScore = readNumber(match?.opponent_score);
-      if (yourScore !== null && oppScore !== null) return `${yourScore}-${oppScore}`;
-      const p1Score = readNumber(match?.p1_score);
-      const p2Score = readNumber(match?.p2_score);
-      if (p1Score !== null && p2Score !== null) return `${p1Score}-${p2Score}`;
-      return '—';
-    };
-
-    const extractOpponentFormTokens = (match) => {
-      if (!match || typeof match !== 'object') return ['-', '-', '-', '-'];
-      const candidates = [
-        match.opponent_recent_form,
-        match.opponent_form,
-        match.opponent_last_results,
-      ];
-
-      for (const candidate of candidates) {
-        if (Array.isArray(candidate) && candidate.length) {
-          return normalizeFormTokens(candidate);
-        }
-        if (typeof candidate === 'string' && candidate.trim()) {
-          const split = candidate
-            .split(/[^a-zA-Z]+/)
-            .filter(Boolean)
-            .map((token) => token.trim().toUpperCase());
-          if (split.length) {
-            return normalizeFormTokens(split);
-          }
-        }
-      }
-
-      return ['-', '-', '-', '-'];
-    };
-
-    const scorePairFor = (match) => {
-      if (!match) return null;
-
-      const yourScore = Number(match?.your_score);
-      const oppScore = Number(match?.opponent_score);
-      if (Number.isFinite(yourScore) && Number.isFinite(oppScore)) {
-        return { scored: yourScore, conceded: oppScore };
-      }
-
-      const p1Score = Number(match?.p1_score);
-      const p2Score = Number(match?.p2_score);
-      if (Number.isFinite(p1Score) && Number.isFinite(p2Score)) {
-        return { scored: p1Score, conceded: p2Score };
-      }
-
-      return null;
-    };
-
-    const scoredHistory = orderedHistory
-      .map((item) => {
-        const pair = scorePairFor(item);
-        if (!pair) return null;
-        return { ...pair, token: _matchFormToken(item) };
-      })
-      .filter(Boolean);
-
-    let wins = 0;
-    let losses = 0;
-    let draws = 0;
-    orderedHistory.forEach((item) => {
-      const token = _matchFormToken(item);
-      if (token === 'W') wins += 1;
-      if (token === 'L') losses += 1;
-      if (token === 'D') draws += 1;
-    });
-
-    const myRecentTokens = orderedHistory.slice(-4).reverse().map((item) => _matchFormToken(item));
-
-    const resolvedMatches = wins + losses + draws;
-    const decisiveMatches = wins + losses;
-    const totalGoals = scoredHistory.reduce((sum, row) => sum + row.scored, 0);
-    const cleanSheets = scoredHistory.filter((row) => row.conceded === 0).length;
-    const avgGoals = scoredHistory.length ? (totalGoals / scoredHistory.length).toFixed(1) : '';
-
-    const myWinRate = resolvedMatches > 0
-      ? `${decisiveMatches > 0 ? Math.round((wins / decisiveMatches) * 100) : 0}%`
-      : 'Awaiting Data';
-    const hasReliableHistory = resolvedMatches > 0;
-
-    const makePendingStats = (base) => ({
-      ...base,
-      winrateValue: '—',
-      recordValue: '—',
-      liveValue: '—',
-    });
-
-    const resolvePlayerStats = () => {
-      if (gameProfile === 'football') {
-        return {
-          winrateLabel: 'Win Rate',
-          recordLabel: 'Avg Goals / Match',
-          liveLabel: 'Clean Sheets',
-          winrateValue: hasReliableHistory ? myWinRate : '—',
-          recordValue: hasReliableHistory ? (avgGoals || 'N/A') : '—',
-          liveValue: hasReliableHistory ? String(cleanSheets) : '—',
-        };
-      }
-
-      if (gameProfile === 'tactical') {
-        const avgRounds = averageFromHistory([
-          'your_avg_rounds_won',
-          'stats.avg_rounds_won',
-          'player_stats.avg_rounds_won',
-          'avg_rounds_won',
-        ]);
-        const kdFromRows = averageFromHistory([
-          'your_kd',
-          'stats.kd',
-          'player_stats.kd',
-          'kd_ratio',
-          'your_kd_ratio',
-        ], { precision: 2 });
-        const kdFromTotals = ratioFromHistory(
-          ['your_kills', 'kills', 'stats.kills', 'player_stats.kills'],
-          ['your_deaths', 'deaths', 'stats.deaths', 'player_stats.deaths'],
-          2,
-        );
-        return {
-          winrateLabel: 'Win Rate',
-          recordLabel: 'Avg Rounds Won / Match',
-          liveLabel: 'K/D',
-          winrateValue: hasReliableHistory ? myWinRate : '—',
-          recordValue: avgRounds || (hasReliableHistory ? (avgGoals || 'N/A') : '—'),
-          liveValue: kdFromRows || kdFromTotals || '—',
-        };
-      }
-
-      if (gameProfile === 'battle-royale') {
-        const avgPlacement = averageFromHistory([
-          'your_avg_placement',
-          'placement',
-          'stats.placement',
-          'player_stats.placement',
-        ]);
-        const avgKills = averageFromHistory([
-          'your_avg_kills',
-          'your_kills',
-          'kills',
-          'stats.kills',
-          'player_stats.kills',
-        ]);
-        return {
-          winrateLabel: 'Win Rate',
-          recordLabel: 'Avg Placement',
-          liveLabel: 'Avg Kills / Match',
-          winrateValue: hasReliableHistory ? myWinRate : '—',
-          recordValue: avgPlacement || '—',
-          liveValue: avgKills || '—',
-        };
-      }
-
-      if (gameProfile === 'moba') {
-        const avgKills = averageFromHistory([
-          'your_avg_kills',
-          'your_kills',
-          'kills',
-          'stats.kills',
-          'player_stats.kills',
-        ]);
-        const kdaFromRows = averageFromHistory([
-          'your_kda',
-          'stats.kda',
-          'player_stats.kda',
-        ], { precision: 2 });
-        const kdaFromTotals = ratioFromHistory(
-          ['your_kills', 'kills', 'stats.kills', 'player_stats.kills'],
-          ['your_deaths', 'deaths', 'stats.deaths', 'player_stats.deaths'],
-          2,
-        );
-        return {
-          winrateLabel: 'Win Rate',
-          recordLabel: 'Avg Kills / Match',
-          liveLabel: 'KDA',
-          winrateValue: hasReliableHistory ? myWinRate : '—',
-          recordValue: avgKills || '—',
-          liveValue: kdaFromRows || kdaFromTotals || '—',
-        };
-      }
-
-      return {
-        winrateLabel: 'Win Rate',
-        recordLabel: 'Avg Score / Match',
-        liveLabel: 'Matches Played',
-        winrateValue: hasReliableHistory ? myWinRate : '—',
-        recordValue: hasReliableHistory ? (avgGoals || 'N/A') : '—',
-        liveValue: hasReliableHistory ? String(resolvedMatches) : '—',
-      };
-    };
-
-    const resolveOpponentStats = () => {
-      if (gameProfile === 'football') {
-        return {
-          winrateLabel: 'Win Rate',
-          recordLabel: 'Avg Goals / Match',
-          liveLabel: 'Clean Sheets',
-          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
-          recordValue: resolveTargetMetric(['opponent_avg_goals', 'opponent_stats.avg_goals', 'opponent_avg_score', 'opponent_stats.avg_score']) || '—',
-          liveValue: resolveTargetMetric(['opponent_clean_sheets', 'opponent_stats.clean_sheets']) || '—',
-        };
-      }
-
-      if (gameProfile === 'tactical') {
-        const kdValue = resolveTargetMetric(['opponent_kd', 'opponent_avg_kd', 'opponent_kd_ratio', 'opponent_stats.kd', 'opponent_stats.kd_ratio'], { precision: 2 });
-        const cleanMaps = resolveTargetMetric(['opponent_clean_wins', 'opponent_stats.clean_wins', 'opponent_stats.clean_maps']);
-        return {
-          winrateLabel: 'Win Rate',
-          recordLabel: 'Avg Rounds Won / Match',
-          liveLabel: kdValue ? 'K/D' : 'Clean Wins / Maps',
-          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
-          recordValue: resolveTargetMetric(['opponent_avg_rounds_won', 'opponent_rounds_won_avg', 'opponent_stats.avg_rounds_won', 'opponent_stats.avg_round_wins']) || '—',
-          liveValue: kdValue || cleanMaps || '—',
-        };
-      }
-
-      if (gameProfile === 'battle-royale') {
-        return {
-          winrateLabel: 'Win Rate',
-          recordLabel: 'Avg Placement',
-          liveLabel: 'Avg Kills / Match',
-          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
-          recordValue: resolveTargetMetric(['opponent_avg_placement', 'opponent_placement_avg', 'opponent_stats.avg_placement']) || '—',
-          liveValue: resolveTargetMetric(['opponent_avg_kills', 'opponent_kills_avg', 'opponent_stats.avg_kills']) || '—',
-        };
-      }
-
-      if (gameProfile === 'moba') {
-        const kdaValue = resolveTargetMetric(['opponent_kda', 'opponent_stats.kda', 'opponent_kd', 'opponent_stats.kd'], { precision: 2 });
-        const deathsValue = resolveTargetMetric(['opponent_avg_deaths', 'opponent_stats.avg_deaths']);
-        return {
-          winrateLabel: 'Win Rate',
-          recordLabel: 'Avg Kills / Match',
-          liveLabel: kdaValue ? 'KDA' : 'Avg Deaths / Match',
-          winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
-          recordValue: resolveTargetMetric(['opponent_avg_kills', 'opponent_stats.avg_kills']) || '—',
-          liveValue: kdaValue || deathsValue || '—',
-        };
-      }
-
-      return {
-        winrateLabel: 'Win Rate',
-        recordLabel: 'Avg Score / Match',
-        liveLabel: 'Match Record',
-        winrateValue: resolveTargetMetric(['opponent_win_rate', 'opponent_winrate', 'opponent_stats.win_rate', 'opponent_stats.winrate'], { percent: true }) || '—',
-        recordValue: resolveTargetMetric(['opponent_avg_score', 'opponent_stats.avg_score', 'opponent_avg_goals', 'opponent_stats.avg_goals']) || '—',
-        liveValue: String(firstNonEmptyValue(
-          getPathValue(target, 'opponent_record'),
-          getPathValue(target, 'opponent_stats.record'),
-          getPathValue(target, 'opponent_stats.wins') && getPathValue(target, 'opponent_stats.losses')
-            ? `${getPathValue(target, 'opponent_stats.wins')}W-${getPathValue(target, 'opponent_stats.losses')}L`
-            : '',
-        ) || '—'),
-      };
-    };
-
-    const mySnapshot = {
-      kicker: '',
-      microLabel: '',
-      profileName: username || 'You',
-      stageLine: hasReliableHistory
-        ? 'Recent verified form available.'
-        : 'Awaiting Opponent Assignment.',
-      formLabel: 'Recent Form',
-      formTokens: myRecentTokens,
-      stats: resolvePlayerStats(),
-      noteTitle: '',
-      note: hasReliableHistory
-        ? 'Last verified result and trend are ready.'
-        : 'No verified matchup is available yet.',
-      signals: [],
-      avatarName: username || 'You',
-      avatarMatch: target || latestHistory || null,
-      avatarPreference: 'self',
-      fallbackSignalLabel: '',
-    };
-
-    const fallbackSnapshot = {
-      kicker: '',
-      microLabel: '',
-      profileName: 'Awaiting Opponent Assignment',
-      stageLine: 'No verified matchup is available yet.',
-      formLabel: 'Recent Form',
-      formTokens: ['-', '-', '-', '-'],
-      stats: makePendingStats(resolvePlayerStats()),
-      noteTitle: '',
-      note: 'No verified matchup is available yet.',
-      signals: [],
-      avatarName: username || 'You',
-      avatarMatch: target || latestHistory || null,
-      avatarPreference: 'self',
-      fallbackSignalLabel: '',
-    };
-
-    const opponentIdentity = resolveOpponentIdentity(target);
-    const hasVerifiedOpponent = Boolean(opponentIdentity.isVerified);
-    const opponentFormTokens = hasVerifiedOpponent ? extractOpponentFormTokens(target) : ['-', '-', '-', '-'];
-
-    const opponentStats = resolveOpponentStats();
-    const hasOpponentMetricData = [opponentStats.winrateValue, opponentStats.recordValue, opponentStats.liveValue].some((value) => value !== '—');
-    const hasOpponentFormData = opponentFormTokens.some((token) => token !== '-');
-    const matchContext = formatMatchContext(target);
-
-    const scoutingSnapshot = {
-      kicker: '',
-      microLabel: '',
-      profileName: hasVerifiedOpponent ? opponentIdentity.name : 'Awaiting Opponent Assignment',
-      stageLine: hasVerifiedOpponent
-        ? (matchContext || 'Recent verified form available.')
-        : 'Awaiting Opponent Assignment.',
-      formLabel: 'Recent Form',
-      formTokens: hasVerifiedOpponent ? opponentFormTokens : ['-', '-', '-', '-'],
-      stats: hasVerifiedOpponent ? opponentStats : makePendingStats(opponentStats),
-      noteTitle: '',
-      note: hasVerifiedOpponent
-        ? ((hasOpponentFormData || hasOpponentMetricData)
-          ? 'Verified scouting data is ready.'
-          : 'No recorded matches for this opponent yet.')
-        : 'Opponent scouting unlocks after assignment.',
-      signals: [],
-      avatarName: hasVerifiedOpponent ? opponentIdentity.name : 'OP',
-      avatarMatch: hasVerifiedOpponent ? target : null,
-      avatarPreference: 'opponent',
-      fallbackSignalLabel: '',
-    };
-
-    const scoutingRecapSnapshot = {
-      kicker: '',
-      microLabel: '',
-      profileName: 'No Active Opponent',
-      stageLine: 'Opponent scouting unavailable.',
-      formLabel: 'Recent Form',
-      formTokens: myRecentTokens,
-      stats: {
-        winrateLabel: 'Last Result',
-        recordLabel: 'Final Round',
-        liveLabel: 'Scoreline',
-        winrateValue: resolveLastResult(latestHistory),
-        recordValue: firstNonEmptyValue(
-          latestHistory?.round_name,
-          latestHistory?.stage_label,
-          latestHistory?.match_stage_label,
-          '—',
-        ),
-        liveValue: resolveScoreline(latestHistory),
-      },
-      noteTitle: '',
-      note: 'Review final standings for full recap context.',
-      signals: [],
-      avatarName: username || 'You',
-      avatarMatch: latestHistory || target || null,
-      avatarPreference: 'self',
-      fallbackSignalLabel: '',
-    };
-
-    const requestedView = (_overviewIntelViewMode === 'my' || _overviewIntelViewMode === 'opponent')
-      ? _overviewIntelViewMode
-      : 'auto';
-    const selectedView = requestedView === 'auto'
-      ? ((hasVerifiedOpponent || runEnded) ? 'opponent' : 'my')
-      : requestedView;
-
-    let snapshot = mySnapshot;
-    if (selectedView === 'opponent') {
-      snapshot = runEnded && !hasVerifiedOpponent ? scoutingRecapSnapshot : scoutingSnapshot;
-    } else if (selectedView === 'my' && !hasReliableHistory && !hasVerifiedOpponent && !runEnded) {
-      snapshot = fallbackSnapshot;
-    }
-
-    if (toggleMyBtn) {
-      const myActive = selectedView === 'my';
-      toggleMyBtn.classList.toggle('active', myActive);
-      toggleMyBtn.setAttribute('aria-pressed', myActive ? 'true' : 'false');
-      toggleMyBtn.disabled = false;
-    }
-    if (toggleOpponentBtn) {
-      const opponentActive = selectedView === 'opponent';
-      toggleOpponentBtn.classList.toggle('active', opponentActive);
-      toggleOpponentBtn.classList.toggle('is-waiting', !hasVerifiedOpponent && !runEnded);
-      toggleOpponentBtn.setAttribute('aria-pressed', opponentActive ? 'true' : 'false');
-      toggleOpponentBtn.disabled = false;
-    }
-
-    if (kickerEl) kickerEl.textContent = snapshot.kicker;
-    if (microLabelEl) microLabelEl.textContent = snapshot.microLabel;
-    opponentEl.textContent = snapshot.profileName;
-    stageEl.textContent = snapshot.stageLine;
-    if (formLabelEl) formLabelEl.textContent = snapshot.formLabel;
-    renderFormTokens(snapshot.formTokens);
-
-    if (winrateLabelEl) winrateLabelEl.textContent = snapshot.stats.winrateLabel;
-    if (recordLabelEl) recordLabelEl.textContent = snapshot.stats.recordLabel;
-    if (liveLabelEl) liveLabelEl.textContent = snapshot.stats.liveLabel;
-    winrateEl.textContent = snapshot.stats.winrateValue;
-    recordEl.textContent = snapshot.stats.recordValue;
-    liveEl.textContent = snapshot.stats.liveValue;
-
-    // With nothing recorded yet, drop the row instead of showing a line of dashes.
-    const blank = (value) => !value || ['-', '—', 'N/A'].includes(value);
-    formEl.parentElement.style.display = (snapshot.formTokens || []).every(blank) ? 'none' : '';
-    winrateEl.closest('.hub-overview-intel-stats-clean').style.display =
-      [snapshot.stats.winrateValue, snapshot.stats.recordValue, snapshot.stats.liveValue].every(blank) ? 'none' : '';
-
-    if (noteTitleEl) noteTitleEl.textContent = snapshot.noteTitle;
-    noteEl.textContent = snapshot.note;
-    if (signalsEl) {
-      signalsEl.innerHTML = '';
-    }
-    syncIntelAvatar(
-      snapshot.avatarName || opponentEl.textContent,
-      snapshot.avatarMatch,
-      snapshot.avatarPreference || 'auto',
-    );
-  }
-
   let _drawCountdownId = null;
   function _syncDrawCountdown() {
     const el = document.getElementById('hub-draw-countdown');
@@ -4895,7 +3779,7 @@ const HubEngine = (() => {
       const identity = JSON.stringify([name, avatar]);
       if (portrait.dataset.identity === identity) continue;
       portrait.dataset.identity = identity;
-      portrait.innerHTML = _renderAvatarInner(name, avatar, 'hub-decision-initial', 'hub-decision-image');
+      portrait.innerHTML = _renderAvatarInner(name, avatar, 'hx-vs__init', 'hx-vs__img');
     }
   }
 
@@ -4922,7 +3806,6 @@ const HubEngine = (() => {
     const actionBtn = document.getElementById('hub-overview-action-btn');
     const secondaryBtn = document.getElementById('hub-overview-secondary-btn');
     const heroOutcome = document.getElementById('hub-overview-hero-outcome');
-    const statusLabel = document.getElementById('hub-overview-status-label');
     const backendCommand = stateData?.command_center;
     const commandFixture = backendCommand?.match_id
       ? allMatches.find(match => String(match.id) === String(backendCommand.match_id))
@@ -4932,14 +3815,7 @@ const HubEngine = (() => {
       _renderOverviewHeroTitle(title, text, state || card.dataset.outcomeState || '');
     };
 
-    const groupLink = document.getElementById('hub-overview-my-group');
     const participation = stateData.participation;
-    if (groupLink) {
-      const hasGroup = participation?.key === 'grouped';
-      const groupLabel = document.getElementById('hub-overview-my-group-name');
-      if (groupLabel) groupLabel.textContent = hasGroup ? participation.title : '';
-      groupLink.hidden = !hasGroup || !stateData.command_center?.show;
-    }
     _renderParticipation(stateData?.participation);
     if (participation?.key === 'grouped' && _currentTab === 'overview') {
       const groupPreview = document.getElementById('hub-overview-group-preview');
@@ -4961,14 +3837,8 @@ const HubEngine = (() => {
       if (groupPreview) groupPreview.hidden = true;
     }
     _renderDrawFocus(stateData?.participation, backendCommand);
-    document.getElementById('hub-overview-intel-card')?.classList.toggle('hidden', !backendCommand?.match_id);
     _renderOutcomeExperience(backendCommand || null, { source, target });
     _applyOverviewGameBranding();
-    _renderOverviewIntelligence(target, source, stateData);
-
-    if (statusLabel && stateData?.user_status) {
-      statusLabel.textContent = stateData.user_status;
-    }
 
     if (backendCommand && Object.prototype.hasOwnProperty.call(backendCommand, 'show')) {
       const showCard = Boolean(backendCommand.show);
@@ -4977,7 +3847,6 @@ const HubEngine = (() => {
         standbyCard.classList.toggle('hidden', showCard);
       }
       if (!showCard) {
-        _startOverviewHeroFx();
         return;
       }
 
@@ -5047,6 +3916,7 @@ const HubEngine = (() => {
               : 'pending';
 
       setHeroTitle(resolvedTitle, scenarioState);
+      _renderPassSteps(backendCommand.steps);
       if (subtitle) subtitle.textContent = resolvedSubtitle;
 
       const metaParts = [];
@@ -5076,22 +3946,18 @@ const HubEngine = (() => {
         if (lobbyState === 'lobby_closed' || lobbyState === 'forfeit_review') {
           timeValue.dataset.matchTime = '';
           timeValue.textContent = backendCommand.countdown_text || 'EXPIRED';
-          timeValue.classList.add('text-red-400');
           _stopOverviewCountdown();
         } else if (mode === 'live') {
           timeValue.dataset.matchTime = 'live';
-          timeValue.textContent = 'LIVE NOW';
-          timeValue.classList.remove('text-red-400');
+          timeValue.textContent = 'LIVE';
           _stopOverviewCountdown();
         } else if (backendCommand.countdown_target) {
           const targetTime = _toValidDate(backendCommand.countdown_target);
           timeValue.dataset.matchTime = 'countdown';
-          timeValue.classList.remove('text-red-400');
           _startOverviewCountdown(targetTime);
         } else {
           timeValue.dataset.matchTime = '';
           timeValue.textContent = backendCommand.countdown_text || 'Awaiting schedule';
-          timeValue.classList.remove('text-red-400');
           _stopOverviewCountdown();
         }
       }
@@ -5126,7 +3992,6 @@ const HubEngine = (() => {
       }
 
       if (typeof lucide !== 'undefined') lucide.createIcons();
-      _startOverviewHeroFx();
       return;
     }
 
@@ -5170,7 +4035,6 @@ const HubEngine = (() => {
       if (timeValue) {
         timeValue.dataset.matchTime = '';
         timeValue.textContent = stateData?.phase_event?.target ? '--:--' : 'Awaiting schedule';
-        timeValue.classList.remove('text-red-400');
       }
       _setOverviewPrimaryAction(actionBtn, {
         action: 'open_bracket',
@@ -5187,7 +4051,6 @@ const HubEngine = (() => {
       });
       _stopOverviewCountdown();
       if (typeof lucide !== 'undefined') lucide.createIcons();
-      _startOverviewHeroFx();
       return;
     }
 
@@ -5210,7 +4073,6 @@ const HubEngine = (() => {
       if (timeValue) {
         timeValue.dataset.matchTime = '';
         timeValue.textContent = proposedLabel;
-        timeValue.classList.remove('text-red-400');
       }
       _setOverviewPrimaryAction(actionBtn, {
         action: 'respond_reschedule',
@@ -5225,7 +4087,6 @@ const HubEngine = (() => {
       });
       _stopOverviewCountdown();
       if (typeof lucide !== 'undefined') lucide.createIcons();
-      _startOverviewHeroFx();
       return;
     }
 
@@ -5313,25 +4174,20 @@ const HubEngine = (() => {
     if (timeValue) {
       if (isLive) {
         timeValue.dataset.matchTime = 'live';
-        timeValue.textContent = 'LIVE NOW';
-        timeValue.classList.remove('text-red-400');
+        timeValue.textContent = 'LIVE';
         _stopOverviewCountdown();
       } else if (isLobbyClosed) {
         timeValue.dataset.matchTime = 'closed';
         timeValue.textContent = 'EXPIRED';
-        timeValue.classList.add('text-red-400');
         _stopOverviewCountdown();
       } else if (isLobbyWindowOpen) {
         timeValue.dataset.matchTime = 'countdown';
-        timeValue.classList.remove('text-red-400');
         _startOverviewCountdown(scheduled);
       } else if (opensAt) {
         timeValue.dataset.matchTime = 'countdown';
-        timeValue.classList.remove('text-red-400');
         _startOverviewCountdown(opensAt);
       } else {
         timeValue.dataset.matchTime = 'countdown';
-        timeValue.classList.remove('text-red-400');
         _startOverviewCountdown(scheduled);
       }
     }
@@ -5384,7 +4240,6 @@ const HubEngine = (() => {
     if (typeof lucide !== 'undefined') {
       lucide.createIcons();
     }
-    _startOverviewHeroFx();
   }
 
   async function _refreshOverviewActionCard({ forceFetch = false, stateData = null } = {}) {
@@ -5449,16 +4304,23 @@ const HubEngine = (() => {
 
   function _setScheduleFilter(nextFilter, { rerender = true } = {}) {
     const isStaffView = _shell?.dataset.isStaffView === 'true';
-    const normalized = String(nextFilter || '').toLowerCase() === 'my' ? 'my' : 'all';
-    _scheduleFilter = isStaffView ? 'all' : normalized;
+    const requested = String(nextFilter || '').toLowerCase();
+    const normalized = ['my', 'live', 'done'].includes(requested) ? requested : 'all';
+    _scheduleFilter = isStaffView && normalized === 'my' ? 'all' : normalized;
+    _scheduleSelectedDay = null;
+    _scheduleDayAutoPicked = false;
 
     document.querySelectorAll('#schedule-match-filter [data-schedule-filter]').forEach((btn) => {
       const key = btn.getAttribute('data-schedule-filter') || 'all';
       const active = key === _scheduleFilter;
-      btn.className = active
-        ? 'hub-schedule-filter-btn active px-3 py-1.5 rounded-md text-xs font-black text-[color:var(--ol-saffron)] bg-[color:var(--ol-surface-raised)] border border-transparent transition-colors'
-        : 'hub-schedule-filter-btn px-3 py-1.5 rounded-md text-xs font-black text-gray-400 border border-transparent hover:text-white transition-colors';
+      btn.classList.toggle('is-on', active);
+      btn.setAttribute('aria-selected', String(active));
     });
+    const seg = document.getElementById('schedule-match-filter');
+    if (seg) {
+      const idx = Array.from(seg.querySelectorAll('[data-schedule-filter]')).findIndex((b) => b.classList.contains('is-on'));
+      seg.style.setProperty('--i', String(Math.max(0, idx)));
+    }
 
     if (!rerender) return;
 
@@ -6494,67 +5356,57 @@ const HubEngine = (() => {
     if (_standingsCache) _renderStandings(_standingsCache);
   }
 
-  function _renderGroupTable(group, isMine, forceShort) {
+  const num0 = (v) => _esc(Number(v || 0));
+
+  function _renderGroupTable(group, isMine) {
     const settled = group.standings.some(row => row.is_advancing || row.is_eliminated || row.qualification_zone === 'second_chance' || row.qualification_zone === 'direct_qf' || row.qualification_zone === 'playoff_round');
     const hasResults = group.standings.some(row => row.matches_played);
     const isPlayIn = group.stage_role === 'play_in';
     const isPoCg = !isPlayIn && !!(group.playoff_cross_group || _standingsCache?.playoff_cross_group);
-    const isFull = !forceShort && _standingsMode === 'full';
+    const isFull = _standingsMode === 'full';
     const advCount = Number(group.advancement_count || (isPlayIn ? 4 : 2));
-    const accent = _groupAccentColor(group.name, isPlayIn);
-    const letter = _groupLetter(group.name, isPlayIn);
     const hint = isPlayIn
-      ? (settled ? `Final · Top ${advCount} qualify for Knockout` : `Stage 2 · Fresh 0-pt table · Top ${advCount} qualify`)
-      : (settled ? 'Final group standings' : hasResults ? 'Qualification pending' : 'Fixtures scheduled — awaiting kickoff');
+      ? (settled ? `Final · Top ${advCount} go through` : `Stage 2 · Top ${advCount} go through`)
+      : (settled ? 'Final' : hasResults ? 'In progress' : 'Not started');
     const rows = group.standings.map((row, idx) => {
-      let status = '';
-      if (row.qualification_zone === 'direct_qf') status = 'Direct QF';
-      else if (row.qualification_zone === 'playoff_round') status = 'Playoff';
-      else if (row.qualification_zone === 'direct_knockout') status = 'Direct R16';
-      else if (row.qualification_zone === 'second_chance') status = 'Second Chance';
-      else if (row.is_advancing) status = 'Qualified';
-      else if (row.is_eliminated) status = 'Eliminated';
-      else if (row.tie_pending) status = 'Tie pending';
       const pos = idx + 1;
       const zone = isPoCg
         ? (pos === 1 ? 'direct' : (pos <= 3 ? 'play_in' : 'out'))
         : (pos <= advCount ? 'direct' : (!isPlayIn && pos === advCount + 1 ? 'play_in' : 'out'));
-      const gdVal = Number(row.goal_difference || 0);
-      const gdTxt = (gdVal > 0 ? '+' : '') + String(gdVal);
+      const gd = Number(row.goal_difference || 0);
       const gf = Number(row.goals_for ?? row.points_for ?? 0);
       const ga = Number(row.goals_against ?? row.points_against ?? 0);
       const fullCols = isFull
-        ? `<td>${_esc(Number(row.won ?? row.wins ?? 0))}</td><td>${_esc(Number(row.drawn ?? row.draws ?? 0))}</td><td>${_esc(Number(row.lost ?? row.losses ?? 0))}</td><td class="ol-gfga">${_esc(`${gf}-${ga}`)}</td>`
+        ? `<td>${num0(row.won ?? row.wins)}</td><td>${num0(row.drawn ?? row.draws)}</td><td>${num0(row.lost ?? row.losses)}</td><td class="ol-gfga">${_esc(`${gf}-${ga}`)}</td>`
         : '';
-      return `<tr data-zone="${zone}"${row.is_you ? ' data-mine' : ''}>
+      const tag = row.tie_pending ? '<small>Tie</small>' : '';
+      return `<tr data-zone="${zone}"${row.is_you ? ' data-mine' : ''}${row.is_eliminated ? ' data-out' : ''}>
         <td>${hasResults ? _esc(row.rank || pos) : pos}</td>
         <th scope="row"><div class="ol-group-identity">
           ${_renderPortrait(row.name, row.logo_url, 'ol-group-avatar')}
-          <span class="ol-player-name" title="${_esc(row.name)}">${_esc(row.name)}</span>${row.is_you ? '<small class="ol-you-pill">YOU</small>' : ''}${status ? `<small class="ol-zone-tag">${status}</small>` : ''}
+          <span title="${_esc(row.name)}">${_esc(row.name)}</span>${row.is_you ? '<small class="ol-you-pill">YOU</small>' : ''}${tag}
         </div></th>
-        <td>${_esc(Number(row.matches_played || 0))}</td>
+        <td>${num0(row.matches_played)}</td>
         ${fullCols}
-        <td>${_esc(gdTxt)}</td>
+        <td>${_esc((gd > 0 ? '+' : '') + String(gd))}</td>
         <td>${_esc(row.points ?? 0)}</td>
       </tr>`;
     }).join('');
-    const badge = isPlayIn
-      ? '<span class="ol-grp-tag ol-grp-tag--pi">Stage 2</span>'
-      : (isMine ? '<span class="ol-grp-tag ol-grp-tag--mine">Your Group</span>' : '');
+    const badge = isPlayIn ? '<span class="ol-grp-tag">Stage 2</span>' : (isMine ? '<span class="ol-grp-tag">Your group</span>' : '');
     const legend = isPlayIn
-      ? `<div class="ol-zone-legend"><span><i class="is-dir"></i>Top ${advCount} qualify for Knockout</span></div>`
+      ? `<span><i class="is-dir"></i>Top ${advCount} go through</span>`
       : (isPoCg
-          ? `<div class="ol-zone-legend"><span><i class="is-dir"></i>1st Direct QF</span><span><i class="is-pi"></i>2nd–3rd Playoff</span></div>`
-          : `<div class="ol-zone-legend"><span><i class="is-dir"></i>Top ${advCount} Direct R16</span><span><i class="is-pi"></i>#${advCount + 1} Second Chance</span></div>`);
+          ? '<span><i class="is-dir"></i>1st: straight to quarter-finals</span><span><i class="is-pi"></i>2nd–3rd: playoff</span>'
+          : `<span><i class="is-dir"></i>Top ${advCount} go through</span><span><i class="is-pi"></i>#${advCount + 1} second chance</span>`);
     const headCols = isFull
-      ? `<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col">PL</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col">+/-</th><th scope="col">GD</th><th scope="col">PTS</th>`
-      : `<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">PTS</th>`;
+      ? '<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col" aria-label="Played">P</th><th scope="col">W</th><th scope="col">D</th><th scope="col">L</th><th scope="col" aria-label="Goals for and against">GF-GA</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">Pts</th>'
+      : '<th scope="col" aria-label="Position">#</th><th scope="col">Player</th><th scope="col" aria-label="Played">P</th><th scope="col" aria-label="Goal difference">GD</th><th scope="col">Pts</th>';
     const colGroup = isFull
-      ? `<colgroup><col class="ol-rank"><col style="min-width:120px"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat"><col class="ol-stat-xs"><col class="ol-stat-xs"></colgroup>`
-      : `<colgroup><col class="ol-rank"><col><col class="ol-stat"><col class="ol-stat"><col class="ol-stat"></colgroup>`;
-    return `<section class="ol-group-table-block" style="--gcol:${accent}"${isPlayIn ? ' data-stage="play_in"' : ''}>
+      ? '<colgroup><col class="ol-rank"><col><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-xs"><col class="ol-stat-w"><col class="ol-stat"><col class="ol-stat"></colgroup>'
+      : '<colgroup><col class="ol-rank"><col><col class="ol-stat"><col class="ol-stat"><col class="ol-stat"></colgroup>';
+    return `<section class="ol-group-table-block" style="--gcol:${_groupAccentColor(group.name, isPlayIn)}"${isPlayIn ? ' data-stage="play_in"' : ''}>
       <header class="ol-grp-head">
-        <span class="ol-grp-crest" aria-hidden="true">${_esc(letter)}</span>
+        <span class="ol-grp-crest" aria-hidden="true">${_esc(_groupLetter(group.name, isPlayIn))}</span>
         <div class="ol-grp-title-wrap">
           <div class="ol-grp-title-row"><h3>${_esc(group.name)}</h3>${badge}</div>
           <p>${hint}</p>
@@ -6567,7 +5419,7 @@ const HubEngine = (() => {
           <tbody>${rows}</tbody>
         </table>
       </div>
-      ${legend}
+      <div class="ol-zone-legend">${legend}</div>
     </section>`;
   }
 
@@ -6577,7 +5429,20 @@ const HubEngine = (() => {
     const playInMine = data?.groups?.find(group => group.stage_role === 'play_in' && group.standings?.some(row => row.is_you));
     const mine = playInMine || data?.groups?.find(group => group.standings?.some(row => row.is_you));
     panel.hidden = !mine || _shell?.dataset.participationState !== 'grouped';
-    if (!panel.hidden) panel.innerHTML = _renderGroupTable(mine, true, true);
+    if (panel.hidden) return;
+    const rows = mine.standings || [];
+    const place = rows.findIndex(row => row.is_you) + 1;
+    const top = Math.max(1, ...rows.map(row => Number(row.points) || 0));
+    const advance = Number(mine.advance_count || mine.qualify_count || 0);
+    panel.innerHTML = `<span class="hx-tile__h"><i data-lucide="list-ordered" aria-hidden="true"></i>${_esc(mine.name || 'My group')}</span>
+      <b class="hx-tile__big">${_ordinal(place)}<small> of ${rows.length}</small></b>
+      <span class="hx-minit" aria-hidden="true">${rows.map((row, i) => `<i class="${row.is_you ? 'is-me' : advance && i < advance ? 'is-qual' : ''}" style="--h:${Math.max(0.14, (Number(row.points) || 0) / top)}"></i>`).join('')}</span>
+      <span class="hx-tile__s">${rows[place - 1] ? _esc(String(rows[place - 1].points ?? 0)) + ' pts' : ''}</span>`;
+  }
+
+  function _ordinal(n) {
+    const s = ['th', 'st', 'nd', 'rd'], v = n % 100;
+    return n + (s[(v - 20) % 10] || s[v] || s[0]);
   }
 
   async function _fetchStandings() {
@@ -6618,132 +5483,56 @@ const HubEngine = (() => {
 
     let html = '';
 
-    // ── Esports placement tier helpers ──
-    function placementLabel(rank, total) {
-      if (rank === 1) return '1st';
-      if (rank === 2) return '2nd';
-      if (rank === 3) return '3rd';
-      if (rank <= 4) return '3rd–4th';
-      if (rank <= 6) return '5th–6th';
-      if (rank <= 8) return '5th–8th';
-      if (rank <= 12) return '9th–12th';
-      if (rank <= 16) return '13th–16th';
-      return `${rank}th`;
-    }
-    function tierColor(rank) {
-      if (rank === 1) return '#FFB800';
-      if (rank === 2) return '#C0C0C0';
-      if (rank <= 4) return '#CD7F32';
-      if (rank <= 8) return '#E2B761';
-      return '#4B5563';
-    }
-    function tierBg(rank) {
-      if (rank === 1) return 'rgba(255,184,0,0.08)';
-      if (rank === 2) return 'rgba(192,192,192,0.06)';
-      if (rank <= 4) return 'rgba(205,127,50,0.05)';
-      return 'transparent';
-    }
-    function tierIcon(rank) {
-      if (rank === 1) return '👑';
-      if (rank === 2) return '🥈';
-      if (rank === 3) return '🥉';
-      return '';
-    }
-
-    // ── Bracket-derived standings (no groups) ──
+    // ── Bracket-derived standings (no groups): final placements ──
     if (data.standings_type === 'bracket' && Array.isArray(data.rows)) {
-
-      // ── Champion banner (premium) ──
       const champ = data.is_final === false ? null : data.rows.find(r => r.rank === 1);
       if (data.is_final === false) {
-        html += `<p class="text-sm text-gray-400 mb-4">Results so far. The champion is named when the final is played and the organizer completes the tournament.</p>`;
+        html += '<p class="hx-hint">Results so far. The champion is named when the final is played.</p>';
       }
       if (champ) {
-        html += `<div class="premium-card p-8 mb-8 border-l-4 border-l-yellow-400 relative overflow-hidden">`;
-        html += `<div class="absolute top-0 right-0 w-32 h-32 bg-gradient-to-bl from-yellow-400/10 to-transparent rounded-bl-full"></div>`;
-        html += `<div class="flex items-center gap-6 relative z-10">`;
-        html += `<div style="background:linear-gradient(135deg,#FFB800,#E08800);box-shadow:0 0 30px rgba(255,184,0,0.3);" class="w-16 h-16 rounded-xl flex items-center justify-center text-3xl">👑</div>`;
-        html += `<div>`;
-        html += `<div class="text-xs text-yellow-400 mb-1">Tournament Champion</div>`;
-        html += `<div class="font-display font-black text-3xl text-white">${_esc(champ.name)}</div>`;
-        html += `<div class="text-xs text-gray-400 mt-1">${champ.wins}W – ${champ.losses}L · Maps ${champ.map_wins || 0}–${champ.map_losses || 0} · RD ${champ.round_diff > 0 ? '+' : ''}${champ.round_diff}</div>`;
-        html += `</div></div></div>`;
+        html += `<div class="hx-champ"><span class="hx-champ__g" aria-hidden="true"><i data-lucide="trophy"></i></span>
+          <div><small>Champion</small><b>${_esc(champ.name)}</b><span>${champ.wins}W – ${champ.losses}L · Maps ${champ.map_wins || 0}–${champ.map_losses || 0}</span></div></div>`;
       }
-
-      // ── Final placements table (premium) ──
-      html += `<div class="premium-card overflow-x-auto p-1">`;
-      html += `<table class="w-full text-left border-collapse">`;
-      html += `<thead><tr class="bg-black/40 border-b border-white/10">`;
-      html += `<th class="p-5 text-xs font-bold text-gray-500 w-16 text-center">Place</th>`;
-      html += `<th class="p-5 text-xs font-bold text-gray-500 min-w-[200px]">Team</th>`;
-      html += `<th class="p-5 text-xs font-bold text-gray-500 text-center">Series</th>`;
-      html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden md:table-cell">Maps</th>`;
-      html += `<th class="p-5 text-xs font-bold text-gray-500 text-center hidden md:table-cell">Rnd Diff</th>`;
-      html += `<th class="p-5 text-xs font-bold text-gray-500 text-right pr-8">Win%</th>`;
-      html += `</tr></thead><tbody class="divide-y divide-white/5">`;
-
-      data.rows.forEach(row => {
-        const tc = tierColor(row.rank);
-        let rankBadge;
-        if (row.rank === 1) {
-          rankBadge = `<div style="background:linear-gradient(135deg,#FFB800,#E08800);box-shadow:0 0 12px rgba(255,184,0,0.35);" class="w-8 h-8 rounded font-black flex items-center justify-center mx-auto text-white">1</div>`;
-        } else if (row.rank === 2) {
-          rankBadge = `<div style="background:linear-gradient(135deg,#C0C0C0,#808080);" class="w-8 h-8 rounded font-black flex items-center justify-center mx-auto text-gray-900">${row.rank}</div>`;
-        } else if (row.rank <= 4) {
-          rankBadge = `<div style="background:linear-gradient(135deg,#CD7F32,#7B4A1A);" class="w-8 h-8 rounded font-black flex items-center justify-center mx-auto text-white">${row.rank}</div>`;
-        } else {
-          rankBadge = `<div class="w-8 h-8 rounded bg-gray-800 text-gray-400 font-black flex items-center justify-center mx-auto">${row.rank}</div>`;
-        }
-        const isYou = row.is_you;
-        const youRowCls = isYou ? 'bg-white/5 hover:bg-white/5 transition border-l-4 border-l-[#E2B761] relative' : 'hover:bg-white/5 transition';
-        const nameCls = isYou ? 'font-display font-bold text-lg text-[color:var(--ol-saffron)]' : 'font-display font-bold text-lg text-white';
-        const avatarRing = isYou ? ' ring-2 ring-[#E2B761]' : '';
-        const youLabel = isYou ? `<span class="text-xs text-[color:var(--ol-saffron)] font-bold">You</span>` : '';
-        const totalGames = row.wins + row.losses;
-        const winPct = totalGames > 0 ? Math.round((row.wins / totalGames) * 100) : 0;
-        const mapW = row.map_wins || 0;
-        const mapL = row.map_losses || 0;
-        const rdSign = row.round_diff > 0 ? '+' : '';
-        const avatarInner = _renderAvatarInner(row.name || 'TBD', row.logo_url || '', '', 'w-10 h-10 rounded-lg object-cover');
-
-        html += `<tr class="${youRowCls}">`;
-        html += `<td class="p-5 text-center">${rankBadge}</td>`;
-        html += `<td class="p-5"><div class="flex items-center gap-4"><div class="w-10 h-10 rounded-lg bg-[#050508] overflow-hidden${avatarRing}">${avatarInner}</div><div class="flex flex-col"><span class="${nameCls}">${_esc(row.name)}</span>${youLabel}</div></div></td>`;
-        html += `<td class="p-5 text-center"><span class=""><span style="color:#7fd3a0" class="font-bold">${row.wins}</span><span class="text-gray-600 mx-1">–</span><span style="color:#f0857b">${row.losses}</span></span></td>`;
-        html += `<td class="p-5 text-center text-gray-300 hidden md:table-cell">${mapW}–${mapL}</td>`;
-        html += `<td class="p-5 text-center ${row.round_diff > 0 ? 'text-[#7fd3a0]' : row.round_diff < 0 ? 'text-[#f0857b]' : 'text-gray-400'} hidden md:table-cell">${rdSign}${row.round_diff}</td>`;
-        html += `<td class="p-5 text-right pr-8"><div class="flex items-center gap-2 justify-end"><div class="w-16 h-1.5 bg-white/10 rounded-full overflow-hidden"><div class="h-full rounded-full" style="width:${winPct}%;background:${tc}"></div></div><span class="text-sm font-bold text-gray-300">${winPct}%</span></div></td>`;
-        html += `</tr>`;
-      });
-
-      html += `</tbody></table></div>`;
+      const rows = data.rows.map((row) => {
+        const games = row.wins + row.losses;
+        const winPct = games > 0 ? Math.round((row.wins / games) * 100) : 0;
+        const rd = Number(row.round_diff || 0);
+        return `<tr data-zone="${row.rank <= 3 ? 'direct' : 'out'}"${row.is_you ? ' data-mine' : ''}>
+          <td>${_esc(row.rank)}</td>
+          <th scope="row"><div class="ol-group-identity">
+            ${_renderPortrait(row.name, row.logo_url, 'ol-group-avatar')}
+            <span title="${_esc(row.name)}">${_esc(row.name)}</span>${row.is_you ? '<small class="ol-you-pill">YOU</small>' : ''}
+          </div></th>
+          <td>${num0(row.wins)}–${num0(row.losses)}</td>
+          <td class="ol-md">${num0(row.map_wins)}–${num0(row.map_losses)}</td>
+          <td class="ol-md">${rd > 0 ? '+' : ''}${rd}</td>
+          <td>${winPct}%</td>
+        </tr>`;
+      }).join('');
+      html += `<section class="ol-group-table-block"><div class="ol-table-scroll"><table class="ol-group-table" aria-label="Final placements">
+        <colgroup><col class="ol-rank"><col><col style="width:56px"><col class="ol-md" style="width:56px"><col class="ol-md" style="width:48px"><col style="width:52px"></colgroup>
+        <thead><tr><th scope="col" aria-label="Place">#</th><th scope="col">Team</th><th scope="col" aria-label="Wins and losses">W–L</th><th scope="col" class="ol-md" aria-label="Maps won and lost">Maps</th><th scope="col" class="ol-md" aria-label="Round difference">RD</th><th scope="col" aria-label="Win rate">Win%</th></tr></thead>
+        <tbody>${rows}</tbody></table></div></section>`;
     }
 
-    // Separate Stage 2 (Second Chance Group) cleanly from Stage 1 Groups, putting the player's group first.
+    // Stage 2 (Second Chance) sits apart from Stage 1; the player's own group comes first.
     else if (Array.isArray(data.groups) && data.groups.length) {
-      html += `<div class="fm-seg-bar" role="group" aria-label="Table detail level">
-        <button type="button" class="fm-seg-btn${_standingsMode !== 'full' ? ' is-active' : ''}" data-click="HubEngine.setStandingsMode" data-click-args='["short"]'>Short</button>
-        <button type="button" class="fm-seg-btn${_standingsMode === 'full' ? ' is-active' : ''}" data-click="HubEngine.setStandingsMode" data-click-args='["full"]'>Full</button>
+      const full = _standingsMode === 'full';
+      html += `<div class="hx-seg hx-seg--sm" style="--n:2;--i:${full ? 1 : 0}" role="group" aria-label="Table detail">
+        <button type="button" class="${full ? '' : 'is-on'}" data-click="HubEngine.setStandingsMode" data-click-args='["short"]'>Simple</button>
+        <button type="button" class="${full ? 'is-on' : ''}" data-click="HubEngine.setStandingsMode" data-click-args='["full"]'>Full</button>
       </div>`;
       const playInGroups = data.groups.filter(g => g.stage_role === 'play_in');
       const primaryGroups = data.groups.filter(g => g.stage_role !== 'play_in');
       if (playInGroups.length) {
-        html += `<div class="space-y-4 mb-6"><h3 class="text-xs font-bold uppercase tracking-wider text-amber-300/90">Stage 2 · ${_esc(data.play_in_name || 'Second Chance Group')}</h3>`;
-        for (const group of playInGroups) {
-          const isMine = group.standings?.some(row => row.is_you);
-          html += _renderGroupTable(group, isMine);
-        }
-        html += `</div>`;
+        html += `<h3 class="hx-sub">Stage 2 · ${_esc(data.play_in_name || 'Second Chance')}</h3>`;
+        for (const group of playInGroups) html += _renderGroupTable(group, group.standings?.some(row => row.is_you));
       }
       if (primaryGroups.length) {
-        if (playInGroups.length) {
-          html += `<h3 class="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">Stage 1 · Group Stage</h3>`;
-        }
+        if (playInGroups.length) html += '<h3 class="hx-sub">Stage 1 · Groups</h3>';
         const mine = primaryGroups.find(group => group.standings?.some(row => row.is_you));
         const ordered = mine ? [mine, ...primaryGroups.filter(group => group !== mine)] : primaryGroups;
-        for (const group of ordered) {
-          html += _renderGroupTable(group, group === mine);
-        }
+        for (const group of ordered) html += _renderGroupTable(group, group === mine);
       }
     } else {
       _show('standings-empty');
@@ -6753,328 +5542,11 @@ const HubEngine = (() => {
     container.innerHTML = html;
     container.classList.remove('hidden');
     if (typeof lucide !== 'undefined') lucide.createIcons();
-    _updateStandingsIntelligence(data);
-  }
-
-  // ── Standings intelligence banner ──
-  function _updateStandingsIntelligence(data) {
-    const el = document.getElementById('hub-standings-intelligence');
-    if (!el) return;
-    if (Array.isArray(data.groups)) { el.classList.add('hidden'); return; }
-
-    // Find the user's row across groups or bracket rows
-    let myRow = null;
-    let myGroup = null;
-    if (Array.isArray(data.groups)) {
-      for (const g of data.groups) {
-        for (const r of (g.standings || [])) {
-          if (r.is_you) { myRow = r; myGroup = g.name; break; }
-        }
-        if (myRow) break;
-      }
-    } else if (Array.isArray(data.rows)) {
-      myRow = data.rows.find(r => r.is_you);
-    }
-
-    if (!myRow) { el.classList.add('hidden'); return; }
-
-    let msg = '';
-    let icon = 'user';
-    let color = 'cyan';
-
-    if (myRow.is_advancing) {
-      icon = 'trophy';
-      color = 'emerald';
-      msg = myGroup
-        ? `Rank #${myRow.rank} in ${myGroup} — <span class="text-emerald-400 font-bold">Qualified for Knockout</span>`
-        : `Rank #${myRow.rank} — Advancing`;
-    } else if (myRow.is_eliminated) {
-      icon = 'eye';
-      color = 'gray';
-      msg = myGroup
-        ? `Rank #${myRow.rank} in ${myGroup} — Eliminated from group stage`
-        : `Rank #${myRow.rank} — Eliminated`;
-    } else {
-      msg = (myGroup && !myRow.matches_played)
-        ? `<span class="text-white">${_esc(myGroup)}</span> · Standings begin after the first fixture`
-        : myGroup
-        ? `You are ranked <span class="text-white font-bold">#${myRow.rank}</span> in ${myGroup}`
-        : `You are ranked <span class="text-white font-bold">#${myRow.rank}</span>`;
-
-      const adv = data.advancing_per_group;
-      if (adv && myGroup && myRow.matches_played) {
-        msg += ` · Top ${adv} advance to Knockout`;
-      }
-    }
-
-    const borderCls = color === 'emerald' ? 'border-emerald-500/20 bg-emerald-500/[0.04]' :
-                      color === 'gray' ? 'border-gray-500/20 bg-gray-500/[0.04]' :
-                      'border-transparent bg-cyan-500/[0.04]';
-    const iconCls = color === 'emerald' ? 'text-emerald-400' :
-                    color === 'gray' ? 'text-gray-400' :
-                    'text-[color:var(--ol-saffron)]';
-
-    el.innerHTML = `<div class="rounded-xl p-3.5 border ${borderCls} flex items-center gap-3">
-      <i data-lucide="${icon}" class="w-4 h-4 ${iconCls} flex-shrink-0"></i>
-      <p class="text-xs text-gray-300">${msg}</p>
-    </div>`;
-    el.classList.remove('hidden');
-    if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
   // ──────────────────────────────────────────────────────────
   // Matches Tab — Async Fetch & Render
   // ──────────────────────────────────────────────────────────
-  // ── Announcement intelligence card (populated after matches fetch) ──
-  function _updateAnnouncementIntelligence(data) {
-    const el = document.getElementById('hub-ann-intelligence');
-    if (!el) return;
-
-    const active = Array.isArray(data.active_matches) ? data.active_matches : [];
-    const history = Array.isArray(data.match_history) ? data.match_history : [];
-    const myPid = data.my_participant_id || null;
-    const currentStage = data.current_stage || null;
-    const tournamentFormat = data.tournament_format || null;
-    const isGroupPlayoff = tournamentFormat === 'group_playoff';
-
-    // Find user's next scheduled/upcoming match
-    let myNext = null;
-    if (myPid) {
-      for (const m of active) {
-        const p1id = m.participant1?.id || m.p1_id || null;
-        const p2id = m.participant2?.id || m.p2_id || null;
-        if (p1id === myPid || p2id === myPid) {
-          const s = String(m.state || '');
-          if (s === 'scheduled' || s === 'check_in' || s === 'ready') {
-            myNext = m;
-            break;
-          }
-        }
-      }
-    }
-
-    if (!myNext && active.length === 0 && !isGroupPlayoff) {
-      el.classList.add('hidden');
-      return;
-    }
-
-    let html = '';
-
-    // ── Lifecycle Intelligence: Stage Transition Banner ──
-    if (isGroupPlayoff && currentStage === 'knockout_stage') {
-      const cancelledGroupMatches = history.filter(m => m.state === 'cancelled' && m.phase === 'group_stage').length;
-      const knockoutMatches = active.length;
-      html += `<div class="flex items-center gap-2.5 mb-3 p-3 rounded-lg" style="background:rgba(16,185,129,0.06);border:1px solid rgba(16,185,129,0.15);">`;
-      html += `<div class="w-6 h-6 rounded-md flex items-center justify-center flex-shrink-0" style="background:rgba(16,185,129,0.15);"><i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-400"></i></div>`;
-      html += `<div>`;
-      html += `<span class="text-xs font-bold text-emerald-400">Group Stage Complete</span>`;
-      html += `<span class="text-xs text-gray-500 ml-2">Knockout bracket is now live`;
-      if (knockoutMatches) html += ` · ${knockoutMatches} match${knockoutMatches > 1 ? 'es' : ''} scheduled`;
-      html += `</span></div></div>`;
-    }
-
-    // ── Lifecycle Event Cards ──
-    const lifecycleEvents = [];
-
-    // Event: Group Stage Complete
-    if (isGroupPlayoff && currentStage === 'knockout_stage') {
-      lifecycleEvents.push({ icon: 'check-circle', color: 'emerald', title: 'Group Stage Complete', desc: 'All group matches concluded. Bracket seeded from final standings.' });
-    }
-
-    // Event: Group Draw Complete (groups exist but still in group stage)
-    if (isGroupPlayoff && currentStage === 'group_stage' && active.length > 0) {
-      lifecycleEvents.push({ icon: 'layers', color: 'cyan', title: 'Group Draw Complete', desc: 'Groups have been drawn. Group stage matches are underway.' });
-    }
-
-    // Event: Bracket Published / Knockout Active
-    if (currentStage === 'knockout_stage' && active.length > 0) {
-      const knockoutActive = active.filter(m => m.phase === 'knockout_stage' || m.round_name !== 'Group Stage');
-      if (knockoutActive.length > 0) {
-        lifecycleEvents.push({ icon: 'git-branch', color: 'cyan', title: 'Bracket Published', desc: knockoutActive.length + ' knockout match' + (knockoutActive.length > 1 ? 'es' : '') + ' in bracket.' });
-      }
-    }
-
-    // Event: Tournament Complete / Rewards Available (all matches done, effective status = completed)
-    const allMatchesDone = active.length === 0 && history.length > 0;
-    const effectiveStatus = data.effective_status || data.status || null;
-    if (allMatchesDone && effectiveStatus === 'completed') {
-      lifecycleEvents.push({ icon: 'trophy', color: 'amber', title: 'Tournament Complete', desc: 'All matches concluded. Final standings and rewards are available.' });
-    }
-
-    // Events derived from user's match data
-    if (myPid) {
-      // Find user's completed knockout matches
-      const myCompleted = history.filter(m => {
-        const p1id = m.participant1?.id || m.p1_id || null;
-        const p2id = m.participant2?.id || m.p2_id || null;
-        return (p1id === myPid || p2id === myPid) && m.state === 'completed';
-      });
-      const myKnockoutWins = myCompleted.filter(m => m.winner_id === myPid);
-      const myKnockoutLosses = myCompleted.filter(m => m.winner_id && m.winner_id !== myPid);
-
-      // Event: Advanced in bracket (won a knockout match)
-      if (myKnockoutWins.length > 0 && currentStage === 'knockout_stage') {
-        lifecycleEvents.push({ icon: 'trending-up', color: 'emerald', title: 'Advanced', desc: 'Won ' + myKnockoutWins.length + ' knockout match' + (myKnockoutWins.length > 1 ? 'es' : '') + '. Moving forward in the bracket.' });
-      }
-
-      // Event: Eliminated (lost in knockout, no next match)
-      if (myKnockoutLosses.length > 0 && !myNext && currentStage === 'knockout_stage') {
-        lifecycleEvents.push({ icon: 'x-circle', color: 'red', title: 'Eliminated', desc: 'Your tournament run has ended. Check the bracket for final results.' });
-      }
-
-      // Event: Opponent Assigned
-      if (myNext) {
-        const p1id = myNext.participant1?.id || myNext.p1_id || null;
-        const oppName = (p1id === myPid)
-          ? (myNext.participant2?.name || myNext.p2_name || 'TBD')
-          : (myNext.participant1?.name || myNext.p1_name || 'TBD');
-        if (oppName && oppName !== 'TBD') {
-          lifecycleEvents.push({ icon: 'crosshair', color: 'amber', title: 'Opponent Assigned', desc: 'You face ' + oppName + ' in your next match.' });
-        }
-      }
-
-      // Event: Check-in Open
-      if (myNext && myNext.state === 'check_in') {
-        lifecycleEvents.push({ icon: 'ticket', color: 'amber', title: 'Check-in Open', desc: 'Check in now to confirm your participation.', urgent: true });
-      }
-
-      // Event: Match Ready
-      if (myNext && myNext.state === 'ready') {
-        lifecycleEvents.push({ icon: 'zap', color: 'amber', title: 'Match Ready', desc: 'Both players checked in. Enter the match lobby.', urgent: true });
-      }
-
-      // Event: Lobby timing
-      if (myNext && myNext.state === 'scheduled' && myNext.scheduled_at) {
-        try {
-          const d = new Date(myNext.scheduled_at);
-          const diff = d.getTime() - Date.now();
-          if (diff > 0 && diff <= 1800000) {
-            lifecycleEvents.push({ icon: 'clock', color: 'amber', title: 'Lobby Opens Soon', desc: 'Match lobby opens in less than 30 minutes.' });
-          }
-        } catch (_) {}
-      }
-
-      // Event: Match Live (user's match is currently in progress)
-      if (myPid) {
-        const myLiveMatch = active.find(m => {
-          const p1id = m.participant1?.id || m.p1_id || null;
-          const p2id = m.participant2?.id || m.p2_id || null;
-          return (p1id === myPid || p2id === myPid) && String(m.state || '') === 'live';
-        });
-        if (myLiveMatch) {
-          lifecycleEvents.push({ icon: 'radio', color: 'red', title: 'Match Live', desc: 'Your match is in progress right now.', urgent: true });
-        }
-      }
-    }
-
-    // Render lifecycle event cards
-    if (lifecycleEvents.length > 0) {
-      html += `<div class="space-y-2 mb-4">`;
-      const colorMap = { emerald: 'rgba(16,185,129,VAL)', cyan: 'rgba(6,182,212,VAL)', amber: 'rgba(245,158,11,VAL)', red: 'rgba(239,68,68,VAL)' };
-      for (const evt of lifecycleEvents) {
-        const cFn = colorMap[evt.color] || colorMap.cyan;
-        const border = cFn.replace('VAL', '0.2');
-        const bg = cFn.replace('VAL', '0.04');
-        const iconColor = evt.color === 'emerald' ? 'text-emerald-400' : evt.color === 'amber' ? 'text-amber-400' : evt.color === 'red' ? 'text-red-400' : 'text-[color:var(--ol-saffron)]';
-        html += `<div class="flex items-start gap-2.5 p-2.5 rounded-lg" style="background:${bg};border:1px solid ${border};">`;
-        html += `<i data-lucide="${_esc(evt.icon)}" class="w-3.5 h-3.5 ${iconColor} mt-0.5 flex-shrink-0"></i>`;
-        html += `<div><span class="text-xs font-bold text-white">${_esc(evt.title)}</span>`;
-        html += `<span class="text-xs text-gray-500 ml-1.5">${_esc(evt.desc)}</span></div>`;
-        if (evt.urgent) html += `<span class="ml-auto text-[8px] font-black text-amber-400 flex-shrink-0 mt-0.5">Action</span>`;
-        html += `</div>`;
-      }
-      html += `</div>`;
-    }
-
-    // ── Your Status Section ──
-    html += `<div class="flex items-center gap-2 mb-3">`;
-    html += `<span class="hub-badge bg-white/5 text-[color:var(--ol-saffron)] border border-white/15"><i data-lucide="compass" class="w-3 h-3"></i> Your Status</span>`;
-    html += `</div>`;
-
-    if (myNext) {
-      const p1id = myNext.participant1?.id || myNext.p1_id || null;
-      const oppName = (p1id === myPid)
-        ? (myNext.participant2?.name || myNext.p2_name || 'TBD')
-        : (myNext.participant1?.name || myNext.p1_name || 'TBD');
-      const stateLabel = myNext.state === 'check_in' ? 'Check-in Open'
-                       : myNext.state === 'ready' ? 'Match Ready'
-                       : 'Scheduled';
-      const schedAt = myNext.scheduled_at;
-      let timeHint = '';
-      if (schedAt) {
-        try {
-          const d = new Date(schedAt);
-          if (!isNaN(d.getTime())) {
-            const diff = d.getTime() - Date.now();
-            if (diff > 0 && diff < 86400000) {
-              const hrs = Math.floor(diff / 3600000);
-              const mins = Math.floor((diff % 3600000) / 60000);
-              timeHint = hrs > 0 ? `in ${hrs}h ${mins}m` : `in ${mins}m`;
-            } else {
-              timeHint = d.toLocaleString('en-US', { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-            }
-          }
-        } catch (_) {}
-      }
-
-      // Stage context for knockout matches
-      const phaseHint = (isGroupPlayoff && currentStage === 'knockout_stage' && myNext.round_name)
-        ? ` · ${myNext.round_name}` : '';
-
-      html += `<h4 class="font-display font-bold text-base text-white mb-1">Next Match: vs ${_esc(oppName)}</h4>`;
-      html += `<p class="text-xs text-gray-400">`;
-      html += `<span class="font-bold text-[#FFB800]">${stateLabel}</span>`;
-      if (timeHint) html += ` · ${timeHint}`;
-      html += phaseHint;
-      html += `</p>`;
-      if (myNext.state === 'scheduled') {
-        html += `<p class="text-xs text-gray-600 mt-2 italic">Lobby opens 30 minutes before match time.</p>`;
-      }
-    } else if (myPid) {
-      // Participant with no upcoming match — check elimination
-      const hasLive = active.some(m => m.state === 'live');
-      const myFinished = history.filter(m => {
-        const p1id = m.participant1?.id || m.p1_id || null;
-        const p2id = m.participant2?.id || m.p2_id || null;
-        return p1id === myPid || p2id === myPid;
-      });
-      const myLosses = myFinished.filter(m => {
-        return m.loser_id === myPid || (m.winner_id && m.winner_id !== myPid);
-      });
-
-      if (isGroupPlayoff && currentStage === 'knockout_stage' && active.length === 0 && myFinished.length > 0) {
-        // All knockout matches done and no more scheduled — tournament ending
-        html += `<h4 class="font-display font-bold text-base text-white mb-1">Tournament Complete</h4>`;
-        html += `<p class="text-xs text-gray-400">All matches have concluded. Check the bracket for final results.</p>`;
-      } else if (hasLive) {
-        html += `<h4 class="font-display font-bold text-base text-white mb-1">Matches In Progress</h4>`;
-        html += `<p class="text-xs text-gray-400">Other matches are being played. Your next match will be determined by current results.</p>`;
-      } else {
-        html += `<h4 class="font-display font-bold text-base text-white mb-1">Still Competing</h4>`;
-        html += `<p class="text-xs text-gray-400">No immediate action needed. Check the Matches tab for updates.</p>`;
-      }
-    } else {
-      // Spectator
-      const liveCount = active.filter(m => m.state === 'live').length;
-      const upcomingCount = active.filter(m => m.state === 'scheduled' || m.state === 'check_in' || m.state === 'ready').length;
-      if (liveCount) {
-        html += `<h4 class="font-display font-bold text-base text-white mb-1">${liveCount} Match${liveCount > 1 ? 'es' : ''} Live Now</h4>`;
-      } else if (upcomingCount) {
-        html += `<h4 class="font-display font-bold text-base text-white mb-1">${upcomingCount} Match${upcomingCount > 1 ? 'es' : ''} Upcoming</h4>`;
-      } else if (isGroupPlayoff && currentStage === 'knockout_stage') {
-        html += `<h4 class="font-display font-bold text-base text-white mb-1">Knockout Stage Active</h4>`;
-        html += `<p class="text-xs text-gray-400">Group stage is complete. Watch the knockout bracket unfold.</p>`;
-      }
-      if (liveCount || upcomingCount) {
-        html += `<p class="text-xs text-gray-400">Follow along in the Matches and Bracket tabs.</p>`;
-      }
-    }
-
-    el.innerHTML = html;
-    el.classList.remove('hidden');
-    if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [el] });
-  }
-
   async function _fetchMatches() {
     const url = _shell?.dataset.apiMatches;
     if (!url) return;
@@ -7091,7 +5563,6 @@ const HubEngine = (() => {
       _matchesCacheFetchedAt = Date.now();
       _hide('matches-skeleton');
       _renderMatches(data);
-      _updateAnnouncementIntelligence(data);
     } catch (err) {
       console.warn('[HubEngine] Matches fetch failed:', err.message);
       _hide('matches-skeleton');
@@ -7149,30 +5620,6 @@ const HubEngine = (() => {
     });
   }
 
-  function _renderMatchIdentityBlock(name, mediaUrl, sideLabel, sideClass = '') {
-    const safeName = name || 'TBD';
-    const avatar = _renderAvatarInner(safeName, mediaUrl || '', 'hub-match-side-initial', 'hub-match-side-image');
-    return `
-      <div class="hub-match-side ${sideClass}">
-        <div class="hub-match-side-avatar">${avatar}</div>
-        <div class="min-w-0">
-          <p class="hub-match-side-label">${_esc(sideLabel || 'Side')}</p>
-          <p class="hub-match-side-name" title="${_esc(safeName)}">${_esc(safeName)}</p>
-        </div>
-      </div>`;
-  }
-
-  function _matchKickoffLabel(match) {
-    const scheduled = _toValidDate(match?.scheduled_at);
-    if (!scheduled) return 'Schedule pending';
-    return _formatDateTime(scheduled, {
-      month: 'short',
-      day: 'numeric',
-      hour: '2-digit',
-      minute: '2-digit',
-    });
-  }
-
   // What the player has to do next, in words. The server picks the code (views/hub.py match_next_step); this adds the
   // local kick-off time and who the opponent is. `room` marks steps that continue in the match room.
   function _nextStepCopy(match) {
@@ -7203,25 +5650,16 @@ const HubEngine = (() => {
   function _renderNextStep(match) {
     const step = _nextStepCopy(match);
     if (!step) return '';
-    const tones = {
-      action: 'border-[color:var(--ol-saffron)]/40 bg-[color:var(--ol-saffron)]/[0.07]',
-      live: 'border-[#7fd3a0]/35 bg-[#7fd3a0]/[0.06]',
-      alert: 'border-[#f0857b]/35 bg-[#f0857b]/[0.06]',
-      wait: 'border-white/10 bg-white/[0.03]',
-    };
-    const icons = { action: 'arrow-right-circle', live: 'radio', alert: 'alert-triangle', wait: 'clock', done: 'check' };
+    const icons = { action: 'arrow-right-circle', live: 'radio', alert: 'triangle-alert', wait: 'clock', done: 'check' };
     const hasRoom = Boolean(match.match_room_url) && Boolean(step.cta);
     const button = hasRoom
-      ? `<button type="button" data-click="HubEngine.openMatchRoom" data-click-args='[${JSON.stringify(String(match.id || ''))}]' class="hub-match-cta hub-match-cta-primary shrink-0">${_esc(step.cta)}</button>`
+      ? `<button type="button" data-click="HubEngine.openMatchRoom" data-click-args='[${JSON.stringify(String(match.id || ''))}]' class="hub-match-cta hub-match-cta-primary">${_esc(step.cta)}</button>`
       : '';
-    return `
-      <div class="mt-3 flex flex-col gap-3 rounded-lg border p-3 sm:flex-row sm:items-center sm:justify-between ${tones[step.tone] || tones.wait}">
-        <div class="flex items-start gap-2.5 min-w-0">
-          <i data-lucide="${icons[step.tone] || 'clock'}" class="w-4 h-4 mt-0.5 shrink-0 text-[color:var(--ol-saffron)]" aria-hidden="true"></i>
-          <div class="min-w-0"><p class="text-sm font-bold text-white">${_esc(step.headline)}</p><p class="mt-0.5 text-xs leading-relaxed text-gray-400">${_esc(step.detail)}</p></div>
-        </div>
-        ${button}
-      </div>`;
+    // A scheduled match already shows its time in the card, so only the room note remains.
+    const text = step.code === 'scheduled'
+      ? `<span>${_esc(step.detail)}</span>`
+      : `<b>${_esc(step.headline)}</b><span>${_esc(step.detail)}</span>`;
+    return `<div class="hx-mstep is-${_esc(step.tone || 'wait')}"><i data-lucide="${icons[step.tone] || 'clock'}" aria-hidden="true"></i><div>${text}</div></div>${button}`;
   }
 
   function openMatchRoom(matchId) {
@@ -7233,24 +5671,28 @@ const HubEngine = (() => {
     _openMatchRoom(match.match_room_url);
   }
 
-  function _matchUrgencyText(match, lobbyWindow, lobbyOpen) {
-    const state = String(match?.state || '').toLowerCase();
-    if (state === 'live') {
-      return 'Match is live. Lock in and report right after final whistle.';
-    }
-    if (lobbyOpen) {
-      return `Room is open ${lobbyWindow.minutesBefore} minutes before kickoff.`;
-    }
-    if (lobbyWindow.opensAt) {
-      return `Room unlocks in ${_formatCountdownLabel(lobbyWindow.opensAt)}.`;
-    }
-    const scheduled = _toValidDate(match?.scheduled_at);
-    if (!scheduled) return 'Kickoff time will appear after organizer scheduling.';
-    if (scheduled.getTime() < Date.now()) return 'Kickoff window passed. Waiting for organizer update.';
-    return `Kickoff in ${_formatCountdownLabel(scheduled)}.`;
+  // Header status chip: one glyph and tone per registration state; the label stays in the tooltip.
+  const STATUS_GLYPH = {
+    'Checked In': ['circle-check-big', 'success'], 'Confirmed': ['badge-check', 'success'],
+    'Eliminated': ['circle-x', 'danger'], 'Staff / Organizer': ['shield-check', 'accent'],
+    'Waitlisted': ['list-ordered', 'warning'],
+  };
+  function _paintStatusChip(label) {
+    const chip = document.getElementById('hub-status-chip');
+    if (!chip || !label) return;
+    const [icon, tone] = STATUS_GLYPH[label] || ['hourglass', 'warning'];
+    chip.dataset.tone = tone;
+    chip.title = label;
+    const glyph = chip.querySelector('[data-lucide], svg');
+    if (glyph && glyph.getAttribute('data-lucide') === icon) return;
+    const i = document.createElement('i');
+    i.setAttribute('data-lucide', icon);
+    i.setAttribute('aria-hidden', 'true');
+    if (glyph) glyph.replaceWith(i); else chip.prepend(i);
+    if (typeof lucide !== 'undefined') lucide.createIcons();
   }
 
-  function _renderMatchActionControls(match, { compact = false } = {}) {
+  function _renderMatchActionControls(match, { compact = false, skipTerminal = false } = {}) {
     const m = match || {};
     const matchId = JSON.stringify(String(m.id || ''));
     const hasLobby = Boolean(m.match_room_url);
@@ -7277,9 +5719,9 @@ const HubEngine = (() => {
     if (lobbyClosed && !terminalState) {
       const closedReason = m.lobby_info?.lobby_closed_reason;
       const reasonText = closedReason === 'both_no_show'
-        ? 'Both participants failed to check in within the allocated time.'
-        : 'The lobby window has expired.';
-      notices.push(`<div class="flex items-start gap-2.5 p-3 rounded-lg border border-[#f0857b]/25 bg-[#f0857b]/8"><i data-lucide="alert-triangle" class="w-4 h-4 text-[#f0857b] shrink-0 mt-0.5"></i><p class="text-xs text-[#FF8AA0] leading-relaxed">Lobby Closed — ${_esc(reasonText)}</p></div>`);
+        ? 'Room closed: neither side checked in'
+        : 'Room window has passed';
+      notices.push(`<p class="hub-match-note danger"><i data-lucide="alarm-clock-off" aria-hidden="true"></i>${_esc(reasonText)}</p>`);
     }
 
     if (pendingRequest) {
@@ -7317,12 +5759,9 @@ const HubEngine = (() => {
     const buttons = [];
 
     if (terminalState) {
-      // Completed/forfeit/disputed — always show report button regardless of match_url presence.
-      // openMatchReport() opens an in-page preview and falls back to URL construction internally.
-      if (stateRaw === 'completed') {
-        buttons.push(makeButton('View Match Report', `HubEngine.openMatchReport(${matchId})`, 'neutral', { icon: 'trophy' }));
-      } else if (['forfeit','cancelled','disputed'].includes(stateRaw)) {
-        buttons.push(makeButton('View Match Details', `HubEngine.openMatchReport(${matchId})`, 'neutral', { icon: 'file-text' }));
+      // Finished matches open the Match Center sheet; list rows are tappable already, so they skip this button.
+      if (!skipTerminal && stateRaw !== 'cancelled') {
+        buttons.push(makeButton('Match Center', `HubEngine.openMatchReport(${matchId})`, 'neutral', { icon: 'trophy' }));
       }
     } else if (lobbyClosed && !['live', 'pending_result'].includes(stateRaw)) {
       // Lobby window expired, match not terminal
@@ -7431,7 +5870,7 @@ const HubEngine = (() => {
     _hide('matches-skeleton');
     if (Array.isArray(data?.br_lobbies)) {
       _renderBrLobbies(data);
-      _renderMobileLobby(data);
+      _announceMatchOpen(data);
       _hide('match-history-empty');
       return;
     }
@@ -7475,7 +5914,6 @@ const HubEngine = (() => {
           const p2Logo = m?.p2_logo_url || m?.opponent_logo_url || '';
           const p1AvatarHtml = _renderAvatarInner(p1Name, p1Logo, 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
           const p2AvatarHtml = _renderAvatarInner(p2Name, p2Logo, 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
-          const kickoffLabel = _matchKickoffLabel(m);
           const lobbyCode = m.lobby_info?.lobby_code || '';
 
           // Presence indicator dots
@@ -7490,55 +5928,32 @@ const HubEngine = (() => {
           const isParticipantOwn = Boolean(m.is_my_match && !m.is_staff_view);
           const opponentName = String(m?.opponent_name || '').trim().toLowerCase();
           const isP1You = isParticipantOwn && String(m?.p1_name || '').trim().toLowerCase() !== opponentName;
-          const p1Border = isP1You ? 'ring-2 ring-[#E2B761]/70' : '';
-          const p2Border = (!isP1You && isParticipantOwn) ? 'ring-2 ring-[#E2B761]/70' : '';
-          const p1NameCls = isP1You ? 'text-[color:var(--ol-saffron)]' : 'text-white';
-          const p2NameCls = (!isP1You && isParticipantOwn) ? 'text-[color:var(--ol-saffron)]' : 'text-gray-300';
 
           html += `
-            <article class="hub-match-record" data-tone="${tone}">
-              <div class="relative p-4 md:px-5 md:py-4">
-                <!-- Top row: Round info + Status Badge -->
-                <div class="flex items-center justify-between mb-3">
-                  <span class="text-xs text-gray-500 ">${_esc(m.round_name || 'Round')} · #${_esc(String(m.match_number || ''))}</span>
-                  <span class="hub-match-record-label">${_esc(statusLabel)}</span>
+            <article class="hub-match-record hx-mcard" data-tone="${tone}">
+              <div class="hx-mcard__top">
+                <span class="hx-card-stage">${_groupTile(m.group_name)}<span>${_esc(m.round_name || 'Round')} · #${_esc(String(m.match_number || ''))}</span>${_boPips(m.best_of)}</span>
+                <span class="hx-card-state" aria-label="${_esc(statusLabel)}">${(_rowTone(m) === 'live' || _ROW_GLYPH[_rowTone(m)]) ? _rowWhen(m, _rowTone(m)) : ''}</span>
+              </div>
+              <div class="hx-mcard__vs">
+                <div class="hx-mside${isP1You ? ' is-me' : ''}">
+                  <div class="hx-crest hx-mside__crest">${p1AvatarHtml}${p1OnlineDot}</div>
+                  <b class="hx-mside__name">${_esc(p1Name)}</b>
                 </div>
-
-                <!-- Middle row: Team A → VS/Score → Team B -->
-                <div class="flex items-center justify-between gap-3 md:gap-6">
-                  <div class="flex flex-col-reverse items-center gap-2 flex-1 min-w-0 text-center md:flex-row md:gap-3 md:justify-start md:text-right">
-                    <span class="font-bold text-sm md:text-base ${p1NameCls} [overflow-wrap:anywhere] md:truncate">${_esc(p1Name)}</span>
-                    <div class="relative w-12 h-12 rounded-lg bg-[#0b0c0c] overflow-visible shrink-0">
-                      <div class="w-full h-full rounded-lg overflow-hidden border border-white/10 ${p1Border}">${p1AvatarHtml}</div>
-                      ${p1OnlineDot}
-                    </div>
-                  </div>
-                  <div class="shrink-0 px-1">
-                    <span class="hub-match-record-label" aria-hidden="true">v</span>
-                  </div>
-                  <div class="flex flex-col items-center gap-2 flex-1 min-w-0 text-center md:flex-row md:gap-3 md:text-left">
-                    <div class="relative w-12 h-12 rounded-lg bg-[#0b0c0c] overflow-visible shrink-0">
-                      <div class="w-full h-full rounded-lg overflow-hidden border border-white/10 ${p2Border}">${p2AvatarHtml}</div>
-                      ${p2OnlineDot}
-                    </div>
-                    <span class="font-bold text-sm md:text-base ${p2NameCls} [overflow-wrap:anywhere] md:truncate">${p2Name ? _esc(p2Name) : 'TBD'}</span>
-                  </div>
+                <div class="hx-mcard__mid">${_midWhen(m, isLive)}</div>
+                <div class="hx-mside${(!isP1You && isParticipantOwn) ? ' is-me' : ''}">
+                  <div class="hx-crest hx-mside__crest">${p2AvatarHtml}${p2OnlineDot}</div>
+                  <b class="hx-mside__name">${p2Name ? _esc(p2Name) : 'TBD'}</b>
                 </div>
-
-                <!-- Bottom row: Metadata + Action controls (P5.4 — BO/map/server chips) -->
-                <div class="flex flex-wrap items-center gap-x-3 gap-y-1.5 mt-3 pt-3 border-t border-white/5 text-xs">
-                  <div class="flex items-center gap-1.5 text-gray-400">
-                    <i data-lucide="calendar-clock" class="w-3 h-3 text-[color:var(--ol-saffron)]"></i>
-                    <span class="">${_esc(kickoffLabel)}</span>
-                  </div>
-                  ${m.best_of && m.best_of > 1 ? `<span class="px-1.5 py-0.5 rounded text-xs font-black bg-white/5 border border-white/10 text-gray-500">BO${m.best_of}</span>` : ''}
-                  ${m.lobby_info?.map ? `<div class="flex items-center gap-1 text-gray-500"><i data-lucide="map-pin" class="w-3 h-3"></i><span class="text-xs">${_esc(m.lobby_info.map)}</span></div>` : ''}
-                  ${m.lobby_info?.server ? `<span class="px-1.5 py-0.5 rounded text-xs font-bold bg-white/4 border border-white/8 text-gray-600">${_esc(m.lobby_info.server)}</span>` : ''}
-                  ${lobbyCode ? `<div class="flex items-center gap-1.5 text-[color:var(--ol-saffron)]"><i data-lucide="key-round" class="w-3 h-3"></i><span class="">Room ${_esc(lobbyCode)}</span></div>` : ''}
-                  ${m.result_state_label === 'Staff Review' ? '<span class="px-2 py-0.5 rounded text-xs font-black bg-orange-500/12 border border-orange-500/30 text-orange-400">Staff Review</span>' : ''}
-                  ${m.result_state_label === 'Awaiting Result' ? '<span class="px-2 py-0.5 rounded text-xs font-black bg-orange-500/8 border border-orange-500/20 text-orange-500/80">Awaiting Result</span>' : ''}
-                </div>
-
+              </div>
+              <div class="hx-mcard__meta">
+                ${m.lobby_info?.map ? `<span><i data-lucide="map-pin" aria-hidden="true"></i>${_esc(m.lobby_info.map)}</span>` : ''}
+                ${m.lobby_info?.server ? `<span><i data-lucide="globe" aria-hidden="true"></i>${_esc(m.lobby_info.server)}</span>` : ''}
+                ${lobbyCode ? `<span class="is-room"><i data-lucide="key-round" aria-hidden="true"></i>Room ${_esc(lobbyCode)}</span>` : ''}
+                ${m.result_state_label === 'Staff Review' ? '<span class="is-warn"><i data-lucide="shield-alert" aria-hidden="true"></i>Staff review</span>' : ''}
+                ${m.result_state_label === 'Awaiting Result' ? '<span class="is-warn"><i data-lucide="hourglass" aria-hidden="true"></i>Awaiting result</span>' : ''}
+              </div>
+              <div class="hx-mcard__act">
                 ${_renderNextStep(m)}
                 ${_renderMatchActionControls(m)}
               </div>
@@ -7563,8 +5978,7 @@ const HubEngine = (() => {
       }
     }
 
-    _renderMobileMatchesSchedule(data);
-    _renderMobileLobby(data);
+    _announceMatchOpen(data);
 
     // Match history
     const historyEl = document.getElementById('hub-match-history');
@@ -7581,77 +5995,24 @@ const HubEngine = (() => {
         let html = '';
         let globalIdx = 0;
 
-        function renderHistoryCard(m, mi) {
-          const isWin = m.is_winner === true;
-          const isLoss = m.is_winner === false;
-          const borderColor = isWin ? '#7fd3a0' : isLoss ? '#f0857b' : '#4B5563';
-          const resultBadge = isStaff
-            ? (m.winner_name ? _esc(m.winner_name) : '—')
-            : (isWin ? 'W' : isLoss ? 'L' : 'D');
-          const resultBgClass = isWin ? 'text-[#7fd3a0] bg-[#7fd3a0]/10' : isLoss ? 'text-[#f0857b] bg-[#f0857b]/10' : 'text-gray-400 bg-white/5';
-          const p1Score = m.p1_score ?? 0;
-          const p2Score = m.p2_score ?? 0;
-          const p1ScoreClass = isWin ? 'text-[#7fd3a0] glow-text-success' : 'text-gray-500';
-          const p2ScoreClass = isLoss ? 'text-white' : 'text-gray-500';
-
-          const p1Name = isStaff ? _esc(m.p1_name || 'TBD') : _esc(m.p1_name || 'You');
-          const p2Name = isStaff ? _esc(m.p2_name || 'TBD') : _esc(m.opponent_name || 'TBD');
-          const p1Logo = m.p1_logo_url || '';
-          const p2Logo = isStaff ? (m.p2_logo_url || '') : (m.opponent_logo_url || m.p2_logo_url || '');
-          const p1AvatarHtml = _renderAvatarInner(p1Name, p1Logo, 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
-          const p2AvatarHtml = _renderAvatarInner(p2Name, p2Logo, 'text-xs font-black text-white flex items-center justify-center', 'w-full h-full object-cover');
-
-          const hasDetail = Array.isArray(m.game_scores) && m.game_scores.length > 0;
-          const stateRaw = String(m.state || '').toLowerCase();
-          const isCompletedHistory = ['completed','forfeit','disputed'].includes(stateRaw);
-          // Clickable: prefer map viewer when game_scores exist, else open in-page report for completed.
-          const cursorCls = (hasDetail || isCompletedHistory) ? 'cursor-pointer' : '';
-          const clickAttr = hasDetail
-            ? `data-click="HubEngine.openMapViewer" data-click-args="[window._hubMatchHistory[${mi}]]"`
-            : isCompletedHistory
-              ? `data-click="HubEngine.openMatchReport" data-click-args='["${m.id || ''}"]'`
-              : '';
-
-          html += `
-            <div class="premium-card p-4 flex flex-col md:flex-row items-center justify-between gap-4 border-l-4 bg-black/40 hover:bg-black/60 transition ${cursorCls}" style="border-left-color:${borderColor}" ${clickAttr}>
-              <div class="flex items-center gap-4 w-full md:w-1/3">
-                <span class="text-xs text-gray-500 w-16">${_esc(m.round_name || 'Round')}</span>
-                <div class="flex items-center gap-2">
-                  <div class="w-8 h-8 rounded bg-[#050508] overflow-hidden">${p1AvatarHtml}</div>
-                  <span class="font-display font-bold text-white">${p1Name}</span>
-                </div>
-              </div>
-
-              <div class="flex items-center justify-center gap-4 w-full md:w-1/3">
-                <span class="font-bold text-xl ${p1ScoreClass}">${p1Score}</span>
-                <span class="text-xs text-gray-600 bg-black/50 px-2 py-0.5 rounded">FT</span>
-                <span class="font-bold text-xl ${p2ScoreClass}">${p2Score}</span>
-              </div>
-
-              <div class="flex items-center justify-end gap-4 w-full md:w-1/3">
-                <div class="flex items-center gap-2">
-                  <span class="font-display font-medium text-gray-400 text-right">${p2Name}</span>
-                  <div class="w-8 h-8 rounded bg-[#050508] overflow-hidden opacity-50">${p2AvatarHtml}</div>
-                </div>
-                <span class="w-8 text-center text-xs font-black ${resultBgClass} py-1 rounded">${resultBadge}</span>
-              </div>
-            </div>`;
+        function renderHistoryCard(m) {
+          html += _mcRow(m);
         }
 
         // Render with stage section headers
         if (hasMultipleStages && knockoutHistory.length) {
           html += `<div class="flex items-center gap-3 mb-3 mt-2"><span class="text-xs font-black text-[color:var(--ol-saffron)] ">Knockout Stage</span><div class="h-px flex-1 bg-white/10"></div></div>`;
-          knockoutHistory.forEach((m) => { renderHistoryCard(m, globalIdx); globalIdx++; });
+          knockoutHistory.forEach((m) => { renderHistoryCard(m); globalIdx++; });
         }
         if (hasMultipleStages && groupHistory.length) {
           html += `<div class="flex items-center gap-3 mb-3 mt-6"><span class="text-xs font-black text-gray-500 ">Group Stage</span><div class="h-px flex-1 bg-white/10"></div></div>`;
-          groupHistory.forEach((m) => { renderHistoryCard(m, globalIdx); globalIdx++; });
+          groupHistory.forEach((m) => { renderHistoryCard(m); globalIdx++; });
         }
         if (!hasMultipleStages) {
-          historyMatches.forEach((m) => { renderHistoryCard(m, globalIdx); globalIdx++; });
+          historyMatches.forEach((m) => { renderHistoryCard(m); globalIdx++; });
         }
 
-        historyEl.innerHTML = html;
+        historyEl.innerHTML = `<div class="hx-list">${html}</div>`;
         if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [historyEl] });
       } else {
         _show('match-history-empty');
@@ -7661,178 +6022,27 @@ const HubEngine = (() => {
     // Icons for empty states and other containers handled by scoped calls above
   }
 
-  function _renderMobileMatchesSchedule(data) {
-    const wrap = document.getElementById('hub-mobile-matches-schedule');
-    if (!wrap) return;
-
-    const allMatches = [
-      ...(data?.active_matches || []),
-      ...(data?.match_history || []),
-    ];
-
-    if (!allMatches.length) {
-      wrap.innerHTML = '<div class="hub-glass rounded-xl p-4 text-center text-xs text-gray-500">No scheduled matches yet.</div>';
-      return;
-    }
-
-    const sorted = _sortMatchesByUrgency(allMatches);
-
-    const html = sorted.slice(0, 10).map((m) => {
-      const scheduled = _toValidDate(m?.scheduled_at);
-      const timeLabel = scheduled
-        ? _formatDateTime(scheduled, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })
-        : 'Unscheduled';
-      const state = String(m?.state || '').toLowerCase();
-      const stateColor = state === 'live'
-        ? 'text-[#FF6B88]'
-        : state === 'completed' || state === 'forfeit'
-          ? 'text-gray-400'
-          : state === 'ready'
-            ? 'text-[#88FFB7]'
-            : 'text-[color:var(--ol-saffron)]';
-
-      const p1Name = m?.p1_name || (!m?.is_staff_view ? 'You' : 'TBD');
-      const p2Name = m?.p2_name || m?.opponent_name || 'TBD';
-      const p1Avatar = _renderAvatarInner(p1Name, m?.p1_logo_url || '', 'hub-mobile-schedule-initial', 'hub-mobile-schedule-image');
-      const p2Avatar = _renderAvatarInner(p2Name, m?.p2_logo_url || m?.opponent_logo_url || '', 'hub-mobile-schedule-initial', 'hub-mobile-schedule-image');
-
-      const relative = scheduled ? _formatCountdownLabel(scheduled) : 'TBD';
-
-      return `
-        <div class="hub-mobile-schedule-card">
-          <div class="hub-mobile-schedule-top">
-            <p class="text-xs text-gray-400 ">${_esc(m.round_name || 'Round')} · Match ${m.match_number || ''}</p>
-            <span class="text-xs font-bold ${stateColor}">${_esc(m.state_display || m.state || 'scheduled')}</span>
-          </div>
-
-          <div class="hub-mobile-schedule-versus">
-            <div class="hub-mobile-schedule-side">
-              <div class="hub-mobile-schedule-avatar">${p1Avatar}</div>
-              <p class="hub-mobile-schedule-name" title="${_esc(p1Name)}">${_esc(p1Name)}</p>
-            </div>
-            <p class="hub-mobile-schedule-vs">VS</p>
-            <div class="hub-mobile-schedule-side hub-mobile-schedule-side-right">
-              <p class="hub-mobile-schedule-name" title="${_esc(p2Name)}">${_esc(p2Name)}</p>
-              <div class="hub-mobile-schedule-avatar">${p2Avatar}</div>
-            </div>
-          </div>
-
-          <div class="hub-mobile-schedule-meta">
-            <span>${_esc(timeLabel)}</span>
-            <span class="hub-mobile-schedule-dot"></span>
-            <span>${_esc(relative)}</span>
-          </div>
-        </div>`;
-    }).join('');
-
-    wrap.innerHTML = html;
-  }
-
-  // ──────────────────────────────────────────────────────────
-  // Mobile lobby countdown live ticker
-  // ──────────────────────────────────────────────────────────
-  let _mobileLobbyCountdownId = null;
-
-  function _startMobileLobbyCountdown(targetDate, closesAt, countdownEl, joinBtn, statusEl, panelEl) {
-    _stopMobileLobbyCountdown();
-    if (!countdownEl || !targetDate) return;
-
-    function tick() {
-      const now = Date.now();
-
-      // Check if lobby closed
-      if (closesAt && now > closesAt.getTime()) {
-        countdownEl.textContent = 'CLOSED';
-        countdownEl.style.color = '#ef4444';
-        if (statusEl) {
-          statusEl.className = 'hub-badge hub-badge-neutral';
-          statusEl.textContent = 'Lobby Closed';
-        }
-        if (joinBtn) {
-          joinBtn.textContent = 'Lobby Closed';
-          joinBtn.disabled = true;
-          joinBtn.classList.remove('hub-mobile-lobby-primary-live');
-        }
-        if (panelEl) {
-          panelEl.classList.remove('hub-mobile-lobby-live', 'hub-mobile-lobby-ready');
-          panelEl.classList.add('hub-mobile-lobby-waiting');
-        }
-        _stopMobileLobbyCountdown();
-        return;
-      }
-
-      const diff = targetDate.getTime() - now;
-      if (diff <= 0) {
-        countdownEl.textContent = 'NOW';
-        countdownEl.style.color = '';
-        // Show remaining lobby time if closesAt is available
-        if (closesAt) {
-          const lobbyRemaining = closesAt.getTime() - now;
-          if (lobbyRemaining > 0) {
-            const mins = Math.floor(lobbyRemaining / 60000);
-            const secs = Math.floor((lobbyRemaining % 60000) / 1000);
-            countdownEl.textContent = `Lobby: ${mins}:${String(secs).padStart(2, '0')}`;
-          }
-        }
-        return;
-      }
-
-      const totalSec = Math.floor(diff / 1000);
-      const h = Math.floor(totalSec / 3600);
-      const m = Math.floor((totalSec % 3600) / 60);
-      const s = totalSec % 60;
-      countdownEl.style.color = '';
-
-      if (h > 0) {
-        countdownEl.textContent = `${h}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-      } else {
-        countdownEl.textContent = `${m}:${String(s).padStart(2, '0')}`;
-      }
-    }
-
-    tick();
-    _mobileLobbyCountdownId = setInterval(tick, 1000);
-  }
-
-  function _stopMobileLobbyCountdown() {
-    if (_mobileLobbyCountdownId) {
-      clearInterval(_mobileLobbyCountdownId);
-      _mobileLobbyCountdownId = null;
-    }
-  }
-
-  // ──────────────────────────────────────────────────────────
-  // Overview action card live countdown ticker
-  // ──────────────────────────────────────────────────────────
+  // Home pass clock: m:ss, or h:mm:ss over an hour; the ring fills over the final hour.
   let _overviewCountdownId = null;
   let _overviewCountdownTarget = null;
 
   function _startOverviewCountdown(targetDate) {
     const el = document.getElementById('hub-overview-action-time');
     if (!el) return;
-
-    // Avoid restarting if same target
     if (_overviewCountdownTarget && targetDate &&
         _overviewCountdownTarget.getTime() === targetDate.getTime() && _overviewCountdownId) {
       return;
     }
     _stopOverviewCountdown();
     if (!targetDate || Number.isNaN(targetDate.getTime())) return;
-
     _overviewCountdownTarget = targetDate;
 
     function tick() {
       const diff = targetDate.getTime() - Date.now();
       if (diff <= 0) {
-        // Guard: if lobby is already closed, show EXPIRED instead of NOW
+        // A closed lobby reads EXPIRED rather than NOW.
         const ccState = _lastPolledState?.command_center?.lobby_state || '';
-        if (ccState === 'lobby_closed' || ccState === 'forfeit_review') {
-          el.textContent = 'EXPIRED';
-          el.classList.add('text-red-400');
-        } else {
-          el.textContent = 'NOW';
-          el.classList.remove('text-red-400');
-        }
+        el.textContent = (ccState === 'lobby_closed' || ccState === 'forfeit_review') ? 'EXPIRED' : 'NOW';
         _stopOverviewCountdown();
         _pollState();
         return;
@@ -7840,14 +6050,9 @@ const HubEngine = (() => {
       const totalSec = Math.floor(diff / 1000);
       const h = Math.floor(totalSec / 3600);
       const m = Math.floor((totalSec % 3600) / 60);
-      const s = totalSec % 60;
-      if (h > 0) {
-        el.textContent = `${h}h ${String(m).padStart(2, '0')}m ${String(s).padStart(2, '0')}s`;
-      } else if (m > 0) {
-        el.textContent = `${m}m ${String(s).padStart(2, '0')}s`;
-      } else {
-        el.textContent = `${s}s`;
-      }
+      const s = String(totalSec % 60).padStart(2, '0');
+      el.textContent = h > 0 ? `${h}:${String(m).padStart(2, '0')}:${s}` : `${m}:${s}`;
+      el.parentElement?.style.setProperty('--p', String(Math.max(0.04, Math.min(1, 1 - diff / 3600000))));
     }
 
     tick();
@@ -7862,230 +6067,15 @@ const HubEngine = (() => {
     _overviewCountdownTarget = null;
   }
 
-  function _renderMobileLobby(data) {
-    const panel = document.getElementById('hub-mobile-lobby-panel');
-    if (!panel) return;
-
-    const statusEl = document.getElementById('hub-mobile-lobby-status');
-    const roundEl = document.getElementById('hub-mobile-lobby-round');
-    const titleEl = document.getElementById('hub-mobile-lobby-title');
-    const subtitleEl = document.getElementById('hub-mobile-lobby-subtitle');
-    const countdownEl = document.getElementById('hub-mobile-lobby-countdown');
-    const roomEl = document.getElementById('hub-mobile-lobby-room');
-    const joinBtn = document.getElementById('hub-mobile-lobby-join');
-    const sideAAvatarEl = document.getElementById('hub-mobile-lobby-side-a-avatar');
-    const sideANameEl = document.getElementById('hub-mobile-lobby-side-a-name');
-    const sideBAvatarEl = document.getElementById('hub-mobile-lobby-side-b-avatar');
-    const sideBNameEl = document.getElementById('hub-mobile-lobby-side-b-name');
-    const noteWrap = document.getElementById('hub-mobile-lobby-admin-note');
-    const noteText = document.getElementById('hub-mobile-lobby-admin-note-text');
-
-    const allMatches = data?.active_matches || [];
-    const live = allMatches.find((m) => String(m.state || '').toLowerCase() === 'live');
-    const ready = allMatches.find((m) => String(m.state || '').toLowerCase() === 'ready');
-    const warmup = allMatches.find((m) => {
-      const lobbyWindow = _resolveLobbyWindow(m);
-      return lobbyWindow.isOpen && Boolean(m?.match_room_url);
-    });
-    const needsYou = allMatches.find((m) => m.next_step && m.next_step.viewer_is_player && ['action', 'alert'].includes(m.next_step.tone));
-    const target = needsYou || live || ready || warmup || allMatches[0] || null;
-
-    panel.classList.remove('hub-mobile-lobby-live', 'hub-mobile-lobby-ready', 'hub-mobile-lobby-waiting');
-    if (titleEl) titleEl.classList.remove('sr-only');
-
-    // Battle Royale: every squad plays every lobby session, so there is no opponent to show.
-    const teamGrid = panel.querySelector('.hub-mobile-lobby-team-grid');
-    const brLobbies = Array.isArray(data?.br_lobbies) ? data.br_lobbies : [];
-    if (teamGrid) teamGrid.classList.toggle('hidden', brLobbies.length > 0);
-    if (brLobbies.length) {
-      panel.dataset.empty = 'false';
-      const next = brLobbies.find((l) => !l.completed) || brLobbies[brLobbies.length - 1];
-      const isLiveLobby = String(next.state || '').toLowerCase() === 'live';
-      panel.classList.add(isLiveLobby ? 'hub-mobile-lobby-live' : 'hub-mobile-lobby-waiting');
-      if (statusEl) {
-        statusEl.className = `hub-badge ${isLiveLobby ? 'hub-badge-danger' : 'hub-badge-info'}`;
-        statusEl.textContent = next.completed ? 'Completed' : (isLiveLobby ? 'Live' : 'Upcoming');
-      }
-      if (roundEl) roundEl.textContent = 'Battle Royale';
-      if (titleEl) titleEl.textContent = next.completed ? 'All lobbies are finished' : (next.name || 'Next lobby');
-      if (subtitleEl) {
-        subtitleEl.textContent = next.completed && next.my_result
-          ? `Your squad finished #${next.my_result.placement} with ${next.my_result.kills} kills.`
-          : 'Every squad plays every lobby. The room code appears here when the organizer opens it.';
-      }
-      const when = next.scheduled_at ? new Date(next.scheduled_at) : null;
-      if (countdownEl) {
-        if (next.completed) { countdownEl.textContent = 'Played'; _stopMobileLobbyCountdown(); }
-        else if (when) _startMobileLobbyCountdown(when, null, countdownEl, null, null, panel);
-        else { countdownEl.textContent = 'Not set'; _stopMobileLobbyCountdown(); }
-      }
-      if (roomEl) roomEl.textContent = next.room_code || 'Not assigned';
-      if (joinBtn) {
-        joinBtn.textContent = 'See my lobbies';
-        joinBtn.classList.remove('hub-mobile-lobby-primary-live');
-        joinBtn.onclick = () => switchTab('matches');
-      }
-      if (noteWrap) noteWrap.classList.add('hidden');
-      return;
-    }
-
-    panel.dataset.empty = target ? 'false' : 'true';
-    if (!target) {
-      panel.classList.add('hub-mobile-lobby-waiting');
-      if (statusEl) {
-        statusEl.className = 'hub-badge hub-badge-neutral';
-        statusEl.textContent = 'Waiting';
-      }
-      if (roundEl) roundEl.textContent = 'No match yet';
-      if (titleEl) titleEl.textContent = 'Waiting for a match';
-      if (subtitleEl) subtitleEl.textContent = 'Your matchup appears here once it’s confirmed.';
-      if (countdownEl) countdownEl.textContent = '';
-      if (roomEl) roomEl.textContent = '';
-      if (joinBtn) {
-        joinBtn.textContent = 'See my matches';
-        joinBtn.classList.remove('hub-mobile-lobby-primary-live');
-        joinBtn.onclick = () => switchTab('matches');
-      }
-      if (noteWrap) noteWrap.classList.add('hidden');
-      return;
-    }
-
-    const stateRaw = String(target.state || '').toLowerCase();
-    const isLive = stateRaw === 'live';
-    const isReady = stateRaw === 'ready';
-    const lobbyWindow = _resolveLobbyWindow(target);
-    const isWarmup = !isLive && !isReady && lobbyWindow.isOpen && Boolean(target.match_room_url);
-
-    if (isLive) {
-      panel.classList.add('hub-mobile-lobby-live');
-    } else if (isReady || isWarmup) {
-      panel.classList.add('hub-mobile-lobby-ready');
-    } else {
-      panel.classList.add('hub-mobile-lobby-waiting');
-    }
-
-    if (statusEl) {
-      statusEl.className = `hub-badge ${isLive ? 'hub-badge-danger' : (isReady || isWarmup) ? 'hub-badge-live' : 'hub-badge-info'}`;
-      const stepBadge = {
-        opponent_pending: 'Opponent TBD', awaiting_schedule: 'No time yet', scheduled: 'Scheduled', check_in: 'Check-in open',
-        enter_room: 'Room open', in_progress: 'Live', report_result: 'Report result', awaiting_opponent_report: 'Score sent',
-        disputed: 'Under review',
-      }[target.next_step && target.next_step.code];
-      statusEl.textContent = lobbyWindow.isClosed && !isLive && !isReady && (!stepBadge || stepBadge === 'Scheduled')
-        ? 'Lobby closed'
-        : stepBadge || (isLive ? 'Live' : (isWarmup ? 'Room open' : (target.state_display || 'Ready')));
-    }
-    if (roundEl) roundEl.textContent = `${target.round_name || 'Round'} · Match ${target.match_number || ''}`;
-    if (titleEl) {
-      const p1 = target.p1_name || 'Player to be assigned';
-      const p2 = target.p2_name || target.opponent_name || 'Opponent to be assigned';
-      titleEl.textContent = `${p1} vs ${p2}`;
-      titleEl.classList.toggle('sr-only', Boolean(target.p1_name && (target.p2_name || target.opponent_name)));
-
-      if (sideAAvatarEl) {
-        const p1Online = Boolean(target.p1_online);
-        const dotColor = p1Online ? '#7fd3a0' : '#4B5563';
-        sideAAvatarEl.innerHTML = _renderAvatarInner(p1, target.p1_logo_url || '', 'hub-mobile-lobby-team-initial', 'hub-mobile-lobby-team-image')
-          + `<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#17181a]" style="background:${dotColor}"></span>`;
-        sideAAvatarEl.style.position = 'relative';
-        sideAAvatarEl.style.overflow = 'visible';
-      }
-      if (sideBAvatarEl) {
-        const p2Online = Boolean(target.p2_online);
-        const dotColor = p2Online ? '#7fd3a0' : '#4B5563';
-        sideBAvatarEl.innerHTML = _renderAvatarInner(p2, target.p2_logo_url || target.opponent_logo_url || '', 'hub-mobile-lobby-team-initial', 'hub-mobile-lobby-team-image')
-          + `<span class="absolute -bottom-0.5 -right-0.5 w-3 h-3 rounded-full border-2 border-[#17181a]" style="background:${dotColor}"></span>`;
-        sideBAvatarEl.style.position = 'relative';
-        sideBAvatarEl.style.overflow = 'visible';
-      }
-      if (sideANameEl) sideANameEl.textContent = p1;
-      if (sideBNameEl) sideBNameEl.textContent = p2;
-    }
-    const step = _nextStepCopy(target);
-    if (subtitleEl && step) {
-      subtitleEl.textContent = `${step.headline}. ${step.detail}`;
-    } else if (subtitleEl) {
-      subtitleEl.textContent = isLive
-        ? 'Room is live. Finish strong and submit the result right away.'
-        : (isWarmup
-          ? `Room opened ${lobbyWindow.minutesBefore} minutes before kickoff. Lock settings and get ready.`
-          : (target.scheduled_at
-            ? `Kickoff at ${_formatDateTime(target.scheduled_at, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' })}. Stay warmed up.`
-            : 'Room setup is in progress. Keep your squad ready.'));
-    }
-
-    const scheduled = target.scheduled_at ? new Date(target.scheduled_at) : null;
-    if (countdownEl) {
-      if (isLive) {
-        countdownEl.textContent = 'LIVE';
-        _stopMobileLobbyCountdown();
-      } else if (step && ['report_result', 'awaiting_opponent_report', 'disputed'].includes(step.code)) {
-        countdownEl.textContent = 'Played';
-        countdownEl.style.color = '';
-        _stopMobileLobbyCountdown();
-      } else if (lobbyWindow.isClosed) {
-        countdownEl.textContent = 'CLOSED';
-        countdownEl.style.color = '#ef4444';
-        _stopMobileLobbyCountdown();
-      } else if (scheduled && !Number.isNaN(scheduled.getTime())) {
-        _startMobileLobbyCountdown(scheduled, lobbyWindow.closesAt || null, countdownEl, joinBtn, statusEl, panel);
-      } else {
-        countdownEl.textContent = 'Not set';
-        _stopMobileLobbyCountdown();
-      }
-    }
-
-    const roomCode = target.lobby_info?.lobby_code || target.lobby_code || 'Not assigned';
-    if (roomEl) roomEl.textContent = roomCode;
-    const matchRoomUrl = target.match_room_url || '';
-
-    if (joinBtn) {
-      if (step && step.cta && matchRoomUrl) {
-        joinBtn.textContent = step.cta;
-        joinBtn.disabled = false;
-        joinBtn.classList.toggle('hub-mobile-lobby-primary-live', step.tone === 'action' || step.tone === 'live');
-        joinBtn.onclick = () => { _openMatchRoom(matchRoomUrl); };
-      } else if (step && matchRoomUrl) {
-        joinBtn.textContent = 'Open match room';
-        joinBtn.disabled = false;
-        joinBtn.classList.remove('hub-mobile-lobby-primary-live');
-        joinBtn.onclick = () => { _openMatchRoom(matchRoomUrl); };
-      } else if (lobbyWindow.isClosed && !isLive && !step) {
-        joinBtn.textContent = 'Lobby Closed';
-        joinBtn.disabled = true;
-        joinBtn.classList.remove('hub-mobile-lobby-primary-live');
-        joinBtn.onclick = null;
-      } else if ((isLive || isReady || isWarmup) && matchRoomUrl) {
-        joinBtn.textContent = 'Enter Match Room';
-        joinBtn.disabled = false;
-        joinBtn.classList.add('hub-mobile-lobby-primary-live');
-        joinBtn.onclick = () => {
-          _openMatchRoom(matchRoomUrl);
-        };
-      } else {
-        joinBtn.textContent = 'See my matches';
-        joinBtn.disabled = false;
-        joinBtn.classList.remove('hub-mobile-lobby-primary-live');
-        joinBtn.onclick = () => {
-          switchTab('matches');
-        };
-      }
-    }
-
-    const note = target.admin_note || target.note || '';
-    if (noteWrap && noteText) {
-      if (note) {
-        noteText.textContent = note;
-        noteWrap.classList.remove('hidden');
-      } else {
-        noteWrap.classList.add('hidden');
-      }
-    }
-
-    if (_isMobileViewport() && (isLive || isReady || isWarmup) && !_mobileLobbyAnnounced && _currentTab !== 'lobby') {
-      _mobileLobbyAnnounced = true;
-      _showWsToast(isLive ? 'Your match is live. Open Matches to join.' : 'Your match room is open. Find it in Matches.', 'info');
-    }
+  // Phones: nudge once when the player's match goes live or its room opens, unless Home is already showing it.
+  function _announceMatchOpen(data) {
+    if (_mobileLobbyAnnounced || !_isMobileViewport() || _currentTab === 'overview') return;
+    const mine = (data?.active_matches || []).filter((m) => m.is_my_match !== false);
+    const live = mine.some((m) => String(m.state || '').toLowerCase() === 'live');
+    const open = live || mine.some((m) => String(m.state || '').toLowerCase() === 'ready' || (_resolveLobbyWindow(m).isOpen && m.match_room_url));
+    if (!open) return;
+    _mobileLobbyAnnounced = true;
+    _showWsToast(live ? 'Your match is live.' : 'Your match room is open.', 'info', { label: 'Join', onClick: () => switchTab('overview') });
   }
 
   function _renderMatchLobbyEmptyState() {
@@ -8111,18 +6101,11 @@ const HubEngine = (() => {
     }
 
     emptyEl.innerHTML = `
-      <div class="w-16 h-16 rounded-2xl bg-white/5 flex items-center justify-center mb-4">
-        <i data-lucide="crosshair" class="w-8 h-8 text-gray-600"></i>
-      </div>
-      <h3 class="text-lg font-semibold text-white mb-2">${_esc(title)}</h3>
-      <p class="text-sm text-gray-500 max-w-xl">${_esc(message)}</p>
-      <div class="mt-4 flex flex-wrap items-center justify-center gap-2">
-        <button class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-gray-300 hover:text-white transition-colors" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>
-          View schedule
-        </button>
-        <button class="px-3 py-2 rounded-lg bg-white/5 hover:bg-white/10 border border-white/10 text-xs font-bold text-gray-300 hover:text-white transition-colors" data-click="HubEngine.switchTab" data-click-args='["${placement ? 'announcements' : 'bracket'}"]'>
-          ${placement ? 'Read announcements' : 'Check bracket status'}
-        </button>
+      <span class="hx-empty__g"><i data-lucide="swords" aria-hidden="true"></i></span>
+      <p><b>${_esc(title)}</b>${_esc(message)}</p>
+      <div class="hx-empty__a">
+        <button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Fixtures</button>
+        <button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.switchTab" data-click-args='["${placement ? 'announcements' : 'bracket'}"]'>${placement ? 'Updates' : 'Bracket'}</button>
       </div>
     `;
 
@@ -8183,11 +6166,133 @@ const HubEngine = (() => {
 
   // ── Schedule date tape & FotMob group filter state ──
   let _scheduleSelectedDay = null; // null = show all
+  let _scheduleDayAutoPicked = false;
   let _scheduleSelectedGroup = null; // null = all groups
+  let _scheduleSort = null; // null = natural order for the filter (earliest first; latest first for results)
 
   function scheduleSelectGroup(groupName) {
     _scheduleSelectedGroup = groupName || null;
     if (_scheduleMatchesCache) _renderScheduleMatches(_scheduleMatchesCache);
+    _fillFixtureFilterSheet();
+  }
+
+  function scheduleSetSort(order) {
+    _scheduleSort = order === 'desc' ? 'desc' : order === 'asc' ? 'asc' : null;
+    if (_scheduleMatchesCache) _renderScheduleMatches(_scheduleMatchesCache);
+    _fillFixtureFilterSheet();
+  }
+
+  function resetFixtureFilters() {
+    _scheduleSelectedGroup = null;
+    _scheduleSort = null;
+    if (_scheduleMatchesCache) _renderScheduleMatches(_scheduleMatchesCache);
+    _fillFixtureFilterSheet();
+  }
+
+  // Filter and sort live in the shared bottom sheet, so the list keeps its full height.
+  let _fixtureFilterGroups = [];
+  function openFixtureFilters() {
+    _openSheetWith('Filter and sort', '');
+    _fillFixtureFilterSheet();
+  }
+
+  function _fillFixtureFilterSheet() {
+    const body = document.getElementById('hub-mc-sheet-body');
+    if (!body || !_mcSheetOpen || document.getElementById('hub-mc-sheet-title')?.dataset.kind !== 'filters') return;
+    const order = _scheduleSort || (_scheduleFilter === 'done' ? 'desc' : 'asc');
+    const groups = _fixtureFilterGroups.length > 1 ? `<section class="hx-fs"><h3>Group</h3><div class="hx-fs__chips">
+        <button type="button" class="hx-chip${!_scheduleSelectedGroup ? ' is-on' : ''}" aria-pressed="${!_scheduleSelectedGroup}" data-click="HubEngine.scheduleSelectGroup" data-click-args='[null]'>All</button>
+        ${_fixtureFilterGroups.map((g) => `<button type="button" class="hx-chip${_scheduleSelectedGroup === g ? ' is-on' : ''}" aria-pressed="${_scheduleSelectedGroup === g}" data-click="HubEngine.scheduleSelectGroup" data-click-args='["${_esc(g)}"]'>${_esc(g)}</button>`).join('')}
+      </div></section>` : '';
+    body.innerHTML = `${groups}<section class="hx-fs"><h3>Order</h3><div class="hx-fs__chips">
+        <button type="button" class="hx-chip${order === 'asc' ? ' is-on' : ''}" aria-pressed="${order === 'asc'}" data-click="HubEngine.scheduleSetSort" data-click-args='["asc"]'>Earliest first</button>
+        <button type="button" class="hx-chip${order === 'desc' ? ' is-on' : ''}" aria-pressed="${order === 'desc'}" data-click="HubEngine.scheduleSetSort" data-click-args='["desc"]'>Latest first</button>
+      </div></section>
+      <div class="hx-fs__a"><button type="button" class="hx-btn hx-btn--quiet" data-click="HubEngine.resetFixtureFilters">Reset</button><button type="button" class="hx-btn hx-btn--primary" data-mc-sheet-close>Show fixtures</button></div>`;
+  }
+
+
+  // ── Match row: state by colour + glyph (no status words), group as a letter tile, BO as pips,
+  //    stream/highlight marks. Tapping a row opens the Match Center sheet. Used by every match list. ──
+  const _GROUP_HUES = [38, 205, 150, 280, 12, 95, 320, 245];
+  function _groupTile(name) {
+    const label = String(name || '').trim();
+    if (!label) return '';
+    const hit = label.match(/group\s+([a-z0-9]+)/i);
+    const key = (hit ? hit[1] : label.replace(/[^a-z0-9]/gi, '')).toUpperCase().slice(0, 2);
+    if (!key) return '';
+    const hue = _GROUP_HUES[(key.charCodeAt(0) + (key.charCodeAt(1) || 0)) % _GROUP_HUES.length];
+    return `<span class="hx-grp" style="--hx-h:${hue}" title="${_esc(label)}" aria-label="${_esc(label)}">${_esc(key)}</span>`;
+  }
+
+  function _boPips(bestOf) {
+    const n = Number(bestOf || 1);
+    if (!Number.isFinite(n) || n <= 1) return '';
+    return `<span class="hx-bo" title="Best of ${n}" aria-label="Best of ${n}">${'<i></i>'.repeat(Math.min(n, 7))}</span>`;
+  }
+
+  function _rowTone(m) {
+    const s = String(m?.state || '').toLowerCase();
+    if (s === 'live' || s === 'in_progress') return 'live';
+    if (s === 'completed' || s === 'forfeit') return 'done';
+    if (s === 'pending_result' || s === 'disputed') return 'wait';
+    const lw = _resolveLobbyWindow(m);
+    if (lw.isClosed) return 'closed';
+    const until = m?.scheduled_at ? new Date(m.scheduled_at).getTime() - Date.now() : NaN;
+    if ((lw.isOpen && m.match_room_url) || (Number.isFinite(until) && until <= 3600000 && until > -900000)) return 'soon';
+    return 'up';
+  }
+
+  const _ROW_GLYPH = {
+    live: ['', 'Live now'],
+    done: ['check', 'Finished'],
+    wait: ['hourglass', 'Waiting for the result'],
+    closed: ['alarm-clock-off', 'Room expired'],
+  };
+
+  // Centre of a match card: a live mark, the final score, or the kick-off time and day.
+  function _midWhen(m, isLive) {
+    if (isLive) return '<span class="hx-mid-live"><span class="hx-pulse" aria-hidden="true"></span>Live</span>';
+    if (!m.scheduled_at) return '<b class="hx-mid-t">TBD</b>';
+    const d = _toValidDate(m.scheduled_at);
+    if (!d) return '<b class="hx-mid-t">TBD</b>';
+    const time = _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' });
+    const day = _formatDateTime(m.scheduled_at, { weekday: 'short', month: 'short', day: 'numeric' });
+    return `<b class="hx-mid-t">${_esc(time)}</b><small>${_esc(day)}</small>`;
+  }
+
+  function _rowWhen(m, tone) {
+    if (tone === 'live') return '<span class="hx-when is-live" title="Live now"><span class="hx-pulse" aria-hidden="true"></span><span class="hx-sr">Live now</span></span>';
+    if (_ROW_GLYPH[tone]) {
+      const [icon, text] = _ROW_GLYPH[tone];
+      return `<span class="hx-when is-${tone}" title="${text}"><i data-lucide="${icon}" aria-hidden="true"></i><span class="hx-sr">${text}</span></span>`;
+    }
+    if (!m.scheduled_at) return '<span class="hx-when"><b>TBD</b></span>';
+    const parts = _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' }).split(' ');
+    return `<span class="hx-when${tone === 'soon' ? ' is-soon' : ''}"${tone === 'soon' ? ' title="Starting soon"' : ''}><b>${_esc(parts[0])}</b>${parts[1] ? `<small>${_esc(parts[1])}</small>` : ''}</span>`;
+  }
+
+  function _mcRow(m, { actions = '' } = {}) {
+    const tone = _rowTone(m);
+    const showScore = tone === 'live' || tone === 'done' || tone === 'wait';
+    const p1 = m.p1_name || 'TBD';
+    const p2 = m.p2_name || m.opponent_name || 'TBD';
+    const s1 = Number(m.p1_score ?? 0);
+    const s2 = Number(m.p2_score ?? 0);
+    const win = Number(m.winner_side || 0) || (tone === 'done' && s1 !== s2 ? (s1 > s2 ? 1 : 2) : 0);
+    const side = (name, logo, score, isWin, isLose) => `<div class="hx-t${isWin ? ' is-win' : ''}${isLose ? ' is-lose' : ''}">`
+      + `<span class="hx-av" aria-hidden="true">${_renderAvatarInner(name, logo || '', 'hx-ini', 'hx-img')}</span>`
+      + `<span class="hx-nm">${_esc(name)}</span>`
+      + (showScore ? `<b class="hx-sc">${_esc(String(Number.isFinite(score) ? score : 0))}</b>` : '')
+      + '</div>';
+    const marks = (m.has_stream ? `<span class="hx-mk${tone === 'live' ? ' is-live' : ''}" title="${tone === 'live' ? 'Watch live' : 'Stream'}"><i data-lucide="tv" aria-hidden="true"></i></span>` : '')
+      + (m.has_highlights ? '<span class="hx-mk" title="Highlights"><i data-lucide="clapperboard" aria-hidden="true"></i></span>' : '');
+    const row = `<article class="hx-row is-${tone}${m.is_my_match ? ' is-mine' : ''}" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]' role="button" tabindex="0" aria-label="${_esc(p1)} vs ${_esc(p2)}, open Match Center">`
+      + _rowWhen(m, tone)
+      + `<div class="hx-teams">${side(p1, m.p1_logo_url, s1, win === 1, win === 2)}${side(p2, m.p2_logo_url || m.opponent_logo_url, s2, win === 2, win === 1)}</div>`
+      + `<div class="hx-meta">${_groupTile(m.group_name)}${_boPips(m.best_of)}${marks ? `<span class="hx-mks">${marks}</span>` : ''}</div>`
+      + '</article>';
+    return actions ? `<div class="hx-item">${row}<div class="hx-act">${actions}</div></div>` : row;
   }
 
   function _renderOverviewMyFixtures(data) {
@@ -8200,39 +6305,13 @@ const HubEngine = (() => {
     const mine = all.filter(m => Boolean(m.is_my_match));
     const list = (mine.length ? mine : all).slice(0, 3);
     if (!list.length) { box.hidden = true; return; }
-    const heading = mine.length ? 'Your Upcoming Fixtures' : 'Upcoming Tournament Fixtures';
-    const rowsHtml = list.map(m => {
-      const isComplete = ['completed', 'forfeit'].includes(m.state);
-      const isLive = m.state === 'live';
-      const p1Name = m.p1_name || 'TBD';
-      const p2Name = m.p2_name || 'TBD';
-      let mid = '';
-      if (isLive) mid = `<div class="fm-center is-live"><span class="fm-live-badge">LIVE</span><strong class="fm-score">${_esc(String(m.p1_score ?? 0))} - ${_esc(String(m.p2_score ?? 0))}</strong></div>`;
-      else if (isComplete) mid = `<div class="fm-center is-done"><strong class="fm-score">${_esc(String(m.p1_score ?? 0))} - ${_esc(String(m.p2_score ?? 0))}</strong><small>FT</small></div>`;
-      else if (m.scheduled_at) {
-        const dayShort = _formatDate(m.scheduled_at, { day: 'numeric', month: 'short' });
-        const clockStr = _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' });
-        mid = `<div class="fm-center is-time"><strong>${_esc(clockStr)}</strong><small>${_esc(dayShort)}</small></div>`;
-      } else {
-        mid = `<div class="fm-center is-tbd"><strong>TBD</strong></div>`;
-      }
-      const showScore = isLive || isComplete;
-      return `<div class="fm-match-row${m.is_my_match ? ' is-mine' : ''}">
-        <div class="fm-match-grid${showScore ? ' has-score' : ''}">
-          <div class="fm-side fm-side--left"><span class="fm-pname">${_esc(p1Name)}</span><span class="fm-av" aria-hidden="true">${_renderAvatarInner(p1Name, m.p1_logo_url, 'hub-decision-initial', 'hub-decision-image')}</span>${showScore ? `<b class="fm-mscore">${_esc(String(m.p1_score ?? 0))}</b>` : ''}</div>
-          ${mid}
-          <div class="fm-side fm-side--right"><span class="fm-av" aria-hidden="true">${_renderAvatarInner(p2Name, m.p2_logo_url, 'hub-decision-initial', 'hub-decision-image')}</span><span class="fm-pname">${_esc(p2Name)}</span>${showScore ? `<b class="fm-mscore">${_esc(String(m.p2_score ?? 0))}</b>` : ''}</div>
-        </div>
-      </div>`;
-    }).join('');
+    const heading = mine.length ? 'Your matches' : 'Next matches';
     box.hidden = false;
-    box.innerHTML = `<div class="fm-day-card" style="margin-bottom:0">
-      <header class="fm-day-head">
-        <h3>${_esc(heading)}</h3>
-        <button type="button" class="fm-ov-link" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>Full schedule →</button>
+    box.innerHTML = `<header class="hx-card__h">
+        <h2>${_esc(heading)}</h2>
+        <button type="button" class="hx-link" data-click="HubEngine.switchTab" data-click-args='["schedule"]'>All fixtures</button>
       </header>
-      <div class="fm-day-body">${rowsHtml}</div>
-    </div>`;
+      <div class="fm-day-body">${list.map(m => _mcRow(m)).join('')}</div>`;
   }
 
   function _renderScheduleMatches(data) {
@@ -8252,213 +6331,135 @@ const HubEngine = (() => {
     ].filter(m => m.state !== 'cancelled');
 
     const isParticipantView = _shell?.dataset.isStaffView !== 'true';
-    const filteredMatches = isParticipantView && _scheduleFilter === 'my'
-      ? allMatches.filter((m) => Boolean(m.is_my_match))
+    const isLiveRow = (m) => ['live', 'in_progress'].includes(String(m.state || '').toLowerCase());
+    const isDoneRow = (m) => ['completed', 'forfeit'].includes(String(m.state || '').toLowerCase());
+    const counts = { my: allMatches.filter((m) => m.is_my_match).length, all: allMatches.length, live: allMatches.filter(isLiveRow).length, done: allMatches.filter(isDoneRow).length };
+    document.querySelectorAll('[data-schedule-count]').forEach((el) => {
+      const n = counts[el.getAttribute('data-schedule-count')] || 0;
+      el.textContent = n ? String(n) : '';
+    });
+    const filteredMatches = _scheduleFilter === 'my' && isParticipantView ? allMatches.filter((m) => Boolean(m.is_my_match))
+      : _scheduleFilter === 'live' ? allMatches.filter(isLiveRow)
+      : _scheduleFilter === 'done' ? allMatches.filter(isDoneRow)
       : allMatches;
 
     if (filteredMatches.length === 0) {
       if (tapeWrap) tapeWrap.classList.add('hidden');
       if (empty) {
         empty.classList.remove('hidden');
-        empty.innerHTML = `
-          <i data-lucide="calendar-off" class="w-10 h-10 text-gray-600 mx-auto mb-3"></i>
-          <p class="text-sm text-gray-500">${_scheduleFilter === 'my' ? 'No personal matches scheduled yet.' : 'No matches scheduled yet.'}</p>
-          <p class="text-xs text-gray-600 mt-1">${_scheduleFilter === 'my' ? 'Switch to All Matches to browse the full event timetable.' : 'Match times will appear here once the bracket is generated.'}</p>
-        `;
+        const msg = { my: ['No matches for you yet', 'Your matches appear here once the draw is done.'], live: ['Nothing is live right now', 'Live matches show here as they start.'], done: ['No results yet', 'Finished matches show here.'] }[_scheduleFilter] || ['No matches yet', 'Times appear here once the fixtures are set.'];
+        empty.innerHTML = `<span class="hx-empty__g"><i data-lucide="${_scheduleFilter === 'live' ? 'radio' : _scheduleFilter === 'done' ? 'flag' : 'calendar-days'}"></i></span><p><b>${msg[0]}</b>${msg[1]}</p>`;
       }
       if (list) list.classList.add('hidden');
       if (typeof lucide !== 'undefined') lucide.createIcons();
       return;
     }
 
-    // Sort by scheduled_at (earliest first), unscheduled at end
+    // Order: earliest first; results read latest first unless the player chose otherwise. Unscheduled rows go last.
+    const order = _scheduleSort || (_scheduleFilter === 'done' ? 'desc' : 'asc');
+    const stamp = (m) => (m.scheduled_at ? new Date(m.scheduled_at).getTime() : null);
     const sorted = filteredMatches.slice().sort((a, b) => {
-      if (!a.scheduled_at && !b.scheduled_at) return 0;
-      if (!a.scheduled_at) return 1;
-      if (!b.scheduled_at) return -1;
-      return new Date(a.scheduled_at) - new Date(b.scheduled_at);
+      const x = stamp(a), y = stamp(b);
+      if (x === null && y === null) return 0;
+      if (x === null) return 1;
+      if (y === null) return -1;
+      return order === 'desc' ? y - x : x - y;
     });
 
-    // Group by day key (YYYY-MM-DD)
     const dayGroups = {};
     const todayStr = new Date().toDateString();
-    sorted.forEach(m => {
+    sorted.forEach((m) => {
       const dt = m.scheduled_at ? new Date(m.scheduled_at) : null;
       const dayKey = dt ? dt.toDateString() : 'Unscheduled';
       if (!dayGroups[dayKey]) dayGroups[dayKey] = { matches: [], date: dt };
       dayGroups[dayKey].matches.push(m);
     });
 
-    // ── Build date tape chips ──
-    if (tape && tapeWrap) {
-      const dayKeys = Object.keys(dayGroups);
-      let tapeHtml = '';
-
-      // "All" chip
-      const allActive = _scheduleSelectedDay === null;
-      tapeHtml += `<button data-click="HubEngine.scheduleSelectDay" data-click-args="[null]" class="shrink-0 px-4 py-3 rounded-xl border text-center transition-all ${allActive ? 'bg-white/10 border-white/15 ' : 'bg-black/40 border-white/10 hover:border-white/20'}">
-        <div class="text-xs ${allActive ? 'text-[color:var(--ol-saffron)]' : 'text-gray-500'}">All</div>
-        <div class="font-bold text-sm ${allActive ? 'text-[color:var(--ol-saffron)]' : 'text-gray-400'}">${filteredMatches.length}</div>
-      </button>`;
-
-      let todayIdx = -1;
-      let chipIdx = 1; // 0 is the "All" chip
-      dayKeys.forEach((dayKey) => {
-        const info = dayGroups[dayKey];
-        const isToday = dayKey === todayStr;
-        const isSelected = _scheduleSelectedDay === dayKey;
-        const isActive = isSelected;
-        const matchCount = info.matches.length;
-        const hasLive = info.matches.some(m => m.state === 'live');
-
-        if (isToday) todayIdx = chipIdx;
-
-        let dayLabel, dateLabel;
-        if (dayKey === 'Unscheduled') {
-          dayLabel = 'TIME';
-          dateLabel = 'TBD';
-        } else {
-          const d = info.date;
-          dayLabel = isToday ? 'TODAY' : ['SUN','MON','TUE','WED','THU','FRI','SAT'][d.getDay()];
-          dateLabel = `${d.getDate()} ${['Jan','Feb','Mar','Apr','May','Jun','Jul','Aug','Sep','Oct','Nov','Dec'][d.getMonth()]}`;
-        }
-
-        const activeCls = isActive
-          ? 'bg-white/10 border-white/15 '
-          : isToday
-            ? 'bg-white/5 border-white/15 hover:border-white/15'
-            : 'bg-black/40 border-white/10 hover:border-white/20';
-        const textCls = isActive ? 'text-[color:var(--ol-saffron)]' : isToday ? 'text-white' : 'text-gray-400';
-        const subCls = isActive ? 'text-[color:var(--ol-saffron)]' : isToday ? 'text-[color:var(--ol-saffron)]' : 'text-gray-500';
-
-        tapeHtml += `<button data-click="HubEngine.scheduleSelectDay" data-click-args='["${_esc(dayKey)}"]' class="shrink-0 px-4 py-3 rounded-xl border text-center transition-all min-w-[72px] ${activeCls} relative" data-tape-day="${_esc(dayKey)}">
-          ${hasLive ? '<span class="absolute top-1.5 right-1.5 w-2 h-2 rounded-full bg-[#f0857b] animate-pulse"></span>' : ''}
-          <div class="text-xs ${subCls}">${dayLabel}</div>
-          <div class="font-bold text-sm ${textCls}">${dateLabel}</div>
-          <div class="text-xs ${subCls} mt-0.5">${matchCount} match${matchCount !== 1 ? 'es' : ''}</div>
-        </button>`;
-        chipIdx++;
-      });
-
-      tape.innerHTML = tapeHtml;
-      tapeWrap.classList.remove('hidden');
-
-      // Auto-scroll to today chip (or first chip if no today)
-      requestAnimationFrame(() => {
-        const targetIdx = todayIdx >= 0 ? todayIdx : 0;
-        const chips = tape.children;
-        if (chips[targetIdx]) {
-          chips[targetIdx].scrollIntoView({ behavior: 'auto', inline: 'nearest', block: 'nearest' });
-        }
-      });
-
-      // If first render and today exists, select today
-      if (_scheduleSelectedDay === null && todayIdx >= 0) {
-        // Show all on first render by default, tape highlights today
-      }
+    // Open on Today when it has matches; once only, so choosing "All" later sticks.
+    if (!_scheduleDayAutoPicked) {
+      _scheduleDayAutoPicked = true;
+      if (_scheduleSelectedDay === null && dayGroups[todayStr] && _scheduleFilter !== 'done') _scheduleSelectedDay = todayStr;
     }
 
-    // ── Filter matches by selected day & optional group pill ──
+    // Day strip: weekday, date, and one dot each for "live" (red) and "you play" (gold).
+    if (tape && tapeWrap) {
+      const dayKeys = Object.keys(dayGroups);
+      let todayIdx = -1;
+      let selectedIdx = 0;
+      const chips = [`<button type="button" data-click="HubEngine.scheduleSelectDay" data-click-args="[null]" class="hx-day${_scheduleSelectedDay === null ? ' is-on' : ''}"><small>All</small><b>${filteredMatches.length}</b></button>`];
+      dayKeys.forEach((dayKey, i) => {
+        const info = dayGroups[dayKey];
+        const isToday = dayKey === todayStr;
+        if (isToday) todayIdx = i + 1;
+        if (_scheduleSelectedDay === dayKey) selectedIdx = i + 1;
+        const live = info.matches.some((m) => ['live', 'in_progress'].includes(String(m.state || '').toLowerCase()));
+        const mine = info.matches.some((m) => m.is_my_match);
+        const d = info.date;
+        const dow = dayKey === 'Unscheduled' ? 'TBD' : isToday ? 'Today' : ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'][d.getDay()];
+        const num = dayKey === 'Unscheduled' ? '–' : d.getDate();
+        const mon = dayKey === 'Unscheduled' ? '' : ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][d.getMonth()];
+        chips.push(`<button type="button" data-click="HubEngine.scheduleSelectDay" data-click-args='["${_esc(dayKey)}"]' data-tape-day="${_esc(dayKey)}" class="hx-day${_scheduleSelectedDay === dayKey ? ' is-on' : ''}${isToday ? ' is-today' : ''}" aria-label="${_esc(`${dow} ${num} ${mon}, ${info.matches.length} matches`)}"><small>${dow}</small><b>${num}</b><em>${mon}</em><span class="hx-day__d">${live ? '<i class="is-live"></i>' : ''}${mine ? '<i class="is-mine"></i>' : ''}</span></button>`);
+      });
+      tape.innerHTML = chips.join('');
+      tapeWrap.classList.toggle('hidden', dayKeys.length < 2 && !_scheduleSelectedDay);
+      requestAnimationFrame(() => {
+        const target = tape.children[_scheduleSelectedDay === null ? (todayIdx >= 0 ? todayIdx : 0) : selectedIdx];
+        if (target) tape.scrollTo({ left: Math.max(0, target.offsetLeft - 16), behavior: 'auto' });
+      });
+    }
+
+    // Group filter lives in the sheet; only groups present in this filter are offered.
+    _fixtureFilterGroups = Array.from(new Set(
+      sorted.map((m) => m.group_name || m.stage_label || '').filter((g) => /^group\s+/i.test(g) || /second chance/i.test(g))
+    )).sort();
+    if (_scheduleSelectedGroup && !_fixtureFilterGroups.includes(_scheduleSelectedGroup)) _scheduleSelectedGroup = null;
+    const active = (_scheduleSelectedGroup ? 1 : 0) + (_scheduleSort ? 1 : 0);
+    const filterBtn = document.getElementById('schedule-filter-btn');
+    if (filterBtn) {
+      filterBtn.hidden = !_fixtureFilterGroups.length && sorted.length < 4;
+      filterBtn.classList.toggle('has-active', active > 0);
+      const badge = filterBtn.querySelector('.hx-ib__n');
+      if (badge) { badge.hidden = !active; badge.textContent = String(active); }
+    }
+
     const dayFiltered = _scheduleSelectedDay
-      ? sorted.filter(m => {
+      ? sorted.filter((m) => {
           if (_scheduleSelectedDay === 'Unscheduled') return !m.scheduled_at;
           const dt = m.scheduled_at ? new Date(m.scheduled_at) : null;
           return dt && dt.toDateString() === _scheduleSelectedDay;
         })
       : sorted;
-
-    const availGroups = Array.from(new Set(
-      sorted.map(m => m.group_name || m.stage_label || '').filter(g => /^group\s+/i.test(g) || /second chance/i.test(g))
-    )).sort();
-
     const displayMatches = _scheduleSelectedGroup
-      ? dayFiltered.filter(m => (m.group_name || m.stage_label || '') === _scheduleSelectedGroup)
+      ? dayFiltered.filter((m) => (m.group_name || m.stage_label || '') === _scheduleSelectedGroup)
       : dayFiltered;
 
     if (displayMatches.length === 0) {
       if (list) list.classList.add('hidden');
       if (empty) {
         empty.classList.remove('hidden');
-        empty.innerHTML = `
-          <i data-lucide="calendar-x" class="w-10 h-10 text-gray-600 mx-auto mb-3"></i>
-          <p class="text-sm text-gray-500">No matches found for this filter.</p>
-        `;
+        empty.innerHTML = '<span class="hx-empty__g"><i data-lucide="calendar-x"></i></span><p><b>Nothing for this filter</b>Try another day or reset the filters.</p>';
       }
       if (typeof lucide !== 'undefined') lucide.createIcons();
       return;
     }
 
-    // Re-group display matches by day for FotMob card rendering
     const displayGroups = {};
-    displayMatches.forEach(m => {
+    displayMatches.forEach((m) => {
       const day = m.scheduled_at
-        ? _formatDate(m.scheduled_at, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-        : 'Time TBD';
+        ? _formatDate(m.scheduled_at, { weekday: 'long', day: 'numeric', month: 'long' })
+        : 'Time to be set';
       if (!displayGroups[day]) displayGroups[day] = [];
       displayGroups[day].push(m);
     });
 
     let html = _renderIncomingRescheduleInbox(displayMatches);
-    if (availGroups.length > 1) {
-      html += `<div class="fm-filter-pills" role="group" aria-label="Filter fixtures by group">
-        <button type="button" class="fm-pill${!_scheduleSelectedGroup ? ' is-active' : ''}" data-click="HubEngine.scheduleSelectGroup" data-click-args='[null]'>All Groups</button>
-        ${availGroups.map(g => `<button type="button" class="fm-pill${_scheduleSelectedGroup === g ? ' is-active' : ''}" data-click="HubEngine.scheduleSelectGroup" data-click-args='["${_esc(g)}"]'>${_esc(g.replace(/^Group\s+/i, 'Grp '))}</button>`).join('')}
-      </div>`;
-    }
-
     for (const [day, matches] of Object.entries(displayGroups)) {
-      const isToday = day !== 'Time TBD' && matches[0]?.scheduled_at && new Date(matches[0].scheduled_at).toDateString() === todayStr;
-      html += `<section class="fm-day-card"><header class="fm-day-head"><h3>${isToday ? 'Today' : _esc(day)}</h3><span>${matches.length} ${matches.length === 1 ? 'match' : 'matches'}</span></header><div class="fm-day-body">`;
-
-      matches.forEach(m => {
-        const isComplete = ['completed', 'forfeit'].includes(m.state);
-        const isLive = m.state === 'live';
-        const isClosed = m.state === 'scheduled' && m.is_my_match && _resolveLobbyWindow(m).isClosed;
-        const p1Name = m.p1_name || 'TBD';
-        const p2Name = m.p2_name || 'TBD';
-        const p1Win = isComplete && Number(m.p1_score) > Number(m.p2_score);
-        const p2Win = isComplete && Number(m.p2_score) > Number(m.p1_score);
-
-        let centerHtml = '';
-        if (isLive) {
-          centerHtml = `<div class="fm-center is-live"><span class="fm-live-badge">LIVE</span><strong class="fm-score">${_esc(String(m.p1_score ?? 0))} - ${_esc(String(m.p2_score ?? 0))}</strong></div>`;
-        } else if (isComplete) {
-          centerHtml = `<div class="fm-center is-done"><strong class="fm-score">${_esc(String(m.p1_score ?? 0))} - ${_esc(String(m.p2_score ?? 0))}</strong><small>${m.state === 'forfeit' ? 'WO' : 'FT'}</small></div>`;
-        } else if (m.scheduled_at) {
-          const clockStr = _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' });
-          const parts = clockStr.split(' ');
-          centerHtml = `<div class="fm-center is-time"><strong>${_esc(parts[0] || clockStr)}</strong>${parts[1] ? `<small>${_esc(parts[1])}</small>` : ''}</div>`;
-        } else {
-          centerHtml = `<div class="fm-center is-tbd"><strong>TBD</strong></div>`;
-        }
-
-        const metaTag = [m.group_name, m.round_name].filter(Boolean).join(' · ');
-        const actionControls = _renderMatchActionControls(m, { compact: true });
-        const reportBtn = isComplete
-          ? `<button type="button" class="fm-mini-btn" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]'>Match Report</button>`
-          : '';
-        const footerBits = [isClosed ? '<span class="fm-closed-tag">Lobby closed</span>' : '', reportBtn, actionControls].filter(Boolean).join('');
-
-        const showScore = isLive || isComplete;
-        html += `<article class="fm-match-row${m.is_my_match ? ' is-mine' : ''}">
-          ${metaTag ? `<div class="fm-match-meta"><span>${_esc(metaTag)}</span>${m.is_my_match ? '<b class="fm-my-dot">YOUR MATCH</b>' : ''}</div>` : ''}
-          <div class="fm-match-grid${showScore ? ' has-score' : ''}">
-            <div class="fm-side fm-side--left${p1Win ? ' is-win' : ''}">
-              <span class="fm-pname">${_esc(p1Name)}</span>
-              <span class="fm-av" aria-hidden="true">${_renderAvatarInner(p1Name, m.p1_logo_url, 'hub-decision-initial', 'hub-decision-image')}</span>
-              ${showScore ? `<b class="fm-mscore">${_esc(String(m.p1_score ?? 0))}</b>` : ''}
-            </div>
-            ${centerHtml}
-            <div class="fm-side fm-side--right${p2Win ? ' is-win' : ''}">
-              <span class="fm-av" aria-hidden="true">${_renderAvatarInner(p2Name, m.p2_logo_url, 'hub-decision-initial', 'hub-decision-image')}</span>
-              <span class="fm-pname">${_esc(p2Name)}</span>
-              ${showScore ? `<b class="fm-mscore">${_esc(String(m.p2_score ?? 0))}</b>` : ''}
-            </div>
-          </div>
-          ${footerBits ? `<div class="fm-match-actions">${footerBits}</div>` : ''}
-        </article>`;
+      const isToday = matches[0]?.scheduled_at && new Date(matches[0].scheduled_at).toDateString() === todayStr;
+      html += `<section class="fm-day-card"><header class="fm-day-head"><h3>${isToday ? 'Today' : _esc(day)}</h3><span>${matches.length}</span></header><div class="fm-day-body">`;
+      matches.forEach((m) => {
+        const actionControls = m.is_my_match ? _renderMatchActionControls(m, { compact: true, skipTerminal: true }) : '';
+        html += _mcRow(m, { actions: actionControls });
       });
-
       html += '</div></section>';
     }
 
@@ -8512,7 +6513,7 @@ const HubEngine = (() => {
     _openMatchRoom(match.match_room_url);
   }
 
-  // ── In-page Match Report Modal ──────────────────────────────────────────
+  // ── Match Center sheet ──────────────────────────────────────────
   // Opens a glass overlay with team/score/map/MVP data pulled directly from
   // the cached match payload — no extra network round-trip required.
 
@@ -8527,164 +6528,123 @@ const HubEngine = (() => {
   }
 
   function openMatchReport(rawMatchId) {
-    // Defensively normalise matchId to a plain numeric/string id — guard against
-    // objects, arrays, or truncated attribute values like "[" from bad HTML quoting.
     let matchId = rawMatchId;
-    if (matchId && typeof matchId === 'object') {
-      // If an object was somehow passed, try to extract its id property.
-      matchId = matchId.id || matchId;
-    }
-    matchId = String(matchId || '').replace(/[^0-9a-zA-Z_-]/g, '').trim();
-    if (!matchId || matchId === 'undefined' || matchId === 'null') {
-      _emitToast('info', 'Match report is being prepared.');
-      return;
-    }
+    if (matchId && typeof matchId === 'object') matchId = matchId.id || '';
+    matchId = String(matchId || '').replace(/[^0-9]/g, '');
+    if (!matchId) return;
     const match = _findMatchById(matchId);
-    if (match) {
-      _openReportModal(match);
-    } else {
-      // Cache miss: navigate directly using safely constructed URL.
-      const slug = _shell?.dataset.slug || '';
-      const url = (slug && matchId) ? `/tournaments/${slug}/matches/${matchId}/` : '';
-      if (url) { window.location.href = url; }
-      else { _emitToast('info', 'Match report is being prepared.'); }
-    }
+    const slug = _shell?.dataset.slug || '';
+    const cardUrl = (match && match.card_url) || (slug ? `/tournaments/${slug}/matches/${matchId}/card/` : '');
+    _openMatchSheet(cardUrl, _resolveReportUrl(match || { id: matchId }));
   }
 
-  function _openReportModal(match) {
-    const modal = document.getElementById('hub-report-modal');
-    const backdrop = document.getElementById('hub-report-modal-backdrop');
-    const panel = document.getElementById('hub-report-modal-panel');
-    if (!modal) { window.location.href = _resolveReportUrl(match) || '#'; return; }
+  // ── Match Center sheet: bottom sheet on phones (drag down to close), side panel on desktop.
+  //    Back button closes it, focus returns to the row, the body is the shared server-rendered card. ──
+  let _mcSheetOpen = false;
+  let _mcSheetReturnFocus = null;
+  let _mcSheetFetch = null;
 
-    const li = (match.lobby_info && typeof match.lobby_info === 'object') ? match.lobby_info : {};
-    const mapName    = String(li.map || li.map_name || '').trim();
-    const server     = String(li.server || '').trim();
-    const gameMode   = String(li.game_mode || '').trim();
-    const bestOf     = Number(match.best_of || 1);
-    const state      = String(match.state || '').toLowerCase();
-    const isTerminal = ['completed','forfeit','cancelled','disputed'].includes(state);
-
-    // Determine P1/P2 display context (participant vs staff view)
-    const isMyMatch = Boolean(match.is_my_match && !match.is_staff_view);
-    const p1Name = match.is_staff_view ? (match.p1_name || 'TBD') : (isMyMatch ? 'You' : (match.p1_name || 'TBD'));
-    const p2Name = match.is_staff_view ? (match.p2_name || 'TBD') : (isMyMatch ? (match.opponent_name || 'TBD') : (match.p2_name || 'TBD'));
-    const p1Logo = match.p1_logo_url || '';
-    const p2Logo = match.is_staff_view ? (match.p2_logo_url || '') : (match.opponent_logo_url || match.p2_logo_url || '');
-    const p1Score = isMyMatch ? (match.your_score ?? match.p1_score ?? '-') : (match.p1_score ?? '-');
-    const p2Score = isMyMatch ? (match.opponent_score ?? match.p2_score ?? '-') : (match.p2_score ?? '-');
-
-    const winnerSide = Number(match.winner_side || 0);
-    const isDraw = isTerminal && !winnerSide;
-    const p1Wins = winnerSide === 1;
-    const p2Wins = winnerSide === 2;
-
-    // ── Populate DOM ────────────────────────────────────────────────────
-    function _setEl(id, text) { const e = document.getElementById(id); if (e) e.textContent = text; }
-    function _setHref(id, href) { const e = document.getElementById(id); if (e) e.href = href || '#'; }
-    function _show(id) { const e = document.getElementById(id); if (e) e.classList.remove('hidden'); }
-    function _hide(id) { const e = document.getElementById(id); if (e) e.classList.add('hidden'); }
-
-    // State badge
-    const stateBadge = document.getElementById('hub-report-modal-state-badge');
-    if (stateBadge) {
-      stateBadge.textContent = state === 'completed' ? 'Verified' : (match.result_state_label || match.state_display || state);
-      stateBadge.className = 'text-xs font-black px-2.5 py-1 rounded-full border ' +
-        (state === 'completed' ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-300'
-        : 'bg-white/5 border-white/10 text-gray-400');
-    }
-    _setEl('hub-report-modal-round', (match.round_name || '') + (match.match_number ? ` · #${match.match_number}` : ''));
-
-    // Team 1
-    const t1Logo = document.getElementById('hub-report-t1-logo');
-    if (t1Logo) {
-      if (p1Logo) {
-        t1Logo.innerHTML = `<img src="${_esc(p1Logo)}" alt="${_esc(p1Name)}" class="w-full h-full object-cover">`;
-      } else {
-        t1Logo.innerHTML = `<span class="text-xl font-black text-[color:var(--ol-saffron)]">${_esc(p1Name.charAt(0).toUpperCase())}</span>`;
-      }
-      t1Logo.style.borderColor = p1Wins ? 'rgba(226,183,97,0.6)' : 'rgba(255,255,255,0.08)';
-      t1Logo.style.boxShadow = p1Wins ? '0 0 20px rgba(226,183,97,0.2)' : '';
-    }
-    _setEl('hub-report-t1-name', p1Name);
-    const t1Badge = document.getElementById('hub-report-t1-badge');
-    if (t1Badge) {
-      t1Badge.classList.toggle('hidden', !p1Wins && !isDraw);
-      t1Badge.textContent = isDraw ? 'Draw' : 'Victory';
-    }
-
-    // Team 2
-    const t2Logo = document.getElementById('hub-report-t2-logo');
-    if (t2Logo) {
-      if (p2Logo) {
-        t2Logo.innerHTML = `<img src="${_esc(p2Logo)}" alt="${_esc(p2Name)}" class="w-full h-full object-cover">`;
-      } else {
-        t2Logo.innerHTML = `<span class="text-xl font-black text-gray-500">${_esc(p2Name.charAt(0).toUpperCase())}</span>`;
-      }
-      t2Logo.style.borderColor = p2Wins ? 'rgba(226,183,97,0.6)' : 'rgba(255,255,255,0.08)';
-      t2Logo.style.boxShadow = p2Wins ? '0 0 20px rgba(226,183,97,0.2)' : '';
-    }
-    _setEl('hub-report-t2-name', p2Name);
-    const t2Badge = document.getElementById('hub-report-t2-badge');
-    if (t2Badge) {
-      t2Badge.classList.toggle('hidden', !p2Wins && !isDraw);
-      t2Badge.textContent = isDraw ? 'Draw' : 'Victory';
-    }
-
-    // Scores
-    const sc1El = document.getElementById('hub-report-score-1');
-    const sc2El = document.getElementById('hub-report-score-2');
-    if (sc1El) { sc1El.textContent = String(p1Score); sc1El.style.color = p1Wins ? 'var(--ac,#E2B761)' : p2Wins ? 'rgba(255,255,255,0.25)' : '#aaa'; }
-    if (sc2El) { sc2El.textContent = String(p2Score); sc2El.style.color = p2Wins ? 'var(--ac,#E2B761)' : p1Wins ? 'rgba(255,255,255,0.25)' : '#aaa'; }
-    _setEl('hub-report-bo-label', bestOf > 1 ? `Best of ${bestOf}` : '');
-
-    // Metadata chips
-    const metaEl = document.getElementById('hub-report-meta');
-    if (metaEl) {
-      const chipCls = 'inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-white/5 border border-white/10 text-xs font-bold text-gray-400';
-      let chips = '';
-      if (bestOf > 1) chips += `<span class="${chipCls}" style="color:var(--ac,#E2B761);border-color:rgba(226,183,97,0.2);background:rgba(226,183,97,0.06);">BO${bestOf}</span>`;
-      if (mapName) chips += `<span class="${chipCls}"><i data-lucide="map" class="w-2.5 h-2.5"></i>${_esc(mapName)}</span>`;
-      if (server) chips += `<span class="${chipCls}"><i data-lucide="server" class="w-2.5 h-2.5"></i>${_esc(server)}</span>`;
-      if (gameMode) chips += `<span class="${chipCls}">${_esc(gameMode)}</span>`;
-      metaEl.innerHTML = chips;
-    }
-
-    // MVP from match payload — hub API doesn't include it yet, so show nothing for now.
-    _hide('hub-report-mvp');
-
-    // Links
-    const reportUrl = _resolveReportUrl(match);
-    const bracketUrl = (_shell?.dataset.slug) ? `/tournaments/${_shell.dataset.slug}/bracket/` : '';
-    _setHref('hub-report-full-link', reportUrl);
-    const bracketEl = document.getElementById('hub-report-bracket-link');
-    if (bracketEl && bracketUrl) {
-      bracketEl.href = bracketUrl;
-      bracketEl.classList.remove('hidden');
-    }
-
-    // ── Show modal ───────────────────────────────────────────────────────
-    modal.classList.remove('hidden');
-    document.body.style.overflow = 'hidden';
-    requestAnimationFrame(() => {
-      if (backdrop) backdrop.style.opacity = '1';
-      if (panel) { panel.style.transform = 'translateY(0)'; panel.style.opacity = '1'; }
-      if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [modal] });
-    });
+  function _openSheetWith(title, html) {
+    const sheet = document.getElementById('hub-mc-sheet');
+    const body = document.getElementById('hub-mc-sheet-body');
+    if (!sheet || !body) return null;
+    _bindMatchSheet(sheet);
+    _mcSheetReturnFocus = document.activeElement;
+    const heading = document.getElementById('hub-mc-sheet-title');
+    heading.textContent = title;
+    heading.dataset.kind = title === 'Filter and sort' ? 'filters' : 'match';
+    sheet.classList.toggle('is-compact', heading.dataset.kind === 'filters');
+    body.innerHTML = html;
+    sheet.hidden = false;
+    document.documentElement.classList.add('hub-sheet-open');
+    requestAnimationFrame(() => sheet.classList.add('is-open'));
+    if (!_mcSheetOpen) history.pushState({ ...(history.state || {}), mcSheet: true }, '');
+    _mcSheetOpen = true;
+    const panel = sheet.querySelector('.hub-mc-sheet__panel');
+    if (panel) panel.focus({ preventScroll: true });
+    return body;
   }
 
-  function closeReportModal() {
-    const modal = document.getElementById('hub-report-modal');
-    const backdrop = document.getElementById('hub-report-modal-backdrop');
-    const panel = document.getElementById('hub-report-modal-panel');
-    if (!modal) return;
-    if (backdrop) backdrop.style.opacity = '0';
-    if (panel) { panel.style.transform = 'translateY(100%)'; panel.style.opacity = '0'; }
+  function _openMatchSheet(cardUrl, pageUrl) {
+    if (!cardUrl || !document.getElementById('hub-mc-sheet')) { if (pageUrl) window.location.href = pageUrl; return; }
+    const body = _openSheetWith('Match Center', '<div class="hx-skel" aria-busy="true"><span></span><span></span><span></span></div>');
+
+    if (_mcSheetFetch) _mcSheetFetch.abort();
+    _mcSheetFetch = new AbortController();
+    fetch(cardUrl, { credentials: 'same-origin', signal: _mcSheetFetch.signal, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .then((resp) => { if (!resp.ok) throw new Error(`HTTP ${resp.status}`); return resp.text(); })
+      .then((html) => { body.innerHTML = html; })
+      .catch((err) => {
+        if (err && err.name === 'AbortError') return;
+        body.innerHTML = `<div class="mcc-empty"><span class="mcc-empty__ic"><i data-lucide="wifi-off"></i></span><span>This match didn't load. <a href="${_esc(pageUrl || '#')}">Open Match Center</a></span></div>`;
+      })
+      .finally(() => { if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [body] }); });
+  }
+
+  function closeReportModal(fromHistory) {
+    const sheet = document.getElementById('hub-mc-sheet');
+    if (!sheet || !_mcSheetOpen) return;
+    _mcSheetOpen = false;
+    if (_mcSheetFetch) { _mcSheetFetch.abort(); _mcSheetFetch = null; }
+    const panel = sheet.querySelector('.hub-mc-sheet__panel');
+    if (panel) panel.style.transform = '';
+    sheet.classList.remove('is-open');
+    document.documentElement.classList.remove('hub-sheet-open');
     setTimeout(() => {
-      modal.classList.add('hidden');
-      document.body.style.overflow = '';
+      if (_mcSheetOpen) return;
+      sheet.hidden = true;
+      const body = document.getElementById('hub-mc-sheet-body');
+      if (body) body.innerHTML = ''; // stops a playing stream
     }, 300);
+    if (fromHistory !== true && history.state && history.state.mcSheet) history.back();
+    if (_mcSheetReturnFocus && typeof _mcSheetReturnFocus.focus === 'function') {
+      _mcSheetReturnFocus.focus({ preventScroll: true });
+    }
   }
+
+  function _bindMatchSheet(sheet) {
+    if (sheet.dataset.bound) return;
+    sheet.dataset.bound = '1';
+    sheet.addEventListener('click', (e) => {
+      if (e.target.closest('[data-mc-sheet-close]')) closeReportModal();
+    });
+    window.addEventListener('popstate', () => {
+      if (_mcSheetOpen && !(history.state && history.state.mcSheet)) closeReportModal(true);
+    });
+    // Drag the header down to dismiss, like a native sheet.
+    const panel = sheet.querySelector('.hub-mc-sheet__panel');
+    const grip = sheet.querySelector('[data-mc-sheet-grip]');
+    if (!panel || !grip) return;
+    let startY = 0, dy = 0, startT = 0, dragging = false;
+    grip.addEventListener('pointerdown', (e) => {
+      if (e.target.closest('button') || !_isMobileViewport()) return;
+      dragging = true; startY = e.clientY; dy = 0; startT = Date.now();
+      panel.classList.add('is-dragging');
+      try { grip.setPointerCapture(e.pointerId); } catch (_) { /* older browsers */ }
+    });
+    grip.addEventListener('pointermove', (e) => {
+      if (!dragging) return;
+      dy = Math.max(0, e.clientY - startY);
+      panel.style.transform = `translate3d(0, ${dy}px, 0)`;
+    });
+    const end = () => {
+      if (!dragging) return;
+      dragging = false;
+      panel.classList.remove('is-dragging');
+      const fast = dy / Math.max(1, Date.now() - startT) > 0.6;
+      if (dy > 120 || (fast && dy > 40)) closeReportModal(); else panel.style.transform = '';
+    };
+    grip.addEventListener('pointerup', end);
+    grip.addEventListener('pointercancel', end);
+  }
+
+  // Rows are role="button": Enter / Space open them like a click.
+  document.addEventListener('keydown', (e) => {
+    if ((e.key === 'Enter' || e.key === ' ') && e.target && e.target.classList && e.target.classList.contains('hx-row')) {
+      e.preventDefault();
+      e.target.click();
+    }
+  });
 
   function _setRescheduleModalBusy(isBusy) {
     _rescheduleModalBusy = Boolean(isBusy);
@@ -8802,7 +6762,7 @@ const HubEngine = (() => {
     noteInput.value = '';
     noteInput.placeholder = 'Example: Player has internet outage until 8:30 PM.';
 
-    secondaryBtn.className = 'hidden';
+    secondaryBtn.className = 'hx-btn hx-btn--danger hidden';
     secondaryBtn.textContent = 'Reject';
     secondaryBtn.onclick = null;
 
@@ -8811,7 +6771,7 @@ const HubEngine = (() => {
       tertiaryBtn.onclick = null;
     }
 
-    primaryBtn.className = 'px-4 py-2 rounded-lg bg-amber-300/20 hover:bg-amber-300/30 border border-amber-300/35 text-amber-100 text-xs font-black transition-colors';
+    primaryBtn.className = 'hx-btn hx-btn--primary';
     primaryBtn.textContent = 'Send Proposal';
     primaryBtn.onclick = () => _submitRescheduleProposal();
 
@@ -8960,7 +6920,7 @@ const HubEngine = (() => {
       tertiaryBtn.onclick = null;
     }
 
-    primaryBtn.className = 'px-4 py-2 rounded-lg bg-blue-500/20 hover:bg-blue-500/30 border border-blue-500/35 text-blue-100 text-xs font-black transition-colors';
+    primaryBtn.className = 'hx-btn hx-btn--primary';
     primaryBtn.textContent = 'Send Counter-Offer';
     primaryBtn.onclick = () => _submitRescheduleResponse('counter');
 
@@ -9039,10 +6999,10 @@ const HubEngine = (() => {
     const applyButtonStyle = (btn, btnAction) => {
       if (!btn) return;
       if (btnAction === 'accept') {
-        btn.className = 'px-4 py-2 rounded-lg bg-[#7fd3a0]/20 hover:bg-[#7fd3a0]/30 border border-[#7fd3a0]/35 text-[#66FFAE] text-xs font-black transition-colors';
+        btn.className = 'hx-btn hx-btn--ok';
         btn.textContent = 'Accept Proposal';
       } else {
-        btn.className = 'px-4 py-2 rounded-lg bg-[#f0857b]/18 hover:bg-[#f0857b]/28 border border-[#f0857b]/35 text-[#FF97AA] text-xs font-black transition-colors';
+        btn.className = 'hx-btn hx-btn--danger';
         btn.textContent = 'Reject Proposal';
       }
     };
@@ -9545,7 +7505,7 @@ const HubEngine = (() => {
       _recoverCompetitionState();
       // Add a visual connection indicator
       const ind = document.getElementById('hub-ws-indicator');
-      if (ind) { ind.classList.remove('disconnected'); ind.classList.add('connected'); const l = ind.querySelector('.ws-label'); if (l) l.textContent = 'Live updates'; }
+      if (ind) { ind.classList.remove('disconnected'); ind.classList.add('connected'); const l = ind.querySelector('.ws-label'); if (l) l.textContent = 'Live updates'; ind.title = 'Live updates'; }
     };
 
     _ws.onmessage = (evt) => {
@@ -9562,7 +7522,7 @@ const HubEngine = (() => {
       _wsConnected = false;
       _restartPolling();
       const ind = document.getElementById('hub-ws-indicator');
-      if (ind) { ind.classList.remove('connected'); ind.classList.add('disconnected'); const l = ind.querySelector('.ws-label'); if (l) l.textContent = 'Auto-refresh'; }
+      if (ind) { ind.classList.remove('connected'); ind.classList.add('disconnected'); const l = ind.querySelector('.ws-label'); if (l) l.textContent = 'Auto-refresh'; ind.title = 'Auto-refresh'; }
       if (evt.code === 4001 || evt.code === 4002 || evt.code === 4003) {
         console.info(`[Hub] WS auth unavailable (${evt.code}) — using poll fallback`);
         return;
@@ -9673,32 +7633,11 @@ const HubEngine = (() => {
   /**
    * Lightweight toast notification for WS events.
    */
-  function _showWsToast(message, level) {
-    let container = document.getElementById('hub-toast-container');
-    if (!container) {
-      container = document.createElement('div');
-      container.id = 'hub-toast-container';
-      container.style.cssText = 'position:fixed;top:1rem;right:1rem;z-index:9999;display:flex;flex-direction:column;gap:0.5rem;pointer-events:none;';
-      document.body.appendChild(container);
+  // Toasts come from the site-wide toast (swipe to dismiss, pause on touch); `action` adds a one-tap button.
+  function _showWsToast(message, level, action) {
+    if (window.DCToast) {
+      window.DCToast.show({ message, type: level === 'error' ? 'error' : level === 'success' ? 'success' : 'info', action });
     }
-    const toast = document.createElement('div');
-    const bg = level === 'info' ? '#3b82f6' : level === 'success' ? '#10b981' : '#ef4444';
-    toast.style.cssText = `background:${bg};color:#fff;padding:0.75rem 1.25rem;border-radius:0.5rem;font-size:0.875rem;box-shadow:0 4px 12px rgba(0,0,0,0.3);pointer-events:auto;opacity:0;transform:translateX(100%);transition:all 0.3s ease;`;
-    toast.textContent = message;
-    const dismiss = document.createElement('button');
-    dismiss.type = 'button';
-    dismiss.setAttribute('aria-label', 'Dismiss notification');
-    dismiss.style.cssText = 'min-width:44px;min-height:44px;margin-left:.5rem;color:inherit;';
-    dismiss.textContent = '×';
-    dismiss.addEventListener('click', () => toast.remove());
-    toast.appendChild(dismiss);
-    container.appendChild(toast);
-    requestAnimationFrame(() => { toast.style.opacity = '1'; toast.style.transform = 'translateX(0)'; });
-    setTimeout(() => {
-      toast.style.opacity = '0';
-      toast.style.transform = 'translateX(100%)';
-      setTimeout(() => toast.remove(), 350);
-    }, 4000);
     _announceLiveMessage(message, level === 'error' ? 'assertive' : 'polite');
   }
 
@@ -9708,7 +7647,6 @@ const HubEngine = (() => {
   function destroy() {
     if (_drawCountdownId) clearInterval(_drawCountdownId);
     _drawCountdownId = null;
-    _stopOverviewHeroFx();
     _stopPolling();
     if (_countdownId) clearInterval(_countdownId);
     if (_wsPingId) clearInterval(_wsPingId);
@@ -9768,10 +7706,9 @@ const HubEngine = (() => {
     const timeEl = document.getElementById('hub-alert-modal-time');
     const actionEl = document.getElementById('hub-alert-modal-action');
     const typeEl = document.getElementById('hub-alert-modal-type');
-    const iconEl = document.getElementById('hub-alert-modal-icon');
     const iconWrapEl = document.getElementById('hub-alert-modal-icon-wrap');
     const modalShell = document.getElementById('hub-alert-modal-shell');
-    if (!titleEl || !bodyEl || !timeEl || !actionEl || !typeEl || !iconEl || !iconWrapEl || !modalShell) return;
+    if (!titleEl || !bodyEl || !timeEl || !actionEl || !typeEl || !iconWrapEl || !modalShell) return;
 
     const dataset = source && source.dataset ? source.dataset : {};
     const title = (dataset.alertTitle || '').trim() || 'Tournament Alert';
@@ -9784,45 +7721,16 @@ const HubEngine = (() => {
     const typeLabel = (dataset.alertTypeLabel || 'Update').trim();
     const iconName = (dataset.alertIcon || 'bell-ring').trim().toLowerCase();
 
-    const iconByName = {
-      'shield-alert': '⛔',
-      'badge-check': '✅',
-      'users-round': '👥',
-      'receipt-text': '🧾',
-      'bell-ring': '🔔',
-    };
-    const iconByTone = {
-      danger: '⛔',
-      warning: '⚠',
-      success: '✅',
-      info: '🔔',
-    };
-
-    const toneStyles = {
-      danger: { text: '#ff8aa0', border: 'rgba(240,133,123,.35)', bg: 'rgba(240,133,123,.16)', shell: 'rgba(240,133,123,.22)' },
-      warning: { text: '#ffd56e', border: 'rgba(255,184,0,.35)', bg: 'rgba(255,184,0,.16)', shell: 'rgba(255,184,0,.22)' },
-      success: { text: '#66ffae', border: 'rgba(127,211,160,.35)', bg: 'rgba(127,211,160,.16)', shell: 'rgba(127,211,160,.22)' },
-      info: { text: '#a5f3fc', border: 'rgba(34,211,238,.35)', bg: 'rgba(34,211,238,.16)', shell: 'rgba(34,211,238,.22)' },
-    };
-
-    const selectedTone = toneStyles[tone] ? tone : 'info';
-    const toneStyle = toneStyles[selectedTone];
-
-    const applyTone = (el, bgAlpha = toneStyle.bg) => {
-      el.style.backgroundColor = bgAlpha;
-      el.style.borderColor = toneStyle.border;
-      el.style.color = toneStyle.text;
-    };
-    applyTone(typeEl);
-    applyTone(iconWrapEl);
-    applyTone(actionEl, toneStyle.bg);
-    modalShell.style.borderColor = toneStyle.shell;
+    const selectedTone = ['danger', 'warning', 'success'].includes(tone) ? tone : 'info';
+    const iconByTone = { danger: 'shield-alert', warning: 'triangle-alert', success: 'badge-check', info: 'bell-ring' };
+    modalShell.dataset.tone = selectedTone;
 
     titleEl.textContent = title;
     bodyEl.textContent = body;
     timeEl.textContent = time;
     typeEl.textContent = typeLabel;
-    iconEl.textContent = iconByName[iconName] || iconByTone[selectedTone] || '🔔';
+    iconWrapEl.innerHTML = `<i data-lucide="${iconName || iconByTone[selectedTone]}" aria-hidden="true"></i>`;
+    if (window.lucide) window.lucide.createIcons({ nodes: [iconWrapEl] });
     actionEl.textContent = actionLabel;
     actionEl.href = targetUrl;
 
@@ -9831,8 +7739,6 @@ const HubEngine = (() => {
       const hasAlertId = alertId > 0;
       clearBtn.dataset.alertId = hasAlertId ? String(alertId) : '';
       clearBtn.disabled = !hasAlertId;
-      clearBtn.classList.toggle('opacity-50', !hasAlertId);
-      clearBtn.classList.toggle('cursor-not-allowed', !hasAlertId);
     }
 
     _openModal('hub-alert-modal', 'hub-alert-modal-title');
@@ -9865,33 +7771,22 @@ const HubEngine = (() => {
 
   let _pendingAlertDelete = null;
 
+  let _undoToast = null;
+
   function _removeUndoBar() {
-    const existing = document.getElementById('hub-alert-undo-bar');
-    if (existing) existing.remove();
+    if (_undoToast && window.DCToast) window.DCToast.remove(_undoToast, 'fade');
+    _undoToast = null;
   }
 
   function _showUndoBar({ message, onUndo }) {
     _removeUndoBar();
-    const bar = document.createElement('div');
-    bar.id = 'hub-alert-undo-bar';
-    bar.className = 'fixed bottom-4 right-4 z-[120] hub-glass rounded-xl border border-transparent bg-[#17181a]/95 px-4 py-3 ';
-    bar.innerHTML = `
-      <div class="flex items-center gap-3">
-        <p class="text-xs text-gray-100">${_esc(message || 'Alert cleared.')}</p>
-        <button type="button" id="hub-alert-undo-btn" class="px-2.5 py-1 rounded-md bg-[color:var(--ol-surface-raised)] bg-[color:var(--ol-surface-raised)] border border-transparent text-[color:var(--ol-saffron)] text-xs font-black ">Undo</button>
-      </div>`;
-    document.body.appendChild(bar);
-
-    const undoBtn = document.getElementById('hub-alert-undo-btn');
-    if (undoBtn) {
-      undoBtn.addEventListener('click', () => {
-        try {
-          if (typeof onUndo === 'function') onUndo();
-        } finally {
-          _removeUndoBar();
-        }
-      }, { once: true });
-    }
+    if (!window.DCToast) return;
+    _undoToast = window.DCToast.show({
+      message: message || 'Alert cleared.',
+      type: 'info',
+      duration: 5000,
+      action: { label: 'Undo', onClick: () => { _undoToast = null; if (typeof onUndo === 'function') onUndo(); } },
+    });
   }
 
   async function _persistAlertDelete(slug, alertId) {
@@ -9939,7 +7834,7 @@ const HubEngine = (() => {
       _pendingAlertDelete = deletionState;
 
       _showUndoBar({
-        message: 'Alert cleared. Undo within 5 seconds.',
+        message: 'Alert cleared.',
         onUndo: async () => {
           deletionState.undone = true;
           if (deletionState.timerId) clearTimeout(deletionState.timerId);
@@ -10185,7 +8080,7 @@ const HubEngine = (() => {
   }
 
   function _tabLabel(tabId) {
-    const navLabel = document.querySelector(`.hub-nav-btn[data-hub-tab="${tabId}"] > div span:last-child`);
+    const navLabel = document.querySelector(`.hub-nav-btn[data-hub-tab="${tabId}"] .hub-nav-label`);
     if (navLabel?.textContent?.trim()) return navLabel.textContent.trim();
     return String(tabId || 'Locked tab')
       .replace(/[-_]+/g, ' ')
@@ -10510,6 +8405,7 @@ const HubEngine = (() => {
     init,
     destroy,
     switchTab,
+    toggleTheme,
     openClipsForMatch,
     performCheckIn,
     openMobileSidebar,
@@ -10548,7 +8444,6 @@ const HubEngine = (() => {
     closeTicketModal,
     downloadTicketPass,
     openOutcomeSpotlight,
-    setOverviewIntelView,
     // Module 12: Support & Disputes
     selectSupportCategory,
     submitSupportRequest,
@@ -10558,6 +8453,9 @@ const HubEngine = (() => {
     refreshScheduleMatches,
     scheduleSelectDay,
     scheduleSelectGroup,
+    scheduleSetSort,
+    resetFixtureFilters,
+    openFixtureFilters,
     setStandingsMode,
     bracketSelectRound,
     openMatchLobby,

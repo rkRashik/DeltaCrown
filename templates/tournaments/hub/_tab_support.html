@@ -4,16 +4,15 @@
   Server-rendered (context data available directly — no separate API fetch needed).
 {% endcomment %}
 
-<div class="p-6 lg:p-8 space-y-8 min-h-[80vh]">
+<div class="hx-page">
 
   {% comment %}── Section Header ─────────────────────────────{% endcomment %}
-  <div>
-    <h2 class="text-2xl font-black text-white tracking-tight">
-      <i data-lucide="life-buoy" class="w-6 h-6 inline-block text-[var(--game-primary)] mr-2 align-text-bottom"></i>
-      Support & Disputes
-    </h2>
-    <p class="text-xs text-gray-500 mt-1">Get help, contact the organizer, or file a dispute</p>
-  </div>
+  <header class="hx-head">
+    <div>
+      <h2>Support</h2>
+      <p>Contact the organizer or file a dispute.</p>
+    </div>
+  </header>
 
   {% comment %}── Quick Actions ──────────────────────────────{% endcomment %}
   <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -222,7 +221,7 @@
           Tournament Organizer
         </p>
         <div class="flex items-center gap-4 mb-4">
-          <div class="w-12 h-12 rounded-xl from-[var(--game-primary)]/20 to-[#7000FF]/20 border border-white/10 flex items-center justify-center">
+          <div class="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
             {% if tournament.organizer.profile.get_avatar_url %}
               <img src="{{ tournament.organizer.profile.get_avatar_url }}" class="w-full h-full rounded-xl object-cover" alt="{{ organizer_name }}">
             {% else %}

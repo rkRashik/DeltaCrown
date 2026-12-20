@@ -15,6 +15,7 @@ from collections import defaultdict
 from datetime import timedelta
 import json
 import logging
+import re
 from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
 from django.conf import settings
@@ -22,7 +23,7 @@ from django.contrib.auth.decorators import login_required
 from django.db import DatabaseError
 from django.db.models import Count, Prefetch
 from django.http import Http404, JsonResponse
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.safestring import mark_safe
@@ -65,8 +66,6 @@ _VS_GAME_SLUGS = frozenset({
 _STATS_PARTIAL_VS = 'tournaments/public/live/_partials/stats_valorant.html'
 _STATS_PARTIAL_BR = 'tournaments/public/live/_partials/stats_br.html'
 _STATS_PARTIAL_EFOOTBALL = 'tournaments/public/live/_partials/stats_efootball.html'
-
-_HERO_PARTIAL_BR = 'tournaments/public/live/_partials/hero_br.html'
 
 
 def _detect_game_family(game):
@@ -135,6 +134,104 @@ def _football_team_rows(match, *, team1_label, team2_label):
     team1_row = _row(raw_t1, team1_label, int(match.participant1_score or 0))
     team2_row = _row(raw_t2, team2_label, int(match.participant2_score or 0))
     return [team1_row], [team2_row]
+
+
+_FOOTBALL_COMPARE = (
+    ('shots', 'Shots'),
+    ('shots_on_target', 'Shots on target'),
+    ('passes_completed', 'Passes completed'),
+    ('pass_accuracy_pct', 'Pass accuracy'),
+)
+
+
+def _football_compare_rows(team1_rows, team2_rows):
+    """Possession split plus head-to-head rows (value, share of the pair) for the Match Center bars."""
+    t1 = team1_rows[0] if team1_rows else None
+    t2 = team2_rows[0] if team2_rows else None
+    if not t1 or not t2:
+        return None
+    rows = []
+    for key, label in _FOOTBALL_COMPARE:
+        a, b = int(t1.get(key) or 0), int(t2.get(key) or 0)
+        if not a and not b:
+            continue
+        suffix = '%' if key.endswith('_pct') else ''
+        rows.append({
+            'label': label, 'a': f'{a}{suffix}', 'b': f'{b}{suffix}',
+            'a_share': round(a * 100 / (a + b)), 'b_share': round(b * 100 / (a + b)),
+            'lead': 'a' if a > b else ('b' if b > a else ''),
+        })
+    pa, pb = int(t1.get('possession_pct') or 0), int(t2.get('possession_pct') or 0)
+    return {
+        'possession': {'a': pa, 'b': pb} if (pa or pb) else None,
+        'rows': rows,
+        'penalties': (t1.get('penalties'), t2.get('penalties')) if (t1.get('penalties') or t2.get('penalties')) else None,
+    }
+
+
+_PLATFORM_LABELS = {'youtube': 'YouTube', 'twitch': 'Twitch', 'facebook': 'Facebook', 'kick': 'Kick'}
+
+_BR_WIN_LINE = {
+    'pubg': 'Winner winner chicken dinner', 'pubgm': 'Winner winner chicken dinner',
+    'pubg-mobile': 'Winner winner chicken dinner', 'freefire': 'Booyah!', 'free-fire': 'Booyah!',
+}
+
+
+def _br_squad_rows(match):
+    """Placement table for one Battle Royale lobby from ``game_scores['br_results']``."""
+    from apps.organizations.models import Team
+    from django.contrib.auth import get_user_model
+
+    raw = (match.game_scores or {}).get('br_results') if isinstance(match.game_scores, dict) else None
+    rows = sorted((r for r in (raw or []) if isinstance(r, dict) and r.get('participant_id')),
+                  key=lambda r: _safe_int(r.get('placement'), fallback=99))
+    if not rows:
+        return []
+    ids = {_safe_int(r['participant_id']) for r in rows}
+    names = dict(Team.objects.filter(id__in=ids).values_list('id', 'name'))
+    missing = ids - set(names)
+    if missing:
+        names.update(get_user_model().objects.filter(id__in=missing).values_list('id', 'username'))
+
+    matrix = {}
+    try:
+        from apps.tournaments.models.group import Group
+        from apps.tournaments.services.br_scoring_service import BRScoringService
+        from types import SimpleNamespace
+        group = Group.objects.filter(tournament=match.tournament, is_deleted=False).order_by('display_order', 'id').first()
+        # No group yet: the scoring service's own default matrix, so points match what standings will show.
+        matrix = BRScoringService._get_scoring_matrix(group or SimpleNamespace(config={}))
+    except (ImportError, DatabaseError):
+        matrix = {}
+    kill_points = _safe_int(matrix.get('kill_points'), fallback=1) if matrix else 1
+
+    out = []
+    for r in rows:
+        pid = _safe_int(r['participant_id'])
+        placement = _safe_int(r.get('placement'), fallback=0)
+        kills = _safe_int(r.get('kills'), fallback=0, minimum=0)
+        place_pts = BRScoringService._placement_pts(matrix, placement) if matrix else 0
+        out.append({
+            'participant_id': pid,
+            'display_name': names.get(pid) or f'Squad {pid}',
+            'placement': placement,
+            'kills': kills,
+            'placement_points': place_pts,
+            'total_score': place_pts + kills * kill_points,
+        })
+    return out
+
+
+def _match_group_label(match):
+    lobby = match.lobby_info if isinstance(match.lobby_info, dict) else {}
+    label = str(lobby.get('group_label') or lobby.get('group_name') or '').strip()
+    if label or not lobby.get('group_id'):
+        return label
+    try:
+        from apps.tournaments.models.group import Group
+        return Group.objects.filter(id=_safe_int(lobby.get('group_id'))).values_list('name', flat=True).first() or ''
+    except (ImportError, DatabaseError, ValueError):
+        return ''
 
 
 def _resolve_match_stats_source(match):
@@ -353,6 +450,7 @@ def _resolve_embed_stream(raw_url, request=None):
         'source_url': source_url,
         'embed_url': embed_url,
         'platform': platform,
+        'platform_label': _PLATFORM_LABELS.get(platform, platform.title()),
         'has_stream': bool(embed_url),
         'iframe_referrer_policy': iframe_referrer_policy,
     }
@@ -1510,6 +1608,7 @@ class MatchDetailView(DetailView):
         stats_partial = _resolve_stats_partial(game_family)
         stats_source = _resolve_match_stats_source(match)
 
+        context['football'] = None
         if game_family == 'efootball':
             football_team1, football_team2 = _football_team_rows(
                 match,
@@ -1519,10 +1618,15 @@ class MatchDetailView(DetailView):
             context['team1_stats'] = football_team1
             context['team2_stats'] = football_team2
             context['map_player_stats'] = []
+            context['football'] = _football_compare_rows(football_team1, football_team2)
+
+        game_slug = (getattr(getattr(tournament, 'game', None), 'slug', '') or '').lower()
+        br_squads = _br_squad_rows(match) if game_family == 'br' else []
+        context['br_win_line'] = _BR_WIN_LINE.get(game_slug, 'Lobby winner')
+        context['group_label'] = _match_group_label(match)
 
         context['game_family'] = game_family
         context['is_br_layout'] = is_br_layout
-        context['hero_br_partial'] = _HERO_PARTIAL_BR
 
         context['match_core'] = {
             'id': match.id,
@@ -1542,6 +1646,10 @@ class MatchDetailView(DetailView):
             'updated_at': match.updated_at,
             'game_family': game_family,
             'is_br_layout': is_br_layout,
+            'is_finished': match.state in (Match.COMPLETED, Match.FORFEIT),
+            'game_slug': game_slug,
+            'map_name': _safe_text((match.lobby_info or {}).get('map_name') if isinstance(match.lobby_info, dict) else '', max_length=60),
+            'session_number': (match.lobby_info or {}).get('session_number') if isinstance(match.lobby_info, dict) else None,
         }
 
         # Dynamic tab visibility:
@@ -1564,9 +1672,28 @@ class MatchDetailView(DetailView):
             'auto_refresh_seconds': _safe_int(presentation.get('auto_refresh_seconds'), fallback=20, minimum=10, maximum=120),
         }
 
+        highlights, gallery = [], []
+        for item in media_items:
+            if item.get('is_evidence'):
+                continue
+            if item.get('is_image'):
+                gallery.append(item)
+                continue
+            embed = _resolve_embed_stream(item.get('url'), request=self.request)
+            platform = embed.get('platform', '')
+            yt = re.search(r'/embed/([\w-]{6,20})', embed.get('embed_url', '')) if platform == 'youtube' else None
+            highlights.append({
+                **item, 'embed_url': embed.get('embed_url', ''), 'platform': platform,
+                'platform_label': embed.get('platform_label', ''),
+                'thumb_url': f'https://i.ytimg.com/vi/{yt.group(1)}/hqdefault.jpg' if yt else '',
+            })
+
         context['match_media'] = {
             'stream': stream_payload,
             'items': media_items,
+            'highlights': highlights,
+            'gallery': gallery,
+            'count': len(highlights) + len(gallery),
             'has_items': has_public_media,
         }
 
@@ -1575,6 +1702,11 @@ class MatchDetailView(DetailView):
             'team2': context.get('team2_stats', []),
             'maps': context.get('map_player_stats', []),
             'mvp': context.get('mvp'),
+            'squads': br_squads,
+            'cols': {
+                key: any(s.get(field) for s in context.get('team1_stats', []) + context.get('team2_stats', []))
+                for key, field in (('acs', 'acs'), ('hs', 'hs_pct'), ('fb', 'first_kills'), ('agent', 'agent'))
+            },
             'partial': stats_partial,
             'source': stats_source,
             'game_family': game_family,
@@ -1631,6 +1763,20 @@ class MatchDetailView(DetailView):
     def _build_match_timeline(self, match):
         """Build timeline of match events."""
         return _build_match_timeline_rows(match, participant_resolver=self._get_participant_details)
+
+
+@require_GET
+def match_center_card(request, slug, match_id):
+    """The Match Center card alone, as an HTML fragment for the Hub match sheet (same template as the page)."""
+    view = MatchDetailView()
+    view.setup(request, slug=slug, match_id=match_id)
+    view.object = view.get_object()
+    context = view.get_context_data(object=view.object)
+    context['mcc_in_sheet'] = True
+    response = render(request, 'tournaments/public/live/_match_center_card.html', context)
+    response['Cache-Control'] = 'private, max-age=15'
+    response['X-Robots-Tag'] = 'noindex'
+    return response
 
 
 @require_GET

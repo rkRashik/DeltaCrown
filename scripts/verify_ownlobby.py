@@ -58,7 +58,9 @@ REVIEWED_URL_TAGS = {
         "{% url 'tournaments:detail' w.tournament_slug %}",
     ],
     # Tournament UX refinement: battle royale hubs link the public leaderboard instead of a bracket.
+    # Hub rebuild: the desktop sidebar's event card (poster + name) links back to the public tournament page.
     "templates/tournaments/hub/_sidebar.html": [
+        "{% url 'tournaments:detail' slug=tournament.slug %}",
         "{% url 'tournaments:leaderboard' slug=tournament.slug %}",
     ],
     # OL-16: the shared Hub rewards board only reads the authenticated endpoint.
@@ -101,26 +103,25 @@ REVIEWED_URL_TAGS = {
         "{% url 'toc:form_configuration' tournament.slug %}",
         "{% url 'tournaments:smart_registration' tournament.slug %}",
     ],
-    # Tournament rehearsal: registered players get a "Withdraw my registration" link.
-    "templates/tournaments/detailPages/_detail_mobile.html": [
-        "{% url 'tournaments:list' %}",
-        "{% url 'tournaments:withdraw_registration' tournament.slug %}",
-        "{% url 'tournaments:detail_prize_overview' slug=tournament.slug %}",
-        "{% url 'tournaments:list' %}",
+    # Public tournament page rebuild: detail.html is now a shell; its links (Match Center, withdraw, notify captain)
+    # live in the detailPages partials, which are new files. The one-file mobile template was removed.
+    "templates/tournaments/detailPages/detail.html": [],
+    # Match Center rewrite (one responsive layout, shared card): the same four routes, without the duplicate links.
+    "templates/tournaments/public/live/match_detail.html": [
+        "{% url 'tournaments:detail' tournament.slug %}",
+        "{% url 'tournaments:match_room' tournament.slug match.id %}",
+        "{% url 'tournaments:tournament_hub' tournament.slug %}",
+        "{% url 'tournaments:bracket' tournament.slug %}",
     ],
-    "templates/tournaments/detailPages/detail.html": [
-        "{% url 'tournaments:hub_bracket_api' slug=tournament.slug %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:detail_prize_overview' slug=tournament.slug %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:match_detail' tournament.slug match.id %}",
-        "{% url 'tournaments:withdraw_registration' tournament.slug %}",
-        "{% url 'tournaments:notify_captain' tournament.slug %}",
+    # Arena rewrite: one responsive page; the data endpoint is reversed instead of hard-coded in the script.
+    "templates/Arena.html": [
+        "{% url 'siteui:arena_data' %}",
+    ],
+    # Hub rewrite: the bottom dock links to the leaderboard and the two support links became one header button.
+    "templates/tournaments/hub/hub.html": [
+        "{% url 'tournaments:detail' slug=tournament.slug %}",
+        "{% url 'tournaments:tournament_hub' tournament.slug %}",
+        "{% url 'tournaments:leaderboard' slug=tournament.slug %}",
     ],
 }
 

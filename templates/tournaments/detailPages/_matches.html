@@ -1,0 +1,50 @@
+{% load tournament_filters %}
+<div class="dx-split">
+<div>
+<div class="dx-tools">
+  <div class="dx-seg" role="tablist" aria-label="Show" style="--n:{% if dx.viewer_is_participant %}4{% else %}3{% endif %}" data-dx-seg>
+    <span class="dx-seg__thumb" aria-hidden="true"></span>
+    <button type="button" role="tab" aria-selected="true" data-v="all">All</button>
+    {% if dx.viewer_is_participant %}<button type="button" role="tab" aria-selected="false" data-v="mine">Mine</button>{% endif %}
+    <button type="button" role="tab" aria-selected="false" data-v="live">{% if dx.live_count %}<span class="dx-dot is-pulse t-live" aria-hidden="true"></span>{% endif %}Live</button>
+    <button type="button" role="tab" aria-selected="false" data-v="done">Results</button>
+  </div>
+  <div class="dx-tools__r">
+    {% if dx.group_keys %}<label class="dx-select"><i data-lucide="layers" aria-hidden="true"></i><select data-dx-group aria-label="Group"><option value="">All groups</option>{% for g in dx.group_keys %}<option value="{{ g }}">{{ g }}</option>{% endfor %}</select><i data-lucide="chevron-down" aria-hidden="true"></i></label>{% endif %}
+    <label class="dx-select"><i data-lucide="arrow-down-up" aria-hidden="true"></i><select data-dx-sort aria-label="Sort"><option value="smart">What matters first</option><option value="time">Start time</option></select><i data-lucide="chevron-down" aria-hidden="true"></i></label>
+  </div>
+  <button type="button" class="dx-ib dx-ph" data-dx-open="dx-filter" aria-label="Group and sort"><i data-lucide="sliders-horizontal" aria-hidden="true"></i></button>
+</div>
+{% if dx.days|length > 1 %}
+<div class="dx-days" role="tablist" aria-label="Match days">
+  {% for d in dx.days %}<button type="button" class="dx-day" role="tab" aria-selected="{% if d.key == dx.default_day %}true{% else %}false{% endif %}" data-day="{{ d.key }}" aria-label="{{ d.label }} {{ d.num }} {{ d.month }}, {{ d.count }} {% if d.count == 1 %}match{% else %}matches{% endif %}{% if d.live %}, live now{% endif %}{% if d.mine %}, you play{% endif %}"><span>{{ d.label }}</span><b>{{ d.num }}</b><span class="dx-day__dots" aria-hidden="true">{% if d.live %}<i class="dl"></i>{% endif %}{% if d.mine %}<i class="dm"></i>{% endif %}</span></button>{% endfor %}
+</div>
+{% endif %}
+<div class="dx-mlist" data-dx-list>
+  {% for d in dx.days %}
+  <div data-day-block="{{ d.key }}"{% if d.key != dx.default_day and dx.days|length > 1 %} hidden{% endif %}>
+    {% for sec in d.sections %}
+    <section class="dx-lsec" data-sec="{{ sec.key }}">
+      <h3 class="dx-lsec__h"><span class="dx-dot t-{{ sec.tone }}{% if sec.key == 'live' %} is-pulse{% endif %}" aria-hidden="true"></span>{{ sec.title }}<small data-count>{{ sec.items|length }}</small></h3>
+      {% for m in sec.items %}{% include "tournaments/detailPages/_match_row.html" %}{% endfor %}
+    </section>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  <div class="dx-empty" data-dx-empty hidden><span class="dx-glyph" style="--gs:56px" aria-hidden="true"><i data-lucide="calendar-x"></i></span><b>Nothing here</b><p>Try another day or switch the filter to All.</p></div>
+</div>
+<p class="dx-fine"><i data-lucide="globe" aria-hidden="true"></i>Times are in {{ detail_timezone_label|default:'your local time' }}. Tap a match for the Match Center.</p>
+</div>
+{% if dx.has_table %}
+<aside class="dx-aside" aria-label="{{ dx.terms.table }}">
+  {% for g in dx.groups %}<div data-aside-group="{{ g.name }}"{% if not forloop.first %} hidden{% endif %}>{% include "tournaments/detailPages/_table.html" with limit=0 %}</div>{% endfor %}
+  <button type="button" class="dx-lnk" data-dx-go="standings">Full {{ dx.terms.table|lower }}<i data-lucide="chevron-right" aria-hidden="true"></i></button>
+</aside>
+{% elif dx.snap_round %}
+<aside class="dx-aside" aria-label="{{ dx.snap_round.title }}">
+  <div class="dx-sech"><h2>{{ dx.snap_round.title }}</h2></div>
+  <div class="dx-bmlist">{% for m in dx.snap_round.items %}{% include "tournaments/detailPages/_bm.html" %}{% endfor %}</div>
+  <button type="button" class="dx-lnk" data-dx-go="bracket">Bracket<i data-lucide="chevron-right" aria-hidden="true"></i></button>
+</aside>
+{% endif %}
+</div>

@@ -80,12 +80,12 @@ def test_registered_and_signed_in_viewers_keep_their_ctas(world):
     assert _get('/tournaments/mobile-open/', outsider).context['detail_cta_primary']['kind'] != 'login'
 
 
-def test_mobile_detail_inline_script_carries_the_csp_nonce(world):
+def test_detail_scripts_carry_the_csp_nonce(world):
     html = _get('/tournaments/mobile-open/').content.decode()
-    tags = [m for m in re.finditer(r'<script(?P<attrs>[^>]*)>(?P<body>.*?)</script>', html, re.S)
-            if 'tdm-tab-btn' in m.group('body')]
-    assert tags, 'mobile tab/countdown script not rendered'
-    assert all('nonce=' in m.group('attrs') for m in tags)
+    tags = re.findall(r'<script([^>]*)>', html)
+    assert any('tournaments/js/detail-page.js' in attrs for attrs in tags), 'detail script not loaded'
+    inline = [attrs for attrs in tags if 'src=' not in attrs and 'application/' not in attrs]
+    assert inline and all('nonce=' in attrs for attrs in inline)
 
 
 def test_bracket_is_keyboard_and_screen_reader_usable(world):

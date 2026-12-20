@@ -1,0 +1,51 @@
+/* Match Center card behaviour (page, Hub sheet, Arena): plays highlights and opens images in one native dialog. */
+(function () {
+  'use strict';
+  if (window.__mccBound) return;
+  window.__mccBound = true;
+
+  let dialog = null;
+  function ensureDialog() {
+    if (dialog) return dialog;
+    dialog = document.createElement('dialog');
+    dialog.className = 'mcc-dialog';
+    dialog.setAttribute('aria-label', 'Highlight player');
+    dialog.innerHTML = '<div class="mcc-dialog__frame"></div><button type="button" class="mcc-dialog__close" aria-label="Close">&times;</button>';
+    dialog.querySelector('.mcc-dialog__close').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('click', (e) => { if (e.target === dialog) dialog.close(); });
+    dialog.addEventListener('close', () => { dialog.querySelector('.mcc-dialog__frame').innerHTML = ''; });
+    document.body.appendChild(dialog);
+    return dialog;
+  }
+
+  function safeUrl(raw) {
+    try {
+      const u = new URL(raw, window.location.origin);
+      return (u.protocol === 'https:' || u.origin === window.location.origin) ? u.href : '';
+    } catch (e) { return ''; }
+  }
+
+  function open(kind, raw) {
+    const url = safeUrl(raw);
+    if (!url) return;
+    const d = ensureDialog();
+    const frame = d.querySelector('.mcc-dialog__frame');
+    const el = document.createElement(kind === 'image' ? 'img' : 'iframe');
+    el.src = url;
+    if (kind === 'image') { el.alt = ''; } else {
+      el.title = 'Highlight';
+      el.allow = 'autoplay; encrypted-media; picture-in-picture; fullscreen';
+      el.allowFullscreen = true;
+      el.referrerPolicy = 'strict-origin-when-cross-origin';
+    }
+    frame.replaceChildren(el);
+    if (typeof d.showModal === 'function') d.showModal(); else window.open(url, '_blank', 'noopener');
+  }
+
+  document.addEventListener('click', (e) => {
+    const play = e.target.closest('[data-mcc-play]');
+    if (play) { e.preventDefault(); open('video', play.getAttribute('data-mcc-play')); return; }
+    const img = e.target.closest('[data-mcc-image]');
+    if (img) { e.preventDefault(); open('image', img.getAttribute('data-mcc-image')); }
+  });
+})();

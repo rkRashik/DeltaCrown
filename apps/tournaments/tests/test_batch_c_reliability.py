@@ -65,11 +65,13 @@ class CompletedDetailCspTests(CompletedTournamentFixtureMixin, TestCase):
         response = self.client.get(f"/tournaments/{tournament.slug}/")
         self.assertNotIn("max-age=3600", response.get("Cache-Control", ""))
 
-    def test_detail_script_registers_the_alpine_component(self):
-        tournament, _ = self.make_completed(slug="batch-c-alpine")
+    def test_detail_script_is_a_static_file_and_inline_scripts_carry_the_nonce(self):
+        tournament, _ = self.make_completed(slug="batch-c-script")
         body = self.client.get(f"/tournaments/{tournament.slug}/").content.decode()
-        self.assertIn("Alpine.data('detailPage'", body)
-        self.assertIn('x-data="detailPage()"', body)
+        self.assertRegex(body, r'<script src="[^"]*tournaments/js/detail-page\.js')
+        self.assertIn('id="dx"', body)
+        inline = [a for a in re.findall(r'<script([^>]*)>', body) if 'src=' not in a and 'application/' not in a]
+        self.assertTrue(inline and all('nonce=' in a for a in inline))
 
 
 class ResultsStandingsTests(CompletedTournamentFixtureMixin, TestCase):
@@ -172,7 +174,7 @@ class PublicDetailPresentationTests(CompletedTournamentFixtureMixin, TestCase):
     def test_completed_page_offers_results_and_says_completed(self):
         tournament, _ = self.make_completed(slug="batch-c-cta-done")
         html = self.client.get(f"/tournaments/{tournament.slug}/").content.decode()
-        self.assertIn("Tournament completed", html)
+        self.assertIn("See final results", html)
         self.assertIn(f'href="/tournaments/{tournament.slug}/results/"', html)
         self.assertIn("View results", html)
 
@@ -180,7 +182,9 @@ class PublicDetailPresentationTests(CompletedTournamentFixtureMixin, TestCase):
         tournament, _ = self.make_completed(slug="batch-c-cta-cancel")
         Tournament.objects.filter(pk=tournament.pk).update(status=Tournament.CANCELLED)
         html = self.client.get(f"/tournaments/{tournament.slug}/").content.decode()
+        self.assertIn("This event was cancelled", html)
         self.assertIn("Tournament cancelled", html)
+        self.assertNotIn("Registration closed", html)
 
     def test_hero_has_no_fake_brand_image_and_no_placeholder_chips(self):
         tournament, _ = self.make_completed(slug="batch-c-hero")
@@ -197,16 +201,14 @@ class PublicDetailPresentationTests(CompletedTournamentFixtureMixin, TestCase):
         self.assertIn("৳150", html)
         self.assertNotIn("BDT 150", html)
 
-    def test_poll_widget_cannot_be_unhidden_by_a_style_binding(self):
-        """A string :style binding replaces the whole style attribute and defeats x-show (the placeholder poll stayed visible)."""
-        from pathlib import Path
-        from django.conf import settings
-        stack = (Path(settings.BASE_DIR) / "templates/tournaments/detailPages/widgets/_overview_widget_stack.html").read_text(encoding="utf-8")
-        section = stack[stack.index('id="fan-predictions"'):][:600]
-        self.assertIn('x-show="shouldShowFanPoll()"', section)
-        self.assertNotRegex(section, r""":style="[^"]*\? *'[^']*' *: *''""")
-        methods = (Path(settings.BASE_DIR) / "templates/tournaments/detailPages/widgets/_widget_methods.js.html").read_text(encoding="utf-8")
-        self.assertIn("fanPollIsConfigured", methods)
+    def test_placeholder_poll_is_not_rendered(self):
+        """The default poll (\"Option A\" / \"Option B\") is server-side hidden, not hidden by a client binding."""
+        tournament, _ = self.make_completed(slug="batch-c-poll")
+        poll = {"enabled": True, "active": True, "questions": [
+            {"id": "q1", "question": "Who wins?", "options": [{"id": "a", "name": "Option A"}, {"id": "b", "name": "Option B"}]}]}
+        Tournament.objects.filter(pk=tournament.pk).update(config={"detail_widgets": {"poll": poll}})
+        html = self.client.get(f"/tournaments/{tournament.slug}/").content.decode()
+        self.assertNotIn('id="fan-predictions"', html)
 
     def test_tournament_page_family_uses_the_shared_scope(self):
         from pathlib import Path

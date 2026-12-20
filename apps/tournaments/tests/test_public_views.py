@@ -287,11 +287,17 @@ class TestTournamentDetailWidgets:
         assert response.context['detail_widgets_save_url'] == save_url
         assert response.context['can_manage_detail_widgets'] is False
 
+        # The editor ships only to people who can manage the page.
         html = response.content.decode('utf-8')
+        assert 'data-widget-save-url' not in html
+        assert 'dc-detail-widget-seed' not in html
+
+        client.force_login(published_tournament.organizer)
+        html = client.get(detail_url).content.decode('utf-8')
         assert f'data-widget-save-url="{save_url}"' in html
-        assert 'fetch(this.widgetSaveUrl' in html
-        assert 'widgetSaveError' in html
-        assert 'widgetSaveSuccess' in html
+        assert 'data-dx-custom' in html
+        assert 'dc-detail-widget-seed' in html
+        assert 'tournaments/js/detail-page.js' in html
 
     def test_detail_page_renders_backend_seeded_widget_values_after_reload(self, client, published_tournament):
         published_tournament.config = {
@@ -314,7 +320,11 @@ class TestTournamentDetailWidgets:
         assert response.context['detail_widgets']['sponsor']['title'] == 'Seeded Sponsor Title'
 
         html = response.content.decode('utf-8')
-        assert 'dc-detail-widget-seed' in html
+        assert 'Seeded Sponsor Title' in html  # the sponsor card renders for visitors
+
+        client.force_login(published_tournament.organizer)
+        html = client.get(reverse('tournaments:detail', kwargs={'slug': published_tournament.slug})).content.decode('utf-8')
+        assert 'dc-detail-widget-seed' in html  # the editor is filled from the saved values
         assert 'Seeded Sponsor Title' in html
 
     def test_canonical_widget_edit_permission_for_organizer(self, client, published_tournament):

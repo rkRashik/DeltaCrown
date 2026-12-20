@@ -1,0 +1,69 @@
+{% load static media_derivatives tournament_filters %}
+<header class="dx-hero">
+  {% if dx.poster %}<div class="dx-hero__amb" style="--poster:url('{% image_url dx.poster 'card' %}')" aria-hidden="true"></div>{% elif public_game_poster %}<div class="dx-hero__amb" style="--poster:url('{{ public_game_poster }}')" aria-hidden="true"></div>{% elif dx.game_art %}<div class="dx-hero__amb" style="--poster:url('{% image_url dx.game_art 'card' %}')" aria-hidden="true"></div>{% else %}<div class="dx-hero__amb dx-art k-{{ dx.kind }}" aria-hidden="true"><span class="dx-art__bg"></span></div>{% endif %}
+  <div class="dx-hero__grain" aria-hidden="true"></div>
+  <div class="dx-wrap dx-hero__in">
+    <div class="dx-hero__copy">
+      <div class="dx-tags">
+        {% if tournament.is_official %}<span class="dx-tag dx-tag--off"><i data-lucide="badge-check" aria-hidden="true"></i>Official</span>{% endif %}
+        {% if dx.phase == 'live' %}<span class="dx-tag t-live"><span class="dx-dot is-pulse t-live" aria-hidden="true"></span>Live{% if dx.now_label %} · {{ dx.now_label }}{% endif %}</span>
+        {% elif dx.phase == 'registration' %}<span class="dx-tag t-ok"><span class="dx-dot t-ok" aria-hidden="true"></span>Registration open</span>
+        {% elif dx.phase == 'completed' %}<span class="dx-tag t-gold"><i data-lucide="trophy" aria-hidden="true"></i>Finished</span>
+        {% elif dx.phase == 'cancelled' %}<span class="dx-tag t-live"><i data-lucide="ban" aria-hidden="true"></i>Cancelled</span>
+        {% else %}<span class="dx-tag t-info"><i data-lucide="calendar" aria-hidden="true"></i>Starts {{ tournament.tournament_start|date:"j M" }}</span>{% endif %}
+        {% if tournament.registration_form_overrides.private_event or tournament.registration_form_overrides.invite_only %}<span class="dx-tag"><i data-lucide="lock" aria-hidden="true"></i>Invite only</span>{% endif %}
+        <span class="dx-tag"><i data-lucide="{% if tournament.platform == 'mobile' %}smartphone{% else %}monitor{% endif %}" aria-hidden="true"></i>{{ tournament_platform_label }} · {{ tournament_mode_label }}</span>
+      </div>
+      <h1 class="dx-hero__h">{{ tournament.name }}<span>{{ game_spec.display_name|default:tournament.game.name }} · {{ tournament_format_label }}</span></h1>
+      <p class="dx-hero__org">
+        <span class="dx-hero__om">{% if tournament.is_official %}<img src="{% static brand.symbol_dark %}" alt="">{% elif tournament.organizer.profile.avatar %}<img src="{% image_url tournament.organizer.profile.avatar 'icon' %}" alt="">{% else %}{{ tournament.organizer.username|slice:":2"|upper }}{% endif %}</span>
+        Hosted by <b>{% if tournament.is_official %}{{ brand.name }}{% else %}{{ tournament.organizer.username }}{% endif %}</b>{% if tournament.is_official %}<i data-lucide="badge-check" aria-label="Verified"></i>{% endif %}
+      </p>
+      <dl class="dx-stats">
+        {% if dx.prize_total %}<div><dt>Prize pool</dt><dd><b class="dx-acct">{{ dx.prize_total }}</b></dd></div>
+        {% else %}<div><dt>Entry</dt><dd><b>{% if tournament.has_entry_fee and tournament.entry_fee_amount %}{{ tournament.entry_fee_amount|reward_amount:tournament.entry_fee_currency }}{% else %}Free{% endif %}</b></dd></div>{% endif %}
+        <div><dt>{{ dx.terms.units }}</dt><dd><b class="num"><span data-slots-filled>{{ slots_filled }}</span><small>/<span data-slots-total>{{ slots_total }}</span></small></b></dd></div>
+        <div><dt>{% if dx.started %}Started{% else %}Starts{% endif %}</dt><dd><b><time datetime="{{ tournament.tournament_start|date:'c' }}">{{ tournament.tournament_start|date:"D j M" }}</time></b></dd></div>
+        {% if dx.phase == 'completed' and dx.champion %}<div><dt>Champion</dt><dd><b class="dx-acct">{{ dx.champion.winner }}</b></dd></div>
+        {% elif dx.phase == 'live' and dx.now_label %}<div><dt>Now</dt><dd><b>{{ dx.now_label }}</b></dd></div>
+        {% elif dx.phase == 'registration' %}<div><dt>Closes in</dt><dd><b><time data-dx-count="{{ tournament.registration_end|date:'c' }}">{{ tournament.registration_end|timeuntil }}</time></b></dd></div>
+        {% else %}<div><dt>Game</dt><dd><b>{{ game_spec.display_name|default:tournament.game.name }}</b></dd></div>{% endif %}
+      </dl>
+      <div class="dx-cta">
+        {% include "tournaments/detailPages/_cta.html" %}
+        {% if detail_notify_captain %}{% if detail_notify_captain.type == 'link' %}<a class="dx-lnk" href="{{ detail_notify_captain.url }}">{{ detail_notify_captain.label }}</a>{% else %}<button type="button" class="dx-lnk" data-dx-notify="{{ detail_notify_captain.url }}">{{ detail_notify_captain.label }}</button>{% endif %}{% endif %}
+        {% if detail_cta_note or can_withdraw_registration %}<p class="dx-cta__note">{% if detail_cta_note %}<span>{{ detail_cta_note }}</span>{% endif %}{% if can_withdraw_registration and tournament_phase == 'registration_open' %}<a class="dx-lnk" href="{% url 'tournaments:withdraw_registration' tournament.slug %}">Withdraw</a>{% endif %}</p>{% endif %}
+      </div>
+    </div>
+    {% if dx.poster %}
+    <button type="button" class="dx-poster" data-dx-zoom="{% image_url dx.poster 'hero' %}" aria-label="View the {{ tournament.name }} poster full size">
+      <img {% image_attrs dx.poster "card,large,hero" "(min-width: 768px) 46vw, 100vw" %} alt="{{ tournament.name }} poster" fetchpriority="high">
+      <span class="dx-poster__spec" aria-hidden="true"></span>
+    </button>
+    {% elif public_game_poster %}
+    <button type="button" class="dx-poster" data-dx-zoom="{{ public_game_poster }}" aria-label="View the {{ game_spec.display_name }} artwork">
+      <img src="{{ public_game_poster }}" alt="{{ game_spec.display_name }} artwork">
+      <span class="dx-poster__spec" aria-hidden="true"></span>
+    </button>
+    {% elif dx.game_art %}
+    <button type="button" class="dx-poster" data-dx-zoom="{% image_url dx.game_art 'hero' %}" aria-label="View the {{ game_spec.display_name }} artwork">
+      <img {% image_attrs dx.game_art "card,large,hero" "(min-width: 768px) 46vw, 100vw" %} alt="{{ game_spec.display_name }} artwork">
+      <span class="dx-poster__spec" aria-hidden="true"></span>
+    </button>
+    {% else %}
+    <div class="dx-poster dx-art k-{{ dx.kind }}" role="img" aria-label="{{ game_spec.display_name|default:tournament.game.name }}">
+      <span class="dx-art__bg" aria-hidden="true"></span>
+      {% if dx.game_logo %}<img class="dx-art__logo" src="{% image_url dx.game_logo 'icon' %}" alt="">{% endif %}
+      <b>{{ game_spec.display_name|default:tournament.game.name }}</b><span>{{ tournament_format_label }}</span>
+      <span class="dx-poster__spec" aria-hidden="true"></span>
+    </div>
+    {% endif %}
+  </div>
+  {% if dx.road %}
+  <div class="dx-wrap">
+    <ol class="dx-road" aria-label="Tournament stages">
+      {% for s in dx.road %}<li class="is-{{ s.state }}"{% if s.state == 'now' %} aria-current="step"{% endif %}><b>{{ s.label }}</b><span>{% if s.state == 'now' %}Now{% if s.dates %} · {% endif %}{% endif %}{{ s.dates }}{% if s.bo and dx.kind != 'br' %}{% if s.dates or s.state == 'now' %} · {% endif %}BO{{ s.bo }}{% endif %}</span></li>{% endfor %}
+    </ol>
+  </div>
+  {% endif %}
+</header>
