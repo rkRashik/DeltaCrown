@@ -26,6 +26,16 @@ BASELINE = "8270018c536df41dcd869c3f4412c3c62a1d685b"
 # signed-in user); the reset pages now use named routes instead of a hard-coded path.
 URL_TAG_PATTERN = r"{%\s*url\b.*?%}"
 REVIEWED_URL_TAGS = {
+    # Team discovery rebuilt on the shared tokens: create, find, the two leaderboards and the organization link.
+    "templates/organizations/hub/team_hub.html": [
+        "{% url 'organizations:team_create' %}",
+        "{% url 'organizations:team_find' %}",
+        "{% url 'competition:leaderboard_game' selected_game.slug %}",
+        "{% url 'competition:leaderboard_global' %}",
+        "{% url 'organizations:team_find' %}",
+        "{% url 'organizations:team_create' %}",
+        "{% url 'organizations:organization_detail' org.slug %}",
+    ],
     "templates/account/password_change_done.html": [
         "{% url 'user_profile:profile_settings' %}",
         "{% url 'user_profile:profile_public' username=request.user.username %}",

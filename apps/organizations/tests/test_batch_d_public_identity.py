@@ -109,7 +109,7 @@ class TestPublicTeam:
         html = client.get("/teams/").content.decode()
         for text in ("Season 1", "Find a Squad", "Select Combat Zone", "Start Your Legacy", "Prize Pool"):
             assert text not in html, text
-        assert "Build your team" in html
+        assert "Create a team" in html
 
 
 @pytest.mark.django_db
@@ -226,7 +226,7 @@ class TestTierPalette:
 
     def test_pages_take_tier_colours_from_the_tokens_not_literals(self):
         rankings = _read("templates/competition/leaderboards/leaderboard_global.html")
-        hub = _read("templates/organizations/hub/team_hub.html")
+        hub = _read("static/organizations/css/team-hub.css")
         for tier in self.TIERS:
             assert f"var(--ol-tier-{tier})" in rankings or tier in ("crown",) or f"--ol-tier-{tier}" in rankings
             assert f"--ol-tier-{tier}" in hub
