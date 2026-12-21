@@ -4,17 +4,19 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from django.core.cache import cache
+from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import Count, F, Q
-from django.utils import timezone
-from django.core.paginator import Paginator
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 
 from apps.tournaments.api.toc.base import TOCBaseView
 from apps.tournaments.models import Match, Registration
+from apps.tournaments.models.group import Group
 from apps.tournaments.models.clip import (
     DEFAULT_ALLOWED_VIDEO_EXTENSIONS,
     ClipSubmission,
@@ -87,8 +89,9 @@ def _suggest_matches(subs, matches) -> dict:
 
 
 def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipSettings) -> dict:
-    clip_svc.expire_stale_sessions(tournament)
-    clip_svc.reap_expired_sessions(tournament, limit=3)
+    if cache.add(f"toc:clip-cleanup:{tournament.pk}", True, timeout=60):
+        clip_svc.expire_stale_sessions(tournament)
+        clip_svc.reap_expired_sessions(tournament, limit=3)
     quota = clip_svc.compute_quota_usage(tournament, clip_settings)
 
     conn = clip_settings.drive_connection or GoogleDriveConnection.objects.filter(
@@ -105,7 +108,7 @@ def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipS
     qs = ClipSubmission.objects.filter(tournament=tournament).select_related("submitted_by_user", "match", "registration")
     status_filter = str(request.GET.get("status") or "").strip().lower()
     assign_filter = str(request.GET.get("assignment") or "").strip().lower()
-    q = str(request.GET.get("q") or "").strip()
+    q = str(request.GET.get("q") or "").strip()[:255]
 
     needs_review = Q(status=ClipSubmission.STATUS_COMPLETED, reviewed_at__isnull=True)
     counts = qs.aggregate(
@@ -131,6 +134,16 @@ def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipS
         qs = qs.filter(match__isnull=True)
     elif match_filter.isdecimal() and len(match_filter) <= 18:
         qs = qs.filter(match_id=int(match_filter))
+    groups = Group.objects.filter(tournament=tournament, is_deleted=False).order_by("display_order", "pk")
+    group_filter = request.GET.get("group", "")
+    if group_filter.isdecimal() and len(group_filter) <= 18:
+        group_id = int(group_filter)
+        if groups.filter(pk=group_id).exists():
+            qs = qs.filter(match__is_deleted=False, match__bracket__isnull=True).filter(
+                Q(match__lobby_info__group_id=group_id) | Q(match__lobby_info__group_id=str(group_id))
+            )
+        else:
+            qs = qs.none()
     if q:
         qs = qs.filter(Q(display_title__icontains=q) | Q(original_filename__icontains=q)
                        | Q(drive_filename__icontains=q) | Q(client_note__icontains=q) | Q(submitted_by_user__username__icontains=q))
@@ -199,6 +212,7 @@ def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipS
             for s in filtered[:100]
         ],
         "matches": matches,
+        "groups": list(groups.values("id", "name")),
         "participants": participants,
     }
 
@@ -460,7 +474,7 @@ class TOCClipMetadataView(TOCBaseView):
                                                expected_size=clip.file_size_bytes, expected_folder_id=clip.drive_folder_id)
         except (gdrive.GoogleDriveError, clip_svc.ClipServiceError):
             return Response({"error": "Drive metadata is unavailable. Cached details were kept."}, status=502)
-        clip.drive_filename = meta["name"]
+        clip.drive_filename = meta["name"][:255]
         clip.duration_ms = meta.get("duration_ms")
         clip.save(update_fields=["drive_filename", "duration_ms"])
         return Response({"drive_filename": clip.drive_filename, "duration_ms": clip.duration_ms})
@@ -474,7 +488,9 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
     @transaction.atomic
     def post(self, request, slug, session_uuid):
         submission = get_object_or_404(ClipSubmission.objects.select_for_update(), tournament=self.tournament, session_uuid=session_uuid)
-        data = request.data or {}
+        data = request.data
+        if not isinstance(data, dict):
+            return Response({"error": "Provide a JSON object."}, status=400)
 
         if "display_title" in data:
             title = data["display_title"]
@@ -488,6 +504,8 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
             submission.reviewed_by = request.user
         if "match_id" in data:
             if submission.match_id and str(data["match_id"]) != str(submission.match_id):
+                if submission.is_published:
+                    return Response({"error": "Unpublish the video before changing its match."}, status=409)
                 if data.get("confirmed_previous_match") != submission.match_id:
                     return Response({"error": "Confirm changing the current match assignment."}, status=409)
             raw_match = data.get("match_id")
@@ -519,6 +537,8 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
             submission.kind = data["kind"]
 
         if "published" in data:
+            if any(key in data for key in ("confirm_review", "match_id", "registration_id", "display_title", "kind")):
+                return Response({"error": "Change publication separately from editing or review."}, status=400)
             want = data["published"]
             if not isinstance(want, bool):
                 return Response({"error": "Invalid publication choice."}, status=400)

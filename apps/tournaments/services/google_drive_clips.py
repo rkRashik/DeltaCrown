@@ -590,7 +590,12 @@ def read_video_metadata(connection: GoogleDriveConnection, file_id: str) -> dict
             status_code=400 if resp.status_code == 404 else 502,
         )
 
-    meta = resp.json() or {}
+    try:
+        meta = resp.json()
+    except ValueError as exc:
+        raise GoogleDriveError("Drive returned unreadable clip metadata.", code="drive_verify_response") from exc
+    if not isinstance(meta, dict):
+        raise GoogleDriveError("Drive returned unreadable clip metadata.", code="drive_verify_response")
     if meta.get("trashed"):
         raise GoogleDriveError("Uploaded clip was trashed before verification.", code="drive_file_trashed", status_code=400)
 
@@ -599,12 +604,14 @@ def read_video_metadata(connection: GoogleDriveConnection, file_id: str) -> dict
     except (TypeError, ValueError):
         actual_size = 0
 
+    video = meta.get("videoMediaMetadata")
+    duration = str(video.get("durationMillis", "")) if isinstance(video, dict) else ""
     return {
         "id": str(meta.get("id") or file_id),
         "parents": meta.get("parents") or [],
         "name": str(meta.get("name") or ""),
         "size": actual_size,
-        "duration_ms": int(duration) if (duration := str((meta.get("videoMediaMetadata") or {}).get("durationMillis", ""))).isdecimal() and len(duration) <= 15 else None,
+        "duration_ms": int(duration) if duration.isdecimal() and len(duration) <= 15 else None,
         "mime_type": str(meta.get("mimeType") or ""),
         "web_view_link": str(meta.get("webViewLink") or ""),
     }
