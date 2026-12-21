@@ -93,3 +93,6 @@ Snapshot 2026-11-10. Older dated entries (OL-INC-01 incident, OL-01 verification
 * Media: `OWNLOBBY_MEDIA_MODE` default `legacy`; do not switch modes or enable derivatives/CDN flags without an approved plan ([integrations.md](../../docs/operations/integrations.md#media-storage)).
 * Known baseline test failures (identical on master): OTP brand-string test, notification nav-preview serialization (11), legacy template-existence tests, homepage-context-removal setup errors.
 * Tailwind runtime script still loaded; removal needs a full visual pass.
+
+
+ML-01 adds an explicit organizer review audit, cached Drive metadata and paged library queues. Production rollout requires migration 0073 first.

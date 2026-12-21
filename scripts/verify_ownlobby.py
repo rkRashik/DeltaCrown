@@ -283,6 +283,7 @@ def run(*, collect_static=False):
         "apps/tournaments/migrations/0069_share_clips.py",  # Share Clips: additive GoogleDriveConnection, TournamentClipSettings, ClipSubmission tables
         "apps/tournaments/migrations/0070_clip_access_policy.py",  # Share Clips: additive access_policy column
         "apps/tournaments/migrations/0071_clip_kind.py",  # TOC media library: additive ClipSubmission.kind column with a default
+        "apps/tournaments/migrations/0073_clip_review.py",  # nullable library metadata and explicit review audit
         "apps/tournaments/migrations/0072_clip_is_published.py",  # Public match clips: additive ClipSubmission.is_published flag, default False
         "apps/games/migrations/0015_efootball_casual_identity_defaults.py",  # OL-15: data only, eFootball identity field defaults
         "apps/user_profile/migrations/0049_userprofile_google_avatar_url.py",  # CL-08: optional Google avatar URL

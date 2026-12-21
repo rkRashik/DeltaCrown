@@ -11,7 +11,7 @@
 
   const $ = (sel) => document.querySelector(sel);
   function toast(msg, type) { if (window.TOC && window.TOC.toast) window.TOC.toast(msg, type); }
-  function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML; }
+  function esc(s) { const d = document.createElement('div'); d.textContent = s == null ? '' : String(s); return d.innerHTML.replace(/"/g, '&quot;').replace(/'/g, '&#39;'); }
   function refreshIcons() { if (typeof lucide !== 'undefined') lucide.createIcons(); }
 
   let dashData = null;
@@ -93,6 +93,15 @@
     setTxt('#clips-stat-failed', String(stats.failed || 0));
     setTxt('#clips-stat-quota', `${formatBytes(quota.used_bytes || 0)} / ${s.tournament_quota_gb || 50} GB`);
 
+    libraryPage = data.page || 1;
+    $('#clips-page').textContent = `Page ${libraryPage} of ${data.pages || 1}`;
+    $('#clips-back').disabled = libraryPage <= 1;
+    $('#clips-forward').disabled = libraryPage >= (data.pages || 1);
+    for (const option of $('#clips-queue').options) {
+      const label = option.dataset.label || option.textContent;
+      option.dataset.label = label;
+      option.textContent = `${label} (${stats[option.value || 'total'] || 0})`;
+    }
     renderSetup(drive, s, link, Boolean(dashData.ready));
 
     // Drive connection card
@@ -217,6 +226,7 @@
 
   const matchLabel = (id) => (matchList.find((m) => m.id === id) || {}).label || '';
   const opts = (list, none, sel) => [`<option value="">${none}</option>`]
+    .concat(sel && !list.some((item) => item.id === sel) ? [`<option selected value="${Number(sel)}">Current selection #${Number(sel)}</option>`] : [])
     .concat(list.map((x) => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${esc(x.label)}</option>`)).join('');
 
   function renderSubmissions(list, matches, participants) {
@@ -236,7 +246,7 @@
       mf.value = [...mf.options].some((o) => o.value === keep) ? keep : 'all';
     }
     if (!list.length) {
-      grid.innerHTML = '<p class="text-xs text-dc-text py-10 col-span-full text-center">No videos here yet. Share the upload link and they will show up.</p>';
+      grid.innerHTML = '<p class="text-xs text-dc-text py-10 col-span-full text-center">No videos here yet. Try another queue or filter.</p>';
       return;
     }
     grid.innerHTML = list.map((r, i) => {
@@ -249,22 +259,29 @@
         ? `<button type="button" class="mlib-thumb" data-kind="${esc(r.kind)}" data-act="open" data-i="${i}" aria-label="Play ${esc(r.original_filename)}"><span class="mlib-tag">${esc(KIND[r.kind] || 'Clip')}${r.is_published ? ' · Public' : ''}</span><span class="mlib-play"><i data-lucide="play" class="w-5 h-5"></i></span><span class="mlib-size">${formatBytes(r.file_size_bytes)}</span></button>`
         : `<div class="mlib-thumb" data-kind="${esc(r.kind)}" style="cursor:default"><span class="mlib-tag">${esc(r.status)}</span><i data-lucide="${r.status === 'failed' || r.status === 'expired' ? 'alert-triangle' : 'upload-cloud'}" class="w-6 h-6 opacity-60"></i></div>`;
       return `<article class="mlib-card">${thumb}<div class="p-3 space-y-1.5">
-        <p class="text-xs font-bold text-white truncate" title="${esc(r.original_filename)}">${esc(r.original_filename)}</p>
+        <p class="text-xs font-bold text-white truncate" title="${esc(r.original_filename)}">${esc(r.display_title || r.original_filename)}</p>
         <p class="text-[11px] text-dc-text truncate">${r.submitted_by ? '@' + esc(r.submitted_by) : 'Guest'}${r.client_note ? ' · ' + esc(r.client_note) : ''}</p>
-        ${done ? assigned : ''}${sug ? `<div class="flex flex-wrap gap-1.5">${sug}</div>` : ''}</div></article>`;
+        ${done ? `<button type="button" class="mlib-sug" data-act="open" data-i="${i}">${r.reviewed_at ? 'Edit review' : 'Review video'}</button>` : ''}${done ? assigned : ''}${sug ? `<div class="flex flex-wrap gap-1.5">${sug}</div>` : ''}</div></article>`;
     }).join('');
+  }
+
+  function showDriveDetails(r) {
+    const seconds = Math.floor(r.duration_ms / 1000);
+    const duration = r.duration_ms == null ? 'Duration unavailable' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
+    $('#clips-drive-meta').textContent = [r.drive_filename || 'Drive filename unavailable', duration, r.source, new Date(r.created_at).toLocaleDateString()].join(' ? ');
   }
 
   function fillPlayer() {
     const r = rows[cur];
     if (!r) return;
     $('#clips-pl-frame').src = r.drive_file_id ? `https://drive.google.com/file/d/${encodeURIComponent(r.drive_file_id)}/preview` : 'about:blank';
-    $('#clips-pl-name').textContent = r.original_filename;
+    $('#clips-pl-name').textContent = 'Original: ' + r.original_filename;
+    showDriveDetails(r);
     $('#clips-pl-meta').textContent = `${r.submitted_by ? '@' + r.submitted_by : 'Guest'} · ${formatBytes(r.file_size_bytes)} · ${cur + 1}/${rows.length}`;
     $('#clips-pl-note').textContent = r.client_note || '';
-    $('#clips-pl-public').checked = !!r.is_published;
-    syncPublic();
+    $('#clips-pl-title').value = r.display_title || '';
     $('#clips-pl-match').innerHTML = opts(matchList, 'No match', r.match_id);
+    syncPublic();
     $('#clips-pl-player').innerHTML = opts(playerList, 'No player', r.registration_id);
     $('#clips-pl-sug').innerHTML = (r.suggested_match_ids || []).map((id) =>
       `<button type="button" class="mlib-sug" data-act="pick" data-m="${id}">Suggested: ${esc(matchLabel(id).split(':')[0])}</button>`).join('');
@@ -275,10 +292,10 @@
   }
 
   function syncPublic() {
-    const box = $('#clips-pl-public');
-    const has = !!$('#clips-pl-match').value;
-    box.disabled = !has;
-    if (!has) box.checked = false;
+    const button = $('#clips-pl-public');
+    const row = rows[cur];
+    button.textContent = row.is_published ? 'Unpublish video' : 'Publish on match page';
+    button.disabled = !row.is_published && !row.match_id;
   }
 
   function openPlayer(i) {
@@ -304,12 +321,18 @@
     const r = rows[cur];
     if (!r) return;
     const kind = document.querySelector('#clips-pl-kind [aria-pressed="true"]')?.dataset.v || r.kind;
+    const match = $('#clips-pl-match').value || null;
+    const changing = r.match_id && String(r.match_id) !== String(match);
+    if (changing && !window.confirm('Change the existing match assignment?')) return;
     try {
       await post(r.session_uuid, {
+        confirmed_previous_match: changing ? r.match_id : null,
+        display_title: $('#clips-pl-title').value,
+        confirm_review: true,
         match_id: $('#clips-pl-match').value || null,
         registration_id: $('#clips-pl-player').value || null,
         kind,
-        published: $('#clips-pl-public').checked,
+
       });
       toast('Saved.', 'success');
       // go to the next video that still needs a match, else just the next one
@@ -333,6 +356,7 @@
   document.addEventListener('click', async (ev) => {
     const kc = ev.target.closest('#clips-kind-chips .mlib-chip');
     if (kc) {
+      libraryPage = 1;
       kindFilter = kc.dataset.kind;
       document.querySelectorAll('#clips-kind-chips .mlib-chip').forEach((b) => b.setAttribute('aria-pressed', String(b === kc)));
       refresh({ force: true });
@@ -351,6 +375,26 @@
       try { await post(r.session_uuid, { match_id: el.dataset.m }); toast('Linked to match.', 'success'); refresh({ force: true }); }
       catch (e) { toast((e && e.message) || 'Could not link.', 'error'); }
     } else if (act === 'pick') { $('#clips-pl-match').value = el.dataset.m; syncPublic(); }
+    else if (act === 'publish') {
+      const row = rows[cur];
+      if (!row.is_published && !row.match_id) { toast('Save the match assignment first.', 'error'); return; }
+      if (!window.confirm(row.is_published ? 'Hide this video from the public match page?' : 'Publish this video on the public match page?')) return;
+      try {
+        const result = await post(row.session_uuid, {published: !row.is_published});
+        row.is_published = result.submission.is_published;
+        el.textContent = row.is_published ? 'Unpublish video' : 'Publish on match page';
+        lastFetchedAt = 0;
+      } catch (error) { toast(error.message || 'Publication change failed.', 'error'); }
+    }
+    else if (act === 'metadata') {
+      const row = rows[cur];
+      el.disabled = true;
+      try {
+        Object.assign(row, await API.post(`clips/submissions/${row.session_uuid}/metadata/`, {}));
+        if (rows[cur] === row) showDriveDetails(row);
+      } catch (error) { toast(error.message || 'Could not refresh metadata.', 'error'); }
+      finally { el.disabled = false; }
+    }
     else if (act === 'save') savePlayer();
     else if (act === 'prev') step(-1);
     else if (act === 'next') step(1);
@@ -372,8 +416,31 @@
     if (ev.target && ev.target.id === 'clips-player') $('#clips-pl-frame').src = 'about:blank';
   }, true);
 
+  let libraryPage = 1;
+  function setLayout(value) {
+    $('#clips-grid').classList.toggle('compact', value === 'list');
+    $('#clips-layout').value = value;
+  }
+  try { setLayout(localStorage.getItem('toc.clipLayout') === 'list' ? 'list' : 'grid'); } catch (_) {}
+  document.addEventListener('change', (event) => {
+    if (event.target.id !== 'clips-layout') return;
+    setLayout(event.target.value);
+    try { localStorage.setItem('toc.clipLayout', event.target.value); } catch (_) {}
+  });
+  document.addEventListener('change', (event) => {
+    if (['clips-queue', 'clips-sort'].includes(event.target.id)) {
+      libraryPage = 1;
+      refresh({ force: true });
+    }
+  });
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('[data-library-step]');
+    if (!button) return;
+    libraryPage += Number(button.dataset.libraryStep);
+    refresh({ force: true });
+  });
   function buildFilterQuery() {
-    const params = new URLSearchParams();
+    const params = new URLSearchParams({page: libraryPage, queue: $("#clips-queue").value, sort: $("#clips-sort").value});
     const st = $('#clips-filter-status')?.value || 'all';
     const asg = $('#clips-filter-assignment')?.value || 'all';
     const q = $('#clips-filter-search')?.value.trim() || '';
@@ -382,6 +449,7 @@
     if (q) params.set('q', q);
     const mt = $('#clips-filter-match')?.value || 'all';
     if (mt !== 'all') params.set('match', mt);
+    if ($('#clips-source').value) params.set('source', $('#clips-source').value);
     if (kindFilter) params.set('kind', kindFilter);
     const qs = params.toString();
     return qs ? `clips/?${qs}` : 'clips/';
@@ -526,6 +594,7 @@
   }
 
   function applyFilters() {
+    libraryPage = 1;
     refresh({ force: true });
   }
 

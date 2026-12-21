@@ -582,7 +582,7 @@ def verify_uploaded_file(
         resp = requests.get(
             f"{GOOGLE_DRIVE_FILES_ENDPOINT}/{file_id}",
             params={
-                "fields": "id,name,size,mimeType,parents,webViewLink,trashed",
+                "fields": "id,name,size,mimeType,parents,webViewLink,trashed,videoMediaMetadata(durationMillis)",
                 "supportsAllDrives": "true",
             },
             headers={"Authorization": f"Bearer {access_token}"},
@@ -625,6 +625,7 @@ def verify_uploaded_file(
         "id": str(meta.get("id") or file_id),
         "name": str(meta.get("name") or ""),
         "size": actual_size,
+        "duration_ms": int(duration) if (duration := str((meta.get("videoMediaMetadata") or {}).get("durationMillis", ""))).isdecimal() and len(duration) <= 15 else None,
         "mime_type": str(meta.get("mimeType") or ""),
         "web_view_link": str(meta.get("webViewLink") or ""),
     }

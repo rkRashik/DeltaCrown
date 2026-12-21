@@ -771,6 +771,15 @@ def test_toc_media_library_kind_filters_and_suggestions():
     c.post(assign, data=json.dumps({"match_id": m1.id}), content_type="application/json")
     assert [s["original_filename"] for s in c.get(url + f"?match={m1.id}").json()["submissions"]] == ["mine.mp4"]
     assert [s["original_filename"] for s in c.get(url + "?match=none").json()["submissions"]] == ["guest.mp4"]
+    mine.refresh_from_db()
+    assert mine.reviewed_at is None
+    assert c.post(assign, {"match_id": None}, content_type="application/json").status_code == 409
+    assert c.post(assign, {"display_title": "Final goal", "confirm_review": True},
+                  content_type="application/json").status_code == 200
+    mine.refresh_from_db()
+    assert mine.reviewed_at and mine.reviewed_by_id == org.id
+    assert mine.original_filename == "mine.mp4" and mine.match_id == m1.id and not mine.is_published
+    assert [row["display_title"] for row in c.get(url, {"queue": "reviewed", "q": "Final"}).json()["submissions"]] == ["Final goal"]
 
 
 @pytest.mark.django_db
