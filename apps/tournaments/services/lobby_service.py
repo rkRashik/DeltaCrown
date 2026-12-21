@@ -242,8 +242,13 @@ class LobbyService:
         check_ins = CheckIn.objects.filter(
             tournament=tournament,
             is_deleted=False
-        ).select_related('user', 'team', 'registration')
-        
+        ).select_related('user', 'registration')
+        check_ins = list(check_ins)
+
+        from apps.organizations.models import Team
+        team_names = dict(Team.objects.filter(
+            pk__in={c.team_id for c in check_ins if c.team_id}).values_list('pk', 'name'))
+
         checked_in = []
         not_checked_in = []
         forfeited = []
@@ -251,7 +256,7 @@ class LobbyService:
         for check_in in check_ins:
             participant_data = {
                 'id': check_in.id,
-                'name': check_in.participant_name,
+                'name': team_names.get(check_in.team_id) or (check_in.user.username if check_in.user_id else ''),
                 'user_id': check_in.user_id,
                 'team_id': check_in.team_id,
                 'checked_in_at': check_in.checked_in_at,

@@ -321,7 +321,13 @@ class CheckIn(TimestampedModel):
     @property
     def participant_name(self):
         """Get participant display name."""
-        return self.team.name if self.team else self.user.username
+        # `team_id` is a plain integer (no FK), so the name is looked up; `get_roster` bulk-loads it instead.
+        if self.team_id:
+            from apps.organizations.models import Team
+            name = Team.objects.filter(pk=self.team_id).values_list('name', flat=True).first()
+            if name:
+                return name
+        return self.user.username if self.user_id else ''
     
     def perform_check_in(self, user):
         """Mark participant as checked in."""
