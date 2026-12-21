@@ -449,6 +449,7 @@ MIDDLEWARE = [
     "deltacrown.metrics.MetricsMiddleware",  # Module 9.5: Metrics collection
     "deltacrown.middleware.request_memory_probe.RequestMemoryProbeMiddleware",  # opt-in RSS samples, off by default
     "django.middleware.security.SecurityMiddleware",
+    *( ["deltacrown.middleware.compression.SelectiveGZipMiddleware"] if os.getenv("OWNLOBBY_GZIP", "1") == "1" else []),  # EGR-07; OWNLOBBY_GZIP=0 disables
     "deltacrown.middleware.security_headers.CSPMiddleware",  # Content Security Policy
     "deltacrown.middleware.search_indexing.SearchIndexingMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",  # Serve static files on Render/production
