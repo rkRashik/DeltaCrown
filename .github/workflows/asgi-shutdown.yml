@@ -2,7 +2,7 @@ name: Gated ASGI shutdown contracts
 
 on:
   pull_request:
-    branches: [candidate/ol-inc-01-a9-inactive, candidate/ol-inc-01-a10-shutdown, master]
+    branches: [candidate/ol-inc-01-a9-inactive, candidate/ol-inc-01-a10-shutdown, master, feat/toc-library-review]
 
 permissions:
   contents: read

@@ -54,11 +54,18 @@ Players upload match videos to a private Google Drive folder owned by the organi
 - A custom poster can be a separate, size-limited image in OwnLobby storage, with access checks based on the clip and its publication state. Review storage limits and image validation separately.
 - Optional playback ranges can be timestamps in OwnLobby, enforced by a player that supports seeking and an end boundary. Google Drive iframe preview may ignore them. The underlying file and its full contents remain accessible to viewers with file or stream access. Playback ranges do not redact anything.
 
+### Import a Drive reference
+
+Configure Google Picker in the same Google Cloud project as the existing Drive OAuth client. Enable the Picker API, authorize the OwnLobby JavaScript origin, and set `GOOGLE_DRIVE_PICKER_APP_ID` to the Cloud project number and `GOOGLE_DRIVE_PICKER_API_KEY` to a browser key restricted to Google Picker and approved website referrers. Follow Google's Picker referrer requirements for the Google-hosted dialog. The popup grants the existing `drive.file` scope for a selected video. The OAuth token used by the popup stays in browser memory. The server uses its existing connected account to verify the chosen video and tournament folder before recording a reference.
+
+The organizer can also paste a Drive link or file ID for a video already accessible to the connected account in that folder. Pasting a link does not grant access. Imports retain the original filename and file creation time when Drive provides them. Each file ID is reusable only once per tournament library.
+
 ### Library release order
 
 1. Confirm a recoverable database backup and the approved ISO-01 production migration path. Use the release artifact to review `python manage.py migrate tournaments 0073_clip_review --plan`. Stop on unexpected operations.
 2. Apply `python manage.py migrate tournaments 0073_clip_review --noinput` before routing traffic to the new application. Verify the migration ledger, nullable new columns and preservation of existing assignment and publication counts. Leave the additive schema in place if rolling back the application.
-3. After deployment, review queue counts, a known assignment and a known published match with organizer approval. Use isolated fixtures for functional smoke tests that could expire or reap Drive sessions. The production dashboard GET retains its existing cleanup behavior.
+3. If releasing the import PR, record its choices-only migration `0074_clip_import_source` before enabling that code.
+4. After deployment, review queue counts, a known assignment and a known published match with organizer approval. Use isolated fixtures for functional smoke tests that could expire or reap Drive sessions. The production dashboard GET retains its existing cleanup behavior.
 
 ## Media storage
 

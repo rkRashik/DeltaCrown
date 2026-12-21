@@ -991,6 +991,8 @@ GOOGLE_DRIVE_CLIPS_SCOPES = os.getenv(
     "GOOGLE_DRIVE_CLIPS_SCOPES",
     "https://www.googleapis.com/auth/drive.file openid email",
 ).strip()
+GOOGLE_DRIVE_PICKER_API_KEY = os.getenv("GOOGLE_DRIVE_PICKER_API_KEY", "").strip()
+GOOGLE_DRIVE_PICKER_APP_ID = os.getenv("GOOGLE_DRIVE_PICKER_APP_ID", "").strip()
 GOOGLE_DRIVE_CLIPS_DEFAULT_FOLDER_ID = os.getenv("GOOGLE_DRIVE_CLIPS_DEFAULT_FOLDER_ID", "").strip()
 # Proxies in front of the app that append to X-Forwarded-For (Render only=1; production is Cloudflare+Render=2); used for upload rate limits.
 CLIPS_TRUSTED_PROXY_HOPS = int(os.getenv("CLIPS_TRUSTED_PROXY_HOPS", "2"))

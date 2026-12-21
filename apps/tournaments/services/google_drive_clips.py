@@ -565,16 +565,7 @@ def open_media_stream(connection: GoogleDriveConnection, file_id: str, range_hea
     return resp
 
 
-def verify_uploaded_file(
-    connection: GoogleDriveConnection,
-    *,
-    file_id: str,
-    expected_size: int,
-    expected_folder_id: str = "",
-    expected_name: str = "",
-    timeout: int = REQUEST_TIMEOUT_SECONDS,
-) -> dict[str, Any]:
-    """Server-side verification that the file exists in Google Drive with exact byte size."""
+def read_video_metadata(connection: GoogleDriveConnection, file_id: str, *, timeout: int = REQUEST_TIMEOUT_SECONDS) -> dict[str, Any]:
     if not file_id or not _FOLDER_ID_RE.fullmatch(str(file_id).strip()):
         raise GoogleDriveError("Missing or invalid Google Drive file ID.", code="invalid_drive_file", status_code=400)
 
@@ -583,7 +574,7 @@ def verify_uploaded_file(
         resp = requests.get(
             f"{GOOGLE_DRIVE_FILES_ENDPOINT}/{file_id}",
             params={
-                "fields": "id,name,size,mimeType,parents,webViewLink,trashed,videoMediaMetadata(durationMillis)",
+                "fields": "id,name,size,mimeType,parents,webViewLink,trashed,originalFilename,createdTime,videoMediaMetadata(durationMillis)",
                 "supportsAllDrives": "true",
             },
             headers={"Authorization": f"Bearer {access_token}"},
@@ -613,6 +604,33 @@ def verify_uploaded_file(
     except (TypeError, ValueError):
         actual_size = 0
 
+    video = meta.get("videoMediaMetadata")
+    duration = str(video.get("durationMillis", "")) if isinstance(video, dict) else ""
+    return {
+        "id": str(meta.get("id") or file_id),
+        "parents": meta.get("parents") or [],
+        "name": str(meta.get("name") or ""),
+        "original_filename": str(meta.get("originalFilename") or ""),
+        "created_time": str(meta.get("createdTime") or ""),
+        "size": actual_size,
+        "duration_ms": int(duration) if duration.isdecimal() and len(duration) <= 15 else None,
+        "mime_type": str(meta.get("mimeType") or ""),
+        "web_view_link": str(meta.get("webViewLink") or ""),
+    }
+
+
+def verify_uploaded_file(
+    connection: GoogleDriveConnection,
+    *,
+    file_id: str,
+    expected_size: int,
+    expected_folder_id: str = "",
+    expected_name: str = "",
+    timeout: int = REQUEST_TIMEOUT_SECONDS,
+) -> dict[str, Any]:
+    """Server-side verification that the file exists in Google Drive with exact byte size."""
+    meta = read_video_metadata(connection, file_id, timeout=timeout)
+    actual_size = meta["size"]
     if actual_size != int(expected_size):
         raise GoogleDriveError(
             f"Uploaded size mismatch (expected {expected_size} bytes, got {actual_size} bytes).",
@@ -620,23 +638,14 @@ def verify_uploaded_file(
             status_code=400,
         )
 
-    parents = [str(p) for p in (meta.get("parents") or [])]
+    parents = meta["parents"]
     if expected_folder_id and expected_folder_id not in parents:
         raise GoogleDriveError("Uploaded clip is not in the expected tournament Drive folder.", code="folder_mismatch", status_code=403)
     # The Drive name embeds this session's id, so a client cannot claim someone else's file.
-    if expected_name and str(meta.get("name") or "") != expected_name:
+    if expected_name and meta["name"] != expected_name:
         raise GoogleDriveError("Uploaded file does not belong to this upload session.", code="file_mismatch", status_code=403)
 
-    video = meta.get("videoMediaMetadata")
-    duration = str(video.get("durationMillis", "")) if isinstance(video, dict) else ""
-    return {
-        "id": str(meta.get("id") or file_id),
-        "name": str(meta.get("name") or ""),
-        "size": actual_size,
-        "duration_ms": int(duration) if duration.isdecimal() and len(duration) <= 15 else None,
-        "mime_type": str(meta.get("mimeType") or ""),
-        "web_view_link": str(meta.get("webViewLink") or ""),
-    }
+    return meta
 
 
 def abort_resumable_upload(session_uri: str) -> None:
