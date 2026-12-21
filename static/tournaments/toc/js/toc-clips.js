@@ -208,73 +208,157 @@
     return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${cls}">${esc(st)}</span>`;
   }
 
-  function renderSubmissions(rows, matches, participants) {
-    const tbody = $('#clips-submissions-tbody');
-    if (!tbody) return;
-    if (!rows.length) {
-      tbody.innerHTML = '<tr><td colspan="6" class="text-center text-xs text-dc-text py-8">No clip submissions match the current filter.</td></tr>';
+  const KIND = { clip: 'Short clip', highlight: 'Highlight', full_match: 'Full match' };
+  let rows = [];
+  let matchList = [];
+  let playerList = [];
+  let kindFilter = '';
+  let cur = -1;
+
+  const matchLabel = (id) => (matchList.find((m) => m.id === id) || {}).label || '';
+  const opts = (list, none, sel) => [`<option value="">${none}</option>`]
+    .concat(list.map((x) => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${esc(x.label)}</option>`)).join('');
+
+  function renderSubmissions(list, matches, participants) {
+    rows = list; matchList = matches; playerList = participants;
+    const grid = $('#clips-grid');
+    if (!grid) return;
+    const k = (dashData && dashData.stats && dashData.stats.kinds) || {};
+    const total = Object.values(k).reduce((n, v) => n + v, 0);
+    const setN = (id, v) => { const el = $(id); if (el) el.textContent = v; };
+    setN('#clips-kc-all', total);
+    Object.keys(KIND).forEach((key) => setN(`#clips-kc-${key}`, k[key] || 0));
+    const mf = $('#clips-filter-match');
+    if (mf) {
+      const keep = mf.value;
+      mf.innerHTML = '<option value="all">All matches</option><option value="none">No match yet</option>'
+        + matches.map((m) => `<option value="${m.id}">${esc(m.label)}</option>`).join('');
+      mf.value = [...mf.options].some((o) => o.value === keep) ? keep : 'all';
+    }
+    if (!list.length) {
+      grid.innerHTML = '<p class="text-xs text-dc-text py-10 col-span-full text-center">No videos here yet. Share the upload link and they will show up.</p>';
       return;
     }
-
-    const matchOpts = ['<option value="">Unassigned match</option>']
-      .concat(matches.map((m) => `<option value="${m.id}">${esc(m.label)}</option>`))
-      .join('');
-    const playerOpts = ['<option value="">Unassigned player</option>']
-      .concat((participants || []).map((p) => `<option value="${p.id}">${esc(p.label)}</option>`))
-      .join('');
-
-    tbody.innerHTML = rows.map((row) => {
-      const submitter = row.submitted_by
-        ? `<span class="text-white font-semibold">@${esc(row.submitted_by)}</span>`
-        : '<span class="text-dc-warning font-semibold">Anonymous Guest</span>';
-      const sourceBadge = `<span class="text-[10px] font-mono text-dc-text">${esc(row.source)}</span>`;
-      const noteHtml = row.client_note ? `<p class="text-[11px] text-dc-text mt-1 truncate max-w-[220px]" title="${esc(row.client_note)}">${esc(row.client_note)}</p>` : '';
-      const assignBadge = row.assignment_status === 'unassigned'
-        ? '<span class="text-[10px] text-dc-warning font-bold">Needs Review</span>'
-        : `<span class="text-[10px] text-dc-success font-bold">${esc(row.assignment_status)}</span>`;
-
-      return `<tr>
-        <td>
-          <div class="font-semibold text-white text-xs truncate max-w-[220px]" title="${esc(row.original_filename)}">${esc(row.original_filename)}</div>
-          <div class="text-[10px] text-dc-text font-mono">${esc(row.created_at ? new Date(row.created_at).toLocaleString() : '')}</div>
-          ${noteHtml}
-        </td>
-        <td>
-          <div class="text-xs">${submitter}</div>
-          <div>${sourceBadge} · ${assignBadge}</div>
-        </td>
-        <td class="space-y-1.5">
-          <select class="toc-input px-2 py-1 text-xs max-w-[210px] block w-full"
-                  aria-label="Assign player for ${esc(row.original_filename)}"
-                  data-change="TOC.clips.assignPlayer"
-                  data-change-args='["${esc(row.session_uuid)}"]'
-                  data-change-pass="value">
-            ${playerOpts.replace(`value="${row.registration_id}"`, `value="${row.registration_id}" selected`)}
-          </select>
-          <select class="toc-input px-2 py-1 text-xs max-w-[210px] block w-full"
-                  aria-label="Assign match for ${esc(row.original_filename)}"
-                  data-change="TOC.clips.assignMatch"
-                  data-change-args='["${esc(row.session_uuid)}"]'
-                  data-change-pass="value">
-            ${matchOpts.replace(`value="${row.match_id}"`, `value="${row.match_id}" selected`)}
-          </select>
-        </td>
-        <td>
-          <div class="text-xs text-white font-mono">${formatBytes(row.file_size_bytes)}</div>
-          <div class="text-[10px] text-dc-text">${row.upload_mode === 'proxy' ? 'Streaming Fallback' : 'Direct Upload'}</div>
-        </td>
-        <td>
-          ${statusPill(row.status)}
-          ${row.error_message ? `<p class="text-[10px] text-dc-danger mt-1 max-w-[180px] truncate" title="${esc(row.error_message)}">${esc(row.error_message)}</p>` : ''}
-        </td>
-        <td class="text-right space-x-2 whitespace-nowrap">
-          ${row.drive_web_view_link ? `<a href="${esc(row.drive_web_view_link)}" target="_blank" rel="noopener" class="text-xs text-theme font-bold hover:underline">Open Drive</a>` : ''}
-          ${row.assignment_status === 'unassigned' && row.status === 'completed' ? `<button type="button" data-click="TOC.clips.markReviewed" data-click-args='["${esc(row.session_uuid)}"]' class="text-xs text-dc-success font-bold hover:underline">Mark Reviewed</button>` : ''}
-          <button type="button" data-click="TOC.clips.deleteSubmission" data-click-args='["${esc(row.session_uuid)}"]' class="text-xs text-dc-danger hover:underline">Remove</button>
-        </td>
-      </tr>`;
+    grid.innerHTML = list.map((r, i) => {
+      const done = r.status === 'completed';
+      const assigned = r.match_id ? `<p class="text-[11px] font-semibold text-dc-success truncate" title="${esc(matchLabel(r.match_id) || r.match_label)}">${esc(matchLabel(r.match_id) || r.match_label)}</p>`
+        : '<p class="text-[11px] font-bold text-dc-warning">Needs a match</p>';
+      const sug = !r.match_id && done ? (r.suggested_match_ids || []).map((id) =>
+        `<button type="button" class="mlib-sug" data-act="quick" data-i="${i}" data-m="${id}" title="Link to ${esc(matchLabel(id))}">&rarr; ${esc(matchLabel(id).split(':')[0])}</button>`).join('') : '';
+      const thumb = done
+        ? `<button type="button" class="mlib-thumb" data-kind="${esc(r.kind)}" data-act="open" data-i="${i}" aria-label="Play ${esc(r.original_filename)}"><span class="mlib-tag">${esc(KIND[r.kind] || 'Clip')}</span><span class="mlib-play"><i data-lucide="play" class="w-5 h-5"></i></span><span class="mlib-size">${formatBytes(r.file_size_bytes)}</span></button>`
+        : `<div class="mlib-thumb" data-kind="${esc(r.kind)}" style="cursor:default"><span class="mlib-tag">${esc(r.status)}</span><i data-lucide="${r.status === 'failed' || r.status === 'expired' ? 'alert-triangle' : 'upload-cloud'}" class="w-6 h-6 opacity-60"></i></div>`;
+      return `<article class="mlib-card">${thumb}<div class="p-3 space-y-1.5">
+        <p class="text-xs font-bold text-white truncate" title="${esc(r.original_filename)}">${esc(r.original_filename)}</p>
+        <p class="text-[11px] text-dc-text truncate">${r.submitted_by ? '@' + esc(r.submitted_by) : 'Guest'}${r.client_note ? ' · ' + esc(r.client_note) : ''}</p>
+        ${done ? assigned : ''}${sug ? `<div class="flex flex-wrap gap-1.5">${sug}</div>` : ''}</div></article>`;
     }).join('');
   }
+
+  function fillPlayer() {
+    const r = rows[cur];
+    if (!r) return;
+    $('#clips-pl-frame').src = r.drive_file_id ? `https://drive.google.com/file/d/${encodeURIComponent(r.drive_file_id)}/preview` : 'about:blank';
+    $('#clips-pl-name').textContent = r.original_filename;
+    $('#clips-pl-meta').textContent = `${r.submitted_by ? '@' + r.submitted_by : 'Guest'} · ${formatBytes(r.file_size_bytes)} · ${cur + 1}/${rows.length}`;
+    $('#clips-pl-note').textContent = r.client_note || '';
+    $('#clips-pl-match').innerHTML = opts(matchList, 'No match', r.match_id);
+    $('#clips-pl-player').innerHTML = opts(playerList, 'No player', r.registration_id);
+    $('#clips-pl-sug').innerHTML = (r.suggested_match_ids || []).map((id) =>
+      `<button type="button" class="mlib-sug" data-act="pick" data-m="${id}">Suggested: ${esc(matchLabel(id).split(':')[0])}</button>`).join('');
+    document.querySelectorAll('#clips-pl-kind button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === r.kind)));
+    const d = $('#clips-pl-drive');
+    d.href = r.drive_web_view_link || '#';
+    d.classList.toggle('hidden', !r.drive_web_view_link);
+  }
+
+  function openPlayer(i) {
+    cur = i;
+    const dlg = $('#clips-player');
+    fillPlayer();
+    if (!dlg.open) dlg.showModal();
+  }
+
+  function step(dir) {
+    const n = rows.length;
+    for (let k = 1; k <= n; k++) {
+      const j = (cur + dir * k + n * k) % n;
+      if (rows[j].status === 'completed') { cur = j; fillPlayer(); return; }
+    }
+  }
+
+  async function post(uuid, body) {
+    return API.post(`clips/submissions/${uuid}/assign/`, body);
+  }
+
+  async function savePlayer() {
+    const r = rows[cur];
+    if (!r) return;
+    const kind = document.querySelector('#clips-pl-kind [aria-pressed="true"]')?.dataset.v || r.kind;
+    try {
+      await post(r.session_uuid, {
+        match_id: $('#clips-pl-match').value || null,
+        registration_id: $('#clips-pl-player').value || null,
+        kind,
+      });
+      toast('Saved.', 'success');
+      // go to the next video that still needs a match, else just the next one
+      const after = rows.slice(cur + 1).concat(rows.slice(0, cur));
+      const nxt = after.find((x) => x.status === 'completed' && !x.match_id) || after.find((x) => x.status === 'completed');
+      await refresh({ force: true });
+      const j = nxt ? rows.findIndex((x) => x.session_uuid === nxt.session_uuid) : -1;
+      if (j >= 0) { cur = j; fillPlayer(); } else { $('#clips-player').close(); }
+    } catch (e) {
+      toast((e && e.message) || 'Could not save.', 'error');
+    }
+  }
+
+  async function removePlayer() {
+    const r = rows[cur];
+    if (!r || !confirmTap('rm', document.querySelector('#clips-player [data-act="remove"]'), 'Tap again to remove')) return;
+    await deleteSubmission(r.session_uuid);
+    $('#clips-player').close();
+  }
+
+  document.addEventListener('click', async (ev) => {
+    const kc = ev.target.closest('#clips-kind-chips .mlib-chip');
+    if (kc) {
+      kindFilter = kc.dataset.kind;
+      document.querySelectorAll('#clips-kind-chips .mlib-chip').forEach((b) => b.setAttribute('aria-pressed', String(b === kc)));
+      refresh({ force: true });
+      return;
+    }
+    const el = ev.target.closest('#clips-grid [data-act], #clips-player [data-act], #clips-pl-kind button');
+    if (!el) return;
+    if (el.parentElement && el.parentElement.id === 'clips-pl-kind') {
+      el.parentElement.querySelectorAll('button').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+      return;
+    }
+    const act = el.dataset.act;
+    if (act === 'open') openPlayer(Number(el.dataset.i));
+    else if (act === 'quick') {
+      const r = rows[Number(el.dataset.i)];
+      try { await post(r.session_uuid, { match_id: el.dataset.m }); toast('Linked to match.', 'success'); refresh({ force: true }); }
+      catch (e) { toast((e && e.message) || 'Could not link.', 'error'); }
+    } else if (act === 'pick') $('#clips-pl-match').value = el.dataset.m;
+    else if (act === 'save') savePlayer();
+    else if (act === 'prev') step(-1);
+    else if (act === 'next') step(1);
+    else if (act === 'remove') removePlayer();
+    else if (act === 'close') $('#clips-player').close();
+  });
+
+  document.addEventListener('keydown', (ev) => {
+    const dlg = $('#clips-player');
+    if (!dlg || !dlg.open || ev.target.closest('select,input,textarea')) return;
+    if (ev.key === 'ArrowRight') step(1);
+    else if (ev.key === 'ArrowLeft') step(-1);
+  });
+
+  // stop playback when closed
+  document.addEventListener('close', (ev) => {
+    if (ev.target && ev.target.id === 'clips-player') $('#clips-pl-frame').src = 'about:blank';
+  }, true);
 
   function buildFilterQuery() {
     const params = new URLSearchParams();
@@ -284,6 +368,9 @@
     if (st && st !== 'all') params.set('status', st);
     if (asg && asg !== 'all') params.set('assignment', asg);
     if (q) params.set('q', q);
+    const mt = $('#clips-filter-match')?.value || 'all';
+    if (mt !== 'all') params.set('match', mt);
+    if (kindFilter) params.set('kind', kindFilter);
     const qs = params.toString();
     return qs ? `clips/?${qs}` : 'clips/';
   }
@@ -416,36 +503,6 @@
     }
   }
 
-  async function assignMatch(sessionUuid, matchId) {
-    try {
-      await API.post(`clips/submissions/${sessionUuid}/assign/`, { match_id: matchId || null });
-      toast('Clip match assignment updated.', 'success');
-      refresh({ force: true });
-    } catch (e) {
-      toast((e && e.message) || 'Failed to assign clip.', 'error');
-    }
-  }
-
-  async function assignPlayer(sessionUuid, registrationId) {
-    try {
-      await API.post(`clips/submissions/${sessionUuid}/assign/`, { registration_id: registrationId || null });
-      toast('Clip player assignment updated.', 'success');
-      refresh({ force: true });
-    } catch (e) {
-      toast((e && e.message) || 'Failed to assign player.', 'error');
-    }
-  }
-
-  async function markReviewed(sessionUuid) {
-    try {
-      await API.post(`clips/submissions/${sessionUuid}/assign/`, { assignment_status: 'reviewed' });
-      toast('Clip marked as reviewed.', 'success');
-      refresh({ force: true });
-    } catch (e) {
-      toast((e && e.message) || 'Failed to update clip.', 'error');
-    }
-  }
-
   async function deleteSubmission(sessionUuid) {
     try {
       await API.delete(`clips/submissions/${sessionUuid}/`);
@@ -476,9 +533,6 @@
     revokeGuestLink,
     copyGuestLink,
     disconnectDrive,
-    assignMatch,
-    assignPlayer,
-    markReviewed,
     deleteSubmission,
     applyFilters,
   };

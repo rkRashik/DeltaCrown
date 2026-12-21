@@ -50,6 +50,115 @@
         </div>
     </div>
 
+    {# Media library: cards, filters, player #}
+    <style>
+        .mlib-chip{padding:.4rem .8rem;border-radius:999px;border:1px solid rgba(128,128,128,.3);font-size:12px;font-weight:700;opacity:.7;display:inline-flex;gap:.4rem;align-items:center;transition:all .15s}
+        .mlib-chip:hover{opacity:1}
+        .mlib-chip[aria-pressed="true"]{background:rgba(128,128,128,.2);opacity:1;border-color:rgba(128,128,128,.55)}
+        .mlib-chip b{font-weight:700;opacity:.55;font-variant-numeric:tabular-nums}
+        .mlib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+        .mlib-card{border:1px solid rgba(128,128,128,.25);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
+        .mlib-card:hover{border-color:rgba(128,128,128,.6);transform:translateY(-1px)}
+        .mlib-thumb{position:relative;aspect-ratio:16/9;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--k1,#27272a),var(--k2,#18181b));cursor:pointer;border:0;width:100%}
+        .mlib-thumb[data-kind="highlight"]{--k1:#5b3b10;--k2:#1c1407}
+        .mlib-thumb[data-kind="full_match"]{--k1:#12335c;--k2:#0a1220}
+        .mlib-thumb[data-kind="clip"]{--k1:#3a2466;--k2:#150f26}
+        .mlib-play{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);display:grid;place-items:center;transition:transform .15s}
+        .mlib-thumb:hover .mlib-play{transform:scale(1.1)}
+        .mlib-tag{position:absolute;left:10px;top:10px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(0,0,0,.5);letter-spacing:.02em}
+        .mlib-size{position:absolute;right:10px;bottom:8px;font-size:10px;font-family:monospace;opacity:.7}
+        .mlib-sug{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px dashed rgba(128,128,128,.6);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .mlib-sug:hover{border-style:solid;background:rgba(128,128,128,.18)}
+        #clips-player{margin:auto;border:1px solid rgba(128,128,128,.3);border-radius:16px;padding:0;width:min(1100px,96vw);max-height:94vh;overflow:auto}
+        #clips-player::backdrop{background:rgba(0,0,0,.72)}
+        .mlib-seg button{flex:1;padding:.5rem .4rem;font-size:12px;font-weight:700;border:1px solid rgba(128,128,128,.35);opacity:.7}
+        .mlib-seg button:first-child{border-radius:10px 0 0 10px}.mlib-seg button:last-child{border-radius:0 10px 10px 0}
+        .mlib-seg button[aria-pressed="true"]{background:rgba(128,128,128,.25);opacity:1;border-color:rgba(128,128,128,.7)}
+    </style>
+    <section class="space-y-4" id="clips-lib" aria-label="Media library">
+        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+            <div>
+                <h3 class="font-display font-bold text-white text-base">Media library</h3>
+                <p class="text-xs text-dc-text mt-0.5">Play a video, then link it to its match. Clips from signed-in players are linked for you.</p>
+            </div>
+            <div class="flex flex-wrap items-center gap-2">
+                <select id="clips-filter-match" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs max-w-[220px]" aria-label="Filter by match">
+                    <option value="all">All matches</option>
+                    <option value="none">No match yet</option>
+                </select>
+                <select id="clips-filter-assignment" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs" aria-label="Filter by review state">
+                    <option value="all">Any review state</option>
+                    <option value="unassigned">Needs review</option>
+                    <option value="assigned">Assigned</option>
+                    <option value="reviewed">Reviewed</option>
+                </select>
+                <select id="clips-filter-status" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs" aria-label="Filter by upload state">
+                    <option value="completed">Uploaded</option>
+                    <option value="all">All uploads</option>
+                    <option value="uploading">Uploading</option>
+                    <option value="failed">Failed</option>
+                    <option value="expired">Expired</option>
+                </select>
+                <input id="clips-filter-search" type="search" data-input="TOC.clips.applyFilters"
+                       placeholder="Search..." class="toc-input px-3 py-1.5 text-xs w-36" aria-label="Search clips">
+            </div>
+        </div>
+        <div id="clips-kind-chips" class="flex flex-wrap gap-2" role="group" aria-label="Video type">
+            <button type="button" class="mlib-chip" data-kind="" aria-pressed="true">All <b id="clips-kc-all">0</b></button>
+            <button type="button" class="mlib-chip" data-kind="clip" aria-pressed="false">Short clips <b id="clips-kc-clip">0</b></button>
+            <button type="button" class="mlib-chip" data-kind="highlight" aria-pressed="false">Highlights <b id="clips-kc-highlight">0</b></button>
+            <button type="button" class="mlib-chip" data-kind="full_match" aria-pressed="false">Full matches <b id="clips-kc-full_match">0</b></button>
+        </div>
+        <div id="clips-grid" class="mlib-grid"><p class="text-xs text-dc-text py-8">Loading...</p></div>
+    </section>
+
+    <dialog id="clips-player" class="bg-dc-surface text-dc-textBright" aria-label="Video player">
+        <div class="grid lg:grid-cols-[1fr_320px]">
+            <div class="bg-black lg:rounded-l-2xl overflow-hidden">
+                <div style="aspect-ratio:16/9" class="w-full">
+                    <iframe id="clips-pl-frame" class="w-full h-full border-0" allow="autoplay; fullscreen" allowfullscreen title="Video preview"></iframe>
+                </div>
+                <p class="text-[11px] text-dc-text px-4 py-2">Preview comes from your Google Drive. If it asks you to sign in, use the Google account you connected, or open it in Drive.</p>
+            </div>
+            <div class="p-5 space-y-4 text-sm">
+                <div class="flex items-start justify-between gap-2">
+                    <div class="min-w-0">
+                        <p id="clips-pl-name" class="font-bold truncate"></p>
+                        <p id="clips-pl-meta" class="text-[11px] text-dc-text mt-0.5"></p>
+                        <p id="clips-pl-note" class="text-[11px] text-dc-text mt-1"></p>
+                    </div>
+                    <button type="button" data-act="close" class="text-dc-text hover:text-white text-lg leading-none px-1" aria-label="Close">&times;</button>
+                </div>
+                <div>
+                    <p class="text-[11px] font-semibold text-white mb-1.5">Type</p>
+                    <div class="mlib-seg flex" id="clips-pl-kind">
+                        <button type="button" data-v="clip" aria-pressed="false">Short clip</button>
+                        <button type="button" data-v="highlight" aria-pressed="false">Highlight</button>
+                        <button type="button" data-v="full_match" aria-pressed="false">Full match</button>
+                    </div>
+                </div>
+                <div>
+                    <label for="clips-pl-match" class="block text-[11px] font-semibold text-white mb-1.5">Match</label>
+                    <select id="clips-pl-match" class="toc-input w-full px-3 py-2 text-xs"></select>
+                    <div id="clips-pl-sug" class="flex flex-wrap gap-1.5 mt-2"></div>
+                </div>
+                <div>
+                    <label for="clips-pl-player" class="block text-[11px] font-semibold text-white mb-1.5">Player</label>
+                    <select id="clips-pl-player" class="toc-input w-full px-3 py-2 text-xs"></select>
+                </div>
+                <div class="flex gap-2 pt-1">
+                    <button type="button" data-act="prev" class="px-3 py-2 rounded-lg border border-dc-border text-xs font-bold" aria-label="Previous video">&larr;</button>
+                    <button type="button" data-act="save" class="flex-1 px-3 py-2 rounded-lg bg-theme text-black text-xs font-bold">Save &amp; next</button>
+                    <button type="button" data-act="next" class="px-3 py-2 rounded-lg border border-dc-border text-xs font-bold" aria-label="Next video">&rarr;</button>
+                </div>
+                <div class="flex items-center justify-between text-xs">
+                    <a id="clips-pl-drive" href="#" target="_blank" rel="noopener" class="text-theme font-bold hover:underline">Open in Drive</a>
+                    <button type="button" data-act="remove" class="text-dc-danger hover:underline">Remove</button>
+                </div>
+            </div>
+        </div>
+    </dialog>
+
     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {# Organizer Google Drive OAuth Connection #}
         <section class="glass-box rounded-xl p-5 space-y-4">
@@ -206,54 +315,6 @@
                 <i data-lucide="save" class="w-3.5 h-3.5"></i>
                 <span>Save</span>
             </button>
-        </div>
-    </section>
-
-    {# Submissions Review Queue #}
-    <section class="glass-box rounded-xl overflow-hidden">
-        <div class="p-5 border-b border-dc-border flex flex-col md:flex-row md:items-center md:justify-between gap-3">
-            <div>
-                <h3 class="font-display font-bold text-white text-sm">Submitted clips</h3>
-                <p class="text-xs text-dc-text mt-0.5">Clips from signed-in players link to them automatically. Others wait for your review.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <select id="clips-filter-status" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs">
-                    <option value="all">All Statuses</option>
-                    <option value="completed">Completed</option>
-                    <option value="uploading">Uploading</option>
-                    <option value="initiated">Initiated</option>
-                    <option value="failed">Failed</option>
-                    <option value="expired">Expired</option>
-                </select>
-                <select id="clips-filter-assignment" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs">
-                    <option value="all">All Assignments</option>
-                    <option value="unassigned">Unassigned Review</option>
-                    <option value="assigned">Assigned</option>
-                    <option value="reviewed">Reviewed</option>
-                </select>
-                <input id="clips-filter-search" type="search" data-input="TOC.clips.applyFilters"
-                       placeholder="Search clip or player..." class="toc-input px-3 py-1.5 text-xs w-44">
-            </div>
-        </div>
-
-        <div class="overflow-x-auto">
-            <table class="data-grid">
-                <thead>
-                    <tr>
-                        <th>Clip</th>
-                        <th>Submitter / Source</th>
-                        <th>Player &amp; Match Assignment</th>
-                        <th>Size / Mode</th>
-                        <th>Status</th>
-                        <th class="text-right">Actions</th>
-                    </tr>
-                </thead>
-                <tbody id="clips-submissions-tbody">
-                    <tr>
-                        <td colspan="6" class="text-center text-xs text-dc-text py-8">Loading clip submissions...</td>
-                    </tr>
-                </tbody>
-            </table>
         </div>
     </section>
 </div>
