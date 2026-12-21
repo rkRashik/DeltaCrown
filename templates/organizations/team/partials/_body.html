@@ -157,9 +157,9 @@
         <ul class="td-roster">
           {% for p in roster.items %}
           <li>
-            <a class="td-pl" href="{{ p.user_profile_url }}">
+            <a class="td-pl{% if p.is_captain %} is-cap{% endif %}" href="{{ p.user_profile_url }}">
               <span class="td-av">{% if p.avatar_url %}<img src="{{ p.avatar_url }}" alt="" width="52" height="52" loading="lazy" decoding="async">{% else %}{{ p.display_name|slice:":2"|upper }}{% endif %}{% if p.is_captain %}<i class="td-cap" title="Captain"><svg class="hm-i" aria-hidden="true"><use href="#hm-crown"/></svg></i>{% endif %}</span>
-              <span class="td-pl__t"><b>{{ p.display_name }}</b><small>@{{ p.username }}{% if p.game_passport.ign %} · {{ p.game_passport.ign }}{% endif %}</small></span>
+              <span class="td-pl__t"><b>{{ p.display_name }}</b><small>@{{ p.username }}</small></span>{% if p.game_passport.ign %}<span class="td-ign" title="In-game name"><svg class="hm-i" aria-hidden="true"><use href="#hm-gamepad-2"/></svg>{{ p.game_passport.ign }}</span>{% endif %}
               <span class="td-role">{% if p.role == 'OWNER' %}Owner{% elif p.role == 'MANAGER' %}Manager{% elif p.role == 'COACH' %}Coach{% elif p.player_role %}{{ p.player_role }}{% elif p.roster_slot %}{{ p.roster_slot|title }}{% else %}Player{% endif %}</span>
             </a>
           </li>

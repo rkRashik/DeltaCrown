@@ -8,7 +8,7 @@
 
 {% block title %}{% if page.title %}{{ page.title }}{% else %}Team | {{ brand.name }}{% endif %}{% endblock %}
 {% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
-{% block body_class %}ol-tourney ol-identity{% endblock %}
+{% block body_class %}ol-tourney td-page ol-identity{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
