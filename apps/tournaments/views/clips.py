@@ -11,7 +11,7 @@ from urllib.parse import urlencode
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core import signing
-from django.http import Http404, JsonResponse
+from django.http import Http404, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -188,6 +188,39 @@ class OrganizerDriveOAuthCallbackView(LoginRequiredMixin, View):
             f"Google Drive connected ({conn.google_email or request.user.username}) for Share Clips.",
         )
         return redirect(toc_clips_url)
+
+
+class MatchClipStreamView(View):
+    """GET /tournaments/<slug>/matches/<id>/videos/<uuid>/: plays a published video through OwnLobby (Range supported).
+
+    The browser never sees a Drive URL.
+    shortcut: no per-viewer rate limit and one worker is held per stream; move to a CDN or object storage if match pages get heavy traffic.
+    """
+
+    def get(self, request, slug, match_id, session_uuid):
+        sub = get_object_or_404(
+            ClipSubmission.objects.select_related("tournament"),
+            session_uuid=session_uuid, match_id=match_id, tournament__slug=slug,
+            is_published=True, status=ClipSubmission.STATUS_COMPLETED,
+        )
+        try:
+            conn = clip_svc._resolve_active_drive_connection(clip_svc.get_or_create_clip_settings(sub.tournament), sub.tournament)
+            upstream = gdrive.open_media_stream(conn, sub.drive_file_id, request.headers.get("Range", ""))
+        except (gdrive.GoogleDriveError, clip_svc.ClipServiceError):
+            raise Http404("Video unavailable")
+        resp = StreamingHttpResponse(
+            upstream.iter_content(chunk_size=256 * 1024), status=upstream.status_code,
+            content_type=sub.mime_type if sub.mime_type.startswith("video/") else "video/mp4",
+        )
+        for h in ("Content-Length", "Content-Range"):
+            if upstream.headers.get(h):
+                resp[h] = upstream.headers[h]
+        resp["Accept-Ranges"] = "bytes"
+        resp["Content-Disposition"] = "inline"
+        resp["X-Content-Type-Options"] = "nosniff"
+        resp["Cache-Control"] = "private, no-store"
+        resp._resource_closers.append(upstream.close)
+        return resp
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")

@@ -283,7 +283,7 @@ class ClipSubmission(models.Model):
         db_index=True,
     )
     kind = models.CharField(max_length=16, choices=KIND_CHOICES, default=KIND_CLIP)
-    is_published = models.BooleanField(default=False, help_text="Shown on the public match page; the Drive file is shared as anyone-with-link")
+    is_published = models.BooleanField(default=False, help_text="Plays on the public match page through the OwnLobby player")
     original_filename = models.CharField(max_length=255)
     sanitized_filename = models.CharField(max_length=255)
     mime_type = models.CharField(max_length=120, default="video/mp4")

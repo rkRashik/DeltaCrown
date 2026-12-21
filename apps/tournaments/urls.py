@@ -157,6 +157,7 @@ from apps.tournaments.views.draw import (
 )
 from apps.tournaments.views.create import TournamentCreatePageView
 from apps.tournaments.views.clips import (
+    MatchClipStreamView,
     ClipSessionCancelView,
     ClipSessionChunkView,
     ClipSessionCompleteView,
@@ -303,6 +304,7 @@ urlpatterns = [
     path('<slug:slug>/bracket/', TournamentBracketView.as_view(), name='bracket'),
     # FE-T-009: Match Watch / Match Detail Page
     path('<slug:slug>/matches/<int:match_id>/', MatchDetailView.as_view(), name='match_detail'),
+    path('<slug:slug>/matches/<int:match_id>/videos/<uuid:session_uuid>/', MatchClipStreamView.as_view(), name='match_clip_stream'),
     path('<slug:slug>/matches/<int:match_id>/state/', match_center_state, name='match_center_state'),
     path('<slug:slug>/matches/<int:match_id>/card/', match_center_card, name='match_center_card'),
     path('<slug:slug>/matches/<int:match_id>/fan-pulse/vote/', match_center_fan_pulse_vote, name='match_center_fan_pulse_vote'),

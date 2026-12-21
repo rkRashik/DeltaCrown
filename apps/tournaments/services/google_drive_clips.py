@@ -546,28 +546,23 @@ def trash_drive_file(connection: GoogleDriveConnection, file_id: str) -> bool:
         return False
 
 
-def set_public_read(connection: GoogleDriveConnection, file_id: str, public: bool) -> None:
-    """Share a file as anyone-with-link (view only) or remove that share. Raises GoogleDriveError."""
+def open_media_stream(connection: GoogleDriveConnection, file_id: str, range_header: str = ""):
+    """Open a streaming Drive download (honours Range). Caller must close the response."""
     file_id = str(file_id or "").strip()
     if not _FOLDER_ID_RE.fullmatch(file_id):
-        raise GoogleDriveError("This video has no Drive file to share.")
-    access_token = ensure_valid_access_token(connection)
-    headers = {"Authorization": f"Bearer {access_token}"}
-    url = f"{GOOGLE_DRIVE_FILES_ENDPOINT}/{file_id}/permissions"
+        raise GoogleDriveError("This video has no Drive file.", status_code=404)
+    headers = {"Authorization": f"Bearer {ensure_valid_access_token(connection)}"}
+    if range_header:
+        headers["Range"] = range_header
     try:
-        if public:
-            resp = requests.post(url, params={"supportsAllDrives": "true"}, headers=headers,
-                                 json={"role": "reader", "type": "anyone", "allowFileDiscovery": False},
-                                 timeout=REQUEST_TIMEOUT_SECONDS)
-            ok = resp.status_code in (200, 201)
-        else:
-            resp = requests.delete(f"{url}/anyoneWithLink", params={"supportsAllDrives": "true"}, headers=headers,
-                                   timeout=REQUEST_TIMEOUT_SECONDS)
-            ok = resp.status_code in (200, 204, 404)  # 404: already not shared
+        resp = requests.get(f"{GOOGLE_DRIVE_FILES_ENDPOINT}/{file_id}", params={"alt": "media", "supportsAllDrives": "true"},
+                            headers=headers, stream=True, timeout=REQUEST_TIMEOUT_SECONDS)
     except requests.RequestException as exc:
-        raise GoogleDriveError("Google Drive could not be reached. Try again.") from exc
-    if not ok:
-        raise GoogleDriveError("Google Drive refused to change sharing for this video.")
+        raise GoogleDriveError("Video is temporarily unavailable.", status_code=502) from exc
+    if resp.status_code not in (200, 206):
+        resp.close()
+        raise GoogleDriveError("Video is temporarily unavailable.", status_code=404 if resp.status_code == 404 else 502)
+    return resp
 
 
 def verify_uploaded_file(
