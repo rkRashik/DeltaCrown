@@ -162,6 +162,7 @@
     const pickLabel = rootEl.querySelector('[data-clips-pick-label]');
     const matchSelect = rootEl.querySelector('[data-clips-match]');
     const noteInput = rootEl.querySelector('[data-clips-note]');
+    const nameInput = rootEl.querySelector('[data-clips-name]'); // guest page only; signed-in uploads are named by the server
 
     if (hintEl && config.maxFileSizeMb) {
       const mb = Number(config.maxFileSizeMb);
@@ -469,6 +470,7 @@
             mime_type: item.file.type || '',
             file_size_bytes: item.file.size,
             note,
+            guest_name: nameInput ? nameInput.value.trim() : '',
             idempotency_key: item.idempotencyKey,
             preferred_mode: forceProxyMode ? 'proxy' : 'direct',
           };
@@ -640,8 +642,16 @@
       }
     }
 
+    function nameMissing() {
+      if (!nameInput || nameInput.value.trim()) return false;
+      showAlert('Please add your name first, so the organizer knows whose clip this is.', 'error');
+      nameInput.focus();
+      return true;
+    }
+
     function enqueueFiles(fileList) {
       showAlert('');
+      if (nameMissing()) return;
       if (!config.enabled) {
         showAlert('Uploads are closed right now.', 'error');
         return;
@@ -690,6 +700,7 @@
     }
 
     if (fileInput) {
+      fileInput.addEventListener('click', (ev) => { if (nameMissing()) ev.preventDefault(); });
       fileInput.addEventListener('change', (ev) => {
         enqueueFiles(ev.target.files);
         fileInput.value = '';

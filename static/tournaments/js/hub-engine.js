@@ -1658,6 +1658,62 @@ const HubEngine = (() => {
       </article>`;
   }
 
+  // Announcement body: paragraphs and bullet lists, links turned into buttons. Only http(s) links are kept.
+  function _annBody(message) {
+    const links = [];
+    const seen = new Set();
+    const addLink = (label, url) => { if (!seen.has(url)) { seen.add(url); links.push({ label, url }); } };
+    const inline = (raw) => {
+      let out = _esc(raw);
+      out = out.replace(/\[([^\]]{1,60})\]\((https?:\/\/[^\s)]+)\)/g, (_, label, url) => { addLink(label, url.replace(/&amp;/g, '&')); return label; });
+      out = out.replace(/(https?:\/\/[^\s<]+)/g, (url) => { const clean = url.replace(/&amp;/g, '&'); let host = 'Open link'; try { host = new URL(clean).hostname.replace(/^www\./, ''); } catch (e) { return url; } addLink(host, clean); return ''; });
+      return out.trim();
+    };
+    const blocks = [];
+    let list = null;
+    String(message || '').split(/\r?\n/).forEach((line) => {
+      const bullet = line.match(/^\s*(?:[•·*-])\s+(.*)$/);
+      const parts = bullet ? [bullet[1]] : line.split(/\s+[•·]\s+/);
+      if (!bullet && parts.length > 1) { // "text: • a • b" on one line
+        const head = inline(parts[0]);
+        if (head) blocks.push(`<p>${head}</p>`);
+        list = list || []; parts.slice(1).forEach((p) => { const t = inline(p); if (t) list.push(t); });
+        return;
+      }
+      if (bullet) { const t = inline(bullet[1]); if (t) (list = list || []).push(t); return; }
+      if (list) { blocks.push(`<ul>${list.map((i) => `<li>${i}</li>`).join('')}</ul>`); list = null; }
+      const t = inline(line);
+      if (t) blocks.push(`<p>${t}</p>`);
+    });
+    if (list) blocks.push(`<ul>${list.map((i) => `<li>${i}</li>`).join('')}</ul>`);
+    const actions = links.slice(0, 3).map((l) => `<a class="hx-btn hx-btn--quiet hx-ann__go" href="${_esc(l.url)}" target="_blank" rel="noopener noreferrer"><i data-lucide="external-link" aria-hidden="true"></i>${_esc(l.label)}</a>`).join('');
+    return { html: blocks.join(''), actions, long: String(message || '').length > 260 };
+  }
+
+  const _ANN_LABEL = { urgent: 'Urgent', warning: 'Heads up', success: 'Result', info: 'Update' };
+  function _annCard(ann) {
+    const type = String(ann?.type || 'info').toLowerCase();
+    const tone = ['urgent', 'warning', 'success'].includes(type) ? type : 'info';
+    const body = _annBody(ann.message);
+    const pin = ann.is_pinned ? '<span class="hx-ann__pin"><i data-lucide="pin" aria-hidden="true"></i>Pinned</span>' : '';
+    return `<article class="hx-ann is-${tone}${ann.is_pinned ? ' is-pinned' : ''}">
+        <header><span class="hx-ann__i" aria-hidden="true"><i data-lucide="${_esc(ann.icon || _ANN_GLYPH[type] || 'megaphone')}"></i></span>
+          <span class="hx-ann__k">${_ANN_LABEL[tone]}</span>${pin}
+          <time data-ann-created-at="${_esc(ann.created_at || ann.createdAt || ann.timestamp || '')}">${_esc(_resolveAnnouncementTimeLabel(ann))}</time></header>
+        <h3>${_esc(ann.title || 'Announcement')}</h3>
+        <div class="hx-ann__b${body.long ? ' is-clamped' : ''}">${body.html}</div>
+        ${body.long ? '<button type="button" class="hx-ann__more" data-ann-more>Read more</button>' : ''}
+        ${body.actions ? `<div class="hx-ann__a">${body.actions}</div>` : ''}
+      </article>`;
+  }
+
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-ann-more]');
+    if (!b) return;
+    const open = b.previousElementSibling.classList.toggle('is-clamped');
+    b.textContent = open ? 'Read more' : 'Show less';
+  });
+
   function _annEmpty(title, hint) {
     return `<div class="hx-empty"><span class="hx-empty__g"><i data-lucide="megaphone"></i></span><p><b>${_esc(title)}</b>${_esc(hint)}</p></div>`;
   }
@@ -1678,7 +1734,7 @@ const HubEngine = (() => {
         return true;
       });
 
-      const html = filtered.map((ann) => _annNote(ann)).join('');
+      const html = filtered.map((ann) => _annCard(ann)).join('');
 
       if (feed) {
         feed.innerHTML = html || _annEmpty(_announcementFilter === 'all' ? 'All quiet' : 'Nothing here', _announcementFilter === 'all' ? 'Organizer updates appear here as they happen.' : 'Try another filter.');
@@ -6200,6 +6256,7 @@ const HubEngine = (() => {
   let _scheduleSelectedDay = null; // null = show all
   let _scheduleDayAutoPicked = false;
   let _scheduleSelectedGroup = null; // null = all groups
+  let _fixtureView = (function () { try { return localStorage.getItem('ol-hub-fixture-view') === 'cards' ? 'cards' : 'list'; } catch (e) { return 'list'; } })();
   let _scheduleSort = null; // null = natural order for the filter (earliest first; latest first for results)
 
   function scheduleSelectGroup(groupName) {
@@ -6325,6 +6382,38 @@ const HubEngine = (() => {
       + `<div class="hx-meta">${_groupTile(m.group_name)}${_boPips(m.best_of)}${marks ? `<span class="hx-mks">${marks}</span>` : ''}</div>`
       + '</article>';
     return actions ? `<div class="hx-item">${row}<div class="hx-act">${actions}</div></div>` : row;
+  }
+
+  // Card view of a fixture: crests large, score or time in the middle, state tint on the card.
+  function _fxCard(m, { actions = '' } = {}) {
+    const tone = _rowTone(m);
+    const showScore = tone === 'live' || tone === 'done' || tone === 'wait';
+    const p1 = m.p1_name || 'TBD';
+    const p2 = m.p2_name || m.opponent_name || 'TBD';
+    const s1 = Number(m.p1_score ?? 0), s2 = Number(m.p2_score ?? 0);
+    const win = Number(m.winner_side || 0) || (tone === 'done' && s1 !== s2 ? (s1 > s2 ? 1 : 2) : 0);
+    const side = (name, logo, isWin, isLose) => `<div class="fx-side${isWin ? ' is-win' : ''}${isLose ? ' is-lose' : ''}">
+        <span class="fx-crest">${_renderAvatarInner(name, logo || '', 'hx-ini', 'hx-img')}</span><b>${_esc(name)}</b></div>`;
+    const t = m.scheduled_at ? _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' }) : 'TBD';
+    const mid = showScore
+      ? `<div class="fx-mid"><span class="fx-score"><b class="${win === 2 ? 'is-lose' : ''}">${s1}</b><i></i><b class="${win === 1 ? 'is-lose' : ''}">${s2}</b></span></div>`
+      : `<div class="fx-mid"><span class="fx-time">${_esc(t)}</span></div>`;
+    const badge = tone === 'live' ? '<span class="fx-pill is-live"><i></i>Live</span>'
+      : tone === 'done' ? '<span class="fx-pill"><i data-lucide="check" aria-hidden="true"></i>Final</span>'
+      : tone === 'wait' ? '<span class="fx-pill"><i data-lucide="hourglass" aria-hidden="true"></i>Result due</span>'
+      : tone === 'closed' ? '<span class="fx-pill is-warn"><i data-lucide="alarm-clock-off" aria-hidden="true"></i>Room expired</span>'
+      : (showScore ? '' : `<span class="fx-pill">${tone === 'soon' ? 'Starting soon' : 'Upcoming'}</span>`);
+    const card = `<article class="fx-card is-${tone}${m.is_my_match ? ' is-mine' : ''}" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]' role="button" tabindex="0" aria-label="${_esc(p1)} vs ${_esc(p2)}">
+        <header><span class="fx-stage">${_groupTile(m.group_name)}<span>${_esc(m.round_name || 'Round')} · #${_esc(String(m.match_number || ''))}</span></span>${badge}</header>
+        <div class="fx-vs">${side(p1, m.p1_logo_url, win === 1, win === 2)}${mid}${side(p2, m.p2_logo_url || m.opponent_logo_url, win === 2, win === 1)}</div>
+      </article>`;
+    return actions ? `<div class="fx-item">${card}<div class="hx-act">${actions}</div></div>` : card;
+  }
+
+  function setFixtureView(view) {
+    _fixtureView = view === 'cards' ? 'cards' : 'list';
+    try { localStorage.setItem('ol-hub-fixture-view', _fixtureView); } catch (e) { /* private mode */ }
+    if (_scheduleMatchesCache) _renderScheduleMatches(_scheduleMatchesCache);
   }
 
   function _renderOverviewMyFixtures(data) {
@@ -6487,10 +6576,10 @@ const HubEngine = (() => {
     let html = _renderIncomingRescheduleInbox(displayMatches);
     for (const [day, matches] of Object.entries(displayGroups)) {
       const isToday = matches[0]?.scheduled_at && new Date(matches[0].scheduled_at).toDateString() === todayStr;
-      html += `<section class="fm-day-card"><header class="fm-day-head"><h3>${isToday ? 'Today' : _esc(day)}</h3><span>${matches.length}</span></header><div class="fm-day-body">`;
+      html += `<section class="fm-day-card${_fixtureView === 'cards' ? ' is-cards' : ''}"><header class="fm-day-head"><h3>${isToday ? 'Today' : _esc(day)}</h3><span>${matches.length}</span></header><div class="fm-day-body${_fixtureView === 'cards' ? ' fx-grid' : ''}">`;
       matches.forEach((m) => {
         const actionControls = m.is_my_match ? _renderMatchActionControls(m, { compact: true, skipTerminal: true }) : '';
-        html += _mcRow(m, { actions: actionControls });
+        html += (_fixtureView === 'cards' ? _fxCard : _mcRow)(m, { actions: actionControls });
       });
       html += '</div></section>';
     }
@@ -6500,6 +6589,7 @@ const HubEngine = (() => {
       list.classList.remove('hidden');
     }
     if (empty) empty.classList.add('hidden');
+    document.querySelectorAll('[data-fixture-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fixtureView === _fixtureView)));
 
     if (typeof lucide !== 'undefined') lucide.createIcons();
   }
@@ -8529,6 +8619,7 @@ const HubEngine = (() => {
     isWsConnected: () => _ws && _ws.readyState === WebSocket.OPEN,
     refreshScheduleMatches,
     scheduleSelectDay,
+    setFixtureView,
     scheduleSelectGroup,
     scheduleSetSort,
     resetFixtureFilters,

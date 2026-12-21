@@ -51,7 +51,7 @@
       var winner = data.placements_published && !tier.placement_unresolved && tier.winner && tier.winner.name;
       var result = winner || (data.placements_published && tier.placement_unresolved ? tier.block_reason : '');
       return '<li class="ol-rewards-placement" data-rank="' + rank + '">' +
-        '<span class="ol-rewards-rank" aria-hidden="true">' + String(rank).padStart(2, '0') + '</span>' +
+        '<span class="ol-rewards-rank" aria-hidden="true">' + String(rank) + '</span>' +
         '<div><h3><span class="ol-rewards-sr">' + escape(tier.rank_label) + ' </span>' + escape(title) + '</h3>' +
         (result ? '<p>' + escape(result) + '</p>' : '') + '</div>' +
         amountMarkup(tier.fiat, tier.coins, data.currency, coinLabel) + '</li>';

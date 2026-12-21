@@ -417,10 +417,13 @@ def _build_drive_filename(
     user,
     session_uuid_str: str,
     clean_name: str,
+    guest_name: str = "",
 ) -> str:
     slug_part = re.sub(r"[^A-Za-z0-9_-]+", "", tournament.slug)[:24] or f"t{tournament.id}"
     match_part = f"R{match.round_number}M{match.match_number}" if match else "Unassigned"
-    user_part = re.sub(r"[^A-Za-z0-9_-]+", "", getattr(user, "username", "") or "")[:20] or "Guest"
+    user_part = re.sub(r"[^A-Za-z0-9_-]+", "", getattr(user, "username", "") or "")[:20]
+    if not user_part:
+        user_part = re.sub(r"[^A-Za-z0-9_-]+", "", re.sub(r"\s+", "_", guest_name.strip()))[:20] or "Guest"
     short_id = session_uuid_str.split("-", 1)[0]
     return f"[{slug_part}]_{match_part}_{user_part}_{short_id}_{clean_name}"[:240]
 
@@ -490,6 +493,7 @@ def create_upload_session(
     user=None,
     match_id: int | None = None,
     client_note: str = "",
+    guest_name: str = "",
     idempotency_key: str = "",
     preferred_mode: str = "",
 ) -> dict[str, Any]:
@@ -564,6 +568,11 @@ def create_upload_session(
             )
 
         is_authenticated = bool(user and getattr(user, "is_authenticated", False))
+        guest_name = str(guest_name or "").strip()[:40]
+        if source == ClipSubmission.SOURCE_GUEST_LINK and not is_authenticated:
+            if not guest_name:
+                raise ClipServiceError("Please add your name so the organizer knows whose clip this is.", code="name_required", status_code=400)
+            client_note = f"{guest_name}: {client_note.strip()}" if str(client_note or "").strip() else guest_name
         submission = ClipSubmission(
             tournament=tournament,
             match=match_obj,
@@ -597,6 +606,7 @@ def create_upload_session(
             user=user if is_authenticated else None,
             session_uuid_str=str(submission.session_uuid),
             clean_name=clean_name,
+            guest_name=guest_name,
         )
 
         client_origin = _validated_client_origin(request) if mode == ClipSubmission.MODE_DIRECT else ""

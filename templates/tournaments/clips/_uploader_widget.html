@@ -14,7 +14,7 @@
     </div>
   {% else %}
     <div class="oc-up" data-clips-stage="idle">
-      {% if not compact %}
+      {% if not compact or hero %}
       <div class="oc-hero" aria-hidden="true">
         <svg class="oc-hero-art" viewBox="0 0 240 170" fill="none">
           <defs>
@@ -62,20 +62,27 @@
         <p class="oc-hint" data-clips-hint>Original quality. Up to {{ max_files_per_session|default:10 }} videos at a time, {{ max_file_size_mb|default:500 }} MB each.</p>
       </div>
 
-      {% if show_match_selector and participant_matches %}
-      <label class="oc-field">
-        <span>Which match? <em style="font-style:normal;opacity:.7">(optional)</em></span>
-        <select class="oc-select" data-clips-match>
-          <option value="">Not sure / general</option>
-          {% for m in participant_matches %}<option value="{{ m.id }}">{{ m.label }}</option>{% endfor %}
-        </select>
-      </label>
-      {% endif %}
-
-      <details class="oc-more">
-        <summary>Add your name or a note</summary>
-        <input type="text" maxlength="200" class="oc-input" data-clips-note autocomplete="nickname" placeholder="Your in-game name (optional)">
-      </details>
+      <div class="oc-fields">
+        {% if require_name %}
+        <label class="oc-field">
+          <span>Your name</span>
+          <input type="text" maxlength="40" class="oc-input" data-clips-name data-clips-name-required autocomplete="nickname" placeholder="Name or in-game name" required>
+        </label>
+        {% endif %}
+        {% if show_match_selector and participant_matches %}
+        <label class="oc-field">
+          <span>Which match? <em>optional</em></span>
+          <select class="oc-select" data-clips-match>
+            <option value="">Not sure / general</option>
+            {% for m in participant_matches %}<option value="{{ m.id }}">{{ m.label }}</option>{% endfor %}
+          </select>
+        </label>
+        {% endif %}
+        <label class="oc-field">
+          <span>{% if require_name %}Who did you play against?{% else %}Note{% endif %} <em>optional</em></span>
+          <input type="text" maxlength="160" class="oc-input" data-clips-note placeholder="{% if require_name %}Opponent or match, if you know it{% else %}Anything the organizer should know{% endif %}">
+        </label>
+      </div>
 
       <p class="oc-alert hidden" data-clips-alert role="alert"></p>
       <p class="oc-live hidden" data-clips-summary aria-live="polite"></p>

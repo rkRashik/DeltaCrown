@@ -337,6 +337,7 @@ class ClipSessionInitView(View):
                 user=submitter,
                 match_id=match_id_int,
                 client_note=str(body.get("note") or ""),
+                guest_name=str(body.get("guest_name") or ""),
                 idempotency_key=str(body.get("idempotency_key") or ""),
                 preferred_mode=str(body.get("preferred_mode") or ""),
             )
