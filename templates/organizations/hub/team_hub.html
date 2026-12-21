@@ -46,26 +46,16 @@
 
   </header>
 
-  {# ───────── Game picker ───────── #}
+  {# ───────── Game rail: one icon per game; the chosen game shows its name ───────── #}
   <div class="th-bar">
-    <button type="button" class="th-pickbtn" data-th-open aria-haspopup="dialog">
-      <span class="th-logo" data-th-cur-logo style="--gc:{{ selected_game.primary_color|default:'#e2b761' }}">{% if selected_game and selected_game.icon %}<img {% image_attrs selected_game.icon "icon" %} alt="" decoding="async">{% elif selected_game %}<svg class="tl-i" aria-hidden="true"><use href="#gl-pad"/></svg>{% else %}<svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg>{% endif %}</span>
-      <span class="th-pickbtn__t"><small>Game</small><b data-th-cur-name>{% if selected_game %}{{ selected_game.display_name }}{% else %}All games{% endif %}</b></span>
-      <svg class="tl-i" aria-hidden="true"><use href="#hm-chevron-down"/></svg>
-    </button>
-    <span class="th-count" data-th-count>{{ rankings_preview|length }} ranked</span>
-  </div>
-  <dialog class="th-pick" data-th-pick aria-labelledby="th-pick-h">
-    <header><h2 id="th-pick-h">Choose a game</h2><button type="button" class="th-x" data-th-close aria-label="Close"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
-    <nav class="th-tiles" aria-label="Games" data-th-games>
-      <a class="th-tile{% if not selected_game %} is-on{% endif %}" href="?game=all" data-th-game="all" data-name="All games">
-        <span class="th-logo"><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><b>All games</b></a>
+    <nav class="th-rail" aria-label="Games" data-th-games>
+      <a class="th-gi{% if not selected_game %} is-on{% endif %}" href="?game=all" data-th-game="all" aria-label="All games"><span class="th-logo"><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><b>All games</b></a>
       {% for g in available_games %}
-      <a class="th-tile{% if selected_game.slug == g.slug %} is-on{% endif %}" href="?game={{ g.slug }}" data-th-game="{{ g.slug }}" data-name="{{ g.display_name }}" style="--gc:{{ g.primary_color|default:'#e2b761' }}">
-        <span class="th-logo">{% if g.icon %}<img {% image_attrs g.icon "icon" %} alt="" loading="lazy" decoding="async">{% else %}<svg class="tl-i" aria-hidden="true"><use href="#gl-pad"/></svg>{% endif %}</span><b>{{ g.display_name }}</b></a>
+      <a class="th-gi{% if selected_game.slug == g.slug %} is-on{% endif %}" href="?game={{ g.slug }}" data-th-game="{{ g.slug }}" aria-label="{{ g.display_name }}" style="--gc:{{ g.primary_color|default:'#e2b761' }}"><span class="th-logo">{% if g.icon %}<img {% image_attrs g.icon "icon" %} alt="" loading="lazy" decoding="async">{% else %}{{ g.display_name|slice:":2"|upper }}{% endif %}</span><b>{{ g.display_name }}</b></a>
       {% endfor %}
     </nav>
-  </dialog>
+    <span class="th-count" data-th-count>{{ rankings_preview|length }} ranked</span>
+  </div>
 
   <div class="th-grid">
     <main class="th-main" id="th-results" data-th-swap data-count="{{ rankings_preview|length }} ranked">
@@ -123,7 +113,7 @@
         <h2><i class="th-ic"><svg class="tl-i" aria-hidden="true"><use href="#hm-shield-check"/></svg></i>My teams</h2>
         {% if not user.is_authenticated %}
         <p class="th-note">Sign in to see your squads.</p>
-        <a class="th-btn th-btn--go" href="/account/login/?next=/teams/">Sign in</a>
+        <a class="th-btn th-btn--soft" href="/account/login/?next=/teams/">Sign in</a>
         {% elif user_teams %}
         <ul class="th-mine">
           {% for m in user_teams %}
@@ -136,18 +126,19 @@
         </ul>
         {% else %}
         <p class="th-note">You are not on a team yet.</p>
-        <a class="th-btn th-btn--go" href="{% url 'organizations:team_create' %}">Create a team</a>
+        <a class="th-btn th-btn--soft" href="{% url 'organizations:team_create' %}">Create a team</a>
         {% endif %}
       </section>
 
       {% if top_organizations %}
       <section class="th-card">
-        <h2><i class="th-ic"><svg class="tl-i" aria-hidden="true"><use href="#hm-layers"/></svg></i>Organizations</h2>
-        <ul class="th-orgs">
-          {% for org in top_organizations %}
-          <li><a href="{% url 'organizations:organization_detail' org.slug %}">
-            <span class="th-org__logo">{% if org.logo %}<img src="{% image_url org.logo 'thumb' %}" alt="" loading="lazy" decoding="async">{% else %}{{ org.name|slice:":2"|upper }}{% endif %}{% if org.is_verified %}<i class="th-org__ok" title="Verified"><svg class="tl-i" aria-hidden="true"><use href="#hm-shield-check"/></svg></i>{% endif %}</span>
-            <b>{{ org.name }}</b>
+        <h2><i class="th-ic"><svg class="tl-i" aria-hidden="true"><use href="#hm-layers"/></svg></i>Organizations<a class="th-more th-more--s" href="/orgs/">View all<svg class="tl-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></a></h2>
+        <ul class="th-mine th-orgs">
+          {% for org in top_organizations|slice:":3" %}
+          <li><a href="{% url 'organizations:organization_detail' org.slug %}"{% if org.banner %} style="--bn:url('{% image_url org.banner 'card' %}')"{% endif %}>
+            <span class="th-crest th-crest--s">{% if org.logo %}<img src="{% image_url org.logo 'thumb' %}" alt="" loading="lazy" decoding="async">{% else %}{{ org.name|slice:":2"|upper }}{% endif %}</span>
+            <span class="th-nm"><b>{{ org.name }}</b><small>{% if org.is_verified %}Verified organization{% else %}Organization{% endif %}</small></span>
+            {% if org.is_verified %}<svg class="tl-i th-ok" aria-label="Verified" role="img"><use href="#hm-shield-check"/></svg>{% endif %}
           </a></li>
           {% endfor %}
         </ul>

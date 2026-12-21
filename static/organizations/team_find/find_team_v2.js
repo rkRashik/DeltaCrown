@@ -4,7 +4,7 @@
    profiles). This script adds the premium interactive layer:
    client-side filter / sort / search, collapsible game selector,
    command palette, quick-view drawer, role + theme preview,
-   featured spotlight, live activity ticker, and real post forms.
+   and real post forms.
    No fabricated rows are ever generated.
    ============================================================ */
 (function () {
@@ -436,96 +436,6 @@
     setTimeout(() => { el.classList.add("out"); setTimeout(() => el.remove(), 300); }, 3400);
   }
 
-  /* ---- ribbon counters + reveal ---- */
-  function animateCount(el) {
-    if (el.dataset.done) return; el.dataset.done = "1";
-    const target = +el.dataset.count || 0;
-    el.textContent = target.toLocaleString();
-    const dur = 1000, t0 = performance.now();
-    const tick = t => { const p = Math.min(1, (t - t0) / dur); el.textContent = Math.round(target * (1 - Math.pow(1 - p, 3))).toLocaleString(); if (p < 1) requestAnimationFrame(tick); };
-    requestAnimationFrame(tick);
-  }
-  function runReveal() { $$(".stat-ribbon [data-count]").forEach(animateCount); $$(".reveal").forEach(el => el.classList.add("in")); }
-
-  /* ---- featured spotlight (built from real cards) ---- */
-  let spotTimer = null, spotCur = 0, spotSlides = [];
-  function cardToSlide(card) {
-    const type = card.dataset.cardType;
-    const accent = card.style.getPropertyValue("--g") || "#0A84FF";
-    const name = (card.querySelector(".nm") || {}).textContent || "";
-    const drawerId = card.dataset.openDrawer || "";
-    const crestEl = card.querySelector(".crest");
-    const isRound = crestEl && crestEl.classList.contains("round");
-    const crestInner = crestEl ? crestEl.innerHTML : "";
-    let sub = "", pitch = "", badge, cta;
-    if (type === "team") {
-      const role = (card.querySelector(".brief-role .role") || {}).textContent || "Open roster slot";
-      const game = (card.querySelector(".gtag") || {}).textContent || "";
-      sub = `Recruiting ${clean(role)}${game ? " · " + clean(game) : ""}`;
-      pitch = clean((card.querySelector(".pitch") || {}).textContent || `${clean(name)} is recruiting now.`);
-      badge = `<span class="chip chip-recruit"><i class="ph-fill ph-megaphone"></i>RECRUITING</span>`;
-      cta = "View &amp; Apply";
-    } else {
-      const role = (card.querySelector(".chip-muted") || {}).textContent || "Player";
-      const game = (card.querySelector(".gtag") || {}).textContent || "";
-      sub = `${clean(role)}${game ? " · " + clean(game) : ""}`;
-      pitch = "Free agent available for recruitment.";
-      badge = `<span class="chip chip-free"><i class="ph-fill ph-flag-banner"></i>LFT</span>`;
-      cta = "View Profile";
-    }
-    return { accent, name: clean(name), drawerId, crestInner, isRound, sub, pitch, badge, cta };
-  }
-  function buildSpotlight() {
-    const stage = $("#dc-spot-stage"), dots = $("#dc-spot-dots"), glow = $("#dc-spot-glow");
-    if (!stage) return;
-    const teamCards = $$('[data-result-panel="teams"] [data-find-card]').slice(0, 3);
-    const playerCards = $$('[data-result-panel="players"] [data-find-card]').slice(0, 2);
-    spotSlides = [...teamCards, ...playerCards].slice(0, 4).map(cardToSlide);
-    if (!spotSlides.length) {
-      stage.innerHTML = `<div class="spot-empty"><i class="ph ph-binoculars"></i><div>No recruitment activity to feature yet.<br>Be the first to post.</div></div>`;
-      if (dots) dots.innerHTML = ""; return;
-    }
-    stage.innerHTML = spotSlides.map((s, i) => `<div class="spot-slide ${i === 0 ? "on" : ""}" data-si="${i}">
-      <div style="display:flex;gap:6px;flex-wrap:wrap">${s.badge}</div>
-      <div class="spot-entity"><span class="spot-crest ${s.isRound ? "round" : ""}" style="background:${s.accent}33">${s.crestInner}</span>
-        <div style="min-width:0"><div class="spot-name">${esc(s.name)}</div><div class="spot-sub">${esc(s.sub)}</div></div></div>
-      <p class="spot-pitch">${esc(s.pitch).slice(0, 150)}</p>
-      <div class="spot-foot"><button type="button" class="btn btn-primary btn-sm" data-open-drawer="${esc(s.drawerId)}"><i class="ph-bold ph-arrow-right"></i>${s.cta}</button></div>
-    </div>`).join("");
-    if (dots) dots.innerHTML = spotSlides.map((_, i) => `<span class="${i === 0 ? "on" : ""}" data-dot="${i}"></span>`).join("");
-    const setGlow = i => { if (glow) glow.style.background = `radial-gradient(120% 80% at 80% 10%, ${spotSlides[i].accent}33, transparent 60%)`; };
-    setGlow(0);
-    const show = i => { spotCur = (i + spotSlides.length) % spotSlides.length;
-      stage.querySelectorAll(".spot-slide").forEach(s => s.classList.toggle("on", +s.dataset.si === spotCur));
-      if (dots) dots.querySelectorAll("[data-dot]").forEach(d => d.classList.toggle("on", +d.dataset.dot === spotCur));
-      setGlow(spotCur); };
-    const loop = () => { spotTimer = setInterval(() => show(spotCur + 1), 4500); };
-    if (spotTimer) clearInterval(spotTimer);
-    if (spotSlides.length > 1) loop();
-    const sp = $("#dc-spotlight");
-    sp.addEventListener("mouseenter", () => clearInterval(spotTimer));
-    sp.addEventListener("mouseleave", () => { if (spotSlides.length > 1) loop(); });
-    if (dots) dots.addEventListener("click", e => { const d = e.target.closest("[data-dot]"); if (d) { clearInterval(spotTimer); show(+d.dataset.dot); if (spotSlides.length > 1) loop(); } });
-  }
-
-  /* ---- live activity ticker (built from real cards) ---- */
-  function buildTicker() {
-    const track = $("#dc-ticker-track"); if (!track) return;
-    const acts = [];
-    $$('[data-result-panel="teams"] [data-find-card]').slice(0, 6).forEach(c => {
-      const name = clean((c.querySelector(".nm") || {}).textContent);
-      const role = clean((c.querySelector(".brief-role .role") || {}).textContent);
-      if (name) acts.push(["ph-megaphone", "#2ECC71", `<b>${esc(name)}</b> is recruiting${role ? " a <b>" + esc(role) + "</b>" : ""}`]);
-    });
-    $$('[data-result-panel="players"] [data-find-card]').slice(0, 6).forEach(c => {
-      const name = clean((c.querySelector(".nm") || {}).textContent);
-      if (name) acts.push(["ph-identification-badge", "#B8A6F2", `<b>${esc(name)}</b> posted an <b>LFT profile</b>`]);
-    });
-    if (!acts.length) { if (track.parentElement) track.parentElement.style.display = "none"; return; }
-    const one = acts.map(([ic, col, html]) => `<span class="tk"><i class="ph-fill ${ic}" style="color:${col}"></i>${html}</span><span class="tdot"></span>`).join("");
-    track.innerHTML = one + one;
-  }
-
   /* ---- keyboard + history ---- */
   document.addEventListener("keydown", e => {
     if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") {
@@ -548,8 +458,5 @@
   syncControls();
   buildAdvanced();
   applyFilters();
-  buildSpotlight();
-  buildTicker();
-  runReveal();
   previewFor("choice");
 })();

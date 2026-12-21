@@ -74,6 +74,16 @@ TIER_DETAILS = [
 ]
 
 
+def _next_tier(score):
+    """Points still needed for the next tier above ``score``, or None at the top. Reads the thresholds in TIER_DETAILS."""
+    steps = sorted(((int(t['threshold'].replace(',', '')), t['name']) for t in TIER_DETAILS), reverse=True)
+    higher = [(need, name) for need, name in steps if need > (score or 0)]
+    if not higher:
+        return None
+    need, name = higher[-1]
+    return {'name': name, 'points': need - (score or 0)}
+
+
 def _get_game_configs_with_colors(user=None):
     """Get all active GameRankingConfigs enriched with game color and icon info.
 
@@ -363,6 +373,7 @@ def leaderboard_global(request):
         'selected_game': None,
         'selected_game_name': None,
         'my_entry': my_entry,
+        'my_next': _next_tier(my_entry.score) if my_entry else None,
         'tier_details': TIER_DETAILS,
         'current_page': page,
         'has_next_page': (offset + PAGE_SIZE) < response.total_count,
@@ -517,6 +528,7 @@ def leaderboard_game(request, game_id):
         'selected_game': game_id,
         'selected_game_name': game_config.game_name,
         'my_entry': my_entry,
+        'my_next': _next_tier(my_entry.score) if my_entry else None,
         'tier_details': TIER_DETAILS,
         'current_page': page,
         'has_next_page': (offset + PAGE_SIZE) < response.total_count,

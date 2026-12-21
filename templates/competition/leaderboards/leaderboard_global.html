@@ -2,8 +2,8 @@
 {% load static humanize %}
 
 {% comment %}
-  Rankings (global and per game). Same design language as the Teams page: a top-five deck, a game picker, then one ranked
-  list with a points bar. Game and search filter the loaded page in the browser; tier and paging are plain links.
+  Rankings (global and per game), a sub page of Teams: a game icon rail, search and tier chips, then one ranked
+  list with a points bar. Game, tier and paging are plain links; search filters the loaded page in the browser.
 {% endcomment %}
 
 {% block title %}{% if selected_game_name %}{{ selected_game_name }} Rankings{% else %}{{ brand.features.ranking_points }} Rankings{% endif %} | {{ brand.name }}{% endblock %}
@@ -20,32 +20,21 @@
 
 {% block content %}
 {% include "partials/hm_icons.html" %}
-<div class="th tl" data-th data-lb>
+<div class="th tl th--plain" data-th data-lb>
 
-  <header class="th-hero th-hero--lb">
-    {% include "organizations/hub/_hero_deck.html" with entries=entries %}
-    <div class="th-hero__copy">
-      <a class="th-crumb" href="/teams/"><svg class="tl-i" aria-hidden="true"><use href="#hm-arrow-left"/></svg>Teams</a>
-      <span class="th-kicker"><svg class="tl-i" aria-hidden="true"><use href="#hm-trending-up"/></svg>{% if selected_game_name %}{{ selected_game_name }}{% else %}Every game{% endif %} · {% if active_season %}{{ active_season.name }}{% else %}All time{% endif %}</span>
-      <h1>Team <em>rankings</em>.</h1>
-      <p>{{ brand.features.ranking_points }} decide the tiers. Win matches, climb the board.</p>
-      <dl class="th-stats">
-        <div><dt><svg class="tl-i" aria-hidden="true"><use href="#hm-users"/></svg><span class="sr-only">Teams ranked</span></dt><dd>{{ total_count|intcomma }}</dd></div>
-        {% if entries %}<div><dt><svg class="tl-i" aria-hidden="true"><use href="#hm-trophy"/></svg><span class="sr-only">Top points</span></dt><dd>{{ max_score|intcomma }} RP</dd></div>{% endif %}
-      </dl>
-    </div>
+  <header class="th-lbhead">
+    <a class="th-crumb" href="/teams/"><svg class="tl-i" aria-hidden="true"><use href="#hm-arrow-left"/></svg>Teams</a>
+    <h1>Team rankings</h1>
+    <p>{% if selected_game_name %}{{ selected_game_name }}{% else %}Every game{% endif %} · {% if active_season %}{{ active_season.name }}{% else %}All time{% endif %} · {{ total_count|intcomma }} team{{ total_count|pluralize }}</p>
   </header>
 
-  <div class="th-gwrap">
-  <nav class="th-games" aria-label="Choose a game" data-lb-games>
-    <a class="th-gchip{% if not selected_game %} is-on{% endif %}" href="{% url 'competition:leaderboard_global' %}?all=1"{% if not selected_game %} aria-current="page"{% endif %}><span class="th-logo"><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><b>All games</b></a>
-    {% for cfg in game_configs %}
-    <a class="th-gchip{% if selected_game == cfg.game_id %} is-on{% endif %}{% if cfg.is_mine %} is-mine{% endif %}" style="--gc:{{ cfg.color }}" href="{% url 'competition:leaderboard_game' cfg.game_id %}"{% if selected_game == cfg.game_id %} aria-current="page"{% endif %}>
-      <span class="th-logo">{% if cfg.icon_url %}<img src="{{ cfg.icon_url }}" alt="" loading="lazy" decoding="async">{% else %}{{ cfg.display_name|slice:":2"|upper }}{% endif %}</span><b>{{ cfg.display_name }}</b>{% if cfg.is_mine %}<i class="th-mydot" title="Your game"></i>{% endif %}
-    </a>
-    {% endfor %}
-  </nav>
-  <button type="button" class="th-gnext" data-lb-next aria-label="Show more games"><svg class="tl-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></button>
+  <div class="th-bar th-bar--sticky">
+    <nav class="th-rail" aria-label="Games" data-lb-games>
+      <a class="th-gi{% if not selected_game %} is-on{% endif %}" href="{% url 'competition:leaderboard_global' %}?all=1" aria-label="All games"{% if not selected_game %} aria-current="page"{% endif %}><span class="th-logo"><svg class="tl-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><b>All games</b></a>
+      {% for cfg in game_configs %}
+      <a class="th-gi{% if selected_game == cfg.game_id %} is-on{% endif %}{% if cfg.is_mine %} is-mine{% endif %}" style="--gc:{{ cfg.color }}" href="{% url 'competition:leaderboard_game' cfg.game_id %}" aria-label="{{ cfg.display_name }}"{% if selected_game == cfg.game_id %} aria-current="page"{% endif %}><span class="th-logo">{% if cfg.icon_url %}<img src="{{ cfg.icon_url }}" alt="" loading="lazy" decoding="async">{% else %}{{ cfg.display_name|slice:":2"|upper }}{% endif %}</span><b>{{ cfg.display_name }}</b>{% if cfg.is_mine %}<i class="th-mydot" title="Your game"></i>{% endif %}</a>
+      {% endfor %}
+    </nav>
   </div>
 
   <div class="th-lbbar">
@@ -57,12 +46,15 @@
   </div>
 
   {% if my_entry %}
-  <a class="th-me tier-{{ my_entry.tier|default:'rookie'|slugify }}" href="{{ my_entry.team_url|default:'#' }}">
-    <span class="th-crest th-crest--s">{% if my_entry.team_logo_url %}<img src="{{ my_entry.team_logo_url }}" alt="" decoding="async">{% else %}{{ my_entry.team_tag|default:my_entry.team_name|slice:":3"|upper }}{% endif %}</span>
-    <span class="th-nm"><small>Your team</small><b>{{ my_entry.team_name }}</b></span>
-    <span class="th-me__rank">#{{ my_entry.rank }}</span>
-    <span class="th-rp">{{ my_entry.score|intcomma }}<small>RP</small></span>
-  </a>
+  <div class="th-me tier-{{ my_entry.tier|default:'rookie'|slugify }}">
+    <a class="th-me__main" href="{{ my_entry.team_url|default:'#' }}">
+      <span class="th-crest th-crest--s">{% if my_entry.team_logo_url %}<img src="{{ my_entry.team_logo_url }}" alt="" decoding="async">{% else %}{{ my_entry.team_tag|default:my_entry.team_name|slice:":3"|upper }}{% endif %}</span>
+      <span class="th-nm"><small>Your team</small><b>{{ my_entry.team_name }}</b>{% if my_next %}<em>{{ my_next.points|intcomma }} RP to {{ my_next.name }}</em>{% endif %}</span>
+      <span class="th-me__rank">#{{ my_entry.rank }}</span>
+      <span class="th-rp">{{ my_entry.score|intcomma }}<small>RP</small></span>
+    </a>
+    <button type="button" class="th-share" data-lb-share data-title="{{ my_entry.team_name }} is #{{ my_entry.rank }} on {{ brand.name }}" aria-label="Share your rank"><svg class="tl-i" aria-hidden="true"><use href="#hm-share"/></svg></button>
+  </div>
   {% endif %}
 
   {% if entries %}

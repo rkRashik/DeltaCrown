@@ -42,18 +42,13 @@
     play();
   }
 
-  // Game picker dialog.
-  var dlg = root.querySelector('[data-th-pick]'), open = root.querySelector('[data-th-open]');
-  if (!dlg || !open) return;
-  var bar = root.querySelector('.th-bar');
-  open.addEventListener('click', function () { dlg.showModal ? dlg.showModal() : dlg.setAttribute('open', ''); });
-  root.querySelector('[data-th-close]').addEventListener('click', function () { dlg.close(); });
-  dlg.addEventListener('click', function (e) { if (e.target === dlg) dlg.close(); });   // tap outside closes it
-
-  // Picking a game swaps the results from the server-rendered page and keeps the URL shareable.
-  if (!window.fetch || !window.DOMParser) return;
-  var token = 0;
-  dlg.addEventListener('click', function (e) {
+  // Game rail: picking a game swaps the results from the server-rendered page and keeps the URL shareable.
+  var rail = root.querySelector('[data-th-games]');
+  if (!rail || !window.fetch || !window.DOMParser) return;
+  var bar = root.querySelector('.th-bar'), token = 0;
+  var on = rail.querySelector('.is-on');
+  if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  rail.addEventListener('click', function (e) {
     var a = e.target.closest('[data-th-game]');
     if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
     e.preventDefault();
@@ -67,13 +62,10 @@
         var next = doc.querySelector('[data-th-swap]'), cur = root.querySelector('[data-th-swap]');
         if (!next || !cur) throw new Error('shape');
         cur.innerHTML = next.innerHTML;
-        dlg.querySelectorAll('[data-th-game]').forEach(function (g) { g.classList.toggle('is-on', g === a); });
-        open.querySelector('[data-th-cur-name]').textContent = a.dataset.name;
-        var lg = open.querySelector('[data-th-cur-logo]'), src = a.querySelector('.th-logo');
-        lg.innerHTML = src.innerHTML; lg.style.setProperty('--gc', a.style.getPropertyValue('--gc') || '#e2b761');
+        rail.querySelectorAll('[data-th-game]').forEach(function (g) { g.classList.toggle('is-on', g === a); });
         root.querySelector('[data-th-count]').textContent = next.dataset.count || '';
         history.replaceState(null, '', a.getAttribute('href') === '?game=all' ? location.pathname : a.getAttribute('href'));
-        dlg.close();
+        a.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
       })
       .catch(function () { location.href = a.getAttribute('href'); })
       .then(function () { if (mine === token) bar.classList.remove('is-busy'); });
