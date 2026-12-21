@@ -603,7 +603,29 @@ def team_manage(request, team_slug, org_slug=None):
             ),
         }
 
-        return render(request, 'organizations/team/manage_hq.html', context)
+        ui = request.GET.get('ui')
+        classic = ui == 'classic' or (ui != 'new' and request.COOKIES.get('hq_ui') == 'classic')
+        if classic:
+            response = render(request, 'organizations/team/manage_hq.html', context)
+        else:
+            from apps.organizations.services.hq_context import build_hq_context
+            pending_requests = []
+            if is_admin:
+                from apps.organizations.models.join_request import TeamJoinRequest
+                for jr in (TeamJoinRequest.objects.filter(team=team, status__in=['PENDING', 'TRYOUT_SCHEDULED', 'TRYOUT_COMPLETED', 'OFFER_SENT'])
+                           .select_related('user', 'user__profile').order_by('-created_at')[:30]):
+                    pending_requests.append({'id': jr.pk, 'username': jr.user.username, 'message': jr.message,
+                                             'position': jr.applied_position, 'status': jr.status,
+                                             'avatar': getattr(getattr(jr.user.profile, 'avatar', None), 'url', '') if getattr(jr.user, 'profile', None) and jr.user.profile.avatar else ''})
+            context['hq'] = build_hq_context(
+                team=team, members=members, viewer=request.user, roster_config=roster_config, join_requests=pending_requests,
+                actor_flags={'is_owner': is_owner, 'is_admin': is_admin, 'can_manage_roster': context['can_manage_roster'],
+                             'can_assign_managers': context['can_assign_managers']},
+            )
+            response = render(request, 'organizations/team/hq/hq.html', context)
+        if ui in ('classic', 'new'):
+            response.set_cookie('hq_ui', ui, max_age=60 * 60 * 24 * 90, samesite='Lax')
+        return response
 
     except Team.DoesNotExist:
         messages.error(request, f'Team "{team_slug}" not found.')

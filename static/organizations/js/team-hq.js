@@ -1,0 +1,147 @@
+/* Team HQ: tabs, sheets and the actions behind them. Every call goes to the existing /api/vnext/teams/<slug>/ endpoints,
+   which check permissions again on the server; this file only decides what to ask and how to show the answer. */
+(function () {
+  'use strict';
+  var root = document.querySelector('[data-hq]');
+  if (!root) return;
+  var SLUG = root.dataset.slug, CSRF = root.dataset.csrf, API = '/api/vnext/teams/' + encodeURIComponent(SLUG) + '/';
+  var $ = function (s, r) { return (r || document).querySelector(s); };
+  var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
+
+  /* Old #hash links (notifications, bookmarks) land on the right new place. */
+  var LEGACY = { command: 'home', 'join-requests': 'roster', training: 'compete', competition: 'compete', history: 'compete', achievements: 'compete',
+    community: 'profile', discord: 'profile', sponsors: 'profile', store: 'profile', treasury: 'settings', guide: 'settings' };
+  var tabs = $$('[data-hq-tab]'), panels = $$('[data-hq-panel]');
+  function show(name) {
+    name = LEGACY[name] || name;
+    if (!panels.some(function (p) { return p.dataset.hqPanel === name; })) name = 'home';
+    panels.forEach(function (p) { p.hidden = p.dataset.hqPanel !== name; });
+    tabs.forEach(function (t) { if (t.dataset.hqTab === name) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+    if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
+    window.scrollTo({ top: 0 });
+  }
+  tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.dataset.hqTab); }); });
+  $$('[data-hq-go]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.hqGo); }); });
+  show(location.hash.slice(1) || 'home');
+
+  var toastEl = $('[data-hq-toast]'), toastT;
+  function toast(msg, bad) {
+    toastEl.textContent = msg; toastEl.classList.toggle('is-bad', !!bad); toastEl.hidden = false;
+    clearTimeout(toastT); toastT = setTimeout(function () { toastEl.hidden = true; }, 3200);
+  }
+  function api(path, body) {
+    return fetch(API + path, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.success === false) throw new Error(d.error || d.message || 'Something went wrong. Try again.'); return d; }); });
+  }
+  function busy(btn, work) {
+    btn.disabled = true;
+    return work.then(function (d) { btn.disabled = false; return d; }, function (e) { btn.disabled = false; toast(e.message, true); throw e; });
+  }
+  function reloadSoon() { setTimeout(function () { location.reload(); }, 500); }
+
+  /* Sheets */
+  function open(id) { var d = document.getElementById('hq-' + id); if (d && d.showModal) d.showModal(); }
+  $$('.hq-sheet').forEach(function (d) {
+    d.addEventListener('click', function (e) { if (e.target === d || e.target.closest('[data-hq-close]')) d.close(); });
+  });
+  document.addEventListener('click', function (e) { var o = e.target.closest('[data-hq-open]'); if (o) open(o.dataset.hqOpen); });
+
+  /* Member sheet */
+  var member = null, msheet = document.getElementById('hq-member');
+  document.addEventListener('click', function (e) {
+    var row = e.target.closest('[data-hq-member]');
+    if (!row || !msheet) return;
+    member = JSON.parse(row.dataset.hqMember);
+    $('[data-m-name]', msheet).textContent = member.name; $('[data-m-sub]', msheet).textContent = member.sub;
+    $('[data-m-role]', msheet).value = member.role;
+    $('[data-m-slot]', msheet).value = member.slot === 'SUBSTITUTE' ? 'SUBSTITUTE' : 'STARTER';
+    var cap = $('[data-m-captain]', msheet); if (cap) cap.checked = member.captain;
+    syncSlot(); msheet.showModal();
+  });
+  function syncSlot() { var r = $('[data-m-role]', msheet).value; $('[data-m-slot-wrap]', msheet).hidden = !(r === 'PLAYER' || r === 'SUBSTITUTE'); }
+  if (msheet) {
+    $('[data-m-role]', msheet).addEventListener('change', syncSlot);
+    $('[data-m-save]', msheet).addEventListener('click', function (e) {
+      var role = $('[data-m-role]', msheet).value, body = { role: role };
+      if (role === 'PLAYER' || role === 'SUBSTITUTE') body.roster_slot = $('[data-m-slot]', msheet).value;
+      var cap = $('[data-m-captain]', msheet); if (cap) body.assign_captain = cap.checked ? 'true' : 'false';
+      busy(e.currentTarget, api('members/' + member.id + '/role/', body)).then(function () { toast('Saved'); reloadSoon(); }, function () {});
+    });
+    $('[data-m-remove]', msheet).addEventListener('click', function (e) {
+      if (!confirm('Remove ' + member.name + ' from the team?')) return;
+      busy(e.currentTarget, api('members/' + member.id + '/remove/')).then(function () { toast('Removed'); reloadSoon(); }, function () {});
+    });
+  }
+
+  /* Invites and link */
+  var inv = document.getElementById('hq-invite');
+  if (inv) $('[data-i-send]', inv).addEventListener('click', function (e) {
+    var who = $('[data-i-who]', inv).value.trim(); if (!who) { toast('Enter a username or email', true); return; }
+    busy(e.currentTarget, api('invite/', { username_or_email: who, role: $('[data-i-role]', inv).value })).then(function () { toast('Invite sent'); reloadSoon(); }, function () {});
+  });
+  $$('[data-hq-share]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      busy(b, api('invite-link/', {})).then(function (d) {
+        var url = location.origin + d.invite_url;
+        if (navigator.share) return navigator.share({ title: 'Join my team', url: url }).catch(function () {});
+        return navigator.clipboard.writeText(url).then(function () { toast('Invite link copied'); });
+      }, function () {});
+    });
+  });
+  document.addEventListener('click', function (e) {
+    var c = e.target.closest('[data-hq-cancel-invite]'); if (!c) return;
+    var li = c.closest('[data-inv]');
+    busy(c, api('invites/' + li.dataset.inv + '/cancel/')).then(function () { li.remove(); toast('Invite cancelled'); }, function () {});
+  });
+  document.addEventListener('click', function (e) {
+    var r = e.target.closest('[data-hq-review]'); if (!r) return;
+    var li = r.closest('[data-req]');
+    busy(r, api('join-requests/' + li.dataset.req + '/review/', { action: r.dataset.hqReview })).then(function (d) {
+      li.remove(); toast(d.message || 'Done'); if (r.dataset.hqReview === 'accept') reloadSoon();
+    }, function () {});
+  });
+
+  /* Profile and settings */
+  $$('[data-hq-form="settings"]').forEach(function (f) {
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var body = {}; new FormData(f).forEach(function (v, k) { body[k] = v; });
+      busy($('[type=submit]', f), api('settings/', body)).then(function () { toast('Saved'); }, function () {});
+    });
+  });
+  $$('[data-hq-toggle]').forEach(function (i) {
+    i.addEventListener('change', function () {
+      var body = {}; body[i.dataset.hqToggle] = i.checked;
+      api('settings/', body).then(function () { toast('Saved'); }, function (err) { i.checked = !i.checked; toast(err.message, true); });
+    });
+  });
+  $$('[data-hq-select]').forEach(function (s) {
+    s.addEventListener('change', function () {
+      var body = {}; body[s.dataset.hqSelect] = s.value;
+      api('settings/', body).then(function () { toast('Saved'); }, function (err) { toast(err.message, true); });
+    });
+  });
+  var lock = $('[data-hq-lock]');
+  if (lock) lock.addEventListener('change', function () {
+    api('roster/lock/', { locked: lock.checked }).then(function () { toast(lock.checked ? 'Roster locked' : 'Roster unlocked'); }, function (err) { lock.checked = !lock.checked; toast(err.message, true); });
+  });
+
+  /* Danger zone */
+  var leave = $('[data-hq-leave]');
+  if (leave) leave.addEventListener('click', function () {
+    if (!confirm('Leave this team?')) return;
+    busy(leave, api('leave/')).then(function () { location.href = '/teams/'; }, function () {});
+  });
+  var dis = $('[data-hq-disband]');
+  if (dis) dis.addEventListener('click', function () {
+    var name = document.querySelector('.hq-id h1').textContent.trim();
+    var typed = prompt('This removes the team for everyone. Type "' + name + '" to confirm.');
+    if (typed === null) return;
+    busy(dis, api('disband/', { confirm: typed.trim() })).then(function () { location.href = '/teams/'; }, function () {});
+  });
+  var tr = document.getElementById('hq-transfer');
+  if (tr) $('[data-t-go]', tr).addEventListener('click', function (e) {
+    var id = $('[data-t-who]', tr).value; if (!id) return;
+    busy(e.currentTarget, api('transfer-ownership/', { member_id: Number(id), confirm: true })).then(function () { toast('Ownership transferred'); reloadSoon(); }, function () {});
+  });
+})();
