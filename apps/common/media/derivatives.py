@@ -17,7 +17,7 @@ from io import BytesIO
 from django.conf import settings
 from django.core.files.base import ContentFile
 from django.urls import reverse
-from PIL import Image
+from PIL import Image, ImageOps
 
 from .policy import CLOUDINARY_PUBLIC_FIELDS, PUBLIC_FIELDS, storage_alias
 
@@ -185,6 +185,7 @@ def generate(blob, max_pixels=None, max_bytes=None):
         status, image = load(blob, max_pixels, max_bytes)
         if status:
             return status
+        image = ImageOps.exif_transpose(image) or image  # phone photos: bake the rotation in; metadata is not carried over
         alpha = "A" in image.getbands() or "transparency" in image.info
         image = image.convert("RGBA" if alpha else "RGB")
         for variant in sorted(VARIANTS, key=VARIANTS.get, reverse=True):  # each step shrinks the previous one
