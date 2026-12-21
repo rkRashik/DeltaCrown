@@ -110,13 +110,13 @@
     <aside class="th-side">
       {# ── My teams ── #}
       <section class="th-card{% if not user.is_authenticated %} th-guest{% endif %}">
-        <h2><i class="th-ic"><svg class="tl-i" aria-hidden="true"><use href="#hm-shield-check"/></svg></i>My teams</h2>
+        <h2><i class="th-ic"><svg class="tl-i" aria-hidden="true"><use href="#hm-shield-check"/></svg></i>My teams{% if user_teams|length > 3 %}<button type="button" class="th-more th-more--s" data-th-all aria-haspopup="dialog">View all {{ user_teams|length }}<svg class="tl-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>{% endif %}</h2>
         {% if not user.is_authenticated %}
         <p class="th-note">Sign in to see your squads.</p>
         <a class="th-btn th-btn--soft" href="/account/login/?next=/teams/">Sign in</a>
         {% elif user_teams %}
         <ul class="th-mine">
-          {% for m in user_teams %}
+          {% for m in user_teams|slice:":3" %}
           <li><a href="{{ m.team.get_absolute_url }}"{% if m.team.banner %} style="--bn:url('{% image_url m.team.banner 'card' %}')"{% endif %}>
             <span class="th-crest th-crest--s">{% if m.team.logo %}<img src="{% image_url m.team.logo 'thumb' %}" alt="" loading="lazy" decoding="async">{% else %}{{ m.team.tag|default:m.team.name|slice:":3"|upper }}{% endif %}</span>
             <span class="th-nm"><b>{{ m.team.name }}</b><small>{{ m.team.get_game_display|default:"Esports" }}</small></span>
@@ -124,6 +124,20 @@
           </a></li>
           {% endfor %}
         </ul>
+        {% if user_teams|length > 3 %}
+        <dialog class="th-sheet" data-th-sheet aria-label="My teams">
+          <header><h3>My teams</h3><button type="button" class="th-sheet__x" data-th-close aria-label="Close"><svg class="tl-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
+          <ul class="th-mine">
+            {% for m in user_teams %}
+            <li><a href="{{ m.team.get_absolute_url }}"{% if m.team.banner %} style="--bn:url('{% image_url m.team.banner 'card' %}')"{% endif %}>
+            <span class="th-crest th-crest--s">{% if m.team.logo %}<img src="{% image_url m.team.logo 'thumb' %}" alt="" loading="lazy" decoding="async">{% else %}{{ m.team.tag|default:m.team.name|slice:":3"|upper }}{% endif %}</span>
+            <span class="th-nm"><b>{{ m.team.name }}</b><small>{{ m.team.get_game_display|default:"Esports" }}</small></span>
+            {% if m.team_id == user_profile_primary_team.id %}<svg class="tl-i th-pin" aria-label="Pinned" role="img"><use href="#hm-crown"/></svg>{% else %}<svg class="tl-i th-go" aria-hidden="true"><use href="#hm-arrow-right"/></svg>{% endif %}
+          </a></li>
+            {% endfor %}
+          </ul>
+        </dialog>
+        {% endif %}
         {% else %}
         <p class="th-note">You are not on a team yet.</p>
         <a class="th-btn th-btn--soft" href="{% url 'organizations:team_create' %}">Create a team</a>

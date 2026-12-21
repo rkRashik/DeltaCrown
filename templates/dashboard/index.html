@@ -197,7 +197,7 @@
 
         {# ───────── Squads ───────── #}
         <section class="db-sec" id="db-squads" aria-labelledby="db-h-squads">
-          <header class="db-sec__h"><h2 id="db-h-squads"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-users"/></svg>Your squads</h2><a href="{% url 'organizations:team_directory' %}">Find teams<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
+          <header class="db-sec__h"><h2 id="db-h-squads"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-users"/></svg>Your squads</h2><a href="{% url 'organizations:team_find' %}">Find teams<svg class="tl-i db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a></header>
           {% if my_teams %}
           <ul class="db-list">
             {% for t in my_teams %}
@@ -306,6 +306,23 @@
           </ol>
           {% if dr.today_claimable %}<button type="button" class="db-btn db-btn--go db-btn--wide" id="dbClaim2"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-zap"/></svg>Claim +{{ dr.today_xp }} XP</button>
           {% else %}<p class="db-fine"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-check"/></svg>Claimed today{% if dr.next_milestone %} · {{ dr.next_milestone.label }} at day {{ dr.next_milestone.streak_days }}{% endif %}</p>{% endif %}
+        </section>
+        {% endif %}
+
+        {% if my_orgs %}
+        <section class="db-sec db-orgs" aria-labelledby="db-h-org">
+          <header class="db-sec__h"><h2 id="db-h-org"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-shield-check"/></svg>{% if my_orgs|length > 1 %}Organizations{% else %}Organization{% endif %}</h2></header>
+          <ul class="db-list">
+            {% for o in my_orgs %}
+            <li class="db-row">
+              <a class="db-team__a" href="/orgs/{{ o.slug }}/">
+                <span class="db-logo">{% if o.logo %}<img src="{{ o.logo }}" alt="" width="46" height="46" loading="lazy" decoding="async">{% else %}{{ o.name|slice:":2"|upper }}{% endif %}</span>
+                <span class="db-row__t"><b>{{ o.name }}</b><small>{% if o.staff %}{{ o.role|title }}{% else %}Member squad{% endif %}{% if o.teams %} · {{ o.teams }} squad{{ o.teams|pluralize }} of yours{% endif %}</small></span>
+              </a>
+              {% if o.staff %}<a class="db-pin db-pin--link" href="/orgs/{{ o.slug }}/control-plane/" aria-label="Manage {{ o.name }}" title="Manage"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-settings"/></svg></a>{% endif %}
+            </li>
+            {% endfor %}
+          </ul>
         </section>
         {% endif %}
 

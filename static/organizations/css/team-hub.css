@@ -207,3 +207,15 @@
   .th-bg img { animation: none; }
   .th *, .th *::before, .th *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+/* My teams "View all" sheet */
+.th-sheet { width: min(460px, calc(100% - 24px)); max-height: min(78vh, 640px); padding: 18px; border: 1px solid var(--olc-rule-3, var(--olc-rule)); border-radius: 24px; background: var(--olc-raised); color: inherit; box-shadow: 0 30px 80px -20px rgb(0 0 0 / .7); animation: th-sheet-in .28s var(--olc-ease, ease) both; }
+.th-sheet::backdrop { background: rgb(0 0 0 / .6); backdrop-filter: blur(6px); }
+.th-sheet header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
+.th-sheet h3 { margin: 0; font-size: 18px; font-weight: 800; }
+.th-sheet__x { display: grid; place-items: center; width: 44px; height: 44px; margin: -6px; border: 0; border-radius: 14px; background: transparent; color: inherit; cursor: pointer; }
+.th-sheet__x:hover { background: var(--olc-glass); }
+.th-card h2 button.th-more { border: 0; background: none; cursor: pointer; font-family: inherit; }
+@keyframes th-sheet-in { from { opacity: 0; transform: translateY(18px) scale(.97); } }
+@media (max-width: 640px) { .th-sheet { margin: auto auto 0; width: 100%; max-height: 82vh; border-radius: 24px 24px 0 0; } }
+@media (prefers-reduced-motion: reduce) { .th-sheet { animation: none; } }

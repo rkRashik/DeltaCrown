@@ -70,4 +70,11 @@
       .catch(function () { location.href = a.getAttribute('href'); })
       .then(function () { if (mine === token) bar.classList.remove('is-busy'); });
   });
+
+  /* My teams: "View all" opens the full list in a sheet. */
+  var sheet = root.querySelector('[data-th-sheet]');
+  if (sheet) {
+    root.querySelector('[data-th-all]').addEventListener('click', function () { sheet.showModal(); });
+    sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('[data-th-close]')) sheet.close(); });
+  }
 })();

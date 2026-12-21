@@ -2030,12 +2030,36 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
     is_new_player = not has_teams and not has_matches and not has_passport and not tournament_count
     passport_settings_url = reverse("user_profile:profile_settings_section", kwargs={"section": "game-passports"})
 
+    # Organizations the user runs (staff role) or plays under (via a squad), for the side rail.
+    my_orgs = []
+    try:
+        from apps.organizations.models import Organization, OrganizationMembership
+        seen = {}
+        for o in Organization.objects.filter(ceo=user):
+            seen[o.pk] = {"name": o.name, "slug": o.slug, "logo": _img_url(o), "verified": getattr(o, "is_verified", False),
+                          "role": "CEO", "staff": True, "teams": 0}
+        for om in OrganizationMembership.objects.filter(user=user).select_related("organization"):
+            o = om.organization
+            if o.pk in seen:
+                continue
+            seen[o.pk] = {"name": o.name, "slug": o.slug, "logo": _img_url(o), "verified": getattr(o, "is_verified", False),
+                          "role": om.role, "staff": True, "teams": 0}
+        for t in my_teams:
+            o = t.get("org")
+            if o and o.get("slug"):
+                key = next((k for k, v in seen.items() if v["slug"] == o["slug"]), o["slug"])
+                row = seen.setdefault(key, {**o, "role": "", "staff": False, "teams": 0})
+                row["teams"] += 1
+        my_orgs = list(seen.values())[:4]
+    except Exception:
+        logger.debug("Dashboard: organizations query failed", exc_info=True)
+
     # ── ONBOARDING STEPS ─────────────────────────────────────────────────
     onboarding_steps = [
         {"key": "account",    "label": "Create your account",        "desc": "Username & display name set",                    "done": True,            "url": None},
         {"key": "email", "label": "Verify your email", "desc": "Secure your account", "done": email_verified, "url": reverse("account:verify_email_otp")},
         {"key": "passport", "label": "Build your Game Passport", "desc": "Add your in-game name and rank", "done": has_passport, "url": passport_settings_url},
-        {"key": "team", "label": "Find a team", "desc": "Compete with a roster", "done": has_teams, "url": reverse("organizations:team_directory")},
+        {"key": "team", "label": "Find a team", "desc": "Compete with a roster", "done": has_teams, "url": reverse("organizations:team_find")},
         {"key": "tournament", "label": "Enter your first tournament", "desc": "Browse events and register", "done": bool(tournament_count), "url": reverse("tournaments:list")},
     ]
     onboarding_pct = round(sum(1 for s in onboarding_steps if s["done"]) / len(onboarding_steps) * 100)
@@ -2048,6 +2072,7 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
         # Teams
         "my_teams": my_teams,
         "team_count": len(my_teams),
+        "my_orgs": my_orgs,
         # Invites
         "pending_invites": pending_invites,
         "invite_count": len(pending_invites),

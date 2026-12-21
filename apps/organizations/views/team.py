@@ -496,8 +496,34 @@ def team_manage(request, team_slug, org_slug=None):
         except Exception:
             pass
 
+        # What this person should look at first (drives the welcome sheet: shown only when something needs them).
+        hq_brief = []
+        try:
+            live = next((m for m in team_upcoming_matches if m['is_live']), None)
+            nxt = live or (team_upcoming_matches[0] if team_upcoming_matches else None)
+            if nxt:
+                hq_brief.append({
+                    'key': f"match{nxt['match_id']}{nxt['state']}", 'icon': 'swords', 'tone': 'live' if live else 'info',
+                    'title': 'Match live now' if live else 'Next match', 'text': f"vs {nxt['opponent']} · {nxt['tournament_name']}",
+                    'route': 'competition',
+                })
+            if is_admin:
+                from apps.organizations.models.join_request import TeamJoinRequest
+                n_req = TeamJoinRequest.objects.filter(team=team, status__in=['PENDING', 'TRYOUT_SCHEDULED', 'TRYOUT_COMPLETED', 'OFFER_SENT']).count()
+                if n_req:
+                    hq_brief.append({'key': f'req{n_req}', 'icon': 'user-plus', 'tone': 'go', 'title': f"{n_req} join request{'s' if n_req != 1 else ''}", 'text': 'Players are waiting for an answer.', 'route': 'join-requests'})
+                players = sum(1 for m in members if m.role in (MembershipRole.PLAYER, MembershipRole.OWNER, MembershipRole.MANAGER) and getattr(m, 'roster_slot', 'STARTER') == 'STARTER')
+                need = (roster_config.min_team_size if roster_config else 1) - players
+                if need > 0:
+                    hq_brief.append({'key': f'need{need}', 'icon': 'users', 'tone': 'warn', 'title': f"Need {need} more player{'s' if need != 1 else ''}", 'text': 'Fill the lineup before you can enter events.', 'route': 'roster'})
+                if members and not any(m.is_tournament_captain for m in members):
+                    hq_brief.append({'key': 'nocaptain', 'icon': 'crown', 'tone': 'warn', 'title': 'Pick a captain', 'text': 'The captain submits match results.', 'route': 'roster'})
+        except Exception:
+            hq_brief = []
+
         context = {
             'team': team,
+            'hq_brief': hq_brief[:3],
             'members': members,
             'pending_invites': pending_invites,
             'join_requests': [],

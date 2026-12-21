@@ -37,6 +37,19 @@
     tick();
   }
 
+  /* A small shower of sparks from the clicked button; CSS animates them, then they remove themselves. */
+  function burst(el) {
+    if (!el || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    var r = el.getBoundingClientRect(), box = document.createElement("span");
+    box.className = "db-burst"; box.style.left = r.left + r.width / 2 + "px"; box.style.top = r.top + r.height / 2 + "px";
+    for (var i = 0; i < 16; i++) {
+      var p = document.createElement("i"), a = (i / 16) * 6.283 + Math.random() * .4, d = 46 + Math.random() * 60;
+      p.style.setProperty("--x", Math.cos(a) * d + "px"); p.style.setProperty("--y", Math.sin(a) * d - 20 + "px");
+      p.style.setProperty("--c", ["#f1cf86", "#6849E5", "#0A84FF", "#fff"][i % 4]); box.appendChild(p);
+    }
+    document.body.appendChild(box); setTimeout(function () { box.remove(); }, 1000);
+  }
+
   /* Daily reward: two buttons (the strip chip and the card) do the same thing. */
   var claims = [document.getElementById("dbClaim"), document.getElementById("dbClaim2")].filter(Boolean);
   function claim() {
@@ -49,6 +62,7 @@
       var c = document.getElementById("dbCoins"); if (c && d.balance != null) c.textContent = Number(d.balance).toLocaleString();
       var chip = document.getElementById("dbClaim"); if (chip) chip.remove();
       var card = document.getElementById("dbClaim2"); if (card) card.outerHTML = '<p class="db-fine"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-check"/></svg>Claimed today</p>';
+      burst(document.activeElement && document.activeElement.closest(".db-btn") ? document.activeElement : document.getElementById("dbToday"));
       say("success", "+" + d.xp_earned + " XP" + (d.dc_earned > 0 ? " · +" + d.dc_earned + " coins" : "") + (d.milestone ? " · " + d.milestone.label + "!" : ""));
     }).catch(function () { claims.forEach(function (b) { b.disabled = false; }); say("error", "Could not claim. Try again."); });
   }

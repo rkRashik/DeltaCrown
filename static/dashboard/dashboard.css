@@ -257,3 +257,25 @@ a.db-row:hover { background: var(--olc-higher, var(--olc-high)); } a.db-row:acti
 @keyframes db-sweep { 0%, 50% { left: -35%; } 100% { left: 130%; } }
 @keyframes db-rise { to { background-position: 0 -26px, 13px -13px; } }
 @media (prefers-reduced-motion: reduce) { .db-stat::before, .db-stat::after { animation: none; } }
+
+/* ── Ambient colour drift: the glow behind the page slowly passes gold, violet and azure. Opacity only. ── */
+.db-aura::before, .db-aura::after { content: ""; position: absolute; inset: 0; border-radius: inherit; opacity: 0; }
+.db-aura::before { background: radial-gradient(closest-side, rgb(104 73 229 / .5), transparent); animation: db-drift-a 28s ease-in-out infinite; }
+.db-aura::after { background: radial-gradient(closest-side, rgb(10 132 255 / .42), transparent); animation: db-drift-b 28s ease-in-out infinite; }
+@keyframes db-drift-a { 0%, 100% { opacity: 0; } 33% { opacity: 1; } 66% { opacity: 0; } }
+@keyframes db-drift-b { 0%, 33% { opacity: 0; } 66% { opacity: 1; } 100% { opacity: 0; } }
+
+/* ── Buttons that answer: lift, icon nudge, ready pulse on the reward, spark shower on claim ── */
+.db-btn { transition: transform .18s var(--olc-ease, ease), box-shadow .25s, background .2s; }
+.db-btn:hover { transform: translateY(-2px); }
+.db-btn:active { transform: translateY(0) scale(.96); }
+.db-btn .db-i { transition: transform .3s var(--olc-ease, ease); }
+.db-btn:hover .db-i { transform: translateX(2px) rotate(-8deg) scale(1.12); }
+.db-btn--go:not(:disabled) { animation: db-ready 2.6s ease-in-out infinite; }
+@keyframes db-ready { 0%, 100% { box-shadow: 0 14px 28px -14px rgb(226 183 97 / .9), 0 0 0 0 rgb(226 183 97 / .35); } 50% { box-shadow: 0 14px 28px -14px rgb(226 183 97 / .9), 0 0 0 8px rgb(226 183 97 / 0); } }
+.db-btn:disabled { opacity: .7; cursor: progress; }
+.db-pin--link { text-decoration: none; }
+.db-burst { position: fixed; z-index: 90; width: 0; height: 0; pointer-events: none; }
+.db-burst i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); animation: db-spark .9s cubic-bezier(.15, .8, .3, 1) forwards; }
+@keyframes db-spark { to { transform: translate(var(--x), calc(var(--y) + 40px)) scale(.2); opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .db-aura::before, .db-aura::after, .db-btn--go { animation: none !important; } }

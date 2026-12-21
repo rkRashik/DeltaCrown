@@ -143,7 +143,7 @@ REVIEWED_URL_TAGS = {
         "{% url 'tournaments:browse' %}",
         "{% url 'tournaments:browse' %}",
         "{% url 'tournaments:browse' %}",
-        "{% url 'organizations:team_directory' %}",
+        "{% url 'organizations:team_find' %}",
         "{% url 'organizations:team_create' %}",
     ],
     # Hub rewrite: the bottom dock links to the leaderboard and the two support links became one header button.
