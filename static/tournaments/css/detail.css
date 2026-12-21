@@ -691,10 +691,13 @@ a.dx-li:hover { background: var(--d-seg); }
   .dx-orgc { flex-wrap: wrap; }
   .dx-orgc__a { width: 100%; } .dx-orgc__a .dx-btn { flex: 1; }
   .dx-prose { padding-left: 16px; }
-  .dx-bk { gap: 12px; scroll-snap-type: x mandatory; margin: 0 -20px; padding: 0 20px 6px; }
-  .dx-bk__col { flex-basis: 84%; scroll-snap-align: start; }
+  /* Phone: no card around the bracket, so each round gets nearly the full screen width and snaps into place. */
+  .dx-bksec.dx-card { background: none; border: 0; box-shadow: none; padding: 4px 0 8px; }
+  .dx-bksec__t { padding: 0 16px; margin-bottom: 12px; }
+  .dx-bk { gap: 12px; scroll-snap-type: x mandatory; scroll-padding-left: 16px; margin: 0; padding: 0 16px 6px; }
+  .dx-bk__col { flex-basis: calc(100% - 44px); scroll-snap-align: start; }
   .dx-bk__slot::after, .dx-bk__slot::before { display: none !important; }
-  .dx-bk__slot { min-height: 0; padding: 6px 0; }
+  .dx-bk__slot { flex: 0 0 auto; min-height: 0; padding: 6px 0; }
   .dx-plgrid { grid-template-columns: minmax(0, 1fr); }
   .dx-plgrid .dx-pl:nth-child(2) { border-top: 1px solid var(--d-line); }
   .dx-plgrid .dx-pl:nth-child(odd) { border-right: 0; }

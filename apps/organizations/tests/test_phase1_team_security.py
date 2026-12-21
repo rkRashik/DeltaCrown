@@ -252,16 +252,7 @@ class PrivateIndependentTeamPermissionsTests(TestCase):
         self.assertIs(can_view_team(owner, team), True)
 
 
-class TeamLightboxSourceSafetyTests(SimpleTestCase):
-    def test_lightbox_no_dynamic_media_innerhtml(self):
-        source = Path(settings.BASE_DIR) / "templates/organizations/team/partials/_scripts.html"
-        with source.open(encoding="utf-8") as handle:
-            body = handle.read()
-        lightbox_body = body.split("function dcOpenLightbox", 1)[1].split("function dcCloseLightbox", 1)[0]
-        self.assertNotIn("content.innerHTML", lightbox_body)
-        self.assertIn("document.createElement", lightbox_body)
-        self.assertIn("safeMediaUrl", lightbox_body)
-
+class TeamDiscordTemplateSafetyTests(SimpleTestCase):
     def test_discord_templates_do_not_render_raw_webhook_value(self):
         for relative in (
             "templates/organizations/team/manage_hq/partials/_section_discord.html",

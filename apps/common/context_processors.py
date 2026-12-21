@@ -37,31 +37,26 @@ def static_version(request):
     return {"STATIC_VERSION": _STATIC_VERSION}
 
 
-# Signed-in tools, account flows and the Arena (a live app-style hub) keep their own layouts: no marketing footer there.
-_FOOTER_NONE_PREFIXES = (
-    "/me/", "/dashboard/", "/wallet/", "/deposit/", "/withdraw/", "/withdrawal/", "/transactions/",
-    "/payment-methods/", "/pin/", "/fortress/", "/admin/", "/notifications/", "/toc/", "/api/",
-    "/user/", "/arena/",
-)
-_FOOTER_NONE_SEGMENTS = ("/manage/", "/control-plane/", "/hub/", "/matches/")
+# The slim footer (legal links and socials) belongs on browse and information pages only. Every other page is an app
+# screen (a tournament, a team, the dashboard, the Arena, a wallet) and ends with its own content instead.
+_FOOTER_LEGAL_PATHS = frozenset({
+    "", "/about", "/faq", "/contact", "/terms", "/privacy", "/cookies", "/community",
+    "/tournaments", "/teams", "/teams/find", "/orgs", "/competition/rankings", "/competition/leaderboards",
+})
 
 
 _FOOTER_PHONE_PATHS = ("",)
 
 
 def site_footer(request):
-    """Tell base.html which footer to render: ``full`` (public pages), ``legal`` (sign-in/sign-up flows) or ``none``.
+    """Tell base.html which footer to render: ``legal`` (the short footer, used almost everywhere), ``full`` (kept for templates that ask for it) or ``none``.
 
     Templates that render their own footer (home, team hub, dashboard, tournament hub) override the block and are
     unaffected; this only decides the default.
     """
     path = getattr(request, "path", "") or "/"
-    if path.startswith("/account/"):
-        mode = "legal"
-    elif path.startswith(_FOOTER_NONE_PREFIXES) or any(seg in path for seg in _FOOTER_NONE_SEGMENTS):
-        mode = "none"
-    else:
-        mode = "full"
+    # The long footer lives on the home page (its own block); the pages above and sign-in flows get the slim one.
+    mode = "legal" if path.startswith("/account/") or path.rstrip("/") in _FOOTER_LEGAL_PATHS else "none"
     # Phones keep the footer on the home page only; elsewhere it just lengthens the page.
     keep = path.rstrip("/") in _FOOTER_PHONE_PATHS
     return {"site_footer_mode": mode, "site_footer_phone": keep}

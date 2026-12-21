@@ -1,0 +1,80 @@
+/* Team discovery: 3D spotlight deck, game picker, and game filtering without a page reload. */
+(function () {
+  var root = document.querySelector('[data-th]');
+  if (!root) return;
+
+  // Coverflow: the card in front is live and the hero backdrop follows it. Auto-advances, pauses on hover or touch.
+  var deck = root.querySelector('[data-th-reel]');
+  if (deck) {
+    var slides = [].slice.call(deck.querySelectorAll('[data-th-slide]'));
+    var dots = [].slice.call(deck.querySelectorAll('[data-th-dot]'));
+    var bgs = [].slice.call(root.querySelectorAll('[data-th-bg]'));
+    var at = 0, timer = null, n = slides.length;
+    var place = function () {
+      slides.forEach(function (s, k) {
+        var d = ((k - at) % n + n) % n; if (d > n / 2) d -= n;
+        s.setAttribute('data-pos', Math.abs(d) > 2 ? 3 : d);
+        s.tabIndex = d === 0 ? 0 : -1;
+      });
+      dots.forEach(function (d, k) { d.setAttribute('aria-selected', k === at ? 'true' : 'false'); });
+      bgs.forEach(function (b, k) { b.classList.toggle('is-on', k === at); });
+    };
+    var show = function (i) { at = (i + n) % n; place(); };
+    var stop = function () { if (timer) clearInterval(timer); timer = null; };
+    var play = function () {
+      stop();
+      if (n > 1 && !matchMedia('(prefers-reduced-motion: reduce)').matches) timer = setInterval(function () { show(at + 1); }, 4800);
+    };
+    place();
+    dots.forEach(function (d, k) { d.addEventListener('click', function () { show(k); play(); }); });
+    slides.forEach(function (s, k) {
+      s.addEventListener('click', function (e) { if (s.getAttribute('data-pos') !== '0') { e.preventDefault(); show(k); play(); } });
+    });
+    ['mouseenter', 'touchstart', 'focusin'].forEach(function (e) { deck.addEventListener(e, stop, { passive: true }); });
+    ['mouseleave', 'touchend', 'focusout'].forEach(function (e) { deck.addEventListener(e, play, { passive: true }); });
+    var sx = null;
+    deck.addEventListener('touchstart', function (e) { sx = e.touches[0].clientX; }, { passive: true });
+    deck.addEventListener('touchend', function (e) {
+      if (sx === null) return;
+      var dx = e.changedTouches[0].clientX - sx; sx = null;
+      if (Math.abs(dx) > 40) show(at + (dx < 0 ? 1 : -1));
+    }, { passive: true });
+    play();
+  }
+
+  // Game rail: picking a game swaps the results from the server-rendered page and keeps the URL shareable.
+  var rail = root.querySelector('[data-th-games]');
+  if (!rail || !window.fetch || !window.DOMParser) return;
+  var bar = root.querySelector('.th-bar'), token = 0;
+  var on = rail.querySelector('.is-on');
+  if (on && on.scrollIntoView) on.scrollIntoView({ block: 'nearest', inline: 'center' });
+  rail.addEventListener('click', function (e) {
+    var a = e.target.closest('[data-th-game]');
+    if (!a || e.metaKey || e.ctrlKey || e.shiftKey || e.button) return;
+    e.preventDefault();
+    var mine = ++token;
+    bar.classList.add('is-busy');
+    fetch(a.getAttribute('href'), { credentials: 'same-origin', headers: { 'X-Requested-With': 'fetch' } })
+      .then(function (r) { if (!r.ok) throw new Error(r.status); return r.text(); })
+      .then(function (html) {
+        if (mine !== token) return;
+        var doc = new DOMParser().parseFromString(html, 'text/html');
+        var next = doc.querySelector('[data-th-swap]'), cur = root.querySelector('[data-th-swap]');
+        if (!next || !cur) throw new Error('shape');
+        cur.innerHTML = next.innerHTML;
+        rail.querySelectorAll('[data-th-game]').forEach(function (g) { g.classList.toggle('is-on', g === a); });
+        root.querySelector('[data-th-count]').textContent = next.dataset.count || '';
+        history.replaceState(null, '', a.getAttribute('href') === '?game=all' ? location.pathname : a.getAttribute('href'));
+        a.scrollIntoView({ block: 'nearest', inline: 'center', behavior: 'smooth' });
+      })
+      .catch(function () { location.href = a.getAttribute('href'); })
+      .then(function () { if (mine === token) bar.classList.remove('is-busy'); });
+  });
+
+  /* My teams: "View all" opens the full list in a sheet. */
+  var sheet = root.querySelector('[data-th-sheet]');
+  if (sheet) {
+    root.querySelector('[data-th-all]').addEventListener('click', function () { sheet.showModal(); });
+    sheet.addEventListener('click', function (e) { if (e.target === sheet || e.target.closest('[data-th-close]')) sheet.close(); });
+  }
+})();

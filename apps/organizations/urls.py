@@ -23,7 +23,6 @@ from apps.organizations.views import (
     org_hub,
     org_directory,
     find_team,
-    team_directory,
 )
 from apps.organizations.views.hub import vnext_hub_filter
 from apps.organizations.views.join_request_api import join_request_withdraw as _join_request_withdraw
@@ -39,7 +38,7 @@ urlpatterns = [
     path('teams/filter/', vnext_hub_filter, name='vnext_hub_filter'),
     
     # UI views - Team Directory (public browseable listing)
-    path('teams/directory/', team_directory, name='team_directory'),
+    path('teams/directory/', RedirectView.as_view(pattern_name='organizations:team_find', query_string=True), name='team_directory'),
     path('teams/find/', find_team, name='team_find'),
     
     # UI views - Team invites dashboard

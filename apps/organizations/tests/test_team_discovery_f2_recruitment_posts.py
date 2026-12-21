@@ -165,13 +165,13 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
         self._position(team, "Directory IGL", short_pitch="Shot-calling role open.")
         self._position(team, "Directory Support", sort_order=1, short_pitch="Utility role open.")
 
-        response = self.client.get(reverse("organizations:team_directory") + "?filter=recruiting")
+        response = self.client.get(reverse("organizations:team_find"))
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        self.assertIn("Live Scouting Network", html)
+        self.assertIn("Recruiting now", html)
         self.assertIn("Scouting Grounds", html)
-        self.assertIn("Build your roster. Find your team.", html)
+        self.assertIn("Find your squad. Fill the roster.", html)
         self.assertIn("LFP", html)
         self.assertIn("LFT", html)
         self.assertIn("Directory IGL", html)
@@ -190,9 +190,9 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        self.assertIn("Live Scouting Network", html)
+        self.assertIn("Recruiting now", html)
         self.assertIn("Scouting Grounds", html)
-        self.assertIn("Build your roster. Find your team.", html)
+        self.assertIn("Find your squad. Fill the roster.", html)
         self.assertIn("Browse all games", html)
         self.assertIn("Find Route Controller", html)
         self.assertIn("Controller role from clean route.", html)
@@ -206,11 +206,11 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
         team = self._team("Legacy Route Protocol", "legacy-route-protocol")
         self._position(team, "Legacy Route IGL", short_pitch="Old query URL still works.")
 
-        response = self.client.get(reverse("organizations:team_directory") + "?filter=recruiting")
+        response = self.client.get(reverse("organizations:team_find"))
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
-        self.assertIn("Live Scouting Network", html)
+        self.assertIn("Recruiting now", html)
         self.assertIn("Legacy Route IGL", html)
         self.assertIn("Old query URL still works.", html)
 
@@ -436,7 +436,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
         )
         self._position(team, "Directory Inactive IGL", is_active=False)
 
-        response = self.client.get(reverse("organizations:team_directory") + "?filter=recruiting")
+        response = self.client.get(reverse("organizations:team_find"))
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
@@ -450,7 +450,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             description="Directory fallback copy for a recruiting team without active posts.",
         )
 
-        response = self.client.get(reverse("organizations:team_directory") + "?filter=recruiting")
+        response = self.client.get(reverse("organizations:team_find"))
 
         self.assertEqual(response.status_code, 200)
         self.assertIn(
@@ -458,16 +458,12 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             response.content.decode(),
         )
 
-    def test_generic_directory_mode_is_preserved_without_recruiting_filter(self):
-        self._team("Generic Directory Squad", "generic-directory-squad")
+    def test_old_directory_url_redirects_to_find_a_team(self):
+        response = self.client.get(reverse("organizations:team_directory") + "?game=valorant")
 
-        response = self.client.get(reverse("organizations:team_directory"))
-
-        self.assertEqual(response.status_code, 200)
-        html = response.content.decode()
-        self.assertIn("Team Directory", html)
-        self.assertNotIn("Players Looking For Team", html)
-        self.assertNotIn("Live Scouting Network", html)
+        self.assertRedirects(
+            response, reverse("organizations:team_find") + "?game=valorant", fetch_redirect_response=False
+        )
 
     def test_recruiting_directory_platform_filter_matches_recruitment_position(self):
         pc_team = self._team("PC Protocol", "pc-protocol")
@@ -476,7 +472,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
         self._position(mobile_team, "Mobile Scanner", platform="Mobile")
 
         response = self.client.get(
-            reverse("organizations:team_directory") + "?filter=recruiting&platform=Mobile"
+            reverse("organizations:team_find") + "?platform=Mobile"
         )
 
         self.assertEqual(response.status_code, 200)
@@ -524,7 +520,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             },
         )
 
-        response = self.client.get(reverse("organizations:team_directory") + "?filter=recruiting")
+        response = self.client.get(reverse("organizations:team_find"))
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
@@ -545,7 +541,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             passport_platform="PC",
         )
 
-        response = self.client.get(reverse("organizations:team_directory") + "?filter=recruiting")
+        response = self.client.get(reverse("organizations:team_find"))
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
@@ -566,7 +562,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             passport_visibility=GameProfile.VISIBILITY_PUBLIC,
         )
 
-        response = self.client.get(reverse("organizations:team_directory") + "?filter=recruiting")
+        response = self.client.get(reverse("organizations:team_find"))
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
@@ -592,7 +588,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             passport_rank="Hidden Rank",
         )
 
-        response = self.client.get(reverse("organizations:team_directory") + "?filter=recruiting")
+        response = self.client.get(reverse("organizations:team_find"))
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
@@ -607,7 +603,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             passport_rank="Private Immortal",
         )
 
-        response = self.client.get(reverse("organizations:team_directory") + "?filter=recruiting")
+        response = self.client.get(reverse("organizations:team_find"))
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
@@ -623,7 +619,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             passport_rank="Protected Immortal",
         )
 
-        response = self.client.get(reverse("organizations:team_directory") + "?filter=recruiting")
+        response = self.client.get(reverse("organizations:team_find"))
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()
@@ -640,7 +636,7 @@ class TeamDiscoveryF2RecruitmentPostTests(TestCase):
             passport_rank="Suspended Radiant",
         )
 
-        response = self.client.get(reverse("organizations:team_directory") + "?filter=recruiting")
+        response = self.client.get(reverse("organizations:team_find"))
 
         self.assertEqual(response.status_code, 200)
         html = response.content.decode()

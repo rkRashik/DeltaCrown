@@ -171,9 +171,7 @@ class DailyRewardService:
         # ── 8. Credit DC to wallet (if any DC to give) ───────────────────
         new_balance = None
         if total_dc > 0:
-            wallet = DeltaCrownWallet.objects.filter(profile=profile).first()
-            if not wallet:
-                raise NoWallet(brand_copy('User has no [[coins]] wallet.'))
+            wallet, _ = DeltaCrownWallet.objects.get_or_create(profile=profile)
             from django.db.models import F
             DeltaCrownWallet.objects.filter(pk=wallet.pk).update(
                 cached_balance=F("cached_balance") + total_dc

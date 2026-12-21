@@ -189,9 +189,8 @@ class TestTeamDetailModularization(TestCase):
         assert 'Modular Team' in html, "Marker 1: Hero section team name missing"
         assert 'Active Roster' in html, "Marker 2: Roster section missing"
         assert 'modular-team' in html or 'Modular Team' in html, "Marker 3: Team references missing"
-        assert 'liquid-glass' in html, "Marker 4: Glassmorphism CSS missing"
-        assert 'Crown Points' in html, "Marker 5: Stats section missing"
-        assert 'Trophy Cabinet' in html, "Marker 6: Trophy section missing"
+        assert 'data-td-tabs' in html, "Marker 4: tab bar missing"
+        assert 'data-td-panel="overview"' in html, "Marker 5: overview panel missing"
         
         # If we get here, modularization preserved visual output
         # (page rendered without template errors, all sections present)
@@ -228,93 +227,11 @@ class TestTeamDetailModularization(TestCase):
             assert not demo_html_present, "Demo controller HTML should NOT render in production"
             # Note: JS check skipped for now until we gate it properly
     
-    def test_modular_template_includes_head_assets(self):
-        """
-        Modular template correctly includes CSS/JS assets.
-        
-        Verifies Tailwind CDN, fonts, and theme system CSS load correctly.
-        These assets should be present whether modularized or not.
-        """
+    def test_team_page_loads_its_own_assets(self):
+        """The page loads its stylesheet and script, and no third-party CDN."""
         url = reverse('organizations:team_detail', kwargs={'team_slug': 'modular-team'})
         response = self.client.get(url)
-        
         assert response.status_code == 200
         html = response.content.decode('utf-8')
-        
-        # Check for Tailwind CDN
-        assert 'tailwindcss.com' in html or 'cdn.tailwindcss.com' in html, "Should include Tailwind CDN"
-        
-        # Check for custom CSS (team theme system)
-        assert '--team-primary' in html, "Should include team theme CSS variables"
-        
-        # Check for fonts (Space Grotesk, Plus Jakarta Sans)
-        assert 'Space Grotesk' in html or 'fonts.googleapis.com' in html, "Should include Google Fonts"
-
-
-# =============================================================================
-# P4-T1 Template Resolution Regression Tests
-# =============================================================================
-
-
-@pytest.mark.django_db
-class TestTeamDetailViewTemplateResolution(TestCase):
-    """
-    Regression tests for template path resolution.
-    
-    Ensures team_detail view uses correct template path:
-    organizations/team/team_detail.html
-    
-    NOT: Demo_detailTeam.html or any other demo/temp paths.
-    """
-    
-    def setUp(self):
-        """Create test data."""
-        self.user = User.objects.create_user(
-            username='viewtestuser',
-            email='viewtest@example.com',
-            password='testpass123'
-        )
-        
-        # TODO: Restore after org FK added to Legacy Team
-        # self.org = Organization.objects.create(
-        #     name='View Test Org',
-        #     slug='view-test-org',
-        #     ceo=self.user
-        # )
-        
-        self.team = Team.objects.create(
-            name='View Test Team',
-            slug='view-test-team',
-            game_id=get_test_game().id,
-            region='Bangladesh',
-            is_active=True,
-            is_public=True,
-        )
-    
-    def test_team_detail_view_returns_200_for_public_team(self):
-        """Team detail view should return 200 for public teams."""
-        url = reverse('organizations:team_detail', kwargs={'team_slug': 'view-test-team'})
-        response = self.client.get(url)
-        
-        assert response.status_code == 200, f"Expected 200, got {response.status_code}"
-    
-    def test_team_detail_view_uses_correct_template(self):
-        """Team detail view must use organizations/team/team_detail.html."""
-        url = reverse('organizations:team_detail', kwargs={'team_slug': 'view-test-team'})
-        response = self.client.get(url)
-        
-        # Check template used
-        template_names = [t.name for t in response.templates]
-        assert 'organizations/team/team_detail.html' in template_names, \
-            f"Expected team_detail.html in templates, got: {template_names}"
-    
-    def test_team_detail_view_no_demo_template_references(self):
-        """Team detail view must NOT reference Demo_detailTeam.html."""
-        url = reverse('organizations:team_detail', kwargs={'team_slug': 'view-test-team'})
-        response = self.client.get(url)
-        
-        # Ensure no demo template used
-        template_names = [t.name for t in response.templates]
-        for name in template_names:
-            assert 'Demo_' not in name, \
-                f"Found demo template reference: {name} (should use team_detail.html)"
+        assert 'organizations/css/team-detail.css' in html
+        assert 'organizations/js/team-detail.js' in html

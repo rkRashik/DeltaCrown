@@ -18,9 +18,9 @@
     <section class="hero" aria-labelledby="dc-find-title">
       <div class="hero-grid">
         <div>
-          <span class="live-badge"><span class="pulse-dot"></span><span class="label">Live Scouting Network</span></span>
-          <h1 id="dc-find-title">Build your roster. Find your team.</h1>
-          <p class="sub">The <strong>Scouting Grounds</strong> connect open roster positions (LFP) with public Looking For Team profiles (LFT). Filter live by game, role, region and platform — every card is real backend data.</p>
+          <span class="live-badge"><span class="pulse-dot"></span><span class="label">Recruiting now</span></span>
+          <h1 id="dc-find-title">Find your squad. Fill the roster.</h1>
+          <p class="sub"><strong>Scouting Grounds</strong>: open roster spots from teams, and free agents looking for one. Filter by game, role, region and rank.</p>
 
           <div class="command-bar">
             <div class="seg" role="tablist" aria-label="Discovery mode">
@@ -34,32 +34,10 @@
             <button type="button" class="btn btn-primary" data-open-post-modal><i class="ph-bold ph-bullhorn"></i><span>Post Recruitment</span></button>
           </div>
 
-          <div class="cta-row">
-            <button type="button" class="btn btn-secondary btn-sm" data-mode-tab="teams"><i class="ph-bold ph-shield-chevron"></i>Browse Teams</button>
-            <button type="button" class="btn btn-secondary btn-sm" data-mode-tab="players"><i class="ph-bold ph-users-three"></i>Browse Players</button>
-            <button type="button" class="btn btn-violet btn-sm" data-open-post-modal data-playeronly><i class="ph-bold ph-identification-card"></i>Create LFT Profile</button>
-            <span class="guest-hint btn btn-ghost btn-sm" style="cursor:default"><i class="ph-bold ph-lock-simple"></i>Sign in to apply or post</span>
-          </div>
         </div>
 
-        <section class="spotlight glass" id="dc-spotlight" aria-label="Featured">
-          <div class="spot-glow" id="dc-spot-glow"></div>
-          <div class="spot-head">
-            <span class="tag"><i class="ph-fill ph-sparkle"></i>Featured Right Now</span>
-            <div class="spot-dots" id="dc-spot-dots"></div>
-          </div>
-          <div class="spot-stage" id="dc-spot-stage"></div>
-        </section>
       </div>
 
-      <div class="stat-ribbon reveal">
-        <div class="rib glass azure"><div class="rk"><i class="ph-fill ph-shield-chevron"></i>Recruiting teams</div><div class="rn" data-count="{{ recruiting_count|default:0 }}">0</div><div class="rt">live network</div></div>
-        <div class="rib glass violet"><div class="rk"><i class="ph-fill ph-door-open"></i>Open roles</div><div class="rn" data-count="{{ open_role_count|default:0 }}">0</div><div class="rt">in this view</div></div>
-        <div class="rib glass"><div class="rk"><i class="ph-fill ph-users-three"></i>Available players</div><div class="rn" data-count="{{ available_player_count|default:0 }}">0</div><div class="rt">public LFT profiles</div></div>
-        <div class="rib glass gold"><div class="rk"><i class="ph-fill ph-game-controller"></i>Active games</div><div class="rn" data-count="{{ active_games|length }}">0</div><div class="rt">live now</div></div>
-      </div>
-
-      <div class="ticker reveal"><div class="ticker-track" id="dc-ticker-track"></div></div>
     </section>
 
     <div class="layout">
@@ -175,6 +153,7 @@
                      data-openroles="{{ item.recruitment_summary.open_role_count|default:0 }}"
                      data-search="{{ item.team.name }} {{ item.team.tag }} {{ item.team.region }} {{ item.team.platform }} {% if item.game_obj %}{{ item.game_obj.display_name }}{% endif %} {{ item.recruitment_summary.title }} {{ item.recruitment_summary.role_category }} {{ item.recruitment_summary.rank_requirement }} {{ item.recruitment_summary.short_pitch }}">
               {% if item.match is not None %}<div class="match-pill {% if item.match >= 90 %}high{% elif item.match >= 75 %}good{% endif %}" title="Smart match score"><span class="pct">{{ item.match }}</span><span class="cap">Match</span></div>{% endif %}
+              {% if item.team.banner %}<div class="scard-banner" aria-hidden="true"><img {% image_attrs item.team.banner "card" %} alt="" loading="lazy" decoding="async"></div>{% endif %}
               <div class="scard-top">
                 <div class="crest" style="background: {% if item.game_obj %}{{ item.game_obj.primary_color|default:'#0A84FF' }}{% else %}#0A84FF{% endif %}22">
                   {% if item.team.logo %}<img {% image_attrs item.team.logo "icon" %} alt="" loading="lazy" decoding="async">
@@ -343,33 +322,6 @@
         </section>
       </section>
 
-      <aside class="insights-rail" aria-label="Insights">
-        <div class="rail-card">
-          <div class="insight-ttl"><i class="ph-fill ph-sparkle"></i>Recommended Openings</div>
-          <div id="dc-rec-list">
-            {% for item in teams|slice:":4" %}
-            <button type="button" class="rec" data-open-drawer="team-drawer-{{ item.team.id }}">
-              <span class="rcrest" style="background: {% if item.game_obj %}{{ item.game_obj.primary_color|default:'#0A84FF' }}{% else %}#0A84FF{% endif %}22">{% if item.team.logo %}<img {% image_attrs item.team.logo "icon" %} alt="">{% else %}{{ item.team.tag|default:item.team.name|slice:":2" }}{% endif %}</span>
-              <span class="rinfo"><span class="rname">{{ item.team.name }}</span><span class="rmeta">{% if item.recruitment_summary.title %}{{ item.recruitment_summary.title }}{% else %}Open roster slot{% endif %}{% if item.team.region %} · {{ item.team.region }}{% endif %}</span></span>
-              <i class="ph-bold ph-arrow-right rec-go"></i>
-            </button>
-            {% empty %}
-            <p class="rec-empty">No team openings are visible yet.</p>
-            {% endfor %}
-          </div>
-        </div>
-        <div class="crosspost">
-          <div class="cp-eyebrow"><i class="ph-fill ph-broadcast"></i> Community Cross-Post</div>
-          <h2>Reach beyond the grounds</h2>
-          <p>Recruitment posts can mirror to the Community feed — same identity, game and role, with one-tap Apply.</p>
-          <button type="button" class="btn btn-violet btn-sm btn-block" data-open-post-modal><i class="ph-bold ph-broadcast"></i>Post &amp; Cross-Share</button>
-        </div>
-        <div class="rail-card" style="display:flex;gap:13px;align-items:flex-start">
-          <i class="ph-fill ph-shield-check" style="font-size:24px;color:var(--dc-azure-400)"></i>
-          <div><div style="font-weight:600;font-size:13.5px">Verified-first scouting</div>
-          <p style="font-size:12px;color:var(--dc-fg-muted);margin:5px 0 0;line-height:1.55">Organization verification and public profiles keep the grounds trustworthy.</p></div>
-        </div>
-      </aside>
     </div>
   </div>
 

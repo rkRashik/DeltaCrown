@@ -5,7 +5,7 @@ Tests for:
 1. ScoringEvaluator service (dispatch table, all scoring types)
 2. GameMapPool model (get_active_maps, get_active_maps_by_slug)
 3. GamePipelineTemplate model (get_default_for_game)
-4. Dashboard module split (helpers, command_center imports)
+4. Dashboard module split (helpers imports)
 5. Match room _get_map_pool_for_game fallback chain
 
 Run with:
@@ -233,16 +233,12 @@ class TestDashboardModuleSplit:
         assert callable(_safe_model)
         assert callable(_avatar_fallback)
 
-    def test_command_center_module_imports(self):
-        from apps.dashboard.command_center import build_cc_data
-        assert callable(build_cc_data)
-
     def test_views_imports_from_helpers(self):
         """Views module should import helpers rather than defining them inline."""
         import apps.dashboard.views as v
         # These should be imported from helpers, not defined locally
         assert hasattr(v, '_safe_model')
-        assert hasattr(v, '_build_cc_data')
+        assert hasattr(v, '_up_next')
 
     def test_safe_model_returns_none_for_invalid(self):
         from apps.dashboard.helpers import _safe_model
@@ -270,54 +266,6 @@ class TestDashboardModuleSplit:
         assert 'ui-avatars.com' in url
         assert 'Test' in url
 
-    def test_build_cc_data_basic_structure(self):
-        """Verify build_cc_data returns the expected top-level keys."""
-        from apps.dashboard.command_center import build_cc_data
-        from datetime import datetime
-
-        user = MagicMock()
-        user.username = 'testuser'
-        user.id = 1
-        context = {
-            'profile': {'display_name': 'Test', 'slug': 'test'},
-            'wallet': {'balance': 100, 'has_wallet': True},
-            'next_match_info': None,
-            'imminent_lobby_alert': None,
-            'pending_invites': [],
-            'my_organizations': [],
-            'my_teams': [],
-            'active_tournaments': [],
-            'recent_notifications': [],
-            'recent_matches': [],
-            'match_stats': {},
-            'social_stats': {},
-            'unread_notif_count': 0,
-            'game_passports': [],
-            'badges': [],
-            'leaderboard_data': [],
-            'recruitment_positions': [],
-            'featured_product': None,
-            'recent_orders': [],
-            'support_tickets': [],
-            'active_challenges': [],
-            'active_bounties': [],
-        }
-        now = datetime.now()
-        result = build_cc_data(context, user, now)
-
-        assert 'user' in result
-        assert 'wallet' in result
-        assert 'teams' in result
-        assert 'tournaments' in result
-        assert 'inbox' in result
-        assert 'matches' in result
-        assert result['user']['username'] == 'testuser'
-        assert result['wallet']['balance'] == 100
-
-
-# ═══════════════════════════════════════════════════════════════════════════
-# 5. Match Room Map Pool Fallback Tests
-# ═══════════════════════════════════════════════════════════════════════════
 
 class TestMatchRoomMapPoolFallback:
     """Verify _get_map_pool_for_game falls back to legacy dict."""

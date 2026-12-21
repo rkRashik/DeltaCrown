@@ -392,50 +392,27 @@
         </div>
     </aside>
 
-    {# First-visit welcome #}
-    <div id="hqWelcome" class="fixed inset-0 z-[70] hidden items-center justify-center p-4 bg-black/70 backdrop-blur-sm">
-        <div class="glass-modal animate-modal-in w-full max-w-lg overflow-hidden">
-            <div class="relative p-6 border-b border-line overflow-hidden">
-                <div class="absolute inset-0 opacity-60 pointer-events-none"
-                     style="background:radial-gradient(420px 160px at 20% 0%, color-mix(in oklab, var(--team-primary) 40%, transparent), transparent 70%)"></div>
-                <div class="relative flex items-center gap-3">
-                    <div class="h-12 w-12 rounded-2xl grid place-items-center shrink-0 glow-ring"
-                         style="background:linear-gradient(135deg,var(--team-primary),var(--team-accent))">
-                        <i data-lucide="sparkles" class="w-6 h-6 text-white"></i>
-                    </div>
-                    <div>
-                        <p class="eyebrow text-white/50">Welcome to</p>
-                        <h2 class="text-xl font-bold font-display">{{ team.name }} · Team HQ</h2>
-                    </div>
-                </div>
+    {# Smart brief: only appears when something needs this person right now, once per change. #}
+    {% if hq_brief %}
+    <div id="hqWelcome" class="fixed inset-0 z-[70] hidden items-end sm:items-center justify-center p-3 sm:p-4 bg-black/70 backdrop-blur-sm" data-sig="{% for b in hq_brief %}{{ b.key }}|{% endfor %}">
+        <div class="glass-modal animate-modal-in w-full max-w-md overflow-hidden">
+            <div class="p-5 border-b border-line">
+                <p class="eyebrow text-white/50">{{ team.name }}</p>
+                <h2 class="text-lg font-bold font-display">{% if hq_brief|length == 1 %}One thing needs you{% else %}{{ hq_brief|length }} things need you{% endif %}</h2>
             </div>
-            <div class="p-6 space-y-3">
-                <p class="text-sm text-white/60">This is your team's control center. Here's how it's organized:</p>
-                <div class="space-y-2.5">
-                    <div class="flex items-start gap-3 p-3 rounded-2xl border border-line bg-card2">
-                        <div class="h-8 w-8 rounded-lg bg-purple-500/15 grid place-items-center shrink-0"><i data-lucide="layout-dashboard" class="w-4 h-4 text-purple-400"></i></div>
-                        <div><p class="text-sm font-semibold">Command Center</p><p class="text-xs text-white/45">Your dashboard — health, alerts, and quick jumps to everything.</p></div>
-                    </div>
-                    <div class="flex items-start gap-3 p-3 rounded-2xl border border-line bg-card2">
-                        <div class="h-8 w-8 rounded-lg bg-cyan-500/15 grid place-items-center shrink-0"><i data-lucide="users" class="w-4 h-4 text-cyan-400"></i></div>
-                        <div><p class="text-sm font-semibold">Roster &amp; Scouting</p><p class="text-xs text-white/45">Build your lineup and recruit new talent.</p></div>
-                    </div>
-                    <div class="flex items-start gap-3 p-3 rounded-2xl border border-line bg-card2">
-                        <div class="h-8 w-8 rounded-lg bg-amber-500/15 grid place-items-center shrink-0"><i data-lucide="swords" class="w-4 h-4 text-amber-400"></i></div>
-                        <div><p class="text-sm font-semibold">Compete &amp; Train</p><p class="text-xs text-white/45">Enter tournaments, run scrims, and track results.</p></div>
-                    </div>
-                </div>
-                <div class="flex items-center gap-2 text-xs text-white/45 pt-1">
-                    <i data-lucide="life-buoy" class="w-4 h-4" style="color:color-mix(in oklab, var(--team-primary) 60%, white)"></i>
-                    Stuck anywhere? Tap the help button (bottom-right) for a guide on any screen.
-                </div>
-                <button id="hqWelcomeStart" class="w-full mt-2 py-3 rounded-xl text-sm font-bold text-white transition"
-                        style="background:linear-gradient(135deg,var(--team-primary),var(--team-accent))">
-                    Start exploring →
-                </button>
+            <div class="p-4 space-y-2">
+                {% for b in hq_brief %}
+                <a href="#{{ b.route }}" data-brief-go="{{ b.route }}" class="flex items-center gap-3 p-3 rounded-2xl border border-line bg-card2 hover:bg-white/10 transition">
+                    <span class="h-10 w-10 rounded-xl grid place-items-center shrink-0 {% if b.tone == 'live' %}bg-red-500/15 text-red-400{% elif b.tone == 'warn' %}bg-amber-500/15 text-amber-400{% elif b.tone == 'go' %}bg-emerald-500/15 text-emerald-400{% else %}bg-cyan-500/15 text-cyan-400{% endif %}"><i data-lucide="{{ b.icon }}" class="w-5 h-5"></i></span>
+                    <span class="min-w-0 flex-1"><span class="block text-sm font-semibold">{{ b.title }}</span><span class="block text-xs text-white/50 truncate">{{ b.text }}</span></span>
+                    <i data-lucide="chevron-right" class="w-4 h-4 text-white/40"></i>
+                </a>
+                {% endfor %}
+                <button id="hqWelcomeStart" class="w-full mt-1 py-3 rounded-xl text-sm font-semibold text-white/60 hover:text-white hover:bg-white/5 transition" style="background:transparent">Not now</button>
             </div>
         </div>
     </div>
+    {% endif %}
 
     <script nonce="{{ request.csp_nonce }}">
         try { lucide.createIcons(); } catch(e) { console.warn('lucide.createIcons failed on initial load:', e); }
@@ -719,20 +696,26 @@
         document.getElementById('hqHelpFullGuide')?.addEventListener('click', () => { closeHelp(); setActiveRoute('guide'); });
         document.addEventListener('keydown', (e) => { if (e.key === 'Escape') closeHelp(); });
 
-        // ── First-visit welcome ─────────────────────────────────
+        // ── Smart brief: once per situation per browser session ──
         (function() {
-            const KEY = 'dc-hq-welcome-{{ team.slug|escapejs }}';
             const welcome = document.getElementById('hqWelcome');
-            const startBtn = document.getElementById('hqWelcomeStart');
+            if (!welcome) return;
+            const KEY = 'dc-hq-brief-{{ team.slug|escapejs }}';
+            const sig = welcome.dataset.sig;
             function dismiss() {
-                welcome?.classList.add('hidden');
-                welcome?.classList.remove('flex');
-                try { localStorage.setItem(KEY, '1'); } catch (e) {}
+                welcome.classList.add('hidden');
+                welcome.classList.remove('flex');
+                try { sessionStorage.setItem(KEY, sig); } catch (e) {}
             }
-            startBtn?.addEventListener('click', dismiss);
+            document.getElementById('hqWelcomeStart')?.addEventListener('click', dismiss);
+            welcome.addEventListener('click', (e) => {
+                if (e.target === welcome) dismiss();
+                const go = e.target.closest('[data-brief-go]');
+                if (go) { e.preventDefault(); dismiss(); setActiveRoute(go.dataset.briefGo); }
+            });
             let seen = false;
-            try { seen = localStorage.getItem(KEY) === '1'; } catch (e) {}
-            if (!seen && welcome) {
+            try { seen = sessionStorage.getItem(KEY) === sig; } catch (e) {}
+            if (!seen && !location.hash) {
                 welcome.classList.remove('hidden');
                 welcome.classList.add('flex');
                 if (window.lucide) lucide.createIcons({ nodes: [welcome] });

@@ -26,6 +26,26 @@ BASELINE = "8270018c536df41dcd869c3f4412c3c62a1d685b"
 # signed-in user); the reset pages now use named routes instead of a hard-coded path.
 URL_TAG_PATTERN = r"{%\s*url\b.*?%}"
 REVIEWED_URL_TAGS = {
+    # Team page rebuilt: back link to the team list, one manage link and one sign-in link.
+    "templates/organizations/team/partials/_body.html": [
+        "{% url 'organizations:vnext_hub' %}",
+        "{% url 'organizations:team_manage' team.slug %}",
+        "{% url 'account:login' %}",
+    ],
+    # Team discovery and the rankings page rebuilt on the shared tokens; the rankings page filters by game with real links.
+    "templates/competition/leaderboards/leaderboard_global.html": [
+        "{% url 'competition:leaderboard_global' %}",
+        "{% url 'competition:leaderboard_game' cfg.game_id %}",
+    ],
+    "templates/organizations/hub/team_hub.html": [
+        "{% url 'competition:leaderboard_global' %}",
+        "{% url 'organizations:team_create' %}",
+        "{% url 'organizations:team_find' %}",
+        "{% url 'competition:leaderboard_global' %}",
+        "{% url 'organizations:team_find' %}",
+        "{% url 'organizations:team_create' %}",
+        "{% url 'organizations:organization_detail' org.slug %}",
+    ],
     "templates/account/password_change_done.html": [
         "{% url 'user_profile:profile_settings' %}",
         "{% url 'user_profile:profile_public' username=request.user.username %}",
@@ -117,6 +137,15 @@ REVIEWED_URL_TAGS = {
     "templates/Arena.html": [
         "{% url 'siteui:arena_data' %}",
     ],
+    # Dashboard rewrite: one responsive page; the phone and desktop copies and their hard-coded team links became one set.
+    "templates/dashboard/index.html": [
+        "{% url 'user_profile:profile' username=request.user.username %}",
+        "{% url 'tournaments:browse' %}",
+        "{% url 'tournaments:browse' %}",
+        "{% url 'tournaments:browse' %}",
+        "{% url 'organizations:team_find' %}",
+        "{% url 'organizations:team_create' %}",
+    ],
     # Hub rewrite: the bottom dock links to the leaderboard and the two support links became one header button.
     "templates/tournaments/hub/hub.html": [
         "{% url 'tournaments:detail' slug=tournament.slug %}",
@@ -139,12 +168,6 @@ def url_contract_changed(name, before, source):
     if name in REVIEWED_URL_TAGS:
         return current != REVIEWED_URL_TAGS[name]
     expected = url_routes(before)
-    if name == "templates/dashboard/index.html":
-        expected = [
-            "{% url 'user_profile:profile_settings_section' section='game-passports' %}"
-            if route == "{% url 'user_profile:settings' %}" else route
-            for route in expected
-        ]
     return expected != current
 
 

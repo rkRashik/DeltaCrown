@@ -256,6 +256,7 @@ def _build_team_context(team: Team, is_restricted: bool) -> Dict[str, Any]:
         'tag': getattr(team, 'tag', ''),
         'logo_url': _safe_image_url(getattr(team, 'logo', None), team_logo_fallback),
         'banner_url': _safe_image_url(getattr(team, 'banner', None), FALLBACK_URLS['team_banner'], 'large'),
+        'has_banner': bool(getattr(team, 'banner', None)),
         'visibility': _get_team_visibility(team),
         'game': _safe_game_context(team),
     }

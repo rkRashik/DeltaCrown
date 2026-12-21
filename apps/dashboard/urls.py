@@ -15,12 +15,14 @@ from .views import (
     competitive_showdown_detail_view,
     dashboard_index,
     my_matches_view,
+    pin_team,
 )
 
 app_name = "dashboard"
 
 urlpatterns = [
     path("dashboard/", dashboard_index, name="index"),
+    path("dashboard/pin-team/", pin_team, name="pin_team"),
     # Compatibility route
     path("my/matches/", my_matches_view, name="my_matches"),
     # Preferred route

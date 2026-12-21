@@ -49,7 +49,14 @@ class TestManageHQRendering:
         
         # Assert: 200 OK, correct template used
         assert response.status_code == 200
-        assert 'organizations/team/manage_hq.html' in [t.name for t in response.templates]
+        assert 'organizations/team/hq/hq.html' in [t.name for t in response.templates]
+        assert response.context['hq']['can_manage'] is True
+
+        # The classic view stays one click away (and is remembered)
+        classic = client.get(reverse('organizations:team_manage', args=[team.slug]) + '?ui=classic')
+        assert 'organizations/team/manage_hq.html' in [t.name for t in classic.templates]
+        again = client.get(reverse('organizations:team_manage', args=[team.slug]))
+        assert 'organizations/team/manage_hq.html' in [t.name for t in again.templates]
         
         # Assert: Context has expected variables
         assert 'team' in response.context

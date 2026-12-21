@@ -100,3 +100,6 @@
 @media (prefers-reduced-motion: reduce) {
   .tl .tl-i, .tl .tl-live, .tl .tl-ring, .tl .tl-slots__bar i { animation: none !important; }
 }
+
+/* Icons on filled gold surfaces keep the button's own ink: a coloured icon on gold is hard to see. */
+.tl :is(.tl-btn, .th-btn--go, .db-btn--go, .th-chip) .tl-i { color: inherit !important; }

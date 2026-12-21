@@ -13,8 +13,8 @@ from django.contrib.admin.views.decorators import staff_member_required
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import ImproperlyConfigured
 from django.db import models
-from django.db.models import Q, Count, Sum
-from django.http import FileResponse, Http404, HttpRequest, HttpResponse
+from django.db.models import Case, Count, Q, Sum, When
+from django.http import FileResponse, Http404, HttpRequest, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
@@ -24,9 +24,9 @@ from .helpers import (
     _safe_model, _safe_qs, _safe_int,
     _build_game_lookup, _ts, _img_url, _avatar_fallback,
 )
-from .command_center import build_cc_data as _build_cc_data
 
 from django.utils.timesince import timesince as _timesince
+from django.views.decorators.http import require_POST
 
 logger = __import__("logging").getLogger(__name__)
 
@@ -1436,6 +1436,58 @@ def _xp_level_data(xp: int, level: int) -> dict:
     }
 
 
+def _up_next(next_match, imminent):
+    """The one match the Dashboard leads with: the nearest one, with the room state of the imminent lobby if it is the same match."""
+    nm = next_match or imminent
+    if not nm or not nm.get("match_id"):
+        return None
+    lobby = imminent if imminent and imminent.get("match_id") == nm["match_id"] else nm
+    state = nm.get("state") or nm.get("match_state") or ""
+    room_open = state in ("live", "check_in", "ready") or bool(lobby.get("lobby_open"))
+    when = nm.get("scheduled_time")
+    overdue = state == "scheduled" and when and when < timezone.now() - timedelta(hours=2)
+    hint = ("This match is past its time. Open the Hub to reschedule." if overdue else
+            "Your match is live. Jump in." if state == "live" else
+            "Check-in is open. Confirm you are ready." if state == "check_in" else
+            "The room is open." if room_open else "The room opens close to kick-off.")
+    slug = nm.get("tournament_slug", "")
+    return {
+        "can_check_in": state == "check_in",
+        "check_in_url": "/tournaments/%s/matches/%s/room/check-in/" % (slug, nm["match_id"]),
+        "tournament_name": nm.get("tournament_name", ""),
+        "opponent_name": nm.get("opponent_name", ""),
+        "scheduled_time": nm.get("scheduled_time"),
+        "is_live": state == "live",
+        "overdue": bool(overdue),
+        "hint": hint,
+        "room_open": room_open,
+        "room_url": nm.get("match_room_url", ""),
+        "hub_url": "/tournaments/%s/hub/" % slug,
+        "game_icon": nm.get("game_icon") or "",
+    }
+
+
+@login_required
+@require_POST
+def pin_team(request: HttpRequest) -> JsonResponse:
+    """Pin one of your squads so it leads the Dashboard. Only teams you are an active member of can be pinned."""
+    from apps.organizations.choices import MembershipStatus
+    from apps.organizations.models.membership import TeamMembership
+
+    try:
+        team_id = int(request.POST.get("team_id", ""))
+    except (TypeError, ValueError):
+        return JsonResponse({"ok": False}, status=400)
+    if not TeamMembership.objects.filter(user=request.user, team_id=team_id, status=MembershipStatus.ACTIVE).exists():
+        return JsonResponse({"ok": False}, status=403)
+    profile = getattr(request.user, "profile", None)
+    if profile is None:
+        return JsonResponse({"ok": False}, status=404)
+    profile.primary_team_id = team_id
+    profile.save(update_fields=["primary_team"])
+    return JsonResponse({"ok": True})
+
+
 @login_required
 def dashboard_index(request: HttpRequest) -> HttpResponse:
     """
@@ -1832,10 +1884,13 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
                     q_participant |= Q(participant1_id__in=user_reg_ids) | Q(participant2_id__in=user_reg_ids)
             except Exception:
                 user_reg_ids = []
+            # A match well past its time that never started is stale: a real upcoming one outranks it.
+            stale = Case(When(state="scheduled", scheduled_time__lt=now - timedelta(hours=2), then=1), default=0, output_field=models.IntegerField())
             nm = (
                 Match.objects.filter(q_participant, state__in=upcoming_states, is_deleted=False)
                 .select_related("tournament")
-                .order_by("scheduled_time", "round_number", "match_number")
+                .annotate(_stale=stale)
+                .order_by("_stale", "scheduled_time", "round_number", "match_number")
                 .first()
             )
             if nm:
@@ -1948,11 +2003,9 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
     # ── PERFORMANCE LENSES ───────────────────────────────────────────────
     game_passports_list = secondary.get("game_passports", [])
     lenses = []
-    lenses_json = "{}"
     primary_lens = None
     try:
         from .lens_builder import build_lenses
-        import json as _json
         lenses = build_lenses(
             user,
             my_teams,
@@ -1965,7 +2018,6 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
         if lenses and not primary_lens:
             lenses[0]["is_primary"] = True
             primary_lens = lenses[0]
-        lenses_json = _json.dumps({l["id"]: l for l in lenses}, default=str)
     except Exception:
         logger.debug("Dashboard: lens builder failed", exc_info=True)
 
@@ -1978,12 +2030,36 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
     is_new_player = not has_teams and not has_matches and not has_passport and not tournament_count
     passport_settings_url = reverse("user_profile:profile_settings_section", kwargs={"section": "game-passports"})
 
+    # Organizations the user runs (staff role) or plays under (via a squad), for the side rail.
+    my_orgs = []
+    try:
+        from apps.organizations.models import Organization, OrganizationMembership
+        seen = {}
+        for o in Organization.objects.filter(ceo=user):
+            seen[o.pk] = {"name": o.name, "slug": o.slug, "logo": _img_url(o), "verified": getattr(o, "is_verified", False),
+                          "role": "CEO", "staff": True, "teams": 0}
+        for om in OrganizationMembership.objects.filter(user=user).select_related("organization"):
+            o = om.organization
+            if o.pk in seen:
+                continue
+            seen[o.pk] = {"name": o.name, "slug": o.slug, "logo": _img_url(o), "verified": getattr(o, "is_verified", False),
+                          "role": om.role, "staff": True, "teams": 0}
+        for t in my_teams:
+            o = t.get("org")
+            if o and o.get("slug"):
+                key = next((k for k, v in seen.items() if v["slug"] == o["slug"]), o["slug"])
+                row = seen.setdefault(key, {**o, "role": "", "staff": False, "teams": 0})
+                row["teams"] += 1
+        my_orgs = list(seen.values())[:4]
+    except Exception:
+        logger.debug("Dashboard: organizations query failed", exc_info=True)
+
     # ── ONBOARDING STEPS ─────────────────────────────────────────────────
     onboarding_steps = [
         {"key": "account",    "label": "Create your account",        "desc": "Username & display name set",                    "done": True,            "url": None},
         {"key": "email", "label": "Verify your email", "desc": "Secure your account", "done": email_verified, "url": reverse("account:verify_email_otp")},
         {"key": "passport", "label": "Build your Game Passport", "desc": "Add your in-game name and rank", "done": has_passport, "url": passport_settings_url},
-        {"key": "team", "label": "Find a team", "desc": "Compete with a roster", "done": has_teams, "url": reverse("organizations:team_directory")},
+        {"key": "team", "label": "Find a team", "desc": "Compete with a roster", "done": has_teams, "url": reverse("organizations:team_find")},
         {"key": "tournament", "label": "Enter your first tournament", "desc": "Browse events and register", "done": bool(tournament_count), "url": reverse("tournaments:list")},
     ]
     onboarding_pct = round(sum(1 for s in onboarding_steps if s["done"]) / len(onboarding_steps) * 100)
@@ -1996,6 +2072,7 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
         # Teams
         "my_teams": my_teams,
         "team_count": len(my_teams),
+        "my_orgs": my_orgs,
         # Invites
         "pending_invites": pending_invites,
         "invite_count": len(pending_invites),
@@ -2016,12 +2093,10 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
         "week_offset": week_offset,
         # New Command Center context
         "is_new_player": is_new_player,
-        "lenses": lenses,
         "primary_lens": primary_lens or {},
         "primary_team": next((team for team in my_teams if team.get("is_primary")), my_teams[0] if my_teams else None),
         "primary_team_id": primary_team_id,
         "primary_game_id": primary_game_id,
-        "lenses_json": lenses_json,
         "onboarding_steps": onboarding_steps,
         "passport_settings_url": passport_settings_url,
         "onboarding_pct": onboarding_pct,
@@ -2030,7 +2105,24 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
     # Merge secondary data (wallet, badges, notifications, social, etc.)
     context.update(secondary)
 
-    # ── BUILD COMMAND CENTER DATA ────────────────────────────────────────
-    context["cc_data"] = _build_cc_data(context, user, now)
+    # Solo players have no team reports: fall back to their tournament results for the win rate.
+    if not context["match_stats"].get("total") and (context.get("tm_stats") or {}).get("total"):
+        context["match_stats"] = context["tm_stats"]
+    my_teams.sort(key=lambda t: not t.get("is_primary"))   # the pinned team leads (stable, so the rest keep their order)
+    context["up_next"] = _up_next(next_match_info, imminent_lobby_alert)
+    hour = timezone.localtime(now).hour
+    context["greeting"] = "Good morning" if hour < 12 else "Good afternoon" if hour < 18 else "Good evening"
+    context["match_today"] = bool(
+        context["up_next"] and context["up_next"]["scheduled_time"]
+        and timezone.localtime(context["up_next"]["scheduled_time"]).date() == timezone.localdate(now)
+    )
+    # A reschedule proposal waiting for an answer is the most time-sensitive thing after the match itself.
+    context["proposal"] = next(
+        (n for n in context.get("recent_notifications", []) if not n["is_read"] and "time was proposed" in (n.get("title") or "").lower()),
+        None,
+    )
+    team_requests = sum(int(t.get("pending_jr_count") or 0) for t in my_teams)
+    context["team_request_count"] = team_requests
+    context["has_team_requests"] = team_requests > 0
 
     return render(request, "dashboard/index.html", context)

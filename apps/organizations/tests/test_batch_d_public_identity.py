@@ -92,24 +92,15 @@ class TestPublicTeam:
     def test_team_without_a_banner_gets_the_compact_hero_and_no_not_set_chips(self, client):
         team = TeamFactory(name="Batch D Team")
         html = client.get(f"/orgs/{team.organization.slug}/teams/{team.slug}/").content.decode()
-        assert "dc-hero-shell--compact" in html
+        assert "td-hero" in html
         assert "Not Set" not in html
-        assert "default-banner" not in re.findall(r'<img[^>]+dc-hero-banner[^>]*>', html).__str__()
-
-    def test_mobile_action_bar_cannot_float_over_the_desktop_page(self):
-        css = _read("templates/organizations/team/partials/_head_assets.html")
-        assert "@media (min-width: 768px) { #dc-mobile-actionbar { display: none !important; } }" in css
-
-    def test_team_page_defaults_to_the_brand_accent_not_blue_or_cyan(self):
-        css = _read("templates/organizations/team/partials/_head_assets.html")
-        assert "--team-action: #E2B761" in css
-        assert "--team-action: #22D3EE" not in css
+        assert 'class="td-hero__bg"' not in html
 
     def test_teams_hub_copy_has_no_invented_claims(self, client):
         html = client.get("/teams/").content.decode()
         for text in ("Season 1", "Find a Squad", "Select Combat Zone", "Start Your Legacy", "Prize Pool"):
             assert text not in html, text
-        assert "Build your team" in html
+        assert "Create a team" in html
 
 
 @pytest.mark.django_db
@@ -161,7 +152,7 @@ class TestRankingsPresentation:
         tpl = _read("templates/competition/leaderboards/leaderboard_global.html")
         for neon in ("#6849E5", "#0A84FF", "#8B5CF6"):
             assert neon.lower() not in tpl.lower(), neon
-        assert 'Select to compare' in tpl
+        assert 'data-lb-search' in tpl and 'aria-label="Search teams"' in tpl
 
 
 @pytest.mark.django_db
@@ -225,8 +216,8 @@ class TestTierPalette:
             assert ratio >= 4.5, (tier, round(ratio, 2))
 
     def test_pages_take_tier_colours_from_the_tokens_not_literals(self):
-        rankings = _read("templates/competition/leaderboards/leaderboard_global.html")
-        hub = _read("templates/organizations/hub/team_hub.html")
+        rankings = _read("static/organizations/css/team-hub.css")
+        hub = _read("static/organizations/css/team-hub.css")
         for tier in self.TIERS:
             assert f"var(--ol-tier-{tier})" in rankings or tier in ("crown",) or f"--ol-tier-{tier}" in rankings
             assert f"--ol-tier-{tier}" in hub

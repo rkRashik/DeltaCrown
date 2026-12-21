@@ -308,12 +308,15 @@ html body:is(.ol-tourney, .ol-identity) { background-color: var(--ol-canvas); }
 :is(.ol-tourney, .ol-identity) [class*="border-yellow-"], :is(.ol-tourney, .ol-identity) [class*="border-amber-"] { border-color: rgb(226 183 97 / .35); }
 :is(.ol-tourney, .ol-identity) button[class*="bg-yellow-"]:not([class*="/"]), :is(.ol-tourney, .ol-identity) a[class*="bg-yellow-"]:not([class*="/"]) { background-color: var(--ol-saffron); color: var(--ol-canvas); }
 
-/* Compact legal footer (sign-in / sign-up flows) */
-.ol-footer-legal { padding: 1.5rem 1rem calc(1.5rem + var(--nav-height-bottom, 0px)); text-align: center; border-top: 1px solid var(--ol-border); background: var(--ol-canvas); color: var(--ol-text-muted); font-size: .8125rem; }
-.ol-footer-legal a { display: inline-flex; align-items: center; min-height: var(--ol-tap); padding: 0 .625rem; color: var(--ol-text-muted); text-decoration: none; }
-.ol-footer-legal a:hover { color: var(--ol-ivory); text-decoration: underline; text-underline-offset: 3px; }
-.ol-footer-legal a:focus-visible { outline: 2px solid var(--ol-focus); outline-offset: 2px; border-radius: 6px; }
+/* Slim footer: one quiet row on browse and information pages */
+.ol-footer-legal { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: .25rem 1.25rem; max-width: 1240px; margin: 0 auto; padding: .5rem 1.25rem calc(.5rem + var(--nav-height-bottom, 0px)); border-top: 1px solid var(--ol-border); color: var(--ol-text-muted); font-size: .75rem; letter-spacing: .01em; }
+.ol-footer-legal a { display: inline-flex; align-items: center; justify-content: center; min-height: 32px; padding: 0 .5rem; color: var(--ol-text-muted); text-decoration: none; transition: color .2s; }
+.ol-footer-legal a:hover { color: var(--ol-ivory); }
+.ol-footer-legal a:focus-visible { outline: 2px solid var(--ol-focus); outline-offset: 2px; border-radius: 8px; }
 .ol-footer-legal p { margin: 0; }
-.ol-footer-legal__links, .ol-footer-legal__social { display: flex; flex-wrap: wrap; justify-content: center; }
-.ol-footer-legal__copy { margin-top: .25rem; }
+.ol-footer-legal__links, .ol-footer-legal__social { display: flex; align-items: center; }
+.ol-footer-legal__social a { width: 32px; padding: 0; border-radius: 50%; }
+.ol-footer-legal__social a:hover { background: var(--ol-border); }
+.ol-footer-legal svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+@media (max-width: 640px) { .ol-footer-legal { justify-content: center; text-align: center; } }
 
