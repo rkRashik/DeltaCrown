@@ -46,6 +46,20 @@ Players upload match videos to a private Google Drive folder owned by the organi
 * Cleanup: abandoned sessions expire after 6 hours; a finished but unconfirmed file is verified and kept, anything else is aborted or trashed the next time that tournament's dashboard or an upload starts.
 * Limits: per-file size, uploads per hour (plus a tournament-wide cap of 20 times that), total GB, and the Drive account's real free space are checked before each upload starts.
 
+### Organizer media library
+
+- Needs Review includes completed videos without a human review, including earlier uploads that already have a match. Save & Confirm Review records who reviewed the clip and when. Publication is a separate confirmed action. To move a public video, unpublish it, confirm the match change, and publish from the new assignment if intended.
+- The original filename is kept. The display title is local to OwnLobby. Drive names and video duration are read when Google has them. Use Refresh Drive details for external renames or delayed metadata. Each clip has a five-minute refresh cooldown and cached values survive Drive errors.
+- A placeholder and authorized playback remain available when there is no preview image. A future Drive thumbnail should use a lazy, authenticated first-party proxy with bounded image responses and private caching. Google thumbnail links are short-lived and may require credentials. Keep them out of page payloads.
+- A custom poster can be a separate, size-limited image in OwnLobby storage, with access checks based on the clip and its publication state. Review storage limits and image validation separately.
+- Optional playback ranges can be timestamps in OwnLobby, enforced by a player that supports seeking and an end boundary. Google Drive iframe preview may ignore them. The underlying file and its full contents remain accessible to viewers with file or stream access. Playback ranges do not redact anything.
+
+### Library release order
+
+1. Confirm a recoverable database backup and the approved ISO-01 production migration path. Use the release artifact to review `python manage.py migrate tournaments 0073_clip_review --plan`. Stop on unexpected operations.
+2. Apply `python manage.py migrate tournaments 0073_clip_review --noinput` before routing traffic to the new application. Verify the migration ledger, nullable new columns and preservation of existing assignment and publication counts. Leave the additive schema in place if rolling back the application.
+3. After deployment, review queue counts, a known assignment and a known published match with organizer approval. Use isolated fixtures for functional smoke tests that could expire or reap Drive sessions. The production dashboard GET retains its existing cleanup behavior.
+
 ## Media storage
 
 The mode and flags below are **code defaults**. The values actually set in production (mode, `*_VERIFIED` flags, `OWNLOBBY_PUBLIC_DERIVATIVES`, `OWNLOBBY_PUBLIC_CDN`) are unverified in this repository; read the Render environment before assuming a mode.

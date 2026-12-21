@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from apps.games.models.game import Game
 from apps.tournaments.models import Match, Registration, Tournament
+from apps.tournaments.models.group import Group
 from apps.tournaments.models.clip import (
     ClipSubmission,
     GoogleDriveConnection,
@@ -1172,3 +1173,51 @@ def test_client_ip_two_hops_and_fallback(rf, settings):
     assert clip_svc.client_ip(short) == "10.0.0.1"  # header not built by our proxies
     none = rf.get("/", REMOTE_ADDR="10.0.0.1")
     assert clip_svc.client_ip(none) == "10.0.0.1"
+
+
+
+@pytest.mark.django_db
+def test_library_paging_groups_and_drive_refresh(monkeypatch):
+    organizer = _make_user("library_owner")
+    outsider = _make_user("library_outsider")
+    tournament = _make_tournament(organizer)
+    connection = _connect_drive(organizer)
+    TournamentClipSettings.objects.create(tournament=tournament, drive_connection=connection)
+    group = Group.objects.create(tournament=tournament, name="Group A", max_participants=8)
+    match = Match.objects.create(tournament=tournament, round_number=1, match_number=1,
+                                 lobby_info={"group_id": str(group.pk)})
+    clips = ClipSubmission.objects.bulk_create([
+        ClipSubmission(tournament=tournament, original_filename=f"Clip {index}.mp4",
+                       sanitized_filename=f"Clip {index}.mp4", status=ClipSubmission.STATUS_COMPLETED,
+                       source=ClipSubmission.SOURCE_HUB, file_size_bytes=100, expires_at=timezone.now(),
+                       drive_file_id=f"ExampleDriveFile{index:03}", match=match if index == 0 else None)
+        for index in range(26)
+    ])
+    client = Client()
+    library = reverse("toc_api:clips", kwargs={"slug": tournament.slug})
+    details = reverse("toc_api:clips-metadata", kwargs={
+        "slug": tournament.slug, "session_uuid": clips[0].session_uuid,
+    })
+    client.force_login(outsider)
+    assert client.get(library).status_code == 403
+    assert client.post(details).status_code == 403
+    client.force_login(organizer)
+    first = client.get(library, {"queue": "needs_review", "sort": "oldest"}).json()
+    second = client.get(library, {"queue": "needs_review", "sort": "oldest", "page": 2}).json()
+    assert first["stats"]["needs_review"] == 26 and first["pages"] == 2
+    assert first["submissions"][0]["session_uuid"] == str(clips[0].session_uuid)
+    assert len(first["submissions"]) == 24 and len(second["submissions"]) == 2
+    assert {row["session_uuid"] for row in first["submissions"]}.isdisjoint(
+        row["session_uuid"] for row in second["submissions"]
+    )
+    assert [row["match_id"] for row in client.get(library, {"group": group.pk}).json()["submissions"]] == [match.pk]
+    with patch.object(gdrive, "verify_uploaded_file", return_value={"name": "New Drive name.mp4", "duration_ms": 9200}) as lookup:
+        assert client.post(details).json() == {"drive_filename": "New Drive name.mp4", "duration_ms": 9200}
+        assert client.post(details).status_code == 429
+        lookup.assert_called_once()
+    assert client.get(library, {"q": "new drive name"}).json()["submissions"][0]["original_filename"] == "Clip 0.mp4"
+    ClipSubmission.objects.filter(pk=clips[0].pk).update(metadata_requested_at=timezone.now() - timedelta(minutes=6))
+    with patch.object(gdrive, "verify_uploaded_file", side_effect=gdrive.GoogleDriveError("Temporary failure")):
+        assert client.post(details).status_code == 502
+    clips[0].refresh_from_db()
+    assert clips[0].drive_filename == "New Drive name.mp4" and clips[0].duration_ms == 9200
