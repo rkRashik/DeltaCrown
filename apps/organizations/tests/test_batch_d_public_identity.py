@@ -92,18 +92,9 @@ class TestPublicTeam:
     def test_team_without_a_banner_gets_the_compact_hero_and_no_not_set_chips(self, client):
         team = TeamFactory(name="Batch D Team")
         html = client.get(f"/orgs/{team.organization.slug}/teams/{team.slug}/").content.decode()
-        assert "dc-hero-shell--compact" in html
+        assert "td-hero" in html
         assert "Not Set" not in html
-        assert "default-banner" not in re.findall(r'<img[^>]+dc-hero-banner[^>]*>', html).__str__()
-
-    def test_mobile_action_bar_cannot_float_over_the_desktop_page(self):
-        css = _read("templates/organizations/team/partials/_head_assets.html")
-        assert "@media (min-width: 768px) { #dc-mobile-actionbar { display: none !important; } }" in css
-
-    def test_team_page_defaults_to_the_brand_accent_not_blue_or_cyan(self):
-        css = _read("templates/organizations/team/partials/_head_assets.html")
-        assert "--team-action: #E2B761" in css
-        assert "--team-action: #22D3EE" not in css
+        assert 'class="td-hero__bg"' not in html
 
     def test_teams_hub_copy_has_no_invented_claims(self, client):
         html = client.get("/teams/").content.decode()

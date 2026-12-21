@@ -26,6 +26,12 @@ BASELINE = "8270018c536df41dcd869c3f4412c3c62a1d685b"
 # signed-in user); the reset pages now use named routes instead of a hard-coded path.
 URL_TAG_PATTERN = r"{%\s*url\b.*?%}"
 REVIEWED_URL_TAGS = {
+    # Team page rebuilt: back link to the team list, one manage link and one sign-in link.
+    "templates/organizations/team/partials/_body.html": [
+        "{% url 'organizations:vnext_hub' %}",
+        "{% url 'organizations:team_manage' team.slug %}",
+        "{% url 'account:login' %}",
+    ],
     # Team discovery and the rankings page rebuilt on the shared tokens; the rankings page filters by game with real links.
     "templates/competition/leaderboards/leaderboard_global.html": [
         "{% url 'competition:leaderboard_global' %}",

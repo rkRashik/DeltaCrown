@@ -1,0 +1,5 @@
+<li><a class="td-row" {% if m.detail_url %}href="{{ m.detail_url }}"{% endif %}>
+  <span class="td-mini">{% if m.opponent_logo_url %}<img src="{{ m.opponent_logo_url }}" alt="" width="40" height="40" loading="lazy">{% else %}{{ m.opponent_name|slice:":2"|upper }}{% endif %}</span>
+  <span class="td-row__t"><b>{{ m.opponent_name }}</b><small>{{ m.tournament_name }}{% if m.format %} · {{ m.format }}{% endif %}</small></span>
+  <span class="td-res td-res--{{ m.result|lower }}" title="{{ m.result_label }}"><b>{{ m.score }}</b><i>{{ m.result_label|slice:":1" }}</i></span>
+</a></li>
