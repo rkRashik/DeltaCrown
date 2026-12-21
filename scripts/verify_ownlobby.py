@@ -281,6 +281,7 @@ def run(*, collect_static=False):
         "apps/tournaments/migrations/0068_registration_duo_partner.py",  # CL-04: nullable Registration.partner plus a partial unique constraint
         "apps/tournaments/migrations/0069_share_clips.py",  # Share Clips: additive GoogleDriveConnection, TournamentClipSettings, ClipSubmission tables
         "apps/tournaments/migrations/0070_clip_access_policy.py",  # Share Clips: additive access_policy column
+        "apps/tournaments/migrations/0071_clip_kind.py",  # TOC media library: additive ClipSubmission.kind column with a default
         "apps/games/migrations/0015_efootball_casual_identity_defaults.py",  # OL-15: data only, eFootball identity field defaults
         "apps/user_profile/migrations/0049_userprofile_google_avatar_url.py",  # CL-08: optional Google avatar URL
     }

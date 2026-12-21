@@ -734,6 +734,46 @@ def test_toc_organizer_controls_and_hub_match_room_integration():
 
 
 @pytest.mark.django_db
+def test_toc_media_library_kind_filters_and_suggestions():
+    org = _make_user("org_lib")
+    p1 = _make_user("p1_lib")
+    p2 = _make_user("p2_lib")
+    tournament = _make_tournament(org, slug="lib-cup")
+    _connect_drive(org)
+    m1 = Match.objects.create(tournament=tournament, round_number=1, match_number=1, participant1_id=p1.id,
+                              participant1_name="p1", participant2_id=p2.id, participant2_name="p2", state=Match.COMPLETED)
+    Match.objects.create(tournament=tournament, round_number=1, match_number=2, participant1_id=999,
+                         participant1_name="x", participant2_id=998, participant2_name="y", state=Match.COMPLETED)
+
+    def mk(name, user=None, **kw):
+        return ClipSubmission.objects.create(
+            tournament=tournament, source=ClipSubmission.SOURCE_HUB, submitted_by_user=user,
+            original_filename=name, sanitized_filename=name, file_size_bytes=1024,
+            status=ClipSubmission.STATUS_COMPLETED, drive_folder_id=TEST_FOLDER_ID,
+            expires_at=timezone.now() + timedelta(hours=1), **kw)
+
+    mine = mk("mine.mp4", p1)
+    mk("guest.mp4", kind=ClipSubmission.KIND_HIGHLIGHT)
+    c = Client()
+    c.force_login(org)
+    url = reverse("toc_api:clips", kwargs={"slug": tournament.slug})
+    data = c.get(url).json()
+    by_name = {s["original_filename"]: s for s in data["submissions"]}
+    assert by_name["mine.mp4"]["suggested_match_ids"] == [m1.id]  # smart: matches the submitter plays in
+    assert by_name["guest.mp4"]["suggested_match_ids"] == []
+    assert data["stats"]["kinds"]["highlight"] == 1 and data["stats"]["kinds"]["clip"] == 1
+    assert [s["original_filename"] for s in c.get(url + "?kind=highlight").json()["submissions"]] == ["guest.mp4"]
+
+    assign = reverse("toc_api:clips-submission-assign", kwargs={"slug": tournament.slug, "session_uuid": mine.session_uuid})
+    assert c.post(assign, data=json.dumps({"kind": "full_match"}), content_type="application/json").status_code == 200
+    mine.refresh_from_db()
+    assert mine.kind == "full_match" and mine.assignment_status == ClipSubmission.ASSIGNMENT_UNASSIGNED  # kind alone keeps review state
+    c.post(assign, data=json.dumps({"match_id": m1.id}), content_type="application/json")
+    assert [s["original_filename"] for s in c.get(url + f"?match={m1.id}").json()["submissions"]] == ["mine.mp4"]
+    assert [s["original_filename"] for s in c.get(url + "?match=none").json()["submissions"]] == ["guest.mp4"]
+
+
+@pytest.mark.django_db
 def test_upload_access_policy_modes_and_midflight_revocation():
     org = _make_user("org_pol")
     member = _make_user("member_pol")

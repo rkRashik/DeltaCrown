@@ -43,6 +43,7 @@ def _serialize_submission(sub: ClipSubmission) -> dict:
         "status": sub.status,
         "source": sub.source,
         "assignment_status": sub.assignment_status,
+        "kind": sub.kind,
         "submitted_by": getattr(user, "username", "") if user else "",
         "registration_id": reg.id if reg else None,
         "match_id": match.id if match else None,
@@ -54,6 +55,25 @@ def _serialize_submission(sub: ClipSubmission) -> dict:
         "created_at": sub.created_at.isoformat() if sub.created_at else None,
         "completed_at": sub.completed_at.isoformat() if sub.completed_at else None,
     }
+
+
+def _suggest_matches(subs, matches) -> dict:
+    """Matches the submitter plays in, newest first (max 3). Anonymous guests get none."""
+    out: dict = {}
+    by_user: dict = {}
+    for s in subs:
+        if s.match_id or not s.status == ClipSubmission.STATUS_COMPLETED:
+            continue
+        ids = {s.registration_id} if s.registration_id else set()
+        if s.submitted_by_user_id:
+            if s.submitted_by_user_id not in by_user:
+                by_user[s.submitted_by_user_id] = {s.submitted_by_user_id, *clip_svc._user_team_ids(s.submitted_by_user)}
+            ids |= by_user[s.submitted_by_user_id]
+        if ids:
+            hits = [m["id"] for m in matches if m["p1"] in ids or m["p2"] in ids]
+            if hits:
+                out[s.id] = hits[:3]
+    return out
 
 
 def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipSettings) -> dict:
@@ -78,9 +98,12 @@ def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipS
     q = str(request.GET.get("q") or "").strip()
 
     all_subs = list(qs.order_by("-created_at")[:250])
+    kind_filter = str(request.GET.get("kind") or "").strip().lower()
+    match_filter = str(request.GET.get("match") or "").strip().lower()
     counts = {
         "total": len(all_subs),
         "completed": sum(1 for s in all_subs if s.status == ClipSubmission.STATUS_COMPLETED),
+        "kinds": {k: sum(1 for s in all_subs if s.kind == k) for k, _ in ClipSubmission.KIND_CHOICES},
         "unassigned": sum(
             1
             for s in all_subs
@@ -99,6 +122,12 @@ def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipS
         filtered = [s for s in filtered if s.status == status_filter]
     if assign_filter and assign_filter != "all":
         filtered = [s for s in filtered if s.assignment_status == assign_filter]
+    if kind_filter in {k for k, _ in ClipSubmission.KIND_CHOICES}:
+        filtered = [s for s in filtered if s.kind == kind_filter]
+    if match_filter == "none":
+        filtered = [s for s in filtered if not s.match_id]
+    elif match_filter.isdigit():
+        filtered = [s for s in filtered if s.match_id == int(match_filter)]
     if q:
         ql = q.lower()
         filtered = [
@@ -114,10 +143,15 @@ def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipS
             "id": m.id,
             "label": f"R{m.round_number} M{m.match_number}: {m.participant1_name or 'TBD'} vs {m.participant2_name or 'TBD'}",
             "state": m.state,
+            "p1": m.participant1_id,
+            "p2": m.participant2_id,
         }
         for m in Match.objects.filter(tournament=tournament, is_deleted=False)
         .order_by("-round_number", "-match_number")[:100]
     ]
+    suggestions = _suggest_matches(filtered[:100], matches)
+    for m in matches:
+        m.pop("p1"), m.pop("p2")
 
     participants = [
         {
@@ -158,7 +192,10 @@ def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipS
         "ready": clip_svc.drive_ready(clip_settings, tournament),
         "quota": quota,
         "stats": counts,
-        "submissions": [_serialize_submission(s) for s in filtered[:100]],
+        "submissions": [
+            {**_serialize_submission(s), "suggested_match_ids": suggestions.get(s.id, [])}
+            for s in filtered[:100]
+        ],
         "matches": matches,
         "participants": participants,
     }
@@ -388,6 +425,9 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
                     return Response({"error": "Registration not found."}, status=status.HTTP_404_NOT_FOUND)
                 submission.registration = reg_obj
 
+        if str(data.get("kind") or "") in {k for k, _ in ClipSubmission.KIND_CHOICES}:
+            submission.kind = data["kind"]
+
         requested_status = str(data.get("assignment_status") or "").strip().lower()
         if requested_status in {
             ClipSubmission.ASSIGNMENT_ASSIGNED,
@@ -395,12 +435,14 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
             ClipSubmission.ASSIGNMENT_REVIEWED,
         }:
             submission.assignment_status = requested_status
-        elif submission.match_id or submission.registration_id:
-            submission.assignment_status = ClipSubmission.ASSIGNMENT_ASSIGNED
-        else:
-            submission.assignment_status = ClipSubmission.ASSIGNMENT_REVIEWED
+        elif "match_id" in data or "registration_id" in data:
+            submission.assignment_status = (
+                ClipSubmission.ASSIGNMENT_ASSIGNED
+                if submission.match_id or submission.registration_id
+                else ClipSubmission.ASSIGNMENT_REVIEWED
+            )
 
-        submission.save(update_fields=["match", "registration", "assignment_status", "updated_at"])
+        submission.save(update_fields=["match", "registration", "kind", "assignment_status", "updated_at"])
         return Response({"ok": True, "submission": _serialize_submission(submission)})
 
 

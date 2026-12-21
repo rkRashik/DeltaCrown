@@ -213,6 +213,15 @@ class ClipSubmission(models.Model):
         (ASSIGNMENT_REVIEWED, "Reviewed"),
     ]
 
+    KIND_CLIP = "clip"
+    KIND_HIGHLIGHT = "highlight"
+    KIND_FULL_MATCH = "full_match"
+    KIND_CHOICES = [
+        (KIND_CLIP, "Short clip"),
+        (KIND_HIGHLIGHT, "Highlight"),
+        (KIND_FULL_MATCH, "Full match"),
+    ]
+
     MODE_DIRECT = "direct"
     MODE_PROXY = "proxy"
     MODE_CHOICES = [
@@ -273,6 +282,7 @@ class ClipSubmission(models.Model):
         default=ASSIGNMENT_UNASSIGNED,
         db_index=True,
     )
+    kind = models.CharField(max_length=16, choices=KIND_CHOICES, default=KIND_CLIP)
     original_filename = models.CharField(max_length=255)
     sanitized_filename = models.CharField(max_length=255)
     mime_type = models.CharField(max_length=120, default="video/mp4")
