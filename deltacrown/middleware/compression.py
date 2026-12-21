@@ -7,7 +7,13 @@ streaming and SSE responses are never touched. Django's GZipMiddleware appends r
 """
 from django.middleware.gzip import GZipMiddleware
 
-SKIP_PREFIXES = ("/files/", "/media/", "/static/", "/notifications/stream", "/api/notifications/stream", "/ws/")
+# Media, streams, and every route that carries a credential or one-time token in the path or body (OAuth, JWT,
+# password reset, quick-join and clip links): never worth BREACH exposure for a few hundred bytes.
+SKIP_PREFIXES = (
+    "/files/", "/media/", "/static/", "/notifications/stream", "/api/notifications/stream", "/ws/",
+    "/accounts/google/", "/accounts/reset/", "/accounts/password_", "/api/token/", "/api/auth/", "/j/", "/clips/",
+    "/accounts/login", "/accounts/logout", "/accounts/oauth", "/o/",
+)
 TEXT_TYPES = frozenset({
     "text/html", "application/json", "text/plain", "text/css", "application/javascript", "text/javascript",
     "application/xml", "text/xml", "image/svg+xml", "application/manifest+json",

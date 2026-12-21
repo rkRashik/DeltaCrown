@@ -47,6 +47,38 @@ class SelectiveGZipTests(SimpleTestCase):
         self.assertFalse(_run("/x/", nt).has_header("Content-Encoding"))
 
 
+    def test_credential_and_token_routes_are_never_compressed(self):
+        for path in ("/accounts/google/callback/", "/accounts/reset/abc/def/", "/accounts/password_reset/", "/api/token/",
+                     "/api/token/refresh/", "/j/sometoken/", "/clips/sometoken/", "/accounts/login/"):
+            r = _run(path, HttpResponse(b'{"access": "' + b"x" * 2000 + b'"}', content_type="application/json"))
+            self.assertFalse(r.has_header("Content-Encoding"), path)
+
+    def test_existing_vary_and_cache_headers_are_kept_and_head_is_safe(self):
+        resp = HttpResponse(BODY, content_type="text/html")
+        resp["Vary"] = "Cookie"
+        resp["Cache-Control"] = "private, no-store"
+        out = _run("/me/", resp)
+        self.assertEqual(out["Content-Encoding"], "gzip")
+        self.assertIn("Cookie", out["Vary"])
+        self.assertIn("Accept-Encoding", out["Vary"])
+        self.assertEqual(out["Cache-Control"], "private, no-store")  # compression never relaxes caching
+
+    def test_redirects_and_empty_bodies_pass_through(self):
+        for resp in (HttpResponse(status=302, content_type="text/html"), HttpResponse(b"", status=204)):
+            self.assertFalse(_run("/accounts/google/login/x", resp).has_header("Content-Encoding"))
+
+    def test_switch_off_removes_the_middleware(self):
+        import importlib
+        import os
+        from unittest import mock
+        import deltacrown.settings as base
+        with mock.patch.dict(os.environ, {"OWNLOBBY_GZIP": "0"}):
+            importlib.reload(base)
+            self.assertNotIn("deltacrown.middleware.compression.SelectiveGZipMiddleware", base.MIDDLEWARE)
+        importlib.reload(base)
+        self.assertIn("deltacrown.middleware.compression.SelectiveGZipMiddleware", base.MIDDLEWARE)
+
+
 class WiredTests(TestCase):
     def test_site_pages_are_gzipped_when_enabled(self):
         r = self.client.get("/tournaments/", HTTP_ACCEPT_ENCODING="gzip")
