@@ -101,6 +101,10 @@ jobs:
       - name: Homepage behavior and before-after SQL measurements (disposable PostgreSQL)
         run: |
           python manage.py test apps.siteui.tests.test_homepage_context_removal apps.siteui.tests.test_homepage_hero apps.siteui.tests.test_homepage_presentation --settings=deltacrown.settings_media_qa --keepdb --noinput --verbosity 1
+      - name: Response compression safety (pytest, reuses the disposable test database)
+        run: |
+          python -m pip install --no-cache-dir pytest==8.4.2 pytest-django==4.11.1
+          python -m pytest tests/test_response_compression.py -o addopts="" --reuse-db --ds=deltacrown.settings_media_qa --import-mode=importlib -p no:cacheprovider -q
       - name: Read-only LIVE public route smoke
         run: |
           python - <<'PY'
