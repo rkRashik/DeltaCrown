@@ -6,6 +6,16 @@
 {% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 
 {% block extra_css %}
+<style>
+.mcp-vids{display:grid;gap:8px}
+.mcp-vid{border:1px solid rgba(128,128,128,.25);border-radius:12px;overflow:hidden}
+.mcp-vid summary{list-style:none;display:flex;align-items:center;gap:10px;padding:10px 12px;cursor:pointer}
+.mcp-vid summary::-webkit-details-marker{display:none}
+.mcp-vid__play{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:rgba(128,128,128,.2)}
+.mcp-vid__play i{width:15px;height:15px}
+.mcp-vid__t{display:grid;font-size:13px}.mcp-vid__t small{opacity:.6;font-size:11px}
+.mcp-vid video{display:block;width:100%;aspect-ratio:16/9;background:#000;outline:0}
+</style>
 {{ block.super }}
 <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/match-center.css' %}?v={{ STATIC_VERSION }}">
@@ -80,6 +90,20 @@
       </section>
       {% endif %}
 
+      {% if match_clips %}
+      <section class="mcc-panel" aria-label="Match videos">
+        <div class="mcc-panel__h"><i data-lucide="clapperboard" class="mcc-ic"></i><h3>Videos</h3><span class="mcc-sub">{{ match_clips|length }}</span></div>
+        <div class="mcp-vids">
+          {% for c in match_clips %}
+          <details class="mcp-vid">
+            <summary><span class="mcp-vid__play"><i data-lucide="play"></i></span><span class="mcp-vid__t"><b>{{ c.get_kind_display }}</b>{% if c.submitted_by_user %}<small>by {{ c.submitted_by_user.username }}</small>{% endif %}</span></summary>
+            <video preload="none" controls playsinline controlsList="nodownload noplaybackrate" disablePictureInPicture disableRemotePlayback src="{% url 'tournaments:match_clip_stream' tournament.slug match.id c.session_uuid %}"></video>
+          </details>
+          {% endfor %}
+        </div>
+      </section>
+      {% endif %}
+
       <section class="mcc-panel" aria-label="Match info">
         <div class="mcc-panel__h"><i data-lucide="info" class="mcc-ic"></i><h3>Match info</h3></div>
         <ul class="mcp-kv">
@@ -130,6 +154,7 @@
 <script src="{% static 'tournaments/js/match-center.js' %}?v={{ STATIC_VERSION }}" defer></script>
 <script src="{% static 'js/chrome-autohide.js' %}?v={{ STATIC_VERSION }}" defer></script>
 <script nonce="{{ request.csp_nonce }}">
+  document.addEventListener('contextmenu', function (e) { if (e.target.closest('.mcp-vid video')) e.preventDefault(); });
 (function () {
   'use strict';
   const stateUrl = '{{ match_state_api_url|escapejs }}';

@@ -44,6 +44,7 @@ def _serialize_submission(sub: ClipSubmission) -> dict:
         "source": sub.source,
         "assignment_status": sub.assignment_status,
         "kind": sub.kind,
+        "is_published": sub.is_published,
         "submitted_by": getattr(user, "username", "") if user else "",
         "registration_id": reg.id if reg else None,
         "match_id": match.id if match else None,
@@ -428,6 +429,13 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
         if str(data.get("kind") or "") in {k for k, _ in ClipSubmission.KIND_CHOICES}:
             submission.kind = data["kind"]
 
+        if "published" in data:
+            want = bool(data["published"])
+            if want != submission.is_published:
+                if want and (submission.status != ClipSubmission.STATUS_COMPLETED or not submission.drive_file_id):
+                    return Response({"error": "Only finished uploads can be shown publicly."}, status=status.HTTP_400_BAD_REQUEST)
+                submission.is_published = want
+
         requested_status = str(data.get("assignment_status") or "").strip().lower()
         if requested_status in {
             ClipSubmission.ASSIGNMENT_ASSIGNED,
@@ -442,7 +450,7 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
                 else ClipSubmission.ASSIGNMENT_REVIEWED
             )
 
-        submission.save(update_fields=["match", "registration", "kind", "assignment_status", "updated_at"])
+        submission.save(update_fields=["match", "registration", "kind", "is_published", "assignment_status", "updated_at"])
         return Response({"ok": True, "submission": _serialize_submission(submission)})
 
 

@@ -546,6 +546,25 @@ def trash_drive_file(connection: GoogleDriveConnection, file_id: str) -> bool:
         return False
 
 
+def open_media_stream(connection: GoogleDriveConnection, file_id: str, range_header: str = ""):
+    """Open a streaming Drive download (honours Range). Caller must close the response."""
+    file_id = str(file_id or "").strip()
+    if not _FOLDER_ID_RE.fullmatch(file_id):
+        raise GoogleDriveError("This video has no Drive file.", status_code=404)
+    headers = {"Authorization": f"Bearer {ensure_valid_access_token(connection)}"}
+    if range_header:
+        headers["Range"] = range_header
+    try:
+        resp = requests.get(f"{GOOGLE_DRIVE_FILES_ENDPOINT}/{file_id}", params={"alt": "media", "supportsAllDrives": "true"},
+                            headers=headers, stream=True, timeout=REQUEST_TIMEOUT_SECONDS)
+    except requests.RequestException as exc:
+        raise GoogleDriveError("Video is temporarily unavailable.", status_code=502) from exc
+    if resp.status_code not in (200, 206):
+        resp.close()
+        raise GoogleDriveError("Video is temporarily unavailable.", status_code=404 if resp.status_code == 404 else 502)
+    return resp
+
+
 def verify_uploaded_file(
     connection: GoogleDriveConnection,
     *,
