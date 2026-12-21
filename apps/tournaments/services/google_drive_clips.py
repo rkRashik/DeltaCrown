@@ -574,7 +574,7 @@ def read_video_metadata(connection: GoogleDriveConnection, file_id: str) -> dict
         resp = requests.get(
             f"{GOOGLE_DRIVE_FILES_ENDPOINT}/{file_id}",
             params={
-                "fields": "id,name,size,mimeType,parents,webViewLink,trashed,videoMediaMetadata(durationMillis)",
+                "fields": "id,name,size,mimeType,parents,webViewLink,trashed,originalFilename,createdTime,videoMediaMetadata(durationMillis)",
                 "supportsAllDrives": "true",
             },
             headers={"Authorization": f"Bearer {access_token}"},
@@ -610,6 +610,8 @@ def read_video_metadata(connection: GoogleDriveConnection, file_id: str) -> dict
         "id": str(meta.get("id") or file_id),
         "parents": meta.get("parents") or [],
         "name": str(meta.get("name") or ""),
+        "original_filename": str(meta.get("originalFilename") or ""),
+        "created_time": str(meta.get("createdTime") or ""),
         "size": actual_size,
         "duration_ms": int(duration) if duration.isdecimal() and len(duration) <= 15 else None,
         "mime_type": str(meta.get("mimeType") or ""),

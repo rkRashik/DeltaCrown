@@ -11,6 +11,7 @@ from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_datetime
 from rest_framework import status
 from rest_framework.response import Response
 
@@ -431,6 +432,12 @@ class TOCClipImportView(TOCBaseView):
         if (meta["id"] != file_id or settings_obj.drive_folder_id not in meta["parents"]
                 or not meta["mime_type"].startswith("video/") or meta["size"] <= 0):
             return Response({"error": "Choose a video in this tournament?s configured Drive folder."}, status=400)
+        filename = meta["name"][:255]
+        original_filename = (meta.get("original_filename") or filename)[:255]
+        try:
+            uploaded_at = parse_datetime(meta.get("created_time") or "")
+        except ValueError:
+            uploaded_at = None
         with transaction.atomic():
             locked_settings = TournamentClipSettings.objects.select_for_update().get(pk=settings_obj.pk)
             if (locked_settings.drive_folder_id != settings_obj.drive_folder_id
@@ -445,12 +452,12 @@ class TOCClipImportView(TOCBaseView):
             now = timezone.now()
             clip = ClipSubmission.objects.create(
                 tournament=self.tournament, source=ClipSubmission.SOURCE_ORGANIZER_IMPORT, submitted_by_user=request.user,
-                original_filename=meta["name"][:255], sanitized_filename=meta["name"][:255],
-                drive_filename=meta["name"][:255], duration_ms=meta.get("duration_ms"),
+                original_filename=original_filename, sanitized_filename=filename,
+                drive_filename=filename, duration_ms=meta.get("duration_ms"),
                 file_size_bytes=meta["size"], bytes_uploaded=meta["size"], mime_type=meta["mime_type"],
                 drive_file_id=file_id, drive_folder_id=locked_settings.drive_folder_id,
                 drive_web_view_link=meta["web_view_link"], status=ClipSubmission.STATUS_COMPLETED,
-                completed_at=now, expires_at=now,
+                completed_at=uploaded_at if uploaded_at and timezone.is_aware(uploaded_at) else now, expires_at=now,
             )
         return Response({"session_uuid": str(clip.session_uuid)}, status=201)
 

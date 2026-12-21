@@ -1236,6 +1236,7 @@ def test_organizer_import_requires_existing_drive_access_and_deduplicates(monkey
     meta = {
         "id": file_id, "parents": [TEST_FOLDER_ID], "name": "Organizer final.mp4",
         "size": 400, "duration_ms": 3200, "mime_type": "video/mp4", "web_view_link": "",
+        "original_filename": "Before rename.mp4", "created_time": "2026-12-18T08:00:00Z",
     }
     lookup = Mock(return_value=meta)
     monkeypatch.setattr(gdrive, "read_video_metadata", lookup)
@@ -1255,7 +1256,9 @@ def test_organizer_import_requires_existing_drive_access_and_deduplicates(monkey
     assert submit().status_code == 201
     outcome = ClipSubmission.objects.get(drive_file_id=file_id)
     assert outcome.source == ClipSubmission.SOURCE_ORGANIZER_IMPORT
-    assert outcome.original_filename == outcome.drive_filename == "Organizer final.mp4"
+    assert outcome.original_filename == "Before rename.mp4"
+    assert outcome.drive_filename == "Organizer final.mp4"
+    assert outcome.completed_at.isoformat() == "2026-12-18T08:00:00+00:00"
     assert outcome.duration_ms == 3200
     assert outcome.reviewed_at is None and outcome.match_id is None and not outcome.is_published
     assert submit().status_code == 409
