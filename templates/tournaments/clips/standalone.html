@@ -70,7 +70,7 @@
         </div>
       {% else %}
         <div style="margin-top:.5rem">
-        {% include "tournaments/clips/_uploader_widget.html" with widget_id="standalone-clips-uploader" clips_enabled=clips_config.enabled publication_notice=clips_config.publicationNotice max_files_per_session=clips_config.maxFilesPerSession max_file_size_mb=clips_config.maxFileSizeMb clips_config_json="" %}
+        {% include "tournaments/clips/_uploader_widget.html" with widget_id="standalone-clips-uploader" require_name=True clips_enabled=clips_config.enabled publication_notice=clips_config.publicationNotice max_files_per_session=clips_config.maxFilesPerSession max_file_size_mb=clips_config.maxFileSizeMb clips_config_json="" %}
         </div>
       {% endif %}
 

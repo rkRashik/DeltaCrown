@@ -1,10 +1,10 @@
 {# Hub tab: Share Clips (registered players). Same uploader as the guest page. #}
-<div class="hx-page hx-page--narrow">
+<div class="hx-page hx-page--narrow hx-page--center">
   <header class="hx-head">
     <div>
       <h2>Share a clip</h2>
-      <p>Your video links to your profile and match.</p>
+      <p>Your clips are saved under your name and linked to your match.</p>
     </div>
   </header>
-  {% include "tournaments/clips/_uploader_widget.html" with widget_id="hub-clips-uploader" compact=True show_match_selector=True clips_enabled=clips_enabled publication_notice=clips_publication_notice max_files_per_session=clips_max_files_per_session max_file_size_mb=clips_max_file_size_mb clips_config_json=clips_config_json %}
+  {% include "tournaments/clips/_uploader_widget.html" with widget_id="hub-clips-uploader" compact=True hero=True show_match_selector=True clips_enabled=clips_enabled publication_notice=clips_publication_notice max_files_per_session=clips_max_files_per_session max_file_size_mb=clips_max_file_size_mb clips_config_json=clips_config_json %}
 </div>

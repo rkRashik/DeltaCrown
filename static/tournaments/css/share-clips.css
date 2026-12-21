@@ -344,3 +344,12 @@ html[data-theme="light"] .oc-logo-dark { display: none; }
   .oc-hero-art .oc-float, .oc-hero-art .oc-pulse, .oc-seal, .oc-row { animation: none; }
   .oc-btn, .oc-bar i { transition: none; }
 }
+
+/* ───────── Centered, calmer upload form ───────── */
+.oc-up { max-width: 26rem; margin-inline: auto; width: 100%; }
+.oc-fields { display: grid; gap: 0.8rem; padding: 1rem; border: 1px solid var(--oc-line); border-radius: 1.2rem; background: var(--oc-fill); }
+.oc-fields .oc-input, .oc-fields .oc-select { background: transparent; }
+.oc-field > span { font-weight: 600; color: var(--oc-text); }
+.oc-field em { font-style: normal; font-weight: 500; margin-left: 0.3rem; color: var(--oc-faint); }
+.oc-input:focus, .oc-select:focus { outline: none; border-color: var(--oc-gold-2); box-shadow: 0 0 0 3px color-mix(in srgb, var(--oc-gold-2) 22%, transparent); }
+.oc-clips-root.is-embedded .oc-hero-art { width: min(11rem, 55%); }

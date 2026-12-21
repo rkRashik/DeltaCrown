@@ -267,6 +267,7 @@ def test_guest_and_authenticated_session_init_associations_and_idempotency():
             init_url,
             data=json.dumps({
                 "guest_token": guest_token,
+                "guest_name": "Rafi",
                 "filename": "goal_clip.mp4",
                 "mime_type": "video/mp4",
                 "file_size_bytes": 1024 * 1024,
@@ -284,12 +285,22 @@ def test_guest_and_authenticated_session_init_associations_and_idempotency():
         assert sub_guest.submitted_by_user is None
         assert sub_guest.match is None
         assert sub_guest.assignment_status == ClipSubmission.ASSIGNMENT_UNASSIGNED
+        assert "_Rafi_" in sub_guest.sanitized_filename and sub_guest.client_note == "Rafi"
+
+        # A guest must say who they are
+        r_anon = guest_client.post(
+            init_url,
+            data=json.dumps({"guest_token": guest_token, "filename": "x.mp4", "mime_type": "video/mp4", "file_size_bytes": 1024, "idempotency_key": "guest-noname"}),
+            content_type="application/json",
+        )
+        assert r_anon.status_code == 400 and r_anon.json()["code"] == "name_required"
 
         # Duplicate request with same idempotency_key reuses session instead of creating a new Drive file
         r_dup = guest_client.post(
             init_url,
             data=json.dumps({
                 "guest_token": guest_token,
+                "guest_name": "Rafi",
                 "filename": "goal_clip.mp4",
                 "mime_type": "video/mp4",
                 "file_size_bytes": 1024 * 1024,
@@ -363,6 +374,7 @@ def test_validation_quotas_rate_limits_and_session_authorization():
         init_url,
         data=json.dumps({
             "guest_token": guest_token,
+            "guest_name": "Rafi",
             "filename": "payload.exe",
             "mime_type": "application/x-msdownload",
             "file_size_bytes": 1024,
@@ -376,6 +388,7 @@ def test_validation_quotas_rate_limits_and_session_authorization():
         init_url,
         data=json.dumps({
             "guest_token": guest_token,
+            "guest_name": "Rafi",
             "filename": "huge.mp4",
             "mime_type": "video/mp4",
             "file_size_bytes": 11 * 1024 * 1024,
@@ -394,6 +407,7 @@ def test_validation_quotas_rate_limits_and_session_authorization():
                 init_url,
                 data=json.dumps({
                     "guest_token": guest_token,
+                    "guest_name": "Rafi",
                     "filename": f"clip_{i}.mp4",
                     "mime_type": "video/mp4",
                     "file_size_bytes": 512 * 1024,
@@ -407,6 +421,7 @@ def test_validation_quotas_rate_limits_and_session_authorization():
             init_url,
             data=json.dumps({
                 "guest_token": guest_token,
+                "guest_name": "Rafi",
                 "filename": "clip_3.mp4",
                 "mime_type": "video/mp4",
                 "file_size_bytes": 512 * 1024,
@@ -445,6 +460,7 @@ def test_proxy_streaming_fallback_resume_and_server_verification():
             reverse("tournaments:clip_session_init"),
             data=json.dumps({
                 "guest_token": guest_token,
+                "guest_name": "Rafi",
                 "filename": "fallback_clip.mp4",
                 "mime_type": "video/mp4",
                 "file_size_bytes": total_size,
@@ -568,6 +584,7 @@ def test_expired_and_cancelled_sessions_release_quota():
             reverse("tournaments:clip_session_init"),
             data=json.dumps({
                 "guest_token": guest_token,
+                "guest_name": "Rafi",
                 "filename": "clip1.mp4",
                 "mime_type": "video/mp4",
                 "file_size_bytes": 600 * 1024 * 1024,
@@ -582,6 +599,7 @@ def test_expired_and_cancelled_sessions_release_quota():
         reverse("tournaments:clip_session_init"),
         data=json.dumps({
             "guest_token": guest_token,
+            "guest_name": "Rafi",
             "filename": "clip2.mp4",
             "mime_type": "video/mp4",
             "file_size_bytes": 600 * 1024 * 1024,
@@ -606,6 +624,7 @@ def test_expired_and_cancelled_sessions_release_quota():
             reverse("tournaments:clip_session_init"),
             data=json.dumps({
                 "guest_token": guest_token,
+                "guest_name": "Rafi",
                 "filename": "clip2.mp4",
                 "mime_type": "video/mp4",
                 "file_size_bytes": 600 * 1024 * 1024,
@@ -745,6 +764,7 @@ def test_upload_access_policy_modes_and_midflight_revocation():
             init_url,
             data=json.dumps({
                 "guest_token": guest_token,
+                "guest_name": "Rafi",
                 "filename": "anon.mp4",
                 "mime_type": "video/mp4",
                 "file_size_bytes": 512 * 1024,
@@ -784,6 +804,7 @@ def test_upload_access_policy_modes_and_midflight_revocation():
         init_url,
         data=json.dumps({
             "guest_token": guest_token,
+            "guest_name": "Rafi",
             "filename": "anon2.mp4",
             "mime_type": "video/mp4",
             "file_size_bytes": 512 * 1024,
@@ -800,6 +821,7 @@ def test_upload_access_policy_modes_and_midflight_revocation():
         init_url,
         data=json.dumps({
             "guest_token": guest_token,
+            "guest_name": "Rafi",
             "filename": "out.mp4",
             "mime_type": "video/mp4",
             "file_size_bytes": 512 * 1024,
@@ -820,6 +842,7 @@ def test_upload_access_policy_modes_and_midflight_revocation():
             init_url,
             data=json.dumps({
                 "guest_token": guest_token,
+                "guest_name": "Rafi",
                 "filename": "member.mp4",
                 "mime_type": "video/mp4",
                 "file_size_bytes": 512 * 1024,
@@ -903,7 +926,7 @@ def _guest_session(client, guest_token, *, size=1024 * 1024, name="clip.mp4", ur
     ):
         return client.post(
             reverse("tournaments:clip_session_init"),
-            data=json.dumps({"guest_token": guest_token, "filename": name, "mime_type": "video/mp4", "file_size_bytes": size}),
+            data=json.dumps({"guest_token": guest_token, "guest_name": "Rafi", "filename": name, "mime_type": "video/mp4", "file_size_bytes": size}),
             content_type="application/json",
         )
 

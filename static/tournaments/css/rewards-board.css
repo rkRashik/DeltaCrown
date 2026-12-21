@@ -44,9 +44,13 @@
 .ol-rewards-placement[data-rank="1"] p, .ol-rewards-placement[data-rank="1"] small { color: var(--olc-muted); }
 .ol-rewards-placement[data-rank="1"] h3 { font-size: clamp(16px, 4vw, 24px); }
 .ol-rewards-rank {
-  color: var(--olc-muted); font: 600 24px/1 var(--olc-display); font-variant-numeric: tabular-nums;
+  display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: rgb(255 255 255 / .07);
+  color: var(--olc-muted); font: 700 15px/1 var(--olc-display); font-variant-numeric: tabular-nums;
 }
-.ol-rewards-placement[data-rank="1"] .ol-rewards-rank { font-size: 44px; color: var(--olc-accent); }
+.ol-rewards-placement[data-rank="1"] .ol-rewards-rank { width: 46px; height: 46px; font-size: 22px; color: #1c1406; background: linear-gradient(135deg, #f1cf86, #cfa75a); box-shadow: 0 8px 20px -8px rgb(207 167 90 / .8); }
+.ol-rewards-placement[data-rank="2"] .ol-rewards-rank { color: #14161a; background: linear-gradient(135deg, #e6e9ee, #a9b0bb); }
+.ol-rewards-placement[data-rank="3"] .ol-rewards-rank { color: #1d1209; background: linear-gradient(135deg, #e0a878, #a9693a); }
+.ol-rewards-amounts > span { white-space: nowrap; }
 .ol-rewards-amounts { display: grid; max-width: 100%; gap: 2px 10px; text-align: end; justify-items: end; }
 .ol-rewards-amounts > span { font: 600 18px/1.1 var(--olc-display); font-variant-numeric: tabular-nums; }
 .ol-rewards-amounts small { color: var(--olc-muted); font: 500 12px/1.2 var(--olc-ui); }
@@ -83,7 +87,7 @@
   .ol-rewards-placement[data-rank="1"] {
     grid-row: span 2; grid-template-columns: auto minmax(0, 1fr); align-content: center; min-height: 136px; padding: 24px;
   }
-  .ol-rewards-placement[data-rank="1"] .ol-rewards-rank { grid-row: span 2; font-size: 64px; align-self: center; }
+  .ol-rewards-placement[data-rank="1"] .ol-rewards-rank { grid-row: span 2; width: 64px; height: 64px; font-size: 30px; align-self: center; }
   .ol-rewards-placement[data-rank="1"] .ol-rewards-amounts { justify-items: start; text-align: start; }
   .ol-rewards-podium:has([data-rank="1"]):not(:has([data-rank="2"], [data-rank="3"])) { grid-template-columns: 1fr; }
   .ol-rewards-podium:has([data-rank="1"]) [data-rank]:not([data-rank="1"],[data-rank="2"],[data-rank="3"]) { grid-column: 1 / -1; }
