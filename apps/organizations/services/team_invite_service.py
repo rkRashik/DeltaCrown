@@ -15,6 +15,7 @@ from dataclasses import dataclass
 
 from apps.organizations.models import Team, TeamMembership, TeamInvite, TeamMembershipEvent
 from apps.organizations.choices import MembershipStatus, MembershipEventType, TeamStatus
+from apps.organizations.services.roster_capacity import roster_full_message
 
 User = get_user_model()
 
@@ -129,6 +130,12 @@ class InviteConflictError(InviteServiceError):
                 f"({conflicting_team_name}). Leave that team first to accept this invitation."
             )
         )
+
+
+class InviteRosterFullError(InviteConflictError):
+    """The team has no room left for another player. A conflict subclass, so existing handlers return a 400."""
+    def __init__(self, message: str):
+        InviteServiceError.__init__(self, error_code="ROSTER_FULL", message=message, safe_message=message)
 
 
 def _assert_no_active_game_membership(user, team):
@@ -399,6 +406,9 @@ class TeamInviteService:
             raise InviteNotFoundError("Invite was withdrawn")
 
         _assert_no_active_game_membership(membership.user, membership.team)
+        full = roster_full_message(membership.team, membership.role)
+        if full:
+            raise InviteRosterFullError(full)
         
         # Accept: change status to ACTIVE
         membership.status = MembershipStatus.ACTIVE
