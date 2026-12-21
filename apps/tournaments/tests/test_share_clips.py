@@ -774,6 +774,40 @@ def test_toc_media_library_kind_filters_and_suggestions():
 
 
 @pytest.mark.django_db
+def test_publish_clip_shows_on_public_match_page(monkeypatch):
+    from apps.tournaments.services import google_drive_clips as gdrive
+
+    org = _make_user("org_pub")
+    tournament = _make_tournament(org, slug="pub-cup")
+    _connect_drive(org)
+    match = Match.objects.create(tournament=tournament, round_number=1, match_number=1, participant1_id=1,
+                                 participant1_name="Alpha", participant2_id=2, participant2_name="Bravo", state=Match.COMPLETED)
+    sub = ClipSubmission.objects.create(
+        tournament=tournament, source=ClipSubmission.SOURCE_HUB, match=match, original_filename="w.mp4",
+        sanitized_filename="w.mp4", file_size_bytes=1024, status=ClipSubmission.STATUS_COMPLETED,
+        drive_folder_id=TEST_FOLDER_ID, drive_file_id="DriveFileId0123456789abc",
+        expires_at=timezone.now() + timedelta(hours=1))
+    calls = []
+    monkeypatch.setattr(gdrive, "set_public_read", lambda conn, fid, public: calls.append((fid, public)))
+    c = Client()
+    c.force_login(org)
+    page = reverse("tournaments:match_detail", kwargs={"slug": tournament.slug, "match_id": match.id})
+    assert "drive.google.com/file/d/" not in Client().get(page).content.decode()
+    assign = reverse("toc_api:clips-submission-assign", kwargs={"slug": tournament.slug, "session_uuid": sub.session_uuid})
+    r = c.post(assign, data=json.dumps({"published": True}), content_type="application/json")
+    assert r.status_code == 200, r.content
+    assert r.json()["submission"]["is_published"] is True
+    assert "drive.google.com/file/d/DriveFileId0123456789abc/preview" in Client().get(page).content.decode()
+    c.post(assign, data=json.dumps({"published": False}), content_type="application/json")
+    assert "drive.google.com/file/d/" not in Client().get(page).content.decode()
+    c.post(assign, data=json.dumps({"published": True}), content_type="application/json")
+    c.delete(reverse("toc_api:clips-submission-delete", kwargs={"slug": tournament.slug, "session_uuid": sub.session_uuid}))
+    assert calls == [("DriveFileId0123456789abc", True), ("DriveFileId0123456789abc", False),
+                     ("DriveFileId0123456789abc", True), ("DriveFileId0123456789abc", False)]
+    assert not ClipSubmission.objects.filter(pk=sub.pk).exists()
+
+
+@pytest.mark.django_db
 def test_upload_access_policy_modes_and_midflight_revocation():
     org = _make_user("org_pol")
     member = _make_user("member_pol")

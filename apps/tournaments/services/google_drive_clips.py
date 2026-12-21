@@ -546,6 +546,30 @@ def trash_drive_file(connection: GoogleDriveConnection, file_id: str) -> bool:
         return False
 
 
+def set_public_read(connection: GoogleDriveConnection, file_id: str, public: bool) -> None:
+    """Share a file as anyone-with-link (view only) or remove that share. Raises GoogleDriveError."""
+    file_id = str(file_id or "").strip()
+    if not _FOLDER_ID_RE.fullmatch(file_id):
+        raise GoogleDriveError("This video has no Drive file to share.")
+    access_token = ensure_valid_access_token(connection)
+    headers = {"Authorization": f"Bearer {access_token}"}
+    url = f"{GOOGLE_DRIVE_FILES_ENDPOINT}/{file_id}/permissions"
+    try:
+        if public:
+            resp = requests.post(url, params={"supportsAllDrives": "true"}, headers=headers,
+                                 json={"role": "reader", "type": "anyone", "allowFileDiscovery": False},
+                                 timeout=REQUEST_TIMEOUT_SECONDS)
+            ok = resp.status_code in (200, 201)
+        else:
+            resp = requests.delete(f"{url}/anyoneWithLink", params={"supportsAllDrives": "true"}, headers=headers,
+                                   timeout=REQUEST_TIMEOUT_SECONDS)
+            ok = resp.status_code in (200, 204, 404)  # 404: already not shared
+    except requests.RequestException as exc:
+        raise GoogleDriveError("Google Drive could not be reached. Try again.") from exc
+    if not ok:
+        raise GoogleDriveError("Google Drive refused to change sharing for this video.")
+
+
 def verify_uploaded_file(
     connection: GoogleDriveConnection,
     *,

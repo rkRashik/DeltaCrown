@@ -246,7 +246,7 @@
       const sug = !r.match_id && done ? (r.suggested_match_ids || []).map((id) =>
         `<button type="button" class="mlib-sug" data-act="quick" data-i="${i}" data-m="${id}" title="Link to ${esc(matchLabel(id))}">&rarr; ${esc(matchLabel(id).split(':')[0])}</button>`).join('') : '';
       const thumb = done
-        ? `<button type="button" class="mlib-thumb" data-kind="${esc(r.kind)}" data-act="open" data-i="${i}" aria-label="Play ${esc(r.original_filename)}"><span class="mlib-tag">${esc(KIND[r.kind] || 'Clip')}</span><span class="mlib-play"><i data-lucide="play" class="w-5 h-5"></i></span><span class="mlib-size">${formatBytes(r.file_size_bytes)}</span></button>`
+        ? `<button type="button" class="mlib-thumb" data-kind="${esc(r.kind)}" data-act="open" data-i="${i}" aria-label="Play ${esc(r.original_filename)}"><span class="mlib-tag">${esc(KIND[r.kind] || 'Clip')}${r.is_published ? ' · Public' : ''}</span><span class="mlib-play"><i data-lucide="play" class="w-5 h-5"></i></span><span class="mlib-size">${formatBytes(r.file_size_bytes)}</span></button>`
         : `<div class="mlib-thumb" data-kind="${esc(r.kind)}" style="cursor:default"><span class="mlib-tag">${esc(r.status)}</span><i data-lucide="${r.status === 'failed' || r.status === 'expired' ? 'alert-triangle' : 'upload-cloud'}" class="w-6 h-6 opacity-60"></i></div>`;
       return `<article class="mlib-card">${thumb}<div class="p-3 space-y-1.5">
         <p class="text-xs font-bold text-white truncate" title="${esc(r.original_filename)}">${esc(r.original_filename)}</p>
@@ -262,6 +262,8 @@
     $('#clips-pl-name').textContent = r.original_filename;
     $('#clips-pl-meta').textContent = `${r.submitted_by ? '@' + r.submitted_by : 'Guest'} · ${formatBytes(r.file_size_bytes)} · ${cur + 1}/${rows.length}`;
     $('#clips-pl-note').textContent = r.client_note || '';
+    $('#clips-pl-public').checked = !!r.is_published;
+    syncPublic();
     $('#clips-pl-match').innerHTML = opts(matchList, 'No match', r.match_id);
     $('#clips-pl-player').innerHTML = opts(playerList, 'No player', r.registration_id);
     $('#clips-pl-sug').innerHTML = (r.suggested_match_ids || []).map((id) =>
@@ -270,6 +272,13 @@
     const d = $('#clips-pl-drive');
     d.href = r.drive_web_view_link || '#';
     d.classList.toggle('hidden', !r.drive_web_view_link);
+  }
+
+  function syncPublic() {
+    const box = $('#clips-pl-public');
+    const has = !!$('#clips-pl-match').value;
+    box.disabled = !has;
+    if (!has) box.checked = false;
   }
 
   function openPlayer(i) {
@@ -300,6 +309,7 @@
         match_id: $('#clips-pl-match').value || null,
         registration_id: $('#clips-pl-player').value || null,
         kind,
+        published: $('#clips-pl-public').checked,
       });
       toast('Saved.', 'success');
       // go to the next video that still needs a match, else just the next one
@@ -340,13 +350,15 @@
       const r = rows[Number(el.dataset.i)];
       try { await post(r.session_uuid, { match_id: el.dataset.m }); toast('Linked to match.', 'success'); refresh({ force: true }); }
       catch (e) { toast((e && e.message) || 'Could not link.', 'error'); }
-    } else if (act === 'pick') $('#clips-pl-match').value = el.dataset.m;
+    } else if (act === 'pick') { $('#clips-pl-match').value = el.dataset.m; syncPublic(); }
     else if (act === 'save') savePlayer();
     else if (act === 'prev') step(-1);
     else if (act === 'next') step(1);
     else if (act === 'remove') removePlayer();
     else if (act === 'close') $('#clips-player').close();
   });
+
+  document.addEventListener('change', (ev) => { if (ev.target.id === 'clips-pl-match') syncPublic(); });
 
   document.addEventListener('keydown', (ev) => {
     const dlg = $('#clips-player');

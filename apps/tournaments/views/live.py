@@ -1333,6 +1333,13 @@ class MatchDetailView(DetailView):
 
         context['tournament'] = tournament
 
+        from apps.tournaments.models.clip import ClipSubmission
+        context['match_clips'] = list(
+            ClipSubmission.objects.filter(
+                match=match, is_published=True, status=ClipSubmission.STATUS_COMPLETED
+            ).exclude(drive_file_id="").order_by("kind", "-completed_at")[:6]
+        )
+
         # ── Round label ──
         context['round_label'] = _build_round_label(match, tournament)
 
