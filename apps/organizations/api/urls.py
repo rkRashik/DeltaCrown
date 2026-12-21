@@ -54,6 +54,7 @@ urlpatterns = [
     
     # Team Manage HQ (Journey 3 - Backend)
     path('teams/<str:slug>/detail/', team_manage.team_detail, name='team_manage_detail'),
+    path('teams/<str:slug>/lookup/', team_manage.team_lookup, name='team_manage_lookup'),
     path('teams/<str:slug>/members/add/', team_manage.add_member, name='team_manage_add_member'),
     path('teams/<str:slug>/members/<int:membership_id>/role/', team_manage.change_role, name='team_manage_change_role'),
     path('teams/<str:slug>/members/<int:membership_id>/remove/', team_manage.remove_member, name='team_manage_remove_member'),

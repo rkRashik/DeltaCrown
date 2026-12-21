@@ -67,6 +67,7 @@ def api_login_required(view_func):
 
 from apps.games.models import Game
 from apps.organizations.models import Team, TeamCompetitiveSettings, TeamMembership, TeamMembershipEvent, TeamInvite
+from apps.organizations.services.roster_capacity import roster_full_message
 from apps.organizations.choices import MembershipRole, MembershipStatus, TeamStatus, MembershipEventType, RosterSlot
 from apps.accounts.models import User
 from apps.organizations.services.hub_cache import invalidate_hub_cache
@@ -293,6 +294,16 @@ def competitive_settings(request, slug):
         "team": {"id": team.pk, "name": team.name, "slug": team.slug},
         "settings": _competitive_settings_payload(settings_obj, team=team, user=request.user),
     })
+
+
+@require_http_methods(["GET"])
+@api_login_required
+def team_lookup(request, slug):
+    """GET /api/vnext/teams/<slug>/lookup/ - id and name of a public active team (used to address a direct challenge)."""
+    team = Team.objects.filter(slug=slug, status=TeamStatus.ACTIVE, visibility='PUBLIC').only('id', 'name', 'slug').first()
+    if team is None:
+        return JsonResponse({'error': 'Team not found'}, status=404)
+    return JsonResponse({'id': team.id, 'name': team.name, 'slug': team.slug})
 
 
 @require_http_methods(["GET"])
@@ -536,6 +547,9 @@ def add_member(request, slug):
         }, status=400)
     
     # roster_locked is not checked here: admin-initiated adds bypass the lock by design.
+    full = roster_full_message(team, role)
+    if full:
+        return JsonResponse({'error': full, 'error_code': 'ROSTER_FULL'}, status=400)
     # Create membership
     membership = TeamMembership.objects.create(
         team=team,
@@ -2425,7 +2439,8 @@ def discord_chat_messages(request, slug):
     is_member = team.vnext_memberships.filter(
         user=request.user, status='ACTIVE',
     ).exists()
-    is_manager = team.created_by_id == request.user.id or request.user.is_superuser
+    # Team admins (including organization staff) pass the same gate as the page itself.
+    is_manager = _can_access_team_hq(team, request.user)
     if not is_member and not is_manager:
         return JsonResponse({'error': 'Team members only'}, status=403)
 
@@ -2503,7 +2518,8 @@ def discord_chat_send(request, slug):
     is_member = team.vnext_memberships.filter(
         user=request.user, status='ACTIVE',
     ).exists()
-    is_manager = team.created_by_id == request.user.id or request.user.is_superuser
+    # Team admins (including organization staff) pass the same gate as the page itself.
+    is_manager = _can_access_team_hq(team, request.user)
     if not is_member and not is_manager:
         return JsonResponse({'error': 'Team members only'}, status=403)
 
@@ -2648,7 +2664,8 @@ def community_data(request, slug):
     is_member = team.vnext_memberships.filter(
         user=request.user, status='ACTIVE',
     ).exists()
-    is_manager = team.created_by_id == request.user.id or request.user.is_superuser
+    # Team admins (including organization staff) pass the same gate as the page itself.
+    is_manager = _can_access_team_hq(team, request.user)
     if not is_member and not is_manager:
         return JsonResponse({'error': 'Team members only'}, status=403)
 
@@ -3093,6 +3110,9 @@ def offer_action(request, slug, request_id):
                 'error_code': exc.error_code,
             }, status=400)
 
+        full = roster_full_message(team)
+        if full:
+            return JsonResponse({'error': full, 'error_code': 'ROSTER_FULL'}, status=400)
         membership = TeamMembership.objects.create(
             team=team,
             user=request.user,
@@ -3226,6 +3246,9 @@ def review_join_request(request, slug, request_id):
             jr.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'updated_at'])
             return JsonResponse({'success': True, 'message': 'User is already a member.'})
 
+        full = roster_full_message(team)
+        if full:
+            return JsonResponse({'error': full, 'error_code': 'ROSTER_FULL'}, status=400)
         TeamMembership.objects.create(
             team=team,
             user=jr.user,

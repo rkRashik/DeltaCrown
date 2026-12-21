@@ -1762,6 +1762,8 @@ TEAM_VNEXT_ROUTING_MODE = os.getenv('TEAM_VNEXT_ROUTING_MODE', 'vnext_only')
 # Example: [123, 456, 789] for gradual rollout
 # Only applies when ROUTING_MODE="auto"
 TEAM_VNEXT_TEAM_ALLOWLIST = []
+# Block joins past the game's max roster size (players and substitutes). Off until existing over-limit teams are reviewed.
+TEAM_ROSTER_CAP_ENFORCED = os.getenv('TEAM_ROSTER_CAP_ENFORCED', 'False').lower() == 'true'
 
 # -----------------------------------------------------------------------------
 # Leaderboards Feature Flags (Phase E)

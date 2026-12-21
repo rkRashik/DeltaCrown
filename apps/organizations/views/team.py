@@ -377,12 +377,13 @@ def team_manage(request, team_slug, org_slug=None):
 
         # ── Economy context (Phase 4) ──
         wallet_context = None
-        if is_owner or is_org_ceo:
+        # Only the viewer's own wallet, and never on an organization team: the old code showed the creator's
+        # personal balance to anyone with owner or CEO authority.
+        if is_owner and not team.organization_id:
             try:
                 from apps.economy.models import DeltaCrownWallet
-                owner_user = team.created_by
                 wallet = DeltaCrownWallet.objects.filter(
-                    profile=owner_user.profile
+                    profile=request.user.profile
                 ).first()
                 if wallet:
                     wallet_context = {
