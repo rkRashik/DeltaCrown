@@ -2920,3 +2920,13 @@ html.hub-sheet-open, html.hub-sheet-open body { overflow: hidden; }
 .hx-ann__a { display: flex; flex-wrap: wrap; gap: 8px; }
 .hx-ann__go { text-decoration: none; }
 @media (prefers-reduced-motion: reduce) { .fx-card, .fx-pill.is-live > i { transition: none; animation: none; } }
+
+/* ── Home schedule tile: a small timeline, label then date ── */
+.hx-tile:has(.hx-miles:not([hidden])) { flex-basis: 100%; cursor: default; }
+.hx-tile .hx-link { font-weight: 700; color: var(--olc-accent-text); }
+.hx-miles { position: relative; display: grid; gap: 14px; width: 100%; margin: 10px 0 2px; padding-left: 22px; font-size: 13px; }
+.hx-miles::before { content: ""; position: absolute; left: 4px; top: 8px; bottom: 8px; width: 2px; border-radius: 2px; background: var(--olc-rule-strong, var(--olc-rule)); }
+.hx-miles li { position: relative; display: grid; gap: 1px; color: var(--olc-muted); font-weight: 600; }
+.hx-miles li::before { content: ""; position: absolute; left: -22px; top: 4px; width: 10px; height: 10px; border-radius: 50%; background: var(--olc-raised); box-shadow: 0 0 0 2px var(--olc-accent); }
+.hx-miles li:first-child::before { background: var(--olc-accent); }
+.hx-miles time { font-size: 14.5px; font-weight: 650; color: var(--olc-ink); font-variant-numeric: tabular-nums; }
