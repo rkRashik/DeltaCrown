@@ -781,6 +781,11 @@ def test_toc_media_library_kind_filters_and_suggestions():
     assert mine.reviewed_at and mine.reviewed_by_id == org.id
     assert mine.original_filename == "mine.mp4" and mine.match_id == m1.id and not mine.is_published
     assert [row["display_title"] for row in c.get(url, {"queue": "reviewed", "q": "Final"}).json()["submissions"]] == ["Final goal"]
+    other_match = Match.objects.get(tournament=tournament, match_number=2)
+    assert c.post(assign, {"match_id": other_match.id, "confirmed_previous_match": m1.id},
+                  content_type="application/json").status_code == 200
+    mine.refresh_from_db()
+    assert mine.match_id == other_match.id and mine.reviewed_by_id == org.id and not mine.is_published
 
 
 @pytest.mark.django_db
