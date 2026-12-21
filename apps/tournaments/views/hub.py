@@ -3161,7 +3161,7 @@ def _get_avatar_url(user):
     if not user:
         return "https://ui-avatars.com/api/?name=%3F%3F&background=0A0A0E&color=fff&size=64"
     try:
-        avatar = user.profile.get_avatar_url()
+        avatar = user.profile.get_avatar_url("icon")
         if avatar:
             return _normalize_media_url(avatar)
     except Exception:
@@ -5281,7 +5281,7 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                     elif s.user_id:
                         profile = getattr(s.user, 'profile', None)
                         name = (getattr(profile, 'display_name', '') or s.user.get_full_name() or s.user.username) if s.user else f'User #{s.user_id}'
-                        logo_url = _normalize_media_url(profile.get_avatar_url()) if profile else ''
+                        logo_url = _normalize_media_url(profile.get_avatar_url("icon")) if profile else ''
                         is_you = s.user_id == request.user.id
 
                     # Compute recent form (last 5 match results within THIS group only)
@@ -6563,7 +6563,7 @@ class HubParticipantsAPIView(LoginRequiredMixin, View):
                             continue
                         avatar = ''
                         if hasattr(member.user, 'profile'):
-                            avatar = _normalize_media_url(member.user.profile.get_avatar_url())
+                            avatar = _normalize_media_url(member.user.profile.get_avatar_url("icon"))
                         slots.append({
                             'initial': (member.user.get_full_name() or member.user.username)[:1].upper(),
                             'avatar_url': avatar,

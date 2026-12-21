@@ -68,7 +68,7 @@ def test_derivative_authorization_matches_the_original_route_for_profile_avatars
     mine = Client()
     mine.force_login(owner)
     response = mine.get(url)
-    assert response.status_code == 200 and response["Cache-Control"] == "private, no-cache"
+    assert response.status_code == 200 and response["Cache-Control"] == derivatives.BOUNDED_CACHE  # public profile: bounded
     etag = response["ETag"]
     _close(response)
     assert mine.get(url, HTTP_IF_NONE_MATCH=etag).status_code == 304
@@ -76,7 +76,9 @@ def test_derivative_authorization_matches_the_original_route_for_profile_avatars
     PrivacySettings.objects.update_or_create(user_profile=profile, defaults={"is_private_account": True})
     assert stranger.get(original).status_code == 404  # private account: the original refuses a stranger ...
     assert stranger.get(url).status_code == 404 and stranger.get(url, HTTP_IF_NONE_MATCH=etag).status_code == 404
-    assert mine.get(url, HTTP_IF_NONE_MATCH=etag).status_code == 304  # ... and so does the derivative, validator or not
+    private_304 = mine.get(url, HTTP_IF_NONE_MATCH=etag)
+    assert private_304.status_code == 304  # ... and so does the derivative, validator or not
+    assert private_304["Cache-Control"] == "private, no-cache"  # a private account is never given a freshness window
 
 
 def test_commerce_artwork_follows_the_record_active_state(db, stored):

@@ -1315,7 +1315,7 @@ class TOCParticipantService:
         try:
             profile = getattr(user, 'profile', None)
             if profile:
-                return profile.get_avatar_url() or ''
+                return profile.get_avatar_url("icon") or ''
         except Exception:
             return ''
         return ''

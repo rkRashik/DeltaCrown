@@ -132,6 +132,10 @@ jobs:
       - name: Tournament registration, bracket, results and notification QA (disposable DB)
         run: |
           python manage.py test apps.tournaments.tests.test_registration_dc_payment.RegistrationDeltaCoinPaymentTests apps.tournaments.tests.test_sprint3_live_tournament_views.TournamentBracketViewTests apps.tournaments.tests.test_sprint3_live_tournament_views.TournamentResultsViewTests apps.mobile_api.tests.test_notifications.MobileNotificationEndpointTests --settings=deltacrown.settings_media_qa --keepdb --noinput --verbosity 1
+      - name: Avatar derivative URLs, caching and privacy (pytest, reuses the disposable test database)
+        run: |
+          python -m pip install --no-cache-dir pytest==8.4.2 pytest-django==4.11.1
+          python -m pytest apps/common/tests/test_avatar_derivative_urls.py -o addopts="" --reuse-db --ds=deltacrown.settings_media_qa --import-mode=importlib -p no:cacheprovider -q
       - name: Reliability and workflow regressions (pytest, one disposable PostgreSQL)
         # One invocation on purpose: every pytest run recreates the test database (~3.5 min of
         # migrations), and four separate steps exhausted this job's 25-minute timeout.

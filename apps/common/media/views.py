@@ -156,12 +156,13 @@ def _derivative(request, label, field_name, pk, variant, ver, gate):
         raise Http404
     original = reverse('governed_media', args=[model._meta.label_lower, field_name, str(obj.pk)])
     response = None
-    current = variant in derivatives.VARIANTS and derivatives.allowed(field) and ver == derivatives.version(blob.name)
+    current = (variant in derivatives.variants_for(model._meta.label_lower, field_name)
+               and derivatives.allowed(field) and ver == derivatives.version(blob.name))
     # Never `public` (no purgeable shared cache exists). Public-intended artwork may be reused by the browser for
     # 15 minutes; visibility/privacy-dependent artwork must revalidate every time. Either way the validator is the
     # content version, so an unchanged image costs a 304, not bytes, and authorization always runs first.
     etag = f'"{ver}-{variant}"'
-    cache = derivatives.cache_control(field) if derivatives.allowed(field) else 'private, no-cache'
+    cache = derivatives.response_cache_control(obj, model._meta.label_lower, field_name) if derivatives.allowed(field) else 'private, no-cache'
     if current and request.headers.get('If-None-Match') == etag:
         response = HttpResponseNotModified()
     elif current:

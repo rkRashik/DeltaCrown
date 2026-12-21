@@ -899,7 +899,7 @@ class TournamentBracketView(DetailView):
                     from apps.accounts.models import User
                     for u in User.objects.filter(id__in=pids).select_related('profile').only('id', 'username', 'profile__avatar', 'profile__google_avatar_url'):
                         try:
-                            logo = u.profile.get_avatar_url() or ''
+                            logo = u.profile.get_avatar_url("icon") or ''
                         except Exception:
                             logo = ''
                         teams_map[u.id] = {'name': u.username, 'logo': logo, 'tag': ''}
@@ -943,7 +943,7 @@ class TournamentBracketView(DetailView):
 
                 for u in User.objects.filter(id__in=missing_slot_ids).select_related('profile').only('id', 'username', 'profile__avatar', 'profile__google_avatar_url'):
                     try:
-                        logo = u.profile.get_avatar_url() or ''
+                        logo = u.profile.get_avatar_url("icon") or ''
                     except Exception:
                         logo = ''
                     teams_map[u.id] = {'name': u.username, 'logo': logo, 'tag': ''}
@@ -1415,7 +1415,7 @@ class MatchDetailView(DetailView):
                 try:
                     profile = getattr(user, 'profile', None)
                     if profile:
-                        avatar_url = profile.get_avatar_url() or ''
+                        avatar_url = profile.get_avatar_url("icon") or ''
                 except (AttributeError, ValueError):
                     pass
                 return username or 'unknown', display, avatar_url
@@ -1619,12 +1619,12 @@ class MatchDetailView(DetailView):
         participant2 = context.get('participant2')
         if not team1_logo and participant1 is not None:
             try:
-                team1_logo = participant1.profile.get_avatar_url() or ''
+                team1_logo = participant1.profile.get_avatar_url("icon") or ''
             except (AttributeError, ValueError):
                 team1_logo = ''
         if not team2_logo and participant2 is not None:
             try:
-                team2_logo = participant2.profile.get_avatar_url() or ''
+                team2_logo = participant2.profile.get_avatar_url("icon") or ''
             except (AttributeError, ValueError):
                 team2_logo = ''
 

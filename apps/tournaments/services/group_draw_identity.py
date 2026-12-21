@@ -13,7 +13,7 @@ def draw_identity(user, team):
     if user:
         profile = getattr(user, "profile", None)
         name = getattr(profile, "display_name", None) or user.get_full_name() or user.username
-        return {"name": name, "display_name": name, "avatar_url": (profile.get_avatar_url() or "") if profile else ""}
+        return {"name": name, "display_name": name, "avatar_url": (profile.get_avatar_url("icon") or "") if profile else ""}
     return {"name": "", "display_name": "", "avatar_url": ""}
 
 
