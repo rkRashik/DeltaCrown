@@ -123,6 +123,29 @@ Privacy: no `immutable`, no long max-age. A revocation reaches an already-loaded
 - Not done: tournament/team thumbnails already use derivative tags where templates import them (about 19 templates); remaining non-avatar `.url` call sites were not audited again. ICC-profile conversion to sRGB for wide-gamut photos is not done (profile is dropped). Team-tournament Hub pages and WebSocket traffic were not probed.
 - Rollout order (owner approval at each step, none taken): merge #133, #134 (watch `/healthz/`, one page, SSE, compare bytes) then #135/#136; run the avatar backfill in small batches; set the flag; watch Render bandwidth and Supabase egress for 3 days; rollback = unset flag / `OWNLOBBY_GZIP=0` / revert.
 
+## Phase 3 release readiness (2026-12-21)
+
+**Integration:** #132-#136 merged into a throwaway branch with no conflicts; both overlapping files kept every fix (`compression_bench.py` identical in #132/#134; `derivatives.py` has `FIELD_VARIANTS`, `variants_for`, bounded cache and `exif_transpose` together). 98 targeted tests passed on the combined tree (compression, roster, avatar URLs, upload quality, derivative policy, CDN, list images, isolation) plus the origin-governor suite (17).
+**CI coverage:** each PR adds its own regression step to `ownlobby-linux-smoke.yml` at a distinct anchor so merges stay conflict-free (#133 extends the account-regressions `manage.py test` line; #134-#136 add a pytest step with `--reuse-db` on the already-created `ownlobby_test`).
+**Hardening done after review:** #136 backfill enforces the source budget **before** each record (all fields of the record counted; a record larger than the budget stops the run with its pk instead of being skipped), the cursor never passes a failed record, failed/deferred pks are printed as `retry: --pk ...`, arguments are validated (`--max-source-mb`, `--sleep` 0-60 s, `--max-errors`, `--pk`), and the run aborts after N consecutive provider failures (outage/throttling). #134 now also skips OAuth, JWT, password-reset, quick-join and clip-link routes; tests cover `no-transform`, SSE/streaming, WebSocket-style prefixes (WebSocket scope never reaches Django middleware), `Vary`/`Cache-Control` preservation, redirects and the `OWNLOBBY_GZIP=0` switch. #135 adds tests for flag-off URL identity, stale versions after re-upload (redirect to the authorized original, no stale bytes), private-account 404 with and without a validator, and evidence/payment/KYC never derivative-eligible or cacheable.
+
+### Staged rollout (owner approval at each step; ChatGPT verifies, merges, deploys)
+- **Stage A:** #132 (docs), #133 (roster fix), #134 (compression) after a baseline capture of live `Content-Encoding`, response sizes and CPU/RAM; rollback `OWNLOBBY_GZIP=0` or revert.
+- **Stage B:** #135, #136 after integration checks; `OWNLOBBY_PUBLIC_DERIVATIVES` stays **off**, so URLs and behaviour are unchanged.
+- **Stage C (only when Supabase storage access is restored):** dry run; one explicitly approved bounded batch (`--max-source-mb`, `--sleep`, `--limit`, small first); verify coverage (derivative exists for every avatar served); then enable the flag; watch Render bandwidth and Supabase egress for 3 days. Rollback: unset the flag.
+
+## Remaining program (not started; Phase 4+)
+
+| ID | Work | Why / evidence | Acceptance |
+|---|---|---|---|
+| DB-02 | Database query and pooler egress reduction: Detail N+1 (100 queries, 93 KB), Hub/TOC read amplification, projection with `only()`, shared per-tournament caches, slim per-request user/session reads | E3-E6 | `assertNumQueries` pins, probe DB bytes down 50%+ |
+| MED-07 | Platform-wide non-avatar media: team/org/tournament/game/shop art through derivatives, remaining raw `.url` call sites, CSS backgrounds | audit gap | per-page image bytes before/after |
+| MED-08 | Responsive delivery and future upload policy: `srcset`/`sizes`/lazy/decoding, decide whether to cap stored originals for new public uploads | owner decision | templates tests, upload policy doc |
+| MED-09 | ICC/sRGB colour correctness: convert embedded profiles to sRGB before dropping them; test wide-gamut samples | derivatives drop profiles | colour-delta test |
+| RT-01 | WebSocket and polling efficiency: ETag/304 or shared cache for Hub state, consolidate `state`/`unified`/`announcements`, back-off, WS fallback polling rates | E5 | queries per viewer-hour down 5x |
+| BOT-01..03, SEC-01..06 | Bot classification, trusted-proxy IP, abuse controls, authorization sweep, headers/dependency audit | listed above | per task |
+| MON-01 | Bandwidth monitoring and budget alerts: daily Render bandwidth and Supabase egress snapshot, 50/75/90% alerts of the free quota, post-deploy comparison checklist | no alerting today | alert fires in a dry run; runbook |
+
 ## Existing vs missing media optimization
 
 | Capability | State | Evidence |
