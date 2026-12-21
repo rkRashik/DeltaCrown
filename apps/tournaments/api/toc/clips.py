@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 
+from django.conf import settings
 from django.core.cache import cache
 from django.core.paginator import Paginator
 from django.db import transaction
@@ -177,7 +178,16 @@ def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipS
         .order_by("id")[:200]
     ]
 
+    picker = None
+    if (is_org and conn and conn.is_usable and clip_settings.drive_folder_id
+            and getattr(settings, "GOOGLE_DRIVE_PICKER_API_KEY", "")
+            and getattr(settings, "GOOGLE_DRIVE_PICKER_APP_ID", "")
+            and getattr(settings, "GOOGLE_OAUTH_CLIENT_ID", "")):
+        picker = {"developer_key": settings.GOOGLE_DRIVE_PICKER_API_KEY,
+                  "app_id": settings.GOOGLE_DRIVE_PICKER_APP_ID,
+                  "client_id": settings.GOOGLE_OAUTH_CLIENT_ID}
     return {
+        "picker": picker,
         "settings": {
             "enabled": bool(clip_settings.enabled),
             "access_policy": clip_settings.access_policy or TournamentClipSettings.ACCESS_ANYONE_WITH_LINK,

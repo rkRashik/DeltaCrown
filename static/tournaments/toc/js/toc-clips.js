@@ -104,6 +104,7 @@
     const previousGroup = group.value;
     group.innerHTML = opts((data.groups || []).map(({id, name}) => ({id, label: name})), 'All groups', Number(previousGroup));
     $('#clips-group-field').hidden = !data.groups?.length;
+    prepareDrivePicker(data.picker);
     $('#clips-import-panel').hidden = !drive.can_authorize_oauth || !drive.connected || !s.drive_folder_id;
     renderSetup(drive, s, link, Boolean(dashData.ready));
 
@@ -425,6 +426,79 @@
     if (ev.target && ev.target.id === 'clips-player') $('#clips-pl-frame').src = 'about:blank';
   }, true);
 
+  let pickerReady;
+  let pickerConfig;
+  function loadPickerScript(url) {
+    return new Promise((resolve, reject) => {
+      const script = document.createElement('script');
+      script.src = url;
+      script.async = true;
+      script.onload = resolve;
+      script.onerror = reject;
+      document.head.append(script);
+    });
+  }
+
+  function prepareDrivePicker(config) {
+    pickerConfig = config;
+    const button = $('#clips-picker');
+    button.hidden = !config;
+    if (!config || pickerReady) return;
+    pickerReady = Promise.all([
+      loadPickerScript('https://apis.google.com/js/api.js'),
+      loadPickerScript('https://accounts.google.com/gsi/client'),
+    ]).then(() => new Promise((resolve, reject) => {
+      window.gapi.load('picker', {callback: resolve, onerror: reject, timeout: 8000, ontimeout: reject});
+    })).then(() => { button.disabled = false; }).catch(() => {
+      button.hidden = true;
+    });
+  }
+
+  async function importClip(fileId) {
+    await API.post('clips/import/', {file_id: fileId});
+    await selectQueue('needs_review');
+    toast('Video added to Needs Review.', 'success');
+  }
+
+  document.addEventListener('click', (event) => {
+    const button = event.target.closest('#clips-picker');
+    const config = pickerConfig;
+    if (!button || button.disabled || !config) return;
+    const picker = window.google.picker;
+    const driveScope = 'https://www.googleapis.com/auth/drive.file';
+    const tokenClient = window.google.accounts.oauth2.initTokenClient({
+      client_id: config.client_id,
+      scope: driveScope,
+      include_granted_scopes: false,
+      login_hint: dashData.drive_connection.google_email || undefined,
+      error_callback: () => toast('Google authorization was closed or unavailable.', 'error'),
+      callback: (response) => {
+        if (!response.access_token || !response.scope?.split(' ').includes(driveScope)) {
+          toast('Google Drive access was not granted.', 'error');
+          return;
+        }
+        const view = new picker.DocsView(picker.ViewId.DOCS_VIDEOS)
+          .setParent(dashData.settings.drive_folder_id)
+          .setIncludeFolders(false);
+        new picker.PickerBuilder()
+          .setAppId(config.app_id)
+          .setDeveloperKey(config.developer_key)
+          .setOAuthToken(response.access_token)
+          .setOrigin(window.location.origin)
+          .addView(view)
+          .setCallback(async (selection) => {
+            if (selection[picker.Response.ACTION] !== picker.Action.PICKED) return;
+            const file = selection[picker.Response.DOCUMENTS]?.[0];
+            if (!file?.[picker.Document.ID]) return;
+            try { await importClip(file[picker.Document.ID]); }
+            catch (error) { toast(error.message || 'Could not import the selected video.', 'error'); }
+          })
+          .build().setVisible(true);
+      },
+    });
+    tokenClient.requestAccessToken({prompt: ''});
+  });
+
   document.addEventListener('submit', async (event) => {
     if (event.target.id !== 'clips-import-form') return;
     event.preventDefault();
@@ -434,10 +508,8 @@
     const button = event.target.querySelector('button');
     button.disabled = true;
     try {
-      await API.post('clips/import/', {file_id: match ? match[1] : raw});
+      await importClip(match ? match[1] : raw);
       input.value = '';
-      await selectQueue('needs_review');
-      toast('Video added to Needs Review.', 'success');
     } catch (error) { toast(error.message || 'Import failed.', 'error'); }
     finally { button.disabled = false; }
   });
