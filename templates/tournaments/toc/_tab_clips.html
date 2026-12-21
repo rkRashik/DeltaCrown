@@ -90,7 +90,7 @@
                     <option value="all">All matches</option>
                     <option value="none">No match yet</option>
                 </select>
-                <label>Source <select id="clips-source" class="toc-input" data-change="TOC.clips.applyFilters"><option value="">All sources</option><option value="hub">Tournament hub</option><option value="guest_link">Guest link</option><option value="match_room">Match room</option></select></label>
+                <label>Source <select id="clips-source" class="toc-input" data-change="TOC.clips.applyFilters"><option value="">All sources</option><option value="organizer_import">Organizer import</option><option value="hub">Tournament hub</option><option value="guest_link">Guest link</option><option value="match_room">Match room</option></select></label>
                 <label>View <select id="clips-layout" class="toc-input"><option value="grid">Grid</option><option value="list">Compact list</option></select></label>
                 <select id="clips-filter-status" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs" aria-label="Filter by upload state">
                     <option value="completed">Uploaded</option>
@@ -105,6 +105,14 @@
                        placeholder="Search..." class="toc-input px-3 py-1.5 text-xs w-36" aria-label="Search clips">
             </div>
         </div>
+        <details id="clips-import-panel" hidden>
+            <summary class="mlib-chip">Import from Drive</summary>
+            <form id="clips-import-form" class="flex flex-wrap gap-2 items-end py-2">
+                <label for="clips-import-id">Video link or file ID<input id="clips-import-id" required maxlength="512" class="toc-input block"></label>
+                <button type="submit" class="mlib-chip">Add to Needs Review</button>
+                <p class="text-xs text-dc-text">Choose a video already accessible to OwnLobby in this tournament?s Drive folder.</p>
+            </form>
+        </details>
         <div id="clips-kind-chips" class="flex flex-wrap gap-2" role="group" aria-label="Video type">
             <button type="button" class="mlib-chip" data-kind="" aria-pressed="true">All <b id="clips-kc-all">0</b></button>
             <button type="button" class="mlib-chip" data-kind="clip" aria-pressed="false">Short clips <b id="clips-kc-clip">0</b></button>

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import secrets
 from datetime import timedelta
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -1172,3 +1172,43 @@ def test_client_ip_two_hops_and_fallback(rf, settings):
     assert clip_svc.client_ip(short) == "10.0.0.1"  # header not built by our proxies
     none = rf.get("/", REMOTE_ADDR="10.0.0.1")
     assert clip_svc.client_ip(none) == "10.0.0.1"
+
+
+
+@pytest.mark.django_db
+def test_organizer_import_requires_existing_drive_access_and_deduplicates(monkeypatch):
+    organizer = _make_user("import_org")
+    guest = _make_user("import_guest")
+    tournament = _make_tournament(organizer)
+    connection = _connect_drive(organizer)
+    TournamentClipSettings.objects.update_or_create(
+        tournament=tournament, defaults={"drive_folder_id": TEST_FOLDER_ID, "drive_connection": connection},
+    )
+    file_id = "DemoImportDriveFile0001"
+    meta = {
+        "id": file_id, "parents": [TEST_FOLDER_ID], "name": "Organizer final.mp4",
+        "size": 400, "duration_ms": 3200, "mime_type": "video/mp4", "web_view_link": "",
+    }
+    lookup = Mock(return_value=meta)
+    monkeypatch.setattr(gdrive, "read_video_metadata", lookup)
+    client = Client()
+    url = reverse("toc_api:clips-import", kwargs={"slug": tournament.slug})
+
+    def submit():
+        return client.post(url, {"file_id": file_id}, content_type="application/json")
+
+    client.force_login(guest)
+    assert submit().status_code == 403
+    lookup.assert_not_called()
+    client.force_login(organizer)
+    meta["parents"] = ["unrelated-folder"]
+    assert submit().status_code == 400
+    meta["parents"] = [TEST_FOLDER_ID]
+    assert submit().status_code == 201
+    outcome = ClipSubmission.objects.get(drive_file_id=file_id)
+    assert outcome.source == ClipSubmission.SOURCE_ORGANIZER_IMPORT
+    assert outcome.original_filename == outcome.drive_filename == "Organizer final.mp4"
+    assert outcome.duration_ms == 3200
+    assert outcome.reviewed_at is None and outcome.match_id is None and not outcome.is_published
+    assert submit().status_code == 409
+    assert lookup.call_count == 2

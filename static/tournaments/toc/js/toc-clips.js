@@ -102,6 +102,7 @@
       option.dataset.label = label;
       option.textContent = `${label} (${stats[option.value || 'total'] || 0})`;
     }
+    $('#clips-import-panel').hidden = !drive.can_authorize_oauth || !drive.connected || !s.drive_folder_id;
     renderSetup(drive, s, link, Boolean(dashData.ready));
 
     // Drive connection card
@@ -416,6 +417,24 @@
     if (ev.target && ev.target.id === 'clips-player') $('#clips-pl-frame').src = 'about:blank';
   }, true);
 
+  document.addEventListener('submit', async (event) => {
+    if (event.target.id !== 'clips-import-form') return;
+    event.preventDefault();
+    const input = $('#clips-import-id');
+    const raw = input.value.trim();
+    const match = raw.match(/^https:\/\/drive\.google\.com\/file\/d\/([a-zA-Z0-9_-]+)(?:\/|$)/);
+    const button = event.target.querySelector('button');
+    button.disabled = true;
+    try {
+      await API.post('clips/import/', {file_id: match ? match[1] : raw});
+      input.value = '';
+      $('#clips-queue').value = 'needs_review';
+      libraryPage = 1;
+      await refresh({force: true});
+      toast('Video added to Needs Review.', 'success');
+    } catch (error) { toast(error.message || 'Import failed.', 'error'); }
+    finally { button.disabled = false; }
+  });
   let libraryPage = 1;
   function setLayout(value) {
     $('#clips-grid').classList.toggle('compact', value === 'list');

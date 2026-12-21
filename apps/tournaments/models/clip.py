@@ -195,10 +195,12 @@ class TournamentClipSettings(models.Model):
 class ClipSubmission(models.Model):
     """Tracks one video upload session from initiation through server-verified Drive completion."""
 
+    SOURCE_ORGANIZER_IMPORT = "organizer_import"
     SOURCE_HUB = "hub"
     SOURCE_MATCH_ROOM = "match_room"
     SOURCE_GUEST_LINK = "guest_link"
     SOURCE_CHOICES = [
+        (SOURCE_ORGANIZER_IMPORT, "Organizer import"),
         (SOURCE_HUB, "Tournament Hub"),
         (SOURCE_MATCH_ROOM, "Match Room"),
         (SOURCE_GUEST_LINK, "Guest Link"),

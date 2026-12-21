@@ -392,6 +392,55 @@ class TOCClipsDisconnectDriveView(TOCBaseView):
         return Response(_build_dashboard_payload(request, self.tournament, clip_settings))
 
 
+class TOCClipImportView(TOCBaseView):
+    required_capabilities = ("edit_settings",)
+
+    def post(self, request, slug):
+        if not _is_organizer(self.tournament, request.user):
+            return Response({"error": "Only the tournament organizer can import videos."}, status=403)
+        if not isinstance(request.data, dict):
+            return Response({"error": "Provide a Drive file ID."}, status=400)
+        file_id = request.data.get("file_id")
+        if not isinstance(file_id, str) or not gdrive._FOLDER_ID_RE.fullmatch(file_id):
+            return Response({"error": "Enter a valid Drive file ID."}, status=400)
+        settings_obj = TournamentClipSettings.objects.filter(tournament=self.tournament).first()
+        if not settings_obj or not settings_obj.drive_folder_id:
+            return Response({"error": "Configure the tournament Drive folder first."}, status=409)
+        existing = ClipSubmission.objects.filter(tournament=self.tournament, drive_file_id=file_id)
+        if existing.exists():
+            return Response({"error": "This video is already in the library."}, status=409)
+        try:
+            connection = clip_svc._resolve_active_drive_connection(settings_obj, self.tournament)
+            meta = gdrive.read_video_metadata(connection, file_id)
+        except (clip_svc.ClipServiceError, gdrive.GoogleDriveError):
+            return Response({"error": "The connected organizer account cannot read that file."}, status=400)
+        if (meta["id"] != file_id or settings_obj.drive_folder_id not in meta["parents"]
+                or not meta["mime_type"].startswith("video/") or meta["size"] <= 0):
+            return Response({"error": "Choose a video in this tournament?s configured Drive folder."}, status=400)
+        with transaction.atomic():
+            locked_settings = TournamentClipSettings.objects.select_for_update().get(pk=settings_obj.pk)
+            if (locked_settings.drive_folder_id != settings_obj.drive_folder_id
+                    or locked_settings.drive_connection_id != settings_obj.drive_connection_id):
+                return Response({"error": "Drive settings changed. Select the file again."}, status=409)
+            pending_upload = ClipSubmission.objects.filter(
+                tournament=self.tournament, drive_folder_id=locked_settings.drive_folder_id,
+                sanitized_filename=meta["name"], status__in=ClipSubmission.ACTIVE_STATUSES,
+            )
+            if existing.exists() or pending_upload.exists():
+                return Response({"error": "This video is already in the library."}, status=409)
+            now = timezone.now()
+            clip = ClipSubmission.objects.create(
+                tournament=self.tournament, source=ClipSubmission.SOURCE_ORGANIZER_IMPORT, submitted_by_user=request.user,
+                original_filename=meta["name"][:255], sanitized_filename=meta["name"][:255],
+                drive_filename=meta["name"][:255], duration_ms=meta.get("duration_ms"),
+                file_size_bytes=meta["size"], bytes_uploaded=meta["size"], mime_type=meta["mime_type"],
+                drive_file_id=file_id, drive_folder_id=locked_settings.drive_folder_id,
+                drive_web_view_link=meta["web_view_link"], status=ClipSubmission.STATUS_COMPLETED,
+                completed_at=now, expires_at=now,
+            )
+        return Response({"session_uuid": str(clip.session_uuid)}, status=201)
+
+
 class TOCClipMetadataView(TOCBaseView):
     required_capabilities = ("edit_settings",)
 
