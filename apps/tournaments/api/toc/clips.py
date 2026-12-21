@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from uuid import UUID
 
 from django.core.cache import cache
 from django.core.paginator import Paginator
@@ -406,6 +407,23 @@ class TOCClipsDisconnectDriveView(TOCBaseView):
         return Response(_build_dashboard_payload(request, self.tournament, clip_settings))
 
 
+def _refresh_clip_metadata(clip, now, connection):
+    eligible = Q(metadata_requested_at__isnull=True) | Q(metadata_requested_at__lt=now - timedelta(minutes=5))
+    if not ClipSubmission.objects.filter(eligible, pk=clip.pk).update(metadata_requested_at=now):
+        return {"error": "Metadata was checked recently. Try again in five minutes."}, 429
+    try:
+        meta = gdrive.verify_uploaded_file(
+            connection, file_id=clip.drive_file_id, expected_size=clip.file_size_bytes,
+            expected_folder_id=clip.drive_folder_id, timeout=3,
+        )
+    except gdrive.GoogleDriveError:
+        return {"error": "Drive metadata is unavailable. Cached details were kept."}, 502
+    clip.drive_filename = meta["name"][:255]
+    clip.duration_ms = meta.get("duration_ms")
+    clip.save(update_fields=["drive_filename", "duration_ms"])
+    return {"drive_filename": clip.drive_filename, "duration_ms": clip.duration_ms}, 200
+
+
 class TOCClipMetadataView(TOCBaseView):
     required_capabilities = ("edit_settings",)
 
@@ -414,21 +432,48 @@ class TOCClipMetadataView(TOCBaseView):
                                  status=ClipSubmission.STATUS_COMPLETED)
         if not clip.drive_file_id:
             return Response({"error": "No Drive file is linked."}, status=400)
+        settings_obj = clip_svc.get_or_create_clip_settings(self.tournament)
+        try:
+            connection = clip_svc._resolve_active_drive_connection(settings_obj, self.tournament)
+        except clip_svc.ClipServiceError as exc:
+            return Response({"error": str(exc)}, status=502)
+        payload, code = _refresh_clip_metadata(clip, timezone.now(), connection)
+        return Response(payload, status=code)
+
+
+class TOCClipBulkMetadataView(TOCBaseView):
+    required_capabilities = ("edit_settings",)
+
+    def post(self, request, slug):
+        raw_ids = request.data.get("clips") if isinstance(request.data, dict) else None
+        if not isinstance(raw_ids, list) or not 1 <= len(raw_ids) <= 24:
+            return Response({"error": "Choose between 1 and 24 library videos."}, status=400)
+        try:
+            ids = list(dict.fromkeys(UUID(value) for value in raw_ids if isinstance(value, str)))
+            if not ids or any(not isinstance(value, str) for value in raw_ids):
+                raise ValueError
+        except ValueError:
+            return Response({"error": "Invalid library selection."}, status=400)
         now = timezone.now()
         eligible = Q(metadata_requested_at__isnull=True) | Q(metadata_requested_at__lt=now - timedelta(minutes=5))
-        if not ClipSubmission.objects.filter(eligible, pk=clip.pk).update(metadata_requested_at=now):
-            return Response({"error": "Metadata was checked recently. Try again in five minutes."}, status=429)
+        candidates = list(ClipSubmission.objects.filter(
+            eligible, tournament=self.tournament, session_uuid__in=ids, status=ClipSubmission.STATUS_COMPLETED,
+        ).exclude(drive_file_id="").order_by(F("metadata_requested_at").asc(nulls_first=True), "pk")[:4])
+        if not candidates:
+            return Response({"refreshed": 0, "failed": 0, "more": False})
+        if not cache.add(f"toc:clip-bulk-metadata:{self.tournament.pk}", True, 60):
+            return Response({"error": "A bulk refresh ran recently. Try again in one minute."}, status=429)
         try:
             settings_obj = clip_svc.get_or_create_clip_settings(self.tournament)
             connection = clip_svc._resolve_active_drive_connection(settings_obj, self.tournament)
-            meta = gdrive.verify_uploaded_file(connection, file_id=clip.drive_file_id,
-                                               expected_size=clip.file_size_bytes, expected_folder_id=clip.drive_folder_id)
-        except (gdrive.GoogleDriveError, clip_svc.ClipServiceError):
-            return Response({"error": "Drive metadata is unavailable. Cached details were kept."}, status=502)
-        clip.drive_filename = meta["name"][:255]
-        clip.duration_ms = meta.get("duration_ms")
-        clip.save(update_fields=["drive_filename", "duration_ms"])
-        return Response({"drive_filename": clip.drive_filename, "duration_ms": clip.duration_ms})
+        except clip_svc.ClipServiceError as exc:
+            return Response({"error": str(exc)}, status=502)
+        refreshed = failed = 0
+        for clip in candidates[:3]:
+            _, code = _refresh_clip_metadata(clip, now, connection)
+            refreshed += code == 200
+            failed += code == 502
+        return Response({"refreshed": refreshed, "failed": failed, "more": len(candidates) > 3})
 
 
 class TOCClipsSubmissionAssignView(TOCBaseView):

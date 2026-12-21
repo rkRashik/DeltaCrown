@@ -572,6 +572,7 @@ def verify_uploaded_file(
     expected_size: int,
     expected_folder_id: str = "",
     expected_name: str = "",
+    timeout: int = REQUEST_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
     """Server-side verification that the file exists in Google Drive with exact byte size."""
     if not file_id or not _FOLDER_ID_RE.fullmatch(str(file_id).strip()):
@@ -586,7 +587,7 @@ def verify_uploaded_file(
                 "supportsAllDrives": "true",
             },
             headers={"Authorization": f"Bearer {access_token}"},
-            timeout=REQUEST_TIMEOUT_SECONDS,
+            timeout=timeout,
         )
     except requests.RequestException as exc:
         raise GoogleDriveError("Could not reach Google Drive to verify uploaded clip.", code="drive_verify_network") from exc
