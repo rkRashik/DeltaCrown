@@ -1268,3 +1268,70 @@ def test_organizer_import_requires_existing_drive_access_and_deduplicates(monkey
     assert outcome.reviewed_at is None and outcome.match_id is None and not outcome.is_published
     assert submit().status_code == 409
     assert lookup.call_count == 2
+
+
+@pytest.mark.django_db
+def test_bulk_metadata_is_scoped_and_bounded():
+    organizer = _make_user("bulk_owner")
+    tournament = _make_tournament(organizer)
+    foreign = _make_tournament(organizer, slug="foreign-clips")
+    connection = _connect_drive(organizer)
+    TournamentClipSettings.objects.create(tournament=tournament, drive_connection=connection)
+    clips = ClipSubmission.objects.bulk_create([
+        ClipSubmission(tournament=tournament if i < 5 else foreign,
+                       original_filename="Original.mp4", sanitized_filename="Original.mp4",
+                       status=ClipSubmission.STATUS_COMPLETED, file_size_bytes=100,
+                       expires_at=timezone.now(), drive_file_id=f"driveFile{i:010}")
+        for i in range(6)
+    ])
+    client = Client()
+    client.force_login(organizer)
+    url = reverse("toc_api:clips-bulk-metadata", kwargs={"slug": tournament.slug})
+    payload = {"clips": [str(clip.session_uuid) for clip in clips]}
+    with patch.object(gdrive, "verify_uploaded_file", return_value={"name": "Renamed.mp4"}) as lookup:
+        result = client.post(url, payload, content_type="application/json")
+        assert result.json() == {"refreshed": 3, "failed": 0, "more": True}
+        assert lookup.call_count == 3
+        assert client.post(url, payload, content_type="application/json").status_code == 429
+        assert lookup.call_count == 3
+    assert ClipSubmission.objects.filter(tournament=tournament, drive_filename="Renamed.mp4").count() == 3
+    assert not ClipSubmission.objects.filter(tournament=foreign, drive_filename__isnull=False).exists()
+
+
+
+@pytest.mark.django_db
+def test_picker_configuration_is_optional_and_omits_stored_credentials(settings):
+    from django.http import HttpResponse
+    from django.test import RequestFactory
+    from django.urls import resolve
+    from deltacrown.middleware.security_headers import CSPMiddleware
+
+    user = _make_user("picker_owner")
+    tournament = _make_tournament(user, slug="picker-cup")
+    connection = _connect_drive(user)
+    TournamentClipSettings.objects.create(
+        tournament=tournament, drive_connection=connection, drive_folder_id=TEST_FOLDER_ID,
+    )
+    client = Client()
+    client.force_login(user)
+    dashboard = reverse("toc_api:clips", kwargs={"slug": tournament.slug})
+    assert client.get(dashboard).json()["picker"] is None
+
+    settings.GOOGLE_DRIVE_PICKER_APP_ID = "42"
+    settings.GOOGLE_DRIVE_PICKER_API_KEY = "synthetic-public-picker-value"
+    response = client.get(dashboard)
+    assert response.json()["picker"] == {
+        "app_id": "42", "developer_key": "synthetic-public-picker-value", "client_id": "test-google-client-id",
+    }
+    assert connection.access_token.encode() not in response.content
+    assert connection.refresh_token.encode() not in response.content
+
+    middleware = CSPMiddleware(lambda request: HttpResponse())
+    path = reverse("toc:hub", kwargs={"slug": tournament.slug})
+    request = RequestFactory().get(path)
+    request.resolver_match = resolve(path)
+    toc_response = middleware(request)
+    assert toc_response["Cross-Origin-Opener-Policy"] == "same-origin-allow-popups"
+    assert "https://accounts.google.com/gsi/client" in toc_response["Content-Security-Policy"]
+    default_response = middleware(RequestFactory().get("/"))
+    assert "https://accounts.google.com/gsi/client" not in default_response["Content-Security-Policy"]

@@ -113,6 +113,7 @@
                 <p class="text-xs text-dc-text">Choose a video already accessible to OwnLobby in this tournament?s Drive folder.</p>
             </form>
         </details>
+        <button type="button" id="clips-refresh-metadata" class="mlib-chip">Refresh Drive details on this page</button>
         <div id="clips-kind-chips" class="flex flex-wrap gap-2" role="group" aria-label="Video type">
             <button type="button" class="mlib-chip" data-kind="" aria-pressed="true">All <b id="clips-kc-all">0</b></button>
             <button type="button" class="mlib-chip" data-kind="clip" aria-pressed="false">Short clips <b id="clips-kc-clip">0</b></button>
@@ -148,7 +149,7 @@
                         <label for="clips-pl-title">Display title</label><input id="clips-pl-title" maxlength="255" class="toc-input w-full" type="text">
                         <p id="clips-pl-name" class="font-bold truncate"></p>
                         <p id="clips-pl-meta" class="text-[11px] text-dc-text mt-0.5"></p>
-                        <p id="clips-drive-meta" aria-live="polite"></p><button type="button" data-act="metadata">Refresh Drive details</button>
+                        <p id="clips-drive-name" class="break-words"></p><p id="clips-drive-meta" aria-live="polite"></p><button type="button" data-act="metadata">Refresh Drive details</button>
                         <p id="clips-pl-note" class="text-[11px] text-dc-text mt-1"></p>
                     </div>
                     <button type="button" data-act="close" class="text-dc-text hover:text-white text-lg leading-none px-1" aria-label="Cancel editing">Cancel</button>

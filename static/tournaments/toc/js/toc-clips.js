@@ -233,6 +233,10 @@
     .concat(sel && !list.some((item) => item.id === sel) ? [`<option selected value="${Number(sel)}">Current selection #${Number(sel)}</option>`] : [])
     .concat(list.map((x) => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${esc(x.label)}</option>`)).join('');
 
+  function clipTitle(row) {
+    return row.display_title || row.drive_filename || row.original_filename;
+  }
+
   function renderSubmissions(list, matches, participants) {
     rows = list; matchList = matches; playerList = participants;
     const grid = $('#clips-grid');
@@ -260,10 +264,11 @@
       const sug = !r.match_id && done ? (r.suggested_match_ids || []).map((id) =>
         `<button type="button" class="mlib-sug" data-act="quick" data-i="${i}" data-m="${id}" title="Link to ${esc(matchLabel(id))}">&rarr; ${esc(matchLabel(id).split(':')[0])}</button>`).join('') : '';
       const thumb = done
-        ? `<button type="button" class="mlib-thumb" data-kind="${esc(r.kind)}" data-act="open" data-i="${i}" aria-label="Play ${esc(r.display_title || r.original_filename)}"><span class="mlib-tag">${esc(KIND[r.kind] || 'Clip')}${r.is_published ? ' · Published' : ''}</span><span class="mlib-play"><i data-lucide="play" class="w-5 h-5"></i></span><span class="mlib-size">${formatBytes(r.file_size_bytes)}</span></button>`
+        ? `<button type="button" class="mlib-thumb" data-kind="${esc(r.kind)}" data-act="open" data-i="${i}" aria-label="Play ${esc(clipTitle(r))}"><span class="mlib-tag">${esc(KIND[r.kind] || 'Clip')}${r.is_published ? ' · Published' : ''}</span><span class="mlib-play"><i data-lucide="play" class="w-5 h-5"></i></span><span class="mlib-size">${formatBytes(r.file_size_bytes)}</span></button>`
         : `<div class="mlib-thumb" data-kind="${esc(r.kind)}" style="cursor:default"><span class="mlib-tag">${esc(r.status)}</span><i data-lucide="${r.status === 'failed' || r.status === 'expired' ? 'alert-triangle' : 'upload-cloud'}" class="w-6 h-6 opacity-60"></i></div>`;
       return `<article class="mlib-card">${thumb}<div class="p-3 space-y-1.5">
-        <p class="text-xs font-bold text-white truncate" title="${esc(r.original_filename)}">${esc(r.display_title || r.original_filename)}</p>
+        <p class="text-xs font-bold text-white truncate" title="${esc(r.original_filename)}">${esc(clipTitle(r))}</p>
+        ${r.drive_filename ? `<p class="text-[11px] text-dc-text truncate" title="${esc(r.drive_filename)}">Drive: ${esc(r.drive_filename)}</p>` : ''}
         <p class="text-[11px] text-dc-text truncate">${r.submitted_by ? '@' + esc(r.submitted_by) : 'Guest'}${r.client_note ? ' · ' + esc(r.client_note) : ''}</p>
         ${done ? `<p class="text-[11px] text-dc-text">${r.reviewed_at ? 'Reviewed' : 'Needs Review'}</p>` : ''}
         ${done ? `<button type="button" class="mlib-sug" data-act="open" data-i="${i}">${r.reviewed_at ? 'Edit review' : 'Review video'}</button>` : ''}${done ? assigned : ''}${sug ? `<div class="flex flex-wrap gap-1.5">${sug}</div>` : ''}</div></article>`;
@@ -273,7 +278,8 @@
   function showDriveDetails(r) {
     const seconds = Math.floor(r.duration_ms / 1000);
     const duration = r.duration_ms == null ? 'Duration unavailable' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-    $('#clips-drive-meta').textContent = [r.drive_filename || 'Drive filename unavailable', duration, ({hub: 'Tournament hub', match_room: 'Match room', guest_link: 'Guest link', organizer_import: 'Organizer import'})[r.source] || r.source, new Date(r.completed_at || r.created_at).toLocaleDateString()].join(' ? ');
+    $('#clips-drive-name').textContent = 'Drive: ' + (r.drive_filename || 'Filename unavailable');
+    $('#clips-drive-meta').textContent = [duration, ({hub: 'Tournament hub', match_room: 'Match room', guest_link: 'Guest link', organizer_import: 'Organizer import'})[r.source] || r.source, new Date(r.completed_at || r.created_at).toLocaleDateString()].join(' ? ');
   }
 
   function fillPlayer() {
@@ -511,6 +517,20 @@
       await importClip(match ? match[1] : raw);
       input.value = '';
     } catch (error) { toast(error.message || 'Import failed.', 'error'); }
+    finally { button.disabled = false; }
+  });
+  document.addEventListener('click', async (event) => {
+    const button = event.target.closest('#clips-refresh-metadata');
+    if (!button) return;
+    const ids = rows.filter((item) => item.status === 'completed' && item.drive_file_id).map((item) => item.session_uuid);
+    if (!ids.length) { toast('There are no Drive videos on this page.', 'error'); return; }
+    button.disabled = true;
+    try {
+      const {refreshed, failed, more} = await API.post('clips/metadata/', {clips: ids});
+      await refresh({force: true});
+      const message = refreshed || failed ? `Drive details refreshed: ${refreshed}. Unavailable: ${failed}.` : 'Drive details were checked recently.';
+      toast(message + (more ? ' More videos can be checked in one minute.' : ''), failed ? 'error' : 'success');
+    } catch (error) { toast(error.message || 'Could not refresh Drive details.', 'error'); }
     finally { button.disabled = false; }
   });
   let libraryPage = 1;

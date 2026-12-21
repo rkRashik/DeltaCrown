@@ -2,7 +2,7 @@ name: OwnLobby Linux release smoke
 
 on:
   pull_request:
-    branches: [master]
+    branches: [master, feat/toc-library-review]
 
 concurrency:
   group: ownlobby-linux-smoke-${{ github.ref }}

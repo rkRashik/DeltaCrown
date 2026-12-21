@@ -56,9 +56,9 @@ Players upload match videos to a private Google Drive folder owned by the organi
 
 ### Import a Drive reference
 
-The organizer can paste a Drive file link or file ID for an existing video in this tournament's configured folder. The existing `drive.file` grant must already cover that individual file. Pasting a link does not grant access. This form does not use Google Picker, copy media, request wider scopes or need any new environment variable. Imported videos start in Needs Review and use the Organizer import source. The same Drive file can only be imported once per tournament library.
+Configure Google Picker in the same Google Cloud project as the existing Drive OAuth client. Enable the Picker API, authorize the OwnLobby JavaScript origin, and set `GOOGLE_DRIVE_PICKER_APP_ID` to the Cloud project number and `GOOGLE_DRIVE_PICKER_API_KEY` to a browser key restricted to Google Picker and approved website referrers. Follow Google's Picker referrer requirements for the Google-hosted dialog. The popup grants the existing `drive.file` scope for a selected video. The OAuth token used by the popup stays in browser memory. The server uses its existing connected account to verify the chosen video and tournament folder before recording a reference.
 
-Google Picker would let the organizer explicitly grant app access to a specific pre-existing file under `drive.file`. A Picker follow-up needs Google Picker configuration and a dedicated browser authorization flow. Keep the existing stored server-side Drive credential out of page responses.
+The organizer can also paste a Drive link or file ID for a video already accessible to the connected account in that folder. Pasting a link does not grant access. Imports retain the original filename and file creation time when Drive provides them. Each file ID is reusable only once per tournament library.
 
 ### Library release order
 
