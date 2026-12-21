@@ -1,5 +1,7 @@
 # Current status
 
+* 2026-12-22 ML-01 candidate: public match media has separate highlight, clip and full-recording sections. The library retains explicit publication.
+
 * 2026-12-19 Tournament interface redesign (TUI) implemented in the `feat/tournament-ui-redesign` worktree, uncommitted: Hub (dark and light), Detail, Match Center and Arena on one token file; old skins and `_arena_mobile.html` removed. Local checks: 14 Hub, Detail and Match Center test files, `apps/siteui` and the image policy test pass; `verify_ownlobby.py --collect-static` has no new failures; contrast scan of every Hub tab in both themes at 390 and 1440 px is clean. Not checked: Safari, Firefox, physical phones. Owner review pending; no merge or deploy.
 * 2026-12-20 TUI-17 (platform redesign, page 1): Home rebuilt as one responsive page on the competition tokens; next pages TUI-18 to TUI-21 (tournament list, profile, team, dashboard).
 * 2026-12-20 TUI-16 (fourth owner review): bracket connectors, Rules timeline, My matches rebuild, full eFootball stat screen, Google Drive highlights, semi-finalists on third place. No migration. Render autoDeploy is off, so a release is a manual deploy.

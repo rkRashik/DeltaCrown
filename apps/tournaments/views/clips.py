@@ -199,9 +199,8 @@ class MatchClipStreamView(View):
 
     def get(self, request, slug, match_id, session_uuid):
         sub = get_object_or_404(
-            ClipSubmission.objects.select_related("tournament"),
-            session_uuid=session_uuid, match_id=match_id, tournament__slug=slug,
-            is_published=True, status=ClipSubmission.STATUS_COMPLETED,
+            ClipSubmission.public_match_videos(slug=slug, match_id=match_id).select_related("tournament"),
+            session_uuid=session_uuid,
         )
         try:
             conn = clip_svc._resolve_active_drive_connection(clip_svc.get_or_create_clip_settings(sub.tournament), sub.tournament)

@@ -130,7 +130,6 @@ REVIEWED_URL_TAGS = {
     "templates/tournaments/public/live/match_detail.html": [
         "{% url 'tournaments:detail' tournament.slug %}",
         "{% url 'tournaments:match_room' tournament.slug match.id %}",
-        "{% url 'tournaments:match_clip_stream' tournament.slug match.id c.session_uuid %}",
         "{% url 'tournaments:tournament_hub' tournament.slug %}",
         "{% url 'tournaments:bracket' tournament.slug %}",
     ],

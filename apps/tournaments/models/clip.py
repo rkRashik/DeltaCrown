@@ -332,6 +332,14 @@ class ClipSubmission(models.Model):
             models.Index(fields=["match", "status"], name="clip_match_status_idx"),
         ]
 
+    @classmethod
+    def public_match_videos(cls, *, slug, match_id):
+        return cls.objects.filter(
+            tournament__slug=slug, match_id=match_id, match__is_deleted=False,
+            match__tournament_id=models.F("tournament_id"),
+            is_published=True, status=cls.STATUS_COMPLETED,
+        ).exclude(drive_file_id="")
+
     def __str__(self) -> str:
         return f"ClipSubmission<{self.session_uuid}:{self.status}:{self.original_filename}>"
 
