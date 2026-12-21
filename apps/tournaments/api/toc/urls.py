@@ -366,6 +366,7 @@ urlpatterns = [
 
     # ── Media Submissions (Share Clips) ──
     path('<slug:slug>/clips/', clips.TOCClipsDashboardView.as_view(), name='clips'),
+    path('<slug:slug>/clips/metadata/', clips.TOCClipBulkMetadataView.as_view(), name='clips-bulk-metadata'),
     path('<slug:slug>/clips/settings/', clips.TOCClipsSettingsUpdateView.as_view(), name='clips-settings'),
     path('<slug:slug>/clips/folder/', clips.TOCClipsFolderActionView.as_view(), name='clips-folder'),
     path('<slug:slug>/clips/guest-link/', clips.TOCClipsGuestLinkView.as_view(), name='clips-guest-link'),

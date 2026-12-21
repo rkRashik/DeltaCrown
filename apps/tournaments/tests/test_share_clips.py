@@ -1226,3 +1226,32 @@ def test_library_paging_groups_and_drive_refresh(monkeypatch):
         assert client.post(details).status_code == 502
     clips[0].refresh_from_db()
     assert clips[0].drive_filename == "New Drive name.mp4" and clips[0].duration_ms == 9200
+
+
+
+@pytest.mark.django_db
+def test_bulk_metadata_is_scoped_and_bounded():
+    organizer = _make_user("bulk_owner")
+    tournament = _make_tournament(organizer)
+    foreign = _make_tournament(organizer, slug="foreign-clips")
+    connection = _connect_drive(organizer)
+    TournamentClipSettings.objects.create(tournament=tournament, drive_connection=connection)
+    clips = ClipSubmission.objects.bulk_create([
+        ClipSubmission(tournament=tournament if i < 5 else foreign,
+                       original_filename="Original.mp4", sanitized_filename="Original.mp4",
+                       status=ClipSubmission.STATUS_COMPLETED, file_size_bytes=100,
+                       expires_at=timezone.now(), drive_file_id=f"driveFile{i:010}")
+        for i in range(6)
+    ])
+    client = Client()
+    client.force_login(organizer)
+    url = reverse("toc_api:clips-bulk-metadata", kwargs={"slug": tournament.slug})
+    payload = {"clips": [str(clip.session_uuid) for clip in clips]}
+    with patch.object(gdrive, "verify_uploaded_file", return_value={"name": "Renamed.mp4"}) as lookup:
+        result = client.post(url, payload, content_type="application/json")
+        assert result.json() == {"refreshed": 3, "failed": 0, "more": True}
+        assert lookup.call_count == 3
+        assert client.post(url, payload, content_type="application/json").status_code == 429
+        assert lookup.call_count == 3
+    assert ClipSubmission.objects.filter(tournament=tournament, drive_filename="Renamed.mp4").count() == 3
+    assert not ClipSubmission.objects.filter(tournament=foreign, drive_filename__isnull=False).exists()
