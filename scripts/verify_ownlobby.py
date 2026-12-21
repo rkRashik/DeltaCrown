@@ -108,6 +108,7 @@ REVIEWED_URL_TAGS = {
     "templates/tournaments/detailPages/detail.html": [],
     # Match Center rewrite (one responsive layout, shared card): the same four routes, without the duplicate links.
     "templates/tournaments/public/live/match_detail.html": [
+        "{% url 'tournaments:match_clip_stream' tournament.slug match.id c.session_uuid %}",
         "{% url 'tournaments:detail' tournament.slug %}",
         "{% url 'tournaments:match_room' tournament.slug match.id %}",
         "{% url 'tournaments:tournament_hub' tournament.slug %}",
