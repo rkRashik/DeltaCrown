@@ -109,6 +109,33 @@
       busy($('[type=submit]', f), api('settings/', body)).then(function () { toast('Saved'); }, function () {});
     });
   });
+  /* Logo and banner upload, team colours */
+  $$('[data-hq-upload]').forEach(function (inp) {
+    inp.addEventListener('change', function () {
+      var file = inp.files && inp.files[0], type = inp.dataset.hqUpload;
+      inp.value = '';
+      if (!file) return;
+      if (!/^image\//.test(file.type)) { toast('Choose an image file.', true); return; }
+      if (file.size > 5 * 1024 * 1024) { toast('That image is over 5 MB.', true); return; }
+      var fd = new FormData(); fd.append('type', type); fd.append('file', file);
+      toast('Uploading…');
+      fetch(API + 'media/', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': CSRF }, body: fd })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.error) throw new Error(d.error || 'Upload failed. Try again.'); return d; }); })
+        .then(function (d) {
+          var url = d.url ? d.url + (d.url.indexOf('?') > -1 ? '&' : '?') + 't=' + Date.now() : URL.createObjectURL(file);
+          if (type === 'banner') { var b = $('[data-hq-banner]'); b.style.backgroundImage = 'url("' + url + '")'; var e = $('span:not(.hq-banner__logo)', b); if (e) e.remove(); }
+          else { $$('[data-hq-logo], .hq-crest').forEach(function (el) { el.innerHTML = '<img src="' + url + '" alt="">'; }); }
+          toast(d.message || 'Saved');
+        }, function (err) { toast(err.message, true); });
+    });
+  });
+  var saveColors = $('[data-hq-save-colors]');
+  if (saveColors) saveColors.addEventListener('click', function () {
+    var box = $('[data-hq-colors]');
+    busy(saveColors, api('profile/', { primary_color: $('[name=primary_color]', box).value.toUpperCase(), accent_color: $('[name=accent_color]', box).value.toUpperCase() }))
+      .then(function () { toast('Colours saved'); }, function () {});
+  });
+
   $$('[data-hq-toggle]').forEach(function (i) {
     i.addEventListener('change', function () {
       var body = {}; body[i.dataset.hqToggle] = i.checked;

@@ -158,6 +158,29 @@
   {# ───────── Profile ───────── #}
   {% if can_edit_team_profile %}
   <section class="hq-panel" data-hq-panel="profile" hidden>
+    <article class="hq-card hq-look" data-hq-look>
+      <h2>Look</h2>
+      {% if org_policies.enforce_brand %}
+      <p class="hq-note">Logo and colours are set by {{ team.organization.name }}, so they can't be changed here.</p>
+      {% endif %}
+      <div class="hq-banner" data-hq-banner{% if team.banner %} style="background-image:url('{{ team.banner.url }}')"{% endif %}>
+        {% if not team.banner %}<span>No banner yet</span>{% endif %}
+        {% if not org_policies.enforce_brand %}<label class="hq-btn hq-banner__btn"><svg class="hm-i" aria-hidden="true"><use href="#hm-plus-circle"/></svg>Banner<input type="file" accept="image/*" data-hq-upload="banner" hidden></label>{% endif %}
+        <span class="hq-banner__logo" data-hq-logo>{% if team.logo %}<img src="{{ team.logo.url }}" alt="">{% else %}{{ team.tag|default:team.name|slice:":3"|upper }}{% endif %}</span>
+      </div>
+      {% if not org_policies.enforce_brand %}
+      <div class="hq-look__row">
+        <label class="hq-btn"><svg class="hm-i" aria-hidden="true"><use href="#hm-plus-circle"/></svg>Change logo<input type="file" accept="image/*" data-hq-upload="logo" hidden></label>
+        <p class="hq-note">Square works best. PNG, JPG or WebP, up to 5 MB.</p>
+      </div>
+      <div class="hq-colors" data-hq-colors>
+        <label>Main colour<input type="color" name="primary_color" value="{{ team.primary_color|default:'#3B82F6' }}"></label>
+        <label>Accent<input type="color" name="accent_color" value="{{ team.accent_color|default:'#10B981' }}"></label>
+        <button type="button" class="hq-btn hq-btn--go" data-hq-save-colors>Save colours</button>
+      </div>
+      {% endif %}
+    </article>
+
     <form class="hq-card hq-form" data-hq-form="settings">
       <h2>Team profile</h2>
       <label>Tagline<input name="tagline" maxlength="140" value="{{ team.tagline }}" placeholder="One line about your team"></label>
@@ -168,7 +191,7 @@
       <label>Twitter / X<input name="twitter" type="url" value="{{ team.twitter_url }}" placeholder="https://x.com/..."></label>
       <label>Website<input name="website" type="url" value="{{ team.website_url }}" placeholder="https://"></label>
       <button type="submit" class="hq-btn hq-btn--go">Save profile</button>
-      <p class="hq-note">Logo, banner, colours, media and merch are in the <a href="?ui=classic#profile">classic view</a>.</p>
+      <p class="hq-note">Gallery, merch, Discord and sponsors are in the <a href="?ui=classic#profile">classic view</a>.</p>
     </form>
   </section>
   {% endif %}
