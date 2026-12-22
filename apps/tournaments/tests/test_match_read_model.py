@@ -160,6 +160,18 @@ class TestCanonicalRoundAndStage:
         view = patched_read_model(format='group_playoff', matches=[m]).by_id(1)
         assert view['round_label'] == 'Round 2'
 
+    def test_group_match_does_not_borrow_unlinked_knockout_node(self, patched_read_model):
+        # Group fixture at (2, 3) shares coordinates with a QF node that has no match yet.
+        m = _fake_match(id=1, round_number=2, match_number=3, bracket_id=None,
+                        lobby_info={'group_id': 7})
+        n = _fake_node(match_id=None, round_number=2, match_number_in_round=3,
+                       participant1_id=99, participant1_name='Group winner',
+                       participant2_id=None, participant2_name='')
+        view = patched_read_model(format='group_playoff', matches=[m], nodes=[n]).by_id(1)
+        assert view['stage'] == 'group_stage'
+        assert view['source'] == 'match'
+        assert view['participant1_id'] == 10
+
     def test_group_playoff_without_node_is_group(self, patched_read_model):
         m = _fake_match(id=1, round_number=1, bracket_id=None)
         rm = patched_read_model(format='group_playoff', matches=[m])
@@ -390,3 +402,28 @@ class TestParticipantCanonicalization:
         view = rm.by_id(1)
         assert view['winner_id'] == 20
         assert view['winner_side'] == 2
+
+
+def test_resolve_match_for_node_skips_group_matches_in_group_playoff(monkeypatch):
+    """The tournament-wide coordinate fallback is for pure knockout formats only."""
+    from apps.tournaments.models import match as match_mod
+    from apps.tournaments.services.match_classification import resolve_match_for_node
+
+    group_match = SN(id=1)
+    calls = []
+
+    class _QS:
+        def __init__(self, kw): self.kw = kw
+        def first(self):
+            return None if 'bracket_id' in self.kw else group_match
+
+    class _Mgr:
+        @staticmethod
+        def filter(**kw):
+            calls.append(kw)
+            return _QS(kw)
+
+    monkeypatch.setattr(match_mod.Match, 'objects', _Mgr)
+    node = SN(match=None, bracket_id=500, round_number=2, match_number_in_round=3)
+    assert resolve_match_for_node(node, tournament=SN(pk=1, format='group_playoff')) is None
+    assert resolve_match_for_node(node, tournament=SN(pk=1, format='single_elimination')) is group_match

@@ -249,7 +249,9 @@ def resolve_match_for_node(node, *, tournament=None):
         bracket = getattr(node, 'bracket', None)
         tournament = getattr(bracket, 'tournament', None) if bracket else None
     tournament_id = getattr(tournament, 'pk', None) if tournament else None
-    if tournament_id:
+    # Only pure knockout formats have unlinked knockout matches; in Group + Playoff an
+    # unlinked match at the same round/match number is a group match.
+    if tournament_id and is_pure_knockout(_fmt(tournament)):
         return _Match.objects.filter(
             tournament_id=tournament_id,
             round_number=rn,
