@@ -282,6 +282,12 @@ class ClipSubmission(models.Model):
         default=ASSIGNMENT_UNASSIGNED,
         db_index=True,
     )
+    drive_filename = models.CharField(max_length=255, null=True, blank=True)
+    duration_ms = models.PositiveBigIntegerField(null=True, blank=True)
+    metadata_requested_at = models.DateTimeField(null=True, blank=True)
+    display_title = models.CharField(max_length=255, blank=True, null=True)
+    reviewed_at = models.DateTimeField(null=True, blank=True)
+    reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     kind = models.CharField(max_length=16, choices=KIND_CHOICES, default=KIND_CLIP)
     is_published = models.BooleanField(default=False, help_text="Plays on the public match page through the OwnLobby player")
     original_filename = models.CharField(max_length=255)

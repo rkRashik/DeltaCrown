@@ -572,6 +572,7 @@ def verify_uploaded_file(
     expected_size: int,
     expected_folder_id: str = "",
     expected_name: str = "",
+    timeout: int = REQUEST_TIMEOUT_SECONDS,
 ) -> dict[str, Any]:
     """Server-side verification that the file exists in Google Drive with exact byte size."""
     if not file_id or not _FOLDER_ID_RE.fullmatch(str(file_id).strip()):
@@ -582,11 +583,11 @@ def verify_uploaded_file(
         resp = requests.get(
             f"{GOOGLE_DRIVE_FILES_ENDPOINT}/{file_id}",
             params={
-                "fields": "id,name,size,mimeType,parents,webViewLink,trashed",
+                "fields": "id,name,size,mimeType,parents,webViewLink,trashed,videoMediaMetadata(durationMillis)",
                 "supportsAllDrives": "true",
             },
             headers={"Authorization": f"Bearer {access_token}"},
-            timeout=REQUEST_TIMEOUT_SECONDS,
+            timeout=timeout,
         )
     except requests.RequestException as exc:
         raise GoogleDriveError("Could not reach Google Drive to verify uploaded clip.", code="drive_verify_network") from exc
@@ -598,7 +599,12 @@ def verify_uploaded_file(
             status_code=400 if resp.status_code == 404 else 502,
         )
 
-    meta = resp.json() or {}
+    try:
+        meta = resp.json()
+    except ValueError as exc:
+        raise GoogleDriveError("Drive returned unreadable clip metadata.", code="drive_verify_response") from exc
+    if not isinstance(meta, dict):
+        raise GoogleDriveError("Drive returned unreadable clip metadata.", code="drive_verify_response")
     if meta.get("trashed"):
         raise GoogleDriveError("Uploaded clip was trashed before verification.", code="drive_file_trashed", status_code=400)
 
@@ -621,10 +627,13 @@ def verify_uploaded_file(
     if expected_name and str(meta.get("name") or "") != expected_name:
         raise GoogleDriveError("Uploaded file does not belong to this upload session.", code="file_mismatch", status_code=403)
 
+    video = meta.get("videoMediaMetadata")
+    duration = str(video.get("durationMillis", "")) if isinstance(video, dict) else ""
     return {
         "id": str(meta.get("id") or file_id),
         "name": str(meta.get("name") or ""),
         "size": actual_size,
+        "duration_ms": int(duration) if duration.isdecimal() and len(duration) <= 15 else None,
         "mime_type": str(meta.get("mimeType") or ""),
         "web_view_link": str(meta.get("webViewLink") or ""),
     }

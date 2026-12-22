@@ -1,16 +1,11 @@
 {# ════════════════════════════════════════════════════════════════ #}
 {# ██  MEDIA SUBMISSIONS / SHARE CLIPS TAB                       ██ #}
 {# ════════════════════════════════════════════════════════════════ #}
-<div id="view-clips" data-tab-content="clips" class="hidden-view p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
-    <div class="flex items-center gap-3 text-dc-text">
-        <i data-lucide="film" class="w-5 h-5 opacity-20"></i>
-        <span class="text-xs uppercase tracking-widest opacity-40 font-display">Media Submissions</span>
-    </div>
-
+<div id="view-clips" data-tab-content="clips" class="hidden-view p-3 sm:p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
     <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
         <div>
             <h2 class="text-xl font-display font-bold text-white">Media submissions</h2>
-            <p id="clips-sync-status" class="text-[10px] font-mono text-dc-text mt-1">Not synced yet</p>
+            <p id="clips-sync-status" role="status" class="text-[10px] font-mono text-dc-text mt-1">Not synced yet</p>
         </div>
         <div class="flex flex-wrap items-center gap-2">
             <button type="button" data-click="TOC.clips.refresh" data-click-args='[{"force":true}]'
@@ -21,7 +16,7 @@
         </div>
     </div>
 
-    <div id="clips-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
+    <div id="clips-error-banner" role="alert" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
 
     {# Setup path: connect, folder, turn on, share #}
     <ol id="clips-setup" class="grid grid-cols-2 md:grid-cols-4 gap-2 list-none p-0 m-0" aria-label="Setup steps"></ol>
@@ -54,9 +49,9 @@
     <style>
         .mlib-chip{padding:.4rem .8rem;border-radius:999px;border:1px solid rgba(128,128,128,.3);font-size:12px;font-weight:700;opacity:.7;display:inline-flex;gap:.4rem;align-items:center;transition:all .15s}
         .mlib-chip:hover{opacity:1}
-        .mlib-chip[aria-pressed="true"]{background:rgba(128,128,128,.2);opacity:1;border-color:rgba(128,128,128,.55)}
+        .mlib-chip[aria-pressed="true"],.mlib-chip[aria-expanded="true"]{background:rgba(128,128,128,.2);opacity:1;border-color:rgba(128,128,128,.55)}
         .mlib-chip b{font-weight:700;opacity:.55;font-variant-numeric:tabular-nums}
-        .mlib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:14px}
+        .mlib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:14px}
         .mlib-card{border:1px solid rgba(128,128,128,.25);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
         .mlib-card:hover{border-color:rgba(128,128,128,.6);transform:translateY(-1px)}
         .mlib-thumb{position:relative;aspect-ratio:16/9;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--k1,#27272a),var(--k2,#18181b));cursor:pointer;border:0;width:100%}
@@ -74,45 +69,64 @@
         .mlib-seg button{flex:1;padding:.5rem .4rem;font-size:12px;font-weight:700;border:1px solid rgba(128,128,128,.35);opacity:.7}
         .mlib-seg button:first-child{border-radius:10px 0 0 10px}.mlib-seg button:last-child{border-radius:0 10px 10px 0}
         .mlib-seg button[aria-pressed="true"]{background:rgba(128,128,128,.25);opacity:1;border-color:rgba(128,128,128,.7)}
+        .mlib-grid.compact{display:flex;flex-direction:column}
+        .mlib-grid.compact .mlib-card{display:grid;grid-template-columns:minmax(84px,18%) minmax(0,1fr);align-items:center}
+        .mlib-grid.compact .mlib-thumb{height:78px;min-height:0}
+        .mlib-chip:disabled{cursor:not-allowed;opacity:.5}
+        #clips-pl-public{text-align:left}
+        #clips-drive-meta{overflow-wrap:anywhere}
+        @media (prefers-reduced-motion:reduce){.mlib-card,.mlib-play,.mlib-chip{transition:none}.mlib-card:hover,.mlib-thumb:hover .mlib-play{transform:none}}
+        #clips-lib :focus-visible,#clips-player :focus-visible{outline:2px solid currentColor;outline-offset:2px}
     </style>
     <section class="space-y-4" id="clips-lib" aria-label="Media library">
         <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
             <div>
                 <h3 class="font-display font-bold text-white text-base">Media library</h3>
-                <p class="text-xs text-dc-text mt-0.5">Play a video, then link it to its match. Clips from signed-in players are linked for you.</p>
+                <p class="text-xs text-dc-text mt-0.5">Confirm a review after checking the video and its match assignment.</p>
             </div>
             <div class="flex flex-wrap items-center gap-2">
                 <select id="clips-filter-match" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs max-w-[220px]" aria-label="Filter by match">
                     <option value="all">All matches</option>
                     <option value="none">No match yet</option>
                 </select>
-                <select id="clips-filter-assignment" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs" aria-label="Filter by review state">
-                    <option value="all">Any review state</option>
-                    <option value="unassigned">Needs review</option>
-                    <option value="assigned">Assigned</option>
-                    <option value="reviewed">Reviewed</option>
-                </select>
+                <label>Source <select id="clips-source" aria-label="Source" class="toc-input" data-change="TOC.clips.applyFilters"><option value="">All sources</option><option value="hub">Tournament hub</option><option value="guest_link">Guest link</option><option value="match_room">Match room</option></select></label>
+                <label>View <select id="clips-layout" aria-label="View" class="toc-input"><option value="grid">Grid</option><option value="list">Compact list</option></select></label>
                 <select id="clips-filter-status" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs" aria-label="Filter by upload state">
-                    <option value="completed">Uploaded</option>
                     <option value="all">All uploads</option>
+                    <option value="completed">Uploaded</option>
                     <option value="uploading">Uploading</option>
                     <option value="failed">Failed</option>
                     <option value="expired">Expired</option>
                 </select>
+                <label id="clips-group-field" hidden>Group <select id="clips-group" aria-label="Group" class="toc-input" data-change="TOC.clips.applyFilters"><option value="">All groups</option></select></label>
+                <label>Sort <select id="clips-sort" aria-label="Sort" class="toc-input"><option value="">Newest first</option><option value="oldest">Oldest first</option><option value="reviewed">Recently reviewed</option></select></label>
                 <input id="clips-filter-search" type="search" data-input="TOC.clips.applyFilters"
-                       placeholder="Search..." class="toc-input px-3 py-1.5 text-xs w-36" aria-label="Search clips">
+                       maxlength="255" placeholder="Search videos" class="toc-input px-3 py-1.5 text-xs w-36" aria-label="Search clips">
             </div>
         </div>
+        <button type="button" id="clips-refresh-metadata" class="mlib-chip">Refresh Drive details on this page</button>
         <div id="clips-kind-chips" class="flex flex-wrap gap-2" role="group" aria-label="Video type">
             <button type="button" class="mlib-chip" data-kind="" aria-pressed="true">All <b id="clips-kc-all">0</b></button>
             <button type="button" class="mlib-chip" data-kind="clip" aria-pressed="false">Short clips <b id="clips-kc-clip">0</b></button>
             <button type="button" class="mlib-chip" data-kind="highlight" aria-pressed="false">Highlights <b id="clips-kc-highlight">0</b></button>
             <button type="button" class="mlib-chip" data-kind="full_match" aria-pressed="false">Full matches <b id="clips-kc-full_match">0</b></button>
         </div>
+        <div id="clips-queues" class="flex flex-wrap gap-2" role="group" aria-label="Library queues">
+            <button type="button" class="mlib-chip" data-clip-queue="needs_review" aria-expanded="true" aria-controls="clips-results">Needs Review <b>0</b></button>
+            <button type="button" class="mlib-chip" data-clip-queue="reviewed" aria-expanded="false" aria-controls="clips-results">Reviewed <b>0</b></button>
+            <button type="button" class="mlib-chip" data-clip-queue="published" aria-expanded="false" aria-controls="clips-results">Published <b>0</b></button>
+            <button type="button" class="mlib-chip" data-clip-queue="" aria-expanded="false" aria-controls="clips-results">All submissions <b>0</b></button>
+        </div>
+        <div id="clips-results" role="region" aria-label="Needs Review" class="space-y-3">
         <div id="clips-grid" class="mlib-grid"><p class="text-xs text-dc-text py-8">Loading...</p></div>
+            <nav aria-label="Library pages" class="flex flex-wrap items-center justify-end gap-2 text-xs">
+                <button type="button" id="clips-back" data-library-step="-1" class="mlib-chip" disabled>Previous</button>
+                <span id="clips-page" aria-live="polite"></span>
+                <button type="button" id="clips-forward" data-library-step="1" class="mlib-chip" disabled>Next</button>
+            </nav>
+        </div>
     </section>
-
-    <dialog id="clips-player" class="bg-dc-surface text-dc-textBright" aria-label="Video player">
+        <dialog id="clips-player" class="bg-dc-surface text-dc-textBright" aria-label="Video player">
         <div class="grid lg:grid-cols-[1fr_320px]">
             <div class="bg-black lg:rounded-l-2xl overflow-hidden">
                 <div style="aspect-ratio:16/9" class="w-full">
@@ -123,11 +137,13 @@
             <div class="p-5 space-y-4 text-sm">
                 <div class="flex items-start justify-between gap-2">
                     <div class="min-w-0">
+                        <label for="clips-pl-title">Display title</label><input id="clips-pl-title" maxlength="255" class="toc-input w-full" type="text">
                         <p id="clips-pl-name" class="font-bold truncate"></p>
                         <p id="clips-pl-meta" class="text-[11px] text-dc-text mt-0.5"></p>
+                        <p id="clips-drive-name" class="break-words"></p><p id="clips-drive-meta" aria-live="polite"></p><button type="button" data-act="metadata">Refresh Drive details</button>
                         <p id="clips-pl-note" class="text-[11px] text-dc-text mt-1"></p>
                     </div>
-                    <button type="button" data-act="close" class="text-dc-text hover:text-white text-lg leading-none px-1" aria-label="Close">&times;</button>
+                    <button type="button" data-act="close" class="text-dc-text hover:text-white text-lg leading-none px-1" aria-label="Cancel editing">Cancel</button>
                 </div>
                 <div>
                     <p class="text-[11px] font-semibold text-white mb-1.5">Type</p>
@@ -146,13 +162,10 @@
                     <label for="clips-pl-player" class="block text-[11px] font-semibold text-white mb-1.5">Player</label>
                     <select id="clips-pl-player" class="toc-input w-full px-3 py-2 text-xs"></select>
                 </div>
-                <label class="flex items-start gap-2.5 cursor-pointer select-none">
-                    <input id="clips-pl-public" type="checkbox" class="toc-checkbox mt-0.5">
-                    <span class="text-xs"><b>Show on the match page</b><br><span class="text-dc-text">Plays inside OwnLobby for anyone viewing the match, with no download button. Needs a match. Turn off to hide it.</span></span>
-                </label>
+                <button type="button" id="clips-pl-public" data-act="publish" class="mlib-chip">Publish on match page</button>
                 <div class="flex gap-2 pt-1">
                     <button type="button" data-act="prev" class="px-3 py-2 rounded-lg border border-dc-border text-xs font-bold" aria-label="Previous video">&larr;</button>
-                    <button type="button" data-act="save" class="flex-1 px-3 py-2 rounded-lg bg-theme text-black text-xs font-bold">Save &amp; next</button>
+                    <button type="button" data-act="save" class="flex-1 px-3 py-2 rounded-lg bg-theme text-black text-xs font-bold">Save &amp; Confirm Review</button>
                     <button type="button" data-act="next" class="px-3 py-2 rounded-lg border border-dc-border text-xs font-bold" aria-label="Next video">&rarr;</button>
                 </div>
                 <div class="flex items-center justify-between text-xs">

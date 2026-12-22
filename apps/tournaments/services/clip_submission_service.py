@@ -903,6 +903,8 @@ def complete_upload_session(
 
 
 def _mark_completed(submission: ClipSubmission, verified: dict[str, Any]) -> ClipSubmission:
+    submission.drive_filename = (verified.get("name") or "")[:255] or None
+    submission.duration_ms = verified.get("duration_ms")
     submission.drive_file_id = verified["id"]
     submission.drive_web_view_link = verified.get("web_view_link", "")
     submission.bytes_uploaded = submission.file_size_bytes
@@ -915,6 +917,8 @@ def _mark_completed(submission: ClipSubmission, verified: dict[str, Any]) -> Cli
         update_fields=[
             "drive_file_id",
             "drive_web_view_link",
+            "drive_filename",
+            "duration_ms",
             "bytes_uploaded",
             "status",
             "completed_at",

@@ -2,14 +2,22 @@
 
 from __future__ import annotations
 
-from django.db.models import Q
+from datetime import timedelta
+from uuid import UUID
+
+from django.core.cache import cache
+from django.core.paginator import Paginator
+from django.db import transaction
+from django.db.models import Count, F, Q
 from django.shortcuts import get_object_or_404
 from django.urls import reverse
+from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 
 from apps.tournaments.api.toc.base import TOCBaseView
 from apps.tournaments.models import Match, Registration
+from apps.tournaments.models.group import Group
 from apps.tournaments.models.clip import (
     DEFAULT_ALLOWED_VIDEO_EXTENSIONS,
     ClipSubmission,
@@ -43,6 +51,10 @@ def _serialize_submission(sub: ClipSubmission) -> dict:
         "status": sub.status,
         "source": sub.source,
         "assignment_status": sub.assignment_status,
+        "drive_filename": sub.drive_filename,
+        "duration_ms": sub.duration_ms,
+        "display_title": sub.display_title or "",
+        "reviewed_at": sub.reviewed_at.isoformat() if sub.reviewed_at else None,
         "kind": sub.kind,
         "is_published": sub.is_published,
         "submitted_by": getattr(user, "username", "") if user else "",
@@ -78,8 +90,9 @@ def _suggest_matches(subs, matches) -> dict:
 
 
 def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipSettings) -> dict:
-    clip_svc.expire_stale_sessions(tournament)
-    clip_svc.reap_expired_sessions(tournament, limit=3)
+    if cache.add(f"toc:clip-cleanup:{tournament.pk}", True, timeout=60):
+        clip_svc.expire_stale_sessions(tournament)
+        clip_svc.reap_expired_sessions(tournament, limit=3)
     quota = clip_svc.compute_quota_usage(tournament, clip_settings)
 
     conn = clip_settings.drive_connection or GoogleDriveConnection.objects.filter(
@@ -96,48 +109,48 @@ def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipS
     qs = ClipSubmission.objects.filter(tournament=tournament).select_related("submitted_by_user", "match", "registration")
     status_filter = str(request.GET.get("status") or "").strip().lower()
     assign_filter = str(request.GET.get("assignment") or "").strip().lower()
-    q = str(request.GET.get("q") or "").strip()
+    q = str(request.GET.get("q") or "").strip()[:255]
 
-    all_subs = list(qs.order_by("-created_at")[:250])
-    kind_filter = str(request.GET.get("kind") or "").strip().lower()
-    match_filter = str(request.GET.get("match") or "").strip().lower()
-    counts = {
-        "total": len(all_subs),
-        "completed": sum(1 for s in all_subs if s.status == ClipSubmission.STATUS_COMPLETED),
-        "kinds": {k: sum(1 for s in all_subs if s.kind == k) for k, _ in ClipSubmission.KIND_CHOICES},
-        "unassigned": sum(
-            1
-            for s in all_subs
-            if s.status == ClipSubmission.STATUS_COMPLETED and s.assignment_status == ClipSubmission.ASSIGNMENT_UNASSIGNED
-        ),
-        "active": sum(1 for s in all_subs if s.status in ClipSubmission.ACTIVE_STATUSES),
-        "failed": sum(
-            1
-            for s in all_subs
-            if s.status in {ClipSubmission.STATUS_FAILED, ClipSubmission.STATUS_EXPIRED, ClipSubmission.STATUS_CANCELLED}
-        ),
-    }
-
-    filtered = all_subs
-    if status_filter and status_filter != "all":
-        filtered = [s for s in filtered if s.status == status_filter]
-    if assign_filter and assign_filter != "all":
-        filtered = [s for s in filtered if s.assignment_status == assign_filter]
-    if kind_filter in {k for k, _ in ClipSubmission.KIND_CHOICES}:
-        filtered = [s for s in filtered if s.kind == kind_filter]
+    needs_review = Q(status=ClipSubmission.STATUS_COMPLETED, reviewed_at__isnull=True)
+    counts = qs.aggregate(
+        total=Count("pk"), completed=Count("pk", filter=Q(status="completed")),
+        unassigned=Count("pk", filter=Q(status="completed", assignment_status="unassigned")),
+        active=Count("pk", filter=Q(status__in=ClipSubmission.ACTIVE_STATUSES)),
+        failed=Count("pk", filter=Q(status__in=["failed", "expired", "cancelled"])),
+        needs_review=Count("pk", filter=needs_review),
+        reviewed=Count("pk", filter=Q(reviewed_at__isnull=False)),
+        published=Count("pk", filter=Q(is_published=True)),
+    )
+    counts["kinds"] = dict(qs.values_list("kind").annotate(n=Count("pk")).order_by())
+    queue = request.GET.get("queue")
+    queues = {"needs_review": needs_review, "reviewed": Q(reviewed_at__isnull=False), "published": Q(is_published=True)}
+    if queue in queues:
+        qs = qs.filter(queues[queue])
+    for field, value in (("kind", request.GET.get("kind")), ("status", status_filter),
+                         ("assignment_status", assign_filter), ("source", request.GET.get("source"))):
+        if value and value != "all":
+            qs = qs.filter(**{field: value})
+    match_filter = request.GET.get("match", "")
     if match_filter == "none":
-        filtered = [s for s in filtered if not s.match_id]
-    elif match_filter.isdigit():
-        filtered = [s for s in filtered if s.match_id == int(match_filter)]
+        qs = qs.filter(match__isnull=True)
+    elif match_filter.isdecimal() and len(match_filter) <= 18:
+        qs = qs.filter(match_id=int(match_filter))
+    groups = Group.objects.filter(tournament=tournament, is_deleted=False).order_by("display_order", "pk")
+    group_filter = request.GET.get("group", "")
+    if group_filter.isdecimal() and len(group_filter) <= 18:
+        group_id = int(group_filter)
+        if groups.filter(pk=group_id).exists():
+            qs = qs.filter(match__is_deleted=False, match__bracket__isnull=True).filter(
+                Q(match__lobby_info__group_id=group_id) | Q(match__lobby_info__group_id=str(group_id))
+            )
+        else:
+            qs = qs.none()
     if q:
-        ql = q.lower()
-        filtered = [
-            s
-            for s in filtered
-            if ql in (s.original_filename or "").lower()
-            or ql in (s.client_note or "").lower()
-            or ql in (getattr(s.submitted_by_user, "username", "") or "").lower()
-        ]
+        qs = qs.filter(Q(display_title__icontains=q) | Q(original_filename__icontains=q)
+                       | Q(drive_filename__icontains=q) | Q(client_note__icontains=q) | Q(submitted_by_user__username__icontains=q))
+    order = {"oldest": "created_at", "reviewed": F("reviewed_at").desc(nulls_last=True)}.get(request.GET.get("sort"), "-created_at")
+    page = Paginator(qs.order_by(order, "pk"), 24).get_page(request.GET.get("page", 1))
+    filtered = list(page.object_list)
 
     matches = [
         {
@@ -193,11 +206,14 @@ def _build_dashboard_payload(request, tournament, clip_settings: TournamentClipS
         "ready": clip_svc.drive_ready(clip_settings, tournament),
         "quota": quota,
         "stats": counts,
+        "page": page.number,
+        "pages": page.paginator.num_pages,
         "submissions": [
             {**_serialize_submission(s), "suggested_match_ids": suggestions.get(s.id, [])}
             for s in filtered[:100]
         ],
         "matches": matches,
+        "groups": list(groups.values("id", "name")),
         "participants": participants,
     }
 
@@ -391,16 +407,103 @@ class TOCClipsDisconnectDriveView(TOCBaseView):
         return Response(_build_dashboard_payload(request, self.tournament, clip_settings))
 
 
+def _refresh_clip_metadata(clip, now, connection):
+    eligible = Q(metadata_requested_at__isnull=True) | Q(metadata_requested_at__lt=now - timedelta(minutes=5))
+    if not ClipSubmission.objects.filter(eligible, pk=clip.pk).update(metadata_requested_at=now):
+        return {"error": "Metadata was checked recently. Try again in five minutes."}, 429
+    try:
+        meta = gdrive.verify_uploaded_file(
+            connection, file_id=clip.drive_file_id, expected_size=clip.file_size_bytes,
+            expected_folder_id=clip.drive_folder_id, timeout=3,
+        )
+    except gdrive.GoogleDriveError:
+        return {"error": "Drive metadata is unavailable. Cached details were kept."}, 502
+    clip.drive_filename = meta["name"][:255]
+    clip.duration_ms = meta.get("duration_ms")
+    clip.save(update_fields=["drive_filename", "duration_ms"])
+    return {"drive_filename": clip.drive_filename, "duration_ms": clip.duration_ms}, 200
+
+
+class TOCClipMetadataView(TOCBaseView):
+    required_capabilities = ("edit_settings",)
+
+    def post(self, request, slug, session_uuid):
+        clip = get_object_or_404(ClipSubmission, tournament=self.tournament, session_uuid=session_uuid,
+                                 status=ClipSubmission.STATUS_COMPLETED)
+        if not clip.drive_file_id:
+            return Response({"error": "No Drive file is linked."}, status=400)
+        settings_obj = clip_svc.get_or_create_clip_settings(self.tournament)
+        try:
+            connection = clip_svc._resolve_active_drive_connection(settings_obj, self.tournament)
+        except clip_svc.ClipServiceError as exc:
+            return Response({"error": str(exc)}, status=502)
+        payload, code = _refresh_clip_metadata(clip, timezone.now(), connection)
+        return Response(payload, status=code)
+
+
+class TOCClipBulkMetadataView(TOCBaseView):
+    required_capabilities = ("edit_settings",)
+
+    def post(self, request, slug):
+        raw_ids = request.data.get("clips") if isinstance(request.data, dict) else None
+        if not isinstance(raw_ids, list) or not 1 <= len(raw_ids) <= 24:
+            return Response({"error": "Choose between 1 and 24 library videos."}, status=400)
+        try:
+            ids = list(dict.fromkeys(UUID(value) for value in raw_ids if isinstance(value, str)))
+            if not ids or any(not isinstance(value, str) for value in raw_ids):
+                raise ValueError
+        except ValueError:
+            return Response({"error": "Invalid library selection."}, status=400)
+        now = timezone.now()
+        eligible = Q(metadata_requested_at__isnull=True) | Q(metadata_requested_at__lt=now - timedelta(minutes=5))
+        candidates = list(ClipSubmission.objects.filter(
+            eligible, tournament=self.tournament, session_uuid__in=ids, status=ClipSubmission.STATUS_COMPLETED,
+        ).exclude(drive_file_id="").order_by(F("metadata_requested_at").asc(nulls_first=True), "pk")[:4])
+        if not candidates:
+            return Response({"refreshed": 0, "failed": 0, "more": False})
+        if not cache.add(f"toc:clip-bulk-metadata:{self.tournament.pk}", True, 60):
+            return Response({"error": "A bulk refresh ran recently. Try again in one minute."}, status=429)
+        try:
+            settings_obj = clip_svc.get_or_create_clip_settings(self.tournament)
+            connection = clip_svc._resolve_active_drive_connection(settings_obj, self.tournament)
+        except clip_svc.ClipServiceError as exc:
+            return Response({"error": str(exc)}, status=502)
+        refreshed = failed = 0
+        for clip in candidates[:3]:
+            _, code = _refresh_clip_metadata(clip, now, connection)
+            refreshed += code == 200
+            failed += code == 502
+        return Response({"refreshed": refreshed, "failed": failed, "more": len(candidates) > 3})
+
+
 class TOCClipsSubmissionAssignView(TOCBaseView):
     """POST /api/toc/<slug>/clips/submissions/<uuid>/assign/ — review or assign unassigned guest clips."""
 
     required_capabilities = ("edit_settings",)
 
+    @transaction.atomic
     def post(self, request, slug, session_uuid):
-        submission = get_object_or_404(ClipSubmission, tournament=self.tournament, session_uuid=session_uuid)
-        data = request.data or {}
+        submission = get_object_or_404(ClipSubmission.objects.select_for_update(), tournament=self.tournament, session_uuid=session_uuid)
+        data = request.data
+        if not isinstance(data, dict):
+            return Response({"error": "Provide a JSON object."}, status=400)
 
+        if "display_title" in data:
+            title = data["display_title"]
+            if not isinstance(title, str) or len(title.strip()) > 255:
+                return Response({"error": "Enter a title of up to 255 characters."}, status=400)
+            submission.display_title = title.strip() or None
+        if data.get("confirm_review") is True:
+            if submission.status != ClipSubmission.STATUS_COMPLETED:
+                return Response({"error": "Only completed videos can be reviewed."}, status=400)
+            submission.reviewed_at = timezone.now()
+            submission.reviewed_by = request.user
         if "match_id" in data:
+            if submission.match_id and str(data["match_id"]) != str(submission.match_id):
+                if submission.is_published:
+                    return Response({"error": "Unpublish the video before changing its match."}, status=409)
+                if data.get("confirmed_previous_match") != submission.match_id:
+                    return Response({"error": "Confirm changing the current match assignment."}, status=409)
             raw_match = data.get("match_id")
             if raw_match in (None, "", 0, "0"):
                 submission.match = None
@@ -430,9 +533,13 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
             submission.kind = data["kind"]
 
         if "published" in data:
-            want = bool(data["published"])
+            if any(key in data for key in ("confirm_review", "match_id", "registration_id", "display_title", "kind")):
+                return Response({"error": "Change publication separately from editing or review."}, status=400)
+            want = data["published"]
+            if not isinstance(want, bool):
+                return Response({"error": "Invalid publication choice."}, status=400)
             if want != submission.is_published:
-                if want and (submission.status != ClipSubmission.STATUS_COMPLETED or not submission.drive_file_id):
+                if want and (not submission.match_id or submission.status != ClipSubmission.STATUS_COMPLETED or not submission.drive_file_id):
                     return Response({"error": "Only finished uploads can be shown publicly."}, status=status.HTTP_400_BAD_REQUEST)
                 submission.is_published = want
 
@@ -450,7 +557,7 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
                 else ClipSubmission.ASSIGNMENT_REVIEWED
             )
 
-        submission.save(update_fields=["match", "registration", "kind", "is_published", "assignment_status", "updated_at"])
+        submission.save(update_fields=["display_title", "reviewed_at", "reviewed_by", "match", "registration", "kind", "is_published", "assignment_status", "updated_at"])
         return Response({"ok": True, "submission": _serialize_submission(submission)})
 
 

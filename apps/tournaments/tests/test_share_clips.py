@@ -16,6 +16,7 @@ from django.utils import timezone
 
 from apps.games.models.game import Game
 from apps.tournaments.models import Match, Registration, Tournament
+from apps.tournaments.models.group import Group
 from apps.tournaments.models.clip import (
     ClipSubmission,
     GoogleDriveConnection,
@@ -771,6 +772,20 @@ def test_toc_media_library_kind_filters_and_suggestions():
     c.post(assign, data=json.dumps({"match_id": m1.id}), content_type="application/json")
     assert [s["original_filename"] for s in c.get(url + f"?match={m1.id}").json()["submissions"]] == ["mine.mp4"]
     assert [s["original_filename"] for s in c.get(url + "?match=none").json()["submissions"]] == ["guest.mp4"]
+    mine.refresh_from_db()
+    assert mine.reviewed_at is None
+    assert c.post(assign, {"match_id": None}, content_type="application/json").status_code == 409
+    assert c.post(assign, {"display_title": "Final goal", "confirm_review": True},
+                  content_type="application/json").status_code == 200
+    mine.refresh_from_db()
+    assert mine.reviewed_at and mine.reviewed_by_id == org.id
+    assert mine.original_filename == "mine.mp4" and mine.match_id == m1.id and not mine.is_published
+    assert [row["display_title"] for row in c.get(url, {"queue": "reviewed", "q": "Final"}).json()["submissions"]] == ["Final goal"]
+    other_match = Match.objects.get(tournament=tournament, match_number=2)
+    assert c.post(assign, {"match_id": other_match.id, "confirmed_previous_match": m1.id},
+                  content_type="application/json").status_code == 200
+    mine.refresh_from_db()
+    assert mine.match_id == other_match.id and mine.reviewed_by_id == org.id and not mine.is_published
 
 
 @pytest.mark.django_db
@@ -1163,3 +1178,80 @@ def test_client_ip_two_hops_and_fallback(rf, settings):
     assert clip_svc.client_ip(short) == "10.0.0.1"  # header not built by our proxies
     none = rf.get("/", REMOTE_ADDR="10.0.0.1")
     assert clip_svc.client_ip(none) == "10.0.0.1"
+
+
+
+@pytest.mark.django_db
+def test_library_paging_groups_and_drive_refresh(monkeypatch):
+    organizer = _make_user("library_owner")
+    outsider = _make_user("library_outsider")
+    tournament = _make_tournament(organizer)
+    connection = _connect_drive(organizer)
+    TournamentClipSettings.objects.create(tournament=tournament, drive_connection=connection)
+    group = Group.objects.create(tournament=tournament, name="Group A", max_participants=8)
+    match = Match.objects.create(tournament=tournament, round_number=1, match_number=1,
+                                 lobby_info={"group_id": str(group.pk)})
+    clips = ClipSubmission.objects.bulk_create([
+        ClipSubmission(tournament=tournament, original_filename=f"Clip {index}.mp4",
+                       sanitized_filename=f"Clip {index}.mp4", status=ClipSubmission.STATUS_COMPLETED,
+                       source=ClipSubmission.SOURCE_HUB, file_size_bytes=100, expires_at=timezone.now(),
+                       drive_file_id=f"ExampleDriveFile{index:03}", match=match if index == 0 else None)
+        for index in range(26)
+    ])
+    client = Client()
+    library = reverse("toc_api:clips", kwargs={"slug": tournament.slug})
+    details = reverse("toc_api:clips-metadata", kwargs={
+        "slug": tournament.slug, "session_uuid": clips[0].session_uuid,
+    })
+    client.force_login(outsider)
+    assert client.get(library).status_code == 403
+    assert client.post(details).status_code == 403
+    client.force_login(organizer)
+    first = client.get(library, {"queue": "needs_review", "sort": "oldest"}).json()
+    second = client.get(library, {"queue": "needs_review", "sort": "oldest", "page": 2}).json()
+    assert first["stats"]["needs_review"] == 26 and first["pages"] == 2
+    assert first["submissions"][0]["session_uuid"] == str(clips[0].session_uuid)
+    assert len(first["submissions"]) == 24 and len(second["submissions"]) == 2
+    assert {row["session_uuid"] for row in first["submissions"]}.isdisjoint(
+        row["session_uuid"] for row in second["submissions"]
+    )
+    assert [row["match_id"] for row in client.get(library, {"group": group.pk}).json()["submissions"]] == [match.pk]
+    with patch.object(gdrive, "verify_uploaded_file", return_value={"name": "New Drive name.mp4", "duration_ms": 9200}) as lookup:
+        assert client.post(details).json() == {"drive_filename": "New Drive name.mp4", "duration_ms": 9200}
+        assert client.post(details).status_code == 429
+        lookup.assert_called_once()
+    assert client.get(library, {"q": "new drive name"}).json()["submissions"][0]["original_filename"] == "Clip 0.mp4"
+    ClipSubmission.objects.filter(pk=clips[0].pk).update(metadata_requested_at=timezone.now() - timedelta(minutes=6))
+    with patch.object(gdrive, "verify_uploaded_file", side_effect=gdrive.GoogleDriveError("Temporary failure")):
+        assert client.post(details).status_code == 502
+    clips[0].refresh_from_db()
+    assert clips[0].drive_filename == "New Drive name.mp4" and clips[0].duration_ms == 9200
+
+
+
+@pytest.mark.django_db
+def test_bulk_metadata_is_scoped_and_bounded():
+    organizer = _make_user("bulk_owner")
+    tournament = _make_tournament(organizer)
+    foreign = _make_tournament(organizer, slug="foreign-clips")
+    connection = _connect_drive(organizer)
+    TournamentClipSettings.objects.create(tournament=tournament, drive_connection=connection)
+    clips = ClipSubmission.objects.bulk_create([
+        ClipSubmission(tournament=tournament if i < 5 else foreign,
+                       original_filename="Original.mp4", sanitized_filename="Original.mp4",
+                       status=ClipSubmission.STATUS_COMPLETED, file_size_bytes=100,
+                       expires_at=timezone.now(), drive_file_id=f"driveFile{i:010}")
+        for i in range(6)
+    ])
+    client = Client()
+    client.force_login(organizer)
+    url = reverse("toc_api:clips-bulk-metadata", kwargs={"slug": tournament.slug})
+    payload = {"clips": [str(clip.session_uuid) for clip in clips]}
+    with patch.object(gdrive, "verify_uploaded_file", return_value={"name": "Renamed.mp4"}) as lookup:
+        result = client.post(url, payload, content_type="application/json")
+        assert result.json() == {"refreshed": 3, "failed": 0, "more": True}
+        assert lookup.call_count == 3
+        assert client.post(url, payload, content_type="application/json").status_code == 429
+        assert lookup.call_count == 3
+    assert ClipSubmission.objects.filter(tournament=tournament, drive_filename="Renamed.mp4").count() == 3
+    assert not ClipSubmission.objects.filter(tournament=foreign, drive_filename__isnull=False).exists()

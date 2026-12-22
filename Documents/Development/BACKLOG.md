@@ -459,3 +459,6 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 - Done: Quick Join for every game (Google first, email code fallback, Messenger handoff); Quick Join, form and Google Form as independent switches with their own links and a default Register action; Google Form CSV import with column mapping and a per-row duplicate preview; Admin Add player; Google claims passwordless organizer-created accounts; duplicate Game Passport 500 fixed and six stale passport tests updated.
 - Evaluated, not built: magic links (ADR-016); Google Forms API sync (ADR-015).
 - Owner gates: GitGuardian false-positive triage, production Google callback, real-device checks.
+
+
+ML-01 ? Organizer media review and library queues. Candidate verification on isolated PostgreSQL.

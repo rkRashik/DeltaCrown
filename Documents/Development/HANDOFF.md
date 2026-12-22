@@ -44,3 +44,6 @@ Updated 2026-12-12. Read [STATUS](STATUS.md), and [OL-15](BACKLOG.md#ol-15) firs
 ## 2026-12-20 Reliability program
 
 Opened [RELIABILITY_PROGRAM.md](RELIABILITY_PROGRAM.md). First review PR: ISO-01 (fail-closed DB/integration isolation). Next: provider evidence CHK-1..8, then EGR-01 measurements. Nothing merged or deployed.
+
+
+ML-01 release order: verify a recovery point, review the targeted migration plan, obtain owner approval, apply tournaments.0073_clip_review, verify nullable columns and existing assignment/publication counts, then deploy the approved web revision. Leave the additive columns in place on application rollback.

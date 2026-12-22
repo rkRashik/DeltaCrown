@@ -63,3 +63,6 @@ Decision state is independent of implementation status. Accepted constraints are
 Record a stable ADR ID, actual decision date, decision owner, accepted/proposed/superseded state, problem, evidence, alternatives, rationale, consequences, affected tasks and conditions for review. Link the approving record if safe; otherwise state that evidence is owner-held and private. A proposal becomes accepted only after the applicable owner decision, not when an agent writes implementation code.
 
 * 2026-12-17 CL-07 candidate: independent short-lived authentication transactions use the existing database session storage rather than requiring Redis. A distinct Hub manifest launches the existing tournament Hub and reuses the same origin for login and Match Lobby. Physical-device verification remains required.
+
+
+ML-01: A completed upload or match assignment does not establish review. Only an explicit organizer confirmation records the reviewer and timestamp. Publication is a separate action.

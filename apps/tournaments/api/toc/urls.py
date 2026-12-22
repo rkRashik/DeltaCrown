@@ -366,10 +366,12 @@ urlpatterns = [
 
     # ── Media Submissions (Share Clips) ──
     path('<slug:slug>/clips/', clips.TOCClipsDashboardView.as_view(), name='clips'),
+    path('<slug:slug>/clips/metadata/', clips.TOCClipBulkMetadataView.as_view(), name='clips-bulk-metadata'),
     path('<slug:slug>/clips/settings/', clips.TOCClipsSettingsUpdateView.as_view(), name='clips-settings'),
     path('<slug:slug>/clips/folder/', clips.TOCClipsFolderActionView.as_view(), name='clips-folder'),
     path('<slug:slug>/clips/guest-link/', clips.TOCClipsGuestLinkView.as_view(), name='clips-guest-link'),
     path('<slug:slug>/clips/oauth/disconnect/', clips.TOCClipsDisconnectDriveView.as_view(), name='clips-oauth-disconnect'),
+    path('<slug:slug>/clips/submissions/<uuid:session_uuid>/metadata/', clips.TOCClipMetadataView.as_view(), name='clips-metadata'),
     path('<slug:slug>/clips/submissions/<uuid:session_uuid>/assign/', clips.TOCClipsSubmissionAssignView.as_view(), name='clips-submission-assign'),
     path('<slug:slug>/clips/submissions/<uuid:session_uuid>/', clips.TOCClipsSubmissionDeleteView.as_view(), name='clips-submission-delete'),
 ]
