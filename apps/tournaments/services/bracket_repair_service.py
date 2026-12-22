@@ -36,6 +36,8 @@ from typing import List, Optional
 
 from django.db import transaction
 
+from apps.tournaments.services.match_classification import is_pure_knockout
+
 logger = logging.getLogger(__name__)
 
 
@@ -119,7 +121,7 @@ class BracketRepairService:
                 match_number=node.match_number_in_round,
                 is_deleted=False,
             ))
-            if not candidates:
+            if not candidates and is_pure_knockout(tournament.format):  # unlinked group matches are not knockout matches
                 candidates = list(Match.objects.filter(
                     tournament=tournament,
                     bracket__isnull=True,

@@ -189,7 +189,9 @@ class MatchReadModel:
         #      but its match FK was never written
         node_meta = self._node_index.get(m.id)
         inferred = False
-        if node_meta is None:
+        # Group + Playoff group matches share round/match numbers with knockout nodes;
+        # only pure knockout formats (or a bracket-FK match) may borrow a node by coordinate.
+        if node_meta is None and (m.bracket_id or _is_pure_knockout(self._fmt)):
             coord_node = nodes_by_coord.get((m.round_number, m.match_number))
             if coord_node is not None and coord_node.match_id is None:
                 node_meta = {

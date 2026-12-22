@@ -367,14 +367,53 @@ def _mark_halves(rounds):
         r['halves'] = i + 1 < len(rounds) and len(rounds[i + 1]['items']) * 2 == len(r['items'])
 
 
-def _bracket(context, matches, fmt):
+ROUND_BY_SIZE = {1: 'Final', 2: 'Semi-finals', 4: 'Quarter-finals'}
+
+
+def _tree_rounds(tournament, rounds):
+    """Single-elimination columns laid out from the bracket tree: every slot shows, including
+    rounds whose matches wait on byes or earlier results. None when there is no usable tree."""
+    from apps.tournaments.models.bracket import Bracket, BracketNode
+    from apps.tournaments.services.participant_identity import ParticipantIdentityService
+
+    bracket = Bracket.objects.filter(tournament=tournament).first()
+    if bracket is None:
+        return None
+    nodes = list(BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.MAIN, is_bye=False)
+                 .order_by('round_number', 'match_number_in_round'))
+    by_id = {m.get('id'): m for r in rounds for m in r['items']}
+    if not nodes or not all(n.match_id is None or n.match_id in by_id for n in nodes):
+        return None
+    try:
+        idents = ParticipantIdentityService.for_match_participants(
+            tournament, {p for n in nodes for p in (n.participant1_id, n.participant2_id) if p})
+    except Exception:
+        idents = {}
+
+    def slot(pid, name):
+        ident = idents.get(pid) or {}
+        return {'name': ident.get('name') or name or '', 'image': ident.get('logo_url') or ident.get('avatar_url') or ''}
+
+    titles = {r['rn']: r['title'] for r in rounds}
+    cols = {}
+    for n in nodes:
+        item = by_id.pop(n.match_id) if n.match_id else {
+            'tbd': True, 'slots': [slot(n.participant1_id, n.participant1_name), slot(n.participant2_id, n.participant2_name)]}
+        cols.setdefault(n.round_number, []).append(item)
+    for r in rounds:  # matches outside the main tree (e.g. third place) stay in their round
+        cols.setdefault(r['rn'] or 0, []).extend(m for m in r['items'] if m.get('id') in by_id)
+    return [{'title': titles.get(rn) or ROUND_BY_SIZE.get(len(items), f'Round of {len(items) * 2}'),
+             'lane': 'main', 'items': items} for rn, items in sorted(cols.items())]
+
+
+def _bracket(context, matches, fmt, tournament=None):
     """Round columns for the tree. Single elimination gets TBD rounds up to the final."""
     rounds = []
     for rnd in context.get('bracket_rounds') or []:
         items = [m for m in rnd.get('matches') or [] if not m.get('group_name')]
         if items:
             rounds.append({'title': ROUND_FULL.get(_round_short(rnd.get('round_label')), rnd.get('round_label')),
-                           'lane': rnd.get('lane') or 'main', 'items': items})
+                           'lane': rnd.get('lane') or 'main', 'items': items, 'rn': rnd.get('round_number')})
     if fmt == 'double_elimination':
         lanes = [('winners', 'Upper bracket', 'chevrons-up', 'ok'), ('losers', 'Lower bracket', 'repeat', 'warn'),
                  ('grand_final', 'Grand final', 'crown', 'gold')]
@@ -388,11 +427,15 @@ def _bracket(context, matches, fmt):
         return [s for s in secs if s['rounds']]
     if not rounds:
         return []
-    n = len(rounds[-1]['items']) // 2
-    while n >= 1:
-        rounds.append({'title': {1: 'Final', 2: 'Semi-finals', 4: 'Quarter-finals'}.get(n, f'Round of {n * 2}'),
-                       'lane': 'main', 'items': [{'tbd': True} for _ in range(n)]})
-        n //= 2
+    tree = _tree_rounds(tournament, rounds) if tournament is not None else None
+    if tree:
+        rounds = tree
+    else:
+        n = len(rounds[-1]['items']) // 2
+        while n >= 1:
+            rounds.append({'title': ROUND_BY_SIZE.get(n, f'Round of {n * 2}'),
+                           'lane': 'main', 'items': [{'tbd': True} for _ in range(n)]})
+            n //= 2
     _mark_halves(rounds)
     return [{'key': 'main', 'title': '', 'rounds': rounds}]
 
@@ -728,7 +771,7 @@ def build(tournament, context, user):
         page_phase = 'upcoming'
 
     has_table = bool(groups) and (fmt in ('group_playoff', 'round_robin', 'swiss') or kind == 'br')
-    bracket = _bracket(context, matches, fmt) if fmt in ('single_elimination', 'double_elimination', 'group_playoff') else []
+    bracket = _bracket(context, matches, fmt, tournament) if fmt in ('single_elimination', 'double_elimination', 'group_playoff') else []
     snap_group = groups[0] if (groups and has_table) else None
     snap_round = None
     if not has_table and bracket:

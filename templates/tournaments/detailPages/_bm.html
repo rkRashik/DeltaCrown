@@ -1,6 +1,6 @@
 {% load tournament_filters %}{% if m.tbd %}
 <div class="dx-bm t-idle"><span class="dx-bm__h"><span>To be decided</span></span>
-  <span class="dx-bm__r">{% dx_av '' '' 20 %}<span class="nm">TBD</span></span><span class="dx-bm__r">{% dx_av '' '' 20 %}<span class="nm">TBD</span></span></div>
+  {% if m.slots %}{% for sl in m.slots %}<span class="dx-bm__r">{% dx_av sl.name sl.image 20 %}<span class="nm">{{ sl.name|default:'TBD' }}</span></span>{% endfor %}{% else %}<span class="dx-bm__r">{% dx_av '' '' 20 %}<span class="nm">TBD</span></span><span class="dx-bm__r">{% dx_av '' '' 20 %}<span class="nm">TBD</span></span>{% endif %}</div>
 {% else %}{% with d=m.dx %}
 <a class="dx-bm t-{{ d.tone }}{% if d.mine %} is-mine{% endif %}" href="{{ d.href }}">
   <span class="dx-bm__h"><span>{{ d.stage }} · {{ d.bo }}</span><span class="t">{% if d.tone == 'live' %}<span class="dx-dot is-pulse t-live" aria-hidden="true"></span>{% endif %}{{ d.short }}</span></span>

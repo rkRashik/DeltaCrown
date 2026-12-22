@@ -1,5 +1,7 @@
 # Continuation brief
 
+* 2026-12-23 TUI-41: bracket display fix on `fix/bracket-group-matches`. No migration or data repair. After deploy, check the live eFootball Cup Detail Bracket tab and Hub Bracket: Playoff Round, Quarter-finals with the four group winners, Semi-finals, Final, and no group results in knockout columns.
+
 * ML-01 playback follow-up: after approval and a verified backup, run the targeted migration plan through the existing ISO-01 runner. Confirm 0073 is applied and the only pending operation is `tournaments.0074_clip_youtube_video_id`. Apply that migration before any candidate deployment, then verify the ledger, nullable column and existing media state. Leave the column in place on application rollback. Before rolling back after YouTube playback has been used, unpublish affected records through the approved release process because the earlier application would resume serving their Drive originals.
 
 * ML-01 public match media can follow the library release after 0073. It requires no additional migration. Verify private, published and archived-match cases before release.

@@ -1,5 +1,7 @@
 # Current status
 
+* 2026-12-23 TUI-41 bracket fix candidate: Group + Playoff Detail and Hub brackets no longer show group fixtures as knockout matches; Detail shows the full tree with byes. Display-only, no migration. Needs merge and a manual Render deploy.
+
 * 2026-12-22 ML-01 follow-up candidate: public match playback uses a bounded-memory Drive stream under ASGI and supports organizer-selected YouTube playback. The optional provider adds one nullable field in 0074 and needs migration before deployment.
 
 * 2026-12-22 ML-01 candidate: public match media has separate highlight, clip and full-recording sections. The library retains explicit publication.

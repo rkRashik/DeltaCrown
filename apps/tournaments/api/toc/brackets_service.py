@@ -2243,23 +2243,8 @@ class TOCBracketsService:
         match_obj = getattr(node, 'match', None)
         if not match_obj and node.bracket_id and node.match_number_in_round:
             try:
-                from apps.tournaments.models.match import Match as _Match
-                match_obj = _Match.objects.filter(
-                    bracket_id=node.bracket_id,
-                    round_number=node.round_number,
-                    match_number=node.match_number_in_round,
-                    is_deleted=False,
-                ).first()
-                if not match_obj:
-                    bracket = getattr(node, 'bracket', None)
-                    tournament_id = getattr(bracket, 'tournament_id', None) if bracket else None
-                    if tournament_id:
-                        match_obj = _Match.objects.filter(
-                            tournament_id=tournament_id,
-                            round_number=node.round_number,
-                            match_number=node.match_number_in_round,
-                            is_deleted=False,
-                        ).first()
+                from apps.tournaments.services.match_classification import resolve_match_for_node
+                match_obj = resolve_match_for_node(node)
             except Exception:
                 match_obj = None
 
