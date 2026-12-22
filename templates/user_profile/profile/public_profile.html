@@ -303,7 +303,7 @@
                         {% if profile.avatar_url %}
                         <img src="{{ profile.avatar_url }}"
                             class="w-full h-full object-cover rounded-2xl bg-z-bg" alt="{{ profile_user.username }}"
-                            onerror="this.onerror=null; this.src='{% static 'img/user_avatar/default-avatar.png' %}';">
+                            data-fallback-src="{% static 'img/user_avatar/default-avatar.png' %}">
                         {% else %}
                         {% user_avatar_url profile_user as avatar_url %}
                         <img src="{{ avatar_url }}"
@@ -1024,7 +1024,7 @@
                          role="button" tabindex="0" aria-label="View {{ passport.game.name }} career">
                         {% if passport.game.icon %}
                         <img {% image_attrs passport.game.icon "icon" %} alt="{{ passport.game.name }}" class="w-7 h-7 rounded-lg object-contain bg-black/30 p-0.5 border border-white/10 shrink-0"
-                             onerror="this.onerror=null;this.style.display='none'">
+                             data-fallback="hide">
                         {% else %}
                         <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-[9px] font-black text-white shrink-0">{{ passport.game.short_code|default:passport.game.name|slice:":2"|upper }}</div>
                         {% endif %}
