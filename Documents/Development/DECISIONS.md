@@ -2,6 +2,10 @@
 
 Decision state is independent of implementation status. Accepted constraints are binding; proposals authorize no infrastructure changes. Revisit through a new dated entry instead of rewriting history. Current task state: [BACKLOG](BACKLOG.md).
 
+### ML-01 public playback
+
+**2026-12-22 / Candidate.** Keep Google Drive as original storage and stream explicitly published Drive clips through the authorized match endpoint. Store only a validated YouTube video ID for an optional public playback source. Attaching or changing a source requires review and a separate publication action. YouTube loads on viewer request and playback remains on the provider. The additive nullable column keeps existing records on Drive.
+
 ### ADR-024
 
 **2026-12-14 / Local candidate for OL-16.** Extend the existing tournament rewards read model and use a shared browser renderer for Detail and Hub. The displayed placement pool covers the larger of the declared pool and explicit placement allocations in each currency. Special awards appear once, outside the placement pool. The Hub keeps its authenticated reward and claim records. Publication controls displayed recipients. The homepage keeps cached public event content and resolves viewer actions per request. This design adds no migration and awaits owner visual review.

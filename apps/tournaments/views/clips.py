@@ -8,10 +8,13 @@ import re
 import secrets
 from urllib.parse import urlencode
 
+import requests
+from asgiref.sync import sync_to_async
 from django.contrib import messages
 from django.contrib.auth.mixins import LoginRequiredMixin
 from django.core import signing
-from django.http import Http404, JsonResponse, StreamingHttpResponse
+from django.core.handlers.asgi import ASGIRequest
+from django.http import Http404, HttpResponse, JsonResponse, StreamingHttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.decorators import method_decorator
@@ -191,35 +194,102 @@ class OrganizerDriveOAuthCallbackView(LoginRequiredMixin, View):
 
 
 class MatchClipStreamView(View):
-    """GET /tournaments/<slug>/matches/<id>/videos/<uuid>/: plays a published video through OwnLobby (Range supported).
+    """Serve published Drive video bytes without exposing the private source."""
 
-    The browser never sees a Drive URL.
-    shortcut: no per-viewer rate limit and one worker is held per stream; move to a CDN or object storage if match pages get heavy traffic.
-    """
-
-    def get(self, request, slug, match_id, session_uuid):
-        sub = get_object_or_404(
-            ClipSubmission.public_match_videos(slug=slug, match_id=match_id).select_related("tournament"),
+    def _submission(self, slug, match_id, session_uuid):
+        return get_object_or_404(
+            ClipSubmission.public_match_videos(slug=slug, match_id=match_id)
+            .filter(youtube_video_id__isnull=True).select_related("tournament"),
             session_uuid=session_uuid,
         )
+
+    @staticmethod
+    def _headers(response):
+        response["Accept-Ranges"] = "bytes"
+        response["Content-Disposition"] = "inline"
+        response["X-Content-Type-Options"] = "nosniff"
+        response["Cache-Control"] = "private, no-store"
+        return response
+
+    def head(self, request, slug, match_id, session_uuid):
+        sub = self._submission(slug, match_id, session_uuid)
+        response = HttpResponse(content_type=_video_type(sub.mime_type) or "video/mp4")
+        response["Content-Length"] = str(sub.file_size_bytes)
+        return self._headers(response)
+
+    def get(self, request, slug, match_id, session_uuid):
+        sub = self._submission(slug, match_id, session_uuid)
+        range_header = request.headers.get("Range", "")
+        if range_header and not re.fullmatch(r"bytes=(?:[0-9]{1,19}-[0-9]{0,19}|-[0-9]{1,19})", range_header, re.I):
+            response = HttpResponse(status=416)
+            response["Content-Range"] = f"bytes */{sub.file_size_bytes}"
+            return self._headers(response)
         try:
-            conn = clip_svc._resolve_active_drive_connection(clip_svc.get_or_create_clip_settings(sub.tournament), sub.tournament)
-            upstream = gdrive.open_media_stream(conn, sub.drive_file_id, request.headers.get("Range", ""))
-        except (gdrive.GoogleDriveError, clip_svc.ClipServiceError):
-            raise Http404("Video unavailable")
-        resp = StreamingHttpResponse(
-            upstream.iter_content(chunk_size=256 * 1024), status=upstream.status_code,
-            content_type=sub.mime_type if sub.mime_type.startswith("video/") else "video/mp4",
+            clip_settings = TournamentClipSettings.objects.select_related("drive_connection").filter(tournament=sub.tournament).first()
+            conn = clip_svc._resolve_active_drive_connection(clip_settings, sub.tournament)
+            upstream = gdrive.open_media_stream(conn, sub.drive_file_id, range_header)
+        except (gdrive.GoogleDriveError, clip_svc.ClipServiceError) as exc:
+            logger.warning("Public clip provider unavailable: %s (%s)", exc.code, exc.status_code)
+            status_code = 404 if exc.status_code == 404 else 503 if exc.status_code == 503 else 502
+            return self._headers(HttpResponse(status=status_code))
+
+        if upstream.status_code == 416:
+            response = HttpResponse(status=416)
+            content_range = upstream.headers.get("Content-Range", "")
+            response["Content-Range"] = (
+                content_range if re.fullmatch(r"bytes \*/[0-9]+", content_range, re.I)
+                else f"bytes */{sub.file_size_bytes}"
+            )
+            upstream.close()
+            return self._headers(response)
+
+        content_range = upstream.headers.get("Content-Range", "")
+        if (range_header and upstream.status_code != 206) or (
+            upstream.status_code == 206 and not _CONTENT_RANGE_RE.fullmatch(content_range)
+        ):
+            upstream.close()
+            logger.warning("Public clip provider returned an invalid partial response")
+            return self._headers(HttpResponse(status=502))
+
+        upstream_type = upstream.headers.get("Content-Type", "").split(";", 1)[0].strip().lower()
+        content_type = _video_type(upstream_type)
+        if not content_type and upstream_type in clip_svc.ALLOWED_FALLBACK_MIMES:
+            content_type = _video_type(sub.mime_type) or "video/mp4"
+        if not content_type or upstream.headers.get("Content-Encoding", "identity").lower() != "identity":
+            upstream.close()
+            logger.warning("Public clip provider returned an unsupported video response")
+            return self._headers(HttpResponse(status=502))
+
+        chunks = upstream.iter_content(chunk_size=256 * 1024)
+        response = StreamingHttpResponse(
+            _asgi_video_chunks(chunks, upstream.close) if isinstance(request, ASGIRequest) else chunks,
+            status=upstream.status_code, content_type=content_type,
         )
-        for h in ("Content-Length", "Content-Range"):
-            if upstream.headers.get(h):
-                resp[h] = upstream.headers[h]
-        resp["Accept-Ranges"] = "bytes"
-        resp["Content-Disposition"] = "inline"
-        resp["X-Content-Type-Options"] = "nosniff"
-        resp["Cache-Control"] = "private, no-store"
-        resp._resource_closers.append(upstream.close)
-        return resp
+        for header in ("Content-Length", "Content-Range"):
+            if upstream.headers.get(header):
+                response[header] = upstream.headers[header]
+        response._resource_closers.append(upstream.close)
+        return self._headers(response)
+
+
+def _video_type(value):
+    return value if re.fullmatch(r"video/[a-z0-9.+-]+", value, re.I) else None
+
+
+async def _asgi_video_chunks(chunks, close_upstream):
+    # Django buffers synchronous iterators in ASGI mode. Pull one chunk at a
+    # time on a worker thread and let ASGI apply downstream backpressure.
+    read_chunk = sync_to_async(next, thread_sensitive=False)
+    while True:
+        try:
+            chunk = await read_chunk(chunks, None)
+        except requests.RequestException:
+            await sync_to_async(close_upstream, thread_sensitive=False)()
+            logger.warning("Public clip provider interrupted a video stream")
+            raise OSError("Video stream interrupted") from None
+        if chunk is None:
+            break
+        yield chunk
 
 
 @method_decorator(ensure_csrf_cookie, name="dispatch")

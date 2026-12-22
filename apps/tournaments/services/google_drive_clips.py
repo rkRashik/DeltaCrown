@@ -551,17 +551,24 @@ def open_media_stream(connection: GoogleDriveConnection, file_id: str, range_hea
     file_id = str(file_id or "").strip()
     if not _FOLDER_ID_RE.fullmatch(file_id):
         raise GoogleDriveError("This video has no Drive file.", status_code=404)
-    headers = {"Authorization": f"Bearer {ensure_valid_access_token(connection)}"}
+    headers = {
+        "Authorization": f"Bearer {ensure_valid_access_token(connection)}",
+        "Accept-Encoding": "identity",
+    }
     if range_header:
         headers["Range"] = range_header
     try:
         resp = requests.get(f"{GOOGLE_DRIVE_FILES_ENDPOINT}/{file_id}", params={"alt": "media", "supportsAllDrives": "true"},
                             headers=headers, stream=True, timeout=REQUEST_TIMEOUT_SECONDS)
     except requests.RequestException as exc:
-        raise GoogleDriveError("Video is temporarily unavailable.", status_code=502) from exc
-    if resp.status_code not in (200, 206):
+        raise GoogleDriveError("Video is temporarily unavailable.", code="drive_stream_network") from exc
+    if resp.status_code not in (200, 206, 416):
         resp.close()
-        raise GoogleDriveError("Video is temporarily unavailable.", status_code=404 if resp.status_code == 404 else 502)
+        raise GoogleDriveError(
+            "Video is temporarily unavailable.",
+            code=f"drive_stream_http_{resp.status_code}",
+            status_code=404 if resp.status_code == 404 else 503 if resp.status_code == 429 else 502,
+        )
     return resp
 
 

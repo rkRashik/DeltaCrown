@@ -17,7 +17,7 @@
   .mcp-ic { width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 14px; border: 1px solid var(--olc-rule); background: var(--olc-raised); color: var(--olc-ink); cursor: pointer; }
   .mcp-ic i, .mcp-ic svg { width: 18px; height: 18px; }
   .mcp-title { min-width: 0; flex: 1; }
-  .mcp-title span { display: block; font-size: 11px; font-weight: 600; color: var(--olc-muted); }
+  .mcp-title span { display: block; font-size: 12px; font-weight: 600; color: var(--olc-muted); }
   .mcp-title b { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 15px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
   .mcp-grid { max-width: 1200px; margin: 0 auto; display: grid; gap: 12px; }
   .mcp-side { display: grid; gap: 12px; align-content: start; }
@@ -46,7 +46,7 @@
   .mcp-tl__ic { width: 28px; height: 28px; border-radius: 9px; display: grid; place-items: center; background: var(--olc-high); color: var(--olc-muted); }
   .mcp-tl__ic i, .mcp-tl__ic svg { width: 14px; height: 14px; }
   .mcp-tl b { display: block; font-weight: 600; }
-  .mcp-tl small { color: var(--olc-muted); font-size: 11px; }
+  .mcp-tl small { color: var(--olc-muted); font-size: 13px; }
   @media (min-width: 1024px) {
     .mcp { padding: 24px 32px 64px; }
     .mcp-grid { grid-template-columns: minmax(0, 1fr) 340px; gap: 20px; align-items: start; }
@@ -66,8 +66,8 @@
   <div class="mcp-grid">
     <div class="mcp-main">
       {% include "tournaments/public/live/_match_center_card.html" %}
-      {% include "tournaments/public/live/_match_media.html" with section=published_drive_media.highlights %}
-      {% include "tournaments/public/live/_match_media.html" with section=published_drive_media.full_match %}
+      {% include "tournaments/public/live/_match_media.html" with section=published_match_media.highlights %}
+      {% include "tournaments/public/live/_match_media.html" with section=published_match_media.full_match %}
     </div>
 
     <aside class="mcp-side">
@@ -85,7 +85,7 @@
       </section>
       {% endif %}
 
-      {% include "tournaments/public/live/_match_media.html" with section=published_drive_media.clips %}
+      {% include "tournaments/public/live/_match_media.html" with section=published_match_media.clips %}
 
       <section class="mcc-panel" aria-label="Match info">
         <div class="mcc-panel__h"><i data-lucide="info" class="mcc-ic"></i><h3>Match info</h3></div>

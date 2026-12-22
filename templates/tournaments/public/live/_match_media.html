@@ -2,36 +2,48 @@
 <section class="mcp-media mcp-media--{{ section.id }}" aria-labelledby="media-{{ section.id }}" data-match-media>
   <header class="mcp-media__header">
     <h2 id="media-{{ section.id }}">{{ section.heading }}</h2>
-    <span>{{ section.items|length }} video{{ section.items|length|pluralize }}</span>
+    {% if section.items|length > 1 %}<span>{{ section.items|length }} videos</span>{% endif %}
   </header>
-  {% if section.id == 'clips' %}
-    <ul class="mcp-media__clips">
+
+  {% if section.id != 'clips' %}
+    {% with item=section.items.0 %}
+      <button class="mcp-media__feature" type="button" data-media-cover data-media-source="{{ item.url }}" data-media-youtube="{{ item.youtube_id|default_if_none:'' }}" data-media-title="{{ item.title }}" aria-label="Play {{ item.title }}">
+        {% if section.cover %}<img src="{{ section.cover }}" alt="" loading="lazy" decoding="async" width="960" height="540">{% endif %}
+        <span class="mcp-media__play-icon" aria-hidden="true"></span>
+        <span class="mcp-media__feature-text">
+          <strong>{{ item.title }}</strong>
+          {% if item.youtube_id %}<span>YouTube</span>{% endif %}
+        </span>
+        {% if item.duration %}<span class="mcp-media__duration">{{ item.duration }}</span>{% endif %}
+      </button>
+    {% endwith %}
+  {% endif %}
+
+  <div class="mcp-media__stage" data-media-stage hidden>
+    <video class="mcp-media__player" hidden preload="none" controls playsinline controlslist="nodownload noplaybackrate" disablepictureinpicture disableremoteplayback tabindex="0" aria-label="{{ section.heading }}"></video>
+    <div data-media-embed hidden></div>
+    <div class="mcp-media__message" data-media-message hidden>
+      <p data-media-status role="status"></p>
+      <button type="button" class="mcp-media__retry" data-media-retry hidden>Retry video</button>
+    </div>
+  </div>
+  <div class="mcp-media__now" data-media-now hidden>
+    <strong data-media-current></strong>
+    <a data-media-external hidden target="_blank" rel="noopener noreferrer">Watch on YouTube <span aria-hidden="true">↗</span></a>
+  </div>
+
+  {% if section.id == 'clips' or section.items|length > 1 %}
+    <ul class="mcp-media__list" aria-label="{{ section.heading }} playlist">
       {% for item in section.items %}
         <li>
-          <button type="button" class="mcp-media__clip" data-media-source="{{ item.url }}" data-media-title="{{ item.title }}" aria-pressed="false">
-            <span class="mcp-media__thumb" aria-hidden="true"><i data-lucide="play"></i></span>
-            <span class="mcp-media__name">{{ item.title }}</span>
+          <button type="button" class="mcp-media__item" data-media-source="{{ item.url }}" data-media-youtube="{{ item.youtube_id|default_if_none:'' }}" data-media-title="{{ item.title }}" aria-pressed="false">
+            <span class="mcp-media__item-icon" aria-hidden="true"></span>
+            <span class="mcp-media__item-name">{{ item.title }}{% if item.youtube_id %}<small>YouTube</small>{% endif %}</span>
             {% if item.duration %}<span class="mcp-media__duration">{{ item.duration }}</span>{% endif %}
           </button>
         </li>
       {% endfor %}
     </ul>
-  {% else %}
-    <div class="mcp-media__featured" data-media-cover>
-      <button class="mcp-media__play" type="button" data-media-play>
-        <i data-lucide="play" aria-hidden="true"></i><span>Play video</span>
-      </button>
-    </div>
-    <div class="mcp-media__selection">
-      <label for="media-selection-{{ section.id }}">Video</label>
-      <select id="media-selection-{{ section.id }}" data-media-select>
-        {% for item in section.items %}
-          <option value="{{ item.url }}" data-media-title="{{ item.title }}">{{ item.title }}{% if item.duration %} · {{ item.duration }}{% endif %}</option>
-        {% endfor %}
-      </select>
-    </div>
   {% endif %}
-  <video class="mcp-media__player" hidden preload="none" controls playsinline controlslist="nodownload noplaybackrate" disablepictureinpicture disableremoteplayback aria-label="{{ section.heading }}"></video>
-  <p class="mcp-media__error" role="status" hidden>Video unavailable. Try again later.</p>
 </section>
 {% endif %}
