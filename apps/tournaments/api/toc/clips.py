@@ -26,6 +26,7 @@ from apps.tournaments.models.clip import (
 )
 from apps.tournaments.services import clip_submission_service as clip_svc
 from apps.tournaments.services import google_drive_clips as gdrive
+from apps.tournaments.services.youtube_playback import parse_video_id
 
 
 def _is_organizer(tournament, user) -> bool:
@@ -54,6 +55,7 @@ def _serialize_submission(sub: ClipSubmission) -> dict:
         "drive_filename": sub.drive_filename,
         "duration_ms": sub.duration_ms,
         "display_title": sub.display_title or "",
+        "youtube_url": f"https://www.youtube.com/watch?v={sub.youtube_video_id}" if sub.youtube_video_id else "",
         "reviewed_at": sub.reviewed_at.isoformat() if sub.reviewed_at else None,
         "kind": sub.kind,
         "is_published": sub.is_published,
@@ -533,7 +535,7 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
             submission.kind = data["kind"]
 
         if "published" in data:
-            if any(key in data for key in ("confirm_review", "match_id", "registration_id", "display_title", "kind")):
+            if any(key in data for key in ("confirm_review", "match_id", "registration_id", "display_title", "kind", "youtube_url")):
                 return Response({"error": "Change publication separately from editing or review."}, status=400)
             want = data["published"]
             if not isinstance(want, bool):
@@ -542,6 +544,19 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
                 if want and (not submission.match_id or submission.status != ClipSubmission.STATUS_COMPLETED or not submission.drive_file_id):
                     return Response({"error": "Only finished uploads can be shown publicly."}, status=status.HTTP_400_BAD_REQUEST)
                 submission.is_published = want
+
+        if "youtube_url" in data:
+            url = data["youtube_url"]
+            try:
+                youtube_id = None if isinstance(url, str) and not url.strip() else parse_video_id(url)
+            except ValueError as exc:
+                return Response({"error": str(exc)}, status=400)
+            if youtube_id != submission.youtube_video_id:
+                if submission.is_published:
+                    return Response({"error": "Unpublish the video before changing its public playback source."}, status=409)
+                if youtube_id and (not submission.reviewed_at or submission.status != ClipSubmission.STATUS_COMPLETED):
+                    return Response({"error": "Confirm review before attaching a YouTube video."}, status=400)
+                submission.youtube_video_id = youtube_id
 
         requested_status = str(data.get("assignment_status") or "").strip().lower()
         if requested_status in {
@@ -557,7 +572,7 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
                 else ClipSubmission.ASSIGNMENT_REVIEWED
             )
 
-        submission.save(update_fields=["display_title", "reviewed_at", "reviewed_by", "match", "registration", "kind", "is_published", "assignment_status", "updated_at"])
+        submission.save(update_fields=["display_title", "reviewed_at", "reviewed_by", "match", "registration", "kind", "is_published", "assignment_status", "youtube_video_id", "updated_at"])
         return Response({"ok": True, "submission": _serialize_submission(submission)})
 
 

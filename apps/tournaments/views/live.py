@@ -1334,6 +1334,8 @@ class MatchDetailView(DetailView):
         context['tournament'] = tournament
 
         from apps.tournaments.models.clip import ClipSubmission
+        from apps.common.game_poster_preview import static_poster
+        from apps.tournaments.services.youtube_playback import VIDEO_ID
         sections = {
             ClipSubmission.KIND_HIGHLIGHT: ("highlights", "Highlights", "Highlight"),
             ClipSubmission.KIND_CLIP: ("clips", "Short clips", "Clip"),
@@ -1343,7 +1345,7 @@ class MatchDetailView(DetailView):
                  for key, heading, _ in sections.values()}
         available = ClipSubmission.public_match_videos(slug=tournament.slug, match_id=match.pk)
         for video in available.order_by(F("completed_at").desc(nulls_last=True), "-pk").values(
-            "kind", "session_uuid", "display_title", "duration_ms"
+            "kind", "session_uuid", "display_title", "duration_ms", "youtube_video_id", "reviewed_at"
         ):
             if video["kind"] not in sections:
                 continue
@@ -1355,12 +1357,17 @@ class MatchDetailView(DetailView):
                 hours, remainder = divmod(seconds, 3600)
                 minutes, seconds = divmod(remainder, 60)
                 duration = f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
+            youtube_id = video["youtube_video_id"]
+            if youtube_id and (not video["reviewed_at"] or not VIDEO_ID.fullmatch(youtube_id)):
+                continue
             items.append({
                 "title": video["display_title"] or f"{label} {len(items) + 1}",
-                "duration": duration,
-                "url": reverse("tournaments:match_clip_stream", args=(tournament.slug, match.pk, video["session_uuid"])),
+                "duration": None if youtube_id else duration,
+                "youtube_id": youtube_id,
+                "url": "" if youtube_id else reverse("tournaments:match_clip_stream", args=(tournament.slug, match.pk, video["session_uuid"])),
             })
-        context["published_drive_media"] = media
+        media["highlights"]["cover"] = static_poster(getattr(tournament.game, "slug", ""))
+        context["published_match_media"] = media
 
         # ── Round label ──
         context['round_label'] = _build_round_label(match, tournament)

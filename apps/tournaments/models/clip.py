@@ -288,6 +288,7 @@ class ClipSubmission(models.Model):
     display_title = models.CharField(max_length=255, blank=True, null=True)
     reviewed_at = models.DateTimeField(null=True, blank=True)
     reviewed_by = models.ForeignKey(settings.AUTH_USER_MODEL, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    youtube_video_id = models.CharField(max_length=11, blank=True, null=True)
     kind = models.CharField(max_length=16, choices=KIND_CHOICES, default=KIND_CLIP)
     is_published = models.BooleanField(default=False, help_text="Plays on the public match page through the OwnLobby player")
     original_filename = models.CharField(max_length=255)

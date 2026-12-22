@@ -289,6 +289,8 @@
     $('#clips-pl-meta').textContent = `${r.submitted_by ? '@' + r.submitted_by : 'Guest'} · ${formatBytes(r.file_size_bytes)} · ${cur + 1}/${rows.length}`;
     $('#clips-pl-note').textContent = r.client_note || '';
     $('#clips-pl-title').value = r.display_title || '';
+    $('#clips-pl-youtube').value = r.youtube_url || '';
+    $('#clips-pl-youtube').readOnly = r.is_published;
     $('#clips-pl-match').innerHTML = opts(matchList, 'No match', r.match_id);
     syncPublic();
     $('#clips-pl-player').innerHTML = opts(playerList, 'No player', r.registration_id);
@@ -338,6 +340,7 @@
       await post(r.session_uuid, {
         confirmed_previous_match: changing ? r.match_id : null,
         display_title: $('#clips-pl-title').value,
+        youtube_url: $('#clips-pl-youtube').value,
         confirm_review: true,
         match_id: $('#clips-pl-match').value || null,
         registration_id: $('#clips-pl-player').value || null,

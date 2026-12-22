@@ -464,3 +464,5 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 ML-01 ? Organizer media review and library queues. Candidate verification on isolated PostgreSQL.
 
 ML-01 public media: verify section ordering, complete published coverage and exact-match stream authorization in the isolated candidate.
+
+ML-01 playback follow-up: verify progressive Drive playback on ASGI, the public match player in both themes, and reviewed YouTube links with explicit publication. Review and release approval remain pending.

@@ -373,8 +373,8 @@ def get_participant_matches(tournament: Tournament, user) -> list[dict[str, Any]
     ]
 
 
-def _resolve_active_drive_connection(clip_settings: TournamentClipSettings, tournament: Tournament) -> GoogleDriveConnection:
-    conn = clip_settings.drive_connection
+def _resolve_active_drive_connection(clip_settings: TournamentClipSettings | None, tournament: Tournament) -> GoogleDriveConnection:
+    conn = clip_settings.drive_connection if clip_settings else None
     if conn and conn.is_usable:
         return conn
     # Fallback to tournament organizer's active connection if linked later
