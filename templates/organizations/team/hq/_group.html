@@ -1,18 +1,19 @@
-{% if rows %}
-<article class="hq-card">
-  <h2>{{ title }} <em>{{ rows|length }}{% if hint %} / {{ hint }}{% endif %}</em></h2>
-  <ul class="hq-list">
+{% if rows or hint %}
+<section class="hq-grp">
+  <h2 class="hq-h">{{ title }} <em>{{ rows|length }}{% if hint %} / {{ hint }}{% endif %}</em></h2>
+  <div class="hq-members">
     {% for r in rows %}
-    <li>
-      <button type="button" class="hq-row" {% if r.editable %}data-hq-member='{"id":{{ r.id }},"name":"{{ r.name|escapejs }}","role":"{{ r.role }}","slot":"{{ r.slot }}","captain":{{ r.captain|yesno:"true,false" }},"sub":"{{ r.role_label }}{% if r.ign %} · {{ r.ign|escapejs }}{% endif %}"}'{% else %}disabled{% endif %}>
-        <span class="hq-av">{% if r.avatar %}<img src="{{ r.avatar }}" alt="" loading="lazy">{% else %}{{ r.name|slice:":2"|upper }}{% endif %}</span>
-        <span class="hq-who"><b>{{ r.name }}{% if r.is_me %} <i>you</i>{% endif %}{% if r.captain %} <svg class="hm-i hq-cap" aria-label="Captain"><use href="#hm-crown"/></svg>{% endif %}</b>
-          <small>{% if r.ign %}{{ r.ign }}{% else %}@{{ r.handle }}{% endif %}{% if r.player_role %} · {{ r.player_role }}{% endif %}</small></span>
-        <span class="hq-chip is-{{ r.role|lower }}">{{ r.role_label }}</span>
-        {% if r.editable %}<svg class="hm-i hq-go" aria-hidden="true"><use href="#hm-chevron-right"/></svg>{% endif %}
-      </button>
-    </li>
+    <button type="button" class="hq-mc{% if r.captain %} is-cap{% endif %}" {% if r.editable %}data-hq-member='{"id":{{ r.id }},"name":"{{ r.name|escapejs }}","role":"{{ r.role }}","slot":"{{ r.slot }}","captain":{{ r.captain|yesno:"true,false" }},"sub":"{{ r.role_label }}{% if r.ign %} · {{ r.ign|escapejs }}{% endif %}"}'{% else %}disabled{% endif %}>
+      <span class="hq-av">{% if r.avatar %}<img src="{{ r.avatar }}" alt="" loading="lazy">{% else %}{{ r.name|slice:":2"|upper }}{% endif %}</span>
+      <b>{{ r.name }}{% if r.is_me %} <i>you</i>{% endif %}</b>
+      <small>{% if r.ign %}{{ r.ign }}{% else %}@{{ r.handle }}{% endif %}{% if r.player_role %} · {{ r.player_role }}{% endif %}</small>
+      <span class="hq-chip is-{{ r.role|lower }}">{{ r.role_label }}</span>
+      {% if r.captain %}<svg class="hm-i hq-mc__cap" aria-label="Captain"><use href="#hm-crown"/></svg>{% endif %}
+    </button>
     {% endfor %}
-  </ul>
-</article>
+    {% if hint and rows|length < hint and hq.can_manage %}
+    <button type="button" class="hq-mc is-open" data-hq-open="invite"><span class="hq-av"><svg class="hm-i" aria-hidden="true"><use href="#hm-user-plus"/></svg></span><b>Open spot</b><small>Invite a player</small></button>
+    {% endif %}
+  </div>
+</section>
 {% endif %}

@@ -123,7 +123,7 @@
         .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.error) throw new Error(d.error || 'Upload failed. Try again.'); return d; }); })
         .then(function (d) {
           var url = d.url ? d.url + (d.url.indexOf('?') > -1 ? '&' : '?') + 't=' + Date.now() : URL.createObjectURL(file);
-          if (type === 'banner') { var b = $('[data-hq-banner]'); b.style.backgroundImage = 'url("' + url + '")'; var e = $('span:not(.hq-banner__logo)', b); if (e) e.remove(); }
+          if (type === 'banner') { var b = $('[data-hq-banner]'); b.style.backgroundImage = 'url("' + url + '")'; var e = $('span:not(.hq-banner__logo)', b); if (e) e.remove(); var hb = $('[data-hq-banner-bg]'); if (hb) hb.style.backgroundImage = 'url("' + url + '")'; }
           else { $$('[data-hq-logo], .hq-crest').forEach(function (el) { el.innerHTML = '<img src="' + url + '" alt="">'; }); }
           toast(d.message || 'Saved');
         }, function (err) { toast(err.message, true); });

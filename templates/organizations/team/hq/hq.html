@@ -22,14 +22,27 @@
 <div class="hq tl" data-hq data-slug="{{ team.slug }}" data-csrf="{{ csrf_token }}" data-can-manage="{{ hq.can_manage|yesno:'1,0' }}">
   <i class="hq-aura" aria-hidden="true"></i>
 
-  <header class="hq-head">
+  <header class="hq-hero" style="--tc:{{ team.primary_color|default:'#6849E5' }};--ta:{{ team.accent_color|default:'#0A84FF' }}">
+    <div class="hq-hero__bg" data-hq-banner-bg{% if team.banner %} style="background-image:url('{{ team.banner.url }}')"{% endif %}></div>
     <a class="hq-back" href="{{ team.get_absolute_url }}" aria-label="Back to team page"><svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-left"/></svg></a>
-    <span class="hq-crest">{% if team.logo %}<img src="{{ team.logo.url }}" alt="" width="52" height="52">{% else %}{{ team.tag|default:team.name|slice:":3"|upper }}{% endif %}</span>
-    <div class="hq-id">
-      <h1>{{ team.name }}</h1>
-      <p>{{ game_display }}{% if team.organization %} · <a href="{{ team.organization.get_absolute_url }}">{{ team.organization.name }}</a>{% endif %}</p>
-    </div>
     <span class="hq-role" title="Your role">{% if is_owner %}Owner{% elif user_membership %}{{ user_membership.get_role_display }}{% elif is_admin %}Org staff{% else %}Member{% endif %}</span>
+    <div class="hq-hero__in">
+      <span class="hq-crest">{% if team.logo %}<img src="{{ team.logo.url }}" alt="" width="88" height="88">{% else %}{{ team.tag|default:team.name|slice:":3"|upper }}{% endif %}</span>
+      <div class="hq-id">
+        <h1>{{ team.name }}</h1>
+        <p class="hq-meta">
+          <span>{{ game_display }}</span>
+          {% if team.region %}<span>{{ team.region }}</span>{% endif %}
+          {% if team.organization %}<a href="{{ team.organization.get_absolute_url }}">{{ team.organization.name }}</a>{% endif %}
+          {% if team.is_recruiting %}<span class="is-on"><i></i>Recruiting</span>{% endif %}
+        </p>
+      </div>
+      <div class="hq-hero__act">
+        {% if hq.can_manage %}<button type="button" class="hq-gbtn is-solid" data-hq-open="invite"><svg class="hm-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>Invite</button>
+        <button type="button" class="hq-gbtn" data-hq-share><svg class="hm-i" aria-hidden="true"><use href="#hm-share"/></svg>Share</button>{% endif %}
+        <a class="hq-gbtn" href="{{ team.get_absolute_url }}"><svg class="hm-i" aria-hidden="true"><use href="#hm-eye"/></svg><span class="hq-lg">Public page</span><span class="hq-sm">View</span></a>
+      </div>
+    </div>
   </header>
 
   <nav class="hq-tabs" aria-label="Team sections">
@@ -42,48 +55,86 @@
 
   {# ───────── Home ───────── #}
   <section class="hq-panel" data-hq-panel="home">
-    <article class="hq-card hq-ready{% if hq.gauge.ready %} is-ready{% endif %}">
-      <header><h2>{% if hq.gauge.ready %}Ready to play{% else %}Getting ready{% endif %}</h2><span class="hq-pct">{{ hq.gauge.pct }}%</span></header>
-      <div class="hq-bar"><i style="--p:{{ hq.gauge.pct }}%"></i></div>
-      <ul class="hq-checks">
-        {% for c in hq.gauge.checks %}<li class="{% if c.ok %}is-ok{% endif %}"><svg class="hm-i" aria-hidden="true"><use href="#hm-{% if c.ok %}check{% else %}clock{% endif %}"/></svg>{{ c.text }}</li>{% endfor %}
-      </ul>
-    </article>
+   <div class="hq-grid">
+    <div class="hq-main">
+      {% if team_upcoming_matches %}
+      {% with nm=team_upcoming_matches.0 %}
+      <article class="hq-next{% if nm.is_live %} is-live{% endif %}">
+        <p class="hq-kicker">{% if nm.is_live %}<i class="hq-pulse"></i>Live now{% else %}Next match{% endif %}</p>
+        <div class="hq-vs">
+          <span class="hq-vs__t"><i>{% if team.logo %}<img src="{{ team.logo.url }}" alt="">{% else %}{{ team.tag|default:team.name|slice:":2"|upper }}{% endif %}</i><b>{{ team.name }}</b></span>
+          <em>VS</em>
+          <span class="hq-vs__t"><i>{{ nm.opponent|slice:":2"|upper }}</i><b>{{ nm.opponent }}</b></span>
+        </div>
+        <p class="hq-next__m">{{ nm.tournament_name }}{% if nm.scheduled_time %} · {{ nm.scheduled_time|date:"D j M, g:i A" }}{% endif %}</p>
+      </article>
+      {% endwith %}
+      {% else %}
+      <article class="hq-next is-empty">
+        <p class="hq-kicker">Next match</p>
+        <h2>Nothing scheduled yet</h2>
+        <p class="hq-next__m">Enter a tournament and your fixtures show up here.</p>
+        <a class="hq-btn hq-btn--go" href="{% url 'tournaments:browse' %}"><svg class="hm-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Find a tournament</a>
+      </article>
+      {% endif %}
 
-    {% if hq_brief %}
-    <article class="hq-card hq-brief">
-      <h2>Needs you</h2>
-      <ul>
-        {% for b in hq_brief %}
-        <li><button type="button" data-hq-go="{{ b.route }}" class="is-{{ b.tone }}"><b>{{ b.title }}</b><small>{{ b.text }}</small><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button></li>
-        {% endfor %}
-      </ul>
-    </article>
-    {% endif %}
+      {% if hq_brief %}
+      <article class="hq-card hq-brief">
+        <h2>Needs you</h2>
+        <ul>
+          {% for b in hq_brief %}
+          <li><button type="button" data-hq-go="{{ b.route }}" class="is-{{ b.tone }}"><b>{{ b.title }}</b><small>{{ b.text }}</small><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button></li>
+          {% endfor %}
+        </ul>
+      </article>
+      {% endif %}
 
-    {% if team_upcoming_matches %}
-    {% with nm=team_upcoming_matches.0 %}
-    <article class="hq-card hq-next">
-      <h2>{% if nm.is_live %}Live now{% else %}Next match{% endif %}</h2>
-      <p class="hq-next__vs"><b>{{ team.name }}</b><em>vs</em><b>{{ nm.opponent }}</b></p>
-      <p class="hq-next__m">{{ nm.tournament_name }}{% if nm.scheduled_time %} · {{ nm.scheduled_time|date:"D j M, g:i A" }}{% endif %}</p>
-    </article>
-    {% endwith %}
-    {% endif %}
+      <article class="hq-card hq-glance">
+        <h2>Lineup <button type="button" class="hq-link" data-hq-go="roster">Open roster <svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button></h2>
+        {% if hq.rows.STARTER %}
+        <ul class="hq-stack">
+          {% for r in hq.rows.STARTER|slice:":8" %}<li title="{{ r.name }}"><span class="hq-av">{% if r.avatar %}<img src="{{ r.avatar }}" alt="" loading="lazy">{% else %}{{ r.name|slice:":2"|upper }}{% endif %}</span></li>{% endfor %}
+          {% if hq.can_manage %}<li><button type="button" class="hq-av hq-av--add" data-hq-open="invite" aria-label="Invite a player"><svg class="hm-i" aria-hidden="true"><use href="#hm-user-plus"/></svg></button></li>{% endif %}
+        </ul>
+        {% else %}<p class="hq-empty">No starters yet.</p>{% endif %}
+      </article>
 
-    <div class="hq-tiles">
-      <button type="button" data-hq-go="roster"><b>{{ hq.count }}</b><small>On the roster</small></button>
-      <button type="button" data-hq-go="compete"><b>{{ team_tournament_count }}</b><small>Tournaments</small></button>
-      {% if hq.can_manage %}<button type="button" data-hq-go="roster"><b>{{ hq.requests|length }}</b><small>Requests</small></button>
-      <button type="button" data-hq-go="roster"><b>{{ pending_invites|length }}</b><small>Invites sent</small></button>{% endif %}
+      {% if hq.can_manage %}
+      <article class="hq-card">
+        <h2>All tools <small>Opens the full console</small></h2>
+        <div class="hq-tools">
+        <a href="?ui=classic#training" class="hq-tool"><svg class="hm-i" aria-hidden="true"><use href="#hm-target"/></svg><b>Training and tryouts</b><small>Scrims, drills, trials</small></a>
+        <a href="?ui=classic#discord" class="hq-tool"><svg class="hm-i" aria-hidden="true"><use href="#hm-megaphone"/></svg><b>Discord</b><small>Server link and alerts</small></a>
+        <a href="?ui=classic#community" class="hq-tool"><svg class="hm-i" aria-hidden="true"><use href="#hm-sparkles"/></svg><b>Community and media</b><small>Posts, gallery, merch</small></a>
+        <a href="?ui=classic#treasury" class="hq-tool"><svg class="hm-i" aria-hidden="true"><use href="#hm-coins"/></svg><b>Treasury</b><small>Prize money and costs</small></a>
+        <a href="?ui=classic#store" class="hq-tool"><svg class="hm-i" aria-hidden="true"><use href="#hm-gem"/></svg><b>Store</b><small>Team shop</small></a>
+        <a href="?ui=classic#sponsors" class="hq-tool"><svg class="hm-i" aria-hidden="true"><use href="#hm-handshake"/></svg><b>Sponsors</b><small>Partners and deals</small></a>
+        <a href="?ui=classic#history" class="hq-tool"><svg class="hm-i" aria-hidden="true"><use href="#hm-clipboard-list"/></svg><b>History</b><small>Matches and changes</small></a>
+        <a href="?ui=classic#achievements" class="hq-tool"><svg class="hm-i" aria-hidden="true"><use href="#hm-medal"/></svg><b>Achievements</b><small>Trophies and badges</small></a>
+        </div>
+      </article>
+      {% endif %}
     </div>
 
-    {% if hq.can_manage %}
-    <div class="hq-actions">
-      <button type="button" class="hq-btn hq-btn--go" data-hq-open="invite"><svg class="hm-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>Invite a player</button>
-      <button type="button" class="hq-btn" data-hq-share><svg class="hm-i" aria-hidden="true"><use href="#hm-share"/></svg>Share invite link</button>
-    </div>
-    {% endif %}
+    <aside class="hq-side">
+      <article class="hq-card hq-ready{% if hq.gauge.ready %} is-ready{% endif %}">
+        <div class="hq-ready__top">
+          <span class="hq-ring" style="--p:{{ hq.gauge.pct }}"><b>{{ hq.gauge.pct }}<small>%</small></b></span>
+          <div><h2>{% if hq.gauge.ready %}Ready to play{% else %}Getting ready{% endif %}</h2><p>{% if hq.gauge.ready %}Everything is set for match day.{% else %}A few things left before match day.{% endif %}</p></div>
+        </div>
+        <ul class="hq-checks">
+          {% for c in hq.gauge.checks %}<li class="{% if c.ok %}is-ok{% endif %}"><svg class="hm-i" aria-hidden="true"><use href="#hm-{% if c.ok %}check{% else %}clock{% endif %}"/></svg>{{ c.text }}</li>{% endfor %}
+        </ul>
+      </article>
+
+      <div class="hq-tiles">
+        <button type="button" data-hq-go="roster"><svg class="hm-i" aria-hidden="true"><use href="#hm-users"/></svg><b>{{ hq.count }}</b><small>On the roster</small></button>
+        <button type="button" data-hq-go="compete"><svg class="hm-i" aria-hidden="true"><use href="#hm-trophy"/></svg><b>{{ team_tournament_count }}</b><small>Tournaments</small></button>
+        {% if hq.can_manage %}<button type="button" data-hq-go="roster"><svg class="hm-i" aria-hidden="true"><use href="#hm-clock"/></svg><b>{{ hq.requests|length }}</b><small>Requests</small></button>
+        <button type="button" data-hq-go="roster"><svg class="hm-i" aria-hidden="true"><use href="#hm-user-plus"/></svg><b>{{ pending_invites|length }}</b><small>Invites sent</small></button>{% endif %}
+      </div>
+    </aside>
+   </div>
   </section>
 
   {# ───────── Roster ───────── #}
@@ -133,26 +184,28 @@
 
   {# ───────── Compete ───────── #}
   <section class="hq-panel" data-hq-panel="compete" hidden>
-    <article class="hq-card">
-      <h2>Tournaments</h2>
-      {% if team_tournaments %}
-      <ul class="hq-list">
-        {% for t in team_tournaments %}
-        <li><a class="hq-row" href="/tournaments/{{ t.slug }}/"><span class="hq-who"><b>{{ t.name }}</b><small>{{ t.game_name }}{% if t.tournament_start %} · {{ t.tournament_start|date:"j M" }}{% endif %}</small></span><span class="hq-chip{% if t.is_live %} is-live{% endif %}">{% if t.is_live %}Live{% else %}{{ t.status|title }}{% endif %}</span></a></li>
-        {% endfor %}
-      </ul>
-      {% else %}<p class="hq-empty">Not entered in a tournament yet.</p>{% endif %}
-      <a class="hq-btn" href="{% url 'tournaments:browse' %}"><svg class="hm-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Browse tournaments</a>
-    </article>
-    {% if team_tournament_history %}
-    <article class="hq-card">
-      <h2>Finished</h2>
-      <ul class="hq-list">
-        {% for t in team_tournament_history|slice:":6" %}<li><a class="hq-row" href="/tournaments/{{ t.slug }}/"><span class="hq-who"><b>{{ t.name }}</b><small>{{ t.game_name }}</small></span></a></li>{% endfor %}
-      </ul>
-    </article>
+    <h2 class="hq-h">Tournaments</h2>
+    {% if team_tournaments %}
+    <div class="hq-tcards">
+      {% for t in team_tournaments %}
+      <a class="hq-tcard{% if t.is_live %} is-live{% endif %}" href="/tournaments/{{ t.slug }}/">
+        <span class="hq-chip{% if t.is_live %} is-live{% endif %}">{% if t.is_live %}Live{% else %}{{ t.status|title }}{% endif %}</span>
+        <b>{{ t.name }}</b>
+        <small>{{ t.game_name }}{% if t.tournament_start %} · {{ t.tournament_start|date:"j M" }}{% endif %}</small>
+        <svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg>
+      </a>
+      {% endfor %}
+    </div>
+    {% else %}
+    <article class="hq-card hq-blank"><svg class="hm-i" aria-hidden="true"><use href="#hm-trophy"/></svg><h2>Not entered yet</h2><p class="hq-empty">Join a tournament to start building your record.</p><a class="hq-btn hq-btn--go" href="{% url 'tournaments:browse' %}">Browse tournaments</a></article>
     {% endif %}
-    <p class="hq-note">Training, scrims and sponsors are in the <a href="?ui=classic#training">classic view</a>.</p>
+    {% if team_tournament_history %}
+    <h2 class="hq-h">Finished</h2>
+    <div class="hq-tcards">
+      {% for t in team_tournament_history|slice:":6" %}<a class="hq-tcard" href="/tournaments/{{ t.slug }}/"><b>{{ t.name }}</b><small>{{ t.game_name }}</small><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></a>{% endfor %}
+    </div>
+    {% endif %}
+    {% if hq.can_manage %}<p class="hq-note">Training, scrims and sponsors: <a href="?ui=classic#training">open the full console</a>.</p>{% endif %}
   </section>
 
   {# ───────── Profile ───────── #}
