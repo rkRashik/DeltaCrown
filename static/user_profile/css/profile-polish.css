@@ -1,0 +1,29 @@
+/* Public profile polish: readable small text, quieter labels, and a phone layout that works with the responsive page.
+   Scoped to .profile-zenith-wrapper so nothing else on the site changes. */
+.profile-zenith-wrapper { font-variant-numeric: tabular-nums; }
+/* Text that was 7 to 10px is raised to a size people can read */
+.profile-zenith-wrapper [class*="text-[6px]"], .profile-zenith-wrapper [class*="text-[7px]"], .profile-zenith-wrapper [class*="text-[8px]"], .profile-zenith-wrapper [class*="text-[9px]"] { font-size: 11px !important; line-height: 1.35 !important; }
+.profile-zenith-wrapper [class*="text-[10px]"] { font-size: 12px !important; line-height: 1.4 !important; }
+.profile-zenith-wrapper [class*="text-[11px]"] { font-size: 12.5px !important; }
+/* All-caps tracked labels read as shouting; keep them in the case they were written in */
+.profile-zenith-wrapper .uppercase { text-transform: none !important; }
+.profile-zenith-wrapper [class*="tracking-widest"], .profile-zenith-wrapper [class*="tracking-wider"], .profile-zenith-wrapper [class*="tracking-[0."] { letter-spacing: .01em !important; }
+/* No neon glow on status dots */
+.profile-zenith-wrapper [class*="shadow-[0_0_"] { box-shadow: none !important; }
+/* Panels: calm surface, low-contrast edge */
+.profile-zenith-wrapper .glass-panel { border-radius: 18px; }
+
+@media (max-width: 767px) {
+  /* A slim band instead of a tall empty one when there is no banner */
+  .profile-zenith-wrapper > .w-full.h-20 { height: 56px; }
+  .profile-zenith-wrapper > header { margin-bottom: 20px; }
+  .profile-zenith-wrapper h1 { font-size: 28px; }
+  /* Primary action and the small buttons share one row */
+  .profile-zenith-wrapper .profile-actions { flex-direction: row; flex-wrap: wrap; align-items: stretch; gap: 10px; }
+  .profile-zenith-wrapper .profile-actions > :is(a, button):first-child { flex: 1 1 140px; }
+  .profile-zenith-wrapper .profile-actions > .flex { flex: 0 0 auto; }
+  .profile-zenith-wrapper .profile-actions > .flex > :is(a, button) { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; }
+  /* The country chip stays under the stats instead of floating to the right */
+  .profile-zenith-wrapper .ml-auto { margin-left: 0 !important; }
+  .profile-zenith-wrapper [role="tablist"] button, .profile-zenith-wrapper .tab-btn { min-height: 44px; }
+}
