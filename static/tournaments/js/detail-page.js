@@ -97,9 +97,19 @@
       if (state.group && r.dataset.group !== state.group) return false;
       if (state.v === 'mine') return r.dataset.mine === '1';
       if (state.v === 'live') return s === 'live' || s === 'you';
-      if (state.v === 'done') return s === 'done';
+      if (state.v === 'todo') return s === 'you' || s === 'next';
+      if (state.v === 'done') return s === 'done' || s === 'wait';
       return true;
     };
+    // Counts on the filter tabs: every match across all days, ignoring group.
+    const tally = { all: rows.length, mine: 0, todo: 0, done: 0 };
+    rows.forEach((r) => {
+      const s = r.dataset.section;
+      if (r.dataset.mine === '1') tally.mine += 1;
+      if (s === 'you' || s === 'next') tally.todo += 1;
+      if (s === 'done' || s === 'wait') tally.done += 1;
+    });
+    if (seg) $$('button', seg).forEach((b) => { const n = $('[data-c]', b); if (n && tally[b.dataset.v]) n.textContent = tally[b.dataset.v]; });
     function apply() {
       const blocks = $$('[data-day-block]', list);
       let visible = 0;
@@ -128,6 +138,7 @@
       });
       const empty = $('[data-dx-empty]', list);
       if (empty) empty.hidden = visible > 0;
+      apply.visible = visible;
       const tables = $$('[data-aside-group]');
       if (tables.length) {
         const want = tables.find((t) => t.dataset.asideGroup === state.group) || tables[0];
@@ -142,6 +153,13 @@
         state.v = b.dataset.v;
         btns.forEach((x) => x.setAttribute('aria-selected', String(x === b)));
         place(); apply();
+        // This day has nothing for the new filter: jump to the nearest day that does (latest for Played, earliest otherwise).
+        if (!apply.visible) {
+          const days = $$('.dx-day');
+          const hit = days.filter((d) => rows.some((r) => match(r) && r.closest('[data-day-block]').dataset.dayBlock === d.dataset.day));
+          const d = state.v === 'done' ? hit[hit.length - 1] : hit[0];
+          if (d) d.click();
+        }
       }));
       place();
     }

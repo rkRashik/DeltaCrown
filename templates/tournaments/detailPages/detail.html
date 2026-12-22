@@ -73,7 +73,7 @@
       {% if dx.group_keys %}<p class="dx-sgh">Group</p>
       <div class="dx-rlist" role="radiogroup" aria-label="Group"><button type="button" class="dx-rl" role="radio" aria-checked="true" data-dx-pick="group" data-v="">All groups<i data-lucide="check" aria-hidden="true"></i></button>{% for g in dx.group_keys %}<button type="button" class="dx-rl" role="radio" aria-checked="false" data-dx-pick="group" data-v="{{ g }}">{{ g }}<i data-lucide="check" aria-hidden="true"></i></button>{% endfor %}</div>{% endif %}
       <p class="dx-sgh">Sort</p>
-      <div class="dx-rlist" role="radiogroup" aria-label="Sort"><button type="button" class="dx-rl" role="radio" aria-checked="true" data-dx-pick="sort" data-v="smart">What matters first<i data-lucide="check" aria-hidden="true"></i></button><button type="button" class="dx-rl" role="radio" aria-checked="false" data-dx-pick="sort" data-v="time">Start time<i data-lucide="check" aria-hidden="true"></i></button></div>
+      <div class="dx-rlist" role="radiogroup" aria-label="Sort"><button type="button" class="dx-rl" role="radio" aria-checked="true" data-dx-pick="sort" data-v="smart">Live first<i data-lucide="check" aria-hidden="true"></i></button><button type="button" class="dx-rl" role="radio" aria-checked="false" data-dx-pick="sort" data-v="time">By time<i data-lucide="check" aria-hidden="true"></i></button></div>
       <div class="dx-dlg__a"><button type="button" class="dx-btn dx-btn--primary dx-btn--block" data-dx-close>Done</button></div>
     </div>
   </dialog>

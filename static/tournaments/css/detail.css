@@ -89,6 +89,7 @@
 .dx-seg button { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--d-text3); display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; transition: color .2s; }
 .dx-seg button[aria-selected="true"] { color: var(--d-text); }
 .dx-seg button small { font-size: 12px; font-weight: 650; color: var(--d-text3); }
+.dx-seg button small:empty { display: none; }
 
 /* ---------- hero */
 .dx-hero { position: relative; overflow: hidden; isolation: isolate; }
@@ -300,11 +301,14 @@
 
 /* fixtures tools + day strip */
 .dx-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
-.dx-tools__r { display: flex; gap: 8px; }
+.dx-tools__r { display: flex; gap: 6px; }
 .dx-ph { display: none !important; }
 .dx .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.dx-select { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 12px; background: var(--d-card); box-shadow: inset 0 0 0 1px var(--d-line2); font-size: 14px; font-weight: 620; color: var(--d-text2); }
-.dx-select select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit; padding-right: 18px; cursor: pointer; outline: none; }
+.dx-select { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 12px; border-radius: 13px; background: var(--d-seg); font-size: 14px; font-weight: 620; color: var(--d-text2); transition: color .2s; }
+.dx-select:hover, .dx-select:focus-within { color: var(--d-text); }
+.dx-select:focus-within { box-shadow: 0 0 0 2px var(--olc-accent); }
+.dx-select > [data-lucide]:first-child, .dx-select > svg:first-child { width: 16px; height: 16px; color: var(--d-text3); }
+.dx .dx-select select { appearance: none; -webkit-appearance: none; border: 0; background: transparent !important; box-shadow: none; border-radius: 0; color: inherit; font: inherit; padding-right: 20px; cursor: pointer; outline: none; }
 .dx-select select option { background: var(--olc-sheet); color: var(--d-text); }
 .dx-select > [data-lucide]:last-child, .dx-select > svg:last-child { position: absolute; right: 10px; width: 15px; height: 15px; pointer-events: none; }
 .dx-days { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 0 14px; padding: 2px 0 4px; scrollbar-width: none; }
@@ -685,6 +689,8 @@ a.dx-li:hover { background: var(--d-seg); }
   .dx-tools__r { display: none; }
   .dx-ph { display: grid !important; }
   .dx-seg button, .dx-btn--sm, .dx-lnk { min-height: 44px; }
+  .dx-tools .dx-seg button { padding: 0 6px; font-size: 13px; gap: 4px; }
+  .dx-tools .dx-seg button small { display: none; }
   .dx-how { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
   .s12 .dx-keys--in { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dx-how li::after { display: none; }
