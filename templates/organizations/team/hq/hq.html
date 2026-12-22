@@ -372,11 +372,32 @@
     {% if is_owner %}<p class="hq-note">Payout methods are still in the <a href="?ui=classic#treasury">classic view</a>.</p>{% endif %}
   </section>
   </main>
+
+  <nav class="hq-tabbar" aria-label="Team sections">
+    <button type="button" data-hq-tab="home"><svg class="hm-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg><span>Overview</span></button>
+    <button type="button" data-hq-tab="roster"><svg class="hm-i" aria-hidden="true"><use href="#hm-users"/></svg><span>Roster</span>{% if hq.requests %}<em>{{ hq.requests|length }}</em>{% endif %}</button>
+    <button type="button" data-hq-tab="compete"><svg class="hm-i" aria-hidden="true"><use href="#hm-swords"/></svg><span>Compete</span></button>
+    <button type="button" data-hq-tab="training"><svg class="hm-i" aria-hidden="true"><use href="#hm-target"/></svg><span>Training</span></button>
+    <button type="button" data-hq-more data-hq-open="more"><svg class="hm-i" aria-hidden="true"><use href="#hm-layers"/></svg><span>More</span></button>
+  </nav>
  </div>
 </div>
 
 {# Sheets sit inside .tl so they get the same colour tokens #}
 <div class="tl hq-sheets">
+<dialog class="hq-sheet hq-more" id="hq-more" aria-label="More sections">
+  <header><b>More</b><button type="button" class="hq-ib" data-hq-close aria-label="Close"><svg class="hm-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
+  <div class="hq-more__l">
+    {% if hq.can_manage %}<button type="button" class="hq-more__i" data-hq-tab="tryouts"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-search"/></svg></span><span><b>Tryouts</b><small>Schedule and review applicants</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>{% endif %}
+    <button type="button" class="hq-more__i" data-hq-tab="community"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-megaphone"/></svg></span><span><b>Community</b><small>Posts, gallery and highlights</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>
+    {% if hq.can_manage %}<button type="button" class="hq-more__i" data-hq-tab="discord"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-gamepad-2"/></svg></span><span><b>Discord</b><small>Server link, alerts and team chat</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>{% endif %}
+    <button type="button" class="hq-more__i" data-hq-tab="activity"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-clock"/></svg></span><span><b>Activity</b><small>Everything that happened lately</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>
+    <button type="button" class="hq-more__i" data-hq-tab="trophies"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-medal"/></svg></span><span><b>Trophies</b><small>Titles and what shows on your page</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>
+    {% if can_edit_team_profile %}<button type="button" class="hq-more__i" data-hq-tab="profile"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-sparkles"/></svg></span><span><b>Profile</b><small>Logo, banner, bio and links</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>{% endif %}
+    <button type="button" class="hq-more__i" data-hq-tab="settings"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-settings"/></svg></span><span><b>Settings</b><small>Recruiting, safety and danger zone</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>
+  </div>
+  <a class="hq-more__i" href="{{ team.get_absolute_url }}"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-eye"/></svg></span><span><b>Public team page</b><small>See it the way visitors do</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></a>
+</dialog>
 <dialog class="hq-sheet" id="hq-member" aria-label="Member">
   <header><b data-m-name></b><button type="button" class="hq-ib" data-hq-close aria-label="Close"><svg class="hm-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
   <p class="hq-sheet__s" data-m-sub></p>

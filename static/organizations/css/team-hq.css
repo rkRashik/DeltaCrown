@@ -368,3 +368,32 @@
   .hq .hq-panel[data-hq-panel="settings"] > .hq-ph, .hq .hq-panel[data-hq-panel="profile"] > .hq-ph { column-span: all; }
 }
 .hq-drow .hq-btn { width: auto; flex: none; }
+
+/* ---- Phone: native-app navigation. A bottom tab bar replaces the site's bar and the scrolling tab row. ---- */
+.hq-tabbar { display: none; }
+.hq-more__l { display: grid; gap: 2px; margin-bottom: 6px; }
+.hq-more__i { display: flex; align-items: center; gap: 14px; width: 100%; min-height: 56px; padding: 8px 6px; border: 0; border-radius: 14px; background: transparent; color: var(--olc-ink); text-align: left; font: inherit; cursor: pointer; text-decoration: none; }
+.hq-more__i > span:nth-child(2) { display: grid; gap: 1px; flex: 1; min-width: 0; } .hq-more__i b { font-size: 15px; font-weight: 650; } .hq-more__i small { font-size: 13px; color: var(--olc-muted); line-height: 1.35; }
+.hq-more__i > .hm-i { width: 18px; height: 18px; color: var(--olc-muted); flex: none; }
+.hq-more__i:active { background: var(--olc-high); }
+.hq-more__i[aria-current="page"] { background: rgb(var(--g) / .1); } .hq-more__i[aria-current="page"] .hq-ni { color: rgb(var(--g)); }
+.hq-more .hq-ni { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--olc-high); flex: none; } .hq-more .hq-ni .hm-i { width: 20px; height: 20px; }
+.hq-more > a.hq-more__i { margin-top: 4px; border-top: 1px solid var(--olc-rule); border-radius: 0 0 14px 14px; padding-top: 12px; }
+@media (max-width: 767px) {
+  body.hq-page #dc-bottom-nav { display: none !important; }
+  .hq-nav { display: none; }
+  .hq[data-tab="home"] .hq-brand { display: none; }
+  .hq-brand { margin: 10px 14px 0; padding: 0; background: transparent; box-shadow: none; gap: 10px; }
+  .hq-brand .hq-crest { width: 36px; height: 36px; border-radius: 10px; font-size: 13px; }
+  .hq-brand__t b { font-size: 15px; } .hq-brand__t small { font-size: 12.5px; }
+  .hq-content { padding: 12px 14px calc(96px + env(safe-area-inset-bottom)); }
+  .hq-tabbar { position: fixed; z-index: 90; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); background: color-mix(in srgb, var(--olc-raised) 94%, transparent); -webkit-backdrop-filter: blur(16px); backdrop-filter: blur(16px); border-top: 1px solid var(--olc-rule); }
+  .hq-tabbar button { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; min-height: 52px; padding: 6px 2px; border: 0; border-radius: 12px; background: transparent; color: var(--olc-muted); font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+  .hq-tabbar .hm-i { width: 22px; height: 22px; transition: transform .18s ease; }
+  .hq-tabbar button[aria-current="page"], .hq-tabbar button.is-on { color: rgb(var(--g)); }
+  .hq-tabbar button[aria-current="page"] .hm-i, .hq-tabbar button.is-on .hm-i { transform: translateY(-1px) scale(1.06); }
+  .hq-tabbar button[aria-current="page"]::before, .hq-tabbar button.is-on::before { content: ""; position: absolute; top: -6px; left: 30%; right: 30%; height: 3px; border-radius: 0 0 3px 3px; background: rgb(var(--g)); }
+  .hq-tabbar button:active { background: var(--olc-high); }
+  .hq-tabbar em { position: absolute; top: 3px; left: calc(50% + 6px); display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--olc-danger); color: #fff; font-size: 11px; font-style: normal; font-weight: 750; }
+  .hq-toast { bottom: calc(76px + env(safe-area-inset-bottom)); }
+}

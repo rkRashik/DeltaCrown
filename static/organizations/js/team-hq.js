@@ -17,6 +17,10 @@
     if (!panels.some(function (p) { return p.dataset.hqPanel === name; })) name = 'home';
     panels.forEach(function (p) { p.hidden = p.dataset.hqPanel !== name; });
     tabs.forEach(function (t) { if (t.dataset.hqTab === name) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+    root.dataset.tab = name;
+    var more = $('[data-hq-more]'), mo = document.getElementById('hq-more');
+    if (more) more.classList.toggle('is-on', !!(mo && $('[data-hq-tab="' + name + '"]', mo)));
+    if (mo && mo.open) mo.close();
     if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
     window.scrollTo({ top: 0 });
     document.dispatchEvent(new CustomEvent('hq:show', { detail: name }));
