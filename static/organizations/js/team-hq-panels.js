@@ -38,6 +38,8 @@
     return '<div class="hq-strip">' + cells.map(function (c) { return '<div class="hq-cell"><p class="hq-kpi__l">' + esc(c[0]) + '</p><p class="hq-kpi__v">' + esc(c[1]) + '</p>' + (c[2] ? '<p class="hq-kpi__s">' + esc(c[2]) + '</p>' : '') + '</div>'; }).join('') + '</div>';
   }
   function card(head, inner, act) { return '<article class="hq-card"><h2>' + head + (act || '') + '</h2>' + inner + '</article>'; }
+  /* Two short lines read better than one long line of dots: the time first, the details under it. */
+  function meta(first, rest) { rest = rest.filter(Boolean); return '<small>' + esc(first || '') + '</small>' + (rest.length ? '<small>' + esc(rest.join(' · ')) + '</small>' : ''); }
   function rows(items, one) { return items.length ? '<ul class="hq-feed">' + items.map(one).join('') + '</ul>' : ''; }
 
   /* ---------- Training (also feeds Tryouts and "This week") ---------- */
@@ -55,16 +57,16 @@
     var act = $('[data-train-act]'); if (act) act.hidden = !mg;
     var mine = d.scrims || [], open = d.open_scrims || [];
     var scrim = rows(mine, function (s) {
-      return '<li><span class="hq-dot is-' + (s.status === 'OPEN' ? 'go' : 'off') + '"></span><span class="hq-feed__t"><b>' + esc(s.title || 'Scrim') + '</b><small>' +
-        esc([s.format, s.server_region, when(s.scheduled_at)].filter(Boolean).join(' · ')) + (s.accepted_team_name ? ' · vs ' + esc(s.accepted_team_name) : '') + '</small></span>' + status(s.status) + '</li>';
+      return '<li><span class="hq-dot is-' + (s.status === 'OPEN' ? 'go' : 'off') + '"></span><span class="hq-feed__t"><b>' + esc(s.title || 'Scrim') + '</b>' +
+        meta(when(s.scheduled_at), [s.format, s.server_region, s.accepted_team_name ? 'vs ' + s.accepted_team_name : '']) + '</span>' + status(s.status) + '</li>';
     });
     var openList = rows(open, function (s) {
-      return '<li><span class="hq-dot is-go"></span><span class="hq-feed__t"><b>' + esc(s.requesting_team_name) + '</b><small>' + esc([s.format, s.server_region, when(s.scheduled_at)].filter(Boolean).join(' · ')) + '</small></span>' +
+      return '<li><span class="hq-dot is-go"></span><span class="hq-feed__t"><b>' + esc(s.requesting_team_name) + '</b>' + meta(when(s.scheduled_at), [s.format, s.server_region]) + '</span>' +
         (mg ? '<button type="button" class="hq-btn hq-btn--sm" data-scrim-accept="' + s.id + '">Accept</button>' : '') + '</li>';
     });
     var practice = rows(d.practice_sessions || [], function (p) {
-      return '<li><span class="hq-dot is-' + (p.attendance_status === 'upcoming' ? 'go' : 'off') + '"></span><span class="hq-feed__t"><b>' + esc(p.title) + '</b><small>' +
-        esc([when(p.scheduled_at), p.duration_minutes ? p.duration_minutes + ' min' : '', p.focus].filter(Boolean).join(' · ')) + '</small></span>' + status(p.attendance_status) + '</li>';
+      return '<li><span class="hq-dot is-' + (p.attendance_status === 'upcoming' ? 'go' : 'off') + '"></span><span class="hq-feed__t"><b>' + esc(p.title) + '</b>' +
+        meta(when(p.scheduled_at), [p.duration_minutes ? p.duration_minutes + ' min' : '', p.focus]) + '</span>' + status(p.attendance_status) + '</li>';
     });
     var vods = rows(d.vod_reviews || [], function (v) {
       return '<li><span class="hq-dot is-' + (v.status === 'OPEN' ? 'go' : 'off') + '"></span><span class="hq-feed__t"><b><a href="' + esc(url(v.url)) + '" target="_blank" rel="noopener noreferrer">' + esc(v.title) + '</a></b><small>' +
