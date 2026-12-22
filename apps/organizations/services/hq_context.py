@@ -37,7 +37,7 @@ def _slot(m) -> str:
     return 'SUBSTITUTE' if (m.roster_slot == 'SUBSTITUTE' or m.role == 'SUBSTITUTE') else 'STARTER'
 
 
-def build_hq_context(*, team, members, viewer, actor_flags, roster_config, join_requests) -> dict:
+def build_hq_context(*, team, members, viewer, actor_flags, roster_config, join_requests, game=None, game_roles=None) -> dict:
     """members: active TeamMembership rows. actor_flags: dict with is_owner, is_admin, can_manage_roster, can_assign_managers."""
     igns = _ign_map(team, [m.user_id for m in members])
     can_manage = bool(actor_flags.get('can_manage_roster'))
@@ -65,11 +65,30 @@ def build_hq_context(*, team, members, viewer, actor_flags, roster_config, join_
         {'key': 'captain', 'ok': has_captain, 'text': 'Captain picked' if has_captain else 'No captain yet'},
         {'key': 'ign', 'ok': missing_ign == 0, 'text': 'In-game names set' if missing_ign == 0 else f'{missing_ign} missing an in-game name'},
     ]
+    # Lineup board: filled spots first, then open spots up to what the game asks for.
+    starter_slots = rows['STARTER'] + [None] * max(need - have, 0)
+    sub_room = min(max(want - need, 0), 5)
+    sub_slots = rows['SUBSTITUTE'] + [None] * max(sub_room - len(rows['SUBSTITUTE']), 0)
+    playing = rows['STARTER'] + rows['SUBSTITUTE']
+    coverage = []
+    for gr in (game_roles or [])[:8]:
+        names = {str(gr.get('role_name') or '').lower(), str(gr.get('role_code') or '').lower()} - {''}
+        coverage.append({'name': gr.get('role_name') or '', 'color': gr.get('color') or '',
+                         'members': [r for r in playing if r['player_role'].lower() in names]})
+    game_info = None
+    if game is not None:
+        try:
+            icon = game.icon.url if getattr(game, 'icon', None) else ''
+        except Exception:
+            icon = ''
+        game_info = {'name': game.name, 'rgb': ' '.join((getattr(game, 'primary_color_rgb', '') or '104, 73, 229').replace(',', ' ').split()), 'icon': icon,
+                     'id_label': getattr(game, 'game_id_label', '') or 'In-game name'}
     assignable = ['PLAYER', 'SUBSTITUTE', 'COACH', 'ANALYST']
     if actor_flags.get('can_assign_managers'):
         assignable.insert(0, 'MANAGER')
     return {
         'rows': rows,
+        'starter_slots': starter_slots, 'sub_slots': sub_slots, 'coverage': coverage, 'game': game_info,
         'count': len(members),
         'requests': join_requests,
         'gauge': {

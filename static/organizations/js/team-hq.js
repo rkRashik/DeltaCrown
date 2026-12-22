@@ -9,8 +9,8 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
   /* Old #hash links (notifications, bookmarks) land on the right new place. */
-  var LEGACY = { command: 'home', 'join-requests': 'roster', training: 'compete', competition: 'compete', history: 'compete', achievements: 'compete',
-    community: 'profile', discord: 'profile', sponsors: 'profile', store: 'profile', treasury: 'settings', guide: 'settings' };
+  var LEGACY = { command: 'home', 'join-requests': 'roster', training: 'tools', competition: 'compete', history: 'tools', achievements: 'tools',
+    community: 'tools', discord: 'tools', sponsors: 'tools', store: 'tools', treasury: 'tools', guide: 'tools' };
   var tabs = $$('[data-hq-tab]'), panels = $$('[data-hq-panel]');
   function show(name) {
     name = LEGACY[name] || name;

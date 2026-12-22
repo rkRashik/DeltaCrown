@@ -620,6 +620,7 @@ def team_manage(request, team_slug, org_slug=None):
                                              'avatar': getattr(getattr(jr.user.profile, 'avatar', None), 'url', '') if getattr(jr.user, 'profile', None) and jr.user.profile.avatar else ''})
             context['hq'] = build_hq_context(
                 team=team, members=members, viewer=request.user, roster_config=roster_config, join_requests=pending_requests,
+                game=game, game_roles=game_roles,
                 actor_flags={'is_owner': is_owner, 'is_admin': is_admin, 'can_manage_roster': context['can_manage_roster'],
                              'can_assign_managers': context['can_assign_managers']},
             )
