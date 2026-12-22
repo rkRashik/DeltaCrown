@@ -7,10 +7,6 @@
       <h2>{% if tournament.format == 'battle_royale' %}Lobbies{% else %}{{ hub_terms.fixtures|default:"Fixtures" }}{% endif %}</h2>
       <p data-hub-timezone></p>
     </div>
-    <div class="hx-vt" role="group" aria-label="Fixture layout">
-      <button type="button" data-fixture-view="list" aria-pressed="true" aria-label="List view" data-click="HubEngine.setFixtureView" data-click-args='["list"]'><i data-lucide="rows-3" aria-hidden="true"></i></button>
-      <button type="button" data-fixture-view="cards" aria-pressed="false" aria-label="Card view" data-click="HubEngine.setFixtureView" data-click-args='["cards"]'><i data-lucide="layout-grid" aria-hidden="true"></i></button>
-    </div>
   </header>
 
   <div class="hx-tools">
