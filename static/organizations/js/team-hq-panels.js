@@ -52,6 +52,7 @@
 
   function renderTraining(d) {
     var el = body('training'), st = d.stats || {}, mg = d.permissions && d.permissions.can_manage_training;
+    var act = $('[data-train-act]'); if (act) act.hidden = !mg;
     var mine = d.scrims || [], open = d.open_scrims || [];
     var scrim = rows(mine, function (s) {
       return '<li><span class="hq-dot is-' + (s.status === 'OPEN' ? 'go' : 'off') + '"></span><span class="hq-feed__t"><b>' + esc(s.title || 'Scrim') + '</b><small>' +
@@ -215,10 +216,37 @@
         '<p class="hq-note">Channel and role IDs are numbers. Turn on Developer Mode in Discord to copy them.</p></form></div>' +
         '<div class="hq-stack"><article class="hq-card hq-chat"><h2>Team chat <small>Syncs with Discord</small></h2><ul class="hq-chatlist" data-chat-list aria-live="polite"><li class="hq-empty">Loading…</li></ul>' +
         '<form class="hq-chat__f" data-hq-post="chat"><input name="content" maxlength="1000" placeholder="Message the team" autocomplete="off" aria-label="Message"><button type="submit" class="hq-btn hq-btn--go">Send</button></form></article></div></div>';
+      H.lockable($('[data-hq-post="discord"]', el), !!(d.discord_guild_id || hasHook));
       chatLast = 0; pollChat(true);
       clearInterval(chatTimer); chatTimer = setInterval(function () { if (current() === 'discord' && !document.hidden) pollChat(false); else if (current() !== 'discord') clearInterval(chatTimer); }, 15000);
     }, function (e) { fail(el, e, loadDiscord); });
   }
+
+  /* ---------- Safety and privacy (Settings) ---------- */
+  function sw(key, label, hint, on, dis) {
+    return '<label class="hq-sw"><span><b>' + esc(label) + '</b><small>' + esc(hint) + '</small></span><input type="checkbox" data-safe="' + key + '"' + (on ? ' checked' : '') + (dis ? ' disabled' : '') + '></label>';
+  }
+  function loadSafety() {
+    var card = $('[data-p-safety]'); if (!card) return;
+    var el = $('[data-p-body]', card), locked = card.dataset.locked === '1', owner = card.dataset.owner === '1';
+    H.get('competitive-settings/').then(function (d) {
+      var c = d.settings || {}, edit = c.can_edit;
+      el.innerHTML = (owner ? sw('lock', 'Lock the roster', 'Nobody can add, remove or move players until you unlock it. Use it during a tournament.', locked) : '') +
+        sw('allow_public_scrim_availability', 'Public scrim requests', 'Teams of your game can see your scrims and accept them. Off keeps scrims to people with the link.', c.allow_public_scrim_availability, !edit) +
+        sw('allow_public_tryout_applications', 'Open tryout applications', 'Anyone can apply to try out. Off takes applications by invite only.', c.allow_public_tryout_applications, !edit) +
+        (edit ? '' : '<p class="hq-note">Only owners and managers can change these.</p>');
+    }, function () {
+      el.innerHTML = owner ? sw('lock', 'Lock the roster', 'Nobody can add, remove or move players until you unlock it. Use it during a tournament.', locked) : '<p class="hq-empty">Not available to you.</p>';
+    });
+  }
+  document.addEventListener('change', function (e) {
+    var i = e.target.closest('[data-safe]'); if (!i) return;
+    var key = i.dataset.safe, on = i.checked;
+    var call = key === 'lock' ? H.api('roster/lock/', { locked: on }) : (function () { var b = {}; b[key] = on; return H.api('competitive-settings/', b, 'PATCH'); })();
+    i.disabled = true;
+    call.then(function () { i.disabled = false; H.toast(key === 'lock' ? (on ? 'Roster locked' : 'Roster unlocked') : 'Saved'); },
+      function (err) { i.disabled = false; i.checked = !on; H.toast(err.message, true); });
+  });
 
   /* ---------- Loader ---------- */
   var loaded = {};
@@ -226,7 +254,7 @@
     training: function () { training().then(renderTraining, function (e) { fail(body('training'), e, function () { refreshTraining(); }); }); },
     tryouts: function () { training().then(renderTryouts, function (e) { fail(body('tryouts'), e, function () { refreshTraining(); }); }); },
     community: loadCommunity, discord: loadDiscord, trophies: loadTrophies, activity: function () { loadActivity(false); },
-    home: function () { loadWeek(); loadRecent(); }
+    home: function () { loadWeek(); loadRecent(); }, settings: loadSafety
   };
   function current() { var p = $$('[data-hq-panel]').filter(function (x) { return !x.hidden; })[0]; return p && p.dataset.hqPanel; }
   function load(name) { if (!LOADERS[name]) return; if (loaded[name]) return; loaded[name] = true; LOADERS[name](); }
@@ -245,7 +273,9 @@
       var id = ty.dataset.tryout, act = ty.dataset.act;
       if (act === 'schedule') { tryoutId = id; var d = document.getElementById('hq-tryout-when'); if (d && d.showModal) d.showModal(); return; }
       if (act === 'offer') { H.busy(ty, H.api('training/tryouts/' + id + '/offer/')).then(function (r) { H.toast(r.message || 'Offer sent'); refreshTraining(); }, function () {}); return; }
-      H.busy(ty, H.api('training/tryouts/' + id + '/review/', { status: act })).then(function (r) { H.toast(r.message || 'Updated'); refreshTraining(); }, function () {}); return;
+      var go = function () { H.busy(ty, H.api('training/tryouts/' + id + '/review/', { status: act })).then(function (r) { H.toast(r.message || 'Updated'); refreshTraining(); }, function () {}); };
+      if (act === 'REJECT') H.ask({ title: 'Decline this applicant?', text: 'They are told their tryout was declined.', ok: 'Decline' }).then(function (y) { if (y) go(); }); else go();
+      return;
     }
     var af = t.closest('[data-af]');
     if (af) { actState.filter = af.dataset.af; loadActivity(false); return; }
@@ -253,7 +283,9 @@
     var hk = t.closest('[data-hook]');
     if (hk) {
       if (hk.dataset.hook === 'test') H.busy(hk, H.api('discord/test-webhook/')).then(function (r) { H.toast(r.message || 'Test sent'); }, function () {});
-      else if (confirm('Remove the saved webhook? Match alerts to Discord will stop.')) H.busy(hk, H.api('discord/save/', { clear_webhook: true })).then(function () { H.toast('Webhook removed'); loaded.discord = false; load('discord'); }, function () {});
+      else H.ask({ title: 'Remove the saved webhook?', text: 'Match alerts to your Discord channel stop until you add a new one.', ok: 'Remove webhook' }).then(function (y) {
+        if (y) H.busy(hk, H.api('discord/save/', { clear_webhook: true })).then(function () { H.toast('Webhook removed'); loaded.discord = false; load('discord'); }, function () {});
+      });
     }
   });
   document.addEventListener('change', function (e) {
@@ -282,7 +314,7 @@
     else if (kind === 'tryout-when') { call = H.api('training/tryouts/' + tryoutId + '/schedule/', v); done = function () { H.toast('Tryout scheduled'); refreshTraining(); }; }
     else if (kind === 'highlight') { call = H.api('community/highlights/', v); done = function () { H.toast('Highlight added'); loaded.community = false; load('community'); }; }
     else if (kind === 'post') { v.pinned = !!v.pinned; call = H.api('community/posts/', v); done = function () { H.toast('Posted'); loaded.community = false; load('community'); }; }
-    else if (kind === 'discord') { call = H.api('discord/save/', v); done = function (d) { H.toast(d.message || 'Saved'); loaded.discord = false; load('discord'); }; }
+    else if (kind === 'discord') { call = H.api('discord/save/', v); done = function () { H.toast('Saved. Checking that the bot is in your server.'); loaded.discord = false; load('discord'); }; }
     else if (kind === 'chat') {
       if (!String(v.content || '').trim()) return;
       call = H.api('discord/chat/send/', { content: v.content }); done = function () { f.reset(); pollChat(false); };

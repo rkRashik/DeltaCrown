@@ -30,8 +30,8 @@
     toastEl.textContent = msg; toastEl.classList.toggle('is-bad', !!bad); toastEl.hidden = false;
     clearTimeout(toastT); toastT = setTimeout(function () { toastEl.hidden = true; }, 3200);
   }
-  function api(path, body) {
-    return fetch(API + path, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+  function api(path, body, method) {
+    return fetch(API + path, { method: method || 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.success === false) throw new Error(d.error || d.message || 'Something went wrong. Try again.'); return d; }); });
   }
   function get(path) {
@@ -42,7 +42,59 @@
     btn.disabled = true;
     return work.then(function (d) { btn.disabled = false; return d; }, function (e) { btn.disabled = false; toast(e.message, true); throw e; });
   }
-  window.HQ = { root: root, api: api, get: get, busy: busy, toast: toast, show: show, API: API, CSRF: CSRF, $: $, $$: $$ };
+  /* A styled confirm instead of the browser's: o = { title, text, ok, tone, typed }. Resolves true or false. */
+  function ask(o) {
+    var d = document.getElementById('hq-confirm');
+    return new Promise(function (resolve) {
+      var ok = $('[data-c-ok]', d), no = $('[data-c-cancel]', d), box = $('[data-c-typed]', d), input = $('[data-c-input]', d), done = false;
+      $('[data-c-title]', d).textContent = o.title; $('[data-c-text]', d).textContent = o.text || '';
+      ok.textContent = o.ok || 'Confirm'; ok.className = 'hq-btn ' + (o.tone === 'go' ? 'hq-btn--go' : 'is-bad');
+      box.hidden = !o.typed; input.value = ''; ok.disabled = !!o.typed;
+      if (o.typed) $('[data-c-typed-l]', d).textContent = 'Type "' + o.typed + '" to confirm';
+      function finish(v) { if (done) return; done = true; ok.onclick = no.onclick = input.oninput = d.onclose = null; if (d.open) d.close(); resolve(v); }
+      ok.onclick = function () { finish(true); }; no.onclick = function () { finish(false); }; d.onclose = function () { finish(false); };
+      input.oninput = function () { ok.disabled = input.value.trim() !== o.typed; };
+      d.showModal(); (o.typed ? input : no).focus();
+    });
+  }
+  /* A saved form shows its values as plain text with an Edit button, so nothing stays open to change by accident. */
+  function lockable(form, startLocked) {
+    var submit = $('[type=submit]', form); if (!submit || form.dataset.hqLockReady) return;
+    form.dataset.hqLockReady = '1';
+    var bar = document.createElement('div'); bar.className = 'hq-form__r hq-lockbar';
+    submit.parentNode.insertBefore(bar, submit); bar.appendChild(submit);
+    function mk(label) { var b = document.createElement('button'); b.type = 'button'; b.className = 'hq-btn'; b.textContent = label; bar.insertBefore(b, submit); return b; }
+    var saved = document.createElement('span'); saved.className = 'hq-chip is-go'; saved.textContent = 'Saved'; bar.insertBefore(saved, submit);
+    var edit = mk('Edit'), cancel = mk('Cancel'), snap = [];
+    function fields() { return $$('input:not([type=hidden]), select, textarea', form).filter(function (f) { return !bar.contains(f); }); }
+    function set(locked) {
+      form.classList.toggle('is-locked', locked);
+      fields().forEach(function (f) {
+        f.disabled = locked;
+        if (locked && !f.value && f.placeholder !== undefined && f.type !== 'checkbox') { if (f.dataset.ph === undefined) f.dataset.ph = f.placeholder; f.placeholder = 'Not set'; }
+        else if (!locked && f.dataset.ph !== undefined) { f.placeholder = f.dataset.ph; delete f.dataset.ph; }
+      });
+      submit.hidden = locked; cancel.hidden = locked; edit.hidden = !locked; saved.hidden = !locked;
+    }
+    edit.onclick = function () { snap = fields().map(function (f) { return f.value; }); set(false); var f = fields()[0]; if (f) f.focus(); };
+    cancel.onclick = function () { fields().forEach(function (f, i) { f.value = snap[i]; }); set(true); };
+    form.addEventListener('hq:saved', function () { set(true); });
+    set(!!startLocked);
+  }
+  $$('[data-hq-lockable]').forEach(function (f) { lockable(f, f.dataset.hqLockable === 'locked'); });
+  /* Countdown on the next-match card */
+  $$('[data-hq-count]').forEach(function (el) {
+    var t = new Date(el.dataset.hqCount);
+    function tick() {
+      var ms = t - Date.now(); if (isNaN(t)) { el.hidden = true; return; }
+      if (ms < -3 * 3600000) { el.hidden = true; return; }
+      if (ms <= 0) { el.textContent = 'Starting now'; return; }
+      var m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+      el.textContent = 'Starts in ' + (d ? d + ' d ' + h + ' h' : h ? h + ' h ' + (m % 60) + ' min' : m + ' min');
+    }
+    tick(); setInterval(tick, 30000);
+  });
+  window.HQ = { root: root, api: api, get: get, busy: busy, toast: toast, show: show, ask: ask, lockable: lockable, API: API, CSRF: CSRF, $: $, $$: $$ };
   function reloadSoon() { setTimeout(function () { location.reload(); }, 500); }
 
   /* Sheets */
@@ -74,8 +126,11 @@
       busy(e.currentTarget, api('members/' + member.id + '/role/', body)).then(function () { toast('Saved'); reloadSoon(); }, function () {});
     });
     $('[data-m-remove]', msheet).addEventListener('click', function (e) {
-      if (!confirm('Remove ' + member.name + ' from the team?')) return;
-      busy(e.currentTarget, api('members/' + member.id + '/remove/')).then(function () { toast('Removed'); reloadSoon(); }, function () {});
+      var btn = e.currentTarget;
+      msheet.close();
+      ask({ title: 'Remove ' + member.name + '?', text: 'They lose access to the team right away. You can invite them again later.', ok: 'Remove from team' }).then(function (yes) {
+        if (yes) busy(btn, api('members/' + member.id + '/remove/')).then(function () { toast('Removed'); reloadSoon(); }, function () {});
+      });
     });
   }
 
@@ -112,7 +167,7 @@
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       var body = {}; new FormData(f).forEach(function (v, k) { body[k] = v; });
-      busy($('[type=submit]', f), api('settings/', body)).then(function () { toast('Saved'); }, function () {});
+      busy($('[type=submit]', f), api('settings/', body)).then(function () { toast('Saved'); f.dispatchEvent(new Event('hq:saved')); }, function () {});
     });
   });
   /* Logo and banner upload, team colours */
@@ -162,15 +217,16 @@
   /* Danger zone */
   var leave = $('[data-hq-leave]');
   if (leave) leave.addEventListener('click', function () {
-    if (!confirm('Leave this team?')) return;
-    busy(leave, api('leave/')).then(function () { location.href = '/teams/'; }, function () {});
+    ask({ title: 'Leave this team?', text: 'You lose access to the team and its tools. You can ask to rejoin later.', ok: 'Leave team' }).then(function (yes) {
+      if (yes) busy(leave, api('leave/')).then(function () { location.href = '/teams/'; }, function () {});
+    });
   });
   var dis = $('[data-hq-disband]');
   if (dis) dis.addEventListener('click', function () {
     var name = document.querySelector('.hq-brand__t b').textContent.trim();
-    var typed = prompt('This removes the team for everyone. Type "' + name + '" to confirm.');
-    if (typed === null) return;
-    busy(dis, api('disband/', { confirm: typed.trim() })).then(function () { location.href = '/teams/'; }, function () {});
+    ask({ title: 'Disband ' + name + '?', text: 'This removes the team for everyone and cannot be undone.', typed: name, ok: 'Disband team' }).then(function (yes) {
+      if (yes) busy(dis, api('disband/', { confirm: name })).then(function () { location.href = '/teams/'; }, function () {});
+    });
   });
   var tr = document.getElementById('hq-transfer');
   if (tr) $('[data-t-go]', tr).addEventListener('click', function (e) {

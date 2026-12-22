@@ -7,9 +7,9 @@
     {% if r %}
     <button type="button" class="hq-mc{% if r.captain %} is-cap{% endif %}" {% if r.editable %}data-hq-member='{"id":{{ r.id }},"name":"{{ r.name|escapejs }}","role":"{{ r.role }}","slot":"{{ r.slot }}","captain":{{ r.captain|yesno:"true,false" }},"sub":"{{ r.role_label }}{% if r.ign %} · {{ r.ign|escapejs }}{% endif %}"}'{% else %}disabled{% endif %}>
       <span class="hq-av">{% if r.avatar %}<img src="{{ r.avatar }}" alt="" loading="lazy">{% else %}{{ r.name|slice:":2"|upper }}{% endif %}</span>
-      <b>{{ r.name }}{% if r.is_me %} <i>you</i>{% endif %}</b>
+      <b>{{ r.name }}</b>
       <small>{% if r.ign %}{{ r.ign }}{% else %}@{{ r.handle }}{% endif %}</small>
-      <span class="hq-chip is-{{ r.role|lower }}">{% if r.player_role %}{{ r.player_role }}{% else %}{{ r.role_label }}{% endif %}</span>
+      <span class="hq-tags"><span class="hq-chip is-{{ r.role|lower }}">{% if r.player_role %}{{ r.player_role }}{% else %}{{ r.role_label }}{% endif %}</span>{% if r.is_me %}<span class="hq-chip is-me">You</span>{% endif %}</span>
       {% if r.captain %}<svg class="hm-i hq-mc__cap" aria-label="Captain"><use href="#hm-crown"/></svg>{% endif %}
     </button>
     {% elif hq.can_manage %}

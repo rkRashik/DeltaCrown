@@ -83,6 +83,17 @@ def build_hq_context(*, team, members, viewer, actor_flags, roster_config, join_
             icon = ''
         game_info = {'name': game.name, 'rgb': ' '.join((getattr(game, 'primary_color_rgb', '') or '104, 73, 229').replace(',', ' ').split()), 'icon': icon,
                      'id_label': getattr(game, 'game_id_label', '') or 'In-game name'}
+    everyone = rows['STARTER'] + rows['SUBSTITUTE'] + rows['STAFF']
+    me = next((r for r in everyone if r['is_me']), None)
+    # What the page leads with: managers run the team, coaching staff run training, players see their own spot.
+    if can_manage:
+        persona = 'manage'
+    elif me and me['role'] in STAFF_ROLES:
+        persona = 'coach'
+    elif me:
+        persona = 'player'
+    else:
+        persona = 'viewer'
     assignable = ['PLAYER', 'SUBSTITUTE', 'COACH', 'ANALYST']
     if actor_flags.get('can_assign_managers'):
         assignable.insert(0, 'MANAGER')
@@ -96,5 +107,8 @@ def build_hq_context(*, team, members, viewer, actor_flags, roster_config, join_
             'ready': all(c['ok'] for c in checks), 'checks': checks,
         },
         'assignable_roles': [(r, ROLE_LABELS[r]) for r in assignable],
+        'persona': persona, 'me': me,
+        'captain': next((r['name'] for r in playing if r['captain']), ''),
+        'counts': {'starters': len(rows['STARTER']), 'subs': len(rows['SUBSTITUTE']), 'staff': len(rows['STAFF'])},
         'can_manage': can_manage,
     }
