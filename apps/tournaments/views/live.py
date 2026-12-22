@@ -21,7 +21,7 @@ from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 from django.conf import settings
 from django.contrib.auth.decorators import login_required
 from django.db import DatabaseError
-from django.db.models import Count, Prefetch
+from django.db.models import F, Count, Prefetch
 from django.http import Http404, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.urls import reverse
@@ -1334,11 +1334,33 @@ class MatchDetailView(DetailView):
         context['tournament'] = tournament
 
         from apps.tournaments.models.clip import ClipSubmission
-        context['match_clips'] = list(
-            ClipSubmission.objects.filter(
-                match=match, is_published=True, status=ClipSubmission.STATUS_COMPLETED
-            ).exclude(drive_file_id="").order_by("kind", "-completed_at")[:6]
-        )
+        sections = {
+            ClipSubmission.KIND_HIGHLIGHT: ("highlights", "Highlights", "Highlight"),
+            ClipSubmission.KIND_CLIP: ("clips", "Short clips", "Clip"),
+            ClipSubmission.KIND_FULL_MATCH: ("full_match", "Watch full match", "Recording"),
+        }
+        media = {key: {"id": key, "heading": heading, "items": []}
+                 for key, heading, _ in sections.values()}
+        available = ClipSubmission.public_match_videos(slug=tournament.slug, match_id=match.pk)
+        for video in available.order_by(F("completed_at").desc(nulls_last=True), "-pk").values(
+            "kind", "session_uuid", "display_title", "duration_ms"
+        ):
+            if video["kind"] not in sections:
+                continue
+            key, _, label = sections[video["kind"]]
+            items = media[key]["items"]
+            duration = None
+            if video["duration_ms"] is not None:
+                seconds = video["duration_ms"] // 1000
+                hours, remainder = divmod(seconds, 3600)
+                minutes, seconds = divmod(remainder, 60)
+                duration = f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
+            items.append({
+                "title": video["display_title"] or f"{label} {len(items) + 1}",
+                "duration": duration,
+                "url": reverse("tournaments:match_clip_stream", args=(tournament.slug, match.pk, video["session_uuid"])),
+            })
+        context["published_drive_media"] = media
 
         # ── Round label ──
         context['round_label'] = _build_round_label(match, tournament)

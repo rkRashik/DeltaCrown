@@ -1,0 +1,37 @@
+{% if section.items %}
+<section class="mcp-media mcp-media--{{ section.id }}" aria-labelledby="media-{{ section.id }}" data-match-media>
+  <header class="mcp-media__header">
+    <h2 id="media-{{ section.id }}">{{ section.heading }}</h2>
+    <span>{{ section.items|length }} video{{ section.items|length|pluralize }}</span>
+  </header>
+  {% if section.id == 'clips' %}
+    <ul class="mcp-media__clips">
+      {% for item in section.items %}
+        <li>
+          <button type="button" class="mcp-media__clip" data-media-source="{{ item.url }}" data-media-title="{{ item.title }}" aria-pressed="false">
+            <span class="mcp-media__thumb" aria-hidden="true"><i data-lucide="play"></i></span>
+            <span class="mcp-media__name">{{ item.title }}</span>
+            {% if item.duration %}<span class="mcp-media__duration">{{ item.duration }}</span>{% endif %}
+          </button>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <div class="mcp-media__featured" data-media-cover>
+      <button class="mcp-media__play" type="button" data-media-play>
+        <i data-lucide="play" aria-hidden="true"></i><span>Play video</span>
+      </button>
+    </div>
+    <div class="mcp-media__selection">
+      <label for="media-selection-{{ section.id }}">Video</label>
+      <select id="media-selection-{{ section.id }}" data-media-select>
+        {% for item in section.items %}
+          <option value="{{ item.url }}" data-media-title="{{ item.title }}">{{ item.title }}{% if item.duration %} · {{ item.duration }}{% endif %}</option>
+        {% endfor %}
+      </select>
+    </div>
+  {% endif %}
+  <video class="mcp-media__player" hidden preload="none" controls playsinline controlslist="nodownload noplaybackrate" disablepictureinpicture disableremoteplayback aria-label="{{ section.heading }}"></video>
+  <p class="mcp-media__error" role="status" hidden>Video unavailable. Try again later.</p>
+</section>
+{% endif %}

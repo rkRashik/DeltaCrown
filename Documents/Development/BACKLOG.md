@@ -462,3 +462,5 @@ Program plan, requirements and checklists: [COMMUNITY_LAUNCH](COMMUNITY_LAUNCH.m
 
 
 ML-01 ? Organizer media review and library queues. Candidate verification on isolated PostgreSQL.
+
+ML-01 public media: verify section ordering, complete published coverage and exact-match stream authorization in the isolated candidate.

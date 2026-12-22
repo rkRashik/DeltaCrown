@@ -66,3 +66,5 @@ Record a stable ADR ID, actual decision date, decision owner, accepted/proposed/
 
 
 ML-01: A completed upload or match assignment does not establish review. Only an explicit organizer confirmation records the reviewer and timestamp. Publication is a separate action.
+
+* ML-01 renders each published video only on its assigned public match. Legacy assigned videos stay private until an organizer publishes them.
