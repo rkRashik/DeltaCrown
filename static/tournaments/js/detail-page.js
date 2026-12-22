@@ -86,20 +86,42 @@
   /* ---------- fixtures: filter, day, group, sort */
   const list = $('[data-dx-list]');
   if (list) {
-    const state = { v: 'all', day: root.dataset.defaultDay || '', group: '', sort: 'smart' };
+    const state = { v: 'all', day: root.dataset.defaultDay || '', group: '', sort: 'smart', focus: '' };
     const seg = $('[data-dx-seg]');
     const sel = seg ? $('[aria-selected="true"]', seg) : null;
     if (sel) state.v = sel.dataset.v;
     const rows = $$('.dx-mc', list);
     rows.forEach((r, i) => { r._home = r.parentElement; r._idx = i; });
+    const gap = (r) => {
+      const n = $$('.dx-mc__s', r).map((e) => parseInt(e.textContent, 10));
+      return n.length === 2 && n.every(Number.isFinite) ? Math.abs(n[0] - n[1]) : null;
+    };
+    const focusOk = (r, f) => {
+      const s = r.dataset.section, ts = +r.dataset.ts || 0, now = Date.now() / 1000;
+      if (f === 'soon') return (s === 'next' || s === 'you') && ts > 0 && ts - now < 10800 && ts - now > -3600;
+      if (f === 'wait') return s === 'wait';
+      if (f === 'close') return (s === 'done') && gap(r) !== null && gap(r) <= 1;
+      return true;
+    };
     const match = (r) => {
       const s = r.dataset.section;
       if (state.group && r.dataset.group !== state.group) return false;
+      if (state.focus && !focusOk(r, state.focus)) return false;
       if (state.v === 'mine') return r.dataset.mine === '1';
       if (state.v === 'live') return s === 'live' || s === 'you';
-      if (state.v === 'done') return s === 'done';
+      if (state.v === 'todo') return s === 'you' || s === 'next';
+      if (state.v === 'done') return s === 'done' || s === 'wait';
       return true;
     };
+    // Counts on the filter tabs: every match across all days, ignoring group.
+    const tally = { all: rows.length, mine: 0, todo: 0, done: 0 };
+    rows.forEach((r) => {
+      const s = r.dataset.section;
+      if (r.dataset.mine === '1') tally.mine += 1;
+      if (s === 'you' || s === 'next') tally.todo += 1;
+      if (s === 'done' || s === 'wait') tally.done += 1;
+    });
+    if (seg) $$('button', seg).forEach((b) => { const n = $('[data-c]', b); if (n && tally[b.dataset.v]) n.textContent = tally[b.dataset.v]; });
     function apply() {
       const blocks = $$('[data-day-block]', list);
       let visible = 0;
@@ -128,6 +150,7 @@
       });
       const empty = $('[data-dx-empty]', list);
       if (empty) empty.hidden = visible > 0;
+      apply.visible = visible;
       const tables = $$('[data-aside-group]');
       if (tables.length) {
         const want = tables.find((t) => t.dataset.asideGroup === state.group) || tables[0];
@@ -142,6 +165,13 @@
         state.v = b.dataset.v;
         btns.forEach((x) => x.setAttribute('aria-selected', String(x === b)));
         place(); apply();
+        // This day has nothing for the new filter: jump to the nearest day that does (latest for Played, earliest otherwise).
+        if (!apply.visible) {
+          const days = $$('.dx-day');
+          const hit = days.filter((d) => rows.some((r) => match(r) && r.closest('[data-day-block]').dataset.dayBlock === d.dataset.day));
+          const d = state.v === 'done' ? hit[hit.length - 1] : hit[0];
+          if (d) d.click();
+        }
       }));
       place();
     }
@@ -153,18 +183,27 @@
     }));
     const today = $('.dx-day[aria-selected="true"]');
     if (today) centre(today, false);
+    const filterBtn = $('[data-dx-open="dx-filter"]');
     const pick = (kind, v) => {
       state[kind] = v;
-      const s = $(kind === 'group' ? '[data-dx-group]' : '[data-dx-sort]');
-      if (s) s.value = v;
       $$('[data-dx-pick="' + kind + '"]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === v)));
+      const n = (state.group ? 1 : 0) + (state.focus ? 1 : 0) + (state.sort !== 'smart' ? 1 : 0);
+      if (filterBtn) { filterBtn.classList.toggle('is-set', n > 0); const bd = $('[data-badge]', filterBtn); if (bd) bd.textContent = n || ''; }
       apply();
     };
-    const g = $('[data-dx-group]');
-    if (g) g.addEventListener('change', () => pick('group', g.value));
-    const so = $('[data-dx-sort]');
-    if (so) so.addEventListener('change', () => pick('sort', so.value));
     $$('[data-dx-pick]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.dxPick, b.dataset.v)));
+    const reset = $('[data-dx-reset]');
+    if (reset) reset.addEventListener('click', () => { pick('group', ''); pick('focus', ''); pick('sort', 'smart'); });
+
+    /* Counts beside each choice; quick filters with no matches are removed. */
+    $$('[data-dx-pick="group"]').forEach((b) => { if (b.dataset.v) b.insertAdjacentHTML('afterbegin', '<small class="dx-rl__n">' + rows.filter((r) => r.dataset.group === b.dataset.v).length + '</small>'); });
+    $$('[data-dx-pick="focus"]').forEach((b) => {
+      if (!b.dataset.v) return;
+      const n = rows.filter((r) => focusOk(r, b.dataset.v)).length;
+      if (!n) b.remove(); else b.insertAdjacentHTML('afterbegin', '<small class="dx-rl__n">' + n + '</small>');
+    });
+    const left = $$('[data-dx-pick="focus"]');
+    if (left.length < 2 && left[0]) { const list = left[0].closest('.dx-rlist'); list.previousElementSibling.remove(); list.remove(); }
     apply();
   }
 

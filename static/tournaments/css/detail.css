@@ -89,6 +89,7 @@
 .dx-seg button { min-height: 36px; padding: 0 12px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--d-text3); display: flex; align-items: center; justify-content: center; gap: 5px; white-space: nowrap; transition: color .2s; }
 .dx-seg button[aria-selected="true"] { color: var(--d-text); }
 .dx-seg button small { font-size: 12px; font-weight: 650; color: var(--d-text3); }
+.dx-seg button small:empty { display: none; }
 
 /* ---------- hero */
 .dx-hero { position: relative; overflow: hidden; isolation: isolate; }
@@ -300,13 +301,17 @@
 
 /* fixtures tools + day strip */
 .dx-tools { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; flex-wrap: wrap; }
-.dx-tools__r { display: flex; gap: 8px; }
-.dx-ph { display: none !important; }
 .dx .sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
-.dx-select { position: relative; display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 12px; border-radius: 12px; background: var(--d-card); box-shadow: inset 0 0 0 1px var(--d-line2); font-size: 14px; font-weight: 620; color: var(--d-text2); }
-.dx-select select { appearance: none; -webkit-appearance: none; border: 0; background: transparent; color: inherit; font: inherit; padding-right: 18px; cursor: pointer; outline: none; }
-.dx-select select option { background: var(--olc-sheet); color: var(--d-text); }
-.dx-select > [data-lucide]:last-child, .dx-select > svg:last-child { position: absolute; right: 10px; width: 15px; height: 15px; pointer-events: none; }
+.dx-fbtn { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 14px; border-radius: 13px; background: var(--d-seg); font-size: 14px; font-weight: 620; color: var(--d-text2); transition: color .2s, background .2s, transform .15s; }
+.dx-fbtn:hover { color: var(--d-text); }
+.dx-fbtn:active { transform: scale(.96); }
+.dx-fbtn [data-lucide], .dx-fbtn svg { width: 16px; height: 16px; }
+.dx-fbtn b { display: grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--olc-accent); color: var(--olc-on-accent); font-size: 11px; font-weight: 800; }
+.dx-fbtn b:empty { display: none; }
+.dx-fbtn.is-set { color: var(--d-acc-text); background: color-mix(in srgb, var(--olc-accent) 14%, var(--d-seg)); }
+.dx-rl__n { order: 2; margin-left: auto; margin-right: 10px; font-size: 12px; font-weight: 650; color: var(--d-text3); }
+.dx-rlist[aria-label="Group"] { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 8px; }
+.dx-dlg__a--2 { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
 .dx-days { display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 0 14px; padding: 2px 0 4px; scrollbar-width: none; }
 .dx-day { flex: 0 0 58px; min-height: 66px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; border-radius: 17px; background: var(--d-card); box-shadow: inset 0 0 0 1px var(--d-line); transition: transform .25s var(--d-spring); }
 .dx-day:active { transform: scale(.95); }
@@ -682,9 +687,12 @@ a.dx-li:hover { background: var(--d-seg); }
   .dx-mcard { flex-basis: 80%; }
   .dx-tools { flex-wrap: nowrap; }
   .dx-tools .dx-seg { flex: 1; min-width: 0; }
-  .dx-tools__r { display: none; }
-  .dx-ph { display: grid !important; }
+  .dx-fbtn { width: 44px; justify-content: center; padding: 0; position: relative; min-height: 44px; }
+  .dx-fbtn span { display: none; }
+  .dx-fbtn b { position: absolute; top: -4px; right: -4px; }
   .dx-seg button, .dx-btn--sm, .dx-lnk { min-height: 44px; }
+  .dx-tools .dx-seg button { padding: 0 6px; font-size: 13px; gap: 4px; }
+  .dx-tools .dx-seg button small { display: none; }
   .dx-how { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 14px; }
   .s12 .dx-keys--in { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .dx-how li::after { display: none; }

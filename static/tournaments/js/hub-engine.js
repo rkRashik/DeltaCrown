@@ -6255,8 +6255,8 @@ const HubEngine = (() => {
   // ── Schedule date tape & FotMob group filter state ──
   let _scheduleSelectedDay = null; // null = show all
   let _scheduleDayAutoPicked = false;
-  let _scheduleSelectedGroup = null; // null = all groups
   let _fixtureView = (function () { try { return localStorage.getItem('ol-hub-fixture-view') === 'cards' ? 'cards' : 'list'; } catch (e) { return 'list'; } })();
+  let _scheduleSelectedGroup = null; // null = all groups
   let _scheduleSort = null; // null = natural order for the filter (earliest first; latest first for results)
 
   function scheduleSelectGroup(groupName) {
@@ -6381,6 +6381,45 @@ const HubEngine = (() => {
       + `<div class="hx-teams">${side(p1, m.p1_logo_url, s1, win === 1, win === 2)}${side(p2, m.p2_logo_url || m.opponent_logo_url, s2, win === 2, win === 1)}</div>`
       + `<div class="hx-meta">${_groupTile(m.group_name)}${_boPips(m.best_of)}${marks ? `<span class="hx-mks">${marks}</span>` : ''}</div>`
       + '</article>';
+    return actions ? `<div class="hx-item">${row}<div class="hx-act">${actions}</div></div>` : row;
+  }
+
+  // Fixture row in the Arena style: state mark, home crest, score or time pill, away crest, media marks.
+  function _arRow(m, { actions = '' } = {}) {
+    const tone = _rowTone(m);
+    const out = _outcome(m);
+    const showScore = tone === 'live' || tone === 'done' || tone === 'wait';
+    const p1 = m.p1_name || 'TBD';
+    const p2 = m.p2_name || m.opponent_name || 'TBD';
+    const s1 = Number(m.p1_score ?? 0), s2 = Number(m.p2_score ?? 0);
+    const win = Number(m.winner_side || 0) || (tone === 'done' && s1 !== s2 ? (s1 > s2 ? 1 : 2) : 0);
+    const glyph = out ? _OUTCOME_GLYPH[out] : _ROW_GLYPH[tone];
+    const mark = tone === 'live' && !out
+      ? '<span class="hx-pulse" aria-hidden="true"></span><span class="hx-sr">Live now</span>'
+      : glyph && glyph[0]
+        ? `<i data-lucide="${glyph[0]}" aria-hidden="true"></i><span class="hx-sr">${glyph[1]}</span>`
+        : `<span class="hx-ar__ring" aria-hidden="true"></span><span class="hx-sr">${tone === 'soon' ? 'Starting soon' : 'Coming up'}</span>`;
+    const side = (cls, name, logo, isLose) => `<span class="hx-ar__t ${cls}${isLose ? ' is-lose' : ''}">`
+      + (cls === 'is-a' ? `<b>${_esc(name)}</b>` : '')
+      + `<span class="hx-av" aria-hidden="true">${_renderAvatarInner(name, logo || '', 'hx-ini', 'hx-img')}</span>`
+      + (cls === 'is-b' ? `<b>${_esc(name)}</b>` : '') + '</span>';
+    let pill;
+    if (showScore) {
+      pill = `<span class="hx-ar__pill${tone === 'live' ? ' is-live' : ''}"><b class="${win === 2 ? 'is-lose' : ''}">${s1}</b><i></i><b class="${win === 1 ? 'is-lose' : ''}">${s2}</b></span>`;
+    } else if (m.scheduled_at) {
+      const parts = _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' }).split(' ');
+      pill = `<span class="hx-ar__pill is-t"><b>${_esc(parts[0])}</b>${parts[1] ? `<small>${_esc(parts[1])}</small>` : ''}</span>`;
+    } else {
+      pill = '<span class="hx-ar__pill is-t"><b>TBD</b></span>';
+    }
+    const marks = (m.has_stream ? `<span class="hx-mk${tone === 'live' ? ' is-live' : ''}" title="${tone === 'live' ? 'Watch live' : 'Stream'}"><i data-lucide="tv" aria-hidden="true"></i></span>` : '')
+      + (m.has_highlights ? '<span class="hx-mk" title="Highlights"><i data-lucide="clapperboard" aria-hidden="true"></i></span>' : '');
+    const row = `<article class="hx-ar is-${tone}${m.is_my_match ? ' is-mine' : ''}" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]' role="button" tabindex="0" aria-label="${_esc(p1)} vs ${_esc(p2)}, open Match Center">`
+      + `<span class="hx-ar__d is-${out || tone}" title="${glyph ? glyph[1] : ''}">${mark}</span>`
+      + side('is-a', p1, m.p1_logo_url, win === 2)
+      + `<span class="hx-ar__mid">${pill}<span class="hx-ar__meta">${_groupTile(m.group_name)}${_boPips(m.best_of)}</span></span>`
+      + side('is-b', p2, m.p2_logo_url || m.opponent_logo_url, win === 1)
+      + `<span class="hx-ar__mk">${marks}</span></article>`;
     return actions ? `<div class="hx-item">${row}<div class="hx-act">${actions}</div></div>` : row;
   }
 
@@ -6579,7 +6618,7 @@ const HubEngine = (() => {
       html += `<section class="fm-day-card${_fixtureView === 'cards' ? ' is-cards' : ''}"><header class="fm-day-head"><h3>${isToday ? 'Today' : _esc(day)}</h3><span>${matches.length}</span></header><div class="fm-day-body${_fixtureView === 'cards' ? ' fx-grid' : ''}">`;
       matches.forEach((m) => {
         const actionControls = m.is_my_match ? _renderMatchActionControls(m, { compact: true, skipTerminal: true }) : '';
-        html += (_fixtureView === 'cards' ? _fxCard : _mcRow)(m, { actions: actionControls });
+        html += (_fixtureView === 'cards' ? _fxCard : _arRow)(m, { actions: actionControls });
       });
       html += '</div></section>';
     }
@@ -6589,6 +6628,7 @@ const HubEngine = (() => {
       list.classList.remove('hidden');
     }
     if (empty) empty.classList.add('hidden');
+
     document.querySelectorAll('[data-fixture-view]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.fixtureView === _fixtureView)));
 
     if (typeof lucide !== 'undefined') lucide.createIcons();
@@ -8619,11 +8659,11 @@ const HubEngine = (() => {
     isWsConnected: () => _ws && _ws.readyState === WebSocket.OPEN,
     refreshScheduleMatches,
     scheduleSelectDay,
-    setFixtureView,
     scheduleSelectGroup,
     scheduleSetSort,
     resetFixtureFilters,
     openFixtureFilters,
+    setFixtureView,
     setStandingsMode,
     bracketSelectRound,
     openMatchLobby,
