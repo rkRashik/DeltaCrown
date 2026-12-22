@@ -27,6 +27,8 @@
 
     function unload() {
       run++;
+      stage.style.removeProperty('aspect-ratio');
+      stage.classList.remove('mcp-media__stage--drive');
       if (player.hasAttribute('src')) {
         player.pause();
         player.removeAttribute('src');
@@ -73,6 +75,7 @@
       if (cover) cover.hidden = true;
       stage.hidden = now.hidden = false;
       stage.classList.toggle('mcp-media__stage--youtube', Boolean(youtube));
+      stage.classList.toggle('mcp-media__stage--drive', !youtube);
       current.textContent = title;
       feedback('Loading video…');
       timeout = setTimeout(() => { if (session === run) fail(); }, 18000);
@@ -109,6 +112,11 @@
       if (event.target.closest('[data-media-retry]') && selected) play(selected);
     });
     player.addEventListener('playing', () => feedback());
+    player.addEventListener('loadedmetadata', () => {
+      if (!player.hidden && player.videoWidth > 0 && player.videoHeight > 0) {
+        stage.style.aspectRatio = `${player.videoWidth} / ${player.videoHeight}`;
+      }
+    });
     player.addEventListener('canplay', () => feedback());
     player.addEventListener('waiting', () => {
       if (!player.hidden && !player.paused) {
