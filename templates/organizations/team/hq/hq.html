@@ -2,9 +2,9 @@
 {% load static %}
 
 {% comment %}
-  Team HQ (/teams/<slug>/manage/). A left menu and a dashboard: Overview, Roster, Compete, Profile, Settings, Tools.
+  Team HQ (/teams/<slug>/manage/). A left menu and a dashboard: Overview, Roster, Compete, Training, Tryouts, Community, Discord, Activity, Trophies, Profile, Settings.
   What a person sees follows their role: staff manage, players see the lineup and their own spot.
-  Old #hash links still work (see LEGACY in team-hq.js). Everything not rebuilt yet lives in the classic view (?ui=classic).
+  Old #hash links still work (see LEGACY in team-hq.js). Treasury (payout methods) is the one tool still in the classic view (?ui=classic).
 {% endcomment %}
 
 {% block title %}Manage · {{ team.name }} | {{ brand.name }}{% endblock %}
@@ -19,7 +19,7 @@
 
 {% block content %}
 {% include "partials/hm_icons.html" %}
-<div class="hq tl" data-hq data-slug="{{ team.slug }}" data-csrf="{{ csrf_token }}" data-can-manage="{{ hq.can_manage|yesno:'1,0' }}"{% if hq.game %} style="--g:{{ hq.game.rgb }}"{% endif %}>
+<div class="hq tl" data-hq data-slug="{{ team.slug }}" data-csrf="{{ csrf_token }}" data-can-manage="{{ hq.can_manage|yesno:'1,0' }}" data-name="{{ team.name }}"{% if hq.game %} style="--g:{{ hq.game.rgb }}"{% endif %}>
   <i class="hq-aura" aria-hidden="true"></i>
   <div class="hq-shell">
 
@@ -30,13 +30,27 @@
     </a>
     <nav class="hq-nav" aria-label="Team sections">
       <p class="hq-nav__g">Team</p>
-      <button type="button" data-hq-tab="home" aria-current="page"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><span>Overview</span></button>
+      <button type="button" data-hq-tab="home"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-layout-grid"/></svg></span><span>Overview</span></button>
       <button type="button" data-hq-tab="roster"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-users"/></svg></span><span>Roster</span>{% if hq.requests %}<em>{{ hq.requests|length }}</em>{% endif %}</button>
       <button type="button" data-hq-tab="compete"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-swords"/></svg></span><span>Compete</span></button>
+      <p class="hq-nav__g">Training</p>
+      <button type="button" data-hq-tab="training"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-target"/></svg></span><span>Training</span></button>
+      {% if hq.can_manage %}
+      <button type="button" data-hq-tab="tryouts"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-search"/></svg></span><span>Tryouts</span></button>
+      {% endif %}
+      <p class="hq-nav__g">Community</p>
+      <button type="button" data-hq-tab="community"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-megaphone"/></svg></span><span>Community</span></button>
+      {% if hq.can_manage %}
+      <button type="button" data-hq-tab="discord"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-gamepad-2"/></svg></span><span>Discord</span></button>
+      {% endif %}
+      <p class="hq-nav__g">Records</p>
+      <button type="button" data-hq-tab="activity"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-clock"/></svg></span><span>Activity</span></button>
+      <button type="button" data-hq-tab="trophies"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-medal"/></svg></span><span>Trophies</span></button>
       <p class="hq-nav__g">Manage</p>
-      {% if can_edit_team_profile %}<button type="button" data-hq-tab="profile"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-sparkles"/></svg></span><span>Profile</span></button>{% endif %}
+      {% if can_edit_team_profile %}
+      <button type="button" data-hq-tab="profile"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-sparkles"/></svg></span><span>Profile</span></button>
+      {% endif %}
       <button type="button" data-hq-tab="settings"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-settings"/></svg></span><span>Settings</span></button>
-      {% if hq.can_manage %}<button type="button" data-hq-tab="tools"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-zap"/></svg></span><span>Tools</span></button>{% endif %}
     </nav>
     <p class="hq-who-am-i"><span class="hq-role">{% if is_owner %}Owner{% elif user_membership %}{{ user_membership.get_role_display }}{% elif is_admin %}Org staff{% else %}Member{% endif %}</span>{% if team.organization %}<a href="{{ team.organization.get_absolute_url }}">{{ team.organization.name }}</a>{% endif %}</p>
   </aside>
@@ -46,7 +60,7 @@
   {# ───────── Overview ───────── #}
   <section class="hq-panel" data-hq-panel="home">
     <header class="hq-ph">
-      <div><p class="hq-eyebrow">Overview</p><h1>{{ team.name }}</h1></div>
+      <div><h1>{{ team.name }}</h1><p class="hq-sub">{{ game_display }} · {{ hq.gauge.need }}v{{ hq.gauge.need }}{% if team.region %} · {{ team.region }}{% endif %}{% if team.is_recruiting %} · Recruiting{% endif %}</p></div>
       {% if hq.can_manage %}<div class="hq-ph__act"><button type="button" class="hq-btn hq-btn--go" data-hq-open="invite"><svg class="hm-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>Invite</button><button type="button" class="hq-btn" data-hq-share><svg class="hm-i" aria-hidden="true"><use href="#hm-share"/></svg>Share link</button></div>{% endif %}
     </header>
 
@@ -97,6 +111,11 @@
       </article>
       {% endif %}
 
+      <article class="hq-card hq-week" data-p-week>
+        <h2>This week</h2>
+        <div data-p-body><p class="hq-empty">Loading…</p></div>
+      </article>
+
       <article class="hq-card hq-brief">
         <h2>Needs you</h2>
         {% if hq_brief %}
@@ -122,12 +141,16 @@
       </div>
     </article>
     {% endif %}
+    <article class="hq-card hq-recent{% if not hq.coverage %} is-wide{% endif %}" data-p-recent>
+      <h2>Recent activity <button type="button" class="hq-link" data-hq-go="activity">See all</button></h2>
+      <div data-p-body><p class="hq-empty">Loading…</p></div>
+    </article>
   </section>
 
   {# ───────── Roster ───────── #}
   <section class="hq-panel" data-hq-panel="roster" hidden>
     <header class="hq-ph">
-      <div><p class="hq-eyebrow">Roster</p><h1>Your squad</h1></div>
+      <div><h1>Your squad</h1><p class="hq-sub">{{ hq.count }} {{ hq.count|pluralize:"member,members" }}. Tap a member to change their role or spot.</p></div>
       {% if hq.can_manage %}<div class="hq-ph__act"><button type="button" class="hq-btn hq-btn--go" data-hq-open="invite"><svg class="hm-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>Invite</button><button type="button" class="hq-btn" data-hq-share><svg class="hm-i" aria-hidden="true"><use href="#hm-share"/></svg>Share link</button></div>{% endif %}
     </header>
 
@@ -169,7 +192,7 @@
 
   {# ───────── Compete ───────── #}
   <section class="hq-panel" data-hq-panel="compete" hidden>
-    <header class="hq-ph"><div><p class="hq-eyebrow">Compete</p><h1>Tournaments</h1></div><div class="hq-ph__act"><a class="hq-btn hq-btn--go" href="{% url 'tournaments:browse' %}"><svg class="hm-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Browse</a></div></header>
+    <header class="hq-ph"><div><h1>Tournaments</h1><p class="hq-sub">Where your team is entered and what it has played.</p></div><div class="hq-ph__act"><a class="hq-btn hq-btn--go" href="{% url 'tournaments:browse' %}"><svg class="hm-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Browse</a></div></header>
     <div class="hq-kpis hq-kpis--3">
       <article class="hq-kpi hq-3d"><span class="hq-i3d"><svg class="hm-i" aria-hidden="true"><use href="#hm-swords"/></svg></span><p class="hq-kpi__l">Entered</p><p class="hq-kpi__v">{{ team_tournament_count }}</p></article>
       <article class="hq-kpi hq-3d"><span class="hq-i3d is-c"><svg class="hm-i" aria-hidden="true"><use href="#hm-radio"/></svg></span><p class="hq-kpi__l">Active now</p><p class="hq-kpi__v">{{ team_tournaments|length }}</p></article>
@@ -198,28 +221,45 @@
     {% endif %}
   </section>
 
-  {# ───────── Tools ───────── #}
-  {% if hq.can_manage %}
-  <section class="hq-panel" data-hq-panel="tools" hidden>
-    <header class="hq-ph"><div><p class="hq-eyebrow">Tools</p><h1>Run the team</h1></div></header>
-    <p class="hq-note">These open the full console, where they work as before. They move into this dashboard one by one.</p>
-    <div class="hq-tools">
-      <a href="?ui=classic#training" class="hq-tool hq-3d"><span class="hq-i3d"><svg class="hm-i" aria-hidden="true"><use href="#hm-target"/></svg></span><b>Training and tryouts</b><small>Scrims, drills and trials for new players</small><svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
-      <a href="?ui=classic#discord" class="hq-tool hq-3d"><span class="hq-i3d"><svg class="hm-i" aria-hidden="true"><use href="#hm-megaphone"/></svg></span><b>Discord</b><small>Connect your server and match alerts</small><svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
-      <a href="?ui=classic#community" class="hq-tool hq-3d"><span class="hq-i3d"><svg class="hm-i" aria-hidden="true"><use href="#hm-sparkles"/></svg></span><b>Community and media</b><small>Posts, gallery and merch</small><svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
-      <a href="?ui=classic#treasury" class="hq-tool hq-3d"><span class="hq-i3d"><svg class="hm-i" aria-hidden="true"><use href="#hm-coins"/></svg></span><b>Treasury</b><small>Prize money, costs and payouts</small><svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
-      <a href="?ui=classic#store" class="hq-tool hq-3d"><span class="hq-i3d"><svg class="hm-i" aria-hidden="true"><use href="#hm-gem"/></svg></span><b>Store</b><small>Your team shop</small><svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
-      <a href="?ui=classic#sponsors" class="hq-tool hq-3d"><span class="hq-i3d"><svg class="hm-i" aria-hidden="true"><use href="#hm-handshake"/></svg></span><b>Sponsors</b><small>Partners and deals</small><svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
-      <a href="?ui=classic#history" class="hq-tool hq-3d"><span class="hq-i3d"><svg class="hm-i" aria-hidden="true"><use href="#hm-clipboard-list"/></svg></span><b>History</b><small>Matches and roster changes</small><svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
-      <a href="?ui=classic#achievements" class="hq-tool hq-3d"><span class="hq-i3d"><svg class="hm-i" aria-hidden="true"><use href="#hm-medal"/></svg></span><b>Achievements</b><small>Trophies and badges</small><svg class="hm-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></a>
-    </div>
+  {# ───────── Training, community, records (filled by team-hq-panels.js) ───────── #}
+  <section class="hq-panel" data-hq-panel="training" hidden data-p="training">
+    <header class="hq-ph"><div><h1>Training</h1><p class="hq-sub">Scrims, practice sessions and VOD reviews.</p></div>{% if hq.can_manage %}<div class="hq-ph__act"><button type="button" class="hq-btn hq-btn--go" data-hq-open="scrim"><svg class="hm-i" aria-hidden="true"><use href="#hm-swords"/></svg>Post a scrim</button><button type="button" class="hq-btn" data-hq-open="practice"><svg class="hm-i" aria-hidden="true"><use href="#hm-clock"/></svg>Schedule practice</button><button type="button" class="hq-btn" data-hq-open="vod"><svg class="hm-i" aria-hidden="true"><use href="#hm-play"/></svg>Add a VOD</button></div>{% endif %}</header>
+    <div data-p-body><p class="hq-empty">Loading…</p></div>
   </section>
+
+  {% if hq.can_manage %}
+  <section class="hq-panel" data-hq-panel="tryouts" hidden data-p="tryouts">
+    <header class="hq-ph"><div><h1>Tryouts</h1><p class="hq-sub">Players who applied to try out for your team.</p></div></header>
+    <div data-p-body><p class="hq-empty">Loading…</p></div>
+  </section>
+
   {% endif %}
+  <section class="hq-panel" data-hq-panel="community" hidden data-p="community">
+    <header class="hq-ph"><div><h1>Community</h1><p class="hq-sub">Posts, gallery and highlight reels for your team page.</p></div></header>
+    <div data-p-body><p class="hq-empty">Loading…</p></div>
+  </section>
+
+  {% if hq.can_manage %}
+  <section class="hq-panel" data-hq-panel="discord" hidden data-p="discord">
+    <header class="hq-ph"><div><h1>Discord</h1><p class="hq-sub">Connect your server for match alerts and team chat.</p></div></header>
+    <div data-p-body><p class="hq-empty">Loading…</p></div>
+  </section>
+
+  {% endif %}
+  <section class="hq-panel" data-hq-panel="activity" hidden data-p="activity">
+    <header class="hq-ph"><div><h1>Activity</h1><p class="hq-sub">Everything that changed on the team, newest first.</p></div></header>
+    <div data-p-body><p class="hq-empty">Loading…</p></div>
+  </section>
+
+  <section class="hq-panel" data-hq-panel="trophies" hidden data-p="trophies">
+    <header class="hq-ph"><div><h1>Trophies</h1><p class="hq-sub">Placements and awards shown on your public page.</p></div></header>
+    <div data-p-body><p class="hq-empty">Loading…</p></div>
+  </section>
 
   {# ───────── Profile ───────── #}
   {% if can_edit_team_profile %}
   <section class="hq-panel" data-hq-panel="profile" hidden>
-    <header class="hq-ph"><div><p class="hq-eyebrow">Profile</p><h1>How you look</h1></div></header>
+    <header class="hq-ph"><div><h1>Profile</h1><p class="hq-sub">What people see on your public team page.</p></div></header>
     <article class="hq-card hq-look" data-hq-look>
       <h2>Look</h2>
       {% if org_policies.enforce_brand %}
@@ -253,14 +293,13 @@
       <label>Twitter / X<input name="twitter" type="url" value="{{ team.twitter_url }}" placeholder="https://x.com/..."></label>
       <label>Website<input name="website" type="url" value="{{ team.website_url }}" placeholder="https://"></label>
       <button type="submit" class="hq-btn hq-btn--go">Save profile</button>
-      <p class="hq-note">Gallery, merch, Discord and sponsors are in the <a href="?ui=classic#profile">classic view</a>.</p>
     </form>
   </section>
   {% endif %}
 
   {# ───────── Settings ───────── #}
   <section class="hq-panel" data-hq-panel="settings" hidden>
-    <header class="hq-ph"><div><p class="hq-eyebrow">Settings</p><h1>Rules and access</h1></div></header>
+    <header class="hq-ph"><div><h1>Settings</h1><p class="hq-sub">Who can find, join and manage the team.</p></div></header>
     {% if can_manage_settings %}
     <article class="hq-card hq-switches">
       <h2>Team</h2>
@@ -295,7 +334,7 @@
       {% if can_delete_team %}<button type="button" class="hq-btn is-bad" data-hq-disband>Disband team</button>{% endif %}
       {% if is_owner and not can_delete_team and not can_transfer_ownership %}<p class="hq-note">Nothing here for this team.</p>{% endif %}
     </article>
-    <p class="hq-note"><a href="?ui=classic">Open the classic view</a> for Discord, treasury, store, sponsors and training.</p>
+    {% if is_owner %}<p class="hq-note">Payout methods are still in the <a href="?ui=classic#treasury">classic view</a>.</p>{% endif %}
   </section>
   </main>
  </div>
@@ -334,10 +373,70 @@
   </div>
 </dialog>
 
+<dialog class="hq-sheet" id="hq-scrim" aria-label="Post a scrim">
+  <header><b>Post a scrim</b><button type="button" class="hq-ib" data-hq-close aria-label="Close"><svg class="hm-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
+  <form class="hq-form" data-hq-post="scrim">
+    <label>Title<input name="title" maxlength="120" placeholder="Friday night scrim"></label>
+    <label>When<input name="scheduled_at" type="datetime-local" required></label>
+    <label>Format<select name="format"><option value="BO1">Best of 1</option><option value="BO3" selected>Best of 3</option><option value="BO5">Best of 5</option><option value="CUSTOM">Custom</option></select></label>
+    <label>Server region<input name="server_region" maxlength="40" placeholder="e.g. Singapore"></label>
+    <label>Who can see it<select name="visibility"><option value="PUBLIC">Other teams of your game</option><option value="UNLISTED">Only people with the link</option></select></label>
+    <label>Notes<textarea name="notes" rows="3" maxlength="600" placeholder="Rank range, map pool, anything else"></textarea></label>
+    <button type="submit" class="hq-btn hq-btn--go">Post scrim</button>
+  </form>
+</dialog>
+
+<dialog class="hq-sheet" id="hq-practice" aria-label="Schedule practice">
+  <header><b>Schedule practice</b><button type="button" class="hq-ib" data-hq-close aria-label="Close"><svg class="hm-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
+  <form class="hq-form" data-hq-post="practice">
+    <label>Title<input name="title" maxlength="120" required placeholder="Aim and utility drills"></label>
+    <label>When<input name="scheduled_at" type="datetime-local" required></label>
+    <label>Length in minutes<input name="duration_minutes" type="number" min="15" max="480" value="60"></label>
+    <label>Type<select name="session_type"><option value="PRACTICE">Practice</option><option value="DRILLS">Drills</option><option value="STRATEGY">Strategy</option><option value="REVIEW">Review</option></select></label>
+    <label>Focus<input name="focus" maxlength="120" placeholder="What the session works on"></label>
+    <label>Goals<textarea name="goals" rows="3" maxlength="600"></textarea></label>
+    <button type="submit" class="hq-btn hq-btn--go">Schedule</button>
+  </form>
+</dialog>
+
+<dialog class="hq-sheet" id="hq-vod" aria-label="Add a VOD review">
+  <header><b>Add a VOD review</b><button type="button" class="hq-ib" data-hq-close aria-label="Close"><svg class="hm-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
+  <form class="hq-form" data-hq-post="vod">
+    <label>Title<input name="title" maxlength="120" required placeholder="Lotus defence, round 7 to 12"></label>
+    <label>Link<input name="external_url" type="url" required placeholder="https://youtube.com/..."></label>
+    <label>Kind<select name="category"><option value="analysis">Analysis</option><option value="opponent">Opponent scouting</option><option value="scrim">Scrim</option><option value="tournament">Tournament match</option></select></label>
+    <label>Who can see it<select name="visibility"><option value="TEAM_ONLY">Team only</option><option value="UNLISTED">Anyone with the link</option></select></label>
+    <label>Notes<textarea name="notes" rows="3" maxlength="1200" placeholder="Timestamps and what to look for"></textarea></label>
+    <button type="submit" class="hq-btn hq-btn--go">Add VOD</button>
+  </form>
+</dialog>
+
+<dialog class="hq-sheet" id="hq-tryout-when" aria-label="Schedule a tryout">
+  <header><b>Schedule a tryout</b><button type="button" class="hq-ib" data-hq-close aria-label="Close"><svg class="hm-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
+  <p class="hq-sheet__s">The applicant is told when and where.</p>
+  <form class="hq-form" data-hq-post="tryout-when">
+    <label>When<input name="scheduled_at" type="datetime-local" required></label>
+    <label>Format<input name="format" maxlength="40" placeholder="e.g. 2 scrim maps"></label>
+    <label>Room or server details<textarea name="room_details" rows="3" maxlength="600" placeholder="Lobby code, Discord channel"></textarea></label>
+    <button type="submit" class="hq-btn hq-btn--go">Schedule tryout</button>
+  </form>
+</dialog>
+
+<dialog class="hq-sheet" id="hq-highlight" aria-label="Add a highlight reel">
+  <header><b>Add a highlight reel</b><button type="button" class="hq-ib" data-hq-close aria-label="Close"><svg class="hm-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
+  <form class="hq-form" data-hq-post="highlight">
+    <label>Title<input name="title" maxlength="200" required></label>
+    <label>Link<input name="url" type="url" required placeholder="https://youtube.com/..."></label>
+    <label>About it<textarea name="description" rows="3" maxlength="500"></textarea></label>
+    <button type="submit" class="hq-btn hq-btn--go">Add highlight</button>
+  </form>
+</dialog>
+
 <div class="hq-toast" data-hq-toast role="status" aria-live="polite" hidden></div>
 </div>
 {% endblock %}
 
 {% block extra_js %}
 <script src="{% static 'organizations/js/team-hq.js' %}?v={{ STATIC_VERSION }}" defer></script>
+<script src="{% static 'organizations/js/team-hq-panels.js' %}?v={{ STATIC_VERSION }}" defer></script>
 {% endblock %}

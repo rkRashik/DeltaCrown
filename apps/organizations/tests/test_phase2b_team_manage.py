@@ -334,3 +334,37 @@ class TeamManagePhase2BViewTests(TestCase):
 
         response = team_manage(self._request(outsider), team_slug=team.slug)
         self.assertEqual(response.status_code, 302)
+
+
+class DiscordSaveKeepsSecretsTests(TestCase):
+    """The HQ Discord form never sees the stored webhook, so an empty field must not wipe it."""
+
+    HOOK = "https://discord.com/api/webhooks/123456789/abcdef"
+
+    def _team(self):
+        owner = UserFactory()
+        team = TeamFactory.create_independent(created_by=owner, name="Discord Keep")
+        TeamMembershipFactory(team=team, user=owner, role=MembershipRole.OWNER)
+        team.discord_webhook_url = self.HOOK
+        team.discord_captain_role_id = "555"
+        team.save(update_fields=["discord_webhook_url", "discord_captain_role_id"])
+        return team, owner
+
+    def _save(self, owner, team, body):
+        self.client.force_login(owner)
+        return self.client.post(api_url("team_discord_config_save", slug=team.slug), data=_json(body), content_type="application/json")
+
+    def test_empty_webhook_and_missing_role_keep_stored_values(self):
+        team, owner = self._team()
+        resp = self._save(owner, team, {"discord_guild_id": "999", "discord_webhook_url": ""})
+        self.assertEqual(resp.status_code, 200)
+        team.refresh_from_db()
+        self.assertEqual(team.discord_guild_id, "999")
+        self.assertEqual(team.discord_webhook_url, self.HOOK)
+        self.assertEqual(team.discord_captain_role_id, "555")
+
+    def test_clear_webhook_is_explicit(self):
+        team, owner = self._team()
+        self.assertEqual(self._save(owner, team, {"clear_webhook": True}).status_code, 200)
+        team.refresh_from_db()
+        self.assertEqual(team.discord_webhook_url, "")
