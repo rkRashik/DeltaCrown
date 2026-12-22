@@ -101,7 +101,6 @@
       if (f === 'soon') return (s === 'next' || s === 'you') && ts > 0 && ts - now < 10800 && ts - now > -3600;
       if (f === 'wait') return s === 'wait';
       if (f === 'close') return (s === 'done') && gap(r) !== null && gap(r) <= 1;
-      if (f === 'big') return (s === 'done') && gap(r) !== null && gap(r) >= 3;
       return true;
     };
     const match = (r) => {
@@ -131,9 +130,9 @@
         b.hidden = !on;
         let flat = $('.dx-flat', b);
         const own = rows.filter((r) => b.contains(r));
-        if (state.sort === 'time' || state.sort === 'latest') {
+        if (state.sort === 'time') {
           if (!flat) { flat = document.createElement('div'); flat.className = 'dx-flat'; b.appendChild(flat); }
-          own.sort((a, z) => state.sort === 'latest' ? (+z.dataset.ts || 0) - (+a.dataset.ts || 0) : (+a.dataset.ts || 9e12) - (+z.dataset.ts || 9e12)).forEach((r) => flat.appendChild(r));
+          own.sort((a, z) => (+a.dataset.ts || 9e12) - (+z.dataset.ts || 9e12)).forEach((r) => flat.appendChild(r));
           $$('.dx-lsec', b).forEach((s) => { s.hidden = true; });
         } else {
           own.sort((a, z) => a._idx - z._idx).forEach((r) => r._home.appendChild(r));
@@ -184,89 +183,27 @@
     }));
     const today = $('.dx-day[aria-selected="true"]');
     if (today) centre(today, false);
+    const filterBtn = $('[data-dx-open="dx-filter"]');
     const pick = (kind, v) => {
       state[kind] = v;
-      const s = $('[data-dx-' + kind + ']');
-      if (s) { s.value = v; if (s._sync) s._sync(); }
       $$('[data-dx-pick="' + kind + '"]').forEach((b) => b.setAttribute('aria-checked', String(b.dataset.v === v)));
+      const n = (state.group ? 1 : 0) + (state.focus ? 1 : 0) + (state.sort !== 'smart' ? 1 : 0);
+      if (filterBtn) { filterBtn.classList.toggle('is-set', n > 0); const bd = $('[data-badge]', filterBtn); if (bd) bd.textContent = n || ''; }
       apply();
     };
-    const g = $('[data-dx-group]');
-    if (g) g.addEventListener('change', () => pick('group', g.value));
-    const so = $('[data-dx-sort]');
-    if (so) so.addEventListener('change', () => pick('sort', so.value));
-    const fo = $('[data-dx-focus]');
-    if (fo) fo.addEventListener('change', () => pick('focus', fo.value));
     $$('[data-dx-pick]').forEach((b) => b.addEventListener('click', () => pick(b.dataset.dxPick, b.dataset.v)));
+    const reset = $('[data-dx-reset]');
+    if (reset) reset.addEventListener('click', () => { pick('group', ''); pick('focus', ''); pick('sort', 'smart'); });
 
-    /* Counts inside the menus; presets with no matches are removed. */
-    const countFor = { group: (v) => rows.filter((r) => r.dataset.group === v).length, focus: (v) => rows.filter((r) => focusOk(r, v)).length };
-    [['group', g], ['focus', fo]].forEach(([kind, s]) => {
-      if (!s) return;
-      Array.from(s.options).forEach((o) => {
-        if (!o.value) return;
-        const n = countFor[kind](o.value);
-        if (kind === 'focus' && !n) { o.remove(); $$('[data-dx-pick="focus"][data-v="' + o.value + '"]').forEach((b) => b.remove()); return; }
-        o.dataset.n = n;
-        $$('[data-dx-pick="' + kind + '"][data-v="' + o.value + '"]').forEach((b) => b.insertAdjacentHTML('afterbegin', '<small class="dx-rl__n">' + n + '</small>'));
-      });
+    /* Counts beside each choice; quick filters with no matches are removed. */
+    $$('[data-dx-pick="group"]').forEach((b) => { if (b.dataset.v) b.insertAdjacentHTML('afterbegin', '<small class="dx-rl__n">' + rows.filter((r) => r.dataset.group === b.dataset.v).length + '</small>'); });
+    $$('[data-dx-pick="focus"]').forEach((b) => {
+      if (!b.dataset.v) return;
+      const n = rows.filter((r) => focusOk(r, b.dataset.v)).length;
+      if (!n) b.remove(); else b.insertAdjacentHTML('afterbegin', '<small class="dx-rl__n">' + n + '</small>');
     });
-    if (fo && fo.options.length < 2) {
-      fo.closest('.dx-select').remove();
-      const first = $('[data-dx-pick="focus"]');
-      if (first) { const list = first.closest('.dx-rlist'); list.previousElementSibling.remove(); list.remove(); }
-    }
-
-    /* Custom menus in place of the native lists; the select stays as the source of truth and keyboard fallback. */
-    $$('.dx-select').forEach((box) => {
-      const sel = $('select', box);
-      if (!sel) return;
-      box.classList.add('is-dd');
-      const val = document.createElement('span');
-      val.className = 'dx-dd__v';
-      sel.before(val);
-      const menu = document.createElement('div');
-      menu.className = 'dx-dd__menu';
-      menu.setAttribute('role', 'listbox');
-      menu.hidden = true;
-      box.appendChild(menu);
-      const check = '<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>';
-      const build = () => {
-        menu.innerHTML = '';
-        Array.from(sel.options).forEach((o) => {
-          const b = document.createElement('button');
-          b.type = 'button'; b.setAttribute('role', 'option'); b.dataset.v = o.value;
-          b.setAttribute('aria-selected', String(o.value === sel.value));
-          b.innerHTML = '<span>' + o.textContent + '</span>' + (o.dataset.n ? '<small>' + o.dataset.n + '</small>' : '') + check;
-          b.addEventListener('click', (e) => { e.stopPropagation(); sel.value = o.value; sel.dispatchEvent(new Event('change')); close(); });
-          menu.appendChild(b);
-        });
-      };
-      const sync = () => {
-        const o = sel.options[sel.selectedIndex];
-        val.textContent = o ? o.textContent : '';
-        box.classList.toggle('is-set', !!sel.value && sel.selectedIndex > 0 && sel !== $('[data-dx-sort]'));
-        $$('[role="option"]', menu).forEach((b) => b.setAttribute('aria-selected', String(b.dataset.v === sel.value)));
-      };
-      sel._sync = sync;
-      function close() { menu.hidden = true; box.classList.remove('is-open'); }
-      function open() {
-        $$('.dx-select.is-open').forEach((x) => { if (x !== box) { x.classList.remove('is-open'); const m = $('.dx-dd__menu', x); if (m) m.hidden = true; } });
-        build(); menu.hidden = false; box.classList.add('is-open');
-        const cur = $('[aria-selected="true"]', menu); if (cur) cur.focus({ preventScroll: true });
-      }
-      box.addEventListener('click', (e) => { if (e.target.closest('.dx-dd__menu')) return; e.preventDefault(); menu.hidden ? open() : close(); });
-      sel.addEventListener('keydown', (e) => { if (['Enter', ' ', 'ArrowDown', 'ArrowUp'].includes(e.key)) { e.preventDefault(); open(); } });
-      menu.addEventListener('keydown', (e) => {
-        const items = $$('button', menu), i = items.indexOf(document.activeElement);
-        if (e.key === 'ArrowDown') { e.preventDefault(); (items[i + 1] || items[0]).focus(); }
-        else if (e.key === 'ArrowUp') { e.preventDefault(); (items[i - 1] || items[items.length - 1]).focus(); }
-        else if (e.key === 'Escape') { e.preventDefault(); close(); sel.focus(); }
-      });
-      document.addEventListener('click', (e) => { if (!box.contains(e.target)) close(); });
-      sel.addEventListener('change', sync);
-      sync();
-    });
+    const left = $$('[data-dx-pick="focus"]');
+    if (left.length < 2 && left[0]) { const list = left[0].closest('.dx-rlist'); list.previousElementSibling.remove(); list.remove(); }
     apply();
   }
 
