@@ -87,7 +87,6 @@
         <label class="ar-cal" aria-label="Pick a date"><svg class="tl-i" aria-hidden="true"><use href="#hm-calendar-days"/></svg><input type="date" id="arena-date" value="{{ selected_day|date:'Y-m-d' }}"></label>
       </div>
 
-      <section class="ar-air" id="arena-air" aria-label="On air now" hidden></section>
       <div id="arena-feed" class="ar-feed" aria-live="polite" aria-busy="false">
         <noscript><p class="ar-note">Turn on JavaScript to see matches.</p></noscript>
       </div>
@@ -95,6 +94,7 @@
 
     {# ───────── Clips and the fan poll ───────── #}
     <aside class="tl-rail ar-rail">
+      <section class="ar-air" id="arena-air" aria-label="On air now" hidden></section>
       <section class="tl-box ar-clips" id="arena-clips" aria-label="Highlights and replays" hidden>
         <h2><svg class="tl-i" aria-hidden="true"><use href="#hm-play"/></svg>Highlights and replays</h2>
         <div class="ar-cliplist" id="arena-cliplist"></div>

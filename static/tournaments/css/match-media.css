@@ -1,12 +1,13 @@
 .mcp-main { display: grid; gap: 16px; align-content: start; min-width: 0; }
 .mcp-media {
   min-width: 0;
-  padding: clamp(12px, 2vw, 20px);
+  padding: 0;
+  overflow: hidden;
   border: 1px solid var(--olc-rule);
   border-radius: 18px;
   background: var(--olc-raised);
 }
-.mcp-media__header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.mcp-media__header { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 14px 16px 12px; }
 .mcp-media__header h2 { margin: 0; font-size: clamp(1.125rem, 1rem + .5vw, 1.375rem); line-height: 1.2; font-weight: 800; letter-spacing: -.025em; }
 .mcp-media__header > span { color: var(--olc-muted); font-size: .8125rem; white-space: nowrap; }
 .mcp-media button { font: inherit; cursor: pointer; }
@@ -21,7 +22,7 @@
   aspect-ratio: 16 / 9;
   padding: clamp(14px, 3vw, 28px);
   border: 0;
-  border-radius: 12px;
+  border-radius: 0;
   text-align: left;
   background: #202729;
   color: #fff9ed;
@@ -58,16 +59,16 @@
 .mcp-media--full_match .mcp-media__feature {
   aspect-ratio: auto;
   align-items: center;
-  padding: 14px;
+  padding: 14px 16px;
   background: var(--olc-high);
   color: var(--olc-ink);
-  border: 1px solid var(--olc-rule);
+  border-top: 1px solid var(--olc-rule);
 }
 .mcp-media--full_match .mcp-media__feature::before { display: none; }
 .mcp-media--full_match .mcp-media__feature-text strong { font-size: 1.0625rem; }
 .mcp-media--full_match .mcp-media__feature-text > span,
 .mcp-media--full_match .mcp-media__feature .mcp-media__duration { color: var(--olc-muted); background: transparent; }
-.mcp-media__list { display: grid; align-content: start; gap: 2px; max-height: 17rem; margin: 0; padding: 2px; overflow-y: auto; list-style: none; }
+.mcp-media__list { display: grid; align-content: start; gap: 2px; max-height: 17rem; margin: 0; padding: 6px; overflow-y: auto; list-style: none; }
 .mcp-media__stage:not([hidden]) ~ .mcp-media__list,
 .mcp-media__feature:not([hidden]) ~ .mcp-media__list { margin-top: 8px; }
 .mcp-media__item {
@@ -87,15 +88,15 @@
 .mcp-media__item[aria-pressed="true"] { border-color: var(--olc-accent-text); }
 .mcp-media__item-name { min-width: 0; flex: 1; font-size: .9375rem; font-weight: 650; overflow-wrap: anywhere; }
 .mcp-media__item-name small { display: block; margin-top: 3px; font-size: .8125rem; font-weight: 500; color: var(--olc-muted); }
-.mcp-media__stage { position: relative; display: grid; aspect-ratio: 16 / 9; overflow: hidden; border-radius: 12px; background: #111513; }
+.mcp-media__stage { position: relative; display: grid; aspect-ratio: 16 / 9; overflow: hidden; background: #000; }
 .mcp-media__stage--youtube { min-height: 200px; }
 .mcp-media__stage > *, .mcp-media__player, .mcp-media__stage iframe { grid-area: 1 / 1; width: 100%; height: 100%; min-width: 0; }
-.mcp-media__player { display: block; object-fit: contain; }
+.mcp-media__player { position: absolute; inset: 0; display: block; object-fit: contain; background: #000; }
 .mcp-media__stage iframe { display: block; border: 0; }
 .mcp-media__message { display: grid; place-content: center; justify-items: center; gap: 10px; padding: 14px; color: #fff9ed; background: #111513ed; text-align: center; pointer-events: none; }
 .mcp-media__message p { margin: 0; font-size: .9375rem; }
 .mcp-media__retry { min-height: 44px; padding: 0 14px; border: 1px solid #e2b761; border-radius: 8px; background: #e2b761; color: #17120a; pointer-events: auto; }
-.mcp-media__now { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 14px; padding-top: 12px; font-size: .9375rem; overflow-wrap: anywhere; }
+.mcp-media__now { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 6px 14px; padding: 10px 16px 12px; font-size: .9375rem; overflow-wrap: anywhere; }
 .mcp-media__now a { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; color: var(--olc-accent-text); }
 .mcp-media [hidden] { display: none; }
 .mcp-media :focus-visible { outline: 2px solid currentColor; outline-offset: -3px; }

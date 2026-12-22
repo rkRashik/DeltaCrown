@@ -119,5 +119,11 @@
     });
     player.addEventListener('error', () => { if (!player.hidden) fail(); });
     player.addEventListener('contextmenu', (event) => event.preventDefault());
+    // frame follows the video's own shape (clamped) so there are no thick black bars
+    player.addEventListener('loadedmetadata', () => {
+      if (!player.videoWidth || !player.videoHeight) return;
+      const r = Math.min(2.4, Math.max(1, player.videoWidth / player.videoHeight));
+      stage.style.aspectRatio = String(r);
+    });
   }
 })();

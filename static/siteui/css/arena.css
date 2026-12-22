@@ -49,6 +49,14 @@
 .ar-air__row { display: flex; gap: 12px; margin-inline: calc(var(--tl-pad) * -1); padding: 4px var(--tl-pad) 14px; overflow-x: auto; scroll-snap-type: x mandatory; scroll-padding-inline: var(--tl-pad); scrollbar-width: none; overscroll-behavior-x: contain; }
 .ar-air__row::-webkit-scrollbar { display: none; }
 @media (min-width: 1000px) { .ar-air__row { margin-inline: 0; padding-inline: 0; scroll-padding-inline: 0; } }
+/* On air lives in the right rail: stacked, full-width cards so the middle column is only match cards */
+.ar-rail .ar-air { margin-top: 0; }
+@media (min-width: 1000px) {
+  .ar-rail .ar-air__row { flex-direction: column; overflow: visible; padding: 0; scroll-snap-type: none; }
+  .ar-rail .ar-oa { width: 100%; min-height: 176px; border-radius: 22px; }
+  .ar-rail .ar-oa__s { font-size: 32px; }
+  .ar-rail .ar-oa__cap { font-size: 15px; }
+}
 .ar-oa { position: relative; isolation: isolate; flex: none; scroll-snap-align: start; display: grid; align-content: space-between; gap: 14px; width: min(82vw, 340px); min-height: 208px; padding: 16px; overflow: hidden; border-radius: 28px; color: #f6f1e7; background: #0b0b0c var(--art, none) center / cover;
   box-shadow: 0 30px 60px -34px rgba(var(--gc), .9), inset 0 0 0 1px rgb(255 255 255 / .12); transition: transform .45s cubic-bezier(.2, .8, .2, 1), box-shadow .45s; animation: ar-rise .7s cubic-bezier(.2, .8, .2, 1) both; }
 .ar-oa::before { content: ""; position: absolute; inset: 0; z-index: -1; background: radial-gradient(90% 80% at 50% 0%, rgba(var(--gc), .5), transparent 72%), linear-gradient(to bottom, rgb(8 8 9 / .35), rgb(8 8 9 / .82)); }
