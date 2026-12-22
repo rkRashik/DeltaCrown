@@ -12,7 +12,8 @@
   </div>
   <div class="dx-tools__r">
     {% if dx.group_keys %}<label class="dx-select"><i data-lucide="layers" aria-hidden="true"></i><select data-dx-group aria-label="Group"><option value="">All groups</option>{% for g in dx.group_keys %}<option value="{{ g }}">{{ g }}</option>{% endfor %}</select><i data-lucide="chevron-down" aria-hidden="true"></i></label>{% endif %}
-    <label class="dx-select"><i data-lucide="arrow-down-up" aria-hidden="true"></i><select data-dx-sort aria-label="Sort"><option value="smart">Live first</option><option value="time">By time</option></select><i data-lucide="chevron-down" aria-hidden="true"></i></label>
+    <label class="dx-select"><i data-lucide="zap" aria-hidden="true"></i><select data-dx-focus aria-label="Quick filter"><option value="">Any match</option><option value="soon">Starting soon</option><option value="wait">Needs a score</option>{% if dx.kind != 'br' %}<option value="close">Close results</option><option value="big">Big wins</option>{% endif %}</select><i data-lucide="chevron-down" aria-hidden="true"></i></label>
+    <label class="dx-select"><i data-lucide="arrow-down-up" aria-hidden="true"></i><select data-dx-sort aria-label="Sort"><option value="smart">Live first</option><option value="time">By time</option>{% if dx.kind != 'br' %}<option value="latest">Latest first</option>{% endif %}</select><i data-lucide="chevron-down" aria-hidden="true"></i></label>
   </div>
   <button type="button" class="dx-ib dx-ph" data-dx-open="dx-filter" aria-label="Group and sort"><i data-lucide="sliders-horizontal" aria-hidden="true"></i></button>
 </div>

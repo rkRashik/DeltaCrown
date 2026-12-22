@@ -66,14 +66,16 @@
     <div class="dx-dlg__in dx-ann" data-dx-ann-body></div>
   </dialog>
   {% if 'matches' in dx.tab_keys %}
-  <dialog class="dx-dlg" id="dx-filter" aria-label="Group and sort">
+  <dialog class="dx-dlg" id="dx-filter" aria-label="Filter and sort">
     <button type="button" class="dx-ib dx-dlg__x" data-dx-close aria-label="Close"><i data-lucide="x" aria-hidden="true"></i></button>
     <div class="dx-dlg__in">
-      <h2 class="dx-dlg__t">Group and sort</h2>
+      <h2 class="dx-dlg__t">Filter and sort</h2>
       {% if dx.group_keys %}<p class="dx-sgh">Group</p>
       <div class="dx-rlist" role="radiogroup" aria-label="Group"><button type="button" class="dx-rl" role="radio" aria-checked="true" data-dx-pick="group" data-v="">All groups<i data-lucide="check" aria-hidden="true"></i></button>{% for g in dx.group_keys %}<button type="button" class="dx-rl" role="radio" aria-checked="false" data-dx-pick="group" data-v="{{ g }}">{{ g }}<i data-lucide="check" aria-hidden="true"></i></button>{% endfor %}</div>{% endif %}
+      <p class="dx-sgh">Quick filter</p>
+      <div class="dx-rlist" role="radiogroup" aria-label="Quick filter"><button type="button" class="dx-rl" role="radio" aria-checked="true" data-dx-pick="focus" data-v="">Any match<i data-lucide="check" aria-hidden="true"></i></button><button type="button" class="dx-rl" role="radio" aria-checked="false" data-dx-pick="focus" data-v="soon">Starting soon<i data-lucide="check" aria-hidden="true"></i></button><button type="button" class="dx-rl" role="radio" aria-checked="false" data-dx-pick="focus" data-v="wait">Needs a score<i data-lucide="check" aria-hidden="true"></i></button>{% if dx.kind != 'br' %}<button type="button" class="dx-rl" role="radio" aria-checked="false" data-dx-pick="focus" data-v="close">Close results<i data-lucide="check" aria-hidden="true"></i></button><button type="button" class="dx-rl" role="radio" aria-checked="false" data-dx-pick="focus" data-v="big">Big wins<i data-lucide="check" aria-hidden="true"></i></button>{% endif %}</div>
       <p class="dx-sgh">Sort</p>
-      <div class="dx-rlist" role="radiogroup" aria-label="Sort"><button type="button" class="dx-rl" role="radio" aria-checked="true" data-dx-pick="sort" data-v="smart">Live first<i data-lucide="check" aria-hidden="true"></i></button><button type="button" class="dx-rl" role="radio" aria-checked="false" data-dx-pick="sort" data-v="time">By time<i data-lucide="check" aria-hidden="true"></i></button></div>
+      <div class="dx-rlist" role="radiogroup" aria-label="Sort"><button type="button" class="dx-rl" role="radio" aria-checked="true" data-dx-pick="sort" data-v="smart">Live first<i data-lucide="check" aria-hidden="true"></i></button><button type="button" class="dx-rl" role="radio" aria-checked="false" data-dx-pick="sort" data-v="time">By time<i data-lucide="check" aria-hidden="true"></i></button>{% if dx.kind != 'br' %}<button type="button" class="dx-rl" role="radio" aria-checked="false" data-dx-pick="sort" data-v="latest">Latest first<i data-lucide="check" aria-hidden="true"></i></button>{% endif %}</div>
       <div class="dx-dlg__a"><button type="button" class="dx-btn dx-btn--primary dx-btn--block" data-dx-close>Done</button></div>
     </div>
   </dialog>
