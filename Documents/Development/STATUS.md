@@ -1,5 +1,6 @@
 # Current status
 
+* 2026-12-24 INC-02 production outage: the Upstash Redis free plan hit its 500,000-request limit on 2026-12-23 about 12:52 UTC and every page returned 500. Hotfix `fix/run-without-redis` lets production run on process memory (`REDIS_DISABLED=1` or no `REDIS_URL`): one Daphne process, no Celery worker, so cache and websockets behave the same. 
 * 2026-12-23 TUI-42 bracket redesign candidate: Detail and Hub knockout brackets use the new Tree and Matches views (dark and light, phone to desktop). Display-only, no migration. Needs merge and a manual Render deploy.
 * 2026-12-23 TUI-41 bracket fix candidate: Group + Playoff Detail and Hub brackets no longer show group fixtures as knockout matches; Detail shows the full tree with byes. Display-only, no migration. Needs merge and a manual Render deploy.
 
