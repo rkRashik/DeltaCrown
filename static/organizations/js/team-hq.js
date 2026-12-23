@@ -31,6 +31,8 @@
 
   var toastEl = $('[data-hq-toast]'), toastT;
   function toast(msg, bad) {
+    // Shared engine: same look as every other page and it stays above open sheets (top layer).
+    if (window.DCToast) { window.DCToast.show(msg, bad ? 'error' : 'success'); return; }
     toastEl.textContent = msg; toastEl.classList.toggle('is-bad', !!bad); toastEl.hidden = false;
     clearTimeout(toastT); toastT = setTimeout(function () { toastEl.hidden = true; }, 3200);
   }
