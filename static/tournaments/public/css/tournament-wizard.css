@@ -292,3 +292,10 @@ html:not(.dark) #createApp .tournament-wizard-error { background: #fbe8ed; color
 @media (prefers-reduced-motion: reduce) {
     #createApp * { scroll-behavior: auto; animation-duration: .01ms !important; transition-duration: .01ms !important; }
 }
+
+/* Readability pass (TUI-48): sentence-case micro labels and a 12px text floor. Visual only. */
+#createApp .uppercase { text-transform: none; }
+#createApp [class*="tracking-[0."] { letter-spacing: .01em; }
+#createApp [class*="text-[9px]"], #createApp [class*="text-[10px]"], #createApp [class*="text-[11px]"] { font-size: 12px; line-height: 1.4; }
+#createApp [class*="text-white/25"] { color: rgba(255,255,255,.5); }
+#createApp [class*="text-white/35"], #createApp [class*="text-white/40"] { color: rgba(255,255,255,.62); }
