@@ -317,6 +317,7 @@
   }
 
   function showToast(message, duration) {
+    if (window.DCToast) { window.DCToast.show(message, 'info', duration); return; }
     var toast = byId("toast");
     if (!toast) {
       return;

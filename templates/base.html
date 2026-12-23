@@ -152,14 +152,14 @@
     <script src="{% static 'siteui/js/auth.js' %}"></script>
     <script src="{% static 'ownlobby/pwa.js' %}?v={{ STATIC_VERSION|default:'ownlobby-1' }}" defer></script>
     <script src="{% static 'siteui/js/micro.js' %}"></script>
-    <script src="{% static 'siteui/js/toast-modern.js' %}"></script>
+    <script src="{% static 'siteui/js/toast-modern.js' %}?v={{ STATIC_VERSION }}"></script>
     <script src="{% static 'siteui/js/primary_navigation.js' %}?v=20261018a"></script>
     <script src="{% static 'siteui/js/reg_wizard.js' %}"></script>
     <script src="{% static 'siteui/js/follow.js' %}"></script>
 
     <!-- Phase 9A-24: Toastify.js + Messages Init -->
     <script src="https://cdn.jsdelivr.net/npm/toastify-js@1.12.0/src/toastify.min.js"></script>
-    <script src="{% static 'siteui/js/toast.js' %}"></script>
+    <script src="{% static 'siteui/js/toast.js' %}?v={{ STATIC_VERSION }}"></script>
     
     {% if messages %}
     <script id="messages-data" type="application/json">[
