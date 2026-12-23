@@ -328,6 +328,30 @@ class TeamManagePhase2BViewTests(TestCase):
         self.assertIs(response.context_data["can_manage_roster"], True)
         self.assertIs(response.context_data["can_delete_team"], False)
 
+    def test_hq_treasury_only_for_owner_of_an_independent_team(self):
+        team, owner = self._independent_team("Phase 2B View Treasury")
+        player = UserFactory(username="phase2b_view_treasury_player")
+        TeamMembershipFactory(team=team, user=player, role=MembershipRole.PLAYER)
+        with patch("apps.organizations.views.team.render", side_effect=self._render_response):
+            mine = team_manage(self._request(owner, path="/teams/x/manage/?ui=new"), team_slug=team.slug)
+            theirs = team_manage(self._request(player, path="/teams/x/manage/?ui=new"), team_slug=team.slug)
+        self.assertIsNotNone(mine.context_data["hq_treasury"])
+        self.assertEqual([m["key"] for m in mine.context_data["hq_treasury"]["methods"]], ["bkash", "nagad", "rocket"])
+        self.assertIsNone(theirs.context_data["hq_treasury"])
+
+    def test_hq_has_no_treasury_on_an_organization_team(self):
+        org_manager = UserFactory(username="phase2b_view_org_treasury")
+        org = OrganizationFactory()
+        OrganizationMembership.objects.create(organization=org, user=org_manager, role="MANAGER")
+        team = TeamFactory(organization=org, created_by=None, name="Phase 2B View Org Treasury")
+        with patch("apps.organizations.views.team.render", side_effect=self._render_response):
+            response = team_manage(
+                self._request(org_manager, path=f"/orgs/{org.slug}/teams/{team.slug}/manage/?ui=new"),
+                org_slug=org.slug, team_slug=team.slug,
+            )
+        self.assertIsNone(response.context_data["hq_treasury"])
+        self.assertEqual(response.context_data["hq_suspended"], [])
+
     def test_team_manage_view_non_member_redirects_to_detail(self):
         team, _owner = self._independent_team("Phase 2B View Non Member")
         outsider = UserFactory(username="phase2b_view_outsider")

@@ -10,7 +10,7 @@
 
   /* Old #hash links (notifications, bookmarks) land on the right new place. */
   var LEGACY = { command: 'home', 'join-requests': 'roster', competition: 'compete', history: 'activity', achievements: 'trophies',
-    sponsors: 'home', store: 'home', treasury: 'settings', guide: 'home', tools: 'home', 'team-profile': 'profile' };
+    guide: 'home', tools: 'home', 'team-profile': 'profile' };
   var tabs = $$('[data-hq-tab]'), panels = $$('[data-hq-panel]');
   function show(name) {
     name = LEGACY[name] || name;
@@ -100,7 +100,7 @@
     }
     tick(); setInterval(tick, 30000);
   });
-  window.HQ = { root: root, api: api, get: get, busy: busy, toast: toast, show: show, ask: ask, lockable: lockable, API: API, CSRF: CSRF, $: $, $$: $$ };
+  window.HQ = { member: function () { return member; }, root: root, api: api, get: get, busy: busy, toast: toast, show: show, ask: ask, lockable: lockable, API: API, CSRF: CSRF, $: $, $$: $$ };
   function reloadSoon() { setTimeout(function () { location.reload(); }, 500); }
 
   /* Sheets */

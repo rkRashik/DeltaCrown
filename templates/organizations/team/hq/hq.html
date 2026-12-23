@@ -4,7 +4,7 @@
 {% comment %}
   Team HQ (/teams/<slug>/manage/). A left menu and a dashboard: Overview, Roster, Compete, Training, Tryouts, Community, Discord, Activity, Trophies, Profile, Settings.
   What a person sees follows their role: staff manage, players see the lineup and their own spot.
-  Old #hash links still work (see LEGACY in team-hq.js). Treasury (payout methods) is the one tool still in the classic view (?ui=classic).
+  Old #hash links still work (see LEGACY in team-hq.js). Every tool now lives here; ?ui=classic still opens the old console.
 {% endcomment %}
 
 {% block title %}Manage · {{ team.name }} | {{ brand.name }}{% endblock %}
@@ -37,16 +37,24 @@
       <button type="button" data-hq-tab="training"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-target"/></svg></span><span>Training</span></button>
       {% if hq.can_manage %}
       <button type="button" data-hq-tab="tryouts"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-search"/></svg></span><span>Tryouts</span></button>
+      <button type="button" data-hq-tab="recruiting"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-user-plus"/></svg></span><span>Recruiting</span></button>
       {% endif %}
       <p class="hq-nav__g">Community</p>
       <button type="button" data-hq-tab="community"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-megaphone"/></svg></span><span>Community</span></button>
       {% if hq.can_manage %}
       <button type="button" data-hq-tab="discord"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-gamepad-2"/></svg></span><span>Discord</span></button>
       {% endif %}
+      {% if hq.can_manage %}
+      <button type="button" data-hq-tab="sponsors"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-handshake"/></svg></span><span>Sponsors</span></button>
+      <button type="button" data-hq-tab="store"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-shopping-bag"/></svg></span><span>Store</span></button>
+      {% endif %}
       <p class="hq-nav__g">Records</p>
       <button type="button" data-hq-tab="activity"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-clock"/></svg></span><span>Activity</span></button>
       <button type="button" data-hq-tab="trophies"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-medal"/></svg></span><span>Trophies</span></button>
       <p class="hq-nav__g">Manage</p>
+      {% if hq_treasury %}
+      <button type="button" data-hq-tab="treasury"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-wallet"/></svg></span><span>Treasury</span></button>
+      {% endif %}
       {% if can_edit_team_profile %}
       <button type="button" data-hq-tab="profile"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-sparkles"/></svg></span><span>Profile</span></button>
       {% endif %}
@@ -222,6 +230,10 @@
     {% endif %}
   </section>
 
+  {% if hq_suspended %}
+  <section class="hq-panel-extra" data-hq-for="roster"><article class="hq-card"><h2>Suspended members</h2><ul class="hq-feed">{% for sm in hq_suspended %}<li><span class="hq-feed__t"><b>{{ sm.name }}</b><small>@{{ sm.handle }}</small></span><button type="button" class="hq-btn" data-reinstate="{{ sm.id }}">Reinstate</button></li>{% endfor %}</ul></article></section>
+  {% endif %}
+
   {# ───────── Compete ───────── #}
   <section class="hq-panel" data-hq-panel="compete" hidden>
     <header class="hq-ph"><div><h1>Tournaments</h1><p class="hq-sub">Where your team is entered and what it has played.</p></div><div class="hq-ph__act"><a class="hq-btn hq-btn--go" href="{% url 'tournaments:browse' %}"><svg class="hm-i" aria-hidden="true"><use href="#hm-trophy"/></svg>Browse</a></div></header>
@@ -266,6 +278,42 @@
   </section>
 
   {% endif %}
+  {% if hq.can_manage %}
+  <section class="hq-panel" data-hq-panel="recruiting" hidden data-p="recruiting">
+    <header class="hq-ph"><div><h1>Recruiting</h1><p class="hq-sub">Open positions and what you look for. They show on your public team page.</p></div></header>
+    <div data-p-body><p class="hq-empty">Loading…</p></div>
+  </section>
+  <section class="hq-panel" data-hq-panel="sponsors" hidden data-p="sponsors">
+    <header class="hq-ph"><div><h1>Sponsors</h1><p class="hq-sub">Partners and sponsors shown on your public team page. Up to 10.</p></div></header>
+    <div data-p-body><p class="hq-empty">Loading…</p></div>
+  </section>
+  <section class="hq-panel" data-hq-panel="store" hidden data-p="store">
+    <header class="hq-ph"><div><h1>Store</h1><p class="hq-sub">Link your merch so fans can find it. Up to 20 items.</p></div></header>
+    <div data-p-body><p class="hq-empty">Loading…</p></div>
+  </section>
+  {% endif %}
+  {% if hq_treasury %}
+  <section class="hq-panel" data-hq-panel="treasury" hidden data-p="treasury">
+    <header class="hq-ph"><div><h1>Treasury</h1><p class="hq-sub">Your wallet and where prize money is paid. Only you can see this.</p></div></header>
+    <div class="hq-strip"><div class="hq-cell"><p class="hq-kpi__l">Balance</p><p class="hq-kpi__v">{{ hq_treasury.balance }}</p></div><div class="hq-cell"><p class="hq-kpi__l">On hold</p><p class="hq-kpi__v">{{ hq_treasury.held }}</p></div></div>
+    <article class="hq-card"><h2>Payout methods</h2>
+      <p class="hq-sub">Prize money is sent to these accounts. Numbers are shown with only the last four digits.</p>
+      <div class="hq-pay">
+        {% for m in hq_treasury.methods %}
+        <form class="hq-pay__r" data-pay="{{ m.key }}"><span><b>{{ m.label }}</b><small>{% if m.masked %}{{ m.masked }}{% else %}Not set{% endif %}</small></span><input name="value" inputmode="numeric" maxlength="11" placeholder="01XXXXXXXXX" aria-label="{{ m.label }} number"><button type="submit" class="hq-btn hq-btn--go">Save</button>{% if m.masked %}<button type="button" class="hq-btn" data-pay-remove="{{ m.key }}">Remove</button>{% endif %}</form>
+        {% endfor %}
+      </div>
+    </article>
+    <article class="hq-card"><h2>Bank account</h2>
+      <p class="hq-sub">{% if hq_treasury.bank.masked %}Saved: {{ hq_treasury.bank.name }}, {{ hq_treasury.bank.holder }}, {{ hq_treasury.bank.masked }}{% else %}No bank account saved yet.{% endif %}</p>
+      <form class="hq-form" data-pay="bank"><label>Account holder<input name="account_name" maxlength="100" required></label><label>Account number<input name="account_number" inputmode="numeric" maxlength="30" required></label><label>Bank name<input name="bank_name" maxlength="100" required></label><label>Branch<input name="branch" maxlength="100"></label><button type="submit" class="hq-btn hq-btn--go">Save bank account</button></form>
+    </article>
+    <article class="hq-card"><h2>Recent transactions</h2>
+      {% if hq_treasury.recent %}<ul class="hq-feed">{% for t in hq_treasury.recent %}<li><span class="hq-feed__t"><b>{{ t.reason|default:"Transaction"|title }}</b><small>{{ t.created_at|date:"j M Y, H:i" }}{% if t.note %} · {{ t.note }}{% endif %}</small></span><span class="hq-chip {% if t.amount < 0 %}is-bad{% else %}is-go{% endif %}">{{ t.amount }}</span></li>{% endfor %}</ul>{% else %}<p class="hq-empty">No transactions yet.</p>{% endif %}
+    </article>
+  </section>
+  {% endif %}
+
   <section class="hq-panel" data-hq-panel="community" hidden data-p="community">
     <header class="hq-ph"><div><h1>Community</h1><p class="hq-sub">Posts, gallery and highlight reels for your team page.</p></div></header>
     <div data-p-body><p class="hq-empty">Loading…</p></div>
@@ -369,7 +417,6 @@
       {% if can_delete_team %}<div class="hq-drow"><span><b>Disband team</b><small>Removes the team for everyone. This cannot be undone.</small></span><button type="button" class="hq-btn is-bad" data-hq-disband>Disband</button></div>{% endif %}
       {% if is_owner and not can_delete_team and not can_transfer_ownership %}<p class="hq-note">Nothing here for this team.</p>{% endif %}
     </article>
-    {% if is_owner %}<p class="hq-note">Payout methods are still in the <a href="?ui=classic#treasury">classic view</a>.</p>{% endif %}
   </section>
   </main>
 
@@ -389,6 +436,10 @@
   <header><b>More</b><button type="button" class="hq-ib" data-hq-close aria-label="Close"><svg class="hm-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
   <div class="hq-more__l">
     {% if hq.can_manage %}<button type="button" class="hq-more__i" data-hq-tab="tryouts"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-search"/></svg></span><span><b>Tryouts</b><small>Schedule and review applicants</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>{% endif %}
+    {% if hq.can_manage %}<button type="button" class="hq-more__i" data-hq-tab="recruiting"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-user-plus"/></svg></span><span><b>Recruiting</b><small>Open positions and what you look for</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>
+    <button type="button" class="hq-more__i" data-hq-tab="sponsors"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-handshake"/></svg></span><span><b>Sponsors</b><small>Partners shown on your page</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>
+    <button type="button" class="hq-more__i" data-hq-tab="store"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-shopping-bag"/></svg></span><span><b>Store</b><small>Merch links for fans</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>{% endif %}
+    {% if hq_treasury %}<button type="button" class="hq-more__i" data-hq-tab="treasury"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-wallet"/></svg></span><span><b>Treasury</b><small>Balance and payout methods</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>{% endif %}
     <button type="button" class="hq-more__i" data-hq-tab="community"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-megaphone"/></svg></span><span><b>Community</b><small>Posts, gallery and highlights</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>
     {% if hq.can_manage %}<button type="button" class="hq-more__i" data-hq-tab="discord"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-gamepad-2"/></svg></span><span><b>Discord</b><small>Server link, alerts and team chat</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>{% endif %}
     <button type="button" class="hq-more__i" data-hq-tab="activity"><span class="hq-ni"><svg class="hm-i" aria-hidden="true"><use href="#hm-clock"/></svg></span><span><b>Activity</b><small>Everything that happened lately</small></span><svg class="hm-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg></button>
@@ -406,8 +457,19 @@
     <label data-m-slot-wrap>Spot<select data-m-slot><option value="STARTER">Starter</option><option value="SUBSTITUTE">Substitute</option></select></label>
     {% if is_owner %}<label class="hq-sw"><span><b>Captain</b><small>Submits match results</small></span><input type="checkbox" data-m-captain></label>{% endif %}
     <button type="button" class="hq-btn hq-btn--go" data-m-save>Save</button>
+    <button type="button" class="hq-btn" data-m-suspend>Suspend member</button>
     <button type="button" class="hq-btn is-bad" data-m-remove>Remove from team</button>
   </div>
+</dialog>
+
+<dialog class="hq-sheet" id="hq-suspend" aria-label="Suspend a member">
+  <header><b>Suspend member</b><button type="button" class="hq-ib" data-hq-close aria-label="Close"><svg class="hm-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
+  <p class="hq-sheet__s">A suspended member keeps their spot but cannot play or manage until you reinstate them.</p>
+  <form class="hq-form" data-suspend-form>
+    <label>Reason<textarea name="reason" rows="3" maxlength="300" required placeholder="Shown to the member and in the activity log"></textarea></label>
+    <label>For how long<select name="duration_days"><option value="">Until I reinstate them</option><option value="3">3 days</option><option value="7">7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
+    <button type="submit" class="hq-btn is-bad">Suspend</button>
+  </form>
 </dialog>
 
 <dialog class="hq-sheet" id="hq-invite" aria-label="Invite a player">
@@ -504,4 +566,5 @@
 {% block extra_js %}
 <script src="{% static 'organizations/js/team-hq.js' %}?v={{ STATIC_VERSION }}" defer></script>
 <script src="{% static 'organizations/js/team-hq-panels.js' %}?v={{ STATIC_VERSION }}" defer></script>
+<script src="{% static 'organizations/js/team-hq-more.js' %}?v={{ STATIC_VERSION }}" defer></script>
 {% endblock %}

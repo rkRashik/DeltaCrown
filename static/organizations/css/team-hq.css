@@ -449,3 +449,22 @@
 /* the form rules above use the background shorthand, which would wipe the chevron */
 .hq select, .hq-sheet select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b8578' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") !important; background-repeat: no-repeat !important; background-position: right 14px center !important; background-size: 16px !important; }
 .hq-sheet__s { margin-bottom: 16px; }
+
+/* Recruiting, Sponsors, Store, Treasury */
+.hq-two { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+.hq-two--top { align-items: start; }
+.hq-two .hq-two { gap: 10px; }
+@media (max-width: 860px) { .hq-two { grid-template-columns: minmax(0, 1fr); } }
+.hq-ai img { width: 100%; height: 100%; border-radius: inherit; object-fit: cover; }
+.hq-feed .hq-feed__t { flex: 1; min-width: 0; }
+.hq-feed__t small { display: block; overflow-wrap: anywhere; }
+.hq-rowact { display: flex; gap: 6px; flex: none; }
+.hq-rowact .hq-btn { min-height: 36px; padding: 6px 12px; font-size: 13px; }
+@media (max-width: 560px) { .hq-feed li { flex-wrap: wrap; } .hq-rowact { width: 100%; justify-content: flex-end; } }
+.hq-pay { display: grid; gap: 10px; margin-top: 8px; }
+.hq-pay__r { display: grid; grid-template-columns: minmax(120px, 1fr) minmax(0, 1.2fr) auto auto; gap: 8px; align-items: center; padding-top: 10px; border-top: 1px solid var(--olc-rule); }
+.hq-pay__r:first-child { border-top: 0; padding-top: 0; }
+.hq-pay__r span b { display: block; font-size: 14px; }
+.hq-pay__r small { font-size: 13px; opacity: .7; }
+@media (max-width: 640px) { .hq-pay__r { grid-template-columns: minmax(0, 1fr) auto; } .hq-pay__r span { grid-column: 1 / -1; } .hq-pay__r input { grid-column: 1; } }
+.hq-form input::placeholder, .hq-form textarea::placeholder { font-weight: 400; opacity: .45; }

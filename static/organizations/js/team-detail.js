@@ -8,6 +8,8 @@
   var $$ = function (s, c) { return Array.prototype.slice.call((c || root).querySelectorAll(s)); };
 
   function csrf() {
+    var meta = document.querySelector('meta[name="csrf-token"]');
+    if (meta && meta.content) return meta.content;
     var m = document.cookie.match(/(?:^|; )csrftoken=([^;]+)/);
     return m ? decodeURIComponent(m[1]) : "";
   }
@@ -104,4 +106,48 @@
       var o = sh.title; sh.title = "Link copied"; setTimeout(function () { sh.title = o; }, 1500);
     });
   });
+
+  /* Team chat: the same endpoints the Team HQ Discord tab uses. Members and team admins only (the server checks). */
+  var chat = $("[data-td-chat]");
+  if (chat) {
+    var list = $("[data-td-chat-list]", chat), form = $("[data-td-chat-form]", chat), box = form.elements.content;
+    var api = "/api/vnext/teams/" + encodeURIComponent(slug) + "/discord/chat/", last = 0, timer = null, mine = null;
+    var esc = function (s) { return String(s == null ? "" : s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); };
+    var clock = function (iso) { var d = new Date(iso); return isNaN(d) ? "" : d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }); };
+    var line = function (m) {
+      var web = m.source === "web", me = web && String(m.author_id) === chat.dataset.me;
+      return '<li class="td-chat__m' + (me ? " is-web" : "") + '"><b>' + esc(me ? "You" : m.author) + '</b><span class="td-chat__t">' + esc(m.content) + '</span><small>' + clock(m.timestamp) + (web ? "" : " · from Discord") + '</small></li>';
+    };
+    var paint = function (rows, replace) {
+      var stick = list.scrollHeight - list.scrollTop - list.clientHeight < 80;
+      if (replace) list.innerHTML = "";
+      rows.forEach(function (m) { last = Math.max(last, m.id || 0); list.insertAdjacentHTML("beforeend", line(m)); });
+      if (!list.children.length) list.innerHTML = '<li class="td-chat__empty">No messages yet. Say hello.</li>';
+      else { var e = list.querySelector(".td-chat__empty"); if (e) e.remove(); }
+      if (stick || replace) list.scrollTop = list.scrollHeight;
+    };
+    var pull = function (first) {
+      fetch(api + (first ? "?limit=60" : "?after=" + last), { credentials: "same-origin" })
+        .then(function (r) { return r.json().then(function (d) { if (!r.ok) throw new Error(d.error || "Chat is unavailable"); return d; }); })
+        .then(function (d) { var rows = d.messages || []; if (first || rows.length) paint(rows, first); }, function (e) { if (first) list.innerHTML = '<li class="td-chat__empty">' + esc(e.message) + '</li>'; });
+    };
+    $("[data-td-chat-open]").addEventListener("click", function () {
+      if (chat.showModal) chat.showModal(); else chat.setAttribute("open", "");
+      last = 0; pull(true); timer = setInterval(function () { if (!document.hidden) pull(false); }, 4000); box.focus();
+    });
+    var stop = function () { clearInterval(timer); };
+    chat.addEventListener("close", stop);
+    $("[data-td-chat-close]", chat).addEventListener("click", function () { chat.close(); });
+    box.addEventListener("keydown", function (e) { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); } });
+    form.addEventListener("submit", function (e) {
+      e.preventDefault();
+      var text = box.value.trim(); if (!text) return;
+      var b = $("button", form); b.disabled = true;
+      post(api + "send/", { content: text }).then(function (r) {
+        b.disabled = false;
+        if (!r.ok) { alert(r.data.error || "Could not send. Try again."); return; }
+        box.value = ""; pull(false);
+      });
+    });
+  }
 })();

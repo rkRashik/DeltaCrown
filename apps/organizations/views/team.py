@@ -624,6 +624,39 @@ def team_manage(request, team_slug, org_slug=None):
                 actor_flags={'is_owner': is_owner, 'is_admin': is_admin, 'can_manage_roster': context['can_manage_roster'],
                              'can_assign_managers': context['can_assign_managers']},
             )
+            # Treasury (the owner's own wallet and payout methods, never on organization teams) and suspended members.
+            context['hq_treasury'] = None
+            if is_owner and not team.organization_id:
+                try:
+                    from apps.economy.models import DeltaCrownWallet
+                    wallet = DeltaCrownWallet.objects.filter(profile=request.user.profile).first()
+                    if True:  # a missing wallet shows zeros; it is created when a payout method is first saved
+                        def _mask(n):
+                            n = (n or '').strip()
+                            return ('\u2022' * max(len(n) - 4, 0) + n[-4:]) if n else ''
+                        context['hq_treasury'] = {
+                            'balance': wallet.cached_balance if wallet else 0,
+                            'held': getattr(wallet, 'pending_balance', 0) if wallet else 0,
+                            'methods': [
+                                {'key': k, 'label': lab, 'masked': _mask(getattr(wallet, f, '') if wallet else '')}
+                                for k, lab, f in (('bkash', 'bKash', 'bkash_number'), ('nagad', 'Nagad', 'nagad_number'), ('rocket', 'Rocket', 'rocket_number'))
+                            ],
+                            'bank': {
+                                'name': getattr(wallet, 'bank_name', '') or '' if wallet else '',
+                                'holder': getattr(wallet, 'bank_account_name', '') or '' if wallet else '',
+                                'masked': _mask(getattr(wallet, 'bank_account_number', '')) if wallet else '',
+                                'branch': getattr(wallet, 'bank_branch', '') or '' if wallet else '',
+                            },
+                            'recent': list(wallet.transactions.order_by('-created_at')[:8].values('amount', 'reason', 'note', 'created_at')) if wallet else [],
+                        }
+                except Exception:
+                    context['hq_treasury'] = None
+            context['hq_suspended'] = []
+            if is_admin:
+                context['hq_suspended'] = [
+                    {'id': sm.pk, 'name': sm.display_name or sm.user.username, 'handle': sm.user.username}
+                    for sm in team.vnext_memberships.filter(status='SUSPENDED').select_related('user')[:20]
+                ]
             response = render(request, 'organizations/team/hq/hq.html', context)
         if ui in ('classic', 'new'):
             response.set_cookie('hq_ui', ui, max_age=60 * 60 * 24 * 90, samesite='Lax')
@@ -759,6 +792,13 @@ def team_detail(request, team_slug, org_slug=None):
         ]
         if team.organization:
             context['entity_links'].insert(0, {'label': team.organization.name, 'url': team.organization.get_absolute_url(), 'detail': 'Parent organization'})
+        # Team chat: shown only to people the chat API lets in (active members and team admins) once Discord is connected.
+        _perms = context.get('permissions') or {}
+        context['team_chat'] = bool(
+            request.user.is_authenticated
+            and (_perms.get('is_member') or _perms.get('can_edit_team'))
+            and (team.discord_guild_id or team.discord_webhook_url or team.discord_chat_channel_id)
+        )
         context['seo'] = build_seo(
             title=f"{team.name} | {brand_copy('[[brand]]')} Team",
             description=description,
