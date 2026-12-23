@@ -347,8 +347,7 @@ class TestCreateTeamUIView(TestCase):
         response = self.client.get('/teams/create/')
         
         self.assertEqual(response.status_code, status.HTTP_200_OK)
-        self.assertContains(response, 'Forge Your')
-        self.assertContains(response, 'Squad')
+        self.assertContains(response, 'Create your team')
     
     @override_settings(
         TEAM_VNEXT_ADAPTER_ENABLED=True,

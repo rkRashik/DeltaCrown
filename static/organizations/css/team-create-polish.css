@@ -1,0 +1,15 @@
+/* Team create (/teams/create/): readability pass, scoped to .tc-page. Visual only; ids, names and the wizard script are untouched. */
+.tc-page .uppercase { text-transform: none; letter-spacing: .005em; }
+.tc-page [class*="tracking-"] { letter-spacing: .005em; }
+.tc-page [class*="text-[8px]"], .tc-page [class*="text-[9px]"], .tc-page [class*="text-[10px]"] { font-size: 12px; }
+/* Stepper labels, form labels and the preview caption were 10-12px caps */
+.tc-page .step-indicator span { font-size: 13px; font-weight: 600; }
+.tc-page label.block { font-size: 13px; font-weight: 600; }
+.tc-page h2 { letter-spacing: 0; }
+/* Game tiles: name in normal case, fully readable */
+.tc-page .game-radio + div > span { font-size: 13px; font-weight: 600; text-align: center; padding: 0 8px; }
+/* Plain heading: one colour, no rainbow gradient word */
+.tc-page .tc-title { background: none; -webkit-text-fill-color: currentColor; color: #fff; }
+@media (max-width: 640px) {
+  .tc-page .tc-title { font-size: 32px; line-height: 1.1; }
+}

@@ -2,7 +2,7 @@
 {% extends "base.html" %}
 {% load static %}
 
-{% block title %}Forge Your Squad | {{ brand.name }}{% endblock %}
+{% block title %}Create your team | {{ brand.name }}{% endblock %}
 
 {% block extra_head %}
 <script src="https://cdn.tailwindcss.com"></script>
@@ -12,6 +12,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Teko:wght@300;400;500;600;700&family=Unbounded:wght@200;300;400;500;600;700;800;900&display=swap" rel="stylesheet">
 
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="{% static 'organizations/css/team-create-polish.css' %}?v={{ STATIC_VERSION }}">
 
 <script nonce="{{ request.csp_nonce }}">
     tailwind.config = {
@@ -169,18 +170,18 @@
     <div class="absolute top-[20%] left-[20%] w-[300px] h-[300px] bg-delta-gold/5 rounded-full blur-[80px]"></div>
 </div>
 
-<div class="max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-12 relative z-10">
+<div class="tc-page max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-12 relative z-10">
 
     <div class="mb-10 animate-fade-in-down">
         <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
             <div>
                 <a href="{% url 'organizations:vnext_hub' %}" class="text-slate-500 hover:text-delta-electric text-xs font-bold uppercase tracking-wider flex items-center gap-2 mb-4 transition-colors">
-                    <i class="fas fa-arrow-left"></i> Back to Command Hub
+                    <i class="fas fa-arrow-left"></i> Back to Teams
                 </a>
-                <h1 class="text-5xl md:text-7xl font-cyber font-black text-white uppercase tracking-tight mb-3">
-                    Forge Your <span class="text-crown">Squad</span>
+                <h1 class="tc-title text-4xl md:text-5xl font-cyber font-bold text-white mb-3">
+                    Create your team
                 </h1>
-                <p class="text-slate-400 max-w-2xl text-lg font-ui">The journey to the Hall of Fame starts here. Assemble your roster, define your identity, and compete for glory.</p>
+                <p class="text-slate-400 max-w-2xl text-lg font-ui">Pick a game, set your team identity and add your roster. You can change most of this later.</p>
             </div>
 
             <div class="mb-2">
@@ -238,7 +239,7 @@
 
                     <div class="step-indicator active flex flex-col items-center gap-3 cursor-pointer">
                         <div class="w-12 h-12 rounded-full bg-delta-surface text-delta-electric flex items-center justify-center font-bold font-cyber border-2 border-delta-electric shadow-glow-electric transition-all">1</div>
-                        <span class="text-[10px] font-bold uppercase text-delta-electric tracking-widest">Combat Zone</span>
+                        <span class="text-[10px] font-bold uppercase text-delta-electric tracking-widest">Game</span>
                     </div>
                     <div class="step-indicator flex flex-col items-center gap-3 opacity-40 cursor-pointer hover:opacity-70 transition-opacity">
                         <div class="w-12 h-12 rounded-full bg-delta-surface text-slate-400 flex items-center justify-center font-bold font-cyber border-2 border-white/10">2</div>
@@ -250,7 +251,7 @@
                     </div>
                     <div class="step-indicator flex flex-col items-center gap-3 opacity-40 cursor-pointer hover:opacity-70 transition-opacity">
                         <div class="w-12 h-12 rounded-full bg-delta-surface text-slate-400 flex items-center justify-center font-bold font-cyber border-2 border-white/10">4</div>
-                        <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest">Launch</span>
+                        <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest">Review</span>
                     </div>
                 </div>
             </div>
@@ -261,10 +262,10 @@
                 <div id="step1" class="step-content active">
                     <div class="mb-6 flex justify-between items-end border-b border-white/5 pb-4">
                         <div>
-                            <h2 class="text-2xl font-cyber font-bold text-white uppercase">Select Combat Zone</h2>
-                            <p class="text-sm text-slate-500 mt-1">Choose the primary game title for this squad.</p>
+                            <h2 class="text-2xl font-cyber font-bold text-white uppercase">Choose a game</h2>
+                            <p class="text-sm text-slate-500 mt-1">Choose the main game for this team.</p>
                         </div>
-                        <span class="text-xs text-delta-danger font-bold hidden animate-pulse" id="gameError"><i class="fas fa-exclamation-triangle"></i> Selection Required</span>
+                        <span class="text-xs text-delta-danger font-bold hidden animate-pulse" id="gameError"><i class="fas fa-exclamation-triangle"></i> Choose a game to continue</span>
                     </div>
 
                     <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
@@ -301,21 +302,21 @@
 
                     <div class="mt-10 flex justify-end">
                         <button type="button" id="btnDefineIdentity" data-action="next" data-step="2" class="btn-primary px-10 py-4 font-cyber font-bold uppercase text-sm tracking-widest shadow-glow-electric flex items-center gap-3 group">
-                            Define Identity <i class="fas fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
+                            Continue <i class="fas fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
                         </button>
                     </div>
                 </div>
 
                 <div id="step2" class="step-content hidden">
                     <div class="mb-8 border-b border-white/5 pb-4">
-                        <h2 class="text-2xl font-cyber font-bold text-white uppercase">Define Identity</h2>
+                        <h2 class="text-2xl font-cyber font-bold text-white uppercase">Team identity</h2>
                         <p class="text-sm text-slate-500 mt-1">Establish your command structure and team handle.</p>
                     </div>
 
                     <div class="space-y-10">
 
                         <div>
-                            <label class="block text-xs font-bold text-delta-electric uppercase tracking-widest mb-4">Command Structure <span class="text-delta-danger">*</span></label>
+                            <label class="block text-xs font-bold text-delta-electric uppercase tracking-widest mb-4">Team type <span class="text-delta-danger">*</span></label>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <label class="cursor-pointer group" id="independent-label">
                                     <input type="radio" name="org_status" value="independent" class="peer hidden" checked>
@@ -392,7 +393,7 @@
                                     <i class="fas fa-crown"></i>
                                 </div>
                                 <div class="relative z-10">
-                                    <label class="block text-xs font-bold text-delta-gold uppercase tracking-widest mb-3">Select Parent Organization</label>
+                                    <label class="block text-xs font-bold text-delta-gold uppercase tracking-widest mb-3">Organization</label>
                                     <div class="relative">
                                         <select id="orgSelect" class="w-full bg-[#0a0a10] border border-delta-gold/25 rounded-xl py-3.5 pl-4 pr-10 text-sm text-white focus:outline-none focus:border-delta-gold focus:ring-1 focus:ring-delta-gold/20 appearance-none cursor-pointer hover:border-delta-gold/40 transition-colors">
                                             {% if user_organizations %}
@@ -456,7 +457,7 @@
 
                         <div class="space-y-6 pt-6 border-t border-white/5">
                             <div class="group">
-                                <label class="block text-xs font-bold text-white uppercase tracking-widest mb-2">Squad Name <span class="text-delta-danger">*</span></label>
+                                <label class="block text-xs font-bold text-white uppercase tracking-widest mb-2">Team name <span class="text-delta-danger">*</span></label>
                                 <input type="text" id="inputName" class="w-full bg-[#0e0f14] border border-white/10 rounded-xl py-4 px-4 text-white font-ui focus:outline-none focus:border-delta-electric focus:ring-1 focus:ring-delta-electric/30 transition-all placeholder-slate-600" placeholder="e.g. Protocol V">
                                 <div id="nameValidationWrapper" class="mt-2">
                                     <p class="text-[10px] text-slate-400 flex justify-between font-ui">
@@ -499,14 +500,14 @@
 
                 <div id="step3" class="step-content hidden">
                     <div class="mb-8 border-b border-white/5 pb-4">
-                        <h2 class="text-2xl font-cyber font-bold text-white uppercase">Operational Base</h2>
+                        <h2 class="text-2xl font-cyber font-bold text-white uppercase">Region and settings</h2>
                         <p class="text-sm text-slate-500 mt-1">Set your team's location and management structure.</p>
                     </div>
 
                     <div class="space-y-8">
 
                         <div>
-                            <label class="block text-xs font-bold text-delta-electric uppercase tracking-widest mb-4">Regional Identity (Smart Detect)</label>
+                            <label class="block text-xs font-bold text-delta-electric uppercase tracking-widest mb-4">Region</label>
 
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div id="regionDetectCard" class="p-4 bg-delta-surface border border-delta-electric/30 rounded-xl flex items-center gap-4 relative overflow-hidden group hover:bg-delta-electric/5 transition-colors cursor-pointer ring-2 ring-delta-electric" data-region-code="BD" data-region-name="Bangladesh">
@@ -523,7 +524,7 @@
                                 </div>
 
                                 <div class="relative">
-                                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Or Choose Manual Location</label>
+                                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Or choose a location</label>
                                     <div class="relative">
                                         <select id="manualRegion" class="w-full bg-delta-surface border border-white/10 rounded-xl py-4 pl-12 pr-10 text-white font-ui focus:outline-none focus:border-delta-electric appearance-none cursor-pointer">
                                             <option value="" disabled selected>Select Country...</option>
@@ -539,7 +540,7 @@
                         </div>
 
                         <div>
-                            <label class="block text-xs font-bold text-white uppercase tracking-widest mb-4">Command Authority</label>
+                            <label class="block text-xs font-bold text-white uppercase tracking-widest mb-4">Who manages the team</label>
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                                 <label class="cursor-pointer group">
                                     <input type="radio" name="manager_mode" value="self" class="peer hidden" checked>
@@ -653,7 +654,7 @@
 
                 <div id="step4" class="step-content hidden">
                     <div class="mb-8 border-b border-white/5 pb-4">
-                        <h2 class="text-2xl font-cyber font-bold text-white uppercase">Visual Assets</h2>
+                        <h2 class="text-2xl font-cyber font-bold text-white uppercase">Logo and colours</h2>
                         <p class="text-sm text-slate-500 mt-1">Upload high-quality assets to attract sponsors and fans.</p>
                     </div>
 
@@ -745,14 +746,14 @@
 
                 <div id="step5" class="step-content hidden">
                     <div class="mb-8 border-b border-white/5 pb-4">
-                        <h2 class="text-2xl font-cyber font-bold text-white uppercase">Mission Briefing</h2>
+                        <h2 class="text-2xl font-cyber font-bold text-white uppercase">Review and create</h2>
                         <p class="text-sm text-slate-500 mt-1">Confirm details and sign the operational protocols.</p>
                     </div>
 
                     <div class="bg-delta-surface border border-white/10 rounded-xl p-6 mb-8 relative overflow-hidden">
                         <div class="absolute top-0 right-0 w-32 h-32 bg-delta-electric/5 rounded-full blur-[50px]"></div>
 
-                        <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-4 border-b border-white/5 pb-2 relative z-10">Unit Summary</h3>
+                        <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-4 border-b border-white/5 pb-2 relative z-10">Summary</h3>
 
                         <div class="grid grid-cols-2 gap-y-6 gap-x-4 text-sm relative z-10">
                             <div>
@@ -823,7 +824,7 @@
         <div class="lg:col-span-4 hidden lg:block">
             <div class="sticky top-32">
                 <div class="mb-4 flex items-center justify-between">
-                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest">Holographic Preview</h3>
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest">Live preview</h3>
                     <span class="text-[9px] bg-delta-electric/20 text-delta-electric px-2 py-0.5 rounded border border-delta-electric/30 animate-pulse font-bold">LIVE UPDATE</span>
                 </div>
 
