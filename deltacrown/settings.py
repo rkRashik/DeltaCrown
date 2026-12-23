@@ -522,6 +522,10 @@ TEMPLATES[0]["OPTIONS"]["context_processors"] += [
 # Uses a single REDIS_URL and appends /N for each subsystem.
 # -----------------------------------------------------------------------------
 from .redis_config import redis_url_with_db as _redis_url_with_db, verified_redis_url
+if os.getenv("REDIS_DISABLED", "0") == "1":
+    # Every Redis client in the app reads REDIS_URL; dropping it here runs the site on process memory
+    # (one Daphne process on Render) while the saved Redis URL stays in place for later.
+    os.environ.pop("REDIS_URL", None)
 _BASE_REDIS_URL = verified_redis_url(os.getenv("REDIS_URL", ""))
 
 # Cache: Redis in production (shared across workers), local memory for dev
@@ -1182,7 +1186,8 @@ ASGI_APPLICATION = 'deltacrown.asgi.application'
 # Development (DEBUG=True) : InMemoryChannelLayer (no Redis needed locally)
 # Override dev → Redis:     set USE_REDIS_CHANNELS=1 in .env
 # -----------------------------------------------------------------------------
-_USE_REDIS_CHANNELS = (not DEBUG) or os.getenv('USE_REDIS_CHANNELS', '0') == '1'
+# Production without REDIS_URL runs one Daphne process, where the in-memory layer delivers the same messages.
+_USE_REDIS_CHANNELS = (not DEBUG and bool(_BASE_REDIS_URL)) or os.getenv('USE_REDIS_CHANNELS', '0') == '1'
 _REDIS_CHANNEL_URL = _redis_url_with_db(_BASE_REDIS_URL, 3) if _BASE_REDIS_URL else 'redis://localhost:6379/3'
 
 if _USE_REDIS_CHANNELS:
@@ -1307,6 +1312,11 @@ if CELERY_LOCAL_FALLBACK_SYNC:
     # Local-only: avoid Redis dependencies entirely.
     CELERY_BROKER_URL = _normalized_env_url('CELERY_BROKER_URL_LOCAL_FALLBACK') or 'memory://'
     CELERY_RESULT_BACKEND = _normalized_env_url('CELERY_RESULT_BACKEND_LOCAL_FALLBACK') or 'cache+memory://'
+elif _celery_urls_unset:
+    # No Redis and no broker configured (production without REDIS_URL): publish in memory instead of
+    # dialling a localhost Redis that does not exist. Without a worker these tasks are not run, as before.
+    CELERY_BROKER_URL = 'memory://'
+    CELERY_RESULT_BACKEND = 'cache+memory://'
 
 # Primary toggle: can still be overridden explicitly via env var.
 CELERY_TASK_ALWAYS_EAGER = _env_bool('CELERY_TASK_ALWAYS_EAGER', CELERY_LOCAL_FALLBACK_SYNC)
