@@ -2331,7 +2331,7 @@
                         <a href="{{ settings_tab_urls.about }}" class="nav-btn{% if settings_initial_tab == 'about' %} active{% endif %}" data-target="about" data-nav="about"><i class="fa-solid fa-address-card w-5 text-center"></i> About</a>
                         <a href="{{ settings_tab_urls.connections }}" class="nav-btn{% if settings_initial_tab == 'connections' %} active{% endif %}" data-target="connections" data-nav="connections"><i class="fa-solid fa-address-book w-5 text-center"></i> Connections</a>
                         <a href="{{ settings_tab_urls.security }}" class="nav-btn{% if settings_initial_tab == 'security' %} active{% endif %}" data-target="security" data-nav="security"><i class="fa-solid fa-shield-halved w-5 text-center"></i> Security</a>
-                        <a href="{{ settings_tab_urls.privacy }}" class="nav-btn{% if settings_initial_tab == 'privacy' %} active{% endif %}" data-target="privacy" data-nav="privacy"><i class="fa-solid fa-user-shield w-5 text-center"></i> Privacy & Vis.</a>
+                        <a href="{{ settings_tab_urls.privacy }}" class="nav-btn{% if settings_initial_tab == 'privacy' %} active{% endif %}" data-target="privacy" data-nav="privacy"><i class="fa-solid fa-user-shield w-5 text-center"></i> Privacy</a>
                         <a href="{{ settings_tab_urls.platform }}" class="nav-btn{% if settings_initial_tab == 'platform' %} active{% endif %}" data-target="platform" data-nav="platform"><i class="fa-solid fa-globe w-5 text-center"></i> Platform</a>
                         <a href="{{ settings_tab_urls.notifications }}" class="nav-btn relative{% if settings_initial_tab == 'notifications' %} active{% endif %}" data-target="notifications" data-nav="notifications">
                             <i class="fa-regular fa-bell w-5 text-center"></i> Notifications
@@ -2539,7 +2539,7 @@
 
                 <!-- IDENTITY TAB (READY) -->
                 <div id="tab-identity" class="tab-section{% if settings_initial_tab == 'identity' %} active{% endif %}">
-                    <h2 class="text-3xl font-display font-bold text-white mb-2">Identity Protocol</h2>
+                    <h2 class="text-3xl font-display font-bold text-white mb-2">Your profile</h2>
                     <p class="text-gray-400 mb-4">Manage how you appear to the world and team scouts.</p>
                     
                     <!-- Info Card -->
@@ -3680,7 +3680,7 @@
 
                 <!-- PRIVACY TAB (PHASE 7C-P0: FULL MATRIX) -->
                 <div id="tab-privacy" class="tab-section space-y-6{% if settings_initial_tab == 'privacy' %} active{% endif %}">
-                    <h2 class="text-3xl font-display font-bold text-white">Privacy & Visibility</h2>
+                    <h2 class="text-3xl font-display font-bold text-white">Privacy and visibility</h2>
                     
                     <form id="privacy-form">
                         {% csrf_token %}
