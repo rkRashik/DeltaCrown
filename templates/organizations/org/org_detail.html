@@ -6,6 +6,7 @@
 {% block body_class %}ol-identity{% endblock %}
 
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'organizations/css/org-detail-polish.css' %}?v={{ STATIC_VERSION }}">
 
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -610,11 +611,11 @@
                         <h3 class="text-xs font-bold text-delta-gold uppercase tracking-widest flex items-center gap-2">
                             <span class="w-1.5 h-1.5 bg-delta-gold rounded-full animate-pulse"></span> Treasury
                         </h3>
-                        <span class="text-[9px] bg-delta-gold/10 text-delta-gold border border-delta-gold/20 px-2 py-0.5 rounded font-mono">SECURE</span>
+                        <span class="text-[9px] bg-delta-gold/10 text-delta-gold border border-delta-gold/20 px-2 py-0.5 rounded font-mono">Secure</span>
                     </div>
 
                     <div class="relative z-10">
-                        <span class="text-[10px] text-slate-400 font-mono uppercase">Available Liquidity</span>
+                        <span class="text-[10px] text-slate-400 font-mono uppercase">Available balance</span>
                         <div class="flex items-baseline gap-2 mt-1 mb-6">
                             <span class="text-4xl font-mono font-bold text-white tracking-tighter">{{ treasury_balance|default:"0.00" }}</span>
                             <span class="text-xs text-slate-500 font-mono">{{ organization.profile.currency|default:"BDT" }}</span>

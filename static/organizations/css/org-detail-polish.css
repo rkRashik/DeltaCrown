@@ -1,0 +1,6 @@
+/* Public organization page: readability pass, scoped to #org-detail-root. Visual only. */
+#org-detail-root .font-mono { font-family: inherit; letter-spacing: 0; }
+#org-detail-root .uppercase { text-transform: none; }
+#org-detail-root [class*="tracking-widest"], #org-detail-root [class*="tracking-wider"], #org-detail-root [class*="tracking-[0."] { letter-spacing: .005em; }
+#org-detail-root [class*="text-[9px]"], #org-detail-root [class*="text-[10px]"], #org-detail-root [class*="text-[11px]"] { font-size: 12px; line-height: 1.45; }
+#org-detail-root .text-slate-500 { color: #94a3b8; }
