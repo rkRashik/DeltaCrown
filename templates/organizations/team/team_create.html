@@ -5,964 +5,479 @@
 {% block title %}Create your team | {{ brand.name }}{% endblock %}
 
 {% block extra_head %}
+{# Tailwind stays only for the markup the wizard script builds at runtime (alerts, search results, invite rows). #}
 <script src="https://cdn.tailwindcss.com"></script>
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&family=Teko:wght@300;400;500;600;700&family=Unbounded:wght@200;300;400;500;600;700;800;900&display=swap" rel="stylesheet">
-
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-<link rel="stylesheet" href="{% static 'organizations/css/team-create-polish.css' %}?v={{ STATIC_VERSION }}">
-
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'organizations/css/team-create.css' %}?v={{ STATIC_VERSION }}">
 <script nonce="{{ request.csp_nonce }}">
     tailwind.config = {
-        darkMode: 'class',
-        theme: {
-            extend: {
-                fontFamily: {
-                    'cyber': ['"Unbounded"', 'sans-serif'],
-                    'ui': ['"Plus Jakarta Sans"', 'sans-serif'],
-                    'stats': ['"Teko"', 'sans-serif'],
-                },
-                colors: {
-                    delta: {
-                        base: '#020204',       // Deepest Void
-                        surface: '#080810',    // Card Surface
-                        gold: '#FFD700',       // Brand Gold
-                        violet: '#6C00FF',     // Brand Violet
-                        electric: '#00E5FF',   // Brand Electric Blue
-                        success: '#00F0FF',    // Cyber Green/Cyan
-                        danger: '#FF0055',     // Neon Red
-                        text: '#E2E8F0',       // Soft White
-                    }
-                },
-                backgroundImage: {
-                    'cyber-grid': "linear-gradient(rgba(108, 0, 255, 0.05) 1px, transparent 1px), linear-gradient(90deg, rgba(108, 0, 255, 0.05) 1px, transparent 1px)",
-                    'crown-gradient': 'linear-gradient(135deg, #FFD700 0%, #6C00FF 50%, #00E5FF 100%)',
-                    'card-hover': 'linear-gradient(180deg, rgba(108, 0, 255, 0.05) 0%, rgba(0, 229, 255, 0.05) 100%)',
-                },
-                boxShadow: {
-                    'glow-gold': '0 0 20px rgba(255, 215, 0, 0.3)',
-                    'glow-violet': '0 0 20px rgba(108, 0, 255, 0.3)',
-                    'glow-electric': '0 0 20px rgba(0, 229, 255, 0.3)',
-                },
-                animation: {
-                    'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-                    'float': 'float 6s ease-in-out infinite',
-                },
-                keyframes: {
-                    float: {
-                        '0%, 100%': { transform: 'translateY(0)' },
-                        '50%': { transform: 'translateY(-10px)' },
-                    }
-                }
-            }
-        }
+        corePlugins: { preflight: false },
+        theme: { extend: { colors: { delta: {
+            base: '#0b0c0c', surface: '#161719', panel: '#161719', gold: '#e2b761', violet: '#8b7cf6',
+            electric: '#e2b761', success: '#5ed497', danger: '#ff6b5f', text: '#f6f1e7'
+        } } } }
     }
 </script>
-
-<style>
-    /* BASE & SCROLLBAR */
-    body { background-color: #020204; color: #ffffff; overflow-x: hidden; }
-    ::-webkit-scrollbar { width: 6px; height: 6px; }
-    ::-webkit-scrollbar-track { background: #050508; }
-    ::-webkit-scrollbar-thumb { background: linear-gradient(to bottom, #6C00FF, #00E5FF); border-radius: 4px; }
-
-    /* TOGGLE SWITCH */
-    .toggle-checkbox { left: 0; transition: right 0.2s ease, left 0.2s ease, border-color 0.2s ease; }
-    .toggle-checkbox:checked { left: auto; right: 0; border-color: #00E5FF; }
-    .toggle-checkbox:checked + .toggle-label { background-color: rgba(0, 229, 255, 0.4); }
-
-    /* GLASSMORPHISM */
-    .glass-panel {
-        background: rgba(8, 8, 16, 0.7);
-        backdrop-filter: blur(20px);
-        -webkit-backdrop-filter: blur(20px);
-        border: 1px solid rgba(255, 255, 255, 0.08);
-    }
-
-    /* WIZARD TRANSITIONS */
-    .step-content {
-        display: none;
-        opacity: 0;
-        transform: translateY(10px);
-        transition: all 0.4s ease-out;
-    }
-    .step-content.active {
-        display: block;
-        opacity: 1;
-        transform: translateY(0);
-    }
-
-    /* CUSTOM RADIO CARDS */
-    .game-radio:checked + div {
-        border-color: #00E5FF;
-        background: linear-gradient(135deg, rgba(108, 0, 255, 0.1) 0%, rgba(0, 229, 255, 0.1) 100%);
-        box-shadow: 0 0 25px rgba(0, 229, 255, 0.15);
-    }
-    .game-radio:checked + div .check-icon {
-        opacity: 1;
-        transform: scale(1);
-    }
-    .game-radio:checked + div img,
-    .game-radio:checked + div i {
-        filter: drop-shadow(0 0 8px rgba(0, 229, 255, 0.5));
-        transform: scale(1.1);
-    }
-
-    /* TEXT GRADIENT */
-    .text-crown {
-        background: linear-gradient(to right, #FFD700, #6C00FF, #00E5FF);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-
-    /* BUTTONS */
-    .btn-primary {
-        background: linear-gradient(135deg, #6C00FF 0%, #00E5FF 100%);
-        color: white;
-        clip-path: polygon(12px 0, 100% 0, 100% calc(100% - 12px), calc(100% - 12px) 100%, 0 100%, 0 12px);
-        transition: all 0.3s ease;
-    }
-    .btn-primary:hover {
-        transform: translateY(-2px);
-        box-shadow: 0 0 20px rgba(0, 229, 255, 0.4);
-    }
-
-    /* DROPDOWN OPTIONS — fix invisible text */
-    select option {
-        background-color: #0a0a10;
-        color: #e2e8f0;
-        padding: 8px 12px;
-    }
-    select option:checked,
-    select option:hover {
-        background-color: #1a1a2e;
-        color: #ffffff;
-    }
-    select option:disabled {
-        color: #64748b;
-    }
-
-    /* ERROR OVERLAY */
-    .error-overlay {
-        animation: errorSlideIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-    }
-    @keyframes errorSlideIn {
-        from { opacity: 0; transform: translateY(-12px) scale(0.98); }
-        to   { opacity: 1; transform: translateY(0) scale(1); }
-    }
-    .error-overlay-exit {
-        animation: errorSlideOut 0.25s ease-in forwards;
-    }
-    @keyframes errorSlideOut {
-        to { opacity: 0; transform: translateY(-8px) scale(0.98); }
-    }
-</style>
 {% endblock %}
 
 {% block content %}
-<div class="fixed inset-0 z-0 pointer-events-none">
-    <div class="absolute inset-0 bg-noise opacity-[0.03]"></div>
-    <div class="absolute inset-0 bg-cyber-grid bg-[length:60px_60px] opacity-10"></div>
-    <div class="absolute top-[-10%] right-[-5%] w-[800px] h-[800px] bg-delta-violet/10 rounded-full blur-[120px] animate-pulse-slow"></div>
-    <div class="absolute bottom-[-10%] left-[-5%] w-[600px] h-[600px] bg-delta-electric/10 rounded-full blur-[120px] animate-float"></div>
-    <div class="absolute top-[20%] left-[20%] w-[300px] h-[300px] bg-delta-gold/5 rounded-full blur-[80px]"></div>
+<div class="tcx tl">
+  <div class="tcx-wrap">
+
+    <header class="tcx-head">
+      <a class="tcx-back" href="{% url 'organizations:vnext_hub' %}"><i class="fas fa-arrow-left" aria-hidden="true"></i> Teams</a>
+      <div class="tcx-head__row">
+        <div>
+          <h1 class="tcx-title">Create a team</h1>
+          <p class="tcx-lede">Five short steps. Everything except the game can be changed later in Team HQ.</p>
+        </div>
+        <button type="button" class="tcx-ghost" data-action="open-help"><i class="fas fa-circle-question" aria-hidden="true"></i> How teams work</button>
+      </div>
+    </header>
+
+    <div class="tcx-grid">
+      <div class="tcx-main">
+
+        <div id="existingTeamWarning" class="hidden tcx-note tcx-note--warn" role="alert">
+          <i class="fas fa-shield-halved" aria-hidden="true"></i>
+          <div>
+            <b>You already play this game on a team</b>
+            <p id="existingTeamMessage">You are already a member of a team for this game.</p>
+            <div class="tcx-note__acts">
+              <a href="#" id="existingTeamLink" class="tcx-btn tcx-btn--quiet"><i class="fas fa-gear" aria-hidden="true"></i> <span>Manage existing team</span></a>
+              <span>Leave that team first to create a new independent team.</span>
+            </div>
+          </div>
+        </div>
+
+        <nav class="tcx-steps" aria-label="Steps">
+          <div class="tcx-steps__track"><div class="tcx-steps__fill" id="progressBar" style="width: 0%"></div></div>
+          <div class="step-indicator active" role="button" tabindex="0"><div class="tcx-steps__dot">1</div><span>Game</span></div>
+          <div class="step-indicator" role="button" tabindex="0"><div class="tcx-steps__dot">2</div><span>Identity</span></div>
+          <div class="step-indicator" role="button" tabindex="0"><div class="tcx-steps__dot">3</div><span>Region &amp; roster</span></div>
+          <div class="step-indicator" role="button" tabindex="0"><div class="tcx-steps__dot">4</div><span>Look</span></div>
+          <div class="step-indicator" role="button" tabindex="0"><div class="tcx-steps__dot">5</div><span>Review</span></div>
+        </nav>
+
+        <form id="createTeamForm" method="post" enctype="multipart/form-data" novalidate>
+          {% csrf_token %}
+
+          {# ---- 1. Game ---- #}
+          <section id="step1" class="step-content active tcx-card">
+            <header class="tcx-card__head">
+              <div>
+                <h2>Which game does this team play?</h2>
+                <p>The game sets your roster size and the tournaments you can enter.</p>
+              </div>
+              <span class="tcx-err hidden" id="gameError" role="alert">Choose a game to continue</span>
+            </header>
+
+            <div class="tcx-games">
+              {% for game in games %}
+              <label class="tcx-game" style="--gc: {{ game.primary_color|default:'#6849E5' }}">
+                <input type="radio" name="game" value="{{ game.slug }}" class="game-radio sr-only"
+                       data-max-roster="{{ game.roster_config.max_roster_size|default:10 }}"
+                       data-max-team="{{ game.roster_config.max_team_size|default:5 }}"
+                       data-max-subs="{{ game.roster_config.max_substitutes|default:2 }}"
+                       data-color="{{ game.primary_color|default:'#6849E5' }}"
+                       data-cover="{% if game.card_image %}{{ game.card_image.url }}{% elif game.banner %}{{ game.banner.url }}{% endif %}"
+                       data-icon="{% if game.icon %}{{ game.icon.url }}{% endif %}">
+                <div class="tcx-game__card">
+                  <span class="tcx-game__name">{{ game.display_name }}</span>
+                  <div class="tcx-game__art">
+                    {% if game.card_image %}<img src="{{ game.card_image.url }}" alt="" loading="lazy">
+                    {% elif game.banner %}<img src="{{ game.banner.url }}" alt="" loading="lazy">
+                    {% else %}<b class="tcx-game__mono">{{ game.short_code|default:game.display_name|slice:":3" }}</b>{% endif %}
+                  </div>
+                  <div class="tcx-game__meta">
+                    {% if game.icon %}<img class="tcx-game__icon" src="{{ game.icon.url }}" alt="" loading="lazy">{% endif %}
+                    <b>{{ game.display_name }}</b>
+                    <small>{{ game.roster_config.max_team_size|default:5 }}v{{ game.roster_config.max_team_size|default:5 }} &middot; up to {{ game.roster_config.max_roster_size|default:10 }} players</small>
+                  </div>
+                  <i class="tcx-game__tick fas fa-check" aria-hidden="true"></i>
+                </div>
+              </label>
+              {% empty %}
+              <div class="tcx-empty">
+                <i class="fas fa-gamepad" aria-hidden="true"></i>
+                <p>No games are open for teams yet. Check back soon.</p>
+              </div>
+              {% endfor %}
+            </div>
+
+            <footer class="tcx-actions">
+              <span></span>
+              <button type="button" id="btnDefineIdentity" data-action="next" data-step="2" class="tcx-btn tcx-btn--primary">Continue <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+            </footer>
+          </section>
+
+          {# ---- 2. Identity ---- #}
+          <section id="step2" class="step-content hidden tcx-card">
+            <header class="tcx-card__head">
+              <div>
+                <h2>Who owns the team, and what is it called?</h2>
+                <p>Your name and tag show on brackets, match pages and leaderboards.</p>
+              </div>
+            </header>
+
+            <fieldset class="tcx-field">
+              <legend class="tcx-label">Owner <em>*</em></legend>
+              <div class="tcx-choices">
+                <label class="tcx-choice" id="independent-label">
+                  <input type="radio" name="org_status" value="independent" class="sr-only" checked>
+                  <div class="tcx-choice__card">
+                    <div class="independent-card-content tcx-choice__body">
+                      <span class="tcx-choice__ico"><i class="fas fa-user" aria-hidden="true"></i></span>
+                      <span>
+                        <b>Independent team</b>
+                        <small>You own and run it. Best for a new or casual squad.</small>
+                      </span>
+                    </div>
+                    <div id="independent-blocked" class="hidden tcx-choice__blocked">
+                      <i class="fas fa-lock" aria-hidden="true"></i>
+                      <span><b>Not available</b> <span id="independent-blocked-desc"></span></span>
+                    </div>
+                    <i class="tcx-choice__tick fas fa-check" aria-hidden="true"></i>
+                  </div>
+                </label>
+
+                {% if user_organizations %}
+                <label class="tcx-choice">
+                  <input type="radio" name="org_status" value="organization" class="sr-only">
+                  <div class="tcx-choice__card">
+                    <div class="tcx-choice__body">
+                      <span class="tcx-choice__ico"><i class="fas fa-building" aria-hidden="true"></i></span>
+                      <span>
+                        <b>Organization team</b>
+                        <small>Runs under your organization, with its staff, branding and verified badge.</small>
+                      </span>
+                    </div>
+                    <i class="tcx-choice__tick fas fa-check" aria-hidden="true"></i>
+                  </div>
+                </label>
+                {% else %}
+                <div class="tcx-choice is-locked">
+                  <div class="tcx-choice__card">
+                    <div class="tcx-choice__body">
+                      <span class="tcx-choice__ico"><i class="fas fa-building" aria-hidden="true"></i></span>
+                      <span>
+                        <b>Organization team</b>
+                        <small>You need an organization first. <a href="/orgs/create/">Create one</a></small>
+                      </span>
+                    </div>
+                    <i class="tcx-choice__tick fas fa-lock" aria-hidden="true"></i>
+                  </div>
+                </div>
+                {% endif %}
+              </div>
+            </fieldset>
+
+            <div id="orgSelectorPanel" class="hidden tcx-sub">
+              <div class="tcx-field">
+                <label class="tcx-label" for="orgSelect">Organization</label>
+                <div class="tcx-select">
+                  <select id="orgSelect" class="tcx-input">
+                    {% if user_organizations %}
+                      <option value="" disabled selected>Choose an organization</option>
+                      {% for org in user_organizations %}
+                      <option value="{{ org.id }}" data-slug="{{ org.slug }}" data-name="{{ org.name }}">{{ org.name }}{% if org.is_verified %} (verified){% endif %}</option>
+                      {% endfor %}
+                    {% else %}
+                      <option value="" disabled selected>You are not in an organization yet</option>
+                    {% endif %}
+                  </select>
+                </div>
+              </div>
+              <div class="tcx-field">
+                <span class="tcx-label">Division</span>
+                <p class="tcx-help">Organizations often run more than one team in a game, like a main roster and an academy.</p>
+                <div class="tcx-seg" id="divisionTypeGrid">
+                  <label><input type="radio" name="division_type" value="main" class="sr-only" checked><span>Main</span></label>
+                  <label><input type="radio" name="division_type" value="Academy" class="sr-only"><span>Academy</span></label>
+                  <label><input type="radio" name="division_type" value="Rising" class="sr-only"><span>Rising</span></label>
+                  <label><input type="radio" name="division_type" value="Challengers" class="sr-only"><span>Challengers</span></label>
+                </div>
+                <p id="divisionNamePreview" class="tcx-help hidden">Team name will be <b id="divisionNameValue"></b></p>
+              </div>
+              <label class="tcx-check">
+                <input type="checkbox" id="inheritBranding" class="sr-only">
+                <span class="tcx-check__box"><i class="fas fa-check" aria-hidden="true"></i></span>
+                <span>Use the organization's logo and banner</span>
+              </label>
+            </div>
+
+            <div class="tcx-field">
+              <label class="tcx-label" for="inputName">Team name <em>*</em></label>
+              <input type="text" id="inputName" class="tcx-input tcx-input--lg" placeholder="e.g. Dhaka Leviathans" autocomplete="off">
+              <div id="nameValidationWrapper" class="tcx-hint">
+                <span id="nameValidationMsg">Must be unique within the game.</span>
+                <span id="nameCount">0/20</span>
+              </div>
+            </div>
+
+            <div class="tcx-row">
+              <div class="tcx-field">
+                <label class="tcx-label" for="inputTag">Tag <em>*</em></label>
+                <input type="text" id="inputTag" class="tcx-input tcx-input--tag" placeholder="DLV" maxlength="5" autocomplete="off">
+                <p id="tagValidationMsg" class="tcx-hint">2 to 5 letters or numbers.</p>
+              </div>
+              <div class="tcx-field tcx-field--grow">
+                <label class="tcx-label" for="inputTagline">Motto <small>optional</small></label>
+                <input type="text" id="inputTagline" class="tcx-input" placeholder="A line fans will remember">
+              </div>
+            </div>
+
+            <div class="tcx-field">
+              <label class="tcx-label" for="inputDesc">About <small>optional</small></label>
+              <textarea id="inputDesc" class="tcx-input" rows="3" placeholder="Where you play, what you are aiming for, who you are looking for"></textarea>
+            </div>
+
+            <footer class="tcx-actions">
+              <button type="button" data-action="prev" data-step="1" class="tcx-btn tcx-btn--quiet"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back</button>
+              <button type="button" data-action="next" data-step="3" class="tcx-btn tcx-btn--primary">Continue <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+            </footer>
+          </section>
+
+          {# ---- 3. Region & roster ---- #}
+          <section id="step3" class="step-content hidden tcx-card">
+            <header class="tcx-card__head">
+              <div>
+                <h2>Where you play and who runs the team</h2>
+                <p>Region helps players and organizers find you. You can invite players now or later.</p>
+              </div>
+            </header>
+
+            <div class="tcx-field">
+              <span class="tcx-label">Region</span>
+              <div class="tcx-row tcx-row--even">
+                <div id="regionDetectCard" class="tcx-region ring-delta-electric" data-region-code="BD" data-region-name="Bangladesh" role="button" tabindex="0">
+                  <img id="regionDetectFlag" src="https://flagcdn.com/w160/bd.png" alt="">
+                  <span><small>Detected</small><b id="regionDetectName">Bangladesh</b></span>
+                  <span class="tcx-region__tick opacity-100"><i class="fas fa-check-circle" aria-hidden="true"></i></span>
+                </div>
+                <div class="tcx-select tcx-select--icon">
+                  <i class="fas fa-globe" aria-hidden="true"></i>
+                  <select id="manualRegion" class="tcx-input" aria-label="Choose another country">
+                    <option value="" disabled selected>Choose another country</option>
+                    {% for country in countries %}
+                    <option value="{{ country.code }}">{{ country.name }}</option>
+                    {% endfor %}
+                  </select>
+                </div>
+              </div>
+            </div>
+
+            <fieldset class="tcx-field">
+              <legend class="tcx-label">Manager</legend>
+              <div class="tcx-choices">
+                <label class="tcx-choice tcx-choice--sm">
+                  <input type="radio" name="manager_mode" value="self" class="sr-only" checked>
+                  <div class="tcx-choice__card">
+                    <div class="tcx-choice__body"><span><b>I will manage it</b><small>You get the manager role. Most teams start here.</small></span></div>
+                    <i class="tcx-choice__tick fas fa-check" aria-hidden="true"></i>
+                  </div>
+                </label>
+                <label class="tcx-choice tcx-choice--sm">
+                  <input type="radio" name="manager_mode" value="invite" class="sr-only">
+                  <div class="tcx-choice__card">
+                    <div class="tcx-choice__body"><span><b>Invite a manager</b><small>Send someone the manager role by email.</small></span></div>
+                    <i class="tcx-choice__tick fas fa-check" aria-hidden="true"></i>
+                  </div>
+                </label>
+              </div>
+              <div id="managerInviteField" class="hidden tcx-sub">
+                <label class="tcx-label" for="managerEmail">Manager's email</label>
+                <input type="email" id="managerEmail" class="tcx-input" placeholder="name@example.com" autocomplete="off">
+                <p class="tcx-hint">They get an invite as soon as the team is created.</p>
+              </div>
+            </fieldset>
+
+            <div class="tcx-panel">
+              <label class="tcx-switchrow" for="toggleRecruitInvite">
+                <span class="tcx-choice__ico"><i class="fas fa-user-plus" aria-hidden="true"></i></span>
+                <span class="tcx-switchrow__t"><b>Invite players now</b><small>They can accept or decline. You can also do this later from Team HQ.</small></span>
+                <span class="tcx-switch"><input type="checkbox" name="recruit_now" id="toggleRecruitInvite"><i></i></span>
+              </label>
+
+              <div id="memberInviteArea" class="hidden tcx-invite">
+                <p class="tcx-help">Search by username, or type an email or player ID and press Add.</p>
+                <div class="tcx-invite__bar">
+                  <div class="tcx-search">
+                    <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
+                    <input type="text" id="recruitSearchInput" class="tcx-input" placeholder="Search players" autocomplete="off" aria-label="Search players">
+                    <span id="recruitSearchSpinner" class="hidden tcx-search__spin"><i class="fas fa-spinner fa-spin" aria-hidden="true"></i></span>
+                    <div id="recruitSearchResults" class="hidden tcx-results"></div>
+                  </div>
+                  <button type="button" id="recruitAddManualBtn" class="tcx-btn tcx-btn--quiet" title="Add by email or player ID"><i class="fas fa-plus" aria-hidden="true"></i> Add</button>
+                </div>
+                <div id="recruitCounter" class="hidden tcx-hint">
+                  <span><b id="recruitCountText">0</b> of <span id="recruitMaxCount">10</span> invited</span>
+                </div>
+                <div id="recruitSelectedList" class="tcx-invites"></div>
+              </div>
+            </div>
+
+            <footer class="tcx-actions">
+              <button type="button" data-action="prev" data-step="2" class="tcx-btn tcx-btn--quiet"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back</button>
+              <button type="button" data-action="next" data-step="4" class="tcx-btn tcx-btn--primary">Continue <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+            </footer>
+          </section>
+
+          {# ---- 4. Look ---- #}
+          <section id="step4" class="step-content hidden tcx-card">
+            <header class="tcx-card__head">
+              <div>
+                <h2>Logo, banner and colours</h2>
+                <p>Optional. Teams with a logo get noticed more in brackets and lists.</p>
+              </div>
+            </header>
+
+            <div id="brandingInheritMsg" class="hidden tcx-note">
+              <i class="fas fa-circle-info" aria-hidden="true"></i>
+              <div><b>Using your organization's logo and banner</b><p>Turn this off on the Identity step to upload your own.</p></div>
+            </div>
+
+            <div id="brandingUploadSection" class="tcx-brand">
+              <div class="tcx-field">
+                <span class="tcx-label">Logo</span>
+                <div class="tcx-drop tcx-drop--logo" data-action="trigger-upload" data-target-upload="logoUpload" role="button" tabindex="0">
+                  <input type="file" id="logoUpload" class="hidden" accept="image/*">
+                  <span class="tcx-drop__crest"><img id="previewLogoImg" class="hidden" alt=""><i class="fas fa-shield-halved" aria-hidden="true"></i></span>
+                  <span><b>Upload a logo</b><small>Square, at least 500 &times; 500. PNG or JPG, up to 2 MB.</small></span>
+                </div>
+              </div>
+
+              <div class="tcx-field">
+                <span class="tcx-label">Banner</span>
+                <div class="tcx-drop tcx-drop--banner" data-action="trigger-upload" data-target-upload="bannerUpload" role="button" tabindex="0">
+                  <input type="file" id="bannerUpload" class="hidden" accept="image/*">
+                  <img id="previewBannerImg" class="hidden" alt="">
+                  <div id="bannerOverlay" class="hidden tcx-drop__veil"></div>
+                  <span class="tcx-drop__in"><i class="fas fa-image" aria-hidden="true"></i><b>Upload a banner</b><small>Wide, about 1920 &times; 480 (4:1)</small></span>
+                </div>
+              </div>
+
+              <div class="tcx-row tcx-row--even">
+                <div class="tcx-field">
+                  <label class="tcx-label" for="primaryColorInput">Main colour</label>
+                  <div class="tcx-color">
+                    <input type="color" id="primaryColorPicker" value="#3B82F6" aria-label="Pick main colour">
+                    <input type="text" id="primaryColorInput" value="#3B82F6" maxlength="7" class="tcx-input" placeholder="#3B82F6">
+                  </div>
+                </div>
+                <div class="tcx-field">
+                  <label class="tcx-label" for="accentColorInput">Second colour</label>
+                  <div class="tcx-color">
+                    <input type="color" id="accentColorPicker" value="#10B981" aria-label="Pick second colour">
+                    <input type="text" id="accentColorInput" value="#10B981" maxlength="7" class="tcx-input" placeholder="#10B981">
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            <footer class="tcx-actions">
+              <button type="button" data-action="prev" data-step="3" class="tcx-btn tcx-btn--quiet"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back</button>
+              <button type="button" data-action="next" data-step="5" class="tcx-btn tcx-btn--primary">Review <i class="fas fa-arrow-right" aria-hidden="true"></i></button>
+            </footer>
+          </section>
+
+          {# ---- 5. Review ---- #}
+          <section id="step5" class="step-content hidden tcx-card">
+            <header class="tcx-card__head">
+              <div>
+                <h2>Check and create</h2>
+                <p>Make sure this looks right. You can edit everything except the game in Team HQ.</p>
+              </div>
+            </header>
+
+            <dl class="tcx-summary">
+              <div><dt>Team</dt><dd id="summaryName">Team name</dd></div>
+              <div><dt>Game</dt><dd id="summaryGame">Game</dd></div>
+              <div><dt>Owner</dt><dd><span id="summaryType">Independent</span> <small id="summaryOrgName"></small></dd></div>
+              <div><dt>Region</dt><dd id="summaryRegion">Bangladesh</dd></div>
+            </dl>
+
+            <div class="tcx-field">
+              <span class="tcx-label">{{ brand.name }} team rules</span>
+              <div class="tcx-rules" tabindex="0">
+                <h4>1. Fair play</h4>
+                <p>No cheating, scripts, bug abuse or match-fixing. Breaking this can get the whole roster banned, including hardware bans, and lose every prize.</p>
+                <h4>2. Roster locks</h4>
+                <p>Rosters lock one hour before a bracket is generated. Emergency changes need an admin's approval and can carry a penalty.</p>
+                <h4>3. Prize money</h4>
+                <p>Prizes go only to the team wallet chosen by the team owner. {{ brand.name }} does not settle disputes about how a team splits its winnings.</p>
+                <h4>4. Conduct</h4>
+                <p>Teams represent the platform. Toxic behaviour, hate speech or bad sportsmanship in lobbies can lead to suspension.</p>
+              </div>
+            </div>
+
+            <label class="tcx-check tcx-check--terms">
+              <input type="checkbox" id="termsCheck" class="sr-only">
+              <span class="tcx-check__box"><i class="fas fa-check" aria-hidden="true"></i></span>
+              <span>I accept the team rules and I am allowed to register this team.</span>
+            </label>
+
+            <footer class="tcx-actions">
+              <button type="button" data-action="prev" data-step="4" class="tcx-btn tcx-btn--quiet"><i class="fas fa-arrow-left" aria-hidden="true"></i> Back</button>
+              <button type="submit" class="tcx-btn tcx-btn--primary tcx-btn--lg">Create team <i class="fas fa-check" aria-hidden="true"></i></button>
+            </footer>
+          </section>
+        </form>
+      </div>
+
+      <aside class="tcx-side" aria-label="Preview">
+        <div class="tcx-side__in">
+          <p class="tcx-side__cap">Preview</p>
+          <div class="tcx-prev" id="previewCard">
+            <div id="previewOrgBadge" class="hidden tcx-prev__org"><i class="fas fa-building" aria-hidden="true"></i> Part of <b id="previewOrgName">your organization</b></div>
+            <div class="tcx-prev__banner" id="previewBannerBg">
+              <img id="realBannerPreview" class="hidden" alt="">
+              <span class="tcx-prev__game"><img class="tcx-prev__gico" alt="" hidden><span id="previewGameBadge">Pick a game</span></span>
+            </div>
+            <div class="tcx-prev__body">
+              <div class="tcx-prev__crest">
+                <img id="realLogoPreview" class="hidden" alt="">
+                <span id="previewTagPlaceholder">TAG</span>
+              </div>
+              <h3 id="previewNameText">Team name</h3>
+              <p class="tcx-prev__motto" id="previewTaglineText">Your motto</p>
+              <ul class="tcx-prev__facts">
+                <li id="previewRegionText"><i class="fas fa-location-dot" aria-hidden="true"></i> Region</li>
+                <li class="tcx-prev__size" hidden><i class="fas fa-users" aria-hidden="true"></i> <span></span></li>
+              </ul>
+              <div class="tcx-prev__swatch" aria-hidden="true"><i></i><i></i></div>
+            </div>
+          </div>
+
+          <div class="tcx-next">
+            <p class="tcx-side__cap">After you create it</p>
+            <ol>
+              <li><b>Your team page goes live</b><span>Players can find it and ask to join.</span></li>
+              <li><b>Build the roster in Team HQ</b><span>Invite players, set starters and roles.</span></li>
+              <li><b>Enter tournaments</b><span>Register the team for any open event in its game.</span></li>
+            </ol>
+            <p class="tcx-tip"><i class="fas fa-lightbulb" aria-hidden="true"></i> <span id="previewTipText">An organization team shares its staff, branding and verified badge.</span></p>
+          </div>
+        </div>
+      </aside>
+    </div>
+  </div>
 </div>
 
-<div class="tc-page max-w-[1600px] mx-auto px-4 sm:px-6 lg:px-8 py-12 relative z-10">
-
-    <div class="mb-10 animate-fade-in-down">
-        <div class="flex flex-col md:flex-row md:items-end justify-between gap-6">
-            <div>
-                <a href="{% url 'organizations:vnext_hub' %}" class="text-slate-500 hover:text-delta-electric text-xs font-bold uppercase tracking-wider flex items-center gap-2 mb-4 transition-colors">
-                    <i class="fas fa-arrow-left"></i> Back to Teams
-                </a>
-                <h1 class="tc-title text-4xl md:text-5xl font-cyber font-bold text-white mb-3">
-                    Create your team
-                </h1>
-                <p class="text-slate-400 max-w-2xl text-lg font-ui">Pick a game, set your team identity and add your roster. You can change most of this later.</p>
-            </div>
-
-            <div class="mb-2">
-                <button type="button" class="flex items-center gap-3 px-6 py-3 rounded-lg border border-white/10 bg-white/5 hover:bg-white/10 hover:border-delta-electric/50 transition-all group" data-action="open-help">
-                    <div class="w-8 h-8 rounded-full bg-delta-electric/10 flex items-center justify-center text-delta-electric group-hover:scale-110 transition-transform">
-                        <i class="fas fa-book-open"></i>
-                    </div>
-                    <div class="text-left">
-                        <div class="text-[10px] text-slate-400 uppercase font-bold tracking-wider">Need Help?</div>
-                        <div class="text-xs text-white font-bold group-hover:text-delta-electric transition-colors">View Creation Guidelines</div>
-                    </div>
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <div class="grid grid-cols-1 lg:grid-cols-12 gap-12">
-
-        <div class="lg:col-span-8">
-            
-            <!-- Warning Banner: User Already Has Team (shown dynamically) -->
-            <div id="existingTeamWarning" class="hidden mb-8 overflow-hidden rounded-2xl border-2 border-amber-500/30 bg-gradient-to-r from-amber-500/10 via-amber-500/5 to-transparent">
-                <div class="flex items-stretch">
-                    <div class="w-1.5 bg-amber-500 shrink-0"></div>
-                    <div class="flex-1 p-6">
-                        <div class="flex items-start gap-4">
-                            <div class="w-12 h-12 rounded-xl bg-amber-500/15 flex items-center justify-center shrink-0 border border-amber-500/25">
-                                <i class="fas fa-shield-alt text-amber-400 text-xl"></i>
-                            </div>
-                            <div class="flex-1">
-                                <h3 class="text-base font-cyber font-bold text-amber-400 uppercase tracking-wide mb-1">Team Membership Detected</h3>
-                                <p class="text-sm text-slate-300 mb-4" id="existingTeamMessage">
-                                    You are already a member of a team for this game.
-                                </p>
-                                <div class="flex flex-col sm:flex-row gap-3">
-                                    <a href="#" id="existingTeamLink" class="inline-flex items-center gap-2 px-5 py-2.5 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-500/40 rounded-xl text-amber-300 font-bold text-sm transition-all">
-                                        <i class="fas fa-cog"></i>
-                                        <span>Manage Existing Team</span>
-                                    </a>
-                                    <div class="inline-flex items-center gap-2 px-4 py-2.5 text-sm text-slate-400">
-                                        <i class="fas fa-info-circle text-slate-500"></i>
-                                        <span>Leave your current team first to create a new independent team</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-
-            <div class="mb-10">
-                <div class="flex items-center justify-between relative">
-                    <div class="absolute left-0 top-1/2 -translate-y-1/2 w-full h-1 bg-white/5 rounded-full -z-10"></div>
-                    <div class="absolute left-0 top-1/2 -translate-y-1/2 h-1 bg-crown-gradient rounded-full -z-10 transition-all duration-500 shadow-glow-violet" style="width: 25%" id="progressBar"></div>
-
-                    <div class="step-indicator active flex flex-col items-center gap-3 cursor-pointer">
-                        <div class="w-12 h-12 rounded-full bg-delta-surface text-delta-electric flex items-center justify-center font-bold font-cyber border-2 border-delta-electric shadow-glow-electric transition-all">1</div>
-                        <span class="text-[10px] font-bold uppercase text-delta-electric tracking-widest">Game</span>
-                    </div>
-                    <div class="step-indicator flex flex-col items-center gap-3 opacity-40 cursor-pointer hover:opacity-70 transition-opacity">
-                        <div class="w-12 h-12 rounded-full bg-delta-surface text-slate-400 flex items-center justify-center font-bold font-cyber border-2 border-white/10">2</div>
-                        <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest">Identity</span>
-                    </div>
-                    <div class="step-indicator flex flex-col items-center gap-3 opacity-40 cursor-pointer hover:opacity-70 transition-opacity">
-                        <div class="w-12 h-12 rounded-full bg-delta-surface text-slate-400 flex items-center justify-center font-bold font-cyber border-2 border-white/10">3</div>
-                        <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest">Roster</span>
-                    </div>
-                    <div class="step-indicator flex flex-col items-center gap-3 opacity-40 cursor-pointer hover:opacity-70 transition-opacity">
-                        <div class="w-12 h-12 rounded-full bg-delta-surface text-slate-400 flex items-center justify-center font-bold font-cyber border-2 border-white/10">4</div>
-                        <span class="text-[10px] font-bold uppercase text-slate-400 tracking-widest">Review</span>
-                    </div>
-                </div>
-            </div>
-
-            <form id="createTeamForm" class="space-y-8" method="post" enctype="multipart/form-data">
-                {% csrf_token %}
-
-                <div id="step1" class="step-content active">
-                    <div class="mb-6 flex justify-between items-end border-b border-white/5 pb-4">
-                        <div>
-                            <h2 class="text-2xl font-cyber font-bold text-white uppercase">Choose a game</h2>
-                            <p class="text-sm text-slate-500 mt-1">Choose the main game for this team.</p>
-                        </div>
-                        <span class="text-xs text-delta-danger font-bold hidden animate-pulse" id="gameError"><i class="fas fa-exclamation-triangle"></i> Choose a game to continue</span>
-                    </div>
-
-                    <div class="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-4 gap-4">
-                        {% for game in games %}
-                        <label class="cursor-pointer group relative">
-                            <input type="radio" name="game" value="{{ game.slug }}" class="game-radio hidden"
-                                   data-max-roster="{{ game.roster_config.max_roster_size|default:10 }}"
-                                   data-max-team="{{ game.roster_config.max_team_size|default:5 }}"
-                                   data-max-subs="{{ game.roster_config.max_substitutes|default:2 }}">
-                            <div class="relative h-36 rounded-2xl bg-delta-surface border border-white/5 hover:border-delta-electric/50 transition-all overflow-hidden flex flex-col items-center justify-center gap-3 group-hover:-translate-y-1">
-                                <div class="check-icon absolute top-3 right-3 w-6 h-6 bg-delta-electric rounded-full flex items-center justify-center text-delta-base text-xs opacity-0 transform scale-0 transition-all duration-300 z-20 font-bold"><i class="fas fa-check"></i></div>
-                                <div class="w-12 h-12 bg-white/5 rounded-xl flex items-center justify-center border border-white/10 z-10 group-hover:bg-delta-electric/10 transition-colors">
-                                    {% if game.icon %}
-                                    <img src="{{ game.icon.url }}" class="w-8 h-8 grayscale group-hover:grayscale-0 transition-all" alt="{{ game.display_name }}">
-                                    {% else %}
-                                    <i class="fas fa-gamepad text-2xl text-slate-500 group-hover:text-delta-electric transition-colors"></i>
-                                    {% endif %}
-                                </div>
-                                <span class="text-xs font-bold text-slate-400 group-hover:text-white uppercase tracking-wider z-10 transition-colors">{{ game.display_name }}</span>
-                                <!-- Roster hint badge -->
-                                <span class="absolute bottom-2 left-1/2 -translate-x-1/2 text-[9px] text-slate-600 font-bold z-10 opacity-0 group-hover:opacity-100 transition-opacity">
-                                    {{ game.roster_config.max_team_size|default:5 }}v{{ game.roster_config.max_team_size|default:5 }}
-                                </span>
-                                <div class="absolute inset-0 bg-gradient-to-t from-delta-electric/10 to-transparent opacity-0 group-hover:opacity-100 transition-opacity z-0"></div>
-                            </div>
-                        </label>
-                        {% empty %}
-                        <div class="col-span-full text-center py-12">
-                            <i class="fas fa-ghost text-6xl text-slate-700 mb-4"></i>
-                            <p class="text-slate-500 font-ui">No active games available yet. Check back soon!</p>
-                        </div>
-                        {% endfor %}
-                    </div>
-
-                    <div class="mt-10 flex justify-end">
-                        <button type="button" id="btnDefineIdentity" data-action="next" data-step="2" class="btn-primary px-10 py-4 font-cyber font-bold uppercase text-sm tracking-widest shadow-glow-electric flex items-center gap-3 group">
-                            Continue <i class="fas fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <div id="step2" class="step-content hidden">
-                    <div class="mb-8 border-b border-white/5 pb-4">
-                        <h2 class="text-2xl font-cyber font-bold text-white uppercase">Team identity</h2>
-                        <p class="text-sm text-slate-500 mt-1">Establish your command structure and team handle.</p>
-                    </div>
-
-                    <div class="space-y-10">
-
-                        <div>
-                            <label class="block text-xs font-bold text-delta-electric uppercase tracking-widest mb-4">Team type <span class="text-delta-danger">*</span></label>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <label class="cursor-pointer group" id="independent-label">
-                                    <input type="radio" name="org_status" value="independent" class="peer hidden" checked>
-                                    <div class="h-full p-6 bg-delta-surface border-2 border-white/10 rounded-xl hover:border-delta-electric/50 peer-checked:border-delta-electric peer-checked:bg-delta-electric/5 transition-all relative overflow-hidden">
-                                        <div class="absolute top-0 right-0 p-2 opacity-0 peer-checked:opacity-100 transition-opacity">
-                                            <i class="fas fa-check-circle text-delta-electric text-xl"></i>
-                                        </div>
-                                        <div class="independent-card-content flex flex-col gap-3">
-                                            <div class="w-12 h-12 rounded-lg bg-delta-electric/10 flex items-center justify-center text-delta-electric text-2xl border border-delta-electric/20 mb-2">
-                                                <i class="fas fa-user-astronaut"></i>
-                                            </div>
-                                            <div>
-                                                <h4 class="font-cyber font-bold text-white text-sm uppercase">Independent Unit</h4>
-                                                <p class="text-xs text-slate-400 mt-1 leading-relaxed">You are the sole owner. Best for casual squads or new competitive teams.</p>
-                                            </div>
-                                        </div>
-                                        {# Blocked overlay - shown dynamically by JS #}
-                                        <div id="independent-blocked" class="hidden mt-4 pt-3 border-t border-amber-500/15">
-                                            <div class="flex items-start gap-2">
-                                                <i class="fas fa-lock text-amber-400 text-xs mt-0.5 shrink-0"></i>
-                                                <div>
-                                                    <p class="text-[11px] font-bold text-amber-300">Unavailable</p>
-                                                    <p id="independent-blocked-desc" class="text-[11px] text-white/40 mt-0.5 leading-relaxed"></p>
-                                                </div>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </label>
-
-                                {% if user_organizations %}
-                                <label class="cursor-pointer group">
-                                    <input type="radio" name="org_status" value="organization" class="peer hidden">
-                                    <div class="h-full p-6 bg-delta-surface border-2 border-white/10 rounded-xl hover:border-delta-gold/50 peer-checked:border-delta-gold peer-checked:bg-delta-gold/5 peer-checked:shadow-[0_0_30px_rgba(255,215,0,0.08)] transition-all flex flex-col gap-3 relative overflow-hidden">
-                                        <div class="absolute top-0 right-0 p-2 opacity-0 peer-checked:opacity-100 transition-opacity">
-                                            <i class="fas fa-check-circle text-delta-gold text-xl"></i>
-                                        </div>
-                                        <div class="w-12 h-12 rounded-lg bg-delta-gold/10 flex items-center justify-center text-delta-gold text-2xl border border-delta-gold/20 mb-2">
-                                            <i class="fas fa-building"></i>
-                                        </div>
-                                        <div>
-                                            <h4 class="font-cyber font-bold text-white text-sm uppercase">Organization Division</h4>
-                                            <p class="text-xs text-slate-400 mt-1 leading-relaxed">Owned by an Empire. Shared finances, verified status, and staff management.</p>
-                                        </div>
-                                    </div>
-                                </label>
-                                {% else %}
-                                <div class="relative">
-                                    <div class="h-full p-6 bg-delta-surface border-2 border-white/5 rounded-xl opacity-40 cursor-not-allowed flex flex-col gap-3 relative overflow-hidden">
-                                        <div class="absolute top-3 right-3">
-                                            <i class="fas fa-lock text-slate-500 text-sm"></i>
-                                        </div>
-                                        <div class="w-12 h-12 rounded-lg bg-delta-gold/5 flex items-center justify-center text-slate-500 text-2xl border border-white/5 mb-2">
-                                            <i class="fas fa-building"></i>
-                                        </div>
-                                        <div>
-                                            <h4 class="font-cyber font-bold text-slate-500 text-sm uppercase">Organization Division</h4>
-                                            <p class="text-xs text-slate-500 mt-1 leading-relaxed">Owned by an Empire. Shared finances, verified status, and staff management.</p>
-                                        </div>
-                                    </div>
-                                    <div class="mt-3 p-3 bg-[#0e0f14] border border-white/5 rounded-lg">
-                                        <p class="text-xs text-slate-400 flex items-start gap-2">
-                                            <i class="fas fa-info-circle text-slate-500 mt-0.5 shrink-0"></i>
-                                            <span>You need an organization to create a division team. <a href="/orgs/create/" class="text-delta-gold hover:text-delta-gold/80 underline font-medium">Create an Organization &rarr;</a></span>
-                                        </p>
-                                    </div>
-                                </div>
-                                {% endif %}
-                            </div>
-                        </div>
-
-                        <div id="orgSelectorPanel" class="hidden animate-slide-up">
-                            <div class="p-6 bg-[#0e0f14] border border-delta-gold/20 rounded-xl space-y-5 relative overflow-hidden">
-                                <div class="absolute -right-6 -top-6 p-4 opacity-[0.03] text-delta-gold text-9xl rotate-12 pointer-events-none">
-                                    <i class="fas fa-crown"></i>
-                                </div>
-                                <div class="relative z-10">
-                                    <label class="block text-xs font-bold text-delta-gold uppercase tracking-widest mb-3">Organization</label>
-                                    <div class="relative">
-                                        <select id="orgSelect" class="w-full bg-[#0a0a10] border border-delta-gold/25 rounded-xl py-3.5 pl-4 pr-10 text-sm text-white focus:outline-none focus:border-delta-gold focus:ring-1 focus:ring-delta-gold/20 appearance-none cursor-pointer hover:border-delta-gold/40 transition-colors">
-                                            {% if user_organizations %}
-                                                <option value="" disabled selected>Choose from your organizations...</option>
-                                                {% for org in user_organizations %}
-                                                <option value="{{ org.id }}" data-slug="{{ org.slug }}" data-name="{{ org.name }}">
-                                                    {{ org.name }}{% if org.is_verified %} (Verified){% endif %}
-                                                </option>
-                                                {% endfor %}
-                                            {% else %}
-                                                <option value="" disabled selected>You haven't created or joined any organizations yet.</option>
-                                            {% endif %}
-                                        </select>
-                                        <i class="fas fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-delta-gold/60 text-xs pointer-events-none"></i>
-                                    </div>
-                                </div>
-                                <div class="relative z-10">
-                                    <label class="block text-xs font-bold text-delta-gold/80 uppercase tracking-widest mb-3">Division Type</label>
-                                    <p class="text-[11px] text-slate-400 mb-3 leading-relaxed">How esports organizations structure multiple teams &mdash; like T1 &amp; T1 Academy, Fnatic &amp; Fnatic Rising.</p>
-                                    <div class="grid grid-cols-2 sm:grid-cols-4 gap-2" id="divisionTypeGrid">
-                                        <label class="cursor-pointer">
-                                            <input type="radio" name="division_type" value="main" class="peer sr-only" checked>
-                                            <div class="px-3 py-2.5 rounded-lg border border-white/10 bg-[#0a0a10] text-center text-xs font-medium text-slate-400 peer-checked:border-delta-gold/50 peer-checked:bg-delta-gold/10 peer-checked:text-delta-gold transition-all hover:border-white/20">
-                                                Main
-                                            </div>
-                                        </label>
-                                        <label class="cursor-pointer">
-                                            <input type="radio" name="division_type" value="Academy" class="peer sr-only">
-                                            <div class="px-3 py-2.5 rounded-lg border border-white/10 bg-[#0a0a10] text-center text-xs font-medium text-slate-400 peer-checked:border-delta-gold/50 peer-checked:bg-delta-gold/10 peer-checked:text-delta-gold transition-all hover:border-white/20">
-                                                Academy
-                                            </div>
-                                        </label>
-                                        <label class="cursor-pointer">
-                                            <input type="radio" name="division_type" value="Rising" class="peer sr-only">
-                                            <div class="px-3 py-2.5 rounded-lg border border-white/10 bg-[#0a0a10] text-center text-xs font-medium text-slate-400 peer-checked:border-delta-gold/50 peer-checked:bg-delta-gold/10 peer-checked:text-delta-gold transition-all hover:border-white/20">
-                                                Rising
-                                            </div>
-                                        </label>
-                                        <label class="cursor-pointer">
-                                            <input type="radio" name="division_type" value="Challengers" class="peer sr-only">
-                                            <div class="px-3 py-2.5 rounded-lg border border-white/10 bg-[#0a0a10] text-center text-xs font-medium text-slate-400 peer-checked:border-delta-gold/50 peer-checked:bg-delta-gold/10 peer-checked:text-delta-gold transition-all hover:border-white/20">
-                                                Challengers
-                                            </div>
-                                        </label>
-                                    </div>
-                                    <p id="divisionNamePreview" class="text-[10px] text-white/30 mt-2 hidden">
-                                        Team name will be: <span id="divisionNameValue" class="text-delta-gold font-semibold"></span>
-                                    </p>
-                                </div>
-                                <div class="relative z-10 pt-3 border-t border-white/5">
-                                    <label class="flex items-center gap-3 cursor-pointer group">
-                                        <input type="checkbox" id="inheritBranding" class="peer sr-only">
-                                        <div class="w-5 h-5 rounded border border-white/20 bg-[#0a0a10] peer-checked:bg-delta-gold peer-checked:border-delta-gold transition-all flex items-center justify-center shrink-0">
-                                            <svg class="w-2.5 h-2.5 text-black opacity-0 peer-checked:opacity-100" viewBox="0 0 12 10" fill="none"><path d="M1 5L4.5 8.5L11 1.5" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                                        </div>
-                                        <span class="text-sm text-slate-300 group-hover:text-white transition-colors">Inherit Organization Branding (Logo & Banner)</span>
-                                    </label>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="space-y-6 pt-6 border-t border-white/5">
-                            <div class="group">
-                                <label class="block text-xs font-bold text-white uppercase tracking-widest mb-2">Team name <span class="text-delta-danger">*</span></label>
-                                <input type="text" id="inputName" class="w-full bg-[#0e0f14] border border-white/10 rounded-xl py-4 px-4 text-white font-ui focus:outline-none focus:border-delta-electric focus:ring-1 focus:ring-delta-electric/30 transition-all placeholder-slate-600" placeholder="e.g. Protocol V">
-                                <div id="nameValidationWrapper" class="mt-2">
-                                    <p class="text-[10px] text-slate-400 flex justify-between font-ui">
-                                        <span id="nameValidationMsg">Must be unique within the game.</span>
-                                        <span id="nameCount" class="font-mono">0/20</span>
-                                    </p>
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                                <div class="md:col-span-1">
-                                    <label class="block text-xs font-bold text-white uppercase tracking-widest mb-2">Tag <span class="text-delta-danger">*</span></label>
-                                    <div class="relative">
-                                        <input type="text" id="inputTag" class="w-full bg-[#0e0f14] border border-white/10 rounded-xl py-4 pl-4 text-white font-cyber uppercase tracking-widest focus:outline-none focus:border-delta-gold focus:ring-1 focus:ring-delta-gold/30 transition-all placeholder-slate-600" placeholder="PRV" maxlength="5">
-                                    </div>
-                                    <p id="tagValidationMsg" class="text-[10px] text-slate-400 mt-2">Max 5 chars.</p>
-                                </div>
-                                <div class="md:col-span-2">
-                                    <label class="block text-xs font-bold text-slate-300 uppercase tracking-widest mb-2">Motto (Optional)</label>
-                                    <input type="text" id="inputTagline" class="w-full bg-[#0e0f14] border border-white/10 rounded-xl py-4 pl-4 text-slate-300 font-ui focus:outline-none focus:border-delta-violet focus:ring-1 focus:ring-delta-violet/30 transition-all placeholder-slate-600" placeholder="e.g. Silence is Golden">
-                                </div>
-                            </div>
-
-                            <div>
-                                <label class="block text-xs font-bold text-slate-300 uppercase tracking-widest mb-2">Description (Optional)</label>
-                                <textarea id="inputDesc" class="w-full bg-[#0e0f14] border border-white/10 rounded-xl py-4 pl-4 text-slate-300 font-ui focus:outline-none focus:border-delta-violet focus:ring-1 focus:ring-delta-violet/30 transition-all placeholder-slate-600 h-24 resize-none" placeholder="Tell us about your team's history or goals..."></textarea>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mt-10 flex justify-between">
-                        <button type="button" data-action="prev" data-step="1" class="px-6 py-3 text-slate-400 hover:text-white font-cyber font-bold uppercase text-xs tracking-wider transition-colors flex items-center gap-2">
-                            <i class="fas fa-arrow-left"></i> Back
-                        </button>
-                        <button type="button" data-action="next" data-step="3" class="btn-primary px-10 py-4 font-cyber font-bold uppercase text-sm tracking-widest shadow-glow-electric flex items-center gap-3 group">
-                            Next: Operations <i class="fas fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <div id="step3" class="step-content hidden">
-                    <div class="mb-8 border-b border-white/5 pb-4">
-                        <h2 class="text-2xl font-cyber font-bold text-white uppercase">Region and settings</h2>
-                        <p class="text-sm text-slate-500 mt-1">Set your team's location and management structure.</p>
-                    </div>
-
-                    <div class="space-y-8">
-
-                        <div>
-                            <label class="block text-xs font-bold text-delta-electric uppercase tracking-widest mb-4">Region</label>
-
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div id="regionDetectCard" class="p-4 bg-delta-surface border border-delta-electric/30 rounded-xl flex items-center gap-4 relative overflow-hidden group hover:bg-delta-electric/5 transition-colors cursor-pointer ring-2 ring-delta-electric" data-region-code="BD" data-region-name="Bangladesh">
-                                    <div class="w-12 h-8 rounded overflow-hidden border border-white/10 shadow-lg">
-                                        <img id="regionDetectFlag" src="https://flagcdn.com/w160/bd.png" class="w-full h-full object-cover" alt="">
-                                    </div>
-                                    <div>
-                                        <span class="text-[10px] font-bold text-delta-electric uppercase tracking-wider block">Detected Location</span>
-                                        <span id="regionDetectName" class="text-white font-bold text-lg">Bangladesh</span>
-                                    </div>
-                                    <div class="absolute right-4 text-delta-electric opacity-100">
-                                        <i class="fas fa-check-circle text-xl"></i>
-                                    </div>
-                                </div>
-
-                                <div class="relative">
-                                    <label class="block text-[10px] font-bold text-slate-500 uppercase tracking-widest mb-2">Or choose a location</label>
-                                    <div class="relative">
-                                        <select id="manualRegion" class="w-full bg-delta-surface border border-white/10 rounded-xl py-4 pl-12 pr-10 text-white font-ui focus:outline-none focus:border-delta-electric appearance-none cursor-pointer">
-                                            <option value="" disabled selected>Select Country...</option>
-                                            {% for country in countries %}
-                                            <option value="{{ country.code }}">{{ country.name }}</option>
-                                            {% endfor %}
-                                        </select>
-                                        <i class="fas fa-globe absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
-                                        <i class="fas fa-chevron-down absolute right-4 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none text-xs"></i>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <label class="block text-xs font-bold text-white uppercase tracking-widest mb-4">Who manages the team</label>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <label class="cursor-pointer group">
-                                    <input type="radio" name="manager_mode" value="self" class="peer hidden" checked>
-                                    <div class="p-4 bg-delta-surface border border-white/10 rounded-xl peer-checked:border-delta-violet peer-checked:bg-delta-violet/5 hover:border-white/30 transition-all flex gap-3 items-start h-full">
-                                        <div class="mt-1 w-5 h-5 rounded-full border border-white/20 peer-checked:bg-delta-violet peer-checked:border-delta-violet flex items-center justify-center shrink-0">
-                                            <div class="w-2 h-2 bg-white rounded-full opacity-0 peer-checked:opacity-100"></div>
-                                        </div>
-                                        <div>
-                                            <span class="block text-sm font-bold text-white">Self-Managed</span>
-                                            <span class="text-xs text-slate-500 mt-1 block">You will be the Manager. Recommended for Independent Teams.</span>
-                                        </div>
-                                    </div>
-                                </label>
-
-                                <label class="cursor-pointer group">
-                                    <input type="radio" name="manager_mode" value="invite" class="peer hidden">
-                                    <div class="p-4 bg-delta-surface border border-white/10 rounded-xl peer-checked:border-delta-violet peer-checked:bg-delta-violet/5 hover:border-white/30 transition-all flex gap-3 items-start h-full">
-                                        <div class="mt-1 w-5 h-5 rounded-full border border-white/20 peer-checked:bg-delta-violet peer-checked:border-delta-violet flex items-center justify-center shrink-0">
-                                            <div class="w-2 h-2 bg-white rounded-full opacity-0 peer-checked:opacity-100"></div>
-                                        </div>
-                                        <div>
-                                            <span class="block text-sm font-bold text-white">Appoint Manager</span>
-                                            <span class="text-xs text-slate-500 mt-1 block">Invite another user via email to manage this squad immediately.</span>
-                                        </div>
-                                    </div>
-                                </label>
-                            </div>
-
-                            <div id="managerInviteField" class="hidden mt-4 animate-fade-in-down">
-                                <div class="relative">
-                                    <input type="email" id="managerEmail" class="w-full bg-delta-surface border border-delta-violet/30 rounded-lg py-3 pl-10 pr-4 text-sm text-white focus:outline-none focus:border-delta-violet" placeholder="Enter Manager's Email Address">
-                                    <i class="fas fa-envelope absolute left-3 top-1/2 -translate-y-1/2 text-slate-500"></i>
-                                </div>
-                                <p class="text-[10px] text-delta-violet mt-1 ml-1">An invitation will be sent upon team creation.</p>
-                            </div>
-                        </div>
-
-                        <div class="bg-gradient-to-br from-white/[.04] to-transparent rounded-xl p-5 border border-white/[.06]">
-                            <label class="flex items-center justify-between cursor-pointer group">
-                                <div class="flex items-center gap-3">
-                                    <div class="w-9 h-9 rounded-lg bg-delta-electric/10 border border-delta-electric/20 flex items-center justify-center group-hover:scale-105 transition-transform">
-                                        <i class="fas fa-user-plus text-delta-electric text-sm"></i>
-                                    </div>
-                                    <div>
-                                        <span class="text-sm font-bold text-white block leading-tight">Recruit Members</span>
-                                        <span class="text-[10px] text-slate-500">Send invites right after team creation</span>
-                                    </div>
-                                </div>
-                                <label class="z-toggle-wrapper">
-                                    <input type="checkbox" name="recruit_now" id="toggleRecruitInvite" class="z-toggle-input">
-                                    <span class="z-toggle-slider"></span>
-                                </label>
-                            </label>
-
-                            <div id="memberInviteArea" class="hidden mt-4 space-y-3 pt-4 border-t border-white/[.06]">
-                                <div class="text-[10px] text-slate-400 flex items-center gap-1.5 mb-1">
-                                    <i class="fas fa-info-circle text-delta-electric/40"></i>
-                                    Search by username, or type an email / DC-ID and click <strong class="text-slate-300">Add</strong>.
-                                </div>
-
-                                <!-- Search input with autocomplete -->
-                                <div class="relative">
-                                    <div class="flex gap-2 items-stretch">
-                                        <div class="relative flex-1">
-                                            <span class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-500 pointer-events-none z-10">
-                                                <i class="fas fa-search text-xs"></i>
-                                            </span>
-                                            <input type="text" id="recruitSearchInput" class="w-full bg-black/50 border border-white/10 rounded-xl py-3 pl-9 pr-4 text-sm text-white placeholder:text-slate-600 focus:border-delta-electric/50 focus:ring-1 focus:ring-delta-electric/20 focus:outline-none transition-all" placeholder="Search players..." autocomplete="off">
-                                            <div id="recruitSearchSpinner" class="hidden absolute right-3 top-1/2 -translate-y-1/2">
-                                                <i class="fas fa-spinner fa-spin text-delta-electric text-xs"></i>
-                                            </div>
-                                        </div>
-                                        <button type="button" id="recruitAddManualBtn" class="bg-delta-electric/15 hover:bg-delta-electric/30 text-delta-electric rounded-xl px-5 text-xs font-bold transition-all border border-delta-electric/25 hover:border-delta-electric/50 whitespace-nowrap flex items-center gap-1.5" title="Add manually (email or DC-ID)">
-                                            <i class="fas fa-plus text-[10px]"></i> Add
-                                        </button>
-                                    </div>
-
-                                    <!-- Autocomplete dropdown -->
-                                    <div id="recruitSearchResults" class="hidden absolute left-0 right-0 top-full mt-1 bg-[#0c0c18] border border-white/10 rounded-xl shadow-2xl shadow-black/60 z-50 max-h-60 overflow-y-auto"></div>
-                                </div>
-
-                                <!-- Counter badge (dynamic max from game roster config) -->
-                                <div id="recruitCounter" class="hidden flex items-center gap-2 text-[10px]">
-                                    <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-delta-electric/10 border border-delta-electric/20 text-delta-electric font-bold">
-                                        <i class="fas fa-users text-[9px]"></i>
-                                        <span id="recruitCountText">0</span>/<span id="recruitMaxCount">10</span>
-                                    </div>
-                                    <span class="text-slate-500">members selected</span>
-                                </div>
-
-                                <!-- Selected members list -->
-                                <div id="recruitSelectedList" class="space-y-1.5"></div>
-
-                                <p class="text-[10px] text-slate-500 flex items-center gap-1.5 mt-2">
-                                    <i class="fas fa-shield-halved text-delta-electric/30 text-[9px]"></i>
-                                    Players will receive an invitation they can accept or decline.
-                                </p>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mt-10 flex justify-between">
-                        <button type="button" data-action="prev" data-step="2" class="px-6 py-3 text-slate-400 hover:text-white font-cyber font-bold uppercase text-xs tracking-wider transition-colors flex items-center gap-2">
-                            <i class="fas fa-arrow-left"></i> Back
-                        </button>
-                        <button type="button" data-action="next" data-step="4" class="btn-primary px-10 py-4 font-cyber font-bold uppercase text-sm tracking-widest shadow-glow-electric flex items-center gap-3 group">
-                            Next: Branding <i class="fas fa-arrow-right group-hover:translate-x-1 transition-transform"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <div id="step4" class="step-content hidden">
-                    <div class="mb-8 border-b border-white/5 pb-4">
-                        <h2 class="text-2xl font-cyber font-bold text-white uppercase">Logo and colours</h2>
-                        <p class="text-sm text-slate-500 mt-1">Upload high-quality assets to attract sponsors and fans.</p>
-                    </div>
-
-                    <div id="brandingInheritMsg" class="hidden mb-6 p-4 bg-delta-gold/10 border border-delta-gold/20 rounded-lg flex items-center gap-3 text-delta-gold">
-                        <i class="fas fa-info-circle text-lg"></i>
-                        <span class="text-xs font-bold uppercase">Branding inherited from Organization. Custom uploads disabled.</span>
-                    </div>
-
-                    <div id="brandingUploadSection" class="space-y-8">
-
-                        <div class="bg-[#12121A] rounded-2xl p-6 border border-white/10">
-                            <div class="flex justify-between items-center mb-4">
-                                <label class="block text-sm font-bold text-white uppercase tracking-widest flex items-center gap-2">
-                                    <i class="fas fa-shield-alt text-delta-gold"></i> Team Emblem
-                                </label>
-                                <span class="text-[10px] text-slate-400 bg-white/5 px-2 py-1 rounded">500x500px Recommended</span>
-                            </div>
-                            <div class="flex gap-6 items-center">
-                                <div class="w-24 h-24 rounded-full bg-black border-2 border-dashed border-white/20 flex items-center justify-center overflow-hidden shrink-0 relative group">
-                                    <img id="previewLogoImg" class="absolute inset-0 w-full h-full object-cover hidden" alt="">
-                                    <i class="fas fa-image text-2xl text-slate-600 group-hover:text-white transition-colors z-0"></i>
-                                </div>
-                                <div class="flex-1">
-                                    <div class="w-full h-24 rounded-xl bg-delta-base border border-white/10 hover:border-delta-gold/50 transition-colors flex flex-col items-center justify-center cursor-pointer relative group" data-action="trigger-upload" data-target-upload="logoUpload">
-                                        <input type="file" id="logoUpload" class="hidden" accept="image/*">
-                                        <span class="text-xs font-bold text-delta-gold uppercase mb-1 group-hover:scale-105 transition-transform">Click to Upload Logo</span>
-                                        <span class="text-[10px] text-slate-500">Max 2MB (JPG, PNG)</span>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div class="bg-[#12121A] rounded-2xl p-6 border border-white/10">
-                            <div class="flex justify-between items-center mb-4">
-                                <label class="block text-sm font-bold text-white uppercase tracking-widest flex items-center gap-2">
-                                    <i class="fas fa-panorama text-delta-violet"></i> Team Banner
-                                </label>
-                                <span class="text-[10px] text-slate-400 bg-white/5 px-2 py-1 rounded">1920×480px Recommended · 4:1</span>
-                            </div>
-                            <div class="w-full h-48 rounded-xl bg-delta-base border-2 border-dashed border-white/10 hover:border-delta-violet transition-colors flex flex-col items-center justify-center cursor-pointer relative overflow-hidden group" data-action="trigger-upload" data-target-upload="bannerUpload">
-                                <input type="file" id="bannerUpload" class="hidden" accept="image/*">
-
-                                <div class="z-10 flex flex-col items-center text-slate-500 group-hover:text-delta-violet transition-colors">
-                                    <i class="fas fa-cloud-upload-alt text-4xl mb-3"></i>
-                                    <span class="text-sm font-bold uppercase group-hover:scale-105 transition-transform">Upload Cover Image</span>
-                                    <span class="text-xs opacity-60 mt-1">Drag & Drop or Click</span>
-                                </div>
-
-                                <img id="previewBannerImg" class="absolute inset-0 w-full h-full object-cover opacity-60 hidden" alt="">
-                                <div class="absolute inset-0 bg-black/40 hidden transition-opacity hover:opacity-30" id="bannerOverlay"></div>
-                            </div>
-                        </div>
-
-                        <div class="bg-[#12121A] rounded-2xl p-6 border border-white/10">
-                            <div class="flex justify-between items-center mb-4">
-                                <label class="block text-sm font-bold text-white uppercase tracking-widest flex items-center gap-2">
-                                    <i class="fas fa-palette text-delta-violet"></i> Team Colors
-                                </label>
-                                <span class="text-[10px] text-slate-400 bg-white/5 px-2 py-1 rounded">Hex Format</span>
-                            </div>
-                            <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label class="block text-xs text-slate-400 mb-2">Primary Color</label>
-                                    <div class="flex gap-2 items-center">
-                                        <input type="color" id="primaryColorPicker" value="#3B82F6" class="h-12 w-16 rounded-lg border border-white/20 bg-black cursor-pointer">
-                                        <input type="text" id="primaryColorInput" value="#3B82F6" maxlength="7" class="flex-1 bg-delta-surface border border-white/10 rounded-lg py-3 px-4 text-sm text-white font-mono focus:outline-none focus:border-delta-electric" placeholder="#3B82F6">
-                                    </div>
-                                </div>
-                                <div>
-                                    <label class="block text-xs text-slate-400 mb-2">Accent Color</label>
-                                    <div class="flex gap-2 items-center">
-                                        <input type="color" id="accentColorPicker" value="#10B981" class="h-12 w-16 rounded-lg border border-white/20 bg-black cursor-pointer">
-                                        <input type="text" id="accentColorInput" value="#10B981" maxlength="7" class="flex-1 bg-delta-surface border border-white/10 rounded-lg py-3 px-4 text-sm text-white font-mono focus:outline-none focus:border-delta-electric" placeholder="#10B981">
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mt-10 flex justify-between">
-                        <button type="button" data-action="prev" data-step="3" class="px-6 py-3 text-slate-400 hover:text-white font-cyber font-bold uppercase text-xs tracking-wider transition-colors flex items-center gap-2">
-                            <i class="fas fa-arrow-left"></i> Back
-                        </button>
-                        <button type="button" data-action="next" data-step="5" class="btn-primary px-10 py-4 font-cyber font-bold uppercase text-sm tracking-widest shadow-glow-electric flex items-center gap-3 group">
-                            Final Review <i class="fas fa-check-circle group-hover:scale-110 transition-transform"></i>
-                        </button>
-                    </div>
-                </div>
-
-                <div id="step5" class="step-content hidden">
-                    <div class="mb-8 border-b border-white/5 pb-4">
-                        <h2 class="text-2xl font-cyber font-bold text-white uppercase">Review and create</h2>
-                        <p class="text-sm text-slate-500 mt-1">Confirm details and sign the operational protocols.</p>
-                    </div>
-
-                    <div class="bg-delta-surface border border-white/10 rounded-xl p-6 mb-8 relative overflow-hidden">
-                        <div class="absolute top-0 right-0 w-32 h-32 bg-delta-electric/5 rounded-full blur-[50px]"></div>
-
-                        <h3 class="text-sm font-bold text-white uppercase tracking-wider mb-4 border-b border-white/5 pb-2 relative z-10">Summary</h3>
-
-                        <div class="grid grid-cols-2 gap-y-6 gap-x-4 text-sm relative z-10">
-                            <div>
-                                <span class="block text-[10px] text-slate-500 uppercase tracking-wide">Name</span>
-                                <span class="font-cyber font-bold text-white text-lg" id="summaryName">Protocol V</span>
-                            </div>
-                            <div>
-                                <span class="block text-[10px] text-slate-500 uppercase tracking-wide">Command Structure</span>
-                                <span class="font-bold text-delta-gold" id="summaryType">Independent</span>
-                                <span class="text-xs text-slate-400 block" id="summaryOrgName"></span>
-                            </div>
-                            <div>
-                                <span class="block text-[10px] text-slate-500 uppercase tracking-wide">Combat Zone</span>
-                                <span class="font-bold text-delta-electric" id="summaryGame">Valorant</span>
-                            </div>
-                            <div>
-                                <span class="block text-[10px] text-slate-500 uppercase tracking-wide">Base Region</span>
-                                <span class="font-bold text-white" id="summaryRegion">Bangladesh</span>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="mb-6">
-                        <label class="block text-xs font-bold text-white uppercase tracking-widest mb-2">{{ brand.name }} Code of Conduct</label>
-                        <div class="h-48 overflow-y-auto bg-[#0A0A10] border border-white/10 rounded-lg p-5 text-xs text-slate-300 font-ui leading-relaxed custom-scrollbar shadow-inner">
-                            <div class="mb-4">
-                                <h4 class="text-delta-danger font-bold uppercase mb-1">1. Integrity & Fair Play</h4>
-                                <p class="opacity-80">Absolute zero tolerance for cheating, scripting, bug exploitation, or match-fixing. Violations result in immediate Hardware ID bans for the entire roster and forfeiture of all assets.</p>
-                            </div>
-                            <div class="mb-4">
-                                <h4 class="text-delta-electric font-bold uppercase mb-1">2. Competitive Roster Locks</h4>
-                                <p class="opacity-80">Rosters are locked 1 hour before tournament brackets are generated. Emergency substitutions require admin approval and may incur penalties.</p>
-                            </div>
-                            <div class="mb-4">
-                                <h4 class="text-delta-gold font-bold uppercase mb-1">3. Financial Protocol</h4>
-                                <p class="opacity-80">Prize winnings are distributed solely to the Team Wallet designated by the Command Authority. {{ brand.name }} is not liable for internal disputes regarding payout splits.</p>
-                            </div>
-                            <div class="mb-4">
-                                <h4 class="text-white font-bold uppercase mb-1">4. Professional Conduct</h4>
-                                <p class="opacity-80">Teams represent the platform. Toxicity, hate speech, or unsportsmanlike conduct in lobbies will result in suspension.</p>
-                            </div>
-                            <p class="text-[10px] text-slate-500 mt-4 italic">By clicking "Establish Team", you digitally sign this agreement under your User ID.</p>
-                        </div>
-                    </div>
-
-                    <label class="flex items-start gap-3 cursor-pointer group p-3 rounded-lg hover:bg-white/5 transition-colors border border-transparent hover:border-white/10">
-                        <div class="relative flex items-center">
-                            <input type="checkbox" id="termsCheck" class="peer h-5 w-5 cursor-pointer appearance-none rounded-md border border-slate-500 bg-black checked:border-delta-success checked:bg-delta-success transition-all">
-                            <i class="fas fa-check absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 text-black text-xs opacity-0 peer-checked:opacity-100 pointer-events-none"></i>
-                        </div>
-                        <span class="text-xs text-slate-300 group-hover:text-white transition-colors select-none pt-0.5">
-                            I accept the Code of Conduct and confirm I have authority to register this competitive unit.
-                        </span>
-                    </label>
-
-                    <div class="mt-10 flex justify-between items-center">
-                        <button type="button" data-action="prev" data-step="4" class="px-6 py-3 text-slate-400 hover:text-white font-cyber font-bold uppercase text-xs tracking-wider transition-colors flex items-center gap-2">
-                            <i class="fas fa-arrow-left"></i> Back
-                        </button>
-                        <button type="submit" class="btn-primary px-12 py-4 font-cyber font-bold uppercase text-sm tracking-widest shadow-glow-electric flex items-center gap-3 hover:brightness-110 transition-all transform hover:scale-105">
-                            Establish Team <i class="fas fa-rocket"></i>
-                        </button>
-                    </div>
-                </div>
-            </form>
-        </div>
-
-        <div class="lg:col-span-4 hidden lg:block">
-            <div class="sticky top-32">
-                <div class="mb-4 flex items-center justify-between">
-                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest">Live preview</h3>
-                    <span class="text-[9px] bg-delta-electric/20 text-delta-electric px-2 py-0.5 rounded border border-delta-electric/30 animate-pulse font-bold">LIVE UPDATE</span>
-                </div>
-
-                <div class="glass-panel rounded-2xl overflow-hidden border border-white/10 relative group transition-all duration-500 shadow-2xl" id="previewCard">
-                    <div id="previewOrgBadge" class="hidden absolute top-0 left-0 right-0 z-20 bg-delta-gold text-delta-base text-[9px] font-bold uppercase tracking-widest py-1 text-center font-cyber">
-                        Official Division of <span id="previewOrgName">SYNTAX</span>
-                    </div>
-
-                    <div class="h-40 bg-delta-panel relative overflow-hidden" id="previewBannerBg">
-                        <img id="realBannerPreview" class="absolute inset-0 w-full h-full object-cover hidden transition-transform duration-700 group-hover:scale-110 z-[1]" alt="">
-                        <div class="absolute inset-0 bg-cyber-grid opacity-30"></div>
-                        <div class="absolute inset-0 bg-gradient-to-t from-delta-panel via-delta-panel/50 to-transparent"></div>
-                        <div class="absolute top-8 right-3 bg-black/80 backdrop-blur-md border border-white/10 px-2 py-1 rounded flex items-center gap-2">
-                            <span class="text-[10px] font-bold text-white uppercase" id="previewGameBadge">GAME</span>
-                        </div>
-                    </div>
-
-                    <div class="px-6 pb-6 -mt-12 relative z-10">
-                        <div class="flex items-end justify-between mb-4">
-                            <div class="w-24 h-24 rounded-2xl border-4 border-delta-panel bg-delta-panel shadow-2xl flex items-center justify-center overflow-hidden relative group-hover:border-delta-electric transition-colors duration-300">
-                                <div class="absolute inset-0 bg-crown-gradient opacity-20"></div>
-                                <img id="realLogoPreview" class="absolute inset-0 w-full h-full object-cover hidden z-20" alt="">
-                                <span class="font-cyber font-bold text-xl text-white z-10" id="previewTagPlaceholder">TAG</span>
-                            </div>
-                            <div class="mb-1 text-right">
-                                <div class="text-[9px] text-slate-500 uppercase font-bold tracking-widest">Global Rank</div>
-                                <div class="text-2xl font-stats font-bold text-[#9ca3af]">Rookie</div>
-                            </div>
-                        </div>
-
-                        <h3 class="text-2xl font-cyber font-bold text-white leading-tight break-words" id="previewNameText">Team Name</h3>
-                        <p class="text-xs text-delta-gold font-ui mt-1 italic truncate" id="previewTaglineText">"Motto goes here..."</p>
-
-                        <div class="mt-4 flex items-center gap-3 text-xs text-slate-400 border-t border-white/5 pt-4">
-                            <span id="previewRegionText"><i class="fas fa-globe"></i> Region</span>
-                            <span class="w-1 h-1 bg-slate-600 rounded-full"></span>
-                            <span class="text-delta-electric font-bold">New Challenger</span>
-                        </div>
-
-                        <div class="grid grid-cols-3 gap-2 mt-4">
-                            <div class="text-center bg-white/5 rounded p-2 border border-white/5">
-                                <div class="text-[8px] text-slate-500 uppercase font-bold">CP</div>
-                                <div class="font-stats text-lg text-white">0</div>
-                            </div>
-                            <div class="text-center bg-white/5 rounded p-2 border border-white/5">
-                                <div class="text-[8px] text-slate-500 uppercase font-bold">Win%</div>
-                                <div class="font-stats text-lg text-white">0%</div>
-                            </div>
-                            <div class="text-center bg-white/5 rounded p-2 border border-white/5">
-                                <div class="text-[8px] text-slate-500 uppercase font-bold">Strk</div>
-                                <div class="font-stats text-lg text-slate-500">-</div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <div class="mt-4 p-4 rounded-xl bg-delta-surface border border-white/5 flex gap-3 items-start">
-                    <i class="fas fa-info-circle text-delta-violet mt-0.5"></i>
-                    <div class="text-xs text-slate-400">
-                        <strong class="text-white block mb-1">Pro Tip:</strong>
-                        <span id="previewTipText">Select an Organization to inherit verified status and shared wallet benefits.</span>
-                    </div>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-<!-- Help Modal -->
-<div id="helpModal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/80 backdrop-blur-sm" data-action="close-help-backdrop">
-    <div class="relative bg-delta-surface border border-white/10 rounded-2xl p-8 max-w-2xl w-full shadow-2xl" data-modal-content>
-        <button type="button" data-action="close-help" class="absolute top-4 right-4 w-10 h-10 flex items-center justify-center rounded-full bg-white/5 hover:bg-white/10 text-slate-400 hover:text-white transition-all">
-            <i class="fas fa-times"></i>
-        </button>
-        
-        <div class="mb-6">
-            <h3 class="text-2xl font-bold text-white font-cyber mb-2">Team Creation Guidelines</h3>
-            <p class="text-sm text-slate-400">Follow these guidelines to create a successful competitive team</p>
-        </div>
-        
-        <div class="space-y-4">
-            <div class="flex gap-3 items-start">
-                <div class="w-8 h-8 rounded-full bg-delta-electric/10 flex items-center justify-center text-delta-electric shrink-0 mt-0.5">
-                    <i class="fas fa-gamepad"></i>
-                </div>
-                <div>
-                    <h4 class="text-white font-bold mb-1">Choose Your Game</h4>
-                    <p class="text-sm text-slate-400">Select the game your team will compete in. You can only have one active team per game.</p>
-                </div>
-            </div>
-            
-            <div class="flex gap-3 items-start">
-                <div class="w-8 h-8 rounded-full bg-delta-violet/10 flex items-center justify-center text-delta-violet shrink-0 mt-0.5">
-                    <i class="fas fa-signature"></i>
-                </div>
-                <div>
-                    <h4 class="text-white font-bold mb-1">Name & Tag</h4>
-                    <p class="text-sm text-slate-400">Pick a unique team name and 2-4 letter tag. These identify your team in tournaments and leaderboards.</p>
-                </div>
-            </div>
-            
-            <div class="flex gap-3 items-start">
-                <div class="w-8 h-8 rounded-full bg-delta-gold/10 flex items-center justify-center text-delta-gold shrink-0 mt-0.5">
-                    <i class="fas fa-building"></i>
-                </div>
-                <div>
-                    <h4 class="text-white font-bold mb-1">Independent vs Organization</h4>
-                    <p class="text-sm text-slate-400">Independent teams have full control. Organization-owned teams get verified status and sponsor benefits.</p>
-                </div>
-            </div>
-            
-            <div class="flex gap-3 items-start">
-                <div class="w-8 h-8 rounded-full bg-delta-success/10 flex items-center justify-center text-delta-success shrink-0 mt-0.5">
-                    <i class="fas fa-users"></i>
-                </div>
-                <div>
-                    <h4 class="text-white font-bold mb-1">Build Your Roster</h4>
-                    <p class="text-sm text-slate-400">After creation, invite players from the Team Manage page. Assign roles: Manager, Coach, Player, Substitute.</p>
-                </div>
-            </div>
-            
-            <div class="flex gap-3 items-start">
-                <div class="w-8 h-8 rounded-full bg-delta-danger/10 flex items-center justify-center text-delta-danger shrink-0 mt-0.5">
-                    <i class="fas fa-palette"></i>
-                </div>
-                <div>
-                    <h4 class="text-white font-bold mb-1">Branding & Identity</h4>
-                    <p class="text-sm text-slate-400">Upload your team logo and banner. Choose colors that represent your team's identity and style.</p>
-                </div>
-            </div>
-        </div>
-        
-        <div class="mt-8 pt-6 border-t border-white/10">
-            <button type="button" data-action="close-help" class="w-full px-6 py-3 rounded-lg bg-crown-gradient text-black font-bold hover:shadow-glow-gold transition-all">
-                Got it, let's create!
-            </button>
-        </div>
-    </div>
+<div id="helpModal" class="fixed inset-0 z-50 hidden items-center justify-center tcx-modal tl" data-action="close-help-backdrop">
+  <div class="tcx-modal__box" data-modal-content role="dialog" aria-modal="true" aria-labelledby="tcxHelpTitle">
+    <button type="button" data-action="close-help" class="tcx-modal__x" aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+    <h3 id="tcxHelpTitle">How teams work</h3>
+    <ul class="tcx-modal__list">
+      <li><i class="fas fa-gamepad" aria-hidden="true"></i><span><b>One team per game</b>You can be on one active team in each game.</span></li>
+      <li><i class="fas fa-signature" aria-hidden="true"></i><span><b>Name and tag</b>The name is unique within the game. The tag is 2 to 5 characters and shows on brackets.</span></li>
+      <li><i class="fas fa-building" aria-hidden="true"></i><span><b>Independent or organization</b>Independent teams are yours alone. Organization teams share staff, branding and the verified badge.</span></li>
+      <li><i class="fas fa-users" aria-hidden="true"></i><span><b>Roster</b>After creating, invite players and set roles (manager, coach, player, substitute) in Team HQ.</span></li>
+      <li><i class="fas fa-palette" aria-hidden="true"></i><span><b>Look</b>Logo, banner and colours can be added now or later.</span></li>
+    </ul>
+    <button type="button" data-action="close-help" class="tcx-btn tcx-btn--primary tcx-btn--block">Got it</button>
+  </div>
 </div>
 
 <script nonce="{{ request.csp_nonce }}">
@@ -2022,7 +1537,7 @@
         // Team Name
         const previewName = document.getElementById('previewNameText');
         if (previewName) {
-            previewName.textContent = document.getElementById('inputName')?.value || 'Team Name';
+            previewName.textContent = document.getElementById('inputName')?.value || 'Team name';
         }
         
         // Tag (inside logo placeholder)
@@ -2036,7 +1551,7 @@
         const previewTagline = document.getElementById('previewTaglineText');
         if (previewTagline) {
             const tagline = document.getElementById('inputTagline')?.value;
-            previewTagline.textContent = tagline ? `"${tagline}"` : '"Motto goes here..."';
+            previewTagline.textContent = tagline || 'Your motto';
         }
         
         // Game badge
@@ -2046,7 +1561,7 @@
             if (checkedGame) {
                 const label = checkedGame.closest('label');
                 const gameName = label ? (label.querySelector('span')?.textContent?.trim() || checkedGame.value) : checkedGame.value;
-                previewGame.textContent = gameName.toUpperCase();
+                previewGame.textContent = gameName;
             }
         }
         
@@ -2124,7 +1639,7 @@
         const summaryType = document.getElementById('summaryType');
         if (summaryType) {
             const m = document.querySelector('input[name="org_status"]:checked')?.value;
-            summaryType.textContent = m === 'organization' ? 'Organization Division' : 'Independent';
+            summaryType.textContent = m === 'organization' ? 'Organization' : 'Independent';
         }
     }
     
@@ -2879,8 +2394,7 @@
                     const gameError = document.getElementById('gameError');
                     if (gameError) {
                         gameError.classList.remove('hidden');
-                        gameError.textContent = '⚠️ Please select a game to continue';
-                        gameError.style.color = '#FF0055';
+                        gameError.textContent = 'Choose a game to continue';
                     }
                     
                     // Focus first game radio
@@ -2983,6 +2497,33 @@
         initializeApp();
     }
     
+})();
+</script>
+<script nonce="{{ request.csp_nonce }}">
+/* Preview tint: the picked game's colour and art, the team's two colours, the game's roster size. Visual only. */
+(function () {
+  var root = document.querySelector('.tcx'); if (!root) return;
+  var card = document.getElementById('previewCard');
+  var gico = card && card.querySelector('.tcx-prev__gico');
+  var size = card && card.querySelector('.tcx-prev__size');
+  var hex = /^#[0-9a-f]{6}$/i;
+  function game() {
+    var r = document.querySelector('input[name="game"]:checked'); if (!r) return;
+    root.style.setProperty('--gc', r.dataset.color || '#6849E5');
+    if (gico) { if (r.dataset.icon) { gico.src = r.dataset.icon; gico.hidden = false; } else { gico.hidden = true; } }
+    if (size) { var n = r.dataset.maxTeam || '5'; size.querySelector('span').textContent = n + 'v' + n + ', up to ' + (r.dataset.maxRoster || '10') + ' players'; size.hidden = false; }
+  }
+  function colours() {
+    var a = document.getElementById('primaryColorInput'), b = document.getElementById('accentColorInput');
+    if (a && hex.test(a.value)) root.style.setProperty('--tc', a.value);
+    if (b && hex.test(b.value)) root.style.setProperty('--tc2', b.value);
+  }
+  document.addEventListener('change', function (e) { if (e.target.name === 'game') game(); colours(); });
+  document.addEventListener('input', function (e) { if (/Color(Picker|Input)$/.test(e.target.id || '')) { var t = document.getElementById(e.target.id.replace(/Picker|Input/, function (m) { return m === 'Picker' ? 'Input' : 'Picker'; })); if (t && hex.test(e.target.value)) t.value = e.target.value; colours(); } });
+  /* step dots are divs: let Enter or Space open them like the click handler does */
+  document.querySelectorAll('.tcx .step-indicator').forEach(function (el) { el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }); });
+  document.querySelectorAll('.tcx [data-action="trigger-upload"], .tcx #regionDetectCard').forEach(function (el) { el.addEventListener('keydown', function (e) { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); el.click(); } }); });
+  game(); colours();
 })();
 </script>
 {% endblock %}
