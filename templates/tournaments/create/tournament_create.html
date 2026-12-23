@@ -3,6 +3,7 @@
 
 {% block title %}Host a Tournament - {{ brand.name }}{% endblock %}
 {% block og_title %}Host a Tournament - {{ brand.name }}{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 
 {% block extra_css %}
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Space+Grotesk:wght@500;600;700;800&display=swap" rel="stylesheet">
@@ -373,13 +374,14 @@
     background: rgba(0,0,0,0.28);
   }
 </style>
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/public/css/tournament-wizard.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block footer %}{% endblock %}
 
 {% block content %}
-<div id="createApp"
+<div id="createApp" class="tl"
      data-api-create-url="{{ api_create_url }}"
      data-csrf-token="{{ csrf_token }}"
      data-is-staff="{{ is_staff|yesno:'true,false' }}"
@@ -402,7 +404,7 @@
 
     <aside class="desktop-shell border-r border-white/10 bg-black/30 backdrop-blur-3xl shadow-[18px_0_70px_rgba(0,0,0,0.42)]">
       <div class="tw-side-head">
-        <h2>Create Tournament</h2>
+        <h2>Host a tournament</h2>
         <p id="desktopStepCount">Step 1 of 7</p>
         <div class="tw-progress" aria-hidden="true"><i id="timelineBar"></i></div>
       </div>
@@ -438,34 +440,25 @@
 
         <section id="step-1" data-panel class="slide-panel">
           {% if not can_afford and hosting_fee > 0 %}
-          <div class="mb-6 rounded-xl bg-amber-500/8 px-4 py-4">
-            <div class="flex items-start gap-3">
-              <span class="mt-0.5 text-amber-400 text-base shrink-0">⚠</span>
-              <div class="flex-1 min-w-0">
-                <p class="text-xs font-bold text-amber-300">{{ hosting_fee }} {{ brand.features.coins }} required to host. Your current balance is {{ user_balance }} {{ brand.features.coins }}.</p>
-                <p class="mt-1 text-[11px] text-amber-200/65 leading-relaxed">Add funds from your wallet before launching a tournament. You can still configure every detail now.</p>
-                <a href="/wallet/hub/" target="_blank" rel="noopener" class="mt-3 inline-flex items-center gap-1.5 rounded-xl border border-amber-500/40 bg-amber-500/15 px-3 py-1.5 text-[11px] font-extrabold uppercase tracking-[0.14em] text-amber-200 transition hover:bg-amber-500/25">
-                  <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="h-3.5 w-3.5"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4z"/></svg>
-                  Top up wallet
-                </a>
-              </div>
+          <div class="tw-fee" role="note">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12V7H5a2 2 0 0 1 0-4h14v4"/><path d="M3 5v14a2 2 0 0 0 2 2h16v-5"/><path d="M18 12a2 2 0 0 0 0 4h4v-4Z"/></svg>
+            <div>
+              <b>Hosting costs {{ hosting_fee }} {{ brand.features.coins }}. You have {{ user_balance }}.</b>
+              <p>Set everything up now; top up your wallet before you publish.</p>
             </div>
+            <a href="/wallet/hub/" target="_blank" rel="noopener">Top up wallet</a>
           </div>
           {% endif %}
-          <div class="mb-8 flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
-            <div class="max-w-3xl">
-              <h2 class="font-space text-4xl font-extrabold tracking-[-0.04em] sm:text-5xl lg:text-6xl">Choose a game</h2>
-              <p class="mt-4 max-w-2xl text-sm leading-relaxed text-white/55 sm:text-base">The game sets your available formats and recommended rules.</p>
+          <div class="tw-head">
+            <div>
+              <h2>Choose a game</h2>
+              <p>The game sets the formats, team size and rules you can use.</p>
             </div>
-
-            <div class="glass-panel min-w-[280px] rounded-[1.5rem] p-3">
-              <div class="wizard-game-search flex items-center gap-3 rounded-lg px-3 py-1.5">
-                <input id="gameSearch" type="search" aria-label="Search games" placeholder="Search games" class="w-full bg-transparent text-sm outline-none placeholder:text-white/30">
-              </div>
-              <div class="mt-3 flex items-center justify-between px-2 text-[10px] font-extrabold uppercase tracking-[0.18em] text-white/40">
-                <span id="gameCount">0 games</span>
-              </div>
-            </div>
+            <label class="tw-search">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+              <input id="gameSearch" type="search" aria-label="Search games" placeholder="Search games" autocomplete="off">
+              <span id="gameCount">0 games</span>
+            </label>
           </div>
 
           <div id="categoryFilters" class="mb-6 flex gap-2 overflow-x-auto pb-2"></div>
@@ -485,28 +478,28 @@
               <span class="h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_16px_rgba(var(--accent-rgb),1)]"></span>
               <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 2 — Details</span>
             </div>
-            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Tournament details.</h2>
+            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Tournament details</h2>
             <p class="mt-3 text-sm text-white/50">Name, description, contact details and artwork.</p>
           </div>
 
           <div class="grid gap-5 xl:grid-cols-[1fr_360px]">
             <div class="space-y-5">
               <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
-                <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Core Details</h3>
+                <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Core details</h3>
                 <div class="grid gap-4 md:grid-cols-2">
                   <label class="md:col-span-2 block">
-                    <span class="mb-2 block text-xs font-bold text-white/75">Tournament Name *</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Tournament name *</span>
                     <input id="tournamentName" type="text" maxlength="200" class="dc-input w-full rounded-2xl px-5 py-4 font-space text-lg font-bold" placeholder="Genesis Cup 2026">
                     <p class="mt-2 text-xs text-white/45">Slug preview: /t/<span id="slugPreview" class="font-semibold text-[var(--accent)]">untitled</span></p>
                   </label>
 
                   <label class="md:col-span-2 block">
-                    <span class="mb-2 block text-xs font-bold text-white/75">Tournament Brief</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Short summary</span>
                     <input id="tournamentBrief" type="text" maxlength="300" class="dc-input w-full rounded-2xl px-5 py-4" placeholder="Short summary for discovery cards">
                   </label>
 
                   <div class="md:col-span-2">
-                    <span class="mb-2 block text-xs font-bold text-white/75">Full Description *</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Full description *</span>
                     <div class="dc-rt-toolbar"></div>
                     <div id="description-editor" contenteditable="true" aria-required="true" data-rt-editor="description" data-label="Tournament description"
                       class="dc-input dc-rt-area w-full min-h-[120px] px-5 py-4 outline-none"
@@ -551,7 +544,7 @@
               <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
                 <div class="mb-4 flex items-start justify-between gap-4">
                   <div>
-                    <h3 class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Visual Assets <span class="ml-1 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[9px] font-bold text-white/35">Optional</span></h3>
+                    <h3 class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Artwork <span class="ml-1 rounded-full border border-white/15 bg-white/5 px-2 py-0.5 text-[9px] font-bold text-white/35">Optional</span></h3>
                     <p class="mt-1.5 text-[11px] text-white/45 leading-relaxed">Upload now or change later from Tournament Control Center → Settings → Branding.</p>
                   </div>
                 </div>
@@ -600,7 +593,7 @@
               <span class="h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_16px_rgba(var(--accent-rgb),1)]"></span>
               <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 3 — Format</span>
             </div>
-            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Format & capacity.</h2>
+            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Format and capacity</h2>
             <p class="mt-3 text-sm text-white/50">Choose how the competition runs and how many can enter.</p>
           </div>
 
@@ -636,10 +629,10 @@
               </div>
 
               <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
-                <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Participation and Platform</h3>
+                <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Participation and platform</h3>
                 <div class="grid gap-4 md:grid-cols-2">
                   <div>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Participation Model</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Participation</span>
                     <div class="grid grid-cols-3 gap-2">
                       <button id="btnTeam" type="button" class="choice-card rounded-xl px-2 py-3 text-xs font-bold">Team</button>
                       <button id="btnSolo" type="button" class="choice-card rounded-xl px-2 py-3 text-xs font-bold">Solo</button>
@@ -653,7 +646,7 @@
                   </div>
 
                   <label>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Result Proof</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Result proof</span>
                     <select id="resultProof" class="dc-input w-full rounded-2xl px-5 py-4">
                       <option value="screenshot">Screenshot required</option>
                       <option value="video">Video proof required</option>
@@ -661,7 +654,7 @@
                   </label>
 
                   <label>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Server / Region</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Server or region</span>
                     <input id="serverRegion" type="text" class="dc-input w-full rounded-2xl px-5 py-4" placeholder="Global">
                   </label>
                 </div>
@@ -670,7 +663,7 @@
               <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
                 <div class="flex items-center justify-between gap-4">
                   <div>
-                    <h3 class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Advanced Controls</h3>
+                    <h3 class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Advanced options</h3>
                     <p class="mt-2 text-xs text-white/45">Optional tournament automation toggles.</p>
                   </div>
                   <label class="switch">
@@ -734,7 +727,7 @@
               <span class="h-2 w-2 rounded-full bg-[var(--accent)] shadow-[0_0_16px_rgba(var(--accent-rgb),1)]"></span>
               <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 4 — Schedule & Payment</span>
             </div>
-            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Schedule & payment.</h2>
+            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Schedule and payment</h2>
           </div>
 
           <div class="grid gap-5 xl:grid-cols-[1fr_360px]">
@@ -744,19 +737,19 @@
                 <div class="grid gap-4 md:grid-cols-2">
                   <p id="schedule-input-timezone" class="md:col-span-2 text-sm text-white/70">Dates use your device timezone.</p>
                   <label>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Registration Opens *</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Registration opens *</span>
                     <input id="regStart" aria-describedby="schedule-input-timezone" type="datetime-local" class="dc-input w-full rounded-2xl px-4 py-4">
                   </label>
                   <label>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Registration Closes *</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Registration closes *</span>
                     <input id="regEnd" type="datetime-local" class="dc-input w-full rounded-2xl px-4 py-4">
                   </label>
                   <label>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Tournament Starts *</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Tournament starts *</span>
                     <input id="tourStart" type="datetime-local" class="dc-input w-full rounded-2xl px-4 py-4">
                   </label>
                   <label class="md:col-span-2">
-                    <span class="mb-2 block text-xs font-bold text-white/75">Tournament Ends</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Tournament ends</span>
                     <input id="tourEnd" type="datetime-local" class="dc-input w-full rounded-2xl px-4 py-4">
                   </label>
                   <div class="md:col-span-2 wizard-check-in">
@@ -775,7 +768,7 @@
 
               <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
                 <div class="mb-5 flex items-center justify-between gap-4">
-                  <h3 class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Venue and Official Controls</h3>
+                  <h3 class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Venue and officials</h3>
                   {% if is_staff %}
                   <label class="switch">
                     <input id="officialToggle" type="checkbox" aria-label="Mark as official event">
@@ -813,11 +806,11 @@
                   <div class="expand-inner">
                     <div class="grid gap-4 pt-2 md:grid-cols-2">
                       <label>
-                        <span class="mb-2 block text-xs font-bold text-white/75">Venue Name</span>
+                        <span class="mb-2 block text-xs font-bold text-white/75">Venue name</span>
                         <input id="venueName" type="text" class="dc-input w-full rounded-2xl px-4 py-3" placeholder="Venue name">
                       </label>
                       <label>
-                        <span class="mb-2 block text-xs font-bold text-white/75">Venue City</span>
+                        <span class="mb-2 block text-xs font-bold text-white/75">Venue city</span>
                         <input id="venueCity" maxlength="100" type="text" class="dc-input w-full rounded-2xl px-4 py-3" placeholder="City">
                       </label>
                       <label class="md:col-span-2">
@@ -825,7 +818,7 @@
                         <textarea id="venueAddress" rows="2" class="dc-input w-full rounded-xl px-4 py-3"></textarea>
                       </label>
                       <label class="md:col-span-2">
-                        <span class="mb-2 block text-xs font-bold text-white/75">Venue Map URL</span>
+                        <span class="mb-2 block text-xs font-bold text-white/75">Venue map link</span>
                         <input id="venueMap" type="url" class="dc-input w-full rounded-2xl px-4 py-3" placeholder="Google Maps URL">
                       </label>
                     </div>
@@ -851,11 +844,11 @@
                     <div class="space-y-5 border-t border-white/10 pt-5">
                       <div class="grid gap-4 md:grid-cols-2">
                         <label>
-                          <span class="mb-2 block text-xs font-bold text-white/75">Entry Fee Amount</span>
+                          <span class="mb-2 block text-xs font-bold text-white/75">Entry fee</span>
                           <input id="entryFeeAmount" type="number" min="0" step="0.01" class="dc-input w-full rounded-2xl px-4 py-4" placeholder="0">
                         </label>
                         <label>
-                          <span class="mb-2 block text-xs font-bold text-white/75">Entry Fee Currency</span>
+                          <span class="mb-2 block text-xs font-bold text-white/75">Entry fee currency</span>
                           <select id="entryFeeCurrency" class="dc-input w-full rounded-2xl px-4 py-4">
                             <option value="BDT">BDT</option>
                             <option value="DC">{{ brand.features.coins }}</option>
@@ -881,14 +874,14 @@
               </div>
 
               <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
-                <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Prize Distribution</h3>
+                <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Prize split</h3>
                 <div class="grid gap-4 md:grid-cols-2">
                   <label>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Prize Pool Amount</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Prize pool</span>
                     <input id="prizePool" type="number" min="0" step="0.01" class="dc-input w-full rounded-2xl px-4 py-4 font-space text-lg font-bold" placeholder="0">
                   </label>
                   <label>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Prize Currency</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Prize currency</span>
                     <select id="prizeCurrency" class="dc-input w-full rounded-2xl px-4 py-4">
                       <option value="BDT">BDT</option>
                       <option value="DC">{{ brand.features.coins }}</option>
@@ -937,7 +930,7 @@
               <span class="h-2 w-2 rounded-full bg-violet-400 shadow-[0_0_16px_rgba(167,139,250,1)]"></span>
               <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 5 — Rules</span>
             </div>
-            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Rules & eligibility.</h2>
+            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Rules and eligibility</h2>
             <p class="mt-3 text-sm text-white/50">Set participant eligibility and define the tournament rulebook.</p>
           </div>
 
@@ -947,7 +940,7 @@
                 <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Eligibility</h3>
                 <div class="grid gap-4 md:grid-cols-3">
                   <label>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Min Age</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Minimum age</span>
                     <select id="minAge" class="dc-input w-full rounded-2xl px-4 py-4">
                       <option value="none">No limit</option>
                       <option value="13+">13+</option>
@@ -956,11 +949,11 @@
                     </select>
                   </label>
                   <label>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Country Restriction</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Country</span>
                     <input id="countryRestriction" type="text" class="dc-input w-full rounded-2xl px-4 py-4" placeholder="Open / specific country">
                   </label>
                   <label>
-                    <span class="mb-2 block text-xs font-bold text-white/75">Rank Restriction</span>
+                    <span class="mb-2 block text-xs font-bold text-white/75">Rank</span>
                     <input id="rankRestriction" type="text" class="dc-input w-full rounded-2xl px-4 py-4" placeholder="Open / capped rank">
                   </label>
                 </div>
@@ -1010,7 +1003,7 @@
               <span class="h-2 w-2 rounded-full bg-sky-400 shadow-[0_0_16px_rgba(56,189,248,1)]"></span>
               <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 6 — Review</span>
             </div>
-            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Review everything.</h2>
+            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Review everything</h2>
             <p class="mt-3 text-sm text-white/50">Check each section. Nothing is published or opened for registration.</p>
           </div>
 
@@ -1029,7 +1022,7 @@
               <span class="h-2 w-2 rounded-full bg-emerald-400 shadow-[0_0_16px_rgba(52,211,153,1)]"></span>
               <span class="text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/60">Step 7 · Create draft</span>
             </div>
-            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Create your draft.</h2>
+            <h2 class="font-space text-4xl font-extrabold tracking-[-0.035em] sm:text-5xl">Create your draft</h2>
             <p class="mt-3 text-sm text-white/50">Confirm the hosting cost. The draft stays private until you publish it.</p>
           </div>
 
@@ -1037,7 +1030,7 @@
             <div class="space-y-5">
               {% if not is_staff %}
               <div class="wizard-card rounded-[2rem] p-5 sm:p-7">
-                <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Hosting Fee</h3>
+                <h3 class="mb-5 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/40">Hosting fee</h3>
                 <div class="space-y-0 divide-y divide-white/8 text-sm">
                   <div class="flex items-center justify-between py-4"><span class="text-white/65">Tournament Hosting</span><strong class="font-space text-base text-cyan-300">{{ hosting_fee }} {{ brand.features.coins }}</strong></div>
                   <div class="flex items-center justify-between py-4"><span class="text-white/65">Your {{ brand.features.coins }} Balance</span><strong class="font-space text-base">{{ user_balance }} {{ brand.features.coins }}</strong></div>
@@ -1121,7 +1114,7 @@
             <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" class="h-5 w-5"><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z"/><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z"/></svg>
           </div>
           <div>
-            <h3 class="font-space text-lg font-bold">Tournament Organizer Guide</h3>
+            <h3 class="font-space text-lg font-bold">Organizer guide</h3>
             <p class="text-[11px] text-white/40">Everything you need to run a successful event</p>
           </div>
         </div>
@@ -1196,8 +1189,8 @@
   <div id="loadingOverlay" class="fixed inset-0 z-[90] hidden items-center justify-center bg-black/80 backdrop-blur-xl">
     <div class="glass-panel w-full max-w-sm rounded-3xl p-8 text-center">
       <div class="mx-auto h-14 w-14 rounded-full border-4 border-white/20 border-t-[var(--accent)] animate-spin"></div>
-      <h3 class="mt-4 font-space text-lg font-bold">Submitting tournament...</h3>
-      <p class="mt-1 text-sm text-white/70">Processing create request and hosting fee flow.</p>
+      <h3 class="mt-4 font-space text-lg font-bold">Saving your tournament</h3>
+      <p class="mt-1 text-sm text-white/70">This takes a few seconds.</p>
     </div>
   </div>
 
@@ -1207,8 +1200,8 @@
       <div class="absolute inset-3 rounded-full border-2 border-transparent border-r-[var(--accent)] border-t-[var(--accent)] animate-spin"></div>
       <div class="font-space text-4xl font-extrabold text-[var(--accent)]">TOC</div>
     </div>
-    <h2 id="deployTitle" class="font-space text-4xl font-extrabold tracking-tight">Compiling architecture...</h2>
-    <p id="deployText" class="mt-4 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/45">Validating game protocol</p>
+    <h2 id="deployTitle" class="font-space text-4xl font-extrabold tracking-tight">Creating your draft</h2>
+    <p id="deployText" class="mt-4 rounded-full border border-white/10 bg-white/5 px-4 py-2 text-[10px] font-extrabold uppercase tracking-[0.25em] text-white/45">Saving tournament details</p>
   </div>
 
   <script id="gamesData" type="application/json">{{ games_json|safe }}</script>
