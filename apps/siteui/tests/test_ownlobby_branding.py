@@ -63,7 +63,7 @@ class BrandIdentityTests(SimpleTestCase):
         from deltacrown.branding import BRAND
         html = render_to_string("partials/footer_modern.html", {"brand": BRAND})
         for url in (BRAND["social"]["facebook"], BRAND["social"]["instagram"]):
-            self.assertGreaterEqual(html.count('href="%s"' % url), 2)
+            self.assertEqual(html.count('href="%s"' % url), 1)
         if BRAND["social"]["youtube"]:
             self.assertIn('href="%s"' % BRAND["social"]["youtube"], html)
         self.assertNotIn("instagram.com/deltacrowngg", html)
