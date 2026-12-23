@@ -592,3 +592,11 @@ a.notif-btn:hover { text-decoration: none; }
   .notif-sheet, .notif-scrim, #dc-notif-menu.dc-dropdown { transition: none; }
   .dc-bell-ringing i, .notif-row--new { animation: none; }
 }
+
+/* Icon tile for notifications without a picture */
+.notif-initials--icon { font-size: 19px; color: var(--n-fg); }
+.notif-initials--TOURNAMENT, .notif-initials--ECONOMY { color: var(--n-gold); }
+.notif-initials--WARNING { color: var(--n-live); }
+
+/* Inbox filters: compact chips in a row on phones, full-width list on desktop */
+.dc-filter-btn { flex-shrink: 0; white-space: nowrap; gap: 10px; }

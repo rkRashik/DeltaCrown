@@ -100,13 +100,6 @@
     return d.innerHTML;
   }
 
-  function initials(name) {
-    if (!name) return "DC";
-    var parts = name.trim().split(/\s+/);
-    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-    return parts[0].substring(0, 2).toUpperCase();
-  }
-
   /* ─── Notification row HTML ─── */
   function categoryOf(n) {
     return (n.type || n.notification_type || "SYSTEM").toUpperCase();
@@ -119,13 +112,13 @@
     var badge = '<span class="' + badgeClass + '" aria-hidden="true"><i class="' + badgeIcon + '"></i></span>';
 
     if (n.image || n.image_url) {
-      return '<div class="notif-media"><img class="notif-art" src="' + escHtml(n.image || n.image_url) + '" alt="" onerror="this.style.display=\'none\'">' + badge + '</div>';
+      return '<div class="notif-media"><img class="notif-art" src="' + escHtml(n.image || n.image_url) + '" alt="" data-fallback="hide">' + badge + '</div>';
     }
     if (n.avatar || n.avatar_url) {
-      return '<div class="notif-media"><img class="notif-avatar" src="' + escHtml(n.avatar || n.avatar_url) + '" alt="" onerror="this.style.display=\'none\'">' + badge + '</div>';
+      return '<div class="notif-media"><img class="notif-avatar" src="' + escHtml(n.avatar || n.avatar_url) + '" alt="" data-fallback="hide">' + badge + '</div>';
     }
-    var label = n.title || "Notification";
-    return '<div class="notif-media"><div class="notif-initials" aria-hidden="true">' + initials(label) + '</div>' + badge + '</div>';
+    // No picture: show the category icon, not initials of the title ("YM" for "Your match...").
+    return '<div class="notif-media"><div class="notif-initials notif-initials--icon notif-initials--' + cat + '" aria-hidden="true"><i class="' + badgeIcon + '"></i></div></div>';
   }
 
   function buildFlagHtml(n) {
@@ -158,7 +151,7 @@
 
     if (!hasActions && n.actionLink) {
       return '<div class="notif-actions">' +
-        '<a href="' + escHtml(n.actionLink) + '" class="notif-btn ' + ctaClass(n) + '" data-inline-link="1" onclick="event.stopPropagation();">' +
+        '<a href="' + escHtml(n.actionLink) + '" class="notif-btn ' + ctaClass(n) + '" data-inline-link="1">' +
         ctaLabel(n) + ' <i class="ph ph-arrow-right" style="font-size:13px" aria-hidden="true"></i></a></div>';
     }
 

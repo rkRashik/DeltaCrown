@@ -95,7 +95,7 @@
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     {% if request.user.is_authenticated %}
     <link rel="stylesheet" href="{% static 'siteui/css/notifications_v2050.css' %}?v=2.3-20260328a">
-    <link rel="stylesheet" href="{% static 'css/notifications.css' %}?v=3.0">
+    <link rel="stylesheet" href="{% static 'css/notifications.css' %}?v={{ STATIC_VERSION }}">
     {% endif %}
     <!-- Phase 9A-24: Toastify.js for modern toast notifications -->
     <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/toastify-js@1.12.0/src/toastify.min.css">
@@ -142,7 +142,7 @@
     <script src="{% static 'siteui/js/theme.js' %}"></script>
     <script src="{% static 'siteui/js/esports-theme-toggle.js' %}"></script>
     {% if request.user.is_authenticated %}
-    <script src="{% static 'js/notifications_client.js' %}?v=3.0-20260622"></script>
+    <script src="{% static 'js/notifications_client.js' %}?v={{ STATIC_VERSION }}"></script>
     {% endif %}
     <script src="{% static 'siteui/js/components.js' %}"></script>
     <script src="{% static 'siteui/js/motion.js' %}"></script>
