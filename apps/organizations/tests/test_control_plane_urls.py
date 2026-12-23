@@ -51,25 +51,23 @@ class TestControlPlaneTemplate:
         content = template_path.read_text()
         
         # These strings are from the raw template header section
-        assert 'Organization <span class="text-delta-gold">Sovereignty</span>' in content
-        assert 'Enterprise Systems' in content
-        assert 'Org OS' in content
+        assert 'Organization settings' in content
         
         # Verify all 13 tabs exist (exact names from raw template)
         tabs = [
-            'General Identity',
-            'Brand Assets',
-            'Squad Control',
-            'Recruitment & Growth',
-            'Command Staff',
-            'Empire Treasury',
-            'Partners & Sponsors',
-            'Media & Streaming',
-            'Notification Matrix',
-            'Governance & Security',
+            'Profile',
+            'Branding',
+            'Teams',
+            'Recruiting',
+            'Staff and roles',
+            'Treasury',
+            'Sponsors',
+            'Media and streaming',
+            'Notifications',
+            'Rules and security',
             'Verification',
-            'Audit & Logs',
-            'Terminal Actions',
+            'Activity log',
+            'Danger zone',
         ]
         for tab in tabs:
             assert tab in content, f"Missing tab: {tab}"

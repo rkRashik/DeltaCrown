@@ -1,0 +1,20 @@
+/* Organization settings (/orgs/<slug>/control-plane/): readability pass, visual only. */
+.ocp-page .uppercase { text-transform: none; }
+.ocp-page [class*="tracking-widest"], .ocp-page [class*="tracking-wider"], .ocp-page [class*="tracking-[0."] { letter-spacing: .005em; }
+.ocp-page [class*="text-[9px]"], .ocp-page [class*="text-[10px]"], .ocp-page [class*="text-[11px]"] { font-size: 12px; line-height: 1.45; }
+.ocp-page .font-mono { font-family: inherit; }
+.ocp-page input.font-mono, .ocp-page textarea.font-mono { font-family: inherit; }
+.ocp-page label.text-xs, .ocp-page label[class*="text-[1"] { font-size: 13px; font-weight: 600; color: #cbd5e1; }
+.ocp-page .settings-sidebar-link { font-size: 14px; font-weight: 600; }
+.ocp-page .text-slate-500 { color: #94a3b8; }
+.ocp-page h1 { text-transform: none; letter-spacing: 0; }
+.ocp-page h1 .text-delta-gold { color: inherit; }
+.ocp-page input, .ocp-page textarea, .ocp-page select { font-family: inherit; }
+.ocp-page .chip { white-space: nowrap; text-transform: none; letter-spacing: 0; font-family: inherit; font-size: 12px; }
+/* Phones: the 13-item menu becomes one swipeable row so the form is not pushed a screen down */
+@media (max-width: 1023px) {
+  .ocp-page aside nav { flex-direction: row; overflow-x: auto; gap: 6px; position: static; padding-bottom: 6px; scrollbar-width: none; -webkit-overflow-scrolling: touch; }
+  .ocp-page aside nav::-webkit-scrollbar { display: none; }
+  .ocp-page aside nav .settings-sidebar-link { flex: 0 0 auto; white-space: nowrap; border-right: 0; min-height: 44px; }
+  .ocp-page aside nav > div { display: none; }
+}
