@@ -316,13 +316,6 @@ html[data-ol-theme="light"] #createApp .tournament-wizard-error { background: #f
 #createApp [data-panel] > div:first-child p { font-size: 15px; color: var(--olc-ink-2); }
 
 /* Game step */
-#createApp .tw-fee { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 26px; padding: 14px 16px; border-radius: 16px; border: 1px solid color-mix(in srgb, var(--olc-warning) 40%, transparent); background: color-mix(in srgb, var(--olc-warning) 9%, var(--ws-surface)); }
-#createApp .tw-fee > svg { flex: none; width: 22px; height: 22px; fill: none; stroke: var(--olc-warning); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
-#createApp .tw-fee > div { flex: 1 1 260px; min-width: 0; }
-#createApp .tw-fee b { display: block; font-size: 14.5px; font-weight: 680; }
-#createApp .tw-fee p { margin-top: 2px; font-size: 13.5px; color: var(--olc-muted); }
-#createApp .tw-fee a { display: inline-flex; align-items: center; min-height: 40px; padding: 0 14px; border-radius: 10px; font-size: 14px; font-weight: 650; color: var(--olc-ink); background: var(--olc-seg); border: 1px solid var(--olc-rule-strong); text-decoration: none; }
-#createApp .tw-fee a:hover { border-color: var(--olc-rule-3); }
 #createApp .tw-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px 28px; flex-wrap: wrap; margin-bottom: 18px; }
 #createApp .tw-head h2 { margin: 0; }
 #createApp .tw-head p { margin-top: 6px; max-width: 56ch; font-size: 15px; color: var(--olc-ink-2); }

@@ -815,7 +815,7 @@ class CreatePageContextTest(TestCase):
         _reset_config(hosting_fee_dc=500)
         resp = self._get(self.regular)
         html = resp.content.decode()
-        self.assertIn("Hosting costs", html)
+        self.assertIn("You need at least", html)
         self.assertIn("Top up wallet", html)
         self.assertIn("/wallet/hub/", html)
 
@@ -825,7 +825,7 @@ class CreatePageContextTest(TestCase):
         html = resp.content.decode()
         # can_afford should be true when fee=0
         self.assertIn('data-can-afford="true"', html)
-        self.assertNotIn("Hosting costs", html)
+        self.assertNotIn("You need at least", html)
 
     def test_file_upload_inputs_present(self):
         """Create flow intentionally supports banner/logo uploads before launch."""
