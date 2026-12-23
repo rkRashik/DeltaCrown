@@ -8,11 +8,15 @@ Tones carry meaning only: live = red, ok = green (open / good), accent = gold (y
 done = grey (finished), idle = grey (not yet).
 """
 import re
+import logging
+
 from collections import Counter, defaultdict
 from datetime import datetime
 
 from django.urls import reverse
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 _RULE_WORDS = {
     'head_to_head': 'head-to-head results', 'h2h': 'head-to-head results',
@@ -797,6 +801,13 @@ def build(tournament, context, user):
     thumb = getattr(tournament, 'thumbnail_image', None) or None
 
     prize_total = configured_placement_rewards(tournament)
+    bracket_vm = None
+    if bracket and fmt in ('single_elimination', 'group_playoff'):
+        from apps.tournaments.services import bracket_view_model
+        try:
+            bracket_vm = bracket_view_model.build(tournament, viewer_ids=viewer_ids, prize=prize_total)
+        except Exception:  # the older round columns still render
+            logger.exception('Bracket view model failed for tournament %s', tournament.id)
     step = _step(context, matches, groups, viewer_ids, terms, tournament.slug, page_phase)
     stream = context.get('featured_stream') or {}
     layout = _layout(
@@ -816,7 +827,7 @@ def build(tournament, context, user):
         'pre_bracket': _pre_bracket(context.get('detail_pre_bracket')) if not bracket else None,
         'started': bool(tournament.tournament_start and tournament.tournament_start <= timezone.now()),
         'matches': matches, 'days': days, 'default_day': default_day, 'groups': groups,
-        'has_groups': len(groups) > 1, 'has_table': has_table, 'bracket': bracket,
+        'has_groups': len(groups) > 1, 'has_table': has_table, 'bracket': bracket, 'bracket_vm': bracket_vm,
         'group_keys': sorted({m['dx']['group'] for m in matches if m['dx']['group']}),
         'feed_title': feed_title, 'feed': feed, 'feed_count': len(todays) if todays else len(matches),
         'feature': feature, 'feature_title': feature_title, 'live_count': len(live),
