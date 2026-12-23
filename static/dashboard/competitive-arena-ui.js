@@ -272,7 +272,7 @@
         var m = document.getElementById('missions-feed');
         var b = document.getElementById('bounty-feed');
         var d = document.getElementById('dropzone-feed');
-        var set = function (id, n) { var el = document.getElementById(id); if (el) el.textContent = n || ''; };
+        var set = function (id, n) { var el = document.getElementById(id); var v = String(n || ''); if (el && el.textContent !== v) el.textContent = v; };
         set('mode-count-showdown', s ? s.querySelectorAll('[data-accept-clash]').length : 0);
         set('mode-count-missions', m ? m.querySelectorAll('[data-enroll-contract]').length : 0);
         set('mode-count-bounty', b ? b.querySelectorAll('[data-hunt-bounty]').length : 0);
@@ -373,12 +373,13 @@
     if (!vis) return;
     var roleEl = vis.querySelector('.font-display.text-3xl');
     if (!roleEl) return;
-    var raw = (roleEl.textContent || '').trim().toUpperCase();
+    var raw = (roleEl.textContent || '').trim();
     var canIssue = HUB.can_issue || HUB.user_state === 'TEAM_CAPTAIN';
-    if (raw === 'PLAYER' && canIssue) roleEl.textContent = 'Captain';
-    else if (raw === 'PLAYER') roleEl.textContent = 'Player';
-    else if (raw === 'OWNER') roleEl.textContent = 'Owner';
-    else if (raw === 'MANAGER') roleEl.textContent = 'Manager';
+    var up = raw.toUpperCase();
+    var label = up === 'PLAYER' ? (canIssue ? 'Captain' : 'Player')
+              : up === 'OWNER' ? 'Owner' : up === 'MANAGER' ? 'Manager' : null;
+    // Only write when the text changes: this runs from a MutationObserver on the same node, so an unconditional write loops forever.
+    if (label && raw !== label) roleEl.textContent = label;
   }
 
   function init() {

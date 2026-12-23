@@ -6,6 +6,7 @@
 {% block extra_head %}
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="{% static 'dashboard/competitive-arena.css' %}?v=20260620">
+  <link rel="stylesheet" href="{% static 'dashboard/competitive-polish.css' %}?v={{ STATIC_VERSION }}">
   <script nonce="{{ request.csp_nonce }}">
     tailwind.config = {
       darkMode: 'class',

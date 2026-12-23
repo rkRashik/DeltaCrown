@@ -1,0 +1,29 @@
+/* Competitive hub (/dashboard/competitive/): readability pass, scoped to .dc-app.
+   Visual only. The markup and competitive-hub.js are untouched; this loads after competitive-arena.css. */
+
+/* Micro labels: were 8-10px, all caps, wide tracking. Same words, readable. */
+.dc-app span.uppercase, .dc-app p.uppercase, .dc-app div.uppercase, .dc-app small.uppercase, .dc-app label.uppercase {
+  text-transform: none; letter-spacing: .01em; font-size: 12px; font-weight: 600; line-height: 1.35;
+}
+.dc-app [class*="tracking-["], .dc-app .tracking-widest, .dc-app .tracking-wider { letter-spacing: .01em; }
+
+/* Game strip fallbacks are abbreviations inside 38px tiles: keep them caps but legible */
+.dc-app .dc-chip-fb { font-size: 10px; letter-spacing: 0; }
+
+/* One-colour title instead of a half-coloured word */
+.dc-app #hero-title span, .dc-app .text-gradient-cyan { background: none !important; -webkit-text-fill-color: currentColor !important; color: inherit !important; }
+
+/* Angular cyber buttons and all-caps button text read as template chrome */
+.dc-app .btn-cyber { clip-path: none; border-radius: 12px; text-transform: none; letter-spacing: 0; font-weight: 700; box-shadow: none !important; }
+.dc-app .btn-cyber::before { display: none; }
+.dc-app button.uppercase, .dc-app a.uppercase { text-transform: none; letter-spacing: .01em; }
+
+/* Phones: comfortable touch targets for the mode tabs and chips */
+@media (max-width: 767px) {
+  .dc-app .dc-mode-tab { min-height: 44px; }
+  .dc-app #hero-actions > * { min-height: 44px; }
+}
+
+/* Utility sizes baked into the JS-rendered cards (8-11px) */
+.dc-app [class*="text-[8px]"], .dc-app [class*="text-[9px]"], .dc-app [class*="text-[10px]"], .dc-app [class*="text-[11px]"] { font-size: 12px; }
+.dc-app [class*="text-[8px]"], .dc-app [class*="text-[9px]"] { padding: 2px 8px; }
