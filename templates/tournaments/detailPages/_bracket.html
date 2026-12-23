@@ -1,5 +1,10 @@
-{% load tournament_filters %}
-{% if dx.bracket %}
+{% load tournament_filters static %}
+{% if dx.bracket_vm %}
+<div id="dx-olb" data-olb-model="dx-olb-model"></div>
+{{ dx.bracket_vm|json_script:"dx-olb-model" }}
+<link rel="stylesheet" href="{% static 'tournaments/css/ol-bracket.css' %}?v={{ STATIC_VERSION }}">
+<script src="{% static 'tournaments/js/ol-bracket.js' %}?v={{ STATIC_VERSION }}" defer></script>
+{% elif dx.bracket %}
 {% for sec in dx.bracket %}
 <section class="dx-card dx-bksec dx-rv">
   {% if sec.title %}<h3 class="dx-bksec__t"><span class="dx-glyph g-{{ sec.tone }}" style="--gs:30px" aria-hidden="true"><i data-lucide="{{ sec.icon }}"></i></span>{{ sec.title }}</h3>{% endif %}
@@ -33,4 +38,4 @@
   </div>
 </section>
 {% endif %}
-<p class="dx-fine"><i data-lucide="hand" aria-hidden="true"></i>Scroll sideways to follow the path to the final. Tap a match for the Match Center.</p>
+{% if not dx.bracket_vm %}<p class="dx-fine"><i data-lucide="hand" aria-hidden="true"></i>Scroll sideways to follow the path to the final. Tap a match for the Match Center.</p>{% endif %}

@@ -280,6 +280,23 @@ def test_20_player_playoff_cross_group_51_matches_full_lifecycle():
     assert [len(r["matches"]) for r in hub_bk_live["rounds"]] == [4, 4, 2, 1]
     assert {m.get("card_label") for m in hub_bk_live["rounds"][0]["matches"]} == {"P1", "P2", "P3", "P4"}
 
+    # The shared Tree / Matches model follows the bracket tree: byes beside their Playoff feeder, QF1..QF4 in order.
+    vm = hub_bk_live["view_model"]
+    assert [r["name"] for r in vm["rounds"]] == ["Playoff Round", "Quarter-finals", "Semi-finals", "Final"]
+    r1 = vm["rounds"][0]["items"]
+    assert [i["kind"] for i in r1] == ["bye", "match"] * 4
+    assert [i["p"]["seed"] for i in r1 if i["kind"] == "bye"] == ["A1", "B1", "C1", "D1"]
+    assert [i["code"] for i in r1 if i["kind"] == "match"] == ["P3", "P4", "P1", "P2"]
+    assert all(i["state"] == "ft" for i in r1 if i["kind"] == "match")
+    p3 = r1[1]
+    assert (p3["a"]["seed"], p3["b"]["seed"], p3["win"]) == ("C2", "D3", 2)
+    assert p3["next"] == f"{p3['b']['name']} goes to QF1"
+    qf = vm["rounds"][1]["items"]
+    assert [i["code"] for i in qf] == ["QF1", "QF2", "QF3", "QF4"]
+    assert (qf[0]["a"]["id"], qf[0]["b"]["id"]) == (A1, D3)
+    assert vm["rounds"][2]["items"][0]["a"] == {"tbd": "Winner of QF1"}
+    assert len(vm["edges"]) == 14 and vm["champion"] is None
+
     # Quarter-Finals (Round 2): verify exact fixed pairings
     qf_matches = list(
         Match.objects.filter(tournament=tournament, bracket=bracket, round_number=2, is_deleted=False).order_by("match_number")
@@ -324,6 +341,10 @@ def test_20_player_playoff_cross_group_51_matches_full_lifecycle():
     assert (gf.participant1_id, gf.participant2_id) == (A1, C1)
     _complete_match(gf, 4, 2)
     BracketService.update_bracket_after_match(gf)
+    client.force_authenticate(user=players[0])
+    final_vm = client.get(f"/tournaments/{tournament.slug}/hub/api/bracket/").json()["view_model"]
+    assert final_vm["champion"]["id"] == A1
+    assert [r["status"] for r in final_vm["rounds"]] == ["done"] * 4
 
     # Exact total match count: 40 (Groups) + 4 (Playoff) + 4 (QF) + 2 (SF) + 1 (Final) = 51!
     assert Match.objects.filter(tournament=tournament, is_deleted=False).count() == 51

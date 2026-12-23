@@ -5132,6 +5132,17 @@ class HubBracketAPIView(LoginRequiredMixin, View):
             response_payload['group_stage'] = group_stage_payload
         if group_context_payload is not None:
             response_payload['group_context'] = group_context_payload
+        if bracket is not None:
+            from apps.tournaments.services import bracket_view_model
+            from apps.tournaments.templatetags.tournament_filters import configured_placement_rewards
+            try:
+                vm = bracket_view_model.build(tournament, viewer_ids=_resolve_hub_participant_ids(tournament, registration, request.user),
+                                              prize=configured_placement_rewards(tournament))
+            except Exception:  # the older renderer still draws the bracket from rounds
+                logger.exception('Bracket view model failed for tournament %s', tournament.id)
+                vm = None
+            if vm:
+                response_payload['view_model'] = vm
 
         return _json_response(response_payload, cache_control='private, max-age=15')
 

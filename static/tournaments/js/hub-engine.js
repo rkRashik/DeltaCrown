@@ -5195,6 +5195,14 @@ const HubEngine = (() => {
       });
     }
 
+    // Single elimination and Group + Playoff knockouts use the shared Tree / Matches bracket (ol-bracket.js).
+    if (data.view_model && window.OLBracket) {
+      _hide('bracket-zoom-controls');
+      tree.innerHTML = '<div class="hub-olb"></div>';
+      window.OLBracket.mount(tree.firstChild, data.view_model);
+      return;
+    }
+
     if (data.generated_mode === 'lobbies') {
       const lobbies = Array.isArray(data.lobbies) ? data.lobbies : [];
       tree.innerHTML = lobbies.length ? `<div class="grid grid-cols-1 xl:grid-cols-2 gap-4">${lobbies.map((lobby) => {
