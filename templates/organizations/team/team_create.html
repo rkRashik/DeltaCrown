@@ -3,6 +3,7 @@
 {% load static %}
 
 {% block title %}Create your team | {{ brand.name }}{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 
 {% block extra_head %}
 {# Tailwind stays only for the markup the wizard script builds at runtime (alerts, search results, invite rows). #}
@@ -12,7 +13,6 @@
 <link rel="stylesheet" href="{% static 'organizations/css/team-create.css' %}?v={{ STATIC_VERSION }}">
 <script nonce="{{ request.csp_nonce }}">
     tailwind.config = {
-        corePlugins: { preflight: false },
         theme: { extend: { colors: { delta: {
             base: '#0b0c0c', surface: '#161719', panel: '#161719', gold: '#e2b761', violet: '#8b7cf6',
             electric: '#e2b761', success: '#5ed497', danger: '#ff6b5f', text: '#f6f1e7'
@@ -81,13 +81,12 @@
                        data-max-team="{{ game.roster_config.max_team_size|default:5 }}"
                        data-max-subs="{{ game.roster_config.max_substitutes|default:2 }}"
                        data-color="{{ game.primary_color|default:'#6849E5' }}"
-                       data-cover="{% if game.card_image %}{{ game.card_image.url }}{% elif game.banner %}{{ game.banner.url }}{% endif %}"
+                       data-cover="{{ game.picker_art|default:'' }}"
                        data-icon="{% if game.icon %}{{ game.icon.url }}{% endif %}">
                 <div class="tcx-game__card">
                   <span class="tcx-game__name">{{ game.display_name }}</span>
                   <div class="tcx-game__art">
-                    {% if game.card_image %}<img src="{{ game.card_image.url }}" alt="" loading="lazy">
-                    {% elif game.banner %}<img src="{{ game.banner.url }}" alt="" loading="lazy">
+                    {% if game.picker_art %}<img src="{{ game.picker_art }}" alt="" loading="lazy" decoding="async">
                     {% else %}<b class="tcx-game__mono">{{ game.short_code|default:game.display_name|slice:":3" }}</b>{% endif %}
                   </div>
                   <div class="tcx-game__meta">

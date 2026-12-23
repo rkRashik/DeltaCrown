@@ -96,7 +96,11 @@ def team_create(request):
     from apps.organizations.constants import TEAM_COUNTRIES
     
     # B1.1: Get active games (prefetch roster_config for dynamic slot sizing)
-    games = GameService.list_active_games().select_related('roster_config')
+    games = list(GameService.list_active_games().select_related('roster_config'))
+    # Card art for the game picker: the same source the host wizard uses (uploaded art, else the bundled poster).
+    from apps.common.game_poster_preview import fast_game_card, static_poster
+    for g in games:
+        g.picker_art = fast_game_card(g) or static_poster(g.slug)
     
     # B1.2: Get user's organizations (where they have CEO or MANAGER role)
     # The owner (ceo field) has all powers by default and doesn't need explicit membership
