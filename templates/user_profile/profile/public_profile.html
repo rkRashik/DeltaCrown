@@ -115,7 +115,7 @@
         .dashboard-grid {
             display: grid;
             gap: 1.5rem;
-            grid-template-columns: 1fr;
+            grid-template-columns: minmax(0, 1fr); /* plain 1fr grows to fit the tab row and pushes cards off-screen on phones */
             align-items: start; /* Prevents stretching to equalize height which looks bad when content differs */
         }
         
