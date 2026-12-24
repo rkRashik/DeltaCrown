@@ -48,6 +48,6 @@ html[data-ol-theme="light"] body.dc-community-page .bg-dc-surface { background-c
   html[data-ol-theme="light"] body.dc-community-page #dc-bottom-nav .dc-btm-item.active span { color: #8A5F1E; }
   html[data-ol-theme="light"] body.dc-community-page #dc-mobile-post-btn { background: #F7F6F3; border-color: #E3E0D9; box-shadow: none; }
   html[data-ol-theme="light"] body.dc-community-page #dc-mobile-post-btn i { background: #C79A45; color: #121314 !important; }
-  html[data-ol-theme="light"] body.dc-community-page #dc-mobile-post-btn span { color: #8A5F1E; }
   html[data-ol-theme="light"] .dc-comm-sheet { background: #fff; color: #121314; border-color: #E3E0D9; }
 }
+html[data-ol-theme="light"] #dc-community-post-btn { background: #C79A45 !important; color: #121314 !important; }

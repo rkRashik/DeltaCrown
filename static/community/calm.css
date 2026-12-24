@@ -1,0 +1,53 @@
+/* Community, both themes: the OwnLobby look instead of the old neon HUD.
+   Charcoal surfaces, one gold accent, no glow backdrops, readable labels.
+   Light theme overrides live in light.css, which loads after this file. */
+
+/* Tokens on body: the accent picker writes cyan inline on <html>, body wins for the page */
+body.dc-community-page {
+  --dc-base: #0B0C0C; --dc-ink: #101113; --dc-surface: #141517; --dc-panel: #17181A;
+  --dc-line: rgba(255,255,255,.07); --dc-line-soft: rgba(255,255,255,.045);
+  --dc-text: #F2EEE6; --dc-muted: #A8A39A; --dc-faint: #807B72;
+  --dc-accent: #E2B761; --dc-accent-2: #C79A45;
+  --dc-accent-rgb: 226, 183, 97; --dc-accent-2-rgb: 199, 154, 69;
+  --dc-gold: #E2B761; --dc-emerald: #3DDBB0; --dc-rose: #FF6076;
+}
+
+/* Plain page background: no aurora, grid or mesh glows */
+html body.dc-community-page, html body.dc-community-page #dc-comm-bg#dc-comm-bg { background: var(--dc-base) !important; background-image: none !important; }
+html:has(body.dc-community-page) { background: var(--dc-base) !important; }
+
+/* One accent: no cyan-to-violet gradients */
+.dc-stripe::before { display: none; }
+body.dc-community-page #dc-navbar::after { display: none; }
+body.dc-community-page .cnav-tab-btn.is-active::after { background: var(--dc-accent) !important; }
+#dc-community-post-btn { background: var(--dc-accent) !important; color: #17130A !important; box-shadow: none !important; }
+#dc-community-post-btn:hover { filter: brightness(1.06); }
+body.dc-community-page .dc-scanlines::before, body.dc-community-page .dc-scanlines::after { display: none; }
+
+/* Labels in plain type: no HUD caps, no monospace counts */
+body.dc-community-page .dc-hud-label { font-family: inherit; font-weight: 600; letter-spacing: .01em; text-transform: none; font-size: .8rem; }
+body.dc-community-page .dc-mono { font-family: inherit; letter-spacing: 0; }
+body.dc-community-page .tracking-widest, body.dc-community-page .tracking-wider { letter-spacing: .02em; }
+
+/* Cards: flat surfaces with a hairline, no glass */
+body.dc-community-page .dc-pulse-bar { background: var(--dc-surface); }
+
+/* Top bar: same charcoal as the rest of the site, gold active marker */
+html body.dc-community-page #dc-navbar { background: rgba(11,12,12,.94) !important; border-bottom: 1px solid rgba(255,255,255,.06) !important; }
+body.dc-community-page .dc-nav-item::after { background: var(--dc-accent); box-shadow: none; }
+body.dc-community-page .dc-nav-item:hover::after, body.dc-community-page .dc-nav-item.active::after { width: 18px; }
+
+/* Phones: the composer prompt reads on one line; the photo shortcut stays, the other four live in the composer */
+@media (max-width: 640px) {
+  body.dc-community-page .dc-compose .flex.items-center.gap-1 > :not(:first-child) { display: none; }
+  body.dc-community-page .dc-compose .flex-1.text-sm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* The app's compiled Tailwind colours (dc-cyan etc.) are fixed hex; route them through the page tokens */
+body.dc-community-page .text-dc-cyan, body.dc-community-page .hover\:text-dc-cyan:hover { color: var(--dc-accent) !important; }
+body.dc-community-page .bg-dc-cyan { background-color: var(--dc-accent) !important; }
+body.dc-community-page .border-dc-cyan { border-color: var(--dc-accent) !important; }
+body.dc-community-page .text-dc-gold { color: var(--dc-gold) !important; }
+body.dc-community-page .bg-dc-gold { background-color: var(--dc-gold) !important; }
+body.dc-community-page .text-dc-emerald { color: var(--dc-emerald) !important; }
+body.dc-community-page #dc-mobile-post-btn, body.dc-community-page #dc-mobile-post-btn span { color: var(--dc-accent) !important; }

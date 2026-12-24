@@ -14,7 +14,7 @@
         colors: {
           dc: {
             base: '#050510', ink: '#0a0a15', surface: '#0e0e1c', panel: '#13131f',
-            line: 'rgba(var(--dc-fg-rgb, 255, 255, 255),0.07)', cyan: 'var(--dc-accent, #00E5FF)', violet: '#7B2BFF',
+            line: 'rgba(var(--dc-fg-rgb, 255, 255, 255),0.07)', cyan: 'var(--dc-accent, #00E5FF)', violet: 'var(--dc-accent-2, #7B2BFF)',
             gold: '#FFD166', emerald: '#10E68B', rose: '#FF4D6D',
           },
         },
@@ -29,6 +29,7 @@
   </script>
 
   <link rel="stylesheet" href="{% static 'community/styles.css' %}?v={{ STATIC_VERSION }}">
+  <link rel="stylesheet" href="{% static 'community/calm.css' %}?v={{ STATIC_VERSION }}">
   <link rel="stylesheet" href="{% static 'community/light.css' %}?v={{ STATIC_VERSION }}">
 
   <style nonce="{{ request.csp_nonce }}">
@@ -124,7 +125,7 @@
     .cnav-tab-btn { display: inline-flex; align-items: center; gap: 7px; padding: 7px 13px; border-radius: 9px; font-size: 13px; font-weight: 600; color: rgba(var(--dc-fg-rgb, 255, 255, 255),0.55); background: none; border: none; cursor: pointer; white-space: nowrap; transition: color 0.15s, background 0.15s; position: relative; }
     .cnav-tab-btn:hover { color: rgb(var(--dc-fg-rgb, 255, 255, 255)); background: rgba(var(--dc-fg-rgb, 255, 255, 255),0.07); }
     .cnav-tab-btn.is-active { color: var(--dc-accent, #00E5FF); }
-    .cnav-tab-btn.is-active::after { content: ''; position: absolute; bottom: -12px; left: 8px; right: 8px; height: 2px; background: linear-gradient(90deg,var(--dc-accent, #00E5FF),#7B2BFF); border-radius: 1px; box-shadow: 0 0 8px rgba(var(--dc-accent-rgb, 0, 229, 255),0.55); }
+    .cnav-tab-btn.is-active::after { content: ''; position: absolute; bottom: -12px; left: 8px; right: 8px; height: 2px; background: linear-gradient(90deg,var(--dc-accent, #00E5FF),var(--dc-accent-2, #7B2BFF)); border-radius: 1px; box-shadow: 0 0 8px rgba(var(--dc-accent-rgb, 0, 229, 255),0.55); }
 
     /* ══ COMMUNITY INLINE EXPANDING SEARCH ═══════════════════════ */
     /* The search expands FROM the icon position — like Reddit/FB/IG  */
@@ -231,7 +232,7 @@
       content: ''; position: absolute;
       bottom: -13px; left: 50%; transform: translateX(-50%);
       width: 70%; height: 2px; border-radius: 2px;
-      background: linear-gradient(90deg, var(--dc-accent, #00E5FF), #7B2BFF);
+      background: linear-gradient(90deg, var(--dc-accent, #00E5FF), var(--dc-accent-2, #7B2BFF));
       box-shadow: 0 0 10px rgba(var(--dc-accent-rgb, 0, 229, 255),0.65);
     }
 
@@ -370,7 +371,7 @@
         letter-spacing: 0.01em;
       }
       body.dc-community-page #dc-mobile-post-btn {
-        background: linear-gradient(135deg, rgba(var(--dc-accent-rgb, 0, 229, 255),0.18), rgba(123,43,255,0.2));
+        background: linear-gradient(135deg, rgba(var(--dc-accent-rgb, 0, 229, 255),0.18), rgba(var(--dc-accent-2-rgb, 123, 43, 255),0.2));
         border: 1px solid rgba(var(--dc-accent-rgb, 0, 229, 255),0.24);
         box-shadow: 0 10px 28px -14px rgba(var(--dc-accent-rgb, 0, 229, 255),0.75);
       }
@@ -380,7 +381,7 @@
         display: grid;
         place-items: center;
         border-radius: 50%;
-        background: linear-gradient(135deg, var(--dc-accent, #00E5FF), #7B2BFF);
+        background: linear-gradient(135deg, var(--dc-accent, #00E5FF), var(--dc-accent-2, #7B2BFF));
         color: #050510 !important;
         font-size: 0.92rem !important;
       }
@@ -464,7 +465,7 @@
       .dc-comm-sheet-item.is-active {
         color: rgb(var(--dc-fg-rgb, 255, 255, 255));
         border-color: rgba(var(--dc-accent-rgb, 0, 229, 255),0.32);
-        background: linear-gradient(135deg, rgba(var(--dc-accent-rgb, 0, 229, 255),0.13), rgba(123,43,255,0.11));
+        background: linear-gradient(135deg, rgba(var(--dc-accent-rgb, 0, 229, 255),0.13), rgba(var(--dc-accent-2-rgb, 123, 43, 255),0.11));
       }
       .dc-comm-sheet-icon {
         width: 34px;
@@ -575,7 +576,7 @@
         "id": "u-self",
         "name": "{{ request.user.get_full_name|default:request.user.username|escapejs }}",
         "handle": "{{ request.user.username|escapejs }}",
-        "color1": "#7B2BFF", "color2": "var(--dc-accent, #00E5FF)",
+        "color1": "var(--dc-accent-2, #7B2BFF)", "color2": "var(--dc-accent, #00E5FF)",
         "verified": {{ request.user.is_staff|yesno:"true,false" }},
         "country": "🇧🇩",
         "avatar_url": "{{ dc_me_avatar|default:''|escapejs }}",
