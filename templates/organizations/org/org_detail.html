@@ -4,804 +4,391 @@
 
 {% block title %}{{ organization.name }} | Organization | {{ brand.name }}{% endblock %}
 {% block body_class %}ol-identity{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 
 {% block extra_css %}
-
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@100;200;300;400;500;600;700;800;900&family=Rajdhani:wght@300;400;500;600;700&family=Space+Mono:ital,wght@0,400;0,700;1,400&display=swap" rel="stylesheet">
-
-<script nonce="{{ request.csp_nonce }}">
-    tailwind.config = {
-        darkMode: 'class',
-        theme: {
-            extend: {
-                fontFamily: {
-                    'corp': ['"Outfit"', 'sans-serif'],     // Corporate Identity
-                    'tech': ['"Rajdhani"', 'sans-serif'],   // Technical Headers
-                    'mono': ['"Space Mono"', 'monospace'],  // Data & Financials
-                },
-                colors: {
-                    delta: {
-                        base: '#020204',       // Absolute Void
-                        obsidian: '#050508',   // Secondary Background
-                        surface: '#0A0A10',    // Card Surface
-                        highlight: '#12121A',  // Hover State
-                        border: 'rgba(255, 255, 255, 0.08)',
-                        gold: '#FFD700',       // Brand Primary (Gold)
-                        violet: '#6C00FF',     // Brand Secondary (Violet)
-                        electric: '#00E5FF',   // Brand Tertiary (Electric Blue)
-                        success: '#10B981',    // Operational Green
-                        danger: '#EF4444',     // Critical Red
-                        warning: '#F59E0B',    // Alert Orange
-                    }
-                },
-                backgroundImage: {
-                    'grid-pattern': "linear-gradient(rgba(255, 255, 255, 0.03) 1px, transparent 1px), linear-gradient(90deg, rgba(255, 255, 255, 0.03) 1px, transparent 1px)",
-                    'gradient-crown': 'linear-gradient(135deg, #FFD700 0%, #6C00FF 50%, #00E5FF 100%)',
-                    'gradient-glass': 'linear-gradient(180deg, rgba(18, 18, 26, 0.7) 0%, rgba(5, 5, 8, 0.9) 100%)',
-                    'card-shine': 'linear-gradient(105deg, transparent 20%, rgba(255,255,255,0.05) 25%, transparent 30%)',
-                },
-                boxShadow: {
-                    'glow-gold': '0 0 40px rgba(255, 215, 0, 0.15)',
-                    'glow-violet': '0 0 40px rgba(108, 0, 255, 0.15)',
-                    'glow-electric': '0 0 40px rgba(0, 229, 255, 0.15)',
-                    'glass-inset': 'inset 0 1px 0 0 rgba(255, 255, 255, 0.05)',
-                },
-                animation: {
-                    'shimmer': 'shimmer 3s infinite linear',
-                    'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-                    'float': 'float 6s ease-in-out infinite',
-                    'spin-slow': 'spin 12s linear infinite',
-                },
-                keyframes: {
-                    shimmer: {
-                        '0%': { backgroundPosition: '-200% 0' },
-                        '100%': { backgroundPosition: '200% 0' },
-                    },
-                    float: {
-                        '0%, 100%': { transform: 'translateY(0)' },
-                        '50%': { transform: 'translateY(-10px)' },
-                    }
-                }
-            }
-        }
-    }
-</script>
-
-<style>
-    /* 1. Global Resets & Scrollbars */
-    :root {
-        --glass-border: 1px solid rgba(255, 255, 255, 0.08);
-        --glass-bg: rgba(10, 10, 16, 0.7);
-        --glass-blur: blur(20px);
-    }
-
-    /* Webkit Scrollbar */
-    ::-webkit-scrollbar {
-        width: 6px;
-        height: 6px;
-    }
-    ::-webkit-scrollbar-track {
-        background: #050508;
-        border-left: 1px solid rgba(255, 255, 255, 0.05);
-    }
-    ::-webkit-scrollbar-thumb {
-        background: linear-gradient(to bottom, #6C00FF, #00E5FF);
-        border-radius: 3px;
-    }
-    ::-webkit-scrollbar-thumb:hover {
-        background: #FFD700;
-    }
-
-    /* 2. Glassmorphism Utilities */
-    .glass-panel {
-        background: var(--glass-bg);
-        backdrop-filter: var(--glass-blur);
-        -webkit-backdrop-filter: var(--glass-blur);
-        border: var(--glass-border);
-        box-shadow: 0 4px 30px rgba(0, 0, 0, 0.3);
-    }
-
-    .glass-card-hover {
-        transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-    }
-    .glass-card-hover:hover {
-        background: rgba(255, 255, 255, 0.03);
-        border-color: rgba(255, 215, 0, 0.3);
-        box-shadow: 0 0 30px rgba(255, 215, 0, 0.05);
-        transform: translateY(-2px);
-    }
-
-    /* 3. Typography Enhancements */
-    .text-gradient-gold {
-        background: linear-gradient(135deg, #FFD700 0%, #F59E0B 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-    .text-gradient-electric {
-        background: linear-gradient(135deg, #00E5FF 0%, #2563EB 100%);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-    .text-gradient-crown {
-        background: linear-gradient(to right, #FFD700, #6C00FF, #00E5FF);
-        -webkit-background-clip: text;
-        -webkit-text-fill-color: transparent;
-    }
-
-    /* 4. Complex Animations */
-    .animate-enter {
-        animation: slideUpFade 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
-        opacity: 0;
-        transform: translateY(20px);
-    }
-    @keyframes slideUpFade {
-        to {
-            opacity: 1;
-            transform: translateY(0);
-        }
-    }
-    .delay-100 { animation-delay: 100ms; }
-    .delay-200 { animation-delay: 200ms; }
-    .delay-300 { animation-delay: 300ms; }
-
-    /* 5. Custom UI Elements */
-    .status-dot {
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        position: relative;
-    }
-    .status-dot::after {
-        content: '';
-        position: absolute;
-        top: -4px; left: -4px; right: -4px; bottom: -4px;
-        border-radius: 50%;
-        border: 1px solid currentColor;
-        opacity: 0.5;
-        animation: ping 2s cubic-bezier(0, 0, 0.2, 1) infinite;
-    }
-
-    .clip-tech-border {
-        clip-path: polygon(
-            0 0,
-            100% 0,
-            100% calc(100% - 10px),
-            calc(100% - 10px) 100%,
-            0 100%
-        );
-    }
-
-    /* Navigation Active State */
-    .nav-item.active {
-        color: #FFD700;
-        background: rgba(255, 215, 0, 0.05);
-        border-bottom: 2px solid #FFD700;
-    }
-
-    /* Tooltip Logic */
-    .has-tooltip { position: relative; }
-    .has-tooltip:hover .tooltip-content {
-        opacity: 1;
-        visibility: visible;
-        transform: translateY(0);
-    }
-    .tooltip-content {
-        opacity: 0;
-        visibility: hidden;
-        transform: translateY(10px);
-        transition: all 0.2s ease;
-        position: absolute;
-        bottom: 100%;
-        left: 50%;
-        transform: translateX(-50%);
-        background: #000;
-        border: 1px solid rgba(255,255,255,0.1);
-        padding: 0.5rem;
-        border-radius: 0.5rem;
-        font-size: 0.75rem;
-        white-space: nowrap;
-        z-index: 50;
-        margin-bottom: 0.5rem;
-        box-shadow: 0 10px 20px rgba(0,0,0,0.5);
-    }
-
-</style>
+<link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'organizations/css/org-detail.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block content %}
-<div id="org-detail-root">
+<div id="org-detail-root" class="odx tl">
 
-    <div class="fixed inset-0 z-0 pointer-events-none">
-        <div class="absolute inset-0 bg-grid-pattern bg-[length:60px_60px] opacity-[0.03]"></div>
-        <div class="absolute inset-0 bg-noise opacity-[0.02]"></div>
-        <div class="absolute top-0 right-0 w-[1000px] h-[800px] bg-delta-gold/5 rounded-full blur-[180px] animate-pulse-slow"></div>
-        <div class="absolute bottom-0 left-0 w-[800px] h-[600px] bg-delta-violet/5 rounded-full blur-[150px]"></div>
-    </div>
+    {% if organization.banner %}
+    <div class="odx-banner"><img src="{{ organization.banner|safe_file_url }}" alt=""></div>
+    {% endif %}
 
-    <header class="relative w-full min-h-[300px] group overflow-hidden">
-        <div class="absolute inset-0 z-0">
-            {% if organization.banner %}
-            <img src="{{ organization.banner|safe_file_url }}" class="w-full h-full object-cover opacity-60" alt="">
-            {% else %}
-            <div class="w-full h-full bg-delta-surface"></div>
-            {% endif %}
-        </div>
-        <div class="absolute inset-0 z-10 bg-gradient-to-t from-delta-base via-delta-base/80 to-transparent"></div>
-        <div class="absolute inset-0 z-10 bg-gradient-to-b from-delta-base/40 to-transparent"></div>
+    <header class="odx-id{% if organization.banner %} odx-id--banner{% endif %}">
+        <div class="odx-wrap odx-id__row">
+            <div class="odx-crest">
+                {% if organization.logo %}
+                <img src="{{ organization.logo|safe_file_url }}" alt="{{ organization.name }}">
+                {% else %}
+                <span aria-hidden="true">{{ organization.name|slice:":2"|upper }}</span>
+                {% endif %}
+            </div>
 
-        <div class="relative z-20 pt-16 pb-0">
-            <div class="max-w-[1600px] mx-auto px-6 flex flex-col md:flex-row items-start md:items-end gap-6 md:gap-8">
-
-                <div class="relative mb-6 md:mb-8 shrink-0">
-                    <div class="w-28 h-28 md:w-36 md:h-36 rounded-2xl bg-delta-surface border border-white/15 p-1 relative z-30 overflow-hidden group-logo">
-                        <div class="w-full h-full rounded-2xl bg-gradient-to-br from-delta-highlight to-black flex items-center justify-center relative overflow-hidden">
-                            <div class="absolute inset-0 bg-delta-gold/5"></div>
-                            {% if organization.logo %}
-                            <img src="{{ organization.logo|safe_file_url }}" alt="{{ organization.name }}" class="w-full h-full object-contain z-10">
-                            {% else %}
-                            <span class="font-tech font-bold text-4xl md:text-5xl text-white z-10 tracking-tight">{{ organization.name|slice:":3"|upper }}</span>
-                            {% endif %}
-                            
-                        </div>
-                    </div>
+            <div class="odx-id__body">
+                <h1 class="odx-name">
+                    {{ organization.name }}
                     {% if organization.is_verified %}
-                    <div class="absolute -bottom-2 -right-2 bg-delta-gold text-black w-9 h-9 rounded-full flex items-center justify-center border-2 border-delta-base z-40 has-tooltip cursor-help">
-                        <svg class="w-6 h-6" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"></path></svg>
-                        <div class="tooltip-content">Verified organization</div>
-                    </div>
+                    <span class="odx-verified" title="Verified organization">
+                        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
+                        <span class="sr-only">Verified organization</span>
+                    </span>
                     {% endif %}
-                </div>
-
-                <div class="flex-1 pb-8">
-                    <div class="flex flex-wrap items-center gap-4 mb-2">
-                        <h1 class="text-3xl md:text-5xl font-tech font-bold text-white tracking-tight leading-tight">
-                            {{ organization.name }}
-                        </h1>
-                        <div class="flex gap-2 mt-2 md:mt-0">
-                            <span class="px-3 py-1 rounded bg-white/5 border border-white/10 text-sm text-slate-300">Founded {% if organization.profile and organization.profile.founded_year %}{{ organization.profile.founded_year }}{% else %}{{ organization.created_at|date:"Y" }}{% endif %}</span>
-                            {# ui_type is a fixed default in the service, so no tier badge is shown #}
-                        </div>
-                    </div>
-
-                    {% if organization.description %}
-                    <p class="text-slate-300 max-w-2xl font-corp text-base md:text-lg leading-relaxed mb-5">
-                        {{ organization.description }}
-                    </p>
+                </h1>
+                <ul class="odx-meta">
+                    {% if organization.country %}
+                    <li><img class="odx-flag" src="https://flagcdn.com/w40/{{ organization.country|lower }}.png" alt="">{{ organization.get_country_display }}</li>
                     {% endif %}
+                    <li>Founded {% if organization.profile and organization.profile.founded_year %}{{ organization.profile.founded_year }}{% else %}{{ organization.created_at|date:"Y" }}{% endif %}</li>
+                    <li>{{ active_teams_count }} team{{ active_teams_count|pluralize }}</li>
+                    {% if organization.website %}
+                    <li><a href="{{ organization.website }}" target="_blank" rel="noopener noreferrer">{{ organization.website|slice:"8:"|truncatechars:28 }}</a></li>
+                    {% endif %}
+                </ul>
+                {% if organization.description %}
+                <p class="odx-about">{{ organization.description }}</p>
+                {% endif %}
+            </div>
 
-                    <div class="flex flex-wrap items-center gap-3 text-sm text-slate-300">
-                        {% if organization.country %}
-                        <div class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/5 hover:bg-white/10 transition-colors cursor-default">
-                            <img src="https://flagcdn.com/w40/{{ organization.country|lower }}.png" class="w-5 rounded-sm shadow-sm" alt="{{ organization.country }}">
-                            <span>{{ organization.get_country_display }}</span>
-                        </div>
-                        {% endif %}
-
-                        {% if organization.website %}
-                        <a href="{{ organization.website }}" target="_blank" rel="noopener noreferrer" class="flex items-center gap-2 px-3 py-1.5 rounded-lg bg-white/5 border border-white/5 hover:border-delta-electric/50 hover:text-delta-electric transition-all group">
-                            <svg class="w-4 h-4 text-slate-500 group-hover:text-delta-electric transition-colors" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 12a9 9 0 01-9 9m9-9a9 9 0 00-9-9m9 9H3m9 9a9 9 0 01-9-9m9 9c1.657 0 3-4.03 3-9s-1.343-9-3-9m0 18c-1.657 0-3-4.03-3-9s1.343-9 3-9m-9 9a9 9 0 019-9"></path></svg>
-                            {{ organization.website|slice:"8:"|truncatechars:25 }}
-                            <svg class="w-3 h-3 opacity-0 group-hover:opacity-100 transition-opacity -ml-1" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>
-                        </a>
-                        {% endif %}
-
-                        <div class="flex gap-2">
-                            {% if organization.twitter %}
-                            <a href="https://twitter.com/{{ organization.twitter }}" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)" class="w-8 h-8 rounded bg-white/5 flex items-center justify-center text-slate-400 hover:bg-delta-electric hover:text-black transition-all"><i class="fab fa-twitter"></i></a>
-                            {% endif %}
-                            {% if organization.discord %}
-                            <a href="{{ organization.discord }}" target="_blank" rel="noopener noreferrer" aria-label="Discord" class="w-8 h-8 rounded bg-white/5 flex items-center justify-center text-slate-400 hover:bg-white/10 hover:text-white transition-all"><i class="fab fa-discord"></i></a>
-                            {% endif %}
-                            {% if organization.youtube %}
-                            <a href="{{ organization.youtube }}" target="_blank" rel="noopener noreferrer" aria-label="YouTube" class="w-8 h-8 rounded bg-white/5 flex items-center justify-center text-slate-400 hover:bg-white/10 hover:text-white transition-all"><i class="fab fa-youtube"></i></a>
-                            {% endif %}
-                        </div>
-                    </div>
+            <div class="odx-id__actions">
+                {% if organization.twitter or organization.discord or organization.youtube %}
+                <div class="odx-socials">
+                    {% if organization.twitter %}<a class="odx-icobtn" href="https://twitter.com/{{ organization.twitter }}" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)"><i class="fab fa-twitter" aria-hidden="true"></i></a>{% endif %}
+                    {% if organization.discord %}<a class="odx-icobtn" href="{{ organization.discord }}" target="_blank" rel="noopener noreferrer" aria-label="Discord"><i class="fab fa-discord" aria-hidden="true"></i></a>{% endif %}
+                    {% if organization.youtube %}<a class="odx-icobtn" href="{{ organization.youtube }}" target="_blank" rel="noopener noreferrer" aria-label="YouTube"><i class="fab fa-youtube" aria-hidden="true"></i></a>{% endif %}
                 </div>
-
+                {% endif %}
                 {% if can_manage_org %}
-                <div class="pb-8 flex flex-col items-end gap-3 min-w-[220px]">
-                    <a href="{% url 'organizations:org_control_plane' org_slug=organization.slug %}" class="w-full px-6 py-3 bg-delta-gold hover:brightness-110 text-black font-semibold text-sm rounded-xl transition-all flex items-center justify-center gap-2 group">
-                        <svg class="w-5 h-5 group-hover:rotate-90 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10.325 4.317c.426-1.756 2.924-1.756 3.35 0a1.724 1.724 0 002.573 1.066c1.543-.94 3.31.826 2.37 2.37a1.724 1.724 0 001.065 2.572c1.756.426 1.756 2.924 0 3.35a1.724 1.724 0 00-1.066 2.573c.94 1.543-.826 3.31-2.37 2.37a1.724 1.724 0 00-2.572 1.065c-.426 1.756-2.924 1.756-3.35 0a1.724 1.724 0 00-2.573-1.066c-1.543.94-3.31-.826-2.37-2.37a1.724 1.724 0 00-1.065-2.572c-1.756-.426-1.756-2.924 0-3.35a1.724 1.724 0 001.066-2.573c-.94-1.543.826-3.31 2.37-2.37.996.608 2.296.07 2.572-1.065z"></path><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z"></path></svg>
-                        Open Control Plane
-                    </a>
-                </div>
+                <a class="odx-btn odx-btn--primary" href="{% url 'organizations:org_control_plane' org_slug=organization.slug %}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+                    Manage organization
+                </a>
                 {% endif %}
-
-                {% if entity_links %}
-                <div class="pb-8 grid grid-cols-1 gap-2 w-full md:w-auto md:min-w-[240px]">
-                    {% for link in entity_links %}
-                    <a href="{{ link.url }}" class="px-4 py-3 rounded-xl bg-white/5 border border-white/10 hover:border-delta-electric/40 transition group">
-                        <span class="block text-xs font-tech font-bold uppercase tracking-widest text-white group-hover:text-delta-electric">{{ link.label }}</span>
-                        <span class="block text-[10px] text-slate-500 mt-0.5">{{ link.detail }}</span>
-                    </a>
-                    {% endfor %}
-                </div>
-                {% endif %}
-
             </div>
         </div>
     </header>
 
-    <div class="sticky top-20 z-40 bg-delta-base border-b border-white/10">
-        <div class="max-w-[1600px] mx-auto px-6">
-            <div class="flex items-center gap-8 overflow-x-auto no-scrollbar">
-                <a href="#overview" class="nav-link active py-4 text-sm font-tech font-semibold text-white hover:text-delta-gold transition-colors relative border-b-2 border-delta-gold">
-                    Overview
-                </a>
-                <a href="#teams" class="nav-link py-4 text-sm font-tech font-semibold whitespace-nowrap text-slate-400 hover:text-white transition-colors relative border-b-2 border-transparent hover:border-white/20">
-                    Teams <span class="bg-white/10 px-1.5 py-0.5 rounded text-xs ml-1 text-white">{{ active_teams_count }}</span>
-                </a>
-                <a href="#streams" class="nav-link py-4 text-sm font-tech font-semibold whitespace-nowrap text-slate-400 hover:text-white transition-colors relative border-b-2 border-transparent hover:border-white/20 flex items-center gap-2">
-                    Streams {% if streams %}<span class="w-1.5 h-1.5 rounded-full bg-delta-danger animate-pulse" role="img" aria-label="Live now"></span>{% endif %}
-                </a>
-                <a href="#matches" class="nav-link py-4 text-sm font-tech font-semibold whitespace-nowrap text-slate-400 hover:text-white transition-colors relative border-b-2 border-transparent hover:border-white/20">
-                    Match history {% if activity_logs %}<span class="bg-white/10 px-1.5 py-0.5 rounded text-[10px] ml-1 text-white">{{ activity_logs|length }}</span>{% endif %}
-                </a>
-                {% if can_manage_org %}
-                <a href="#finance" class="nav-link py-4 text-sm font-tech font-semibold whitespace-nowrap text-slate-400 hover:text-white transition-colors relative border-b-2 border-transparent hover:border-white/20">
-                    Financials <i class="fas fa-lock text-[10px] ml-1 opacity-50"></i>
-                </a>
-                {% endif %}
-            </div>
+    <nav class="odx-tabs" aria-label="Organization sections">
+        <div class="odx-wrap odx-tabs__row">
+            <a href="#overview" class="nav-link active">Overview</a>
+            <a href="#teams" class="nav-link">Teams <span class="odx-count">{{ active_teams_count }}</span></a>
+            <a href="#streams" class="nav-link">Streams{% if streams %} <span class="odx-livedot" role="img" aria-label="Live now"></span>{% endif %}</a>
+            <a href="#matches" class="nav-link">Match history{% if activity_logs %} <span class="odx-count">{{ activity_logs|length }}</span>{% endif %}</a>
+            {% if can_manage_org %}<a href="#finance" class="nav-link">Treasury</a>{% endif %}
+            {% if entity_links %}
+            <span class="odx-tabs__ext">
+                {% for link in entity_links %}{% if link.url != "#teams" %}<a href="{{ link.url }}">{{ link.label }}</a>{% endif %}{% endfor %}
+            </span>
+            {% endif %}
         </div>
-    </div>
+    </nav>
 
-<div class="max-w-[1920px] mx-auto px-4 sm:px-6 lg:px-8 py-8 relative z-10">
+    <div class="odx-wrap odx-grid{% if staff_members or can_manage_org %} odx-grid--rail{% endif %}">
+        <div class="odx-main">
 
-        <div class="grid grid-cols-1 lg:grid-cols-12 gap-8">
-
-            <div class="{% if staff_members or can_manage_org %}lg:col-span-9{% else %}lg:col-span-12{% endif %} space-y-12">
-
-                <section id="overview" class="animate-enter delay-200">
-                    <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4">
-
-                        <div class="glass-panel p-6 rounded-2xl border-t-2 border-t-delta-gold relative group overflow-hidden">
-                            <div class="absolute right-0 top-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-                                <svg class="w-16 h-16 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2l3.09 6.26L22 9.27l-5 4.87 1.18 6.88L12 17.77l-6.18 3.25L7 14.14 2 9.27l6.91-1.01L12 2z"/></svg>
-                            </div>
-                            <p class="text-xs text-slate-400 mb-1">Global rank</p>
-                            <div class="flex items-baseline gap-2">
-                                {% if org_empire_score.rank %}<span class="text-4xl font-tech font-bold text-white">#{{ org_empire_score.rank }}</span>{% else %}<span class="text-2xl font-tech font-semibold text-slate-300">Unranked</span>{% endif %}
-                                {% if org_empire_score.percentile %}
-                                <span class="text-xs font-mono text-delta-success flex items-center gap-1">
-                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6"></path></svg>
-                                    Top {{ org_empire_score.percentile }}%
-                                </span>
-                                {% endif %}
-                            </div>
-                            <div class="w-full bg-white/5 h-1 mt-4 rounded-full overflow-hidden">
-                                <div class="bg-delta-gold h-full" style="width: {{ org_empire_score.bar_width|default:'0' }}%"></div>
-                            </div>
-                        </div>
-
-                        {% if org_empire_score.total_earnings and org_empire_score.total_earnings != "N/A" and org_empire_score.total_earnings != "0" %}
-                        <div class="glass-panel p-6 rounded-2xl border-t-2 border-t-delta-gold relative group overflow-hidden">
-                            <div class="absolute right-0 top-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-                                <svg class="w-16 h-16 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.41 16.09V20h-2.67v-1.93c-1.71-.36-3.15-1.46-3.27-3.4h1.96c.1 1.05 1.18 1.91 2.53 1.91 1.29 0 2.13-.81 2.13-1.88 0-1.09-.92-1.49-2.6-1.92-2.31-.56-3.37-1.73-3.37-3.41 0-1.72 1.34-2.88 3.12-3.21V4h2.67v1.95c1.4.3 2.65 1.21 2.91 2.99h-1.99c-.15-.8-.92-1.53-2.12-1.53-1.16 0-1.88.75-1.88 1.63 0 .97.86 1.45 2.54 1.86 2.37.58 3.42 1.67 3.42 3.48 0 1.92-1.47 3.18-3.37 3.34z"/></svg>
-                            </div>
-                            <p class="text-xs text-slate-400 mb-1">Total earnings</p>
-                            <div class="flex items-baseline gap-2">
-                                <span class="text-4xl font-tech font-bold text-white">{{ org_empire_score.total_earnings }}</span>
-                            </div>
-                            <p class="text-[10px] text-slate-400 mt-2 font-mono">Recorded prize earnings</p>
-                        </div>
-
+            <section id="overview" class="odx-sec" aria-label="Overview">
+                <div class="odx-stats">
+                    <div class="odx-stat">
+                        <span class="odx-stat__label">Global rank</span>
+                        {% if org_empire_score.rank %}
+                        <span class="odx-stat__value">#{{ org_empire_score.rank }}</span>
+                        {% else %}
+                        <span class="odx-stat__value odx-stat__value--none">Unranked</span>
                         {% endif %}
-
-                        <div class="glass-panel p-6 rounded-2xl border-t-2 border-t-delta-gold relative group overflow-hidden">
-                            <div class="absolute right-0 top-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-                                <svg class="w-16 h-16 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z"/></svg>
-                            </div>
-                            <p class="text-xs text-slate-400 mb-1">Teams</p>
-                            <div class="flex items-baseline gap-2">
-                                <span class="text-4xl font-tech font-bold text-white">{{ active_teams_count }}</span>
-                                
-                            </div>
-                            <div class="flex -space-x-2 mt-3">
-                                {% for squad in squads|slice:":3" %}
-                                <div class="w-6 h-6 rounded-full bg-slate-800 border border-black flex items-center justify-center text-[8px]">{{ squad.name|slice:":1"|upper }}</div>
-                                {% endfor %}
-                                {% if active_teams_count > 3 %}
-                                <div class="w-6 h-6 rounded-full bg-slate-800 border border-black flex items-center justify-center text-[8px]">+{{ active_teams_count|add:"-3" }}</div>
-                                {% endif %}
-                            </div>
-                        </div>
-
-                        <div class="glass-panel p-6 rounded-2xl border-t-2 border-t-delta-gold relative group overflow-hidden">
-                            <div class="absolute right-0 top-0 p-4 opacity-5 group-hover:opacity-10 transition-opacity">
-                                <svg class="w-16 h-16 text-white" fill="currentColor" viewBox="0 0 24 24"><path d="M20.2 2H3.8L2 4.2l1.6 1.8H5v5c0 3.86 3.14 7 7 7s7-3.14 7-7V6h1.4L22 4.2 20.2 2zm-7 13c-2.76 0-5-2.24-5-5V6h10v4c0 2.76-2.24 5-5 5zM4 4l.9 1h-.9V4zm16 1l-.9-1h.9v1z"/></svg>
-                            </div>
-                            <p class="text-xs text-slate-400 mb-1">Trophies</p>
-                            <div class="flex items-baseline gap-2">
-                                <span class="text-4xl font-tech font-bold text-white">{{ org_empire_score.trophies|default:"0" }}</span>
-                                {% if org_empire_score.trophies_this_season %}
-                                <span class="text-xs text-delta-gold font-mono mb-1"><i class="fas fa-plus"></i> {{ org_empire_score.trophies_this_season }} this season</span>
-                                {% endif %}
-                            </div>
-                            <p class="text-[10px] text-slate-400 mt-2 font-mono">{{ org_empire_score.major_titles|default:"0" }} major titles</p>
-                        </div>
-
+                        {% if org_empire_score.percentile %}<span class="odx-stat__note odx-up">Top {{ org_empire_score.percentile }}%</span>{% else %}<span class="odx-stat__note odx-stat__note--hint">Ranks come from tournament results</span>{% endif %}
                     </div>
-                </section>
-
-                <section id="teams">
-                    <div class="flex items-center justify-between mb-6">
-                        <div class="flex items-center gap-4">
-                            <h2 class="text-2xl font-tech font-semibold text-white">Teams</h2>
-                        </div>
+                    {% if org_empire_score.total_earnings and org_empire_score.total_earnings != "N/A" and org_empire_score.total_earnings != "0" %}
+                    <div class="odx-stat">
+                        <span class="odx-stat__label">Prize earnings</span>
+                        <span class="odx-stat__value">{{ org_empire_score.total_earnings }}</span>
+                        <span class="odx-stat__note">Recorded prize money</span>
                     </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                        {% for squad in squads %}
-                        <div class="glass-panel rounded-2xl overflow-hidden group border border-white/5 hover:border-white/30 transition-colors duration-300">
-                            <div class="h-40 bg-slate-900 relative">
-                                {% if squad.team.logo %}
-                                <img src="{{ squad.team.logo|safe_file_url }}" class="w-full h-full object-cover opacity-60 group-hover:scale-105 transition-transform duration-700" alt="">
-                                {% else %}
-                                <div class="w-full h-full bg-gradient-to-br from-delta-surface to-delta-base flex items-center justify-center">
-                                    <span class="text-5xl font-tech font-bold text-white/10">{{ squad.game_short_code|default:squad.game_label|slice:":3"|upper }}</span>
-                                </div>
-                                {% endif %}
-                                <div class="absolute inset-0 bg-gradient-to-t from-delta-highlight to-transparent"></div>
-
-                                <div class="absolute -bottom-8 left-6 w-20 h-20 bg-delta-surface rounded-2xl border-4 border-delta-highlight shadow-2xl flex items-center justify-center z-10 group-hover:border-delta-electric transition-colors overflow-hidden">
-                                    {% if squad.game_icon %}
-                                    <img src="{{ squad.game_icon }}" class="w-full h-full object-cover" alt="{{ squad.game_label }}">
-                                    {% else %}
-                                    <span class="text-2xl font-tech font-bold text-white">{{ squad.game_short_code|default:squad.game_label|slice:":3"|upper }}</span>
-                                    {% endif %}
-                                </div>
-
-                                {% if squad.game_label and squad.game_label != "—" %}
-                                <div class="absolute top-3 right-3 px-2.5 py-1 rounded-lg bg-black/60 backdrop-blur-sm border border-white/10">
-                                    <span class="text-[10px] font-mono font-bold text-delta-electric uppercase tracking-wider">{{ squad.game_short_code|default:squad.game_label }}</span>
-                                </div>
-                                {% endif %}
-                            </div>
-
-                            <div class="pt-10 px-6 pb-6">
-                                <div class="flex justify-between items-start mb-4">
-                                    <div>
-                                        <a href="{% url 'organizations:org_team_detail' organization.slug squad.team_slug %}" 
-                                           class="inline-block py-2 text-xl font-tech font-semibold text-white group-hover:text-delta-gold transition-colors">
-                                            {{ squad.team_name }}
-                                        </a>
-                                        <p class="text-xs text-slate-400 font-mono">{{ squad.game_label }}</p>
-                                    </div>
-                                </div>
-
-                                {% if squad.rank or squad.tier != 'UNRANKED' or squad.score %}
-                                <div class="grid grid-cols-2 gap-4 mb-4 border-t border-white/5 pt-4">
-                                    {% if squad.rank %}
-                                    <div class="bg-white/5 rounded-lg p-3 border border-white/5">
-                                        <div class="text-xs text-slate-400 mb-1">Global rank</div>
-                                        <div class="text-sm font-bold text-delta-gold">#{{ squad.rank }}</div>
-                                    </div>
-                                    {% endif %}
-                                    {% if squad.tier != 'UNRANKED' %}
-                                    <div class="bg-white/5 rounded-lg p-3 border border-white/5">
-                                        <div class="text-xs text-slate-400 mb-1">Tier</div>
-                                        <div class="text-sm font-bold text-white">{{ squad.tier }}</div>
-                                    </div>
-                                    {% endif %}
-                                    {% if squad.score %}
-                                    <div class="bg-white/5 rounded-lg p-3 border border-white/5">
-                                        <div class="text-xs text-slate-400 mb-1">{{ brand.features.ranking_points }}</div>
-                                        <div class="text-sm font-bold text-delta-electric">{{ squad.score }}</div>
-                                    </div>
-                                    {% endif %}
-                                </div>
-                                {% endif %}
-
-                                <div class="flex items-center justify-between">
-                                    <div class="text-xs text-slate-400">
-                                        <a href="{% url 'organizations:org_team_detail' organization.slug squad.team_slug %}" 
-                                           class="inline-flex items-center min-h-[44px] font-semibold text-delta-gold hover:underline">
-                                            View team
-                                        </a>
-                                    </div>
-                                </div>
-                            </div>
-                        </div>
-                        {% empty %}
-                        <div class="col-span-2 glass-panel p-12 rounded-2xl text-center">
-                            <svg class="w-16 h-16 mx-auto text-slate-700 mb-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z"></path></svg>
-                            <p class="text-slate-300">No active teams yet.</p>
-                        </div>
-                        {% endfor %}
-
-                    </div>
-                </section>
-
-                <section id="streams">
-                    <div class="flex items-center gap-2 mb-4">
-                        <span class="w-2 h-2 rounded-full bg-delta-danger animate-pulse"></span>
-                        <h3 class="text-sm font-semibold text-slate-300">Live now</h3>
-                    </div>
-
-                    {% if not streams %}<p class="text-sm text-slate-400">No streams are live right now.</p>{% endif %}
-                    <div class="flex gap-4 overflow-x-auto pb-4 no-scrollbar">
-                        {% for stream in streams %}
-                        <div class="min-w-[280px] h-40 bg-gradient-to-br from-slate-900 to-black rounded-xl overflow-hidden relative border border-white/10 hover:border-delta-electric/50 transition-colors group cursor-pointer">
-                            <img src="{{ stream.thumbnail_url }}" class="w-full h-full object-cover opacity-60 group-hover:scale-105 transition-transform duration-500" alt="">
-                            <div class="absolute inset-0 bg-gradient-to-t from-black/80 to-transparent"></div>
-
-                            <div class="absolute top-3 left-3 bg-delta-danger text-white text-[10px] font-bold px-2 py-1 rounded uppercase tracking-wider shadow-lg animate-pulse">LIVE</div>
-
-                            <div class="absolute top-3 right-3 bg-black/60 backdrop-blur-md px-2 py-1 rounded flex items-center gap-1 text-white text-[10px] font-mono border border-white/10">
-                                <svg class="w-3 h-3" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm-2 15l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z"/></svg>
-                                {{ stream.viewers|default:"0" }}
-                            </div>
-
-                            <div class="absolute bottom-3 left-3 right-3 flex items-center gap-2">
-                                <img src="{{ stream.streamer_avatar }}" class="w-8 h-8 rounded-full border-2 border-delta-electric shadow-lg" alt="">
-                                <div class="flex-1 min-w-0">
-                                    <div class="text-xs font-bold text-white truncate">{{ stream.streamer_name|default:"Streamer" }}</div>
-                                    <div class="text-[10px] text-slate-400 truncate">{{ stream.title|default:"Live Stream" }}</div>
-                                </div>
-                            </div>
-                        </div>
-                        {% endfor %}
-
-                    </div>
-                </section>
-
-                <section id="matches">
-                     <div class="flex items-center justify-between mb-6">
-                        <h2 class="text-2xl font-tech font-semibold text-white flex items-center gap-3">
-                            Match history
-                        </h2>
-                    </div>
-
-                    <div class="glass-panel rounded-2xl overflow-hidden border border-white/10">
-                        <div class="overflow-x-auto max-h-[600px] custom-scrollbar" role="region" aria-label="Match history table" tabindex="0">
-                            <table class="w-full text-left text-sm border-collapse">
-                                <thead class="bg-delta-surface sticky top-0 z-10 border-b border-white/10 text-sm text-slate-300">
-                                    <tr>
-                                        <th class="p-4 font-bold w-32">Status</th>
-                                        <th class="p-4 font-bold">Date</th>
-                                        <th class="p-4 font-bold">Team</th>
-                                        <th class="p-4 font-bold">Event</th>
-                                        <th class="p-4 font-bold">Opponent</th>
-                                        <th class="p-4 font-bold">Score</th>
-                                        <th class="p-4 font-bold text-right">Prize</th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-white/5 text-slate-300 font-corp">
-                                    {% for log in activity_logs %}
-                                    <tr class="hover:bg-white/5 transition-colors">
-                                        <td class="p-4"><span class="text-[10px] font-bold text-slate-500">{{ log.status }}</span></td>
-                                        <td class="p-4 text-xs font-mono">{{ log.date|date:"M d" }}</td>
-                                        <td class="p-4 flex items-center gap-2"><span class="w-2 h-2 rounded-full bg-delta-gold"></span> {{ log.squad }}</td>
-                                        <td class="p-4 text-xs text-slate-400">{{ log.event }}</td>
-                                        <td class="p-4">{{ log.opponent }}</td>
-                                        <td class="p-4 font-mono font-bold">{{ log.score }}</td>
-                                        <td class="p-4 text-right font-mono text-white">{{ log.prize }}</td>
-                                    </tr>
-                                    {% empty %}
-                                    <tr>
-                                        <td colspan="7" class="p-12 text-center text-slate-500 font-mono">
-                                            <svg class="w-12 h-12 mx-auto mb-4 text-slate-700" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"></path></svg>
-                                            No matches played yet.
-                                        </td>
-                                    </tr>
-                                    {% endfor %}
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </section>
-
-            </div>
-
-{% if staff_members or can_manage_org %}
-<div class="lg:col-span-3 space-y-8">
-
-                {% if can_manage_org %}
-                <div id="finance" class="glass-panel p-6 rounded-2xl border border-delta-gold/20 relative overflow-hidden group">
-                    <div class="absolute top-0 right-0 p-8 opacity-5 text-delta-gold transform rotate-12 group-hover:scale-110 transition-transform duration-700">
-                        <svg class="w-32 h-32" fill="currentColor" viewBox="0 0 24 24"><path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1.41 16.09V20h-2.67v-1.93c-1.71-.36-3.15-1.46-3.27-3.4h1.96c.1 1.05 1.18 1.91 2.53 1.91 1.29 0 2.13-.81 2.13-1.88 0-1.09-.92-1.49-2.6-1.92-2.31-.56-3.37-1.73-3.37-3.41 0-1.72 1.34-2.88 3.12-3.21V4h2.67v1.95c1.4.3 2.65 1.21 2.91 2.99h-1.99c-.15-.8-.92-1.53-2.12-1.53-1.16 0-1.88.75-1.88 1.63 0 .97.86 1.45 2.54 1.86 2.37.58 3.42 1.67 3.42 3.48 0 1.92-1.47 3.18-3.37 3.34z"/></svg>
-                    </div>
-
-                    <div class="flex items-center justify-between mb-6 relative z-10">
-                        <h3 class="text-xs font-bold text-delta-gold uppercase tracking-widest flex items-center gap-2">
-                            <span class="w-1.5 h-1.5 bg-delta-gold rounded-full animate-pulse"></span> Treasury
-                        </h3>
-                        <span class="text-[9px] bg-delta-gold/10 text-delta-gold border border-delta-gold/20 px-2 py-0.5 rounded font-mono">SECURE</span>
-                    </div>
-
-                    <div class="relative z-10">
-                        <span class="text-[10px] text-slate-400 font-mono uppercase">Available Liquidity</span>
-                        <div class="flex items-baseline gap-2 mt-1 mb-6">
-                            <span class="text-4xl font-mono font-bold text-white tracking-tighter">{{ treasury_balance|default:"0.00" }}</span>
-                            <span class="text-xs text-slate-500 font-mono">{{ organization.profile.currency|default:"BDT" }}</span>
-                        </div>
-
-                        <div class="space-y-3 border-t border-white/5 pt-4 mb-6">
-                            <div class="flex justify-between items-center text-xs">
-                                <span class="text-slate-400">Pending Payouts</span>
-                                <span class="text-white font-mono">{{ pending_payouts|default:"0.00" }}</span>
-                            </div>
-                            <div class="flex justify-between items-center text-xs">
-                                <span class="text-slate-400">Last Withdrawal</span>
-                                <span class="text-slate-500 font-mono">{% if last_withdrawal_date %}{{ last_withdrawal_date|timesince }} ago{% else %}No withdrawals yet{% endif %}</span>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-2 gap-3">
-                            <button class="py-3 bg-delta-gold hover:bg-white text-black font-tech font-bold uppercase tracking-widest text-xs rounded shadow-glow-gold transition-all">
-                                Withdraw
-                            </button>
-                            <button class="py-3 bg-white/5 hover:bg-white/10 border border-white/10 text-white font-tech font-bold uppercase tracking-widest text-xs rounded transition-all">
-                                History
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                {% endif %}
-
-                {% if staff_members or can_manage_org %}
-                <div class="glass-panel p-6 rounded-2xl border border-white/5">
-                    <div class="flex items-center justify-between mb-6">
-                        <h3 class="text-sm font-semibold text-slate-300">Staff</h3>
-                        {% if can_manage_org %}<button id="editStaffBtn" class="text-[10px] text-delta-electric font-bold uppercase hover:underline">Edit Staff</button>{% endif %}
-                    </div>
-
-                    <div class="space-y-4" id="staffList">
-                        {% for staff in staff_members %}
-                        <div class="flex items-center gap-3 group cursor-pointer" data-member-id="{{ staff.id }}" data-member-username="{{ staff.username }}" data-member-role="{{ staff.role }}">
-                            <div class="w-10 h-10 rounded-lg bg-delta-surface p-0.5 border border-{% if staff.is_ceo %}delta-gold{% else %}white{% endif %}/30">
-                                <img src="{{ staff.avatar|safe_file_url:"/static/img/user_avatar/default-avatar.png" }}" class="w-full h-full rounded bg-black" alt="">
-                            </div>
-                            <div class="flex-1">
-                                <div class="flex items-center gap-2">
-                                    <span class="text-sm font-bold text-white group-hover:text-delta-gold transition-colors">{{ staff.username }}</span>
-                                    {% if staff.is_ceo %}
-                                    <svg class="w-3 h-3 text-delta-gold" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"></path></svg>
-                                    {% endif %}
-                                </div>
-                                <span class="text-[10px] text-{% if staff.is_ceo %}delta-gold{% else %}slate-500{% endif %} font-mono uppercase">{{ staff.role }}</span>
-                            </div>
-                            {% if can_manage_org and not staff.is_ceo %}
-                            <div class="member-actions hidden flex items-center gap-1">
-                                <button class="btn-change-role p-1.5 rounded bg-white/5 hover:bg-delta-electric/20 text-slate-400 hover:text-delta-electric transition" title="Change Role">
-                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M11 5H6a2 2 0 00-2 2v11a2 2 0 002 2h11a2 2 0 002-2v-5m-1.414-9.414a2 2 0 112.828 2.828L11.828 15H9v-2.828l8.586-8.586z"></path></svg>
-                                </button>
-                                <button class="btn-remove-member p-1.5 rounded bg-white/5 hover:bg-red-500/20 text-slate-400 hover:text-red-400 transition" title="Remove">
-                                    <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16"></path></svg>
-                                </button>
-                            </div>
-                            {% endif %}
-                        </div>
-                        {% empty %}
-                        <div class="text-center py-6">
-                            <p class="text-sm text-slate-400">No staff listed.</p>
-                        </div>
-                        {% endfor %}
-                    </div>
-
-                    {% if can_manage_org %}
-                    <button id="inviteStaffBtn" class="w-full mt-6 py-3 border border-white/10 rounded-lg text-xs font-bold text-slate-400 uppercase tracking-widest hover:bg-white/5 hover:text-white transition-all flex items-center justify-center gap-2">
-                        <svg class="w-3 h-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"></path></svg>
-                        Invite Staff
-                    </button>
                     {% endif %}
+                    <div class="odx-stat">
+                        <span class="odx-stat__label">Teams</span>
+                        <span class="odx-stat__value">{{ active_teams_count }}</span>
+                        {% if squads %}
+                        <span class="odx-stack" aria-hidden="true">
+                            {% for squad in squads|slice:":4" %}<span class="odx-stack__item">{% if squad.team.logo %}<img src="{{ squad.team.logo|safe_file_url }}" alt="">{% else %}{{ squad.team_name|slice:":1"|upper }}{% endif %}</span>{% endfor %}
+                            {% if active_teams_count > 4 %}<span class="odx-stack__item odx-stack__more">+{{ active_teams_count|add:"-4" }}</span>{% endif %}
+                        </span>
+                        {% else %}
+                        <span class="odx-stat__note">No teams yet</span>
+                        {% endif %}
+                    </div>
+                    <div class="odx-stat">
+                        <span class="odx-stat__label">Trophies</span>
+                        <span class="odx-stat__value">{{ org_empire_score.trophies|default:"0" }}</span>
+                        <span class="odx-stat__note">{% if org_empire_score.trophies_this_season %}+{{ org_empire_score.trophies_this_season }} this season · {% endif %}{{ org_empire_score.major_titles|default:"0" }} major title{{ org_empire_score.major_titles|default:0|pluralize }}</span>
+                    </div>
+                </div>
+            </section>
+
+            <section id="teams" class="odx-sec">
+                <div class="odx-sec__head">
+                    <h2>Teams</h2>
+                    <span class="odx-sec__hint">{{ active_teams_count }} active</span>
+                </div>
+                {% if squads %}
+                <div class="odx-teams">
+                    {% for squad in squads %}
+                    <a class="odx-team" href="{% url 'organizations:org_team_detail' organization.slug squad.team_slug %}">
+                        <span class="odx-team__crest">
+                            {% if squad.team.logo %}<img src="{{ squad.team.logo|safe_file_url }}" alt="">{% else %}<span aria-hidden="true">{{ squad.team_name|slice:":2"|upper }}</span>{% endif %}
+                        </span>
+                        <span class="odx-team__body">
+                            <span class="odx-team__name">{{ squad.team_name }}</span>
+                            {% if squad.game_label and squad.game_label != "—" %}
+                            <span class="odx-team__game">
+                                {% if squad.game_icon %}<img src="{{ squad.game_icon }}" alt="">{% endif %}{{ squad.game_label }}
+                            </span>
+                            {% endif %}
+                            {% if squad.rank or squad.tier != 'UNRANKED' or squad.score %}
+                            <span class="odx-team__facts">
+                                {% if squad.rank %}<span class="odx-chip odx-chip--gold">Rank #{{ squad.rank }}</span>{% endif %}
+                                {% if squad.tier != 'UNRANKED' %}<span class="odx-chip">{{ squad.tier|title }}</span>{% endif %}
+                                {% if squad.score %}<span class="odx-chip">{{ squad.score }} {{ brand.features.ranking_points }}</span>{% endif %}
+                            </span>
+                            {% endif %}
+                        </span>
+                        <svg class="odx-team__go" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg>
+                    </a>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="odx-empty">
+                    <p class="odx-empty__title">No active teams yet</p>
+                    <p>{% if can_manage_org %}Add a team from Manage organization and it shows up here.{% else %}Teams this organization fields will show up here.{% endif %}</p>
                 </div>
                 {% endif %}
+            </section>
+
+            <section id="streams" class="odx-sec">
+                <div class="odx-sec__head">
+                    <h2>Live now</h2>
+                    {% if streams %}<span class="odx-live">Live</span>{% endif %}
+                </div>
+                {% if streams %}
+                <div class="odx-streams">
+                    {% for stream in streams %}
+                    <div class="odx-stream">
+                        <img class="odx-stream__thumb" src="{{ stream.thumbnail_url }}" alt="">
+                        <span class="odx-stream__badge">Live</span>
+                        <span class="odx-stream__viewers">{{ stream.viewers|default:"0" }} watching</span>
+                        <div class="odx-stream__foot">
+                            <img src="{{ stream.streamer_avatar }}" alt="">
+                            <span>
+                                <span class="odx-stream__name">{{ stream.streamer_name|default:"Streamer" }}</span>
+                                <span class="odx-stream__title">{{ stream.title|default:"Live stream" }}</span>
+                            </span>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <p class="odx-quiet">Nobody from {{ organization.name }} is streaming right now.</p>
+                {% endif %}
+            </section>
+
+            <section id="matches" class="odx-sec">
+                <div class="odx-sec__head">
+                    <h2>Match history</h2>
+                </div>
+                {% if activity_logs %}
+                <div class="odx-card odx-tablewrap" role="region" aria-label="Match history" tabindex="0">
+                    <table class="odx-table">
+                        <thead>
+                            <tr><th>Result</th><th>Date</th><th>Team</th><th>Event</th><th>Opponent</th><th>Score</th><th class="odx-r">Prize</th></tr>
+                        </thead>
+                        <tbody>
+                            {% for log in activity_logs %}
+                            <tr>
+                                <td data-label="Result"><span class="odx-chip">{{ log.status }}</span></td>
+                                <td data-label="Date" class="odx-num">{{ log.date|date:"M d" }}</td>
+                                <td data-label="Team" class="odx-strong">{{ log.squad }}</td>
+                                <td data-label="Event" class="odx-mutedcell">{{ log.event }}</td>
+                                <td data-label="Opponent">{{ log.opponent }}</td>
+                                <td data-label="Score" class="odx-num odx-strong">{{ log.score }}</td>
+                                <td data-label="Prize" class="odx-num odx-r">{{ log.prize }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="odx-empty">
+                    <p class="odx-empty__title">No matches played yet</p>
+                    <p>Results from tournaments this organization's teams play in will be listed here.</p>
+                </div>
+                {% endif %}
+            </section>
+
+        </div>
+
+        {% if staff_members or can_manage_org %}
+        <aside class="odx-rail">
+
+            {% if can_manage_org %}
+            <div id="finance" class="odx-card odx-treasury" role="region" aria-labelledby="odx-treasury-h">
+                <div class="odx-card__head">
+                    <h3 id="odx-treasury-h">Treasury</h3>
+                    <span class="odx-tag">Staff only</span>
+                </div>
+                <span class="odx-bal__label">Available balance</span>
+                <div class="odx-bal">
+                    <span class="odx-bal__num">{{ treasury_balance|default:"0.00" }}</span>
+                    <span class="odx-bal__cur">{{ organization.profile.currency|default:"BDT" }}</span>
+                </div>
+                <dl class="odx-kv">
+                    <div><dt>Pending payouts</dt><dd>{{ pending_payouts|default:"0.00" }}</dd></div>
+                    <div><dt>Last withdrawal</dt><dd>{% if last_withdrawal_date %}{{ last_withdrawal_date|timesince }} ago{% else %}None yet{% endif %}</dd></div>
+                </dl>
+                <a class="odx-btn odx-btn--quiet odx-btn--block" href="{% url 'organizations:org_control_plane' org_slug=organization.slug %}#finance">Withdrawals and history</a>
+            </div>
+            {% endif %}
+
+            <section class="odx-card" aria-labelledby="odx-staff-h">
+                <div class="odx-card__head">
+                    <h3 id="odx-staff-h">Staff</h3>
+                    {% if can_manage_org %}<button type="button" id="editStaffBtn" class="odx-link">Edit</button>{% endif %}
+                </div>
+
+                <ul class="odx-staff" id="staffList">
+                    {% for staff in staff_members %}
+                    <li class="odx-person" data-member-id="{{ staff.id }}" data-member-username="{{ staff.username }}" data-member-role="{{ staff.role }}">
+                        <img class="odx-person__av{% if staff.is_ceo %} odx-person__av--ceo{% endif %}" src="{{ staff.avatar|safe_file_url:"/static/img/user_avatar/default-avatar.png" }}" alt="">
+                        <span class="odx-person__body">
+                            <span class="odx-person__name">{{ staff.username }}</span>
+                            <span class="odx-person__role{% if staff.is_ceo %} odx-person__role--ceo{% endif %}">{% if staff.is_ceo %}CEO{% else %}{{ staff.role|title }}{% endif %}</span>
+                        </span>
+                        {% if can_manage_org and not staff.is_ceo %}
+                        <span class="member-actions hidden odx-person__actions">
+                            <button type="button" class="btn-change-role odx-icobtn odx-icobtn--sm" aria-label="Change role for {{ staff.username }}" title="Change role">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
+                            </button>
+                            <button type="button" class="btn-remove-member odx-icobtn odx-icobtn--sm odx-icobtn--danger" aria-label="Remove {{ staff.username }}" title="Remove">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
+                            </button>
+                        </span>
+                        {% endif %}
+                    </li>
+                    {% empty %}
+                    <li class="odx-quiet">No staff listed yet.</li>
+                    {% endfor %}
+                </ul>
 
                 {% if can_manage_org %}
-                <div class="glass-panel p-6 rounded-2xl border border-white/5">
-                    <div class="flex items-center justify-between mb-6">
-                        <h3 class="text-xs font-bold text-slate-400 uppercase tracking-widest">Pending Actions</h3>
-                        {% if pending_actions_count %}<span class="px-2 py-0.5 rounded bg-delta-danger/20 text-delta-danger text-[10px] font-bold border border-delta-danger/30">{{ pending_actions_count }} New</span>{% endif %}
-                    </div>
-
-                    <div class="space-y-4">
-                        {% for action in pending_actions %}
-                        <div class="p-3 bg-white/5 rounded-lg border border-white/5 hover:bg-white/10 transition-colors cursor-pointer">
-                            <div class="flex gap-3 mb-3">
-                                <div class="w-8 h-8 rounded bg-black flex items-center justify-center text-delta-electric shrink-0">
-                                    <svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                                </div>
-                                <div class="flex-1 min-w-0">
-                                    <p class="text-xs text-white leading-tight mb-1">{{ action.message }}</p>
-                                    <span class="text-[10px] text-slate-500 font-mono">{{ action.created_at|timesince }} ago</span>
-                                </div>
-                            </div>
-                        </div>
-                        {% empty %}
-                        <div class="text-center py-8">
-                            <svg class="w-10 h-10 mx-auto text-slate-700 mb-3" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
-                            <p class="text-xs text-slate-500 font-mono">No pending actions</p>
-                            <p class="text-[10px] text-slate-600 font-mono mt-1">All caught up!</p>
-                        </div>
-                        {% endfor %}
-                    </div>
-                </div>
+                <button type="button" id="inviteStaffBtn" class="odx-btn odx-btn--quiet odx-btn--block">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
+                    Add staff member
+                </button>
                 {% endif %}
+            </section>
 
-                {# Partners, merch and media-kit panels were placeholders for features that do not exist; they are not shown. #}
+            {% if can_manage_org %}
+            <section class="odx-card" aria-labelledby="odx-todo-h">
+                <div class="odx-card__head">
+                    <h3 id="odx-todo-h">Needs attention</h3>
+                    {% if pending_actions_count %}<span class="odx-tag odx-tag--alert">{{ pending_actions_count }} new</span>{% endif %}
+                </div>
+                {% if pending_actions %}
+                <ul class="odx-todo">
+                    {% for action in pending_actions %}
+                    <li>
+                        <span class="odx-todo__msg">{{ action.message }}</span>
+                        <span class="odx-todo__when">{{ action.created_at|timesince }} ago</span>
+                    </li>
+                    {% endfor %}
+                </ul>
+                {% else %}
+                <p class="odx-quiet odx-quiet--ok">
+                    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.7-9.3a1 1 0 00-1.4-1.4L9 10.6 7.7 9.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4z" clip-rule="evenodd"/></svg>
+                    You're all caught up.
+                </p>
+                {% endif %}
+            </section>
+            {% endif %}
 
-            </div>
-{% endif %}
-        </div>
+        </aside>
+        {% endif %}
     </div>
 
 </div>
 
 {% if can_manage_org %}
-<!-- ==================== MEMBER MANAGEMENT MODALS ==================== -->
-
-<!-- Add Member Modal -->
-<div id="addMemberModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/70 backdrop-blur-sm">
-    <div class="bg-[#12121A] border border-white/10 rounded-2xl p-8 w-full max-w-md shadow-2xl mx-4">
-        <div class="flex items-center justify-between mb-6">
-            <h3 class="text-lg font-tech font-bold text-white uppercase tracking-wider">Add Staff Member</h3>
-            <button type="button" class="modal-close text-slate-400 hover:text-white transition"><i class="fas fa-times"></i></button>
+<!-- Staff management dialogs: the page script opens and closes them by id. -->
+<div id="addMemberModal" class="odx-modal tl hidden" role="dialog" aria-modal="true" aria-labelledby="addMemberTitle">
+    <div class="odx-modal__panel">
+        <div class="odx-modal__head">
+            <h3 id="addMemberTitle">Add a staff member</h3>
+            <button type="button" class="modal-close odx-icobtn odx-icobtn--sm" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
-        <form id="addMemberForm" class="space-y-4">
-            <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Username</label>
-                <input type="text" id="newMemberUsername" class="w-full px-4 py-3 bg-black/50 border border-white/10 rounded-lg text-white text-sm focus:border-delta-gold focus:outline-none" placeholder="Enter username" required>
-            </div>
-            <div>
-                <label class="block text-xs font-bold text-slate-400 uppercase tracking-widest mb-2">Role</label>
-                <select id="newMemberRole" class="w-full px-4 py-3 bg-black/50 border border-white/10 rounded-lg text-white text-sm focus:border-delta-gold focus:outline-none appearance-none">
-                    <option value="MANAGER">Manager</option>
-                    <option value="SCOUT">Scout</option>
-                    <option value="ANALYST">Analyst</option>
-                </select>
-            </div>
-            <div id="addMemberError" class="hidden p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-xs text-red-300 font-mono"></div>
-            <div class="flex gap-3 pt-2">
-                <button type="button" class="modal-close flex-1 py-3 bg-white/5 border border-white/10 text-slate-400 rounded-lg text-sm font-bold uppercase hover:bg-white/10 transition">Cancel</button>
-                <button type="submit" class="flex-1 py-3 bg-delta-gold text-black rounded-lg text-sm font-bold uppercase hover:bg-yellow-400 transition">Add Member</button>
+        <form id="addMemberForm" class="odx-form">
+            <label class="odx-field">
+                <span>Username</span>
+                <input type="text" id="newMemberUsername" class="odx-input" placeholder="Their OwnLobby username" autocomplete="off" required>
+            </label>
+            <label class="odx-field">
+                <span>Role</span>
+                <span class="odx-select">
+                    <select id="newMemberRole" class="odx-input">
+                        <option value="MANAGER">Manager</option>
+                        <option value="SCOUT">Scout</option>
+                        <option value="ANALYST">Analyst</option>
+                    </select>
+                </span>
+            </label>
+            <div id="addMemberError" class="hidden odx-error" role="alert"></div>
+            <div class="odx-modal__actions">
+                <button type="button" class="modal-close odx-btn odx-btn--quiet">Cancel</button>
+                <button type="submit" class="odx-btn odx-btn--primary">Add to staff</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Change Role Modal -->
-<div id="changeRoleModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/70 backdrop-blur-sm">
-    <div class="bg-[#12121A] border border-white/10 rounded-2xl p-8 w-full max-w-md shadow-2xl mx-4">
-        <div class="flex items-center justify-between mb-6">
-            <h3 class="text-lg font-tech font-bold text-white uppercase tracking-wider">Change Role</h3>
-            <button type="button" class="modal-close text-slate-400 hover:text-white transition"><i class="fas fa-times"></i></button>
+<div id="changeRoleModal" class="odx-modal tl hidden" role="dialog" aria-modal="true" aria-labelledby="changeRoleTitle">
+    <div class="odx-modal__panel">
+        <div class="odx-modal__head">
+            <h3 id="changeRoleTitle">Change role</h3>
+            <button type="button" class="modal-close odx-icobtn odx-icobtn--sm" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
-        <form id="changeRoleForm" class="space-y-4">
+        <form id="changeRoleForm" class="odx-form">
             <input type="hidden" id="changeMemberId">
-            <p class="text-sm text-slate-300">Update role for <strong id="changeMemberName" class="text-white"></strong>:</p>
-            <div>
-                <select id="changeRoleSelect" class="w-full px-4 py-3 bg-black/50 border border-white/10 rounded-lg text-white text-sm focus:border-delta-gold focus:outline-none appearance-none">
-                    <option value="MANAGER">Manager</option>
-                    <option value="SCOUT">Scout</option>
-                    <option value="ANALYST">Analyst</option>
-                </select>
-            </div>
-            <div id="changeRoleError" class="hidden p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-xs text-red-300 font-mono"></div>
-            <div class="flex gap-3 pt-2">
-                <button type="button" class="modal-close flex-1 py-3 bg-white/5 border border-white/10 text-slate-400 rounded-lg text-sm font-bold uppercase hover:bg-white/10 transition">Cancel</button>
-                <button type="submit" class="flex-1 py-3 bg-delta-electric text-black rounded-lg text-sm font-bold uppercase hover:brightness-110 transition">Update Role</button>
+            <p class="odx-modal__text">New role for <strong id="changeMemberName"></strong></p>
+            <label class="odx-field">
+                <span>Role</span>
+                <span class="odx-select">
+                    <select id="changeRoleSelect" class="odx-input">
+                        <option value="MANAGER">Manager</option>
+                        <option value="SCOUT">Scout</option>
+                        <option value="ANALYST">Analyst</option>
+                    </select>
+                </span>
+            </label>
+            <div id="changeRoleError" class="hidden odx-error" role="alert"></div>
+            <div class="odx-modal__actions">
+                <button type="button" class="modal-close odx-btn odx-btn--quiet">Cancel</button>
+                <button type="submit" class="odx-btn odx-btn--primary">Save role</button>
             </div>
         </form>
     </div>
 </div>
 
-<!-- Remove Member Modal -->
-<div id="removeMemberModal" class="fixed inset-0 z-50 hidden flex items-center justify-center bg-black/70 backdrop-blur-sm">
-    <div class="bg-[#12121A] border border-white/10 rounded-2xl p-8 w-full max-w-md shadow-2xl mx-4">
-        <div class="flex items-center justify-between mb-6">
-            <h3 class="text-lg font-tech font-bold text-white uppercase tracking-wider text-delta-danger">Remove Member</h3>
-            <button type="button" class="modal-close text-slate-400 hover:text-white transition"><i class="fas fa-times"></i></button>
+<div id="removeMemberModal" class="odx-modal tl hidden" role="dialog" aria-modal="true" aria-labelledby="removeMemberTitle">
+    <div class="odx-modal__panel">
+        <div class="odx-modal__head">
+            <h3 id="removeMemberTitle">Remove from staff</h3>
+            <button type="button" class="modal-close odx-icobtn odx-icobtn--sm" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
         </div>
-        <p class="text-sm text-slate-300 mb-6">Are you sure you want to remove <strong id="removeMemberName" class="text-white"></strong> from the organization? This action cannot be undone.</p>
-        <div id="removeMemberError" class="hidden mb-4 p-3 rounded-lg border border-red-500/30 bg-red-500/10 text-xs text-red-300 font-mono"></div>
-        <div class="flex gap-3">
-            <button type="button" class="modal-close flex-1 py-3 bg-white/5 border border-white/10 text-slate-400 rounded-lg text-sm font-bold uppercase hover:bg-white/10 transition">Cancel</button>
-            <button type="button" id="confirmRemoveBtn" class="flex-1 py-3 bg-red-600 text-white rounded-lg text-sm font-bold uppercase hover:bg-red-500 transition">Remove</button>
+        <p class="odx-modal__text">Remove <strong id="removeMemberName"></strong> from this organization's staff? They lose staff access right away.</p>
+        <div id="removeMemberError" class="hidden odx-error" role="alert"></div>
+        <div class="odx-modal__actions">
+            <button type="button" class="modal-close odx-btn odx-btn--quiet">Cancel</button>
+            <button type="button" id="confirmRemoveBtn" class="odx-btn odx-btn--danger">Remove</button>
         </div>
     </div>
 </div>
@@ -823,9 +410,11 @@
         const links = document.querySelectorAll('.nav-link');
         const orgRoot = document.getElementById('org-detail-root');
 
+        let spyPausedUntil = 0;  // a clicked tab wins over the scroll spy while the smooth scroll runs (short pages never reach the band)
         links.forEach(link => {
             link.addEventListener('click', (e) => {
                 e.preventDefault();
+                spyPausedUntil = Date.now() + 1200;
 
                 // Update UI
                 links.forEach(l => {
@@ -860,6 +449,7 @@
         };
 
         const observer = new IntersectionObserver((entries) => {
+            if (Date.now() < spyPausedUntil) return;
             entries.forEach(entry => {
                 if (entry.isIntersecting) {
                     const id = entry.target.getAttribute('id');
@@ -928,7 +518,7 @@
         if (editStaffBtn) {
             editStaffBtn.addEventListener('click', () => {
                 editMode = !editMode;
-                editStaffBtn.textContent = editMode ? 'Done' : 'Edit Staff';
+                editStaffBtn.textContent = editMode ? 'Done' : 'Edit';
                 document.querySelectorAll('.member-actions').forEach(el => {
                     el.classList.toggle('hidden', !editMode);
                 });

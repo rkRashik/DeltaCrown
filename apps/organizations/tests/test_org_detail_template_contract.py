@@ -106,9 +106,9 @@ class TestOrgDetailTemplateContracts:
         assert 'Media / Streams' in template_content or 'media' in template_content.lower(), \
             "Template must have Media / Streams tab"
         
-        # Check for red pulsing dot
-        assert 'bg-delta-danger animate-pulse' in template_content, \
-            "Media / Streams tab must have red pulsing dot indicator"
+        # Check for the live dot on the Streams tab
+        assert 'href="#streams"' in template_content and 'aria-label="Live now"' in template_content, \
+            "Streams tab must have a labelled live indicator"
     
     def test_settings_tab_does_not_exist(self, template_content):
         """
@@ -129,7 +129,7 @@ class TestOrgDetailTemplateContracts:
         
         WHY: Requirement #5 - Insert Live Now streams block from Additional template.
         """
-        assert 'Live Now' in template_content or 'LIVE' in template_content, \
+        assert 'Live now' in template_content, \
             "Template must have Live Now streams section"
         
         # Check for streams container
