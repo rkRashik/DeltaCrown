@@ -2,6 +2,10 @@
 
 Decision state is independent of implementation status. Accepted constraints are binding; proposals authorize no infrastructure changes. Revisit through a new dated entry instead of rewriting history. Current task state: [BACKLOG](BACKLOG.md).
 
+### ORG-01 organization prize money
+
+**2026-12-24 / Accepted (owner delegated the choice).** Tournament prizes keep going to the team's own payout path as they do today. The organization's revenue share stays a recorded agreement: it is saved in organization settings and shown to its teams, and settlement between the organization and its teams happens outside the platform. No organization wallet and no automatic split at payout. Rationale: payouts already work per team, an automatic split would change who receives money during a live season, and it would need a new ledger, refunds and dispute handling. Revisit when an organization asks for in-platform settlement; that would be a new wallet owner type with its own ledger and audit, built and tested separately.
+
 ### ML-01 public playback
 
 **2026-12-22 / Candidate.** Keep Google Drive as original storage and stream explicitly published Drive clips through the authorized match endpoint. Store only a validated YouTube video ID for an optional public playback source. Attaching or changing a source requires review and a separate publication action. YouTube loads on viewer request and playback remains on the provider. The additive nullable column keeps existing records on Drive.
