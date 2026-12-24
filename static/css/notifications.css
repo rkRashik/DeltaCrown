@@ -600,3 +600,47 @@ a.notif-btn:hover { text-decoration: none; }
 
 /* Inbox filters: compact chips in a row on phones, full-width list on desktop */
 .dc-filter-btn { flex-shrink: 0; white-space: nowrap; gap: 10px; }
+
+/* ══════════════════════════════════════
+   Round 2 (TUI-44): calmer rows, one quiet link per row, tinted category tiles
+   ══════════════════════════════════════ */
+/* Day headers in sentence case ("Yesterday"), not tracked capitals */
+.notif-group-hdr { text-transform: lowercase; letter-spacing: 0; font-size: 12px; font-weight: 600; padding: 14px 20px 6px; }
+.notif-group-hdr::first-letter { text-transform: uppercase; }
+
+/* Unread: a gold dot and a brighter title instead of a tinted block */
+.notif-row.unread { background: transparent; }
+.notif-row.unread:hover, .notif-row:hover { background: var(--n-s2); }
+.notif-row { padding: 12px 14px 12px 18px; gap: 14px; }
+.notif-dot { left: 6px; top: 26px; transform: none; width: 7px; height: 7px; background: var(--n-gold); }
+.notif-row.unread .notif-body__text { color: var(--n-fg); font-weight: 600; }
+.notif-body__time { font-family: 'Inter', sans-serif; font-variant-numeric: tabular-nums; font-size: 12px; }
+
+/* Category tiles: rounded squares tinted by kind */
+.notif-initials { border-radius: 13px; }
+.notif-initials--icon { font-size: 19px; }
+.notif-initials--TOURNAMENT { background: rgb(207 167 90 / .14); color: #E2B761; }
+.notif-initials--ECONOMY { background: rgb(46 211 167 / .13); color: #3DDBB0; }
+.notif-initials--TEAM { background: rgb(10 132 255 / .14); color: #4BA3FF; }
+.notif-initials--SOCIAL { background: rgb(104 73 229 / .18); color: #9C86FF; }
+.notif-initials--WARNING { background: rgb(255 59 92 / .14); color: #FF6076; }
+.notif-initials--SYSTEM { background: var(--n-s3); color: var(--n-fg-soft); }
+
+/* A link-only row gets a quiet text link (the whole row opens it too). Real choices keep buttons. */
+.notif-actions { margin-top: 6px; }
+.notif-btn--cta-gold, .notif-btn--cta-azure,
+.notif-btn--cta-gold:hover, .notif-btn--cta-azure:hover {
+  background: transparent; color: var(--n-gold); box-shadow: none; transform: none;
+  height: auto; min-height: 28px; padding: 0; border-radius: 6px; font-size: 13px;
+}
+.notif-btn--cta-gold:hover, .notif-btn--cta-azure:hover { color: #F1D08B; }
+.notif-btn--accept { height: 32px; padding: 0 14px; border-radius: 10px; }
+.notif-btn--decline { height: 32px; padding: 0 14px; border-radius: 10px; background: transparent; box-shadow: inset 0 0 0 1px var(--n-hair); }
+@media (pointer: coarse) {
+  .notif-btn--cta-gold, .notif-btn--cta-azure,
+  .notif-sheet__list .notif-btn--cta-gold, .notif-sheet__list .notif-btn--cta-azure { min-height: 32px; }
+  .notif-btn--accept, .notif-btn--decline { min-height: 40px; }
+}
+
+/* Phone filter row: fade the right edge so the cut-off tab reads as "scroll for more" */
+.notif-sheet__tabs { -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 32px), transparent); padding-right: 28px; }

@@ -101,6 +101,10 @@
   }
 
   /* ─── Notification row HTML ─── */
+  function plainText(html) {
+    return String(html || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().toLowerCase();
+  }
+
   function categoryOf(n) {
     return (n.type || n.notification_type || "SYSTEM").toUpperCase();
   }
@@ -186,6 +190,8 @@
     var media = buildMediaHtml(n);
     var titleHtml = n.titleHtml || n.title_html || escHtml(n.title || "Notification");
     var bodyHtml = n.htmlText || n.html_text || "";
+    // Some notifications repeat the title as the body ("X started following you" twice): show it once.
+    if (bodyHtml && plainText(bodyHtml) === plainText(titleHtml)) bodyHtml = "";
     var t = timeAgo(n.timestamp || n.time);
     var flag = buildFlagHtml(n);
     var actions = buildActionsHtml(n, "popover");
