@@ -217,6 +217,7 @@
     // ==========================================
     
     function showToast(message, type = 'info') {
+        if (window.DCToast) { window.DCToast.show(message, type); return; }
         // Check if toast container exists, create if not
         let toastContainer = document.querySelector('.toast-container');
         if (!toastContainer) {

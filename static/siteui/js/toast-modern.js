@@ -32,6 +32,8 @@
     style.id = 'ol-toast-styles';
     style.textContent = [
       '#dc-toast-container {',
+      /* popover="manual" puts the stack in the top layer so it stays above open modal dialogs; reset its UA box styles */
+      '  inset: auto; margin: 0; padding: 0; border: 0; background: transparent; overflow: visible; height: auto; max-height: none;',
       '  position: fixed; z-index: 99999; pointer-events: none;',
       '  display: flex; flex-direction: column-reverse; gap: 10px;',
       '  right: 20px; bottom: 20px; width: min(400px, calc(100vw - 32px));',
@@ -125,6 +127,16 @@
     return c;
   };
 
+  // Keep the stack above any open modal dialog (those live in the top layer, above every z-index).
+  ToastManager.prototype.promote = function (c) {
+    if (!c.showPopover) return;
+    try {
+      if (!c.hasAttribute('popover')) c.setAttribute('popover', 'manual');
+      if (!c.matches(':popover-open')) c.showPopover();
+      else if (document.querySelector('dialog[open]')) { c.hidePopover(); c.showPopover(); }
+    } catch (e) { /* older browsers: z-index only */ }
+  };
+
   ToastManager.prototype.show = function (message, type, duration, title, closeable, action) {
     if (typeof message === 'object' && message !== null) {
       var opts = message;
@@ -141,6 +153,7 @@
     if (!msgText) return null;
 
     var container = this.ensureContainer();
+    this.promote(container);
     var kind = normalizeType(type);
     var ms = (typeof duration === 'number' && duration >= 0) ? duration : (kind === 'error' ? 6000 : 4500);
     var showClose = closeable !== false;

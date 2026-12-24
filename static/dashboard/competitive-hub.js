@@ -115,6 +115,7 @@
   // ── Toast ─────────────────────────────────────────────────────────
 
   function toast(message, type) {
+    if (window.DCToast) { window.DCToast.show(message, type || 'success'); return; }
     const container = document.getElementById('toast-container');
     if (!container) return;
     const node = document.createElement('div');

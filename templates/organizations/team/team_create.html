@@ -2200,6 +2200,7 @@
     }
     
     function showToast(message, variant = 'info', timeoutMs = 1400) {
+        if (window.DCToast) { window.DCToast.show(String(message).replace(/<[^>]+>/g, ''), variant); return; }
         const colors = {
             info: 'border-white/10 bg-black/70 text-white',
             success: 'border-delta-electric/30 bg-black/70 text-white',

@@ -882,6 +882,7 @@
 
         // Toast helper (uses Toastify if available, falls back to alert)
         function showToast(message, type = 'success') {
+            if (window.DCToast) { window.DCToast.show(message, type); return; }
             if (typeof Toastify === 'function') {
                 Toastify({
                     text: message,
