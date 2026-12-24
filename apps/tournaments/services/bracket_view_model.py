@@ -159,7 +159,7 @@ def build(tournament, *, viewer_ids=(), prize=''):
         win = 1 if win_id and win_id == n.participant1_id else 2 if win_id and win_id == n.participant2_id else 0
         return {'kind': 'match', 'id': f'n{n.id}', 'w': weight(n), 'code': codes.get(n.id, ''), 'state': state,
                 'when': _when(m.scheduled_time if m else None), 'bo': f"BO{getattr(m, 'best_of', None) or 1}",
-                'a': slots[0], 'b': slots[1], 'sa': sa, 'sb': sb, 'win': win, 'href': href(m)}
+                'a': slots[0], 'b': slots[1], 'sa': sa, 'sb': sb, 'win': win, 'href': href(m), 'mid': m.id if m else None}
 
     items = {n.id: item(n) for lst in order.values() for n in lst}
     for n in main:  # where each winner goes, for the Matches view
@@ -223,3 +223,12 @@ def build(tournament, *, viewer_ids=(), prize=''):
         'rounds': rounds, 'edges': edges, 'champion': champion, 'prize': prize, 'lede': lede,
         'third': dict(item(third), code='Third place') if third is not None and not third.is_bye else None,
     }
+
+
+def match_codes(tournament):
+    """{match_id: code} with the codes the bracket draws (P1..P4, QF1.., Final), for other pages."""
+    vm = build(tournament)
+    if not vm:
+        return {}
+    items = [i for r in vm['rounds'] for i in r['items']] + ([vm['third']] if vm.get('third') else [])
+    return {i['mid']: i['code'] for i in items if i.get('kind') == 'match' and i.get('mid') and i.get('code')}

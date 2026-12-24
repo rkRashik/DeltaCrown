@@ -2183,6 +2183,7 @@ class BracketService:
                 participant1_name=parent_node.participant1_name or '',
                 participant2_id=parent_node.participant2_id,
                 participant2_name=parent_node.participant2_name or '',
+                best_of=match.best_of or 1,  # the next round keeps the series length of the round that fed it
                 state=Match.SCHEDULED,
             )
             

@@ -1702,19 +1702,6 @@ def _resolve_arena_match_details(match) -> str:
     return " · ".join(parts)
 
 
-def _resolve_participant_logo(match, participant_id, team_logo_map, user_avatar_map, team_avatar_fallback_map):
-    if not participant_id:
-        return None
-
-    participation_type = str(getattr(match.tournament, "participation_type", "") or "").lower()
-    if participation_type == "team":
-        logo = team_logo_map.get(participant_id)
-        if logo:
-            return logo
-        return team_avatar_fallback_map.get((match.tournament_id, participant_id))
-    return user_avatar_map.get(participant_id)
-
-
 def _media_field_url(value) -> str:
     if not value:
         return ""
@@ -1741,95 +1728,25 @@ def _absolute_media_url(request, value) -> str:
 
 
 def _build_arena_match_logo_payload(matches):
-    team_ids = set()
-    solo_user_ids = set()
-    team_tournament_ids = set()
+    """Display name and image for each side, from the same identity service as the tournament pages."""
+    from apps.tournaments.services.participant_identity import ParticipantIdentityService
 
-    for match in matches:
-        participation_type = str(getattr(match.tournament, "participation_type", "") or "").lower()
-        for participant_id in (match.participant1_id, match.participant2_id):
-            if not participant_id:
-                continue
-            if participation_type == "team":
-                team_ids.add(participant_id)
-                team_tournament_ids.add(match.tournament_id)
-            else:
-                solo_user_ids.add(participant_id)
-
-    team_logo_map = {}
-    if team_ids:
+    idents = ParticipantIdentityService.for_matches(matches)
+    codes = {}  # bracket codes (P3, QF1..) per tournament, the same ones the bracket draws
+    for tournament in {m.tournament for m in matches if m.bracket_id}:
         try:
-            from apps.organizations.models import Team
-
-            teams = Team.objects.filter(id__in=team_ids).only("id", "logo")
-            for team in teams:
-                if getattr(team, "logo", None):
-                    team_logo_map[int(team.id)] = team.logo
+            from apps.tournaments.services.bracket_view_model import match_codes
+            codes.update(match_codes(tournament))
         except Exception:
-            team_logo_map = {}
-
-    team_avatar_fallback_map = {}
-    missing_team_ids = team_ids.difference(team_logo_map.keys())
-    if missing_team_ids and team_tournament_ids:
-        try:
-            from apps.tournaments.models.registration import Registration
-
-            fallback_regs = (
-                Registration.objects.filter(
-                    tournament_id__in=team_tournament_ids,
-                    team_id__in=missing_team_ids,
-                    is_deleted=False,
-                )
-                .select_related("user", "user__profile")
-                .order_by("id")
-            )
-            for reg in fallback_regs:
-                if not reg.team_id:
-                    continue
-                key = (int(reg.tournament_id), int(reg.team_id))
-                if key in team_avatar_fallback_map:
-                    continue
-                profile = getattr(reg.user, "profile", None)
-                avatar = getattr(profile, "avatar", None) if profile else None
-                if avatar:
-                    team_avatar_fallback_map[key] = avatar
-        except Exception:
-            team_avatar_fallback_map = {}
-
-    user_avatar_map = {}
-    if solo_user_ids:
-        try:
-            users = get_user_model().objects.filter(id__in=solo_user_ids).select_related("profile")
-            for user in users:
-                profile = getattr(user, "profile", None)
-                avatar = getattr(profile, "avatar", None) if profile else None
-                if avatar:
-                    user_avatar_map[int(user.id)] = avatar
-        except Exception:
-            user_avatar_map = {}
-
+            logging.getLogger(__name__).exception("arena bracket codes failed for tournament %s", tournament.pk)
     payload = {}
     for match in matches:
-        participant1_id = int(match.participant1_id) if match.participant1_id else None
-        participant2_id = int(match.participant2_id) if match.participant2_id else None
-
-        payload[match.id] = {
-            "team_a_logo": _resolve_participant_logo(
-                match,
-                participant1_id,
-                team_logo_map,
-                user_avatar_map,
-                team_avatar_fallback_map,
-            ),
-            "team_b_logo": _resolve_participant_logo(
-                match,
-                participant2_id,
-                team_logo_map,
-                user_avatar_map,
-                team_avatar_fallback_map,
-            ),
-        }
-
+        side = {"code": "" if codes.get(match.id) in (None, "Final", "Third place") else codes[match.id]}
+        for key, pid in (("a", match.participant1_id), ("b", match.participant2_id)):
+            ident = idents.get((match.tournament_id, int(pid))) if pid else None
+            side[f"team_{key}_logo"] = (ident or {}).get("logo_url") or None
+            side[f"team_{key}_name"] = (ident or {}).get("name") or ""
+        payload[match.id] = side
     return payload
 
 
@@ -1858,6 +1775,8 @@ def _serialize_match_for_arena(match, request, logo_payload=None):
     tournament_url = _safe_reverse("tournaments:detail", slug=match.tournament.slug)
     match_url = _safe_reverse("tournaments:match_detail", slug=match.tournament.slug, match_id=match.id)
     details = _resolve_arena_match_details(match)
+    if logo_payload.get("code"):
+        details = f"{details} · {logo_payload['code']}" if details else logo_payload["code"]
 
     # P4.3 — Extract map/server from lobby_info for game-aware card display.
     lobby_info = match.lobby_info if isinstance(match.lobby_info, dict) else {}
@@ -1876,6 +1795,8 @@ def _serialize_match_for_arena(match, request, logo_payload=None):
 
     best_of_val = getattr(match, "best_of", None)
     bo_label = f"BO{best_of_val}" if isinstance(best_of_val, int) and best_of_val > 1 else ""
+    team_a = logo_payload.get("team_a_name") or match.participant1_name or "TBD"
+    team_b = logo_payload.get("team_b_name") or match.participant2_name or "TBD"
 
     return {
         "id": match.id,
@@ -1889,10 +1810,10 @@ def _serialize_match_for_arena(match, request, logo_payload=None):
         "game_icon_url": game_icon_url,
         "game_rgb": game_rgb(game) if game else "226, 183, 97",
         "game_glyph": game_glyph(game_slug),
-        "team_a": match.participant1_name or "TBD",
-        "team_b": match.participant2_name or "TBD",
-        "team_a_tag": _derive_team_tag(match.participant1_name or "TBD"),
-        "team_b_tag": _derive_team_tag(match.participant2_name or "TBD"),
+        "team_a": team_a,
+        "team_b": team_b,
+        "team_a_tag": _derive_team_tag(team_a),
+        "team_b_tag": _derive_team_tag(team_b),
         "team_a_logo": _absolute_media_url(request, logo_payload.get("team_a_logo")),
         "team_b_logo": _absolute_media_url(request, logo_payload.get("team_b_logo")),
         "score_a": match.participant1_score,

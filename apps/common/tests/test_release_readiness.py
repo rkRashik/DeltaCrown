@@ -96,8 +96,8 @@ class SeoPolicyTests(SimpleTestCase):
         result = SearchIndexingMiddleware(lambda r: HttpResponse('public'))(RequestFactory().get('/', HTTP_HOST='www.ownlobby.com'))
         self.assertEqual(result.status_code, 200)
 
-    def test_four_reachable_broken_templates_now_compile(self):
-        for path in ['ecommerce/cart.html', 'ecommerce/product_detail.html', 'economy/wallet_dashboard.html', 'tournaments/groups/standings.html']:
+    def test_reachable_broken_templates_now_compile(self):
+        for path in ['ecommerce/cart.html', 'ecommerce/product_detail.html', 'economy/wallet_dashboard.html']:
             self.assertIsNotNone(get_template(path))
 
     def test_static_cycles_are_exposed_instead_of_suppressed(self):

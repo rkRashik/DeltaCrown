@@ -113,7 +113,7 @@
             </button>
             {% endfor %}
           </div>
-          {% if not match_poll.viewer_can_vote %}<a class="mcp-btn" href="{{ viewer_login_url }}">Sign in to vote</a>{% endif %}
+          {% if not match_poll.open %}<p class="mcc-sub" id="mc-poll-closed">Voting closed at kick-off.</p>{% elif not match_poll.viewer_can_vote %}<a class="mcp-btn" href="{{ viewer_login_url }}">Sign in to vote</a>{% endif %}
         </div>
       </section>
 
@@ -144,6 +144,7 @@
   const voteUrl = '{{ match_fan_pulse_vote_url|escapejs }}';
   const autoRefreshSeconds = {{ match_presentation.auto_refresh_seconds|default:20 }};
   const canVote = {{ match_poll.viewer_can_vote|yesno:'true,false' }};
+  const pollClosed = {{ match_poll.open|yesno:'false,true' }};
   const finished = {{ match_core.is_finished|yesno:'true,false' }};
   const viewerLoginUrl = '{{ viewer_login_url|escapejs }}';
 
@@ -184,6 +185,7 @@
     const q = document.getElementById('mc-poll-question');
     const total = document.getElementById('mc-poll-total');
     if (q) q.textContent = String(poll.question || 'Who takes the series?');
+    if (!poll.open) document.querySelectorAll('[data-fan-pulse-vote]').forEach((b) => { b.disabled = true; });
     if (total) total.textContent = String(poll.total_votes || 0) + ' votes';
     (Array.isArray(poll.options) ? poll.options : []).forEach((option) => {
       const btn = document.querySelector('[data-fan-pulse-vote="' + CSS.escape(String(option.id || '')) + '"]');
@@ -201,7 +203,7 @@
 
   async function submitVote(optionId) {
     if (!optionId) return;
-    if (!canVote) { if (viewerLoginUrl) window.location.href = viewerLoginUrl; return; }
+    if (!canVote) { if (viewerLoginUrl && !pollClosed) window.location.href = viewerLoginUrl; return; }
     try {
       const resp = await fetch(voteUrl, {
         method: 'POST', credentials: 'same-origin',

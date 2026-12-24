@@ -140,6 +140,21 @@ class TestCommandCenterAlerts(TestCase):
         assert '5' in alerts[0]['title']
         assert 'Payment' in alerts[0]['title']
 
+    def test_warning_alert_for_ready_matches_without_a_time(self):
+        """TA-10: next-round matches with both players but no kick-off time prompt the organizer."""
+        t = self._make_tournament_mock()
+        alerts = CommandCenterService.get_alerts(
+            t,
+            reg_stats={'pending': 0},
+            payment_stats={'pending': 0},
+            dispute_stats={'open': 0, 'under_review': 0},
+            match_stats={'live': 0, 'unscheduled': 4},
+        )
+        assert len(alerts) == 1
+        assert alerts[0]['severity'] == 'warning'
+        assert alerts[0]['title'] == '4 Matches Need a Time'
+        assert alerts[0]['link_tab'] == 'schedule'
+
     def test_warning_alert_for_pending_registrations(self):
         """Pending registrations generate WARNING alert."""
         t = self._make_tournament_mock()
