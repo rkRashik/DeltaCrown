@@ -1319,6 +1319,13 @@ elif _celery_urls_unset:
     CELERY_BROKER_URL = 'memory://'
     CELERY_RESULT_BACKEND = 'cache+memory://'
 
+if os.getenv("REDIS_DISABLED", "0") == "1":
+    # REDIS_DISABLED means no Redis anywhere. A leftover CELERY_BROKER_URL used to leave the result backend on
+    # redis://localhost, and every task publish then retried a dead socket for ~20 s inside the request
+    # (INC-02: saving a match result took 30-48 s).
+    CELERY_BROKER_URL = 'memory://'
+    CELERY_RESULT_BACKEND = 'cache+memory://'
+
 # Primary toggle: can still be overridden explicitly via env var.
 CELERY_TASK_ALWAYS_EAGER = _env_bool('CELERY_TASK_ALWAYS_EAGER', CELERY_LOCAL_FALLBACK_SYNC)
 CELERY_TASK_EAGER_PROPAGATES = _env_bool(

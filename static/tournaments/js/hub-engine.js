@@ -6370,6 +6370,12 @@ const HubEngine = (() => {
     return `<span class="hx-when${tone === 'soon' ? ' is-soon' : ''}"${tone === 'soon' ? ' title="Starting soon"' : ''}><b>${_esc(parts[0])}</b>${parts[1] ? `<small>${_esc(parts[1])}</small>` : ''}</span>`;
   }
 
+  // Level match decided on penalties: "Pens 7–8", the way football apps print it under the score.
+  function _pens(m) {
+    const p = Array.isArray(m.shootout) ? m.shootout : null;
+    return p ? `<span class="hx-pens" title="Won on penalties">Pens ${_esc(String(p[0]))}–${_esc(String(p[1]))}</span>` : '';
+  }
+
   function _mcRow(m, { actions = '' } = {}) {
     const tone = _rowTone(m);
     const showScore = tone === 'live' || tone === 'done' || tone === 'wait';
@@ -6388,7 +6394,7 @@ const HubEngine = (() => {
     const row = `<article class="hx-row is-${tone}${m.is_my_match ? ' is-mine' : ''}" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]' role="button" tabindex="0" aria-label="${_esc(p1)} vs ${_esc(p2)}, open Match Center">`
       + (_outcome(m) ? `<span class="hx-when is-${_outcome(m)}" title="${_OUTCOME_GLYPH[_outcome(m)][1]}"><i data-lucide="${_OUTCOME_GLYPH[_outcome(m)][0]}" aria-hidden="true"></i><span class="hx-sr">${_OUTCOME_GLYPH[_outcome(m)][1]}</span></span>` : _rowWhen(m, tone))
       + `<div class="hx-teams">${side(p1, m.p1_logo_url, s1, win === 1, win === 2)}${side(p2, m.p2_logo_url || m.opponent_logo_url, s2, win === 2, win === 1)}</div>`
-      + `<div class="hx-meta">${_groupTile(m.group_name)}${_boPips(m.best_of)}${marks ? `<span class="hx-mks">${marks}</span>` : ''}</div>`
+      + `<div class="hx-meta">${_pens(m)}${_groupTile(m.group_name)}${_boPips(m.best_of)}${marks ? `<span class="hx-mks">${marks}</span>` : ''}</div>`
       + '</article>';
     return actions ? `<div class="hx-item">${row}<div class="hx-act">${actions}</div></div>` : row;
   }
@@ -6428,7 +6434,7 @@ const HubEngine = (() => {
     const row = `<article class="hx-ar is-${tone}${m.is_my_match ? ' is-mine' : ''}${m.is_planned ? ' is-planned' : ''}" ${open}>`
       + `<span class="hx-ar__d is-${out || tone}" title="${glyph ? glyph[1] : ''}">${mark}</span>`
       + side('is-a', p1, m.p1_logo_url, win === 2)
-      + `<span class="hx-ar__mid">${pill}<span class="hx-ar__meta">${m.match_code ? `<span class="hx-code">${_esc(m.match_code)}</span>` : _groupTile(m.group_name)}${_boPips(m.best_of)}</span></span>`
+      + `<span class="hx-ar__mid">${pill}<span class="hx-ar__meta">${showScore ? _pens(m) : ''}${m.match_code ? `<span class="hx-code">${_esc(m.match_code)}</span>` : _groupTile(m.group_name)}${_boPips(m.best_of)}</span></span>`
       + side('is-b', p2, m.p2_logo_url || m.opponent_logo_url, win === 1)
       + `<span class="hx-ar__mk">${marks}</span></article>`;
     return actions ? `<div class="hx-item">${row}<div class="hx-act">${actions}</div></div>` : row;
@@ -6446,7 +6452,7 @@ const HubEngine = (() => {
         <span class="fx-crest">${_renderAvatarInner(name, logo || '', 'hx-ini', 'hx-img')}</span><b>${_esc(name)}</b></div>`;
     const t = m.scheduled_at ? _formatTime(m.scheduled_at, { hour: 'numeric', minute: '2-digit' }) : 'TBD';
     const mid = showScore
-      ? `<div class="fx-mid"><span class="fx-score"><b class="${win === 2 ? 'is-lose' : ''}">${s1}</b><i></i><b class="${win === 1 ? 'is-lose' : ''}">${s2}</b></span></div>`
+      ? `<div class="fx-mid"><span class="fx-score"><b class="${win === 2 ? 'is-lose' : ''}">${s1}</b><i></i><b class="${win === 1 ? 'is-lose' : ''}">${s2}</b></span>${_pens(m)}</div>`
       : `<div class="fx-mid"><span class="fx-time">${_esc(t)}</span></div>`;
     const badge = tone === 'live' ? '<span class="fx-pill is-live"><i></i>Live</span>'
       : tone === 'done' ? '<span class="fx-pill"><i data-lucide="check" aria-hidden="true"></i>Final</span>'

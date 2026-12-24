@@ -1060,7 +1060,7 @@
                                 <i data-lucide="list-ordered" class="w-4 h-4 text-dc-warning"></i>
                                 <h3 class="text-sm font-bold text-white uppercase tracking-widest">Seeding Order</h3>
                             </div>
-                            <button data-click="TOC.brackets.saveSeedOrder" data-cap-require="manage_brackets" class="px-3 py-1.5 bg-theme-surface border border-theme-border text-theme text-[10px] font-bold rounded-lg hover:bg-theme hover:text-dc-bg transition-all">Save Order</button>
+                            <button data-click="TOC.brackets.saveSeedOrder" data-busy-label="Saving…" data-cap-require="manage_brackets" class="px-3 py-1.5 bg-theme-surface border border-theme-border text-theme text-[10px] font-bold rounded-lg hover:bg-theme hover:text-dc-bg transition-all">Save Order</button>
                         </div>
                         <div id="seed-list" class="p-4 space-y-1 max-h-[400px] overflow-y-auto"></div>
                     </div>
@@ -1298,7 +1298,7 @@
                                             </div>
                                         </div>
                                         <p id="score-winner-preview" class="toc-result-winner" aria-live="polite"></p>
-                                        <div class="toc-result-save"><button data-click="TOC.matches.submitScore" type="button" class="toc-match-primary px-5 py-2.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Confirm match result">
+                                        <div class="toc-result-save"><button data-click="TOC.matches.submitScore" data-busy-label="Saving…" type="button" class="toc-match-primary px-5 py-2.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Confirm match result">
                                         <i data-lucide="check" class="w-4 h-4"></i> Save result
                                     </button></div>
                                         <details class="toc-result-more">
@@ -1616,7 +1616,7 @@
                                 </div>
                                 <div class="flex gap-3">
                                     <button data-click="TOC.matches.closeLobbyEditor" class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors">Cancel</button>
-                                    <button data-click="TOC.matches.saveLobbyInfo" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-bold uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Save Lobby</button>
+                                    <button data-click="TOC.matches.saveLobbyInfo" data-busy-label="Saving…" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-bold uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Save Lobby</button>
                                 </div>
                             </div>
                         </div>
@@ -1947,7 +1947,7 @@
                         <p id="settings-sync-status" class="text-[10px] font-mono text-dc-text mt-1">Not synced yet</p>
                         <p id="settings-dirty-indicator" class="hidden text-[10px] font-mono text-dc-warning mt-1">Unsaved changes</p>
                     </div>
-                    <button id="btn-settings-save-all" data-click="TOC.settings.saveAll" data-cap-require="edit_settings" class="toc-workspace-button toc-workspace-primary">
+                    <button id="btn-settings-save-all" data-click="TOC.settings.saveAll" data-busy-label="Saving…" data-cap-require="edit_settings" class="toc-workspace-button toc-workspace-primary">
                         <i data-lucide="save" class="w-4 h-4"></i> Save pending changes
                     </button>
                 </div>
@@ -2519,7 +2519,7 @@
                             <p class="text-[10px] text-dc-text italic">Steps are saved when you click &ldquo;Save Game Config&rdquo;.</p>
                         </div>
                         <div class="flex justify-end pt-2">
-                            <button data-click="TOC.settings.saveGameConfig" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity">Save Game Config</button>
+                            <button data-click="TOC.settings.saveGameConfig" data-busy-label="Saving…" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity">Save Game Config</button>
                         </div>
                     </div>
                 </section>
@@ -2587,7 +2587,7 @@
                             </div>
                         </div>
                         <div class="flex justify-end">
-                            <button data-click="TOC.settings.saveBRScoring" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity">Save BR Scoring</button>
+                            <button data-click="TOC.settings.saveBRScoring" data-busy-label="Saving…" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity">Save BR Scoring</button>
                         </div>
                     </div>
                 </section>
@@ -2727,7 +2727,7 @@
                         </div>
 
                         <div class="flex justify-end pt-2">
-                            <button data-click="TOC.settings.saveScoringConfig" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity flex items-center gap-1.5">
+                            <button data-click="TOC.settings.saveScoringConfig" data-busy-label="Saving…" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity flex items-center gap-1.5">
                                 <i data-lucide="save" class="w-3.5 h-3.5"></i> Save Scoring Config
                             </button>
                         </div>
@@ -3019,7 +3019,7 @@
                             </label>
                         </div>
                         <div class="md:col-span-3 flex justify-end">
-                            <button data-click="TOC.checkin.saveConfig" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity">Save Config</button>
+                            <button data-click="TOC.checkin.saveConfig" data-busy-label="Saving…" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity">Save Config</button>
                         </div>
                     </div>
                 </details>
@@ -3276,7 +3276,7 @@
                         <h3 id="toc-pd-title">What the public sees</h3>
                         <p class="toc-set-help">Players and staff always see everything in the player hub. These switches decide what everyone else sees on the event page and shared links.</p>
                         <div id="toc-pd-rows" class="toc-set-list" aria-busy="true"></div>
-                        <div class="toc-set-save"><button type="button" class="toc-workspace-button toc-workspace-primary" data-click="TOC.display.save" data-click-args='["public"]'>Save</button><span class="toc-set-status" role="status" data-display-status="public"></span></div>
+                        <div class="toc-set-save"><button type="button" class="toc-workspace-button toc-workspace-primary" data-click="TOC.display.save" data-busy-label="Saving…" data-click-args='["public"]'>Save</button><span class="toc-set-status" role="status" data-display-status="public"></span></div>
                     </section>
                     <section class="toc-event-settings-group" aria-labelledby="toc-event-predictions-title">
                         <h3 id="toc-event-predictions-title">Fan predictions</h3>
@@ -3326,7 +3326,7 @@
                         </section>
                     </div>
                 </div>
-                <div class="toc-set-save toc-ms-save"><button type="button" class="toc-workspace-button toc-workspace-primary" data-click="TOC.display.save" data-click-args='["stats"]'>Save changes</button><span class="toc-set-status" role="status" data-display-status="stats"></span></div>
+                <div class="toc-set-save toc-ms-save"><button type="button" class="toc-workspace-button toc-workspace-primary" data-click="TOC.display.save" data-busy-label="Saving…" data-click-args='["stats"]'>Save changes</button><span class="toc-set-status" role="status" data-display-status="stats"></span></div>
             </div>
 
             {# ════════════════════════════════════════════════════════════════ #}
@@ -3968,7 +3968,7 @@
                                 <h3 class="font-display font-bold text-white text-sm uppercase tracking-widest flex items-center gap-2">
                                     <i data-lucide="sliders-horizontal" class="w-4 h-4 text-theme"></i> Match Flow Settings
                                 </h3>
-                                <button data-click="TOC.lobby.saveConfig" id="lobby-config-save-btn" class="px-3 py-1.5 rounded-lg bg-theme text-black text-[10px] font-black uppercase tracking-wider hover:opacity-90 transition-opacity">Save</button>
+                                <button data-click="TOC.lobby.saveConfig" data-busy-label="Saving…" id="lobby-config-save-btn" class="px-3 py-1.5 rounded-lg bg-theme text-black text-[10px] font-black uppercase tracking-wider hover:opacity-90 transition-opacity">Save</button>
                             </div>
 
                             {# ── Section: Coin Toss ──────────────────────────── #}
@@ -4178,7 +4178,7 @@
                             </h3>
                             <p id="rules-match-config-subtitle" class="text-xs text-dc-text mt-1">Define game-specific lobby rules that will appear in the live match room.</p>
                         </div>
-                        <button id="rules-match-config-save-btn" data-click="TOC.rules.saveMatchConfig" class="px-3 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity flex items-center gap-1">
+                        <button id="rules-match-config-save-btn" data-click="TOC.rules.saveMatchConfig" data-busy-label="Saving…" class="px-3 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity flex items-center gap-1">
                             <i data-lucide="save" class="w-3 h-3"></i> Save Configuration
                         </button>
                     </div>
@@ -4304,7 +4304,7 @@
                             <input id="rosters-max-subs" type="number" min="0" value="2" class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                         </div>
                         <div class="md:col-span-4 flex justify-end">
-                            <button data-click="TOC.rosters.saveConfig" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity">Save Config</button>
+                            <button data-click="TOC.rosters.saveConfig" data-busy-label="Saving…" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity">Save Config</button>
                         </div>
                     </div>
                 </details>
@@ -4438,7 +4438,7 @@
                             <input id="notif-webhook-url" type="url" placeholder="https://discord.com/api/webhooks/..." class="w-full bg-dc-surface border border-dc-border rounded-lg px-3 py-2 text-sm text-dc-textBright focus:outline-none focus:border-theme/50">
                         </div>
                         <div class="flex justify-end">
-                            <button data-click="TOC.notifications.saveChannels" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity">Save Channels</button>
+                            <button data-click="TOC.notifications.saveChannels" data-busy-label="Saving…" class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity">Save Channels</button>
                         </div>
                     </div>
                 </details>

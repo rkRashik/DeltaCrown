@@ -1375,7 +1375,7 @@
 
         <div class="flex gap-3">
           <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;participant-reschedule-settings-overlay&quot;]" class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-white/5 transition-colors">Cancel</button>
-          <button data-click="TOC.schedule.saveParticipantRescheduleSettings" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Save Settings</button>
+          <button data-click="TOC.schedule.saveParticipantRescheduleSettings" data-busy-label="Saving…" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">Save Settings</button>
         </div>
       </div>`;
 
@@ -2164,7 +2164,7 @@
           <span id="fx-dirty" class="toc-fx-dirty" aria-live="polite"></span>
           <button type="button" class="toc-fx-link" data-click="TOC.schedule.openAutoScheduleClassic">Classic auto-schedule</button>
           <button type="button" class="toc-fx-btn is-ghost" data-click="TOC.schedule.closeFixturePlanner">Cancel</button>
-          <button type="button" class="toc-fx-btn is-primary" id="fx-save" data-click="TOC.schedule.saveFixture">Save schedule</button>
+          <button type="button" class="toc-fx-btn is-primary" id="fx-save" data-click="TOC.schedule.saveFixture" data-busy-label="Saving…">Save schedule</button>
         </footer>
       </div>`;
     host.appendChild(el);

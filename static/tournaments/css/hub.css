@@ -2983,3 +2983,8 @@ html.hub-sheet-open, html.hub-sheet-open body { overflow: hidden; }
   background: var(--olc-seg); color: var(--olc-ink); box-shadow: inset 0 0 0 1px var(--olc-rule); white-space: nowrap; }
 .hx-ar.is-planned, .fx-card.is-planned { cursor: default; }
 .hx-ar.is-planned .hx-ar__t b, .fx-card.is-planned .fx-side b { color: var(--olc-muted); font-weight: 600; }
+
+/* Shoot-out result under a level score */
+.hx-pens { display: inline-flex; align-items: center; height: 20px; padding: 0 7px; border-radius: 6px; font-size: 11px; font-weight: 700;
+  font-variant-numeric: tabular-nums; white-space: nowrap; color: var(--hub-text-2, #c9ccd3); background: rgba(127, 127, 127, .14); }
+.fx-mid .hx-pens { margin-top: 6px; }
