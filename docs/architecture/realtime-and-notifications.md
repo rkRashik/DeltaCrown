@@ -19,7 +19,7 @@ Purpose: how WebSockets, the SSE stream and the notification UI work, and what i
 
 Not routed in the composed ASGI app: `TOCConsumer` (`apps/tournaments/api/toc/ws_consumer.py`, documents `ws/toc/<slug>/`) and the older `apps/tournaments/routing.py` patterns (`ws/tournaments/...`, used only by tests). Do not assume they are live.
 
-Close codes used by the JWT middleware: 4002 token expired (refresh and reconnect), 4003 invalid token. Channel layer: Redis (`channels_redis`, database 3 of `REDIS_URL`) whenever `DEBUG` is off or `USE_REDIS_CHANNELS=1`; in-memory otherwise (single process only). Test WebSockets against Daphne, not `runserver`.
+Close codes used by the JWT middleware: 4002 token expired (refresh and reconnect), 4003 invalid token. Channel layer: in-memory by default (one web process, no Celery worker); Redis (`channels_redis`, database 3 of `REDIS_URL`) only with `USE_REDIS_CHANNELS=1`, which a second web process or a worker that broadcasts needs. The Redis layer polls about every 5 s per process while a socket is open, which used up the Upstash free quota (INC-02). Test WebSockets against Daphne, not `runserver`.
 
 ## Notifications
 

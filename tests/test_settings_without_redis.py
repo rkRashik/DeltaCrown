@@ -42,11 +42,17 @@ def test_production_without_redis_uses_process_memory():
     assert sessions == "django.contrib.sessions.backends.db"
 
 
-def test_production_with_redis_keeps_redis():
+def test_production_with_redis_keeps_redis_for_cache_and_tasks():
     cache, channels, broker, _, _ = _load("redis://cache.example.test:6379")
-    assert cache.endswith("RedisCache")
-    assert channels == "channels_redis.core.RedisChannelLayer"
+    assert cache == "deltacrown.cache_backends.FailOpenRedisCache"
+    # one web process: websockets stay in memory unless USE_REDIS_CHANNELS=1 (the layer's polling burned the quota)
+    assert channels == "channels.layers.InMemoryChannelLayer"
     assert broker.startswith("redis://cache.example.test")
+
+
+def test_redis_channel_layer_is_opt_in():
+    _, channels, _, _, _ = _load("redis://cache.example.test:6379", USE_REDIS_CHANNELS="1")
+    assert channels == "channels_redis.core.RedisChannelLayer"
 
 
 def test_redis_disabled_switch_ignores_saved_url():

@@ -539,7 +539,7 @@ if _CACHE_REDIS and not DEBUG:
     )
     CACHES = {
         "default": {
-            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "BACKEND": "deltacrown.cache_backends.FailOpenRedisCache",
             "LOCATION": _CACHE_REDIS,
             "KEY_PREFIX": "dc",
             "OPTIONS": {
@@ -1182,12 +1182,12 @@ ASGI_APPLICATION = 'deltacrown.asgi.application'
 # -----------------------------------------------------------------------------
 # Django Channels Configuration (Phase 2: Real-Time Features)
 # -----------------------------------------------------------------------------
-# Production (DEBUG=False): Redis via REDIS_URL env var (Upstash/Render)
-# Development (DEBUG=True) : InMemoryChannelLayer (no Redis needed locally)
-# Override dev → Redis:     set USE_REDIS_CHANNELS=1 in .env
+# Default: InMemoryChannelLayer. Production runs one Daphne process, where it delivers the same
+# messages; the Redis layer polls Redis about every 5 s per process while a socket is open (about
+# 34,000 commands a day), which used up the Upstash free quota (INC-02).
+# Set USE_REDIS_CHANNELS=1 only when more than one web process must share websocket groups.
 # -----------------------------------------------------------------------------
-# Production without REDIS_URL runs one Daphne process, where the in-memory layer delivers the same messages.
-_USE_REDIS_CHANNELS = (not DEBUG and bool(_BASE_REDIS_URL)) or os.getenv('USE_REDIS_CHANNELS', '0') == '1'
+_USE_REDIS_CHANNELS = os.getenv('USE_REDIS_CHANNELS', '0') == '1'
 _REDIS_CHANNEL_URL = _redis_url_with_db(_BASE_REDIS_URL, 3) if _BASE_REDIS_URL else 'redis://localhost:6379/3'
 
 if _USE_REDIS_CHANNELS:
