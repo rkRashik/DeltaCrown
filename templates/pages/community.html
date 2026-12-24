@@ -1006,10 +1006,29 @@
   <script src="https://unpkg.com/react@18.3.1/umd/react.production.min.js" crossorigin="anonymous" nonce="{{ request.csp_nonce }}"></script>
   <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.production.min.js" crossorigin="anonymous" nonce="{{ request.csp_nonce }}"></script>
 
-  <script src="{% static 'community/build/data.js' %}?v=2026-05-22m" nonce="{{ request.csp_nonce }}"></script>
-  <script src="{% static 'community/build/cards.js' %}?v=2026-11-09a" nonce="{{ request.csp_nonce }}"></script>
-  <script src="{% static 'community/build/rails.js' %}?v=2026-05-22m" nonce="{{ request.csp_nonce }}"></script>
-  <script src="{% static 'community/build/composer.js' %}?v=2026-05-22m" nonce="{{ request.csp_nonce }}"></script>
-  <script src="{% static 'community/build/tweaks-panel.js' %}?v=2026-05-22m" nonce="{{ request.csp_nonce }}"></script>
-  <script src="{% static 'community/build/app.js' %}?v=2026-11-10b" nonce="{{ request.csp_nonce }}"></script>
+  <script src="{% static 'community/build/data.js' %}?v={{ STATIC_VERSION }}" nonce="{{ request.csp_nonce }}"></script>
+  <script src="{% static 'community/build/cards.js' %}?v={{ STATIC_VERSION }}" nonce="{{ request.csp_nonce }}"></script>
+  <script src="{% static 'community/build/rails.js' %}?v={{ STATIC_VERSION }}" nonce="{{ request.csp_nonce }}"></script>
+  <script src="{% static 'community/build/composer.js' %}?v={{ STATIC_VERSION }}" nonce="{{ request.csp_nonce }}"></script>
+  <script src="{% static 'community/build/tweaks-panel.js' %}?v={{ STATIC_VERSION }}" nonce="{{ request.csp_nonce }}"></script>
+  <script src="{% static 'community/build/app.js' %}?v={{ STATIC_VERSION }}" nonce="{{ request.csp_nonce }}"></script>
+  <script nonce="{{ request.csp_nonce }}">
+  /* Rails scroll with the page: a rail taller than the window sticks once its last card is in view, so there is no inner scrollbar. */
+  (function () {
+    function place() {
+      var nav = document.getElementById('dc-navbar');
+      var navH = nav ? nav.getBoundingClientRect().height : 64;
+      document.querySelectorAll('.dc-rail-sticky').forEach(function (el) {
+        var top = Math.min(navH + 16, window.innerHeight - el.offsetHeight - 16);
+        el.style.setProperty('top', top + 'px', 'important');
+      });
+    }
+    var queued = false;
+    function schedule() { if (!queued) { queued = true; requestAnimationFrame(function () { queued = false; place(); }); } }
+    window.addEventListener('resize', schedule);
+    window.addEventListener('load', schedule);
+    if (window.ResizeObserver) new ResizeObserver(schedule).observe(document.body);
+    schedule();
+  })();
+  </script>
 {% endblock %}
