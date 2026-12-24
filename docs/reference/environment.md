@@ -34,7 +34,8 @@ How variables load: `manage.py` calls `load_dotenv(.env, override=False)`, so a 
 | Variable | Purpose |
 |---|---|
 | `REDIS_URL` | One URL; databases 0 (cache), 1/2 (Celery), 3 (channel layer) are derived |
-| `USE_REDIS_CHANNELS` | Force the Redis channel layer in development (always on when debug is off) |
+| `REDIS_DISABLED` | `1` ignores `REDIS_URL` and runs cache, channels and the task publisher in process memory (production since INC-02); the saved URL stays for later |
+| `USE_REDIS_CHANNELS` | Use the Redis channel layer (off by default; needed only with more than one web process or a broadcasting worker) |
 | `CACHE_REDIS_CONNECT_TIMEOUT`, `CACHE_REDIS_SOCKET_TIMEOUT`, `CACHE_REDIS_MAX_CONNECTIONS` | Cache tuning |
 | `ENABLE_CELERY_WORKER`, `ENABLE_CELERY_BEAT`, `CELERY_BROKER_URL`, `CELERY_RESULT_BACKEND`, `CELERY_BROKER_*`, `CELERY_TASK_TIME_LIMIT`, `CELERY_TASK_SOFT_TIME_LIMIT`, `CELERY_MAX_TASKS_PER_CHILD`, `CELERY_RESULT_EXPIRES` | Celery (off in production) |
 | `CRON_SECRET`, `CRON_LOCK_TTL`, `ENABLE_MEMORY_DIAGNOSTICS` | Bearer token for `api/lifecycle/cron/` (the endpoint answers an error when it is unset), single-run lock lifetime (default 240 s), optional RSS logging |
