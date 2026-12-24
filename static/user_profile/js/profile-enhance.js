@@ -19,7 +19,9 @@
   });
 
   // Owner only: the template renders these controls only for the profile owner.
-  var csrf = (document.cookie.split("; ").find(function (c) { return c.indexOf("csrftoken=") === 0; }) || "").split("=")[1] || "";
+  // The CSRF cookie is HttpOnly in production, so read the token base.html puts in a meta tag.
+  var meta = document.querySelector('meta[name="csrf-token"]');
+  var csrf = meta ? meta.getAttribute("content") : "";
   root.querySelectorAll("[data-pp-upload]").forEach(function (btn) {
     var input = document.getElementById(btn.getAttribute("aria-controls"));
     if (!input) return;
