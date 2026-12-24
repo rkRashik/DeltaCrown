@@ -175,7 +175,8 @@
   {# ── HEADER: title, who you play as, wallet ─────────────────────── #}
   <div class="dc-app">
    <section class="ch-stage">
-    <div class="ch-stage__fx" aria-hidden="true"><span class="ch-beam ch-beam--a"></span><span class="ch-beam ch-beam--b"></span><span class="ch-floor"></span></div>
+    <div class="ch-stage__fx" aria-hidden="true"><span class="ch-beam ch-beam--a"></span><span class="ch-beam ch-beam--b"></span><span class="ch-floor"></span><span class="ch-sparks"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></div>
+    <div class="ch-stage__grid">
     <header id="smart-hero" class="ch-top">
       <div class="ch-top__text">
         <h1 id="hero-title" class="ch-title">Competitive hub</h1>
@@ -184,7 +185,7 @@
         <div id="hero-visualizer" hidden></div>
       </div>
       <div class="ch-me">
-        <button type="button" class="ch-me__who" id="panel-acting-as" aria-label="Switch team">
+        <button type="button" class="ch-me__who" id="panel-acting-as" aria-label="Choose the team you play as" aria-haspopup="dialog" aria-expanded="false" aria-controls="team-switcher-panel">
           <span class="ch-me__av" id="ctx-avatar"><span id="ctx-avatar-fallback">--</span></span>
           <span class="ch-me__id">
             <span class="ch-me__name" id="ctx-name">--</span>
@@ -200,30 +201,53 @@
         </div>
       </div>
     </header>
+      <aside class="ch-main" id="ch-main-event" aria-live="polite">
+        <p class="ch-main__lb"><span class="ch-main__dot" aria-hidden="true"></span>Loading the arena&hellip;</p>
+      </aside>
+    </div>
+
+    <dl class="ch-board" id="ch-board" aria-label="Live in the hub">
+      <div><dt>Coins at stake</dt><dd data-count="stake">0</dd></div>
+      <div><dt>Showdowns open</dt><dd data-count="showdowns">0</dd></div>
+      <div><dt>Bounties to claim</dt><dd data-count="bounties">0</dd></div>
+      <div><dt>Dropzone slots left</dt><dd data-count="slots">0</dd></div>
+    </dl>
 
     <div class="dc-mob" id="mobile-ops-strip" style="display:none"></div>
 
-    {# ── MODES: what you can play here ──────────────────────────────── #}
+    {# ── MODES: what you can play here, how it works, what's open ── #}
     <nav class="ch-modes" id="tab-triggers" role="tablist" aria-label="Modes">
       <button class="dc-mode-tab tab-trigger ch-mode is-active active" data-tab="showdown" role="tab" aria-selected="true" style="--m:#0A84FF">
-        <span class="ch-mode__ic"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span>
-        <span class="ch-mode__tx"><span class="ch-mode__nm">Showdown</span><span class="ch-mode__ds">Team against team, coins on the line</span></span>
-        <span class="ch-mode__ct" id="mode-count-showdown"></span>
+        <span class="ch-mode__glyph" aria-hidden="true"><i class="fa-solid fa-bolt"></i></span>
+        <span class="ch-mode__top"><span class="ch-mode__ic"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span><span class="ch-mode__who"><i class="fa-solid fa-users" aria-hidden="true"></i>Teams</span><span class="ch-mode__ct" id="mode-count-showdown"></span></span>
+        <span class="ch-mode__nm">Showdown</span>
+        <span class="ch-mode__ds">Challenge any team. Both sides lock the same entry and the winner takes the pot.</span>
+        <span class="ch-mode__flow"><span>Lock entry</span><span>Play the match</span><span>Winner takes the pot</span></span>
+        <span class="ch-mode__stat" data-mode-stat="showdown">Checking what&rsquo;s open&hellip;</span>
       </button>
       <button class="dc-mode-tab tab-trigger ch-mode" data-tab="missions" role="tab" aria-selected="false" style="--m:#8B74F0">
-        <span class="ch-mode__ic"><i class="fa-solid fa-scroll" aria-hidden="true"></i></span>
-        <span class="ch-mode__tx"><span class="ch-mode__nm">Missions</span><span class="ch-mode__ds">Solo goals that pay coins</span></span>
-        <span class="ch-mode__ct" id="mode-count-missions"></span>
+        <span class="ch-mode__glyph" aria-hidden="true"><i class="fa-solid fa-scroll"></i></span>
+        <span class="ch-mode__top"><span class="ch-mode__ic"><i class="fa-solid fa-scroll" aria-hidden="true"></i></span><span class="ch-mode__who"><i class="fa-solid fa-user" aria-hidden="true"></i>Solo</span><span class="ch-mode__ct" id="mode-count-missions"></span></span>
+        <span class="ch-mode__nm">Missions</span>
+        <span class="ch-mode__ds">Pick a goal, like a win streak or a top-3 finish. Hit it before the deadline and get paid.</span>
+        <span class="ch-mode__flow"><span>Join</span><span>Hit the goal</span><span>Get paid</span></span>
+        <span class="ch-mode__stat" data-mode-stat="missions">Checking what&rsquo;s open&hellip;</span>
       </button>
       <button class="dc-mode-tab tab-trigger ch-mode" data-tab="bounty" role="tab" aria-selected="false" style="--m:#E2557F">
-        <span class="ch-mode__ic"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i></span>
-        <span class="ch-mode__tx"><span class="ch-mode__nm">Bounty</span><span class="ch-mode__ds">Beat a team, take its reward</span></span>
-        <span class="ch-mode__ct" id="mode-count-bounty"></span>
+        <span class="ch-mode__glyph" aria-hidden="true"><i class="fa-solid fa-crosshairs"></i></span>
+        <span class="ch-mode__top"><span class="ch-mode__ic"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i></span><span class="ch-mode__who"><i class="fa-solid fa-users" aria-hidden="true"></i>Teams</span><span class="ch-mode__ct" id="mode-count-bounty"></span></span>
+        <span class="ch-mode__nm">Bounty</span>
+        <span class="ch-mode__ds">A team puts coins on its own head. Pay the entry to try. Beat them and the reward is yours.</span>
+        <span class="ch-mode__flow"><span>Pay to try</span><span>Beat them</span><span>Take the reward</span></span>
+        <span class="ch-mode__stat" data-mode-stat="bounty">Checking what&rsquo;s open&hellip;</span>
       </button>
       <button class="dc-mode-tab tab-trigger ch-mode" data-tab="dropzone" role="tab" aria-selected="false" style="--m:#CFA75A">
-        <span class="ch-mode__ic"><i class="fa-solid fa-parachute-box" aria-hidden="true"></i></span>
-        <span class="ch-mode__tx"><span class="ch-mode__nm">Dropzone</span><span class="ch-mode__ds">Big battle royale lobbies</span></span>
-        <span class="ch-mode__ct" id="mode-count-dropzone"></span>
+        <span class="ch-mode__glyph" aria-hidden="true"><i class="fa-solid fa-parachute-box"></i></span>
+        <span class="ch-mode__top"><span class="ch-mode__ic"><i class="fa-solid fa-parachute-box" aria-hidden="true"></i></span><span class="ch-mode__who"><i class="fa-solid fa-user" aria-hidden="true"></i>Players</span><span class="ch-mode__ct" id="mode-count-dropzone"></span></span>
+        <span class="ch-mode__nm">Dropzone</span>
+        <span class="ch-mode__ds">Reserve a slot in a scheduled battle royale lobby. Coins are paid out by placement.</span>
+        <span class="ch-mode__flow"><span>Reserve a slot</span><span>Drop in</span><span>Paid by placement</span></span>
+        <span class="ch-mode__stat" data-mode-stat="dropzone">Checking what&rsquo;s open&hellip;</span>
       </button>
     </nav>
    </section>
@@ -408,14 +432,13 @@
 
   {# ── TEAM SWITCHER BOTTOM SHEET ─────────────────────────────────── #}
   <div id="team-switcher-sheet" class="dc-hidden" style="z-index:70">
-    <div class="fixed inset-0 bg-black/55" style="backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px)" data-close-team-sheet></div>
-    <div class="dc-sheet dc-scroll" style="z-index:71; position:fixed; bottom:0; left:50%; transform:translateX(-50%); animation:dcSheet .32s cubic-bezier(.22,1,.36,1)">
-      <div class="p-5">
-        <div class="w-10 h-1 rounded-full mx-auto mb-4" style="background:rgba(255,255,255,.15)"></div>
-        <h3 class="font-display text-lg font-bold text-white mb-4">Play as</h3>
-        <div id="team-switcher-list" class="space-y-2"></div>
-        <p class="text-[10px] mt-4 leading-relaxed" style="color:var(--dc-ink-400)">Showdowns and bounties use the team you pick here.</p>
-      </div>
+    <div class="ch-pop-scrim" data-close-team-sheet></div>
+    <div class="dc-sheet dc-scroll ch-pop" id="team-switcher-panel" role="dialog" aria-label="Play as">
+      <span class="ch-pop__grab" aria-hidden="true"></span>
+      <p class="ch-pop__hd">Play as</p>
+      <div id="team-switcher-list" class="ch-pop__list"></div>
+      <p class="ch-pop__note" id="team-switcher-note">Showdowns and bounties use the team you pick here.</p>
+      <div class="ch-pop__links"><a href="/teams/"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>Find a team</a><a href="/teams/create/"><i class="fa-solid fa-plus" aria-hidden="true"></i>Create a team</a></div>
     </div>
   </div>
 

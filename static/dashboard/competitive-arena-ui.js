@@ -118,25 +118,26 @@
     if (!container) return;
 
     var allTeams = (HUB.all_teams && HUB.all_teams.length) ? HUB.all_teams : (HUB.my_teams || []);
-    if (allTeams.length < 2) {
-      var trigger = document.getElementById('panel-acting-as');
-      if (trigger) { trigger.style.cursor = 'default'; trigger.onclick = null; }
-      container.innerHTML = '<p class="text-xs" style="color:var(--dc-ink-500)">No other teams available.</p>';
+    var note = document.getElementById('team-switcher-note');
+    if (!allTeams.length) {
+      if (note) note.hidden = true;
+      container.innerHTML = '<div class="ch-pop__solo"><span class="ch-pop__solo-ic"><i class="fa-solid fa-user" aria-hidden="true"></i></span>' +
+        '<div><p class="ch-pop__solo-t">You\'re playing solo</p><p class="ch-pop__solo-d">Missions and Dropzone are open to you. Join or create a team to play showdowns and bounties.</p></div></div>';
       return;
     }
+    if (note) note.hidden = false;
 
     var activeTeam = getActingTeam();
     var activeId = activeTeam ? String(activeTeam.id) : '';
     container.innerHTML = allTeams.map(function (t) {
       var isActive = String(t.id) === activeId;
-      var style = isActive ? 'outline:1px solid rgba(10,132,255,.32); background:rgba(10,132,255,.12)' : 'border:1px solid rgba(255,255,255,.08)';
       var game = resolveTeamGame(t);
-      var gameBadge = game ? '<span class="text-[9px] font-bold rounded px-1.5 py-0.5" style="background:rgba(255,255,255,.06); color:var(--dc-ink-400)">' + esc(game.short_code) + '</span>' : '';
-      return '<button type="button" class="w-full flex items-center gap-3 p-3 rounded-xl dc-press text-left" style="' + style + '" data-switch-team="' + esc(t.id) + '">' +
-        '<div class="w-[34px] h-[34px] rounded-lg border border-white/10 bg-white/5 flex items-center justify-center text-xs font-bold text-white">' + esc((t.tag || t.name || '?').slice(0, 2).toUpperCase()) + '</div>' +
-        '<div class="flex-1 min-w-0"><p class="text-sm font-bold text-white truncate">' + esc(t.name) + '</p>' +
-        '<div class="flex items-center gap-1.5"><p class="text-xs" style="color:var(--dc-ink-400)">' + esc(roleText(t.role)) + (t.can_issue ? '' : ', can\'t create') + '</p>' + gameBadge + '</div></div>' +
-        (isActive ? '<i class="fa-solid fa-check-circle" style="color:var(--dc-azure)"></i>' : '') +
+      var gameBadge = game ? '<span class="ch-pop__game">' + esc(game.short_code) + '</span>' : '';
+      return '<button type="button" class="ch-pop__team' + (isActive ? ' is-on' : '') + '" aria-pressed="' + (isActive ? 'true' : 'false') + '" data-switch-team="' + esc(t.id) + '">' +
+        '<span class="ch-pop__av">' + esc((t.tag || t.name || '?').slice(0, 2).toUpperCase()) + '</span>' +
+        '<span class="ch-pop__id"><span class="ch-pop__nm">' + esc(t.name) + '</span>' +
+        '<span class="ch-pop__rl">' + esc(roleText(t.role)) + (t.can_issue ? '' : ', can\'t create') + gameBadge + '</span></span>' +
+        (isActive ? '<i class="fa-solid fa-check ch-pop__ok" aria-hidden="true"></i>' : '') +
         '</button>';
     }).join('');
   }
@@ -400,9 +401,47 @@
     }, true);
     var sheet = document.getElementById('team-switcher-sheet');
     var who = document.getElementById('panel-acting-as');
-    if (who && sheet) who.addEventListener('click', function () { sheet.classList.remove('dc-hidden'); });
+    var panel = document.getElementById('team-switcher-panel');
+    // Desktop: a dropdown under the button. Phones: a bottom sheet.
+    function placeTeamPanel() {
+      if (!panel || !who) return;
+      var pop = window.innerWidth >= 768;
+      sheet.classList.toggle('is-pop', pop);
+      if (!pop) { panel.style.top = panel.style.left = ''; return; }
+      var r = who.getBoundingClientRect(), w = Math.max(320, Math.min(380, r.width + 40));
+      panel.style.width = w + 'px';
+      panel.style.top = Math.round(r.bottom + 8) + 'px';
+      panel.style.left = Math.round(Math.min(Math.max(16, r.right - w), window.innerWidth - w - 16)) + 'px';
+    }
+    function closeTeamPanel() {
+      if (!sheet || sheet.classList.contains('dc-hidden')) return;
+      sheet.classList.add('dc-hidden');
+      if (who) { who.setAttribute('aria-expanded', 'false'); }
+    }
+    window.closeTeamPanel = closeTeamPanel;
+    if (who && sheet) who.addEventListener('click', function () {
+      if (!sheet.classList.contains('dc-hidden')) { closeTeamPanel(); return; }
+      buildTeamSwitcherList();
+      placeTeamPanel();
+      sheet.classList.remove('dc-hidden');
+      who.setAttribute('aria-expanded', 'true');
+      var first = panel && panel.querySelector('.ch-pop__team.is-on, .ch-pop__team, a');
+      if (first) first.focus({ preventScroll: true });
+    });
     var scrim = document.querySelector('[data-close-team-sheet]');
-    if (scrim && sheet) scrim.addEventListener('click', function () { sheet.classList.add('dc-hidden'); });
+    if (scrim && sheet) scrim.addEventListener('click', closeTeamPanel);
+    window.addEventListener('resize', function () { if (sheet && sheet.classList.contains('is-pop')) closeTeamPanel(); });
+    // The dropdown follows its button while the page scrolls; it closes once the button leaves the screen.
+    var placing = false;
+    window.addEventListener('scroll', function () {
+      if (!sheet || sheet.classList.contains('dc-hidden') || !sheet.classList.contains('is-pop') || placing) return;
+      placing = true;
+      requestAnimationFrame(function () {
+        placing = false;
+        var r = who.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > window.innerHeight) closeTeamPanel(); else placeTeamPanel();
+      });
+    }, { passive: true });
 
     // Patch hero role after core JS renders it
     var heroVis = document.getElementById('hero-visualizer');
@@ -435,7 +474,7 @@
         var teamId = sw.dataset.switchTeam;
         var sel = document.getElementById('operating-team-select');
         if (sel) { sel.value = String(teamId); sel.dispatchEvent(new Event('change')); }
-        document.getElementById('team-switcher-sheet').classList.add('dc-hidden');
+        if (window.closeTeamPanel) window.closeTeamPanel();
         var teams = (HUB.all_teams && HUB.all_teams.length) ? HUB.all_teams : (HUB.my_teams || []);
         var nt = teams.find(function (t) { return String(t.id) === String(teamId); });
         if (nt) {
@@ -455,7 +494,7 @@
     });
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeOverflow();
+      if (e.key === 'Escape') { closeOverflow(); if (window.closeTeamPanel) { var open = sheet && !sheet.classList.contains('dc-hidden'); window.closeTeamPanel(); if (open && who) who.focus(); } }
     });
 
     // Rebuild chips on resize (available width changes)

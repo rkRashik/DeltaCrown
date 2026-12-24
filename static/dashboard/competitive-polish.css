@@ -282,22 +282,6 @@
 .dc-app .ch-stage .ch-title { font-size: 42px; letter-spacing: -.025em; }
 .dc-app .ch-stage .ch-me__who, .dc-app .ch-stage .ch-me__wallet { background: rgb(14 16 21 / .72); border-color: rgb(255 255 255 / .09); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
 
-/* Modes stand on the floor as lit slabs; the open one gets its own light */
-.dc-app .ch-stage .ch-modes { margin: 0; perspective: 900px; }
-.dc-app .ch-stage .ch-mode { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: start; gap: 14px 10px !important; min-height: 150px; padding: 18px !important; overflow: visible;
-  background: linear-gradient(180deg, rgb(20 23 30 / .85), rgb(12 14 18 / .85)) !important; border-color: rgb(255 255 255 / .09) !important; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
-  box-shadow: 0 26px 40px -26px rgb(0 0 0 / .9); transition: transform .25s cubic-bezier(.22, 1, .36, 1), border-color .2s, box-shadow .25s; }
-.dc-app .ch-stage .ch-mode .ch-mode__ic { grid-column: 1; width: 48px; height: 48px; border-radius: 14px; font-size: 20px; }
-.dc-app .ch-stage .ch-mode .ch-mode__ct { grid-column: 2; grid-row: 1; padding: 0; background: none; font-size: 26px; font-weight: 800; line-height: 1; color: var(--ch-fg); font-variant-numeric: tabular-nums; }
-.dc-app .ch-stage .ch-mode .ch-mode__tx { grid-column: 1 / -1; align-self: end; }
-.dc-app .ch-stage .ch-mode .ch-mode__nm { font-size: 17px; }
-.dc-app .ch-stage .ch-mode:hover { transform: translateY(-3px) rotateX(5deg); border-color: rgb(255 255 255 / .16) !important; }
-.dc-app .ch-stage .ch-mode.is-active, .dc-app .ch-stage .ch-mode.active { transform: translateY(-6px); border-color: color-mix(in srgb, var(--m) 70%, transparent) !important;
-  background: linear-gradient(180deg, color-mix(in srgb, var(--m) 22%, #14171E), rgb(12 14 18 / .9)) !important;
-  box-shadow: 0 0 0 1px color-mix(in srgb, var(--m) 40%, transparent) inset, 0 30px 60px -28px color-mix(in srgb, var(--m) 75%, transparent); }
-.dc-app .ch-stage .ch-mode.is-active::after, .dc-app .ch-stage .ch-mode.active::after { content: "" !important; display: block !important; position: absolute; left: 20%; right: 20%; bottom: -14px; height: 14px; border-radius: 50%;
-  background: radial-gradient(closest-side, color-mix(in srgb, var(--m) 70%, transparent), transparent); filter: blur(4px); border: 0 !important; }
-
 /* Team gate: how to get into showdowns and bounties, with missions to play meanwhile */
 .dc-app .ch-gate { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); border-radius: 18px; overflow: hidden; border: 1px solid var(--ch-line); background: var(--ch-surface); }
 .dc-app .ch-gate.is-single { grid-template-columns: minmax(0, 1fr); }
@@ -441,3 +425,138 @@ html[data-ol-theme="light"] .modal-card.chm-card { box-shadow: 0 30px 80px -24px
 html[data-ol-theme="light"] .chm-drawer { box-shadow: -20px 0 60px rgb(18 19 20 / .18); }
 html[data-ol-theme="light"] #team-switcher-sheet .dc-sheet { background: #fff !important; border-color: #E3E0D9 !important; }
 html[data-ol-theme="light"] #mobile-bottom-nav { --dc-ink-400: #6F6A62; --dc-azure: #0A6FD6; background: rgb(248 247 244 / .96); border-top-color: #E3E0D9; }
+
+/* ── TUI-46 stage v2: main event, live scoreboard, mode posters. One stage, one memorable thing: the pot. ── */
+.dc-app .ch-stage { padding: 30px 30px 26px; }
+.dc-app .ch-stage__grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 28px; align-items: stretch; }
+.dc-app .ch-stage .ch-top { display: grid; grid-template-columns: minmax(0, 1fr); align-content: center; gap: 22px; padding: 6px 0 0; }
+.dc-app .ch-stage .ch-title { font-size: clamp(34px, 4.2vw, 52px); line-height: 1.02; letter-spacing: -.03em;
+  background: linear-gradient(180deg, #fff 30%, #C9CED8); -webkit-background-clip: text; background-clip: text; color: transparent; }
+.dc-app .ch-stage .ch-lede { max-width: 54ch; }
+.dc-app .ch-stage .ch-me { flex-wrap: wrap; }
+
+/* Floor moves toward you; sparks rise off it */
+.dc-app .ch-floor { animation: chFloor 5s linear infinite; }
+@keyframes chFloor { to { background-position: 0 64px, 0 0; } }
+.dc-app .ch-sparks { position: absolute; inset: 0; }
+.dc-app .ch-sparks i { position: absolute; bottom: 8%; width: 3px; height: 3px; border-radius: 50%; background: #F3CF85; box-shadow: 0 0 8px 2px rgb(226 183 97 / .55); opacity: 0; animation: chSpark 7s linear infinite; }
+.dc-app .ch-sparks i:nth-child(1) { left: 8%; animation-delay: 0s; } .dc-app .ch-sparks i:nth-child(2) { left: 19%; animation-delay: 2.6s; }
+.dc-app .ch-sparks i:nth-child(3) { left: 31%; animation-delay: 4.8s; } .dc-app .ch-sparks i:nth-child(4) { left: 44%; animation-delay: 1.4s; }
+.dc-app .ch-sparks i:nth-child(5) { left: 56%; animation-delay: 5.6s; } .dc-app .ch-sparks i:nth-child(6) { left: 63%; animation-delay: 3.3s; }
+.dc-app .ch-sparks i:nth-child(7) { left: 72%; animation-delay: .7s; } .dc-app .ch-sparks i:nth-child(8) { left: 81%; animation-delay: 6.2s; }
+.dc-app .ch-sparks i:nth-child(9) { left: 89%; animation-delay: 2s; } .dc-app .ch-sparks i:nth-child(10) { left: 95%; animation-delay: 4.1s; }
+@keyframes chSpark { 0% { transform: translateY(0) scale(.6); opacity: 0; } 12% { opacity: .9; } 70% { opacity: .5; } 100% { transform: translateY(-260px) translateX(18px) scale(1); opacity: 0; } }
+
+/* Main event: the biggest thing you could win right now */
+.dc-app .ch-main { position: relative; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 22px 22px 20px; border-radius: 20px; text-align: center; overflow: hidden;
+  background: radial-gradient(120% 80% at 50% 0%, rgb(207 167 90 / .16), transparent 60%), linear-gradient(180deg, rgb(22 24 31 / .9), rgb(12 13 17 / .92));
+  border: 1px solid rgb(207 167 90 / .32); box-shadow: 0 0 0 1px rgb(0 0 0 / .4), 0 30px 70px -30px rgb(207 167 90 / .45); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+.dc-app .ch-main::before { content: ""; position: absolute; inset: -40% -10% auto; height: 70%; background: conic-gradient(from 180deg at 50% 100%, transparent 0 40%, rgb(243 207 133 / .14) 50%, transparent 60% 100%); animation: chSweep 6s ease-in-out infinite alternate; pointer-events: none; }
+@keyframes chSweep { from { transform: rotate(-14deg); } to { transform: rotate(14deg); } }
+.dc-app .ch-main > * { position: relative; }
+.dc-app .ch-main__lb { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: #E2B761; }
+.dc-app .ch-main__dot { width: 8px; height: 8px; border-radius: 50%; background: #3DDBB0; box-shadow: 0 0 0 0 rgb(61 219 176 / .6); animation: chPing 2s ease-out infinite; }
+@keyframes chPing { to { box-shadow: 0 0 0 10px rgb(61 219 176 / 0); } }
+.dc-app .ch-main__vs { display: flex; align-items: center; justify-content: center; gap: 14px; width: 100%; }
+.dc-app .ch-main__side { display: grid; justify-items: center; gap: 6px; min-width: 0; flex: 1; }
+.dc-app .ch-main__side > span:last-child { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; color: #F2F4F7; }
+.dc-app .ch-main__side.is-open > span:last-child { color: #A1A9B6; }
+.dc-app .ch-main .ch-crest { width: 56px; height: 56px; border-radius: 16px; font-size: 16px; }
+.dc-app .ch-crest--open { display: grid; place-items: center; border: 1px dashed rgb(255 255 255 / .25); background: transparent; color: #A1A9B6; }
+.dc-app .ch-main__x { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; font-size: 13px; font-weight: 900; color: #17130A; background: linear-gradient(180deg, #F3CF85, #C79A45); box-shadow: 0 0 24px rgb(226 183 97 / .45); }
+.dc-app .ch-main__pot { display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap; gap: 4px 10px; margin-top: 4px; }
+.dc-app .ch-main__pot i { align-self: center; color: #E2B761; font-size: 22px; }
+.dc-app .ch-main__pot b { font-size: clamp(40px, 4vw, 54px); font-weight: 900; line-height: 1; letter-spacing: -.02em; color: #fff; font-variant-numeric: tabular-nums; text-shadow: 0 0 30px rgb(226 183 97 / .35); }
+.dc-app .ch-main__pot span { flex-basis: 100%; font-size: 13px; color: #A1A9B6; }
+.dc-app .ch-main__title { max-width: 30ch; font-size: 18px; font-weight: 800; line-height: 1.3; color: #F2F4F7; }
+.dc-app .ch-main__meta { font-size: 13px; color: #A1A9B6; }
+.dc-app .ch-main__go { margin-top: 4px; min-width: 200px; }
+
+/* Live scoreboard */
+.dc-app .ch-board { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 26px 0 22px; border-radius: 16px; overflow: hidden; border: 1px solid rgb(255 255 255 / .08); background: rgb(255 255 255 / .08); gap: 1px; }
+.dc-app .ch-board > div { display: grid; gap: 2px; padding: 14px 18px; background: rgb(10 11 14 / .82); -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+.dc-app .ch-board dt { font-size: 12px; font-weight: 600; color: #A1A9B6; }
+.dc-app .ch-board dd { margin: 0; font-size: 26px; font-weight: 800; line-height: 1.1; color: #F2F4F7; font-variant-numeric: tabular-nums; }
+.dc-app .ch-board > div:first-child dd { color: #F3CF85; }
+
+/* Mode posters: who can play, how it works, what's open */
+.dc-app .ch-stage .ch-modes { margin: 0; gap: 14px; perspective: 1000px; }
+.dc-app .ch-stage .ch-mode { display: flex !important; flex-direction: column; align-items: stretch; gap: 10px !important; min-height: 0; padding: 18px 18px 16px !important; overflow: hidden; text-align: left;
+  background: linear-gradient(180deg, rgb(22 25 32 / .9), rgb(12 14 18 / .92)) !important; border: 1px solid rgb(255 255 255 / .09) !important; border-radius: 18px !important;
+  -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); box-shadow: 0 26px 40px -26px rgb(0 0 0 / .9); transition: transform .25s cubic-bezier(.22, 1, .36, 1), border-color .2s, box-shadow .25s; }
+.dc-app .ch-stage .ch-mode::before { content: "" !important; display: block !important; position: absolute; left: 0; right: 0; top: 0; height: 3px; background: var(--m); opacity: .35; border: 0 !important; transition: opacity .2s; }
+.dc-app .ch-stage .ch-mode::after { display: none !important; }
+.dc-app .ch-mode__glyph { position: absolute; right: -14px; bottom: -22px; font-size: 120px; line-height: 1; color: var(--m); opacity: .07; transform: rotate(-12deg); pointer-events: none; transition: opacity .25s, transform .4s cubic-bezier(.22, 1, .36, 1); }
+.dc-app .ch-mode__top { display: flex; align-items: center; gap: 10px; }
+.dc-app .ch-stage .ch-mode .ch-mode__ic { width: 40px; height: 40px; border-radius: 12px; font-size: 17px; }
+.dc-app .ch-mode__who { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px; background: rgb(255 255 255 / .06); border: 1px solid rgb(255 255 255 / .08); font-size: 12px; font-weight: 700; color: #C9CED8; }
+.dc-app .ch-mode__who i { font-size: 11px; color: var(--m); }
+.dc-app .ch-stage .ch-mode .ch-mode__ct { display: none !important; }
+.dc-app .ch-stage .ch-mode .ch-mode__nm { font-size: 19px; font-weight: 800; color: #F2F4F7; }
+.dc-app .ch-stage .ch-mode, .dc-app .ch-stage .ch-mode * { white-space: normal; }
+.dc-app .ch-stage .ch-mode .ch-mode__ds { font-size: 13px; line-height: 1.45; color: #A1A9B6; overflow-wrap: break-word; }
+.dc-app .ch-mode__flow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; margin-top: 2px; counter-reset: chstep; }
+.dc-app .ch-mode__flow span { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 4px; border-radius: 8px; background: rgb(255 255 255 / .04); font-size: 12px; font-weight: 600; color: #DDE1E8; counter-increment: chstep; }
+.dc-app .ch-mode__flow span::before { content: counter(chstep); display: grid; place-items: center; width: 18px; height: 18px; border-radius: 6px; background: color-mix(in srgb, var(--m) 22%, transparent); color: var(--m); font-size: 11px; font-weight: 800; }
+.dc-app .ch-mode__stat { margin-top: auto; padding-top: 10px; border-top: 1px solid rgb(255 255 255 / .07); font-size: 13px; line-height: 1.4; color: #A1A9B6; }
+.dc-app .ch-mode__stat b { color: #F2F4F7; font-variant-numeric: tabular-nums; }
+.dc-app .ch-stage .ch-mode:hover { transform: translateY(-4px) rotateX(4deg); border-color: rgb(255 255 255 / .16) !important; }
+.dc-app .ch-stage .ch-mode:hover .ch-mode__glyph { opacity: .12; transform: rotate(-4deg) scale(1.05); }
+.dc-app .ch-stage .ch-mode.is-active, .dc-app .ch-stage .ch-mode.active { transform: translateY(-6px); border-color: color-mix(in srgb, var(--m) 70%, transparent) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--m) 20%, #15181F), rgb(12 14 18 / .94)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--m) 35%, transparent) inset, 0 34px 60px -30px color-mix(in srgb, var(--m) 80%, transparent); }
+.dc-app .ch-stage .ch-mode.is-active::before, .dc-app .ch-stage .ch-mode.active::before { opacity: 1; }
+.dc-app .ch-stage .ch-mode.is-active .ch-mode__glyph { opacity: .16; }
+
+/* Play as: dropdown on desktop, bottom sheet on phones */
+#team-switcher-sheet .ch-pop-scrim { position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
+#team-switcher-sheet .ch-pop { z-index: 71; padding: 18px 18px calc(18px + env(safe-area-inset-bottom)); }
+#team-switcher-sheet .ch-pop__grab { display: block; width: 40px; height: 4px; margin: 0 auto 14px; border-radius: 99px; background: var(--ch-line2); }
+#team-switcher-sheet .ch-pop__hd { margin-bottom: 10px; font-size: 13px !important; font-weight: 700; color: var(--ch-muted) !important; }
+#team-switcher-sheet .ch-pop__list { display: grid; gap: 6px; }
+#team-switcher-sheet .ch-pop__team { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 56px; padding: 8px 12px 8px 8px; border-radius: 12px; border: 1px solid transparent; background: transparent; text-align: left; cursor: pointer; transition: background .15s, border-color .15s; }
+#team-switcher-sheet .ch-pop__team:hover, #team-switcher-sheet .ch-pop__team:focus-visible { background: var(--ch-raised); outline: none; border-color: var(--ch-line2); }
+#team-switcher-sheet .ch-pop__team.is-on { background: color-mix(in srgb, var(--ch-gold) 10%, transparent); border-color: color-mix(in srgb, var(--ch-gold) 40%, transparent); }
+#team-switcher-sheet .ch-pop__av { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: var(--ch-raised); border: 1px solid var(--ch-line); font-size: 13px; font-weight: 800; color: var(--ch-fg); }
+#team-switcher-sheet .ch-pop__id { display: grid; min-width: 0; flex: 1; }
+#team-switcher-sheet .ch-pop__nm { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 700; color: var(--ch-fg); }
+#team-switcher-sheet .ch-pop__rl { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ch-muted); }
+#team-switcher-sheet .ch-pop__game { padding: 1px 6px; border-radius: 6px; background: var(--ch-raised); font-size: 11px; font-weight: 700; color: var(--ch-muted); }
+#team-switcher-sheet .ch-pop__ok { color: var(--ch-gold-text); }
+#team-switcher-sheet .ch-pop__note { margin-top: 12px; font-size: 12px !important; color: var(--ch-faint) !important; }
+#team-switcher-sheet .ch-pop__links { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--ch-line); }
+#team-switcher-sheet .ch-pop__links a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; border-radius: 10px; font-size: 13px; font-weight: 700; color: var(--ch-fg); background: var(--ch-raised); }
+#team-switcher-sheet .ch-pop__links a:hover { color: var(--ch-gold-text); }
+#team-switcher-sheet .ch-pop__links i { font-size: 12px; color: var(--ch-muted); }
+#team-switcher-sheet .ch-pop__solo { display: flex; gap: 12px; padding: 4px 2px; }
+#team-switcher-sheet .ch-pop__solo-ic { flex: none; display: grid; place-items: center; width: 38px; height: 38px; border-radius: 10px; background: color-mix(in srgb, var(--ch-azure) 16%, transparent); color: var(--ch-azure); }
+#team-switcher-sheet .ch-pop__solo-t { font-size: 15px !important; font-weight: 800; color: var(--ch-fg) !important; }
+#team-switcher-sheet .ch-pop__solo-d { margin-top: 2px; font-size: 13px !important; line-height: 1.45; color: var(--ch-muted) !important; }
+#team-switcher-sheet.is-pop .ch-pop-scrim { background: transparent; -webkit-backdrop-filter: none; backdrop-filter: none; }
+#team-switcher-sheet.is-pop .ch-pop { position: fixed !important; bottom: auto !important; transform: none !important; max-width: none; max-height: min(70vh, 520px); padding: 14px; border-radius: 16px !important;
+  box-shadow: 0 24px 60px -18px rgb(0 0 0 / .7), 0 0 0 1px rgb(0 0 0 / .3); transform-origin: top right; animation: chPopIn .18s cubic-bezier(.22, 1, .36, 1) !important; }
+#team-switcher-sheet.is-pop .ch-pop__grab { display: none; }
+@keyframes chPopIn { from { opacity: 0; transform: translateY(-6px) scale(.98); } to { opacity: 1; transform: none; } }
+html[data-ol-theme="light"] #team-switcher-sheet.is-pop .ch-pop { box-shadow: 0 24px 60px -18px rgb(18 19 20 / .28), 0 0 0 1px rgb(18 19 20 / .06); }
+.dc-app .ch-me__who[aria-expanded="true"] { border-color: rgb(207 167 90 / .55) !important; }
+.dc-app .ch-me__who[aria-expanded="true"] .fa-chevron-down { transform: rotate(180deg); }
+.dc-app .ch-me__who .fa-chevron-down { transition: transform .2s; }
+
+@media (max-width: 1279px) {
+  .dc-app .ch-stage__grid { grid-template-columns: minmax(0, 1fr) 340px; }
+}
+@media (max-width: 1023px) {
+  .dc-app .ch-stage { padding: 20px 16px 18px; }
+  .dc-app .ch-stage__grid { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+  .dc-app .ch-stage .ch-top { gap: 16px; }
+  .dc-app .ch-board { grid-template-columns: repeat(2, minmax(0, 1fr)); margin: 18px 0 0; }
+  .dc-app .ch-board > div { padding: 12px 14px; }
+  .dc-app .ch-board dd { font-size: 22px; }
+  .dc-app .ch-main { padding: 18px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .dc-app .ch-floor, .dc-app .ch-sparks i, .dc-app .ch-main::before, .dc-app .ch-main__dot { animation: none !important; }
+  .dc-app .ch-sparks { display: none; }
+  .dc-app .ch-stage .ch-mode, .dc-app .ch-mode__glyph { transition: none; }
+  #team-switcher-sheet.is-pop .ch-pop { animation: none !important; }
+}
