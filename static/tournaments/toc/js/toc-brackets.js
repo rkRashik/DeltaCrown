@@ -887,7 +887,10 @@
 
     // Single elimination and Group + Playoff: the same Tree / Matches bracket the Detail page and Hub show.
     var useShared = data.view_model && window.OLBracket;
-    if (useShared || (window.DCBracketRenderer && typeof window.DCBracketRenderer.renderToc === 'function')) {
+    // Double elimination: the generic renderer merges upper and lower rounds that share a number,
+    // so it uses the split Winners / Losers drawing below instead.
+    var isDoubleElim = nodes.some(function (n) { return n.bracket_type === 'losers'; });
+    if (useShared || (!isDoubleElim && window.DCBracketRenderer && typeof window.DCBracketRenderer.renderToc === 'function')) {
       if (useShared) {
         container.innerHTML = '<div class="toc-olb"></div>';
         window.OLBracket.mount(container.firstChild, data.view_model);
