@@ -1,0 +1,70 @@
+/* Competitive hub promo card (templates/partials/competitive_hub_card.html).
+   Always a dark "arena" poster, in light and dark theme. One slow ambient loop; none with reduced motion. */
+.chp {
+  --chp-ink: #F3F4F7; --chp-muted: #A7ADBB; --chp-gold: #CFA75A; --chp-azure: #0A84FF; --chp-violet: #6849E5;
+  container-type: inline-size;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr); overflow: hidden; isolation: isolate;
+  border-radius: 20px; border: 1px solid rgb(255 255 255 / .09);
+  background: radial-gradient(120% 90% at 85% 0%, #1B1F33 0%, #0E1019 55%, #0A0B11 100%);
+  color: var(--chp-ink); text-decoration: none;
+  box-shadow: 0 1px 0 rgb(255 255 255 / .06) inset, 0 18px 40px -22px rgb(0 0 0 / .7);
+  transform: perspective(900px) rotateX(0) rotateY(0);
+  transition: transform .45s cubic-bezier(.2, .8, .2, 1), border-color .3s, box-shadow .45s;
+}
+.chp:hover { transform: perspective(900px) rotateX(3deg) rotateY(-4deg) translateY(-3px); border-color: rgb(207 167 90 / .45); box-shadow: 0 1px 0 rgb(255 255 255 / .08) inset, 0 26px 50px -24px rgb(0 0 0 / .8); }
+.chp:focus-visible { outline: 2px solid var(--chp-azure); outline-offset: 3px; }
+
+/* Stage: perspective floor, two crossing light beams, a gold crest */
+.chp__stage { position: relative; height: 124px; overflow: hidden; perspective: 320px; }
+.chp__floor {
+  position: absolute; left: -60%; right: -60%; top: 52%; height: 150%;
+  background:
+    repeating-linear-gradient(90deg, rgb(140 165 255 / .42) 0 1px, transparent 1px 30px),
+    repeating-linear-gradient(0deg, rgb(140 165 255 / .42) 0 1px, transparent 1px 30px);
+  transform: rotateX(72deg); transform-origin: 50% 0;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 45%, transparent 80%); mask-image: linear-gradient(to bottom, transparent, #000 18%, #000 45%, transparent 80%);
+  animation: chp-drift 6s linear infinite;
+}
+.chp__stage::after { content: ""; position: absolute; left: 8%; right: 8%; top: 52%; height: 1px; background: linear-gradient(90deg, transparent, rgb(207 167 90 / .7), transparent); box-shadow: 0 0 12px 1px rgb(207 167 90 / .35); }
+.chp__beam { position: absolute; top: -30%; width: 46%; height: 170%; filter: blur(14px); opacity: .55; mix-blend-mode: screen; }
+.chp__beam--a { left: 10%; background: linear-gradient(180deg, transparent, var(--chp-azure) 45%, transparent); transform: rotate(24deg); animation: chp-sweep-a 7s ease-in-out infinite alternate; }
+.chp__beam--b { right: 10%; background: linear-gradient(180deg, transparent, var(--chp-violet) 45%, transparent); transform: rotate(-24deg); animation: chp-sweep-b 7s ease-in-out infinite alternate; }
+.chp__crest {
+  position: absolute; left: 50%; top: 50%; width: 62px; height: 62px; margin: -34px 0 0 -31px;
+  filter: drop-shadow(0 10px 14px rgb(0 0 0 / .55)) drop-shadow(0 0 18px rgb(207 167 90 / .28));
+  animation: chp-float 5s ease-in-out infinite;
+}
+.chp:hover .chp__crest { animation-duration: 2.6s; }
+
+.chp__copy { position: relative; display: grid; gap: 4px; padding: 4px 18px 18px; }
+.chp__copy small { font-size: 12px; font-weight: 700; color: var(--chp-gold); }
+.chp__copy b { font-size: 19px; line-height: 1.2; font-weight: 800; letter-spacing: -.01em; }
+.chp__text { font-size: 13.5px; line-height: 1.5; color: var(--chp-muted); }
+.chp__cta { display: inline-flex; align-items: center; gap: 6px; justify-self: start; margin-top: 10px; min-height: 40px; padding: 0 16px; border-radius: 999px; background: var(--chp-gold); color: #17130A; font-size: 14px; font-weight: 800; }
+.chp__cta svg { width: 16px; height: 16px; transition: transform .3s; }
+.chp:hover .chp__cta svg { transform: translateX(3px); }
+
+/* Wide container: stage on the right, copy on the left */
+@container (min-width: 560px) {
+  .chp__copy { padding: 22px 26px; align-content: center; }
+  .chp__copy b { font-size: 24px; }
+  .chp__text { max-width: 46ch; }
+}
+@supports (container-type: inline-size) {
+  @container (min-width: 560px) {
+    .chp__stage { position: absolute; inset: 0 0 0 auto; width: 46%; height: auto; -webkit-mask-image: linear-gradient(90deg, transparent, #000 35%); mask-image: linear-gradient(90deg, transparent, #000 35%); }
+    .chp__copy { max-width: 62%; }
+    .chp__crest { width: 78px; height: 78px; margin: -42px 0 0 -39px; }
+  }
+}
+
+@keyframes chp-drift { to { background-position: 0 30px, 0 30px; } }
+@keyframes chp-sweep-a { to { transform: rotate(14deg) translateX(14%); } }
+@keyframes chp-sweep-b { to { transform: rotate(-14deg) translateX(-14%); } }
+@keyframes chp-float { 50% { transform: translateY(-5px); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .chp, .chp__cta svg { transition: none; }
+  .chp:hover { transform: none; }
+  .chp__floor, .chp__beam, .chp__crest { animation: none; }
+}

@@ -1,0 +1,22 @@
+{# Promo card linking to the Competitive hub. Needs ownlobby/competitive-card.css. #}
+<a class="chp" href="{% url 'dashboard:competitive_hub' %}">
+  <span class="chp__stage" aria-hidden="true">
+    <span class="chp__floor"></span>
+    <span class="chp__beam chp__beam--a"></span>
+    <span class="chp__beam chp__beam--b"></span>
+    <svg class="chp__crest" viewBox="0 0 64 64" fill="none">
+      <path d="M32 5 55 13v17c0 14-9.6 24.6-23 29C18.6 54.6 9 44 9 30V13L32 5Z" fill="#CFA75A" stroke="rgb(255 255 255 / .22)"/>
+      <path d="M32 5 55 13v17c0 14-9.6 24.6-23 29V5Z" fill="#8A6A2E" opacity=".45"/>
+      <path d="M32 9 14 15.5v4L32 13l18 6.5v-4L32 9Z" fill="#FFF4D6" opacity=".35"/>
+      <path d="m21 22 22 22M43 22 21 44" stroke="#14110a" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="m21 22 22 22M43 22 21 44" stroke="#FFF4D6" stroke-width="2" stroke-linecap="round"/>
+      <circle cx="32" cy="33" r="3.6" fill="#14110a"/>
+    </svg>
+  </span>
+  <span class="chp__copy">
+    <small>Competitive hub</small>
+    <b>Settle it in a showdown</b>
+    <span class="chp__text">Challenge another team or post a bounty. Coins stay held until the result is in.</span>
+    <span class="chp__cta">Open the hub <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></span>
+  </span>
+</a>

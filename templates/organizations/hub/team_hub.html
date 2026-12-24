@@ -14,6 +14,7 @@
 <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'organizations/css/team-hub.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'ownlobby/icon-motion.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'ownlobby/competitive-card.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block body_class %}ol-tourney th-page ol-identity{% endblock %}
@@ -105,6 +106,7 @@
         <p class="th-empty"><svg class="tl-i" aria-hidden="true"><use href="#hm-user-plus"/></svg>No squads are recruiting{% if selected_game %} for {{ selected_game.display_name }}{% endif %} right now.</p>
         {% endif %}
       </section>
+      {% include "partials/competitive_hub_card.html" %}
     </main>
 
     <aside class="th-side">
@@ -143,6 +145,8 @@
         <a class="th-btn th-btn--soft" href="{% url 'organizations:team_create' %}">Create a team</a>
         {% endif %}
       </section>
+
+      {% include "partials/competitive_hub_card.html" %}
 
       {% if top_organizations %}
       <section class="th-card">

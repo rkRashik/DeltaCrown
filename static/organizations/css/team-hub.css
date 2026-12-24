@@ -201,8 +201,10 @@
 @media (max-width: 899px) {
   .th-hero p { display: none; }
   .th-side { order: -1; }
-  .th-side .th-card:not(:first-child), .th-side .th-arena, .th-guest { display: none; }
+  .th-side .th-card:not(:first-child), .th-side .th-arena, .th-guest, .th-side .chp { display: none; }
 }
+/* Competitive hub card: in the side column on wide screens, at the end of the page on phones */
+@media (min-width: 900px) { .th-main > .chp { display: none; } }
 @media (prefers-reduced-motion: reduce) {
   .th-bg img { animation: none; }
   .th *, .th *::before, .th *::after { transition-duration: .01ms !important; animation-duration: .01ms !important; }
