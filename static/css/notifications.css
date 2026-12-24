@@ -670,3 +670,27 @@ html[data-ol-theme="light"] .notif-initials--ECONOMY { color: #0E7F62; }
 html[data-ol-theme="light"] .notif-initials--TEAM { color: #0A6FD6; }
 html[data-ol-theme="light"] .notif-initials--SOCIAL { color: #5B42D6; }
 html[data-ol-theme="light"] .notif-initials--WARNING { color: #C2335F; }
+
+/* Each kind gets its own colour: label, unread dot and unread tint. Icons already match. */
+[data-cat] { --k: #E2B761; }
+[data-cat="ECONOMY"] { --k: #3DDBB0; }
+[data-cat="TEAM"] { --k: #4BA3FF; }
+[data-cat="SOCIAL"] { --k: #9C86FF; }
+[data-cat="WARNING"] { --k: #FF6076; }
+[data-cat="SYSTEM"] { --k: #A8A39A; }
+html[data-ol-theme="light"] [data-cat] { --k: #8A5F1E; }
+html[data-ol-theme="light"] [data-cat="ECONOMY"] { --k: #0E7F62; }
+html[data-ol-theme="light"] [data-cat="TEAM"] { --k: #0A6FD6; }
+html[data-ol-theme="light"] [data-cat="SOCIAL"] { --k: #5B42D6; }
+html[data-ol-theme="light"] [data-cat="WARNING"] { --k: #C2335F; }
+html[data-ol-theme="light"] [data-cat="SYSTEM"] { --k: #5B564E; }
+.notif-kind { color: var(--k); font-weight: 600; margin-right: 8px; white-space: nowrap; }
+.notif-body__time { display: inline-flex; align-items: baseline; flex-shrink: 0; }
+.notif-row[data-cat] .notif-dot { background: var(--k); }
+.notif-main-card.unread[data-cat] {
+  background: color-mix(in srgb, var(--k) 6%, transparent);
+  border-color: color-mix(in srgb, var(--k) 24%, transparent);
+}
+.notif-main-card[data-cat] .notif-btn--cta-gold, .notif-main-card[data-cat] .notif-btn--cta-azure,
+.notif-row[data-cat] .notif-btn--cta-gold, .notif-row[data-cat] .notif-btn--cta-azure { color: var(--k); }
+@media (max-width: 480px) { .notif-kind { display: none; } }

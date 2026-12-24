@@ -26,6 +26,12 @@
     WARNING:    "ph-fill ph-warning",
   };
 
+  var CAT_LABEL = { TOURNAMENT: "Tournament", TEAM: "Team", ECONOMY: "Wallet", SOCIAL: "Social", SYSTEM: "OwnLobby", WARNING: "Needs attention" };
+  function kindHtml(n) {
+    var c = categoryOf(n);
+    return '<span class="notif-kind">' + (CAT_LABEL[c] || CAT_LABEL.SYSTEM) + '</span>';
+  }
+
   var GOLD_ACTION_TYPES = ["checkin_open", "payout_received", "payment_verified", "achievement_earned"];
   var AZURE_ACTION_TYPES = ["bracket_ready", "match_scheduled", "tournament_registered", "reg_confirmed"];
 
@@ -201,7 +207,7 @@
       '<div class="notif-body">' +
         '<div class="notif-body__top">' +
           '<span class="notif-body__text">' + unreadSr + titleHtml + '</span>' +
-          '<span class="notif-body__time">' + t + '</span>' +
+          '<span class="notif-body__time">' + kindHtml(n) + t + '</span>' +
         '</div>' +
         (bodyHtml ? '<div class="notif-body__sub">' + bodyHtml + '</div>' : '') +
         flag + actions +
@@ -325,12 +331,12 @@
         html += '<div class="notif-group-hdr" style="padding:16px 4px 6px;">' + g + '</div>';
         lastGroup = g;
       }
-      html += '<div class="notif-main-card' + (!items[i].read ? ' unread' : '') + '" data-notification-id="' + items[i].id + '" data-action-link="' + escHtml(items[i].actionLink || '') + '">' +
+      html += '<div class="notif-main-card' + (!items[i].read ? ' unread' : '') + '" data-cat="' + categoryOf(items[i]) + '" data-notification-id="' + items[i].id + '" data-action-link="' + escHtml(items[i].actionLink || '') + '">' +
         buildMediaHtml(items[i]) +
         '<div class="notif-body" style="flex:1;min-width:0;">' +
           '<div class="notif-body__top">' +
             '<span class="notif-body__text">' + (items[i].titleHtml || items[i].title_html || escHtml(items[i].title)) + '</span>' +
-            '<span class="notif-body__time">' + timeAgo(items[i].timestamp || items[i].time) + '</span>' +
+            '<span class="notif-body__time">' + kindHtml(items[i]) + timeAgo(items[i].timestamp || items[i].time) + '</span>' +
           '</div>' +
           (items[i].htmlText ? '<div class="notif-body__sub">' + items[i].htmlText + '</div>' : '') +
           buildFlagHtml(items[i]) +
