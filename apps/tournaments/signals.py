@@ -48,6 +48,23 @@ WEBHOOK_ENABLED = getattr(settings, 'NOTIFICATIONS_WEBHOOK_ENABLED', False)
 # Payment Notification Signals
 # ===========================
 
+
+def _winner_display_name(match):
+    """The winner's public name for notifications, never the raw participant id."""
+    if not match.winner_id:
+        return 'to be confirmed'
+    try:
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        ident = ParticipantIdentityService.for_match_participants(match.tournament, [match.winner_id]).get(match.winner_id) or {}
+        name = ident.get('name')
+    except Exception:
+        logger.exception('winner name lookup failed for match %s', match.pk)
+        name = None
+    if name:
+        return name
+    side = 1 if match.winner_id == match.participant1_id else 2 if match.winner_id == match.participant2_id else 0
+    return (getattr(match, f'participant{side}_name', '') if side else '') or 'the winner'
+
 @receiver(post_save, sender=PaymentVerification)
 def handle_payment_status_change(sender, instance, created, **kwargs):
     """
@@ -220,7 +237,7 @@ def handle_match_state_change(sender, instance, created, **kwargs):
     
     elif new_state == Match.COMPLETED:
         event = 'match_completed'
-        winner_identifier = f"Participant {instance.winner_id}"
+        winner_identifier = _winner_display_name(instance)
         title = f'Match Completed - {tournament.name}'
         body = f'Your match in {tournament.name} has been completed. Winner: {winner_identifier}'
         email_template = 'match_completed'

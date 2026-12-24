@@ -448,6 +448,19 @@ class MatchDetailViewTests(TestCase):
         self.assertFalse(TournamentFanPredictionVote.objects.filter(user=self.spectator).exists())
 
 
+    def test_match_completed_notification_names_the_winner(self):
+        """Players saw "Winner: Participant 170"; the notification uses the public name."""
+        from apps.tournaments.signals import _winner_display_name
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        self.tournament.participation_type = Tournament.SOLO
+        Registration.objects.create(tournament=self.tournament, user=self.participant1, status=Registration.CONFIRMED)
+        self.match.winner_id = self.participant1.id
+        expected = ParticipantIdentityService.for_match_participants(
+            self.tournament, [self.participant1.id])[self.participant1.id]['name']
+        self.assertEqual(_winner_display_name(self.match), expected)
+        self.assertNotIn('Participant ', _winner_display_name(self.match))
+
+
 class TournamentResultsViewTests(TestCase):
     """Tests for FE-T-018: Tournament Results Page"""
 
