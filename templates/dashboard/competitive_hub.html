@@ -173,6 +173,8 @@
 
   {# ── HEADER: title, who you play as, wallet ─────────────────────── #}
   <div class="dc-app">
+   <section class="ch-stage">
+    <div class="ch-stage__fx" aria-hidden="true"><span class="ch-beam ch-beam--a"></span><span class="ch-beam ch-beam--b"></span><span class="ch-floor"></span></div>
     <header id="smart-hero" class="ch-top">
       <div class="ch-top__text">
         <h1 id="hero-title" class="ch-title">Competitive hub</h1>
@@ -181,8 +183,7 @@
         <div id="hero-visualizer" hidden></div>
       </div>
       <div class="ch-me">
-        <button type="button" class="ch-me__who" id="panel-acting-as" aria-label="Switch team"
-                onclick="document.getElementById('team-switcher-sheet').classList.remove('dc-hidden')">
+        <button type="button" class="ch-me__who" id="panel-acting-as" aria-label="Switch team">
           <span class="ch-me__av" id="ctx-avatar"><span id="ctx-avatar-fallback">--</span></span>
           <span class="ch-me__id">
             <span class="ch-me__name" id="ctx-name">--</span>
@@ -224,6 +225,7 @@
         <span class="ch-mode__ct" id="mode-count-dropzone"></span>
       </button>
     </nav>
+   </section>
 
     <div class="ch-filter">
       <span class="ch-filter__lb">Game</span>
@@ -405,7 +407,7 @@
 
   {# ── TEAM SWITCHER BOTTOM SHEET ─────────────────────────────────── #}
   <div id="team-switcher-sheet" class="dc-hidden" style="z-index:70">
-    <div class="fixed inset-0 bg-black/55" style="backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px)" onclick="document.getElementById('team-switcher-sheet').classList.add('dc-hidden')"></div>
+    <div class="fixed inset-0 bg-black/55" style="backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px)" data-close-team-sheet></div>
     <div class="dc-sheet dc-scroll" style="z-index:71; position:fixed; bottom:0; left:50%; transform:translateX(-50%); animation:dcSheet .32s cubic-bezier(.22,1,.36,1)">
       <div class="p-5">
         <div class="w-10 h-1 rounded-full mx-auto mb-4" style="background:rgba(255,255,255,.15)"></div>

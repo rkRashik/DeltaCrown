@@ -265,3 +265,70 @@
 .dc-app #active-ops-container :is(a, button)[style]:has(.fa-bolt) { color: var(--ch-gold-text) !important; border-color: rgb(207 167 90 / .45) !important; }
 .dc-app #active-ops-container .animate-pulse { animation: none; }
 .dc-app .dc-more-trigger { background: var(--ch-surface) !important; border-color: var(--ch-line) !important; color: var(--ch-muted) !important; }
+
+/* ── TUI-46 arena stage: the hub opens on a lit stage, same language as the Competitive hub card ── */
+.dc-app .ch-stage { position: relative; isolation: isolate; overflow: hidden; margin: 8px 0 22px; padding: 30px 28px 28px; border-radius: 24px; border: 1px solid rgb(255 255 255 / .07);
+  background: radial-gradient(120% 90% at 50% 0%, rgb(10 132 255 / .14), transparent 60%), radial-gradient(70% 70% at 92% 8%, rgb(104 73 229 / .18), transparent 60%), #090A0D; }
+.dc-app .ch-stage__fx { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.dc-app .ch-floor { position: absolute; left: -30%; right: -30%; top: 48%; bottom: -60%; transform: perspective(520px) rotateX(70deg); transform-origin: 50% 0;
+  background-image: linear-gradient(rgb(207 167 90 / .30) 1px, transparent 1px), linear-gradient(90deg, rgb(207 167 90 / .30) 1px, transparent 1px); background-size: 64px 64px;
+  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 60%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 60%, transparent); }
+.dc-app .ch-stage__fx::after { content: ""; position: absolute; left: 0; right: 0; top: 48%; height: 1px; background: linear-gradient(90deg, transparent, rgb(207 167 90 / .7) 30%, rgb(226 183 97 / .9) 50%, rgb(207 167 90 / .7) 70%, transparent); box-shadow: 0 0 24px 2px rgb(207 167 90 / .25); }
+.dc-app .ch-beam { position: absolute; top: -20%; width: 34%; height: 90%; filter: blur(28px); opacity: .55; transform-origin: 50% 0; animation: chSway 9s ease-in-out infinite alternate; }
+.dc-app .ch-beam--a { left: 12%; background: linear-gradient(to bottom, rgb(10 132 255 / .55), transparent); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); }
+.dc-app .ch-beam--b { right: 10%; background: linear-gradient(to bottom, rgb(104 73 229 / .6), transparent); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); animation-delay: -4s; }
+@keyframes chSway { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
+.dc-app .ch-stage .ch-top { padding: 0 0 26px; }
+.dc-app .ch-stage .ch-title { font-size: 42px; letter-spacing: -.025em; }
+.dc-app .ch-stage .ch-me__who, .dc-app .ch-stage .ch-me__wallet { background: rgb(14 16 21 / .72); border-color: rgb(255 255 255 / .09); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+
+/* Modes stand on the floor as lit slabs; the open one gets its own light */
+.dc-app .ch-stage .ch-modes { margin: 0; perspective: 900px; }
+.dc-app .ch-stage .ch-mode { grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto auto; align-items: start; gap: 14px 10px !important; min-height: 150px; padding: 18px !important; overflow: visible;
+  background: linear-gradient(180deg, rgb(20 23 30 / .85), rgb(12 14 18 / .85)) !important; border-color: rgb(255 255 255 / .09) !important; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+  box-shadow: 0 26px 40px -26px rgb(0 0 0 / .9); transition: transform .25s cubic-bezier(.22, 1, .36, 1), border-color .2s, box-shadow .25s; }
+.dc-app .ch-stage .ch-mode .ch-mode__ic { grid-column: 1; width: 48px; height: 48px; border-radius: 14px; font-size: 20px; }
+.dc-app .ch-stage .ch-mode .ch-mode__ct { grid-column: 2; grid-row: 1; padding: 0; background: none; font-size: 26px; font-weight: 800; line-height: 1; color: var(--ch-fg); font-variant-numeric: tabular-nums; }
+.dc-app .ch-stage .ch-mode .ch-mode__tx { grid-column: 1 / -1; align-self: end; }
+.dc-app .ch-stage .ch-mode .ch-mode__nm { font-size: 17px; }
+.dc-app .ch-stage .ch-mode:hover { transform: translateY(-3px) rotateX(5deg); border-color: rgb(255 255 255 / .16) !important; }
+.dc-app .ch-stage .ch-mode.is-active, .dc-app .ch-stage .ch-mode.active { transform: translateY(-6px); border-color: color-mix(in srgb, var(--m) 70%, transparent) !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--m) 22%, #14171E), rgb(12 14 18 / .9)) !important;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--m) 40%, transparent) inset, 0 30px 60px -28px color-mix(in srgb, var(--m) 75%, transparent); }
+.dc-app .ch-stage .ch-mode.is-active::after, .dc-app .ch-stage .ch-mode.active::after { content: "" !important; display: block !important; position: absolute; left: 20%; right: 20%; bottom: -14px; height: 14px; border-radius: 50%;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--m) 70%, transparent), transparent); filter: blur(4px); border: 0 !important; }
+
+/* Team gate: how to get into showdowns and bounties, with missions to play meanwhile */
+.dc-app .ch-gate { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); border-radius: 18px; overflow: hidden; border: 1px solid var(--ch-line); background: var(--ch-surface); }
+.dc-app .ch-gate.is-single { grid-template-columns: minmax(0, 1fr); }
+.dc-app .ch-gate__main { display: grid; justify-items: start; gap: 8px; padding: 28px; background: radial-gradient(90% 120% at 0% 0%, rgb(10 132 255 / .10), transparent 60%); }
+.dc-app .ch-gate__ic { display: grid; place-items: center; width: 44px; height: 44px; margin-bottom: 6px; border-radius: 12px; background: rgb(10 132 255 / .14); color: #4DA3FF; font-size: 18px; }
+.dc-app .ch-gate h3 { font-size: 20px; font-weight: 800; color: var(--ch-fg); }
+.dc-app .ch-gate__main p { max-width: 52ch; font-size: 15px; line-height: 1.55; color: var(--ch-muted); }
+.dc-app .ch-gate__acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 10px; }
+.dc-app .ch-gate__side { display: grid; align-content: start; gap: 12px; padding: 24px; border-left: 1px solid var(--ch-line); background: var(--ch-bg); }
+.dc-app .ch-gate__lb { font-size: 13px; font-weight: 700; color: var(--ch-muted); }
+.dc-app .ch-gate__side ul { display: grid; gap: 10px; margin: 0; padding: 0; list-style: none; }
+.dc-app .ch-gate__side li { display: flex; justify-content: space-between; gap: 12px; padding: 10px 12px; border-radius: 12px; background: var(--ch-surface); border: 1px solid var(--ch-line); font-size: 14px; color: var(--ch-fg); }
+.dc-app .ch-gate__side li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dc-app .ch-gate__side li .ch-coins { flex: none; color: var(--ch-gold-text); }
+.dc-app .ch-gate__side .ch-link { justify-self: start; }
+
+@media (max-width: 1023px) {
+  .dc-app .ch-stage { margin: 4px 0 16px; padding: 20px 16px 18px; border-radius: 20px; }
+  .dc-app .ch-stage .ch-top { padding: 0; }
+  .dc-app .ch-stage .ch-title { font-size: 28px; }
+  .dc-app .ch-floor, .dc-app .ch-stage__fx::after { top: 62%; }
+  .dc-app .ch-gate { grid-template-columns: minmax(0, 1fr); }
+  .dc-app .ch-gate__main, .dc-app .ch-gate__side { padding: 20px; }
+  .dc-app .ch-gate__side { border-left: 0; border-top: 1px solid var(--ch-line); }
+}
+@media (prefers-reduced-motion: reduce) { .dc-app .ch-beam { animation: none; } .dc-app .ch-stage .ch-mode { transition: none; } }
+/* updateMarquee() still adds the old dc-marquee-* classes to the header: keep it transparent on the stage */
+.dc-app #smart-hero { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
+.dc-app #smart-hero::before, .dc-app #smart-hero::after { display: none !important; }
+/* Soft spotlights instead of clipped shapes */
+.dc-app .ch-beam { top: -35%; width: 46%; height: 120%; clip-path: none; filter: blur(10px); opacity: .7; }
+.dc-app .ch-beam--a { left: 2%; background: radial-gradient(40% 70% at 50% 0%, rgb(10 132 255 / .32), transparent 70%); }
+.dc-app .ch-beam--b { right: 0; background: radial-gradient(40% 70% at 50% 0%, rgb(104 73 229 / .36), transparent 70%); }
+.dc-app .tab-content:has(.ch-gate) .ch-note { display: none; }

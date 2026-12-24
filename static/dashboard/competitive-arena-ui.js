@@ -197,8 +197,7 @@
     var iconUrl = g.icon_url || g.logo_url;
     if (iconUrl) {
       return '<img src="' + esc(iconUrl) + '" alt="' + esc(g.short_code) +
-        '" style="width:' + sz + 'px;height:' + sz + 'px;border-radius:' + r + 'px;object-fit:cover"' +
-        ' onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
+        '" data-chip-img style="width:' + sz + 'px;height:' + sz + 'px;border-radius:' + r + 'px;object-fit:cover">' +
         '<span class="dc-chip-fb" style="display:none;width:' + sz + 'px;height:' + sz + 'px;border-radius:' + r + 'px">' +
         esc((g.short_code || '?').slice(0, 3)) + '</span>';
     }
@@ -390,6 +389,19 @@
     updateMarquee();
     setupMobileFab();
     wireGameChips();
+
+    // CSP blocks inline handlers: broken game icons fall back to their short code, and the team sheet opens/closes here
+    document.addEventListener('error', function (e) {
+      var img = e.target;
+      if (!img || !img.matches || !img.matches('img[data-chip-img]')) return;
+      img.style.display = 'none';
+      if (img.nextElementSibling) img.nextElementSibling.style.display = 'flex';
+    }, true);
+    var sheet = document.getElementById('team-switcher-sheet');
+    var who = document.getElementById('panel-acting-as');
+    if (who && sheet) who.addEventListener('click', function () { sheet.classList.remove('dc-hidden'); });
+    var scrim = document.querySelector('[data-close-team-sheet]');
+    if (scrim && sheet) scrim.addEventListener('click', function () { sheet.classList.add('dc-hidden'); });
 
     // Patch hero role after core JS renders it
     var heroVis = document.getElementById('hero-visualizer');

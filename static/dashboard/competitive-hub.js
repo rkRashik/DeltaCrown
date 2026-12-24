@@ -530,6 +530,25 @@
     return `<p class="ch-closed${isAmber ? ' is-warn' : ''}"><span aria-hidden="true"></span>Closed: ${esc(note)}</p>`;
   }
 
+  // Showdowns and bounties need team authority: tell the player how to get in, and offer missions meanwhile.
+  function teamGateHtml(mode) {
+    const team = selectedTeam();
+    const what = mode === 'bounty' ? 'bounties' : 'showdowns';
+    const title = team ? `Your captain runs ${what}` : `${what[0].toUpperCase()}${what.slice(1)} are played by teams`;
+    const text = team
+      ? `Ask the owner, a manager or the captain of ${esc(team.name)} to post or accept one. You play it with your team.`
+      : 'Join a team or start your own. Once you lead a team, you can post one or take on another team.';
+    const acts = team ? '' : `<div class="ch-gate__acts"><a href="/teams/" class="ch-btn ch-btn--gold">Find a team</a><a href="/teams/create/" class="ch-btn ch-btn--soft">Create a team</a></div>`;
+    const missions = (STATE.data.missions || []).slice(0, 3);
+    const side = missions.length ? `
+      <div class="ch-gate__side">
+        <p class="ch-gate__lb">Play solo meanwhile</p>
+        <ul>${missions.map((m) => `<li><span>${esc(m.title || 'Mission')}</span>${coinsHtml(m.reward_dc)}</li>`).join('')}</ul>
+        <button type="button" data-go-tab="missions" class="ch-link">See all missions</button>
+      </div>` : '';
+    return `<div class="ch-gate${side ? '' : ' is-single'}"><div class="ch-gate__main"><span class="ch-gate__ic" aria-hidden="true"><i class="fa-solid ${mode === 'bounty' ? 'fa-crosshairs' : 'fa-bolt'}"></i></span><h3>${title}</h3><p>${text}</p>${acts}</div>${side}</div>`;
+  }
+
   function emptyState({ icon, title, sub, ctaText, ctaTab, ctaSlide }) {
     return `
       <div class="ch-empty">
@@ -567,6 +586,7 @@
   function renderClashFeed() {
     const feed = document.getElementById('showdown-feed');
     const list = applyFilters((STATE.data.showdown || []).filter((c) => Number(c.entry_fee_dc || 0) > 0));
+    if (!list.length && !canIssueSelectedTeam()) { feed.innerHTML = teamGateHtml('showdown'); return; }
     if (!list.length) {
       feed.innerHTML = emptyState({
         icon: 'fa-bolt',
@@ -634,6 +654,7 @@
   function renderHitlistFeed() {
     const feed = document.getElementById('bounty-feed');
     const list = applyFilters((STATE.data.bounty || []).filter((b) => !!b.is_hitlist));
+    if (!list.length && !canIssueSelectedTeam()) { feed.innerHTML = teamGateHtml('bounty'); return; }
     if (!list.length) {
       feed.innerHTML = emptyState({
         icon: 'fa-crosshairs',
