@@ -1147,7 +1147,7 @@
       + '</div>'
       // Submit row
       + '<div class="flex items-center justify-end gap-2 p-3 border-t border-dc-border/40 bg-dc-panel/20">'
-      + '<button type="button" data-click="TOC.brackets.submitBRSession" data-click-args=\'[' + m.id + ']\' data-cap-require="manage_brackets" class="px-4 py-2 bg-theme text-dc-bg text-[10px] font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1.5" data-br-submit-btn="' + m.id + '">'
+      + '<button type="button" data-click="TOC.brackets.submitBRSession" data-busy-label="Saving…" data-click-args=\'[' + m.id + ']\' data-cap-require="manage_brackets" class="px-4 py-2 bg-theme text-dc-bg text-[10px] font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity flex items-center gap-1.5" data-br-submit-btn="' + m.id + '">'
       + '<i data-lucide="send" class="w-3.5 h-3.5"></i><span>' + (isCompleted ? 'Re-submit' : 'Submit') + '</span></button>'
       + '</div>'
       + '</div>';
@@ -3377,7 +3377,7 @@
       + '<input id="ms-pi-adv" type="number" min="1" max="16" value="' + (pi.advancement_count || 4) + '" class="w-full px-3 py-2 rounded-lg bg-dc-bg border border-dc-border text-sm text-white"></div>'
       + '<div class="flex justify-end gap-2 pt-2">'
       + '<button type="button" data-click="TOC.brackets.closeOverlay" class="px-4 py-2 rounded-lg border border-dc-border text-xs font-bold text-dc-text">Cancel</button>'
-      + '<button type="button" data-click="TOC.brackets.saveMultiStageFormat" class="px-5 py-2 rounded-lg bg-theme text-dc-bg text-xs font-black uppercase">Save Format</button>'
+      + '<button type="button" data-click="TOC.brackets.saveMultiStageFormat" data-busy-label="Saving…" class="px-5 py-2 rounded-lg bg-theme text-dc-bg text-xs font-black uppercase">Save Format</button>'
       + '</div></div>';
     showOverlay('multi-stage-format', html);
   }

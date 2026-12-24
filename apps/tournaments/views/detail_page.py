@@ -17,6 +17,8 @@ from datetime import datetime
 from django.urls import reverse
 from django.utils import timezone
 
+from apps.tournaments.services.match_read_model import shootout_score
+
 logger = logging.getLogger(__name__)
 
 _RULE_WORDS = {
@@ -212,6 +214,7 @@ def _match_view(m, *, slug, fmt, kind, terms, viewer_ids, now, today, time_fmt):
         'group': str(m.get('group_name') or '').strip(), 'day': m.get('schedule_day_key') or 'tba',
         'ts': int(at.timestamp()) if at else 0, 'time': time_txt, 'at': at,
         'scores': (m.get('score1'), m.get('score2')) if show_scores else None, 'winner': winner,
+        'pens': shootout_score(m.get('lobby_info')) if show_scores else None,
         'map': (m.get('lobby_info') or {}).get('map_name') or '',
         'href': reverse('tournaments:match_detail', args=[slug, match_id]) if match_id else '',
         'room': reverse('tournaments:match_room', kwargs={'slug': slug, 'match_id': match_id})

@@ -700,9 +700,10 @@
       var seed = m['participant' + n + '_seed'] || '';
       var cls = !m.winner_id ? '' : (won(n) ? ' is-w' : ' is-l');
       var val = played && score[n - 1] != null ? score[n - 1] : '';
+      var pen = played && Array.isArray(m.shootout) ? '<span class="toc-mx-pen" aria-hidden="true">(' + esc(String(m.shootout[n - 1])) + ')</span>' : '<span class="toc-mx-pen"></span>';
       return '<div class="toc-mx-rp' + cls + (name ? '' : ' is-tbd') + '"><span class="toc-mx-seed">' + esc(seed) + '</span>'
         + '<span class="toc-mx-name" title="' + esc(name) + '">' + esc(name || 'To be decided') + '</span>'
-        + '<span class="toc-mx-sc">' + esc(String(val)) + '</span></div>';
+        + pen + '<span class="toc-mx-sc">' + esc(String(val)) + '</span></div>';
     };
     var notes = [];
     if (m.state === 'check_in' || m.state === 'ready') {
@@ -710,6 +711,7 @@
     }
     if (m.is_paused) notes.push('Paused');
     if (Number(m.best_of || 1) > 1) notes.push('BO' + m.best_of);
+    if (played && Array.isArray(m.shootout)) notes.push('Penalties ' + m.shootout[0] + '–' + m.shootout[1]);
     var li = (m.lobby_info && typeof m.lobby_info === 'object') ? m.lobby_info : {};
     var review = String((li.workflow && li.workflow.result_status) || m._workflow_result_status || '');
     if (review === 'ocr_review_needed' || review === 'staff_review_required') notes.push('Needs review');
@@ -3974,13 +3976,20 @@
     var saveButton = document.querySelector('[data-click="TOC.matches.submitScore"]');
     if (saveButton) saveButton.disabled = true;
     try {
-      await API.post('matches/' + matchId + '/score/', body);
+      await API.post('matches/' + matchId + '/score/', body, { timeout: 60000 });
       toast('Official result saved', 'success');
       unlockedResults[matchId] = false;  // lock again after saving
       await refresh({force:true});
       if (selectedMatchId === matchId) await selectMatch(matchId);
     } catch (e) {
-      toast(e.message || 'Failed to submit score', 'error');
+      if (/took too long/i.test(e.message || '')) {
+        // The server usually finishes the save anyway: show what it stored instead of inviting a second save.
+        toast('The server is slow. Reloading the match: check the result before saving again.', 'info');
+        await refresh({force:true}).catch(function () {});
+        if (selectedMatchId === matchId) await selectMatch(matchId).catch(function () {});
+      } else {
+        toast(e.message || 'Failed to submit score', 'error');
+      }
     } finally {
       _officialScoreSaving = false;
       if (saveButton) saveButton.disabled = false;

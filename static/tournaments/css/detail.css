@@ -259,6 +259,7 @@
 .dx-mc__note { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--tc); min-width: 0; line-height: 1.35; }
 .dx-mc__note [data-lucide], .dx-mc__note svg { width: 14px; height: 14px; }
 .dx-mc__map { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 600; color: var(--d-text2); }
+.dx-mc__pens { display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 6px; font-size: 12px; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--d-text2); background: var(--d-line2, rgba(127,127,127,.14)); }
 .dx-mc__act { grid-area: act; display: flex; justify-content: flex-end; }
 .dx-mc__act .dx-btn { width: 100%; }
 .dx-mc.k-fps .dx-mc__t::before, .dx-mc.k-moba .dx-mc__t::before { content: ""; width: 3px; height: 18px; border-radius: 2px; flex: none; margin-right: -3px; }

@@ -66,6 +66,18 @@ from apps.tournaments.services.participant_identity import ParticipantIdentitySe
 logger = logging.getLogger(__name__)
 
 
+def shootout_score(lobby_info):
+    """[side 1, side 2] shoot-out goals when a level match was decided on penalties, else None."""
+    fs = (lobby_info or {}).get('football_stats') or {}
+    if fs.get('decided_by') != 'pens' and not fs.get('has_penalties'):
+        return None
+    try:
+        pens = [int((fs.get('team1') or {}).get('penalties') or 0), int((fs.get('team2') or {}).get('penalties') or 0)]
+    except (TypeError, ValueError):
+        return None
+    return pens if pens[0] != pens[1] else None
+
+
 def _is_placeholder_name(value: Any) -> bool:
     text = str(value or '').strip().lower()
     return not text or text in {'tba', 'tbd', 'pending', 'bye', 'to be decided', 'to be announced'}
@@ -378,6 +390,7 @@ class MatchReadModel:
             'participant2_identity': p2_identity or {},
             'participant1_score': m.participant1_score,
             'participant2_score': m.participant2_score,
+            'shootout': shootout_score(m.lobby_info),
             'state': m.state,
             'winner_id': winner_id,
             'winner_name': winner_name,

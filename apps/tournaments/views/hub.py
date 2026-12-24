@@ -54,6 +54,7 @@ from apps.tournaments.services.lobby_service import LobbyService
 from apps.tournaments.views.detail import participant_checkin
 from apps.tournaments.services.rich_text import render_rich_text
 from apps.tournaments.services.match_lobby_service import ensure_match_lobby_info, hydrate_match_lobby_info, public_lobby_info
+from apps.tournaments.services.match_read_model import shootout_score
 from apps.common.display_time import format_local
 
 logger = logging.getLogger(__name__)
@@ -5955,6 +5956,7 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
                 'opponent_score': opponent_score,
                 'p1_score': m.participant1_score,
                 'p2_score': m.participant2_score,
+                'shootout': shootout_score(lobby_info),
                 'is_winner': is_winner,
                 'winner_id': inferred_winner_id,
                 'winner_side': winner_side,

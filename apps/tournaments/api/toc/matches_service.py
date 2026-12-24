@@ -36,6 +36,7 @@ from apps.tournaments.models.result_submission import (
 from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.models.tournament import Tournament
 from apps.tournaments.services.match_service import MatchService
+from apps.tournaments.services.match_read_model import shootout_score
 
 try:
     from apps.tournaments.models import GroupStanding
@@ -1789,6 +1790,7 @@ class TOCMatchesService:
             'p2_logo_url': c_p2_logo_url,
             'participant1_score': m.participant1_score,
             'participant2_score': m.participant2_score,
+            'shootout': shootout_score(getattr(m, 'lobby_info', None)),
             'state': m.state,
             'winner_id': c_winner_id,
             'loser_id': m.loser_id,

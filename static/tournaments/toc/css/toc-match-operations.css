@@ -58,10 +58,11 @@
 #view-matches .toc-mx-rhead { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 12.5px; color: var(--ws-muted); }
 #view-matches .toc-mx-rhead b { color: var(--ws-ink); font-weight: 700; }
 #view-matches .toc-mx-rhead span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-#view-matches .toc-mx-rp { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto; align-items: center; gap: 6px; font-size: 14px; }
+#view-matches .toc-mx-rp { display: grid; grid-template-columns: 30px minmax(0, 1fr) auto auto; align-items: center; gap: 6px; font-size: 14px; }
 #view-matches .toc-mx-seed { font-size: 11.5px; font-weight: 700; color: var(--ws-muted); font-variant-numeric: tabular-nums; }
 #view-matches .toc-mx-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
 #view-matches .toc-mx-sc { min-width: 22px; text-align: right; font-weight: 700; font-variant-numeric: tabular-nums; }
+#view-matches .toc-mx-pen { font-size: 12px; font-weight: 600; color: var(--ws-muted); font-variant-numeric: tabular-nums; }
 #view-matches .toc-mx-rp.is-w .toc-mx-name { font-weight: 700; }
 #view-matches .toc-mx-rp.is-l { color: var(--ws-muted); }
 #view-matches .toc-mx-rp.is-tbd .toc-mx-name { color: var(--ws-muted); font-style: italic; font-weight: 400; }

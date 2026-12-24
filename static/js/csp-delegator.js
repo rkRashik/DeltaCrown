@@ -64,6 +64,40 @@
     return null;
   }
 
+  // A button whose action returns a promise (a server call) stays disabled with a spinner until it settles,
+  // so a slow save cannot be sent twice. data-busy-label="Saving…" swaps the text while it waits.
+  function markBusy(el, result, wasDisabled) {
+    if (!el || el.tagName !== 'BUTTON' || !result || typeof result.then !== 'function' || el.classList.contains('is-busy')) return;
+    var label = el.getAttribute('data-busy-label');
+    var textNode = label ? Array.prototype.find.call(el.childNodes, function (n) { return n.nodeType === 3 && n.textContent.trim(); }) : null;
+    var original = textNode ? textNode.textContent : null;
+    el.classList.add('is-busy');
+    el.setAttribute('aria-busy', 'true');
+    el.disabled = true;
+    if (textNode) textNode.textContent = ' ' + label;
+    var done = false;
+    function restore() {
+      if (done) return;
+      done = true;
+      el.classList.remove('is-busy');
+      el.removeAttribute('aria-busy');
+      el.disabled = wasDisabled;
+      if (textNode) textNode.textContent = original;
+    }
+    result.then(restore, restore);
+    setTimeout(restore, 90000);  // never leave a button stuck if a promise is left pending
+  }
+  if (!document.getElementById('ol-busy-style')) {
+    var busyStyle = document.createElement('style');
+    busyStyle.id = 'ol-busy-style';
+    busyStyle.textContent = '.is-busy{cursor:progress!important;opacity:.85}.is-busy>svg,.is-busy>i{display:none!important}' +
+      '.is-busy::before{content:"";display:inline-block;width:.95em;height:.95em;margin-right:.45em;vertical-align:-.12em;' +
+      'border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:ol-busy-spin .7s linear infinite}' +
+      '@keyframes ol-busy-spin{to{transform:rotate(360deg)}}' +
+      '@media (prefers-reduced-motion:reduce){.is-busy::before{animation-duration:2.4s}}';
+    (document.head || document.documentElement).appendChild(busyStyle);
+  }
+
   /**
    * Parse JSON args from a data attribute. Returns array.
    */
@@ -223,7 +257,8 @@
           if (clickEl.hasAttribute('data-click-pass-el')) {
             args.push(clickEl);
           }
-          resolvedClick.fn.apply(resolvedClick.ctx, args);
+          var wasDisabled = clickEl.disabled;  // read before the handler runs: some handlers disable the button themselves
+          markBusy(clickEl, resolvedClick.fn.apply(resolvedClick.ctx, args), wasDisabled);
         }
       }
       // data-click-also (second function call after primary)

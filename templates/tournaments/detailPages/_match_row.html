@@ -10,7 +10,7 @@
     <div class="dx-mc__t{% if d.winner == 1 %} is-win{% elif d.winner == 2 %} is-lose{% endif %}" data-side="a">{% dx_av m.team1_name m.team1_logo_url 26 %}<span class="nm">{{ m.team1_name|default:'TBD' }}</span>{% if d.me1 %}<span class="dx-you">You</span>{% endif %}<b class="dx-mc__s">{% if d.scores %}{{ d.scores.0 }}{% endif %}</b></div>
     <div class="dx-mc__t{% if d.winner == 2 %} is-win{% elif d.winner == 1 %} is-lose{% endif %}" data-side="b">{% dx_av m.team2_name m.team2_logo_url 26 %}<span class="nm">{{ m.team2_name|default:'TBD' }}</span>{% if d.me2 %}<span class="dx-you">You</span>{% endif %}<b class="dx-mc__s">{% if d.scores %}{{ d.scores.1 }}{% endif %}</b></div>
   </div>
-  <div class="dx-mc__x">{% if d.map %}<span class="dx-mc__map"><i data-lucide="map" aria-hidden="true"></i>{{ d.map }}</span>{% endif %}{% if d.note %}<span class="dx-mc__note t-{{ d.tone }}"><i data-lucide="{{ d.icon }}" aria-hidden="true"></i>{{ d.note }}</span>{% endif %}</div>
+  <div class="dx-mc__x">{% if d.pens %}<span class="dx-mc__pens" title="Won on penalties">Pens {{ d.pens.0 }}–{{ d.pens.1 }}</span>{% endif %}{% if d.map %}<span class="dx-mc__map"><i data-lucide="map" aria-hidden="true"></i>{{ d.map }}</span>{% endif %}{% if d.note %}<span class="dx-mc__note t-{{ d.tone }}"><i data-lucide="{{ d.icon }}" aria-hidden="true"></i>{{ d.note }}</span>{% endif %}</div>
   {% if d.room %}<div class="dx-mc__act"><a class="dx-btn dx-btn--primary dx-btn--sm" href="{{ d.room }}">Open match room</a></div>{% endif %}
 </article>
 {% endwith %}

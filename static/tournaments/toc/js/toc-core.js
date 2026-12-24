@@ -841,7 +841,7 @@
     const api = function (path, opts) { return tocFetch(_apiUrl(path), opts); };
     api.url    = (path) => _apiUrl(path);
     api.get    = (path) => tocFetch(_apiUrl(path));
-    api.post   = (path, data) => tocFetch(_apiUrl(path), { method: 'POST', body: data });
+    api.post   = (path, data, opts) => tocFetch(_apiUrl(path), { method: 'POST', body: data, ...(opts || {}) });
     api.put    = (path, data) => tocFetch(_apiUrl(path), { method: 'PUT', body: data });
     api.patch  = (path, data) => tocFetch(_apiUrl(path), { method: 'PATCH', body: data });
     api.delete = (path) => tocFetch(_apiUrl(path), { method: 'DELETE' });
