@@ -77,6 +77,14 @@ def game_kind(game):
     return {'FPS': 'fps', 'MOBA': 'moba'}.get(category, 'vs')
 
 
+def tournament_kind(tournament):
+    """The battle royale format is a lobby event whatever the game (TA-15); otherwise the game decides,
+    since BR games also run as round robin and other formats."""
+    if getattr(tournament, 'format', '') == 'battle_royale':
+        return 'br'
+    return game_kind(tournament.game)
+
+
 def _local(dt):
     if not dt:
         return None
@@ -316,8 +324,8 @@ def _road(tournament, matches, context, bracket=None):
     fmt = tournament.format
     live, done = bool(context.get('is_live_phase')), bool(context.get('is_completed_phase'))
     segs = []
-    if fmt in ('round_robin', 'swiss') or game_kind(tournament.game) == 'br':
-        if game_kind(tournament.game) == 'br':
+    if fmt in ('round_robin', 'swiss') or tournament_kind(tournament) == 'br':
+        if tournament_kind(tournament) == 'br':
             by_day = defaultdict(list)
             for m in matches:
                 by_day[m['dx']['day']].append(m)
@@ -732,7 +740,7 @@ def build(tournament, context, user):
     """Return the ``dx`` presentation dict for detail.html. Mutates match/standing/participant rows in place."""
     from apps.tournaments.templatetags.tournament_filters import configured_placement_rewards
 
-    kind = game_kind(tournament.game)
+    kind = tournament_kind(tournament)
     is_team, prefix = _identity_keys(tournament)
     terms = dict(KIND_TERMS[kind])
     terms['unit'] = ('Squad' if kind == 'br' else 'Team') if is_team else 'Player'

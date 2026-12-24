@@ -105,3 +105,12 @@ def test_double_elim_detail_shows_the_whole_tree():
     assert lanes["winners"][-1] == "WB Final"
     assert lanes["losers"][-1] == "LB Final"
     assert lanes["grand_final"] == ["Grand Final"]
+
+
+@pytest.mark.django_db
+def test_battle_royale_format_uses_the_lobby_layout_on_any_game():
+    """TA-15: a battle royale event on a 1v1 game still gets the lobby layout, not a 1v1 one."""
+    t, org, players = _make(Tournament.BATTLE_ROYALE)
+    get_strategy(Tournament.BATTLE_ROYALE).generate_fixtures(t, {})
+    dx = Client().get(f"/tournaments/{t.slug}/").context["dx"]
+    assert dx["road"] and all(seg["label"].startswith("Day ") for seg in dx["road"]), dx["road"]
