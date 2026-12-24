@@ -32,20 +32,14 @@
                     <a href="/" aria-label="{{ brand.name }} home">{% include "partials/brand_logo.html" with surface="auto" %}</a>
                     <p class="text-sm text-gray-400">{{ brand.tagline }}</p>
                     
-                    <p class="text-gray-300 text-lg leading-relaxed font-light">
-                        {{ brand.name }} connects tournaments, teams, rankings, player profiles, and competitive operations through
-                        <span class="text-dc-cyan font-medium">structured competition</span>,
-                        <span class="text-dc-purple font-medium">clear records</span>, and
-                        <span class="text-dc-gold font-medium">community tools</span>.
+                    <p class="text-gray-400 text-base leading-relaxed max-w-lg text-pretty">
+                        {{ brand.name }} connects tournaments, teams, rankings, player profiles and competitive operations through structured competition, clear records and community tools.
                     </p>
                 </div>
                 
                 <!-- Social Media - Icon Only with Tooltips -->
                 <div class="space-y-5">
-                    <div class="flex items-center gap-2">
-                        <div class="w-8 h-[2px] bg-gradient-to-r from-dc-cyan via-dc-purple to-transparent"></div>
-                        <p class="text-white font-semibold text-sm uppercase tracking-widest">Follow Us</p>
-                    </div>
+                    <p class="text-white font-semibold text-sm">Follow us</p>
                     
                     <div class="flex flex-wrap gap-3">
                         <!-- Facebook -->
@@ -254,33 +248,9 @@
                     <p class="text-gray-400 text-sm font-medium">
                         © {% now "Y" %} <span class="gradient-text font-bold">{{ brand.name }}</span>. All rights reserved.
                     </p>
-                    <p class="text-gray-600 text-xs mt-1">
-                        Crafted with <span class="text-red-400">♥</span> in Bangladesh
-                    </p>
                 </div>
                 
-                <div class="flex items-center gap-4">
-                    <a href="{{ brand.social.facebook }}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-dc-cyan transition-colors text-xs font-medium">
-                        Facebook
-                    </a>
-                    <span class="text-gray-700">•</span>
-                    <a href="{{ brand.social.discord }}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-dc-purple transition-colors text-xs font-medium">
-                        Discord
-                    </a>
-                    <span class="text-gray-700">•</span>
-                    <a href="{{ brand.social.instagram }}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-pink-400 transition-colors text-xs font-medium">
-                        Instagram
-                    </a>
-                    <span class="text-gray-700">•</span>
-                    <a href="https://wa.me/8801789560202" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-green-400 transition-colors text-xs font-medium">
-                        WhatsApp
-                    </a>
-                    {% if brand.social.youtube %}
-                    <span class="text-gray-700">•</span>
-                    <a href="{{ brand.social.youtube }}" target="_blank" rel="noopener noreferrer" class="text-gray-500 hover:text-red-400 transition-colors text-xs font-medium">
-                        YouTube
-                    </a>{% endif %}
-                </div>
+                <p class="text-gray-500 text-xs">Crafted with <span class="text-red-400">♥</span> in Bangladesh</p>
             </div>
         </div>
         
