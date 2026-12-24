@@ -5,6 +5,7 @@
 
 {% block title %}{{ profile.display_name|default:profile_user.username }} (@{{ profile_user.username }}) | {{ brand.name }}{% endblock %}
 {% block body_class %}ol-identity{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 
 {% block extra_css %}
 <!-- Google Fonts for profile design -->
@@ -15,6 +16,7 @@
 <!-- Follow System V2 Styles -->
 <link rel="stylesheet" href="{% static 'siteui/css/follow-system-v2.css' %}">
 <link rel="stylesheet" href="{% static 'user_profile/css/profile-polish.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'user_profile/css/profile-light.css' %}?v={{ STATIC_VERSION }}">
 
 <!-- Tailwind config for profile page -->
 <script nonce="{{ request.csp_nonce }}">

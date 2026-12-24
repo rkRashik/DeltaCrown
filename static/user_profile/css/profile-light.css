@@ -1,0 +1,54 @@
+/* Public profile, light theme (TUI-28). Only active under html[data-ol-theme="light"], set by partials/ol_theme_boot.html.
+   The page is built from Tailwind's dark utilities (text-white, bg-white/5, border-white/10 ...) and an inline style
+   block; this maps them to the shared paper palette without touching the markup. White text on solid colour fills and
+   on dark photo overlays stays white. */
+html[data-ol-theme="light"] .profile-zenith-wrapper {
+  --z-cyan: #8A5F1E; --pp-accent: #C79A45; --pp-accent-ink: #17120A;
+  --pp-line: #E3E0D9; --pp-line-2: #D9D5CD; --pp-raised: #FFFFFF; --pp-muted: #5B564E;
+  background-color: #F2F1EE; color: #121314;
+}
+
+/* Surfaces */
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.glass-panel, .glass-card, .item-card, .bg-z-panel, .bg-z-card) { background: #FFFFFF !important; border-color: #E3E0D9 !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper #center-column .glass-panel { background: #FFFFFF !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.glass-card, .item-card):hover { background: #F7F6F3 !important; border-color: #D9D5CD !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper .bg-z-bg { background-color: #F2F1EE !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.wallet-mesh, .modal-overlay) { background: #FFFFFF !important; border-color: #E3E0D9 !important; box-shadow: none !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper [class*="bg-white/"] { background-color: rgb(18 19 20 / .04) !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.bg-white\/10, .bg-white\/20, .bg-white\/\[0\.08\]) { background-color: rgb(18 19 20 / .07) !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.bg-black\/20, .bg-black\/30, .bg-black\/40) { background-color: #F7F6F3 !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper [class*="border-white/"] { border-color: #E3E0D9 !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.border-white\/20, .border-white\/30) { border-color: #D9D5CD !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.bg-gray-600, .bg-gray-400) { background-color: #B8B3AA !important; }
+
+/* Text */
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.text-white, .text-gray-200, .bg-clip-text) { color: #121314 !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.text-gray-300, .text-gray-400) { color: #5B564E !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.text-gray-500, .text-gray-600) { color: #6F6A62 !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper .text-gray-700 { color: #8A857C !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper [class*="text-white/"] { color: rgb(18 19 20 / .45) !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.text-z-cyan, .text-z-gold, .text-z-accent, .text-gradient-gold, .text-gradient-cyan) { color: #8A5F1E !important; -webkit-text-fill-color: currentColor; }
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.pp-empty__title, .pp-c h2) { color: #121314 !important; }
+/* Keep white where it sits on a solid colour or a dark photo overlay */
+html[data-ol-theme="light"] .profile-zenith-wrapper :is([class*="bg-z-red"], [class*="bg-red-"], [class*="bg-green-"], [class*="bg-emerald-"], [class*="bg-blue-"], [class*="bg-purple-"], .bg-black\/60).text-white,
+html[data-ol-theme="light"] .profile-zenith-wrapper :is([class*="bg-z-red"], [class*="bg-red-"], [class*="bg-green-"], [class*="bg-emerald-"], [class*="bg-blue-"], [class*="bg-purple-"], .bg-black\/60) .text-white { color: #FFFFFF !important; }
+
+/* Banner fade and the phone tab bar used near-black washes */
+html[data-ol-theme="light"] .profile-zenith-wrapper .profile-cover-container::before { background: linear-gradient(to bottom, rgb(242 241 238 / 0), rgb(242 241 238 / .35)) !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper .profile-info-backdrop { background: linear-gradient(to top, rgb(242 241 238 / .96), rgb(242 241 238 / .6) 60%, rgb(242 241 238 / 0)) !important; }
+@media (max-width: 767px) {
+  html[data-ol-theme="light"] .profile-zenith-wrapper .pp-tabs { background: rgb(242 241 238 / .94) !important; }
+  html[data-ol-theme="light"] .profile-zenith-wrapper .pp-tabs .tab-btn { color: #5B564E !important; }
+}
+html[data-ol-theme="light"] .profile-zenith-wrapper :is(.tab-btn.active, .tab-btn[aria-selected="true"]) { color: #121314 !important; }
+html[data-ol-theme="light"] ::-webkit-scrollbar-track { background: #F2F1EE; }
+html[data-ol-theme="light"] ::-webkit-scrollbar-thumb { background: #CFCAC0; }
+/* Header name, bio and counts carry inline colours */
+html[data-ol-theme="light"] .profile-zenith-wrapper [style*="color: #F6F1E7"] { color: #121314 !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper [style*="color: #D9D3C7"] { color: #3F3A33 !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper :is([style*="color: #A7A198"], [style*="color:#C4C8D0"]) { color: #5B564E !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper [style*="color: #FFD60A"] { color: #8A5F1E !important; }
+/* Photo and card overlays faded from the dark canvas; in light they fade from white */
+html[data-ol-theme="light"] .profile-zenith-wrapper .absolute:is([class*="from-z-bg"], [class*="from-black"], [class*="from-gray-900"]).bg-gradient-to-t { background-image: linear-gradient(to top, rgb(255 255 255 / .92), rgb(255 255 255 / 0) 70%) !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper .absolute:is([class*="from-z-bg"], [class*="from-black"], [class*="from-gray-900"]).bg-gradient-to-b { background-image: linear-gradient(to bottom, rgb(255 255 255 / .92), rgb(255 255 255 / 0) 70%) !important; }
+html[data-ol-theme="light"] .profile-zenith-wrapper .absolute:is([class*="from-z-bg"], [class*="from-black"], [class*="from-gray-900"]).bg-gradient-to-r { background-image: linear-gradient(to right, rgb(255 255 255 / .92), rgb(255 255 255 / 0) 70%) !important; }
