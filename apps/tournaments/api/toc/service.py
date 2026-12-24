@@ -961,6 +961,10 @@ class TOCService:
             completed=models.Count('id', filter=models.Q(state=Match.COMPLETED)),
             scheduled=models.Count('id', filter=models.Q(state=Match.SCHEDULED)),
             forfeits=models.Count('id', filter=models.Q(state='forfeit')),
+            # Both sides known but no kick-off time: next-round matches made when a winner advances (TA-10)
+            unscheduled=models.Count('id', filter=models.Q(
+                state=Match.SCHEDULED, scheduled_time__isnull=True,
+                participant1_id__isnull=False, participant2_id__isnull=False)),
             avg_dur=models.Avg(
                 models.F('completed_at') - models.F('started_at'),
                 filter=models.Q(
@@ -976,6 +980,7 @@ class TOCService:
             'completed': agg.get('completed') or 0,
             'scheduled': agg.get('scheduled') or 0,
             'forfeits': agg.get('forfeits') or 0,
+            'unscheduled': agg.get('unscheduled') or 0,
             'avg_dur': agg.get('avg_dur'),
         }
 

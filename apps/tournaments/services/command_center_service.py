@@ -105,6 +105,19 @@ class CommandCenterService:
                 'link_label': 'View Disputes',
             })
 
+        # ── Warning: ready matches with no kick-off time (players get no reminder) ──
+        unscheduled = match_stats.get('unscheduled', 0)
+        if unscheduled > 0:
+            alerts.append({
+                'severity': cls.WARNING,
+                'icon': 'calendar-clock',
+                'title': f'{unscheduled} Match{"es" if unscheduled != 1 else ""} Need a Time',
+                'description': 'Both players are set but no kick-off time is scheduled, so no reminders go out.',
+                'count': unscheduled,
+                'link_tab': 'schedule',
+                'link_label': 'Open Schedule',
+            })
+
         # ── Info: Live matches ──
         live_matches = match_stats.get('live', 0)
         if live_matches > 0:
