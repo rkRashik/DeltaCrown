@@ -144,7 +144,7 @@
       toast('Not enough Coins. Please visit the Treasury to top up.', 'error');
       return;
     }
-    if (err && err.status === 403) { toast('Captain authority required.', 'error'); return; }
+    if (err && err.status === 403) { toast('Only the team owner, a manager or the captain can do this.', 'error'); return; }
     if (err && err.status === 401) { toast('You need to log in.', 'error'); return; }
     toast(detail, 'error');
   }
@@ -282,9 +282,6 @@
     renderActiveOps();
     renderAllFeeds();
     syncOpenTeamSelects();
-    if (!STATE.gameManuallySelected) {
-      setGameFilter(defaultGameForSelectedTeam(), { manual: false });
-    }
     const hint = document.getElementById('operating-team-hint');
     if (hint) hint.textContent = team ? `${team.name} scopes team-based Showdown, Bounty, and operations. Missions remain solo.` : 'Choose the team context for team-based operations. Missions remain solo.';
   }
@@ -325,14 +322,14 @@
       }
     }
     document.getElementById('ctx-name').textContent = id.name || id.display_name || '—';
-    document.getElementById('ctx-role').textContent = id.role_label || 'Agent';
+    document.getElementById('ctx-role').textContent = id.role_label || 'Player';
 
-    document.getElementById('wallet-type-label').textContent = team ? `${team.name} - Team authority` : 'Personal Wallet';
+    document.getElementById('wallet-type-label').textContent = 'Your wallet';
     document.getElementById('wallet-balance').textContent = (Number(wallet.cached_balance || 0)).toLocaleString();
-    document.getElementById('wallet-escrow').textContent = `${Number(wallet.escrow_locked_dc || 0).toLocaleString()} DC`;
+    document.getElementById('wallet-escrow').textContent = `${Number(wallet.escrow_locked_dc || 0).toLocaleString()} coins`;
 
     document.getElementById('ctx-stat-1').textContent = '—';
-    document.getElementById('ctx-stat-2').textContent = canIssueSelectedTeam() ? 'CAPTAIN' : (team ? 'MEMBER' : 'SOLO');
+    document.getElementById('ctx-stat-2').textContent = canIssueSelectedTeam() ? 'Captain' : (team ? 'Member' : 'Solo');
   }
 
   function renderHero() {
@@ -342,47 +339,35 @@
     const visEl = document.getElementById('hero-visualizer');
     const team = selectedTeam();
 
+    const roleLabel = (r) => ({ OWNER: 'Owner', MANAGER: 'Manager' }[String(r || '').toUpperCase()] || 'Captain');
+    visEl.innerHTML = '';
     if (team && canIssueSelectedTeam()) {
-      titleEl.innerHTML = `Command <span class="text-gradient-cyan">Center</span>`;
-      descEl.innerHTML = `Operating as <strong class="text-white">${esc(team.name)}</strong>. Create Showdowns with rival teams or post Bounties for challengers to claim.`;
+      titleEl.textContent = 'Competitive hub';
+      descEl.innerHTML = `Playing as <strong class="text-white">${esc(team.name)}</strong> (${esc(roleLabel(team.role))}). Challenge another team to a showdown or post a bounty for others to take on.`;
       actionsEl.innerHTML = `
-        <button type="button" data-open-slide="create-clash" class="btn-cyber bg-dc-cyan hover:bg-cyan-400 text-black px-8 py-3.5 font-bold uppercase tracking-widest shadow-[0_0_20px_rgba(0,229,255,0.4)] flex items-center gap-2">
-          <i class="fa-solid fa-bolt"></i> Create Showdown
+        <button type="button" data-open-slide="create-clash" class="ch-btn ch-btn--gold">
+          <i class="fa-solid fa-bolt" aria-hidden="true"></i> Create showdown
         </button>
-        <button type="button" data-go-tab="bounty" class="glass-light text-white px-8 py-3.5 rounded-lg font-bold uppercase tracking-wider hover:bg-white/10 transition-colors border border-white/20">
-          View Bounties
+        <button type="button" data-open-slide="create-hitlist" class="ch-btn ch-btn--soft">
+          <i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Post bounty
         </button>`;
-      visEl.innerHTML = `
-        <div class="glass-light rounded-xl p-4 border border-dc-cyan/30 w-full relative overflow-hidden group">
-          <div class="absolute inset-0 bg-dc-cyan opacity-10 blur-xl group-hover:opacity-20 transition-opacity"></div>
-          <p class="text-[10px] text-dc-cyan uppercase font-bold tracking-widest mb-1 relative z-10">Team Authority</p>
-          <p class="font-display font-black text-3xl text-white relative z-10">${esc(team.role || 'CAPTAIN')}</p>
-          <p class="text-xs text-gray-400 mt-2 relative z-10">${esc(team.name)}</p>
-        </div>`;
     } else if (HUB.user_state === 'TEAM_MEMBER') {
-      titleEl.innerHTML = `Roster <span class="text-gradient-cyan">Member</span>`;
-      descEl.innerHTML = `You're on <strong class="text-white">${esc((team && team.name) || 'a team')}</strong>. Only captains and managers can create team reward operations. Missions remain available as the solo path.`;
+      titleEl.textContent = 'Competitive hub';
+      descEl.innerHTML = `You're on <strong class="text-white">${esc((team && team.name) || 'a team')}</strong>. Only the team owner, a manager or the captain can create showdowns and bounties. You can still play missions on your own.`;
       actionsEl.innerHTML = `
-        <button type="button" disabled class="glass-heavy text-gray-500 px-8 py-3.5 rounded-lg font-bold uppercase tracking-widest cursor-not-allowed border border-white/5 flex items-center gap-2">
-          <i class="fa-solid fa-lock text-xs"></i> Showdown Locked
-        </button>
-        <button type="button" data-go-tab="missions" class="glass-light text-white px-8 py-3.5 rounded-lg font-bold uppercase tracking-wider hover:bg-white/10 transition-colors border border-white/20">
-          Browse Missions
+        <button type="button" data-go-tab="missions" class="ch-btn ch-btn--gold">
+          <i class="fa-solid fa-scroll" aria-hidden="true"></i> Browse missions
         </button>`;
-      visEl.innerHTML = '';
     } else {
-      titleEl.innerHTML = `Solo <span class="text-gradient-violet">Operative</span>`;
-      descEl.innerHTML = `Welcome, Agent. Start Missions from the database, complete objectives in-game, and earn DC straight to your wallet.`;
+      titleEl.textContent = 'Competitive hub';
+      descEl.innerHTML = `Play missions on your own: pick a goal, finish it in your game and earn coins. Join or create a team to take on showdowns and bounties.`;
       actionsEl.innerHTML = `
-        <button type="button" data-go-tab="missions" class="btn-cyber bg-dc-violet hover:bg-purple-500 text-white px-8 py-3.5 font-bold uppercase tracking-widest shadow-[0_0_20px_rgba(138,43,226,0.5)] flex items-center gap-2">
-          <i class="fa-solid fa-scroll"></i> Browse Missions
-        </button>`;
-      visEl.innerHTML = `
-        <div class="glass-light rounded-xl p-4 border border-dc-violet/30 w-full relative overflow-hidden">
-          <div class="absolute inset-0 bg-dc-violet opacity-10 blur-xl"></div>
-          <p class="text-[10px] text-dc-violet uppercase font-bold tracking-widest mb-1 relative z-10">Status</p>
-          <p class="font-display font-black text-3xl text-white relative z-10">Independent</p>
-        </div>`;
+        <button type="button" data-go-tab="missions" class="ch-btn ch-btn--gold">
+          <i class="fa-solid fa-scroll" aria-hidden="true"></i> Browse missions
+        </button>
+        <a href="/teams/" class="ch-btn ch-btn--soft">
+          <i class="fa-solid fa-users" aria-hidden="true"></i> Find a team
+        </a>`;
     }
   }
 
@@ -398,16 +383,13 @@
         dockCreate.classList.remove('opacity-50', 'cursor-not-allowed');
         dockCreate.title = 'Create a Showdown from your authorized team.';
       }
-      clashBox.innerHTML = `
-        <button type="button" data-open-slide="create-clash" class="bg-dc-cyan/10 hover:bg-dc-cyan text-dc-cyan hover:text-black border border-dc-cyan/30 px-5 py-2 font-bold text-xs uppercase tracking-widest rounded transition-all shadow-[0_0_15px_rgba(0,229,255,0.1)]">
-          Create Showdown
-        </button>`;
+      clashBox.innerHTML = '';
       hitlistBox.innerHTML = `
-        <button type="button" data-open-slide="create-hitlist" class="btn-cyber bg-dc-neon/10 hover:bg-dc-neon text-dc-neon hover:text-white border border-dc-neon/30 px-5 py-2 font-bold text-xs uppercase tracking-widest rounded transition-all shadow-[0_0_15px_rgba(255,0,85,0.2)]">
-          Post Bounty
+        <button type="button" data-open-slide="create-hitlist" class="ch-btn ch-btn--soft">
+          <i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Post bounty
         </button>`;
     } else {
-      const reason = team ? 'Team authority required: owner, manager, or captain only' : 'Team authority required to post or claim Bounties';
+      const reason = team ? 'Only the team owner, a manager or the captain can do this.' : 'Join or create a team to take part.';
       if (dockCreate) {
         dockCreate.setAttribute('aria-disabled', 'true');
         dockCreate.classList.add('opacity-50', 'cursor-not-allowed');
@@ -415,14 +397,10 @@
         const sub = dockCreate.querySelector('p:last-child');
         if (sub) sub.textContent = reason;
       }
-      clashBox.innerHTML = `<button disabled title="${esc(reason)}" class="bg-white/5 border border-white/10 text-gray-500 px-5 py-2 font-bold text-xs uppercase tracking-widest rounded cursor-not-allowed"><i class="fa-solid fa-lock mr-1"></i> Create Showdown</button>`;
-      hitlistBox.innerHTML = `
-        <div class="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-          <button disabled title="${esc(reason)}" class="w-full bg-white/5 border border-white/10 text-gray-500 px-5 py-2 font-bold text-xs uppercase tracking-widest rounded cursor-not-allowed">
-            <i class="fa-solid fa-lock mr-1"></i> Post Bounty
-          </button>
-          <p class="mt-2 text-[10px] leading-relaxed text-gray-500">Bounty is team-based. A team posts a Bounty on itself for other teams to claim.</p>
-        </div>`;
+      const note = team ? 'Captains create showdowns' : 'Showdowns are for teams';
+      const bnote = team ? 'Captains post bounties' : 'Bounties are for teams';
+      clashBox.innerHTML = `<span class="ch-note" title="${esc(reason)}"><i class="fa-solid fa-lock" aria-hidden="true"></i> ${note}</span>`;
+      hitlistBox.innerHTML = `<span class="ch-note" title="${esc(reason)}"><i class="fa-solid fa-lock" aria-hidden="true"></i> ${bnote}</span>`;
     }
   }
 
@@ -458,25 +436,13 @@
     return gameList().find((g) => String(g.short_code || '').toUpperCase() === wanted) || null;
   }
 
-  function gameById(id) {
-    const wanted = String(id || '');
-    return gameList().find((g) => String(g.id) === wanted) || null;
-  }
-
-  function defaultGameForSelectedTeam() {
-    const team = selectedTeam();
-    const teamGame = team && team.game_id ? gameById(team.game_id) : null;
-    return teamGame ? String(teamGame.short_code || '').toUpperCase() : (gameList()[0] ? String(gameList()[0].short_code || '').toUpperCase() : 'ALL');
-  }
-
   function smartDefaultGameCode() {
     try {
       const sticky = localStorage.getItem('dc_competitive_game_filter');
       if (sticky === 'ALL' || gameByCode(sticky)) return String(sticky).toUpperCase();
     } catch {}
-    const preferred = HUB.preferred_game_id ? gameById(HUB.preferred_game_id) : null;
-    if (preferred) return String(preferred.short_code || '').toUpperCase();
-    return defaultGameForSelectedTeam();
+    // The feed opens on every game; a game filter applies only when the player picks one.
+    return 'ALL';
   }
 
   function gameIconHtml(game, fallbackCode) {
@@ -494,6 +460,9 @@
     if (icon) icon.innerHTML = gameIconHtml(game, STATE.gameFilter);
     if (name) name.textContent = game ? (game.name || game.short_code || 'Game') : 'All Games';
     if (code) code.textContent = game ? (game.short_code || 'Game') : 'Global filter';
+    document.querySelectorAll('#game-chips .dc-game-chip, #game-overflow-menu .dc-overflow-item').forEach((b) => {
+      b.classList.toggle('is-active', String(b.dataset.gameCode || 'ALL').toUpperCase() === String(STATE.gameFilter || 'ALL').toUpperCase());
+    });
     document.querySelectorAll('.game-option').forEach((b) => {
       const active = String(b.dataset.gameCode || 'ALL').toUpperCase() === String(STATE.gameFilter || 'ALL').toUpperCase();
       b.classList.toggle('bg-dc-cyan/10', active);
@@ -547,26 +516,104 @@
     if (!item || !item.closure_reason) return '';
     const note = item.closure_note || item.closure_reason_display || item.closure_reason;
     const isAmber = /EXPIRED|NO_SHOW|CANCELLED_INSUFFICIENT/i.test(item.closure_reason);
-    const colors = isAmber
-      ? 'bg-dc-warning/10 border-dc-warning/40 text-dc-warning'
-      : 'bg-dc-neon/10 border-dc-neon/40 text-dc-neon';
+    return `<p class="ch-closed${isAmber ? ' is-warn' : ''}"><span aria-hidden="true"></span>Closed: ${esc(note)}</p>`;
+  }
+
+  // Showdowns and bounties need team authority: tell the player how to get in, and offer missions meanwhile.
+  function teamGateHtml(mode) {
+    const team = selectedTeam();
+    const what = mode === 'bounty' ? 'bounties' : 'showdowns';
+    const title = team ? `Your captain runs ${what}` : `${what[0].toUpperCase()}${what.slice(1)} are played by teams`;
+    const text = team
+      ? `Ask the owner, a manager or the captain of ${esc(team.name)} to post or accept one. You play it with your team.`
+      : 'Join a team or start your own. Once you lead a team, you can post one or take on another team.';
+    const acts = team ? '' : `<div class="ch-gate__acts"><a href="/teams/" class="ch-btn ch-btn--gold">Find a team</a><a href="/teams/create/" class="ch-btn ch-btn--soft">Create a team</a></div>`;
+    const missions = (STATE.data.missions || []).slice(0, 3);
+    const side = missions.length ? `
+      <div class="ch-gate__side">
+        <p class="ch-gate__lb">Play solo meanwhile</p>
+        <ul>${missions.map((m) => `<li><span>${esc(m.title || 'Mission')}</span>${coinsHtml(m.reward_dc)}</li>`).join('')}</ul>
+        <button type="button" data-go-tab="missions" class="ch-link">See all missions</button>
+      </div>` : '';
+    return `<div class="ch-gate${side ? '' : ' is-single'}"><div class="ch-gate__main"><span class="ch-gate__ic" aria-hidden="true"><i class="fa-solid ${mode === 'bounty' ? 'fa-crosshairs' : 'fa-bolt'}"></i></span><h3>${title}</h3><p>${text}</p>${acts}</div>${side}</div>`;
+  }
+
+  function emptyState({ icon, title, sub, ctaText, ctaTab, ctaSlide }) {
     return `
-      <div class="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest border ${colors}">
-        <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
-        Closed: ${esc(note)}
+      <div class="ch-empty">
+        <span class="ch-empty__ic" aria-hidden="true"><i class="fa-solid ${icon}"></i></span>
+        <p class="ch-empty__t">${esc(title)}</p>
+        <p class="ch-empty__s">${esc(sub)}</p>
+        ${ctaText ? `<button type="button" ${ctaSlide ? `data-open-slide="${esc(ctaSlide)}"` : `data-go-tab="${esc(ctaTab || '')}"`} class="ch-btn ch-btn--gold">${esc(ctaText)}</button>` : ''}
       </div>`;
   }
 
-  function emptyState({ icon, title, sub, ctaText, ctaTab }) {
-    return `
-      <div class="dc-empty rounded-2xl p-8 text-center" style="border:1px dashed rgba(255,255,255,.08)">
-        <div class="mx-auto mb-3 h-12 w-12 rounded-xl border border-white/8 bg-white/[0.03] grid place-items-center">
-          <i class="fa-solid ${icon} text-lg text-gray-500"></i>
-        </div>
-        <p class="text-base font-bold text-white mb-1">${esc(title)}</p>
-        <p class="text-gray-500 text-sm max-w-sm mx-auto leading-relaxed mb-4">${esc(sub)}</p>
-        ${ctaText ? `<button type="button" data-go-tab="${esc(ctaTab || '')}" class="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all" style="background:rgba(10,132,255,.1); border:1px solid rgba(10,132,255,.25); color:var(--dc-azure)">${esc(ctaText)} <i class="fa-solid fa-arrow-right text-[9px]"></i></button>` : ''}
-      </div>`;
+  // Small game mark for a card: the game's icon, or its short code.
+  function cardGameHtml(code) {
+    const game = code ? gameByCode(code) : null;
+    const url = game && (game.icon_url || game.logo_url);
+    const name = game ? (game.name || game.short_code) : (code || '');
+    if (!name) return '';
+    return `<span class="ch-game">${url ? `<img src="${esc(url)}" alt="" loading="lazy">` : ''}${esc(name)}</span>`;
+  }
+
+  // The game's own mark, large and faint behind a card, so each listing reads as its game at a glance.
+  function cardArtHtml(code) {
+    const game = code ? gameByCode(code) : null;
+    const url = game && (game.icon_url || game.logo_url);
+    return url ? `<span class="ch-card__art" aria-hidden="true"><img src="${esc(url)}" alt="" loading="lazy"></span>` : '';
+  }
+
+  function crestHtml(name, logo) {
+    const initials = esc(String(name || '?').slice(0, 2).toUpperCase());
+    return `<span class="ch-crest">${logo ? `<img src="${esc(logo)}" alt="" data-bounty-logo><span class="hidden">${initials}</span>` : `<span>${initials}</span>`}</span>`;
+  }
+
+  function coinsHtml(n) {
+    return `<b class="ch-coins"><i class="fa-solid fa-coins" aria-hidden="true"></i>${Number(n || 0).toLocaleString()}</b>`;
+  }
+
+  // ── Mode tabs: what each mode has open right now ──
+
+  function stageNumbers() {
+    const shows = (STATE.data.showdown || []).filter((c) => c.status === 'OPEN' && !c.closure_reason && Number(c.entry_fee_dc || 0) > 0);
+    const bounties = (STATE.data.bounty || []).filter((b) => !!b.is_hitlist && b.is_claimable && !b.closure_reason);
+    const missions = (STATE.data.missions || []).filter((m) => !m.closure_reason);
+    const lobbies = (STATE.data.dropzone || []).filter((l) => !l.closure_reason && ['OPEN', 'FILLING', 'ANNOUNCED'].includes(String(l.status || '').toUpperCase()));
+    // An open showdown holds one entry; once accepted the winner plays for both.
+    const pot = (c) => Math.max(Number(c.prize_pot_dc || 0), Number(c.entry_fee_dc || 0) * 2);
+    const left = (l) => Number(l.remaining_slots != null ? l.remaining_slots : Math.max(0, Number(l.max_slots || 0) - Number(l.reserved_slots || 0)));
+    const byTime = lobbies.slice().sort((a, b) => new Date(a.scheduled_at || 0) - new Date(b.scheduled_at || 0));
+    return {
+      shows, bounties, missions, lobbies,
+      topShow: shows.slice().sort((a, b) => pot(b) - pot(a))[0] || null,
+      topBounty: bounties.slice().sort((a, b) => Number(b.reward_amount_dc || 0) - Number(a.reward_amount_dc || 0))[0] || null,
+      topMission: missions.slice().sort((a, b) => Number(b.reward_dc || 0) - Number(a.reward_dc || 0))[0] || null,
+      nextLobby: byTime[0] || null,
+      pot, left,
+      slots: lobbies.reduce((n, l) => n + left(l), 0),
+    };
+  }
+
+  function whenText(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    if (isNaN(d)) return '';
+    return d.toLocaleString(undefined, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+
+  function renderStage() {
+    const n = stageNumbers();
+    const stat = (mode, html) => { const el = document.querySelector(`[data-mode-stat="${mode}"]`); if (el) el.innerHTML = html; };
+    const c = (v) => `<b>${Number(v || 0).toLocaleString()}</b>`;
+    stat('showdown', n.shows.length ? `${c(n.shows.length)} open, top pot ${c(n.pot(n.topShow))}` : 'None open yet');
+    stat('missions', n.missions.length ? `${c(n.missions.length)} live, up to ${c(n.topMission.reward_dc)} coins` : 'None live yet');
+    stat('bounty', n.bounties.length ? `${c(n.bounties.length)} open, top reward ${c(n.topBounty.reward_amount_dc)}` : 'None open yet');
+    stat('dropzone', n.nextLobby ? `${c(n.slots)} slots left, next ${esc(whenText(n.nextLobby.scheduled_at) || 'soon')}` : 'No lobby scheduled');
+  }
+
+  function lockedLabel() {
+    return HUB.primary_team ? 'Not available' : 'Team needed';
   }
 
   // ── Feed renderers ────────────────────────────────────────────────
@@ -574,51 +621,43 @@
   function renderClashFeed() {
     const feed = document.getElementById('showdown-feed');
     const list = applyFilters((STATE.data.showdown || []).filter((c) => Number(c.entry_fee_dc || 0) > 0));
+    if (!list.length && !canIssueSelectedTeam()) { feed.innerHTML = teamGateHtml('showdown'); return; }
     if (!list.length) {
       feed.innerHTML = emptyState({
-        icon: 'fa-radar',
-        title: 'Radar Silent',
-        sub: 'No open Showdowns match your filters right now.',
-        ctaText: canIssueSelectedTeam() ? 'Create Showdown' : null,
-        ctaTab: null,
+        icon: 'fa-bolt',
+        title: 'No open showdowns yet',
+        sub: canIssueSelectedTeam() ? 'When a team posts a showdown for this game it shows up here. You can post the first one.' : 'When a team posts a showdown for this game it shows up here.',
+        ctaText: canIssueSelectedTeam() ? 'Create showdown' : null,
+        ctaSlide: canIssueSelectedTeam() ? 'create-clash' : null,
       });
       return;
     }
     feed.innerHTML = list.map((c) => {
-      const pot = Number(c.prize_pot_dc || (c.entry_fee_dc * 2));
+      const fee = Number(c.entry_fee_dc || 0);
+      const pot = Math.max(Number(c.prize_pot_dc || 0), fee * 2);
       const closed = !!c.closure_reason;
-      const isHigh = Number(c.entry_fee_dc) >= 1000;
+      const isHigh = fee >= 1000;
       const canAccept = canIssueSelectedTeam() && !closed && c.status === 'OPEN' && !c.challenged_team_id;
-      const btnState = canAccept ? '' : 'disabled';
-      const btnStyle = canAccept
-        ? 'background:rgba(10,132,255,.12); border:1px solid rgba(10,132,255,.3); color:#3FA3FF'
-        : 'background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.06); color:#475569; cursor:not-allowed';
-      const btnText = canAccept
-        ? 'Accept'
-        : (HUB.primary_team ? '<i class="fa-solid fa-lock text-[9px] mr-1"></i>Locked' : '<i class="fa-solid fa-lock text-[9px] mr-1"></i>Team Reqd');
-      const accentBorder = isHigh ? 'rgba(207,167,90,.15)' : 'rgba(10,132,255,.10)';
-
+      const opponent = c.challenged_team_name ? `Challenges ${esc(c.challenged_team_name)}` : 'Open to any team';
       return `
-        <div class="rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4 fade-enter" style="border:1px solid ${accentBorder}; background:rgba(255,255,255,.02); transition:border-color .15s, transform .15s">
-          <div class="flex items-center gap-3 flex-1 min-w-0">
-            <div class="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold text-white" style="background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08)">
-              ${esc((c.challenger_team_tag || c.challenger_team_name || '?').slice(0, 2).toUpperCase())}
-            </div>
-            <div class="min-w-0">
-              <p class="text-sm font-bold text-white truncate">${esc(c.challenger_team_name || 'Team')}${isHigh ? ' <span class="text-[9px] font-bold px-1.5 py-0.5 rounded" style="background:rgba(207,167,90,.15); color:#E2C588; border:1px solid rgba(207,167,90,.2)">HIGH</span>' : ''}</p>
-              <p class="text-xs truncate" style="color:var(--dc-ink-400)">${esc(c.game_short_code || '')} · ${esc(c.challenged_team_name || 'Open Radar')}</p>
+        <article class="ch-card ch-card--showdown fade-enter${isHigh ? ' is-high' : ''}">
+          ${cardArtHtml(c.game_short_code)}
+          <div class="ch-card__who">
+            ${crestHtml(c.challenger_team_tag || c.challenger_team_name, c.challenger_team_logo_url)}
+            <div class="ch-card__id">
+              <h3>${esc(c.challenger_team_name || 'Team')}</h3>
+              <p>${cardGameHtml(c.game_short_code)}<span>${opponent}</span></p>
               ${closureHtml(c)}
             </div>
           </div>
-          <div class="flex items-center gap-4 flex-shrink-0">
-            <span class="text-xs font-bold px-2 py-1 rounded" style="background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07); color:var(--dc-ink-200)">BO${c.best_of || 1}</span>
-            <span class="text-sm font-bold font-mono" style="color:var(--dc-gold-400)"><i class="fa-solid fa-coins text-[10px] mr-1" style="color:var(--dc-gold)"></i>${pot.toLocaleString()}</span>
-            <button ${btnState} data-accept-clash="${esc(c.id)}" data-fee="${Number(c.entry_fee_dc)}" data-challenger-team="${esc(c.challenger_team_id || '')}"
-                    class="rounded-lg px-4 py-2 text-xs font-bold transition-all" style="${btnStyle}">
-              ${btnText}
-            </button>
-          </div>
-        </div>`;
+          <dl class="ch-card__terms">
+            <div><dt>Format</dt><dd>Best of ${Number(c.best_of || 1)}</dd></div>
+            <div><dt>Entry</dt><dd>${coinsHtml(fee)}</dd></div>
+            <div class="is-pot"><dt>Prize pot</dt><dd>${coinsHtml(pot)}</dd></div>
+          </dl>
+          <button type="button" ${canAccept ? '' : 'disabled'} data-accept-clash="${esc(c.id)}" data-fee="${fee}" data-challenger-team="${esc(c.challenger_team_id || '')}"
+                  class="ch-btn ${canAccept ? 'ch-btn--gold' : 'ch-btn--off'}">${canAccept ? 'Accept' : lockedLabel()}</button>
+        </article>`;
     }).join('');
   }
 
@@ -626,7 +665,7 @@
     const feed = document.getElementById('missions-feed');
     const list = applyFilters(STATE.data.missions);
     if (!list.length) {
-      feed.innerHTML = `<div class="col-span-full">${emptyState({ icon: 'fa-scroll', title: 'No Missions Available', sub: 'Mission board is quiet. Check back when fresh objectives drop.' })}</div>`;
+      feed.innerHTML = `<div class="col-span-full">${emptyState({ icon: 'fa-scroll', title: 'No missions right now', sub: 'New solo missions appear here when staff publish them. Check back soon.' })}</div>`;
       return;
     }
     feed.innerHTML = list.map((t) => {
@@ -635,45 +674,31 @@
       const missionText = `${t.title || ''} ${t.goal_type_display || ''} ${t.reset_period || ''} ${t.frequency || ''}`.toLowerCase();
       const cadence = missionText.includes('daily') ? 'Daily' : (missionText.includes('weekly') ? 'Weekly' : 'Curated');
       return `
-        <div class="rounded-xl p-4 h-full flex flex-col fade-enter" style="border:1px solid rgba(104,73,229,.12); background:rgba(255,255,255,.02); transition:border-color .15s">
-          <div class="flex items-start justify-between gap-2 mb-3">
-            <div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style="background:rgba(104,73,229,.12); border:1px solid rgba(104,73,229,.2)">
-              <i class="fa-solid fa-scroll text-sm" style="color:var(--dc-violet-400)"></i>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(104,73,229,.1); color:var(--dc-violet-400); border:1px solid rgba(104,73,229,.18)">${esc(cadence)}</span>
-              <span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(255,255,255,.03); color:var(--dc-ink-400); border:1px solid rgba(255,255,255,.06)">${esc(t.goal_type_display || 'MISSION')}</span>
-            </div>
-          </div>
-          <h3 class="text-base font-bold text-white mb-1.5 leading-snug">${esc(t.title)}</h3>
-          <p class="text-xs leading-relaxed mb-4 flex-grow line-clamp-3" style="color:var(--dc-ink-400)">${esc(t.description || '')}</p>
-          <div class="flex items-center justify-between mb-3 py-2 px-3 rounded-lg" style="background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.04)">
-            <div>
-              <p class="text-[9px] font-bold" style="color:var(--dc-ink-500)">Entry</p>
-              <p class="text-sm font-bold text-white"><i class="fa-solid fa-coins text-[9px] mr-1" style="color:var(--dc-gold)"></i>${fee.toLocaleString()}</p>
-            </div>
-            <i class="fa-solid fa-arrow-right text-[9px]" style="color:var(--dc-ink-600)"></i>
-            <div class="text-right">
-              <p class="text-[9px] font-bold" style="color:var(--dc-gold)">Reward</p>
-              <p class="text-lg font-bold font-mono" style="color:var(--dc-gold-400)">${reward.toLocaleString()}</p>
-            </div>
-          </div>
-          <button type="button" data-enroll-contract="${esc(t.id)}" data-fee="${fee}"
-                  class="w-full py-2 rounded-lg text-xs font-bold transition-all" style="background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); color:var(--dc-ink-200)">
-            Start Mission
-          </button>
-        </div>`;
+        <article class="ch-card ch-card--mission fade-enter">
+          ${cardArtHtml(t.game_short_code || (t.template && t.template.game_short_code))}
+          <p class="ch-tags"><span>${esc(cadence)}</span>${t.goal_type_display ? `<span>${esc(t.goal_type_display)}</span>` : ''}${cardGameHtml(t.game_short_code || (t.template && t.template.game_short_code))}</p>
+          <h3>${esc(t.title)}</h3>
+          ${t.description ? `<p class="ch-card__desc">${esc(t.description)}</p>` : ''}
+          <dl class="ch-card__terms">
+            <div><dt>Entry</dt><dd>${coinsHtml(fee)}</dd></div>
+            <div class="is-pot"><dt>Reward</dt><dd>${coinsHtml(reward)}</dd></div>
+          </dl>
+          <button type="button" data-enroll-contract="${esc(t.id)}" data-fee="${fee}" class="ch-btn ch-btn--soft">Start mission</button>
+        </article>`;
     }).join('');
   }
 
   function renderHitlistFeed() {
     const feed = document.getElementById('bounty-feed');
     const list = applyFilters((STATE.data.bounty || []).filter((b) => !!b.is_hitlist));
+    if (!list.length && !canIssueSelectedTeam()) { feed.innerHTML = teamGateHtml('bounty'); return; }
     if (!list.length) {
       feed.innerHTML = emptyState({
-        icon: 'fa-skull',
-        title: 'No Bounties Open',
-        sub: 'No open Bounty challenges match your filters right now.',
+        icon: 'fa-crosshairs',
+        title: 'No open bounties',
+        sub: 'No bounty matches these filters right now.',
+        ctaText: canIssueSelectedTeam() ? 'Post a bounty' : null,
+        ctaSlide: canIssueSelectedTeam() ? 'create-hitlist' : null,
       });
       return;
     }
@@ -684,45 +709,26 @@
       const team = selectedTeam();
       const isOwnBounty = team && b.issuer_team_id && String(b.issuer_team_id) === String(team.id);
       const canHunt = canIssueSelectedTeam() && !closed && b.is_claimable && !isOwnBounty;
-      const btnState = canHunt ? '' : 'disabled';
-      const btnStyle = canHunt
-        ? 'background:rgba(191,56,104,.12); border:1px solid rgba(191,56,104,.3); color:#E2557F'
-        : 'background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.06); color:#475569; cursor:not-allowed';
-      const btnText = canHunt ? 'Claim Bounty' : (isOwnBounty ? '<i class="fa-solid fa-shield-halved mr-1 text-[9px]"></i>Yours' : (selectedTeam() ? '<i class="fa-solid fa-lock mr-1 text-[9px]"></i>Locked' : '<i class="fa-solid fa-lock mr-1 text-[9px]"></i>Team Reqd'));
-      const teamLogo = cleanBountyLogoUrl(b.issuer_team_logo_url);
-      const teamInitials = esc((b.issuer_team_name || '?').slice(0, 2).toUpperCase());
+      const label = canHunt ? 'Claim bounty' : (isOwnBounty ? 'Your bounty' : lockedLabel());
       return `
-        <div class="rounded-xl p-4 fade-enter" style="border:1px solid rgba(191,56,104,.12); background:rgba(255,255,255,.02); transition:border-color .15s">
-          <div class="flex items-start gap-4 mb-3">
-            <div class="flex-shrink-0 w-12 h-12 rounded-lg flex items-center justify-center overflow-hidden" style="background:rgba(191,56,104,.08); border:1px solid rgba(191,56,104,.18)">
-              ${teamLogo ? `<img src="${esc(teamLogo)}" alt="${esc(b.issuer_team_name || 'Team')}" data-bounty-logo class="w-full h-full object-cover"><span class="hidden text-sm font-bold" style="color:var(--dc-rose-display)">${teamInitials}</span>` : `<span class="text-sm font-bold" style="color:var(--dc-rose-display)">${teamInitials}</span>`}
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 mb-1">
-                <p class="text-sm font-bold text-white truncate">${esc(b.issuer_team_name || 'Team')}</p>
-                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style="background:rgba(191,56,104,.1); color:var(--dc-rose-display); border:1px solid rgba(191,56,104,.2)">Bounty</span>
-              </div>
-              <p class="text-xs" style="color:var(--dc-ink-400)">${esc(b.game_short_code || '')}${b.game_short_code ? ' · ' : ''}"${esc(b.title || 'Beat us.')}"</p>
+        <article class="ch-card ch-card--bounty fade-enter">
+          ${cardArtHtml(b.game_short_code)}
+          <div class="ch-card__who">
+            ${crestHtml(b.issuer_team_name, cleanBountyLogoUrl(b.issuer_team_logo_url))}
+            <div class="ch-card__id">
+              <h3>${esc(b.issuer_team_name || 'Team')}</h3>
+              <p>${cardGameHtml(b.game_short_code)}<span>Beat them to claim it</span></p>
             </div>
           </div>
+          ${b.title ? `<blockquote class="ch-quote">${esc(b.title)}</blockquote>` : ''}
           ${closureHtml(b)}
-          <div class="flex items-center justify-between gap-3 pt-3" style="border-top:1px solid rgba(255,255,255,.05)">
-            <div class="flex items-center gap-4">
-              <div>
-                <p class="text-[9px] font-bold" style="color:var(--dc-ink-500)">Entry</p>
-                <p class="text-sm font-bold text-white">${entry.toLocaleString()} DC</p>
-              </div>
-              <div>
-                <p class="text-[9px] font-bold" style="color:var(--dc-rose-display)">Reward</p>
-                <p class="text-lg font-bold font-mono" style="color:var(--dc-gold-400)"><i class="fa-solid fa-coins text-[10px] mr-1" style="color:var(--dc-gold)"></i>${reward.toLocaleString()}</p>
-              </div>
-            </div>
-            <button ${btnState} data-hunt-bounty="${esc(b.id)}" data-fee="${entry}"
-                    class="rounded-lg px-4 py-2 text-xs font-bold transition-all flex-shrink-0" style="${btnStyle}">
-              ${btnText}
-            </button>
-          </div>
-        </div>`;
+          <dl class="ch-card__terms">
+            <div><dt>Entry</dt><dd>${coinsHtml(entry)}</dd></div>
+            <div class="is-pot"><dt>Reward</dt><dd>${coinsHtml(reward)}</dd></div>
+          </dl>
+          <button type="button" ${canHunt ? '' : 'disabled'} data-hunt-bounty="${esc(b.id)}" data-fee="${entry}"
+                  class="ch-btn ${canHunt ? 'ch-btn--gold' : 'ch-btn--off'}">${label}</button>
+        </article>`;
     }).join('');
   }
 
@@ -730,7 +736,7 @@
     const feed = document.getElementById('dropzone-feed');
     const list = applyFilters(STATE.data.dropzone);
     if (!list.length) {
-      feed.innerHTML = `<div class="col-span-full">${emptyState({ icon: 'fa-crown', title: 'No Lobbies Scheduled', sub: 'Custom rooms drop on the schedule. Check back soon.' })}</div>`;
+      feed.innerHTML = `<div class="col-span-full">${emptyState({ icon: 'fa-parachute-box', title: 'No lobbies scheduled', sub: 'Battle royale lobbies show up here when they are scheduled. Check back soon.' })}</div>`;
       return;
     }
     feed.innerHTML = list.map((l) => {
@@ -743,62 +749,26 @@
       const schedText = sched ? sched.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
       const fillPct = max ? Math.min(100, Math.round((taken / max) * 100)) : 0;
       const lobbyUrl = `/dashboard/competitive/dropzone/lobbies/${esc(l.id)}/`;
-      const status = String(l.status || '').toUpperCase();
-      const phase = status.includes('SETTLED') || status.includes('SCORED') ? 5 : status.includes('SCOR') || status.includes('LIVE') ? 4 : status.includes('READY') || status.includes('REVEAL') ? 3 : taken > 0 ? 2 : 1;
       const canReserve = !closed && remaining > 0;
       const urgency = canReserve && remaining <= Math.max(3, Math.ceil(max * 0.12));
-      const reserveStyle = canReserve
-        ? 'background:rgba(207,167,90,.12); border:1px solid rgba(207,167,90,.3); color:#E2C588'
-        : 'background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.06); color:#475569; cursor:not-allowed';
       return `
-        <div class="rounded-xl p-4 fade-enter" style="border:1px solid rgba(207,167,90,.12); background:rgba(255,255,255,.02); transition:border-color .15s">
-          <div class="flex items-start justify-between gap-3 mb-3">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 mb-1.5 flex-wrap">
-                <span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(207,167,90,.1); color:var(--dc-gold-400); border:1px solid rgba(207,167,90,.2)">${esc(l.game_short_code || 'DROP')}</span>
-                ${urgency ? '<span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(191,56,104,.08); color:var(--dc-rose-display); border:1px solid rgba(191,56,104,.15)">Filling</span>' : ''}
-                <span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(255,255,255,.03); color:var(--dc-ink-400); border:1px solid rgba(255,255,255,.06)">${esc(l.status_display || l.status)}</span>
-              </div>
-              <h3 class="text-base font-bold text-white leading-snug">${esc(l.title)}</h3>
-            </div>
-          </div>
+        <article class="ch-card ch-card--drop fade-enter">
+          ${cardArtHtml(l.game_short_code)}
+          <p class="ch-tags">${cardGameHtml(l.game_short_code)}<span>${esc(l.status_display || l.status || '')}</span>${urgency ? '<span class="is-hot">Filling up</span>' : ''}</p>
+          <h3>${esc(l.title)}</h3>
           ${closureHtml(l)}
-          ${closed ? '' : (schedText ? `<p class="text-xs mb-3 font-mono" style="color:var(--dc-ink-400)"><i class="fa-solid fa-clock text-[10px] mr-1" style="color:var(--dc-azure)"></i>${esc(schedText)}</p>` : '')}
-          <div class="status-rail mb-3" style="color:var(--dc-gold)" aria-label="Lifecycle">
-            ${[1, 2, 3, 4, 5].map((i) => `<span class="${i <= phase ? 'is-on' : ''}"></span>`).join('')}
+          ${!closed && schedText ? `<p class="ch-card__when"><i class="fa-regular fa-clock" aria-hidden="true"></i>${esc(schedText)}</p>` : ''}
+          <div class="ch-fill" role="img" aria-label="${taken} of ${max} slots taken"><span style="width:${fillPct}%"></span></div>
+          <dl class="ch-card__terms">
+            <div><dt>Slots</dt><dd>${taken} / ${max}</dd></div>
+            <div><dt>Left</dt><dd>${remaining}</dd></div>
+            <div class="is-pot"><dt>Entry per slot</dt><dd>${coinsHtml(fee)}</dd></div>
+          </dl>
+          <div class="ch-card__acts">
+            <a href="${lobbyUrl}" class="ch-btn ch-btn--soft">View lobby</a>
+            <button type="button" ${canReserve ? '' : 'disabled'} data-reserve-royale="${esc(l.id)}" data-fee="${fee}" class="ch-btn ${canReserve ? 'ch-btn--gold' : 'ch-btn--off'}">Reserve slot</button>
           </div>
-          <div class="flex items-center gap-3 mb-3">
-            <div class="flex-1 py-2 px-3 rounded-lg text-center" style="background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.05)">
-              <p class="text-[9px] font-bold" style="color:var(--dc-ink-500)">Slots</p>
-              <p class="text-lg font-bold font-mono text-white">${taken}<span class="text-xs" style="color:var(--dc-ink-500)">/${max}</span></p>
-            </div>
-            <div class="flex-1 py-2 px-3 rounded-lg text-center" style="background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.05)">
-              <p class="text-[9px] font-bold" style="color:var(--dc-ink-500)">Left</p>
-              <p class="text-lg font-bold font-mono" style="color:var(--dc-azure)">${remaining}</p>
-            </div>
-            <div class="flex-1 py-2 px-3 rounded-lg text-center" style="background:rgba(207,167,90,.06); border:1px solid rgba(207,167,90,.12)">
-              <p class="text-[9px] font-bold" style="color:var(--dc-gold)">Entry</p>
-              <p class="text-lg font-bold font-mono" style="color:var(--dc-gold-400)">${fee}</p>
-            </div>
-          </div>
-          <div class="mb-3">
-            <div class="flex items-center justify-between text-[10px] font-mono mb-1" style="color:var(--dc-ink-500)">
-              <span>Capacity</span><span>${fillPct}%</span>
-            </div>
-            <div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(255,255,255,.05)">
-              <div class="h-full rounded-full" style="width:${fillPct}%; background:linear-gradient(90deg, var(--dc-azure), var(--dc-gold))"></div>
-            </div>
-          </div>
-          <div class="flex gap-2">
-            <a href="${lobbyUrl}" class="flex-1 text-center rounded-lg py-2 text-xs font-bold transition-all" style="background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); color:var(--dc-ink-200)">
-              View Lobby
-            </a>
-            <button ${canReserve ? '' : 'disabled'} data-reserve-royale="${esc(l.id)}" data-fee="${fee}"
-                    class="flex-1 rounded-lg py-2 text-xs font-bold transition-all" style="${reserveStyle}">
-              Reserve Slot
-            </button>
-          </div>
-        </div>`;
+        </article>`;
     }).join('');
   }
 
@@ -881,8 +851,8 @@
         type: 'action',
         icon: 'fa-bolt',
         color: 'text-dc-cyan',
-        title: `${needsAction.length} operation${needsAction.length === 1 ? '' : 's'} need action`,
-        body: 'Result, proof, room, or offer steps are waiting in My Operations.',
+        title: `${needsAction.length} thing${needsAction.length === 1 ? '' : 's'} waiting for you`,
+        body: 'A result, proof, match room or offer needs your next step. See Your activity.',
         tab: 'operations',
       });
     }
@@ -891,8 +861,8 @@
         type: 'review',
         icon: 'fa-shield-halved',
         color: 'text-dc-neon',
-        title: 'Review state detected',
-        body: 'Proof, confirmation, or dispute items are being tracked in the review layer.',
+        title: 'Something is under review',
+        body: 'We are checking proof, a result confirmation or a dispute. You will be told when it is decided.',
         tab: 'review',
       });
     }
@@ -901,8 +871,8 @@
         type: 'showdown',
         icon: 'fa-bolt',
         color: 'text-dc-cyan',
-        title: 'You do not have an active Showdown',
-        body: canIssueSelectedTeam() ? 'Create one from your authorized team or accept an open radar match.' : 'Captain or manager authority is required for Showdowns.',
+        title: 'No showdown in progress',
+        body: canIssueSelectedTeam() ? 'Create one for your team or accept an open showdown.' : 'Only the team owner, a manager or the captain can start a showdown.',
         tab: 'showdown',
       });
     }
@@ -911,8 +881,8 @@
         type: 'bounty',
         icon: 'fa-crosshairs',
         color: 'text-dc-neon',
-        title: 'Bounty board has claimable rewards',
-        body: 'Your team can claim an open Bounty if the rules and entry fee fit.',
+        title: 'Bounties are open',
+        body: 'Your team can take on an open bounty if the rules and entry fee suit you.',
         tab: 'bounty',
       });
     }
@@ -931,8 +901,8 @@
         type: 'mission',
         icon: 'fa-scroll',
         color: 'text-dc-violet',
-        title: 'Solo path available',
-        body: 'Missions are the fastest way to participate without team authority.',
+        title: 'Play on your own',
+        body: 'Missions are the quickest way to compete without a team.',
         tab: 'missions',
       });
     }
@@ -941,8 +911,8 @@
         type: 'ready',
         icon: 'fa-circle-check',
         color: 'text-dc-success',
-        title: 'Command state is clear',
-        body: openShowdowns.length ? 'Open Showdowns are available if you want the next match.' : 'Browse Missions, Bounty, or Dropzone to start a new operation.',
+        title: 'Nothing needs you right now',
+        body: openShowdowns.length ? 'There are open showdowns if you want another match.' : 'Browse missions, bounties or Dropzone to start something new.',
         tab: openShowdowns.length ? 'showdown' : 'missions',
       });
     }
@@ -1009,7 +979,7 @@
     if (!el) return;
     const ops = scopedOperations().slice(0, 6);
     const recent = ops.length ? ops : [
-      { type: 'showdown', title: 'Showdown flow ready', next_action_label: 'Open Radar', status: 'READY' },
+      { type: 'showdown', title: 'Showdown flow ready', next_action_label: 'Open showdowns', status: 'READY' },
       { type: 'mission', title: 'Mission proof/review available', next_action_label: 'Browse Missions', status: 'READY' },
       { type: 'dropzone', title: 'Dropzone lobby browser online', next_action_label: 'View Dropzone', status: 'READY' },
     ];
@@ -1055,7 +1025,7 @@
     const scheduled = op.scheduled_at || op.starts_at;
     const scheduledText = scheduled ? new Date(scheduled).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
     const fee = Number(op.entry_fee_dc || 0);
-    const reward = op.reward_dc != null ? `${Number(op.reward_dc || 0).toLocaleString()} DC reward` : (op.reward_summary || '');
+    const reward = op.reward_dc != null ? `${Number(op.reward_dc || 0).toLocaleString()} coin reward` : (op.reward_summary || '');
     const actionClass = op.is_action_required ? 'text-dc-cyan border-dc-cyan/30 bg-dc-cyan/10' : 'text-gray-300 border-white/10 bg-white/5';
     const detailUrl = op.detail_url || '';
     const showDetailLink = detailUrl && detailUrl !== actionUrl;
@@ -1086,7 +1056,7 @@
           <span>${esc(game)}</span>
           ${op.team_name ? `<span>·</span><span>${esc(op.team_name)}</span>` : ''}
           ${scheduledText ? `<span>·</span><span>${esc(scheduledText)}</span>` : ''}
-          ${fee ? `<span>·</span><span>${fee.toLocaleString()} DC</span>` : ''}
+          ${fee ? `<span>·</span><span>${fee.toLocaleString()} coins</span>` : ''}
           ${reward ? `<span>·</span><span style="color:var(--dc-gold-400)">${esc(reward)}</span>` : ''}
         </div>
         ${reviewLabel ? `<div class="mb-2 rounded-lg px-2.5 py-1.5 text-[9px] font-bold" style="background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.05); color:var(--dc-ink-400)">${esc(reviewLabel)}</div>` : ''}
@@ -1110,22 +1080,18 @@
     const box = document.getElementById('active-ops-container');
     const counter = document.getElementById('ops-count');
     const operations = scopedOperations();
-    if (counter) counter.textContent = `${operations.length} ACTIVE`;
+    if (counter) counter.textContent = String(operations.length);
     renderCommandMetrics();
     renderOperationsWorkspace();
     renderReviewWorkspace();
     renderReviewAlert();
     if (!box) return;
     if (!operations.length) {
-      box.innerHTML = `<div class="rounded-2xl border border-white/10 bg-white/[0.025] text-center py-7 px-4">
-        <div class="mx-auto mb-3 h-11 w-11 rounded-2xl border border-white/10 bg-white/[0.04] grid place-items-center text-gray-500"><i class="fa-solid fa-satellite-dish"></i></div>
-        <p class="text-xs font-bold uppercase tracking-widest text-gray-400 mb-2">No operations yet</p>
-        <p class="text-[11px] leading-relaxed text-gray-600">Start a Mission, create a Showdown, claim a Bounty, or reserve a Dropzone slot.</p>
-      </div>`;
+      box.innerHTML = `<p class="ch-quiet"><strong>Nothing in progress</strong>Showdowns you join, missions you start and slots you reserve show up here.</p>`;
       return;
     }
     const groups = [
-      { label: 'Needs Action', list: operations.filter((op) => !!op.is_action_required) },
+      { label: 'Needs action', list: operations.filter((op) => !!op.is_action_required) },
       { label: 'Match Room Ready', list: operations.filter((op) => !op.is_action_required && !isReviewOp(op) && !isTerminalOp(op) && hasMatchRoomReady(op)) },
       { label: 'Waiting', list: operations.filter((op) => !op.is_action_required && !isReviewOp(op) && !isTerminalOp(op) && !hasMatchRoomReady(op)) },
       { label: 'Under Review', list: operations.filter((op) => !op.is_action_required && !isTerminalOp(op) && isReviewOp(op)) },
@@ -1159,11 +1125,11 @@
           </div>
           <div>
             <p class="text-sm font-black text-white">${reviewOps.length} item${reviewOps.length === 1 ? '' : 's'} under review</p>
-            <p class="text-xs text-gray-400 mt-0.5">Proof, result confirmation, or dispute progress is available from your operations rail.</p>
+            <p class="text-xs text-gray-400 mt-0.5">Proof, result confirmation and dispute progress are listed under Your activity.</p>
           </div>
         </div>
-        <a href="/dashboard/competitive/disputes/" class="inline-flex items-center justify-center rounded-xl border border-dc-neon/25 bg-dc-neon/10 px-4 py-2 text-[10px] font-black uppercase tracking-widest text-dc-neon hover:bg-dc-neon/20">
-          Open Disputes
+        <a href="/dashboard/competitive/disputes/" class="inline-flex items-center justify-center rounded-xl border border-dc-neon/25 bg-dc-neon/10 px-4 py-2 text-xs font-bold text-dc-neon hover:bg-dc-neon/20">
+          Open disputes
         </a>
       </div>`;
   }
@@ -1173,11 +1139,11 @@
     if (!box) return;
     const operations = scopedOperations();
     if (!operations.length) {
-      box.innerHTML = `<div class="xl:col-span-2">${emptyState({ icon: 'fa-layer-group', title: 'No Operations Running', sub: 'Start a Mission, create a Showdown, claim a Bounty, reserve a Dropzone slot, or schedule team ops to build your command feed.' })}</div>`;
+      box.innerHTML = `<div class="xl:col-span-2">${emptyState({ icon: 'fa-layer-group', title: 'Nothing running yet', sub: 'Start a mission, create a showdown, take on a bounty or reserve a Dropzone slot and it will show up here.' })}</div>`;
       return;
     }
     const groups = [
-      { key: 'needs', label: 'Needs Action', list: operations.filter((op) => !!op.is_action_required) },
+      { key: 'needs', label: 'Needs action', list: operations.filter((op) => !!op.is_action_required) },
       { key: 'rooms', label: 'Live / Match Room Ready', list: operations.filter((op) => !op.is_action_required && !isReviewOp(op) && !isTerminalOp(op) && hasMatchRoomReady(op)) },
       { key: 'waiting', label: 'Waiting', list: operations.filter((op) => !op.is_action_required && !isReviewOp(op) && !isTerminalOp(op) && !hasMatchRoomReady(op)) },
       { key: 'review', label: 'Under Review', list: operations.filter((op) => !op.is_action_required && !isTerminalOp(op) && isReviewOp(op)) },
@@ -1201,7 +1167,7 @@
     if (!reviewOps.length) {
       box.innerHTML = emptyState({
         icon: 'fa-shield-halved',
-        title: 'Review Queue Clear',
+        title: 'Nothing waiting for review',
         sub: 'No visible proof, confirmation, or dispute items need your action right now.',
       });
       return;
@@ -1275,9 +1241,9 @@
       return;
     }
     const ok = await openConfirm({
-      title: 'Accept this Showdown?',
-      body: 'Your selected team entry fee locks on accept. Settlement follows the verified match result.',
-      lockNote: `This will lock ${Number(fee).toLocaleString()} DC in escrow.`,
+      title: 'Accept this showdown?',
+      body: 'Your team\'s entry is held when you accept. The winner gets the pot once the result is confirmed.',
+      lockNote: `${Number(fee).toLocaleString()} coins will be held until this is settled.`,
       teamChoices: choices,
       selectedTeamId: choices.some((team) => String(team.id) === String(STATE.operatingTeamId)) ? STATE.operatingTeamId : (choices.length === 1 ? choices[0].id : ''),
     });
@@ -1292,7 +1258,7 @@
         method: 'POST',
         body: JSON.stringify({ accepting_team_id: Number(acceptingTeamId) }),
       });
-      toast(`Locked ${Number(fee).toLocaleString()} DC. Reward pool now ${Number(updated.prize_pot_dc || 0).toLocaleString()} DC. Match room spawned.`, 'success');
+      toast(`Locked ${Number(fee).toLocaleString()} coins. The pot is now ${Number(updated.prize_pot_dc || 0).toLocaleString()} coins and your match room is ready.`, 'success');
       await loadClashes();
       await loadMyOperations();
     } catch (err) { handleApiError(err); }
@@ -1302,9 +1268,9 @@
     const team = selectedTeam();
     if (!team) { toast('You need a team to claim Bounties.', 'error'); return; }
     const ok = await openConfirm({
-      title: 'Claim this Bounty?',
-      body: `${team.name} will challenge the issuer under the posted rules. Your entry fee locks for verification.`,
-      lockNote: `This will lock ${Number(fee).toLocaleString()} DC in escrow.`,
+      title: 'Claim this bounty?',
+      body: `${team.name} plays the team that posted it. Your entry is held until the result is checked.`,
+      lockNote: `${Number(fee).toLocaleString()} coins will be held until this is settled.`,
     });
     if (!ok) return;
     try {
@@ -1321,8 +1287,8 @@
   async function onReserveRoyale(id, fee) {
     const ok = await openConfirm({
       title: 'Reserve a Dropzone slot?',
-      body: 'Your entry fee is locked for the event. Room ID drops at match start. Cancel before match start to refund.',
-      lockNote: `This will lock ${Number(fee).toLocaleString()} DC as the event entry.`,
+      body: 'Your entry is held for the lobby. Room details appear before the start. Cancel before the start for a refund.',
+      lockNote: `${Number(fee).toLocaleString()} coins will be held as your entry.`,
     });
     if (!ok) return;
     try {
@@ -1335,9 +1301,9 @@
 
   async function onEnrollContract(id, fee) {
     const ok = await openConfirm({
-      title: 'Start this Mission?',
-      body: 'Entry fee locks in escrow. Complete the objective before the deadline to claim the reward.',
-      lockNote: `This will lock ${Number(fee).toLocaleString()} DC in escrow.`,
+      title: 'Start this mission?',
+      body: 'The entry is held until the mission ends. Reach the goal before the deadline to earn the reward.',
+      lockNote: `${Number(fee).toLocaleString()} coins will be held until this is settled.`,
     });
     if (!ok) return;
     try {
@@ -1495,7 +1461,7 @@
     fillSelect(document.getElementById('clash-team'), myTeams, {
       placeholder: myTeams.length ? '— Select your team —' : 'No authority team found',
     });
-    fillSelect(document.getElementById('clash-game'), gameOptions(), { placeholder: '— Select game —' });
+    fillSelect(document.getElementById('clash-game'), gameOptions(), { placeholder: 'Choose a game' });
 
     const oppSel = document.getElementById('clash-opponent');
     const oppHint = document.getElementById('clash-opponent-hint');
@@ -1506,8 +1472,8 @@
       if (oppHint) oppHint.textContent = `Pre-filled from ${label}. Direct challenge.`;
     } else {
       oppSel.disabled = false;
-      oppSel.innerHTML = '<option value="">-- Open Showdown (any team may accept) --</option>';
-      if (oppHint) oppHint.textContent = 'Leave blank to broadcast on the open radar.';
+      oppSel.innerHTML = '<option value="">Open challenge: any team can accept</option>';
+      if (oppHint) oppHint.textContent = 'Leave it open and any team can accept.';
     }
 
     document.getElementById('form-create-clash').reset();
@@ -1519,7 +1485,7 @@
     if (selectedId) document.getElementById('clash-team').value = String(selectedId);
     else if (myTeams.length === 1) document.getElementById('clash-team').value = String(myTeams[0].id);
     document.getElementById('so-acting-as').textContent = `Acting as: ${HUB.primary_team ? HUB.primary_team.name : '—'}`;
-    document.getElementById('so-wallet-bal').textContent = `Bal: ${Number((HUB.wallet || {}).cached_balance || 0).toLocaleString()} DC`;
+    document.getElementById('so-wallet-bal').textContent = `Balance: ${Number((HUB.wallet || {}).cached_balance || 0).toLocaleString()} coins`;
     showFormError('clash', '');
     updateClashPot();
   }
@@ -1545,13 +1511,13 @@
     if (!teamId)        { teamSel.classList.add('is-invalid');  return showFormError('clash', 'Select your team.'); }
     if (!gameId)        { gameSel.classList.add('is-invalid');  return showFormError('clash', 'Select a game.'); }
     if (!title)         { titleEl.classList.add('is-invalid');  return showFormError('clash', 'Give the Showdown a title.'); }
-    if (!fee || fee < 1){ feeEl.classList.add('is-invalid');    return showFormError('clash', 'Entry fee must be at least 1 DC.'); }
-    if (fee > 1000)     { feeEl.classList.add('is-invalid');    return showFormError('clash', 'Anti-whale cap: max 1,000 DC.'); }
+    if (!fee || fee < 1){ feeEl.classList.add('is-invalid');    return showFormError('clash', 'The entry must be at least 1 coin.'); }
+    if (fee > 1000)     { feeEl.classList.add('is-invalid');    return showFormError('clash', 'The entry can be at most 1,000 coins.'); }
 
     const ok = await openConfirm({
-      title: 'Create this Showdown?',
-      body: 'Your entry fee locks immediately. Opponent matches on accept. Refunded on decline, cancel, or expiry.',
-      lockNote: `This will lock ${fee.toLocaleString()} DC in escrow now.`,
+      title: 'Create this showdown?',
+      body: 'Your entry is held now. The other team matches it when they accept. You get it back if it is declined, cancelled or expires.',
+      lockNote: `${fee.toLocaleString()} coins will be held until this is settled.`,
     });
     if (!ok) return;
 
@@ -1569,7 +1535,7 @@
     try {
       setSubmitting('clash-submit', true, 'Locking…');
       await jsonFetch(API.challengeCreate, { method: 'POST', body: JSON.stringify(payload) });
-      toast(`Showdown created. ${fee.toLocaleString()} DC locked.`, 'success');
+      toast(`Showdown created. ${fee.toLocaleString()} coins are held until it is settled.`, 'success');
       closeSlideOver('create-clash');
       await loadClashes();
       await loadMyOperations();
@@ -1589,7 +1555,7 @@
     fillSelect(document.getElementById('hitlist-team'), myTeams, {
       placeholder: myTeams.length ? '— Select your team —' : 'No authority team found',
     });
-    fillSelect(document.getElementById('hitlist-game'), gameOptions(), { placeholder: '— Select game —' });
+    fillSelect(document.getElementById('hitlist-game'), gameOptions(), { placeholder: 'Choose a game' });
     document.getElementById('form-create-hitlist').reset();
     document.getElementById('hitlist-reward').value = '1000';
     document.getElementById('hitlist-entry').value = '200';
@@ -1618,14 +1584,14 @@
     if (!teamId)     { teamSel.classList.add('is-invalid');   return showFormError('hitlist', 'Select your team.'); }
     if (!gameId)     { gameSel.classList.add('is-invalid');   return showFormError('hitlist', 'Select a game.'); }
     if (!title)      { titleEl.classList.add('is-invalid');   return showFormError('hitlist', 'Give the bounty a headline.'); }
-    if (reward < 1)  { rewardEl.classList.add('is-invalid');  return showFormError('hitlist', 'Reward must be at least 1 DC.'); }
-    if (entry < 1)   { entryEl.classList.add('is-invalid');   return showFormError('hitlist', 'Entry fee must be at least 1 DC.'); }
-    if (entry > 1000){ entryEl.classList.add('is-invalid');   return showFormError('hitlist', 'Anti-whale cap: max 1,000 DC entry.'); }
+    if (reward < 1)  { rewardEl.classList.add('is-invalid');  return showFormError('hitlist', 'The reward must be at least 1 coin.'); }
+    if (entry < 1)   { entryEl.classList.add('is-invalid');   return showFormError('hitlist', 'The entry must be at least 1 coin.'); }
+    if (entry > 1000){ entryEl.classList.add('is-invalid');   return showFormError('hitlist', 'The entry fee can be at most 1,000 coins.'); }
 
     const ok = await openConfirm({
-      title: 'Place this Bounty?',
-      body: 'Your selected team posts this Bounty for challengers to claim. The Bounty reward locks immediately.',
-      lockNote: `This will lock ${reward.toLocaleString()} DC in escrow now.`,
+      title: 'Post this bounty?',
+      body: 'Your team posts this bounty for other teams to claim. The reward is held now.',
+      lockNote: `${reward.toLocaleString()} coins will be held until this is settled.`,
     });
     if (!ok) return;
 
@@ -1645,7 +1611,7 @@
     try {
       setSubmitting('hitlist-submit', true, 'Locking…');
       await jsonFetch(API.bountyCreate, { method: 'POST', body: JSON.stringify(payload) });
-      toast(`Bounty posted. ${reward.toLocaleString()} DC locked.`, 'success');
+      toast(`Bounty posted. ${reward.toLocaleString()} coins are held until it is settled.`, 'success');
       closeSlideOver('create-hitlist');
       await loadHitlist();
       await loadMyOperations();
@@ -1885,7 +1851,7 @@
     window.addEventListener('hashchange', () => switchTab(window.location.hash.slice(1) || 'showdown'));
     // Fetch all in parallel
     Promise.all([loadClashes(), loadContracts(), loadHitlist(), loadRoyale(), loadMyOperations()])
-      .then(() => { renderGuidance(); renderEcosystemFlow(); renderTelemetry(); applyUrlPrefill(); });
+      .then(() => { renderGuidance(); renderEcosystemFlow(); renderTelemetry(); renderStage(); applyUrlPrefill(); });
   }
 
   if (document.readyState === 'loading') {
