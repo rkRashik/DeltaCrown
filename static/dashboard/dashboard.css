@@ -279,3 +279,8 @@ a.db-row:hover { background: var(--olc-higher, var(--olc-high)); } a.db-row:acti
 .db-burst i { position: absolute; left: -4px; top: -4px; width: 8px; height: 8px; border-radius: 50%; background: var(--c); animation: db-spark .9s cubic-bezier(.15, .8, .3, 1) forwards; }
 @keyframes db-spark { to { transform: translate(var(--x), calc(var(--y) + 40px)) scale(.2); opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .db-aura::before, .db-aura::after, .db-btn--go { animation: none !important; } }
+
+/* Competitive hub tiles: visible labels (titles never show on touch) */
+.db-modes__g small { font-size: 12px; font-weight: 500; color: var(--olc-muted); line-height: 1.2; }
+/* Date line: on narrow screens the streak drops to its own line, so hide the separator */
+@media (max-width: 480px) { .db-sep { display: none; } .db-streak { display: flex; } }

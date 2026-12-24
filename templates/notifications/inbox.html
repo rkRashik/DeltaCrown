@@ -2,6 +2,18 @@
 
 {% block title %}Notifications | {{ brand.name }}{% endblock %}
 {% block og_title %}Notifications | {{ brand.name }}{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
+{% block extra_css %}{{ block.super }}
+<style nonce="{{ request.csp_nonce }}">
+  html[data-ol-theme="light"] .dc-notif-page-wrap .text-white { color: #121314; }
+  html[data-ol-theme="light"] .dc-notif-page-wrap .text-slate-300 { color: #3D3A35; }
+  html[data-ol-theme="light"] .dc-notif-page-wrap .text-slate-400 { color: #5B564E; }
+  html[data-ol-theme="light"] .dc-notif-page-wrap [class*="border-white/"] { border-color: #E3E0D9; }
+  html[data-ol-theme="light"] .dc-notif-page-wrap [class*="bg-white/"] { background-color: #fff; }
+  html[data-ol-theme="light"] .dc-notif-page-wrap .dc-filter-count { background: #ECE9E3; color: #3D3A35; }
+  html[data-ol-theme="light"] .dc-notif-page-wrap p[style*="ol-text-muted"] { color: #5B564E !important; }
+</style>
+{% endblock %}
 
 {% block content %}
 <section class="dc-notif-page-wrap max-w-[1700px] w-full mx-auto px-4 md:px-8 py-6 md:py-8 flex flex-col lg:flex-row gap-8">
@@ -13,27 +25,27 @@
       </div>
 
       <nav class="flex flex-row lg:flex-col gap-2 overflow-x-auto pb-4 lg:pb-0 dc-scrollbar-hide" aria-label="Filter notifications">
-        <button type="button" aria-pressed="true" class="dc-filter-btn active w-full flex items-center justify-between px-4 py-3 rounded-xl font-semibold text-sm text-white bg-white/6 shrink-0" data-filter="ALL">
+        <button type="button" aria-pressed="true" class="dc-filter-btn active lg:w-full flex items-center justify-between px-4 py-3 rounded-xl font-semibold text-sm text-white bg-white/6 shrink-0" data-filter="ALL">
           <span>All Notifications</span>
           <span class="dc-filter-count" data-count="ALL">0</span>
         </button>
 
-        <button type="button" aria-pressed="false" class="dc-filter-btn w-full flex items-center justify-between px-4 py-3 rounded-xl font-medium text-sm text-slate-300 hover:bg-white/5 hover:text-white shrink-0" data-filter="TOURNAMENT">
+        <button type="button" aria-pressed="false" class="dc-filter-btn lg:w-full flex items-center justify-between px-4 py-3 rounded-xl font-medium text-sm text-slate-300 hover:bg-white/5 hover:text-white shrink-0" data-filter="TOURNAMENT">
           <span>Tournaments</span>
           <span class="dc-filter-count" data-count="TOURNAMENT">0</span>
         </button>
 
-        <button type="button" aria-pressed="false" class="dc-filter-btn w-full flex items-center justify-between px-4 py-3 rounded-xl font-medium text-sm text-slate-300 hover:bg-white/5 hover:text-white shrink-0" data-filter="TEAM">
+        <button type="button" aria-pressed="false" class="dc-filter-btn lg:w-full flex items-center justify-between px-4 py-3 rounded-xl font-medium text-sm text-slate-300 hover:bg-white/5 hover:text-white shrink-0" data-filter="TEAM">
           <span>Teams & Orgs</span>
           <span class="dc-filter-count" data-count="TEAM">0</span>
         </button>
 
-        <button type="button" aria-pressed="false" class="dc-filter-btn w-full flex items-center justify-between px-4 py-3 rounded-xl font-medium text-sm text-slate-300 hover:bg-white/5 hover:text-white shrink-0" data-filter="ECONOMY">
+        <button type="button" aria-pressed="false" class="dc-filter-btn lg:w-full flex items-center justify-between px-4 py-3 rounded-xl font-medium text-sm text-slate-300 hover:bg-white/5 hover:text-white shrink-0" data-filter="ECONOMY">
           <span>Economy</span>
           <span class="dc-filter-count" data-count="ECONOMY">0</span>
         </button>
 
-        <button type="button" aria-pressed="false" class="dc-filter-btn w-full flex items-center justify-between px-4 py-3 rounded-xl font-medium text-sm text-slate-300 hover:bg-white/5 hover:text-white shrink-0" data-filter="SOCIAL">
+        <button type="button" aria-pressed="false" class="dc-filter-btn lg:w-full flex items-center justify-between px-4 py-3 rounded-xl font-medium text-sm text-slate-300 hover:bg-white/5 hover:text-white shrink-0" data-filter="SOCIAL">
           <span>Social</span>
           <span class="dc-filter-count" data-count="SOCIAL">0</span>
         </button>
@@ -42,14 +54,14 @@
   </div>
 
   <section class="flex-1 flex flex-col gap-6 pb-16">
-    <div class="flex justify-between items-center border-b border-white/10 pb-4">
+    <div class="flex flex-wrap justify-between items-center gap-x-4 gap-y-1 border-b border-white/10 pb-2">
       <p class="text-sm text-slate-400 font-medium" id="dc-feed-count">Loading notifications…</p>
       <div class="flex gap-4">
-        <button type="button" id="dc-page-mark-all" class="text-sm font-semibold text-slate-300 hover:text-white transition flex items-center gap-2">
+        <button type="button" id="dc-page-mark-all" class="text-sm font-semibold text-slate-300 hover:text-white transition flex items-center gap-2" style="min-height:44px">
           <i class="fa-solid fa-check-double" aria-hidden="true"></i>
           Mark all as read
         </button>
-        <button type="button" id="dc-page-clear-all" class="text-sm font-semibold text-slate-300 hover:text-white transition flex items-center gap-2">
+        <button type="button" id="dc-page-clear-all" class="text-sm font-semibold text-slate-300 hover:text-white transition flex items-center gap-2" style="min-height:44px">
           <i class="fa-regular fa-trash-can" aria-hidden="true"></i>
           Clear all
         </button>

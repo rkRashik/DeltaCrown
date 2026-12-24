@@ -229,7 +229,7 @@ def test_mission_detail_visible_to_owner(client):
 
     assert response.status_code == 200
     assert b"Clutch Mission" in response.content
-    assert b"Mission Progress" in response.content
+    assert b"Mission progress" in response.content
     assert b"wins" in response.content.lower()
 
 

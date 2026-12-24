@@ -212,7 +212,7 @@ html:not(.js) .hm-rv { transform: none; }
 
 /* ── Phone ─────────────────────────────────────────────────── */
 @media (max-width: 900px) {
-  .hm-hero__in { grid-template-columns: 1fr; }
+  .hm-hero__in { grid-template-columns: minmax(0, 1fr); }
   .hm-feat { aspect-ratio: 16 / 11; max-height: none; width: 100%; }
   .hm-livecard { position: relative; left: auto; top: auto; margin: 12px 0 0; max-width: none; animation: none; }
   .hm-steps, .hm-modes, .hm-roles { grid-template-columns: repeat(2, 1fr); }
@@ -225,11 +225,12 @@ html:not(.js) .hm-rv { transform: none; }
   .hm-lead { margin-top: 14px; font-size: 15px; }
   .hm-cta { margin-top: 20px; }
   .hm-cta .hm-btn { flex: 1 1 auto; }
-  .hm-stats { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin: 20px -14px 0; padding: 0 14px; gap: 8px; }
-  .hm-stats::-webkit-scrollbar { display: none; }
-  .hm-stats > div { min-width: 0; flex: none; padding: 8px 12px; border-radius: 14px; }
-  .hm-stats dd { font-size: 18px; margin-top: 2px; }
-  .hm-stats dt { font-size: 11px; }
+  /* four equal tiles that always fit, instead of a row that hides the last one */
+  .hm-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin: 20px 0 0; gap: 8px; }
+  .hm-stats > div { min-width: 0; padding: 8px 10px; border-radius: 14px; }
+  .hm-stats dd { font-size: 18px; margin-top: 2px; white-space: nowrap; }
+  .hm-stats dt { font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; display: block; }
+  .hm-stats dt svg { display: none; }
   .hm-rail { grid-auto-columns: 78%; }
   .hm-games { display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: 38%; overflow-x: auto; scroll-snap-type: x mandatory; scrollbar-width: none; margin-inline: -14px; padding: 2px 14px 6px; }
   .hm-games::-webkit-scrollbar { display: none; }

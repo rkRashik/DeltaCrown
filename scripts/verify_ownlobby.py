@@ -26,6 +26,12 @@ BASELINE = "8270018c536df41dcd869c3f4412c3c62a1d685b"
 # signed-in user); the reset pages now use named routes instead of a hard-coded path.
 URL_TAG_PATTERN = r"{%\s*url\b.*?%}"
 REVIEWED_URL_TAGS = {
+    # Organization directory rebuilt as a league table: create link, one link per leader card and one per standings row.
+    "templates/organizations/org/org_directory.html": [
+        "{% url 'organizations:org_create' %}",
+        "{% url 'organizations:organization_detail' org_slug=org.slug %}",
+        "{% url 'organizations:organization_detail' org_slug=org.slug %}",
+    ],
     # Team page rebuilt: back link to the team list, one manage link and one sign-in link.
     "templates/organizations/team/partials/_body.html": [
         "{% url 'organizations:vnext_hub' %}",
@@ -45,6 +51,19 @@ REVIEWED_URL_TAGS = {
         "{% url 'organizations:team_find' %}",
         "{% url 'organizations:team_create' %}",
         "{% url 'organizations:organization_detail' org.slug %}",
+    ],
+    # Profile owners change their photo and cover in place; the buttons post to the existing settings upload endpoint.
+    "templates/user_profile/profile/public_profile.html": [
+        "{% url 'user_profile:upload_media' %}",
+        "{% url 'user_profile:upload_media' %}",
+        "{% url 'user_profile:upload_media' %}",
+        "{% url 'account:login' %}",
+    ],
+    # Organization page redesign (#161): same routes, plus a "Withdrawals and history" link to the settings treasury section.
+    "templates/organizations/org/org_detail.html": [
+        "{% url 'organizations:org_control_plane' org_slug=organization.slug %}",
+        "{% url 'organizations:org_team_detail' organization.slug squad.team_slug %}",
+        "{% url 'organizations:org_control_plane' org_slug=organization.slug %}",
     ],
     "templates/account/password_change_done.html": [
         "{% url 'user_profile:profile_settings' %}",

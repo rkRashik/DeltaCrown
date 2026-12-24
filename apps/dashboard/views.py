@@ -132,7 +132,7 @@ def competitive_hub_view(request: HttpRequest) -> HttpResponse:
         'avatar_url': avatar_url,
         'role_label': (
             f"{primary_team['role'].title()}" if primary_team
-            else 'Solo Agent'
+            else 'Playing solo'
         ),
     }
 

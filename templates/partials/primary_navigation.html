@@ -186,6 +186,8 @@
         </div>
       </div>
 
+      {% include "partials/ol_theme_toggle.html" with cls="comm-theme-btn w-11 h-11 rounded-xl items-center justify-center text-gray-400 hover:text-white hover:bg-white/5 transition-all" %}
+
       <!-- Notifications bell -->
       {% if request.user.is_authenticated %}
       <div class="relative">
@@ -507,6 +509,10 @@
   .dcv4-actions .dcv4-signup { padding-inline:12px; font-size:13px; }
   .dcv4-center .dcv4-live { padding:0; border:0; background:none; font-size:0; gap:0; }
   .dcv4-actions > div[style*="width:1px"] { margin-inline:4px !important; }
+}
+@media (min-width:768px) and (max-width:860px) {
+  /* the wordmark is a fixed 172px; in a shrinking grid column it ran into the links */
+  .dcv4-brand .ol-logo { width:128px; }
 }
 @media (min-width:768px) and (max-width:820px) {
   .dcv4-center > .dcv4-nlink { padding-inline:5px; }

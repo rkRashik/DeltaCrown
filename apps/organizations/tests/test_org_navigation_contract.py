@@ -218,7 +218,7 @@ class TestOrganizationDetailPageAccess(TestCase):
         response = self.client.get('/orgs/test-org/')
         
         # Check that hub link is present
-        self.assertContains(response, 'Open Control Plane')
+        self.assertContains(response, 'Manage organization')
         self.assertContains(response, '/orgs/test-org/control-plane/')
     
     def test_detail_page_hides_hub_link_for_public_user(self):
@@ -227,7 +227,7 @@ class TestOrganizationDetailPageAccess(TestCase):
         response = self.client.get('/orgs/test-org/')
         
         # Check that hub link is NOT present
-        self.assertNotContains(response, 'Open Control Plane')
+        self.assertNotContains(response, 'Manage organization')
 
 
 @pytest.mark.django_db
@@ -260,7 +260,7 @@ class TestNavigationIntegrationFlow:
         assert b'Flow Test Org' in response.content
         
         # Step 3: Verify management link NOT visible to anonymous
-        assert b'Open Control Plane' not in response.content
+        assert b'Manage organization' not in response.content
         
         # Step 4: Login as CEO
         client.login(username='ceo', password='testpass123')
@@ -268,7 +268,7 @@ class TestNavigationIntegrationFlow:
         # Step 5: GET detail page again (now logged in)
         response = client.get('/orgs/flow-test/')
         assert response.status_code == 200
-        assert b'Open Control Plane' in response.content
+        assert b'Manage organization' in response.content
         
         # Step 6: GET hub page
         response = client.get('/orgs/flow-test/hub/')

@@ -2036,6 +2036,7 @@
     }
 
     function showToast(message, type) {
+      if (window.DCToast) { window.DCToast.show(message, type || 'info'); return; }
       if (typeof Toastify !== 'undefined') {
         Toastify({
           text: message,

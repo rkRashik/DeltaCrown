@@ -30,7 +30,7 @@
       <span class="db-av">{% if profile.avatar_url %}<img src="{{ profile.avatar_url }}" alt="" width="52" height="52" decoding="async">{% else %}{{ profile.display_name|slice:":1"|upper }}{% endif %}</span>
       <div class="db-hello">
         <h1>{% if match_today %}Match day,{% else %}{{ greeting }},{% endif %} {{ profile.display_name }}</h1>
-        <p>{% now "l, j F" %}{% if dr and dr.current_streak %} · <span class="db-streak"><svg class="tl-i db-i ic-flame" aria-hidden="true"><use href="#hm-flame"/></svg>{{ dr.current_streak }} day streak</span>{% endif %}</p>
+        <p>{% now "l, j F" %}{% if dr and dr.current_streak %}<span class="db-sep" aria-hidden="true"> · </span><span class="db-streak"><svg class="tl-i db-i ic-flame" aria-hidden="true"><use href="#hm-flame"/></svg>{{ dr.current_streak }} day streak</span>{% endif %}</p>
       </div>
       <a class="db-lvl" href="{% url 'user_profile:profile' username=request.user.username %}" aria-label="Level {{ profile.level }}, {{ profile.xp_pct }} percent to the next">
         <span class="db-lvl__ring" style="--p:{{ profile.xp_pct }}"><b>{{ profile.level }}</b></span>
@@ -346,10 +346,10 @@
         <a class="db-sec db-modes" href="/dashboard/competitive/" aria-label="Competitive hub">
           <header class="db-sec__h"><h2><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-target"/></svg>Competitive hub</h2><span class="db-more-i"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-arrow-right"/></svg></span></header>
           <ul class="db-modes__g">
-            <li title="Live showdowns"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-swords"/></svg><b>{{ ops_counts.showdown_live|default:0 }}</b></li>
-            <li title="Missions done today"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-clipboard-list"/></svg><b>{{ ops_counts.missions_done|default:0 }}/{{ ops_counts.missions_total|default:0 }}</b></li>
-            <li title="Bounties to claim"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-medal"/></svg><b>{{ ops_counts.bounty_claimable|default:0 }}</b></li>
-            <li title="Open dropzones"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-radio"/></svg><b>{{ ops_counts.dropzone_open|default:0 }}</b></li>
+            <li title="Live showdowns"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-swords"/></svg><b>{{ ops_counts.showdown_live|default:0 }}</b><small>Showdowns</small></li>
+            <li title="Missions done today"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-clipboard-list"/></svg><b>{{ ops_counts.missions_done|default:0 }}/{{ ops_counts.missions_total|default:0 }}</b><small>Missions</small></li>
+            <li title="Bounties to claim"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-medal"/></svg><b>{{ ops_counts.bounty_claimable|default:0 }}</b><small>Bounties</small></li>
+            <li title="Open dropzones"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-radio"/></svg><b>{{ ops_counts.dropzone_open|default:0 }}</b><small>Dropzones</small></li>
           </ul>
         </a>
 

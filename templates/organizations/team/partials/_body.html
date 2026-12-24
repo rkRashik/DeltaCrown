@@ -50,6 +50,7 @@
         {% if competitive_actions.can_challenge and not permissions.is_member %}
           <a class="td-btn td-btn--icon" href="{{ competitive_actions.challenge_url }}" title="Challenge this team" aria-label="Challenge this team"><svg class="hm-i" aria-hidden="true"><use href="#hm-swords"/></svg></a>
         {% endif %}
+        {% if team_chat %}<button type="button" class="td-btn" data-td-chat-open><svg class="hm-i" aria-hidden="true"><use href="#hm-message-circle"/></svg>Team chat</button>{% endif %}
         <button type="button" class="td-btn td-btn--icon" data-td-share title="Share" aria-label="Share this team"><svg class="hm-i" aria-hidden="true"><use href="#hm-share"/></svg></button>
       </div>
 
@@ -207,6 +208,13 @@
       <p class="td-err" data-td-err hidden></p>
       <div class="td-sheet__a"><button type="button" class="td-btn" data-td-close>Cancel</button><button type="submit" class="td-btn td-btn--go" data-td-send>Send request</button></div>
     </form>
+  </dialog>
+  {% endif %}
+  {% if team_chat %}
+  <dialog class="td-chat" data-td-chat data-me="{{ request.user.id }}" aria-label="Team chat">
+    <header class="td-chat__h"><div><h3>Team chat</h3><p>Shared with your team's Discord channel. Only your team can see it.</p></div><button type="button" class="td-btn td-btn--icon" data-td-chat-close aria-label="Close chat"><svg class="hm-i" aria-hidden="true"><use href="#hm-x"/></svg></button></header>
+    <ol class="td-chat__list" data-td-chat-list aria-live="polite"><li class="td-chat__empty">Loading…</li></ol>
+    <form class="td-chat__f" data-td-chat-form><textarea name="content" rows="1" maxlength="2000" placeholder="Message your team" aria-label="Message" required></textarea><button type="submit" class="td-btn td-btn--go">Send</button></form>
   </dialog>
   {% endif %}
 </div>

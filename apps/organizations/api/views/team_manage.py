@@ -2370,6 +2370,8 @@ def discord_config(request, slug):
         'discord_announcement_channel_id': team.discord_announcement_channel_id,
         'discord_chat_channel_id': team.discord_chat_channel_id,
         'discord_voice_channel_id': team.discord_voice_channel_id,
+        'discord_captain_role_id': team.discord_captain_role_id,
+        'discord_manager_role_id': team.discord_manager_role_id,
         'discord_webhook_url_masked': 'â€¢â€¢â€¢â€¢â€¢â€¢â€¢â€¢' if team.discord_webhook_url else '',
         'discord_url': team.discord_url,
         'discord_bot_active': bot_active,
@@ -2410,8 +2412,8 @@ def discord_config_save(request, slug):
         ann_ch = _validate_snowflake(data.get('discord_announcement_channel_id', ''), 'Announcement Channel ID')
         chat_ch = _validate_snowflake(data.get('discord_chat_channel_id', ''), 'Chat Channel ID')
         voice_ch = _validate_snowflake(data.get('discord_voice_channel_id', ''), 'Voice Channel ID')
-        captain_role = _validate_snowflake(data.get('discord_captain_role_id', ''), 'Captain Role ID')
-        manager_role = _validate_snowflake(data.get('discord_manager_role_id', ''), 'Manager Role ID')
+        captain_role = _validate_snowflake(data.get('discord_captain_role_id', team.discord_captain_role_id), 'Captain Role ID')
+        manager_role = _validate_snowflake(data.get('discord_manager_role_id', team.discord_manager_role_id), 'Manager Role ID')
     except ValueError as exc:
         return JsonResponse({'error': str(exc)}, status=400)
 
@@ -2447,6 +2449,12 @@ def discord_config_save(request, slug):
     if discord_url != team.discord_url:
         team.discord_url = discord_url
         update_fields.append('discord_url')
+    # The stored webhook is a secret the form never shows back, so an empty field means "keep it".
+    # Clearing it is an explicit request.
+    if data.get('clear_webhook'):
+        webhook_url = ''
+    elif not webhook_url:
+        webhook_url = team.discord_webhook_url
     if webhook_url != team.discord_webhook_url:
         team.discord_webhook_url = webhook_url
         update_fields.append('discord_webhook_url')

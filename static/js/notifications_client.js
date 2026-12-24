@@ -26,6 +26,12 @@
     WARNING:    "ph-fill ph-warning",
   };
 
+  var CAT_LABEL = { TOURNAMENT: "Tournament", TEAM: "Team", ECONOMY: "Wallet", SOCIAL: "Social", SYSTEM: "OwnLobby", WARNING: "Needs attention" };
+  function kindHtml(n) {
+    var c = categoryOf(n);
+    return '<span class="notif-kind">' + (CAT_LABEL[c] || CAT_LABEL.SYSTEM) + '</span>';
+  }
+
   var GOLD_ACTION_TYPES = ["checkin_open", "payout_received", "payment_verified", "achievement_earned"];
   var AZURE_ACTION_TYPES = ["bracket_ready", "match_scheduled", "tournament_registered", "reg_confirmed"];
 
@@ -100,14 +106,11 @@
     return d.innerHTML;
   }
 
-  function initials(name) {
-    if (!name) return "DC";
-    var parts = name.trim().split(/\s+/);
-    if (parts.length >= 2) return (parts[0][0] + parts[1][0]).toUpperCase();
-    return parts[0].substring(0, 2).toUpperCase();
+  /* ─── Notification row HTML ─── */
+  function plainText(html) {
+    return String(html || "").replace(/<[^>]*>/g, "").replace(/\s+/g, " ").trim().toLowerCase();
   }
 
-  /* ─── Notification row HTML ─── */
   function categoryOf(n) {
     return (n.type || n.notification_type || "SYSTEM").toUpperCase();
   }
@@ -119,13 +122,13 @@
     var badge = '<span class="' + badgeClass + '" aria-hidden="true"><i class="' + badgeIcon + '"></i></span>';
 
     if (n.image || n.image_url) {
-      return '<div class="notif-media"><img class="notif-art" src="' + escHtml(n.image || n.image_url) + '" alt="" onerror="this.style.display=\'none\'">' + badge + '</div>';
+      return '<div class="notif-media"><img class="notif-art" src="' + escHtml(n.image || n.image_url) + '" alt="" data-fallback="hide">' + badge + '</div>';
     }
     if (n.avatar || n.avatar_url) {
-      return '<div class="notif-media"><img class="notif-avatar" src="' + escHtml(n.avatar || n.avatar_url) + '" alt="" onerror="this.style.display=\'none\'">' + badge + '</div>';
+      return '<div class="notif-media"><img class="notif-avatar" src="' + escHtml(n.avatar || n.avatar_url) + '" alt="" data-fallback="hide">' + badge + '</div>';
     }
-    var label = n.title || "Notification";
-    return '<div class="notif-media"><div class="notif-initials" aria-hidden="true">' + initials(label) + '</div>' + badge + '</div>';
+    // No picture: show the category icon, not initials of the title ("YM" for "Your match...").
+    return '<div class="notif-media"><div class="notif-initials notif-initials--icon notif-initials--' + cat + '" aria-hidden="true"><i class="' + badgeIcon + '"></i></div></div>';
   }
 
   function buildFlagHtml(n) {
@@ -158,7 +161,7 @@
 
     if (!hasActions && n.actionLink) {
       return '<div class="notif-actions">' +
-        '<a href="' + escHtml(n.actionLink) + '" class="notif-btn ' + ctaClass(n) + '" data-inline-link="1" onclick="event.stopPropagation();">' +
+        '<a href="' + escHtml(n.actionLink) + '" class="notif-btn ' + ctaClass(n) + '" data-inline-link="1">' +
         ctaLabel(n) + ' <i class="ph ph-arrow-right" style="font-size:13px" aria-hidden="true"></i></a></div>';
     }
 
@@ -193,6 +196,8 @@
     var media = buildMediaHtml(n);
     var titleHtml = n.titleHtml || n.title_html || escHtml(n.title || "Notification");
     var bodyHtml = n.htmlText || n.html_text || "";
+    // Some notifications repeat the title as the body ("X started following you" twice): show it once.
+    if (bodyHtml && plainText(bodyHtml) === plainText(titleHtml)) bodyHtml = "";
     var t = timeAgo(n.timestamp || n.time);
     var flag = buildFlagHtml(n);
     var actions = buildActionsHtml(n, "popover");
@@ -202,7 +207,7 @@
       '<div class="notif-body">' +
         '<div class="notif-body__top">' +
           '<span class="notif-body__text">' + unreadSr + titleHtml + '</span>' +
-          '<span class="notif-body__time">' + t + '</span>' +
+          '<span class="notif-body__time">' + kindHtml(n) + t + '</span>' +
         '</div>' +
         (bodyHtml ? '<div class="notif-body__sub">' + bodyHtml + '</div>' : '') +
         flag + actions +
@@ -326,12 +331,12 @@
         html += '<div class="notif-group-hdr" style="padding:16px 4px 6px;">' + g + '</div>';
         lastGroup = g;
       }
-      html += '<div class="notif-main-card' + (!items[i].read ? ' unread' : '') + '" data-notification-id="' + items[i].id + '" data-action-link="' + escHtml(items[i].actionLink || '') + '">' +
+      html += '<div class="notif-main-card' + (!items[i].read ? ' unread' : '') + '" data-cat="' + categoryOf(items[i]) + '" data-notification-id="' + items[i].id + '" data-action-link="' + escHtml(items[i].actionLink || '') + '">' +
         buildMediaHtml(items[i]) +
         '<div class="notif-body" style="flex:1;min-width:0;">' +
           '<div class="notif-body__top">' +
             '<span class="notif-body__text">' + (items[i].titleHtml || items[i].title_html || escHtml(items[i].title)) + '</span>' +
-            '<span class="notif-body__time">' + timeAgo(items[i].timestamp || items[i].time) + '</span>' +
+            '<span class="notif-body__time">' + kindHtml(items[i]) + timeAgo(items[i].timestamp || items[i].time) + '</span>' +
           '</div>' +
           (items[i].htmlText ? '<div class="notif-body__sub">' + items[i].htmlText + '</div>' : '') +
           buildFlagHtml(items[i]) +

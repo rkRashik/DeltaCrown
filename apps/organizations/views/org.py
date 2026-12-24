@@ -75,7 +75,7 @@ def organization_detail(request, org_slug):
                 org_schema['sameAs'] = [org.website]
             context['entity_links'] = [
                 {'label': 'Teams', 'url': '#teams', 'detail': f"{context.get('active_teams_count', 0)} public teams"},
-                {'label': brand_copy('[[ranking_points]] Rankings'), 'url': '/competition/leaderboards/', 'detail': 'See how teams rank'},
+                {'label': 'Rankings', 'url': '/competition/leaderboards/', 'detail': 'See how teams rank'},
                 {'label': 'Team directory', 'url': '/teams/directory/', 'detail': 'Browse all teams'},
             ]
             context['seo'] = build_seo(

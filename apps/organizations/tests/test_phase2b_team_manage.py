@@ -328,9 +328,67 @@ class TeamManagePhase2BViewTests(TestCase):
         self.assertIs(response.context_data["can_manage_roster"], True)
         self.assertIs(response.context_data["can_delete_team"], False)
 
+    def test_hq_treasury_only_for_owner_of_an_independent_team(self):
+        team, owner = self._independent_team("Phase 2B View Treasury")
+        player = UserFactory(username="phase2b_view_treasury_player")
+        TeamMembershipFactory(team=team, user=player, role=MembershipRole.PLAYER)
+        with patch("apps.organizations.views.team.render", side_effect=self._render_response):
+            mine = team_manage(self._request(owner, path="/teams/x/manage/?ui=new"), team_slug=team.slug)
+            theirs = team_manage(self._request(player, path="/teams/x/manage/?ui=new"), team_slug=team.slug)
+        self.assertIsNotNone(mine.context_data["hq_treasury"])
+        self.assertEqual([m["key"] for m in mine.context_data["hq_treasury"]["methods"]], ["bkash", "nagad", "rocket"])
+        self.assertIsNone(theirs.context_data["hq_treasury"])
+
+    def test_hq_has_no_treasury_on_an_organization_team(self):
+        org_manager = UserFactory(username="phase2b_view_org_treasury")
+        org = OrganizationFactory()
+        OrganizationMembership.objects.create(organization=org, user=org_manager, role="MANAGER")
+        team = TeamFactory(organization=org, created_by=None, name="Phase 2B View Org Treasury")
+        with patch("apps.organizations.views.team.render", side_effect=self._render_response):
+            response = team_manage(
+                self._request(org_manager, path=f"/orgs/{org.slug}/teams/{team.slug}/manage/?ui=new"),
+                org_slug=org.slug, team_slug=team.slug,
+            )
+        self.assertIsNone(response.context_data["hq_treasury"])
+        self.assertEqual(response.context_data["hq_suspended"], [])
+
     def test_team_manage_view_non_member_redirects_to_detail(self):
         team, _owner = self._independent_team("Phase 2B View Non Member")
         outsider = UserFactory(username="phase2b_view_outsider")
 
         response = team_manage(self._request(outsider), team_slug=team.slug)
         self.assertEqual(response.status_code, 302)
+
+
+class DiscordSaveKeepsSecretsTests(TestCase):
+    """The HQ Discord form never sees the stored webhook, so an empty field must not wipe it."""
+
+    HOOK = "https://discord.com/api/webhooks/123456789/abcdef"
+
+    def _team(self):
+        owner = UserFactory()
+        team = TeamFactory.create_independent(created_by=owner, name="Discord Keep")
+        TeamMembershipFactory(team=team, user=owner, role=MembershipRole.OWNER)
+        team.discord_webhook_url = self.HOOK
+        team.discord_captain_role_id = "555"
+        team.save(update_fields=["discord_webhook_url", "discord_captain_role_id"])
+        return team, owner
+
+    def _save(self, owner, team, body):
+        self.client.force_login(owner)
+        return self.client.post(api_url("team_discord_config_save", slug=team.slug), data=_json(body), content_type="application/json")
+
+    def test_empty_webhook_and_missing_role_keep_stored_values(self):
+        team, owner = self._team()
+        resp = self._save(owner, team, {"discord_guild_id": "999", "discord_webhook_url": ""})
+        self.assertEqual(resp.status_code, 200)
+        team.refresh_from_db()
+        self.assertEqual(team.discord_guild_id, "999")
+        self.assertEqual(team.discord_webhook_url, self.HOOK)
+        self.assertEqual(team.discord_captain_role_id, "555")
+
+    def test_clear_webhook_is_explicit(self):
+        team, owner = self._team()
+        self.assertEqual(self._save(owner, team, {"clear_webhook": True}).status_code, 200)
+        team.refresh_from_db()
+        self.assertEqual(team.discord_webhook_url, "")

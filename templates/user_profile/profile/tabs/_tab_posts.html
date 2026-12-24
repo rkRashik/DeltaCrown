@@ -1,4 +1,4 @@
-{% load profile_tags %}
+{% load profile_tags  dc_avatar %}
 {# Hidden CSRF token for AJAX requests (delete, like, comment) #}
 {% if relationship_ctx.is_authenticated_viewer %}
 <form style="display:none;"><input type="hidden" name="csrfmiddlewaretoken" value="{{ csrf_token }}"></form>
@@ -81,13 +81,8 @@
     <div class="glass-panel rounded-2xl border-l-4 border-z-cyan shadow-lg overflow-hidden">
         <div class="p-5 pb-3 flex items-center gap-4">
             <div class="w-12 h-12 rounded-xl bg-gradient-to-br from-z-cyan to-z-purple p-0.5 flex-shrink-0">
-                {% if profile.get_avatar_url %}
-                <img src="{{ profile.get_avatar_url }}" class="w-full h-full object-cover rounded-xl bg-black" alt="">
-                {% else %}
-                <div class="w-full h-full rounded-xl bg-gradient-to-br from-gray-700 to-gray-900 flex items-center justify-center text-white font-bold">
-                    {{ profile_user.username|slice:":1"|upper }}
-                </div>
-                {% endif %}
+                {% user_avatar_url profile_user as composer_avatar %}
+                <img src="{{ composer_avatar }}" class="w-full h-full object-cover rounded-xl bg-black" alt="">
             </div>
             <div>
                 <div class="text-sm font-bold text-white">{{ profile.display_name|default:profile_user.username }}</div>
@@ -173,13 +168,8 @@
                 
                 <div class="flex items-start gap-3 mb-4 relative z-10">
                     <a href="/@{{ post.author.user.username }}/" class="flex-shrink-0">
-                        {% if post.author.avatar %}
-                        <img src="{{ post.author.avatar.url }}" class="w-10 h-10 rounded-lg object-cover" alt="">
-                        {% else %}
-                        <div class="w-10 h-10 rounded-lg bg-gradient-to-br from-gray-700 to-gray-900 flex items-center justify-center text-white font-bold text-sm">
-                            {{ post.author.user.username|slice:":1"|upper }}
-                        </div>
-                        {% endif %}
+                        {% user_avatar_url post.author.user as post_avatar %}
+                        <img src="{{ post_avatar }}" class="w-10 h-10 rounded-lg object-cover" alt="">
                     </a>
                     <div class="flex-1 min-w-0">
                         <div class="flex items-center justify-between">
