@@ -27,6 +27,7 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 | [INC-02](#incident-inc-02-and-tournament-audit-ta) | Upstash Redis quota outage: site down 2026-12-23 | P0 | MITIGATED | Running on process memory since 2026-12-24 03:18 UTC; follow-ups F1 to F4 |
 | [TA](#incident-inc-02-and-tournament-audit-ta) | Tournament audit 2026-12-24: bracket, stages, names and format gaps | P2 | IN PROGRESS | TA-01 to TA-04 merged (#165); TA-05 to TA-12 and TA-16 in PR #168; TA-14, TA-15 in the P3 PR; open: TA-13 owner pass, TA-09 owner content |
 | [TCR](#toc-control-room-tcr) | TOC control room: knockout scheduling, stage-aware Schedule, Standings and Brackets | P1 | IN REVIEW | TCR-01 to TCR-09, TCR-11 to TCR-18 in PR #172; owner tests on the local replica; TCR-09 partly, TCR-10 open |
+| [PERF](#production-speed-audit-perf) | Production speed audit 2026-12-24: database round trips drive page time | P1 | IN PROGRESS | PERF-01 to PERF-03 in PR #176; PERF-04 to PERF-09 open |
 | [TUI](#tournament-interface-redesign-tui) | Tournament interface redesign: Hub, Detail, Match Center, Arena | P1 | IN PROGRESS | Build all work packages on `feat/tournament-ui-redesign`, test, then owner review; no deploy while a live event runs |
 | [ISO-01..SEC-06](RELIABILITY_PROGRAM.md) | Zero-cost reliability, isolation, egress, bot and security hardening program | P0 | IN REVIEW | ISO-01 database/integration isolation is the first review PR; provider evidence CHK-1..8 pending; no deploy without owner approval |
 
@@ -551,3 +552,19 @@ ML-01 ? Organizer media review and library queues. Candidate verification on iso
 ML-01 public media: verify section ordering, complete published coverage and exact-match stream authorization in the isolated candidate.
 
 ML-01 playback follow-up: verify progressive Drive playback on ASGI, the public match player in both themes, and reviewed YouTube links with explicit publication. Review and release approval remain pending.
+
+## Production speed audit (PERF)
+
+Audit, 2026-12-24, after the UI release went live (master `81ad56ac`). Production pays about 50 ms per database query (Render Singapore to Supabase Mumbai, a new connection per request), so query count, not Python, sets page time. Live first-byte times before PR #176: event page 8.5 to 10 s, Teams 2.1 to 2.9 s, Arena 2.4 to 2.6 s, Tournaments 1.1 to 1.6 s, organization page 1.0 to 1.6 s, Home 0.3 s.
+
+| ID | Finding | Priority | Status | Done when |
+|---|---|---|---|---|
+| PERF-01 | Event page ran 94 queries: seven live-phase counters, one standings query per group, the stats board built twice, prizes rebuilt on every visit | P1 | IN REVIEW (PR #176): 53 queries warm; stats and prizes cached 2 minutes keyed on match states and scores | Live event page first byte under 3 s |
+| PERF-02 | Arena loaded each match's bracket separately (one query per row) | P2 | IN REVIEW (PR #176): joined, 62 to 49 queries | Live Arena under 2 s |
+| PERF-03 | Teams hub cached featured teams for 10 s, so most visits rebuilt them | P2 | IN REVIEW (PR #176): 2 minutes, invalidated by team edits | Live Teams under 1.5 s |
+| PERF-04 | A new database connection (TLS) per request: `CONN_MAX_AGE=0` because of the Supabase transaction pooler. Under Daphne, Django's own connection pool (psycopg 3) or the session pooler would remove that cost from every page | P1 | TODO, needs owner approval (production database settings) | Measured on a staging copy, then one setting change with a rollback value |
+| PERF-05 | Event page still runs about 50 queries: participant names per data source, three "has a result" checks (`get_effective_status`, completion truth), coin policy, map pool, poll votes | P2 | TODO | Under 30 queries without changing what the page shows |
+| PERF-06 | Arena resolves names per tournament (about 7 pairs of queries) and Teams hub still runs about 29 queries cold (test `test_vnext_hub_query_performance` asks for 15 and fails on master with 51) | P3 | TODO | Hub test passes |
+| PERF-07 | Stats and prize caches do not see a stat or player-of-the-match edit that leaves the score unchanged; they refresh within 2 minutes | P3 | ACCEPTED shortcut | Clear the key on stat or POTM save if organizers report it |
+| PERF-08 | Process-memory cache only (INC-02, Redis off): every deploy or restart starts cold | P3 | OWNER DECISION, see INC-02-F3 | Decision recorded |
+| PERF-09 | Community page loads the Tailwind CDN script at runtime (slow first paint, Tailwind warns against production use) | P2 | TODO | Styles built into the site stylesheet; no CDN script |
