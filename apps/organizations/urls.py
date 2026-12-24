@@ -10,6 +10,8 @@ NOTE: Uses modular views from apps.organizations.views/ package
 from django.urls import path, include
 from django.views.generic import RedirectView
 
+from apps.common.public_cache import anon_page_cache
+
 # Import from modular views package
 from apps.organizations.views import (
     vnext_hub,
@@ -34,7 +36,7 @@ urlpatterns = [
     # This comment left for reference - actual API routes moved to main urls.py
     
     # UI views - Teams Hub (main landing page at /teams/)
-    path('teams/', vnext_hub, name='vnext_hub'),
+    path('teams/', anon_page_cache(60)(vnext_hub), name='vnext_hub'),
     path('teams/filter/', vnext_hub_filter, name='vnext_hub_filter'),
     
     # UI views - Team Directory (public browseable listing)

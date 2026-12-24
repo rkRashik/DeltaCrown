@@ -6,6 +6,9 @@ Never run tests against production database or SQLite (incompatible with Postgre
 """
 
 import os
+
+# Tests share one process cache; ready-made pages would leak between tests (test_anon_page_cache turns it on).
+os.environ.setdefault('OWNLOBBY_ANON_PAGE_CACHE', '0')
 import sys
 from .db_guard import scrub_integration_env
 

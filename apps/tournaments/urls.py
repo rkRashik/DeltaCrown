@@ -42,6 +42,7 @@ Source Documents:
 
 from django.urls import path
 from django.views.generic import RedirectView
+from apps.common.public_cache import anon_page_cache
 from apps.tournaments import views
 from apps.tournaments.views import (
     TournamentRegistrationSuccessView,
@@ -206,7 +207,7 @@ app_name = 'tournaments'
 
 urlpatterns = [
     # FE-T-001: Tournament List/Discovery Page
-    path('', views.TournamentListView.as_view(), name='list'),
+    path('', anon_page_cache(60)(views.TournamentListView.as_view()), name='list'),
     # Backwards-compatibility alias used in templates: "tournaments:browse"
     path('browse/', views.TournamentListView.as_view(), name='browse'),
     
@@ -239,7 +240,7 @@ urlpatterns = [
     # path('permissions/<int:request_id>/cancel/', cancel_permission, name='cancel_permission'),
     
     # FE-T-002: Tournament Detail Page (includes FE-T-003: CTA states)
-    path('<slug:slug>/', views.TournamentDetailView.as_view(), name='detail'),
+    path('<slug:slug>/', anon_page_cache(30)(views.TournamentDetailView.as_view()), name='detail'),
     path('<slug:slug>/state/', views.tournament_detail_mobile_state, name='detail_mobile_state'),
     path('<slug:slug>/widgets/save/', views.tournament_detail_widgets_save, name='detail_widgets_save'),
     path('<slug:slug>/api/prizes/', views.tournament_prize_overview, name='detail_prize_overview'),

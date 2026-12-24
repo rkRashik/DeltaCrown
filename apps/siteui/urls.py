@@ -1,6 +1,7 @@
 from django.urls import path
 from django.views.generic import RedirectView
 from apps.common.dev_only import dev_only
+from apps.common.public_cache import anon_page_cache
 from .views import home, ui_showcase
 from . import views
 
@@ -28,7 +29,7 @@ urlpatterns = [
     path("community/api/my-passports/", views.community_api_my_passports, name="community_api_my_passports"),
     path("legal/community-guidelines/", views.community_guidelines, name="community_guidelines"),
 
-    path("arena/", views.watch, name="arena"),
+    path("arena/", anon_page_cache(30)(views.watch), name="arena"),
     path("arena/data/", views.arena_async_data, name="arena_data"),
     path("arena/widget/<int:widget_id>/vote/", views.arena_widget_vote, name="arena_widget_vote"),
     path("watch/", RedirectView.as_view(pattern_name="siteui:arena", permanent=True), name="watch"),
