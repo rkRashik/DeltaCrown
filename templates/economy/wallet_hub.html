@@ -3,7 +3,9 @@
 
 {% block title %}Wallet Hub — {{ brand.name }}{% endblock %}
 
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 {% block extra_css %}
+<link rel="stylesheet" href="{% static 'siteui/css/ol-light-map.css' %}?v={{ STATIC_VERSION }}">
 <style nonce="{{ request.csp_nonce }}">
     .wh-glass { background: rgba(18,18,22,0.7); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); border: 1px solid rgba(255,255,255,0.05); }
     .wh-card  { background: linear-gradient(145deg,rgba(255,255,255,0.03) 0%,rgba(0,0,0,0.2) 100%); border: 1px solid rgba(255,255,255,0.05); }
@@ -12,12 +14,18 @@
     @keyframes whFadeIn { from{opacity:0;transform:translateY(10px)} to{opacity:1;transform:translateY(0)} }
     .nav-item.active  { color:#10b981; border-color:#10b981 !important; background:rgba(16,185,129,.1); }
     .mobile-nav-item.active { color:#10b981; }
+    html[data-ol-theme="light"] .wh-glass { background: rgb(255 255 255 / .92); border-color: #E3E0D9; }
+    html[data-ol-theme="light"] .wh-card { background: #FFFFFF; border-color: #E3E0D9; }
+    html[data-ol-theme="light"] .nav-item.active { color: #0E7F62; border-color: #0E7F62 !important; background: rgb(14 127 98 / .08); }
+    html[data-ol-theme="light"] .mobile-nav-item.active { color: #0E7F62; }
+    /* Phones: the wallet's own tab bar replaces the site bar here (it sat underneath it and could not be tapped) */
+    @media (max-width: 767px) { body:has(#mobile-nav.wh-glass) #dc-bottom-nav { display: none !important; } #mobile-nav { padding-bottom: calc(8px + env(safe-area-inset-bottom)); } }
     ::-webkit-scrollbar{width:6px} ::-webkit-scrollbar-track{background:transparent} ::-webkit-scrollbar-thumb{background:rgba(255,255,255,.1);border-radius:10px}
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="min-h-screen flex flex-col md:flex-row pb-16 md:pb-0" style="background:#0a0a0c;color:#fff">
+<div class="ol-lightmap min-h-screen flex flex-col md:flex-row pb-16 md:pb-0" style="background:#0a0a0c;color:#fff">
 
     <aside class="hidden md:flex flex-col w-64 wh-glass border-r border-dc-border h-screen sticky top-0">
         <div class="p-6 border-b border-dc-border flex items-center gap-3">

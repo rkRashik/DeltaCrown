@@ -1,0 +1,94 @@
+/* Community, both themes: the OwnLobby look instead of the old neon HUD.
+   Charcoal surfaces, one gold accent, no glow backdrops, readable labels.
+   Light theme overrides live in light.css, which loads after this file. */
+
+/* Tokens on body: the accent picker writes cyan inline on <html>, body wins for the page */
+body.dc-community-page {
+  --dc-base: #0B0C0C; --dc-ink: #101113; --dc-surface: #141517; --dc-panel: #17181A;
+  --dc-line: rgba(255,255,255,.07); --dc-line-soft: rgba(255,255,255,.045);
+  --dc-text: #F2EEE6; --dc-muted: #A8A39A; --dc-faint: #807B72;
+  --dc-accent: #E2B761; --dc-accent-2: #C79A45;
+  --dc-accent-rgb: 226, 183, 97; --dc-accent-2-rgb: 199, 154, 69;
+  --dc-gold: #E2B761; --dc-emerald: #3DDBB0; --dc-rose: #FF6076;
+}
+
+/* Plain page background: no aurora, grid or mesh glows */
+html body.dc-community-page, html body.dc-community-page #dc-comm-bg#dc-comm-bg { background: var(--dc-base) !important; background-image: none !important; }
+html:has(body.dc-community-page) { background: var(--dc-base) !important; }
+
+/* One accent: no cyan-to-violet gradients */
+.dc-stripe::before { display: none; }
+body.dc-community-page #dc-navbar::after { display: none; }
+body.dc-community-page .cnav-tab-btn.is-active::after { background: var(--dc-accent) !important; }
+#dc-community-post-btn { background: var(--dc-accent) !important; color: #17130A !important; box-shadow: none !important; }
+#dc-community-post-btn:hover { filter: brightness(1.06); }
+body.dc-community-page .dc-scanlines::before, body.dc-community-page .dc-scanlines::after { display: none; }
+
+/* Labels in plain type: no HUD caps, no monospace counts */
+body.dc-community-page .dc-hud-label { font-family: inherit; font-weight: 600; letter-spacing: .01em; text-transform: none; font-size: .8rem; }
+body.dc-community-page .dc-mono { font-family: inherit; letter-spacing: 0; }
+body.dc-community-page .tracking-widest, body.dc-community-page .tracking-wider { letter-spacing: .02em; }
+
+/* Cards: flat surfaces with a hairline, no glass */
+body.dc-community-page .dc-pulse-bar { background: var(--dc-surface); }
+
+/* Top bar: same charcoal as the rest of the site, gold active marker */
+html body.dc-community-page #dc-navbar { background: rgba(11,12,12,.94) !important; border-bottom: 1px solid rgba(255,255,255,.06) !important; }
+body.dc-community-page .dc-nav-item::after { background: var(--dc-accent); box-shadow: none; }
+body.dc-community-page .dc-nav-item:hover::after, body.dc-community-page .dc-nav-item.active::after { width: 18px; }
+
+/* Phones: the composer prompt reads on one line; the photo shortcut stays, the other four live in the composer */
+@media (max-width: 640px) {
+  body.dc-community-page .dc-compose .flex.items-center.gap-1 > :not(:first-child) { display: none; }
+  body.dc-community-page .dc-compose .flex-1.text-sm { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+}
+
+/* The app's compiled Tailwind colours (dc-cyan etc.) are fixed hex; route them through the page tokens */
+body.dc-community-page .text-dc-cyan, body.dc-community-page .hover\:text-dc-cyan:hover { color: var(--dc-accent) !important; }
+body.dc-community-page .bg-dc-cyan { background-color: var(--dc-accent) !important; }
+body.dc-community-page .border-dc-cyan { border-color: var(--dc-accent) !important; }
+body.dc-community-page .text-dc-gold { color: var(--dc-gold) !important; }
+body.dc-community-page .bg-dc-gold { background-color: var(--dc-gold) !important; }
+body.dc-community-page .text-dc-emerald { color: var(--dc-emerald) !important; }
+body.dc-community-page #dc-mobile-post-btn, body.dc-community-page #dc-mobile-post-btn span { color: var(--dc-accent) !important; }
+
+/* ---------- v2: sharp, readable, premium rails ---------- */
+/* Frosted glass made panels look soft and dim: solid surfaces instead. Overlays keep their blur. */
+body.dc-community-page .dc-glass,
+body.dc-community-page .dc-glass-strong { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; background: var(--dc-surface) !important; }
+body.dc-community-page #dc-navbar { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; }
+
+/* Faint text was 30-50% white: lift it to a readable level */
+html:not([data-ol-theme="light"]) body.dc-community-page .text-white\/30 { color: rgb(255 255 255 / .52) !important; }
+html:not([data-ol-theme="light"]) body.dc-community-page .text-white\/35,
+html:not([data-ol-theme="light"]) body.dc-community-page .text-white\/40 { color: rgb(255 255 255 / .62) !important; }
+html:not([data-ol-theme="light"]) body.dc-community-page .text-white\/45,
+html:not([data-ol-theme="light"]) body.dc-community-page .text-white\/50 { color: rgb(255 255 255 / .7) !important; }
+html:not([data-ol-theme="light"]) body.dc-community-page .text-white\/55,
+html:not([data-ol-theme="light"]) body.dc-community-page .text-white\/60 { color: rgb(255 255 255 / .76) !important; }
+body.dc-community-page .text-\[10px\],
+body.dc-community-page .text-\[10\.5px\],
+body.dc-community-page .text-\[11px\] { font-size: 12px !important; }
+body.dc-community-page .dc-hud-label, body.dc-community-page .uppercase { text-transform: none !important; letter-spacing: 0 !important; }
+body.dc-community-page { -webkit-font-smoothing: antialiased; }
+
+/* Rails scroll with the page (no inner scrollbar); JS sets `top` so a tall rail sticks once its end is in view */
+body.dc-community-page .dc-rail-sticky { max-height: none !important; overflow: visible !important; padding-right: 0 !important; margin-right: 0 !important; }
+
+/* Right column: calm cards with a clear header row and roomy, hoverable rows */
+body.dc-community-page .dc-rail-sticky > * { border-radius: 16px; border: 1px solid var(--dc-line) !important; background: var(--dc-surface) !important; box-shadow: 0 1px 0 rgb(255 255 255 / .03) inset, 0 12px 28px -22px rgb(0 0 0 / .7); overflow: hidden; }
+body.dc-community-page .dc-rail-sticky > * > :first-child { border-bottom-color: var(--dc-line) !important; }
+body.dc-community-page .dc-rail-sticky a, body.dc-community-page .dc-rail-sticky li { transition: background-color .15s ease; }
+body.dc-community-page .dc-rail-sticky > * a:hover:not([class*="text-dc"]) { background-color: rgb(var(--dc-fg-rgb, 255, 255, 255) / .04); }
+html[data-ol-theme="light"] body.dc-community-page .dc-rail-sticky > * { box-shadow: 0 1px 2px rgb(18 19 20 / .05); }
+
+/* Theme switch in the community top bar */
+#dc-navbar .comm-theme-btn { display: none; }
+html[data-ol-theme] #dc-navbar .comm-theme-btn { display: inline-flex; }
+html[data-ol-theme="light"] #dc-navbar .comm-theme-btn { color: #5B564E !important; }
+/* Light: panels are white paper like the rails, not grey */
+html[data-ol-theme="light"] body.dc-community-page .dc-glass,
+html[data-ol-theme="light"] body.dc-community-page .dc-glass-strong { background: #FFFFFF !important; border-color: #E3E0D9 !important; }
+/* Post cards and the composer: solid surface like the rails (they were a 3% tint over the page) */
+body.dc-community-page .dc-card, body.dc-community-page .dc-compose { background: var(--dc-surface) !important; }
+html[data-ol-theme="light"] body.dc-community-page .dc-card, html[data-ol-theme="light"] body.dc-community-page .dc-compose { background: #FFFFFF !important; border-color: #E3E0D9 !important; }
