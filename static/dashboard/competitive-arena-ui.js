@@ -30,6 +30,7 @@
     dropzone: 'var(--dc-gold)',
   };
 
+  function roleText(r) { r = String(r || '').replace(/_/g, ' ').toLowerCase(); return r.charAt(0).toUpperCase() + r.slice(1); }
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -134,7 +135,7 @@
       return '<button type="button" class="w-full flex items-center gap-3 p-3 rounded-xl dc-press text-left" style="' + style + '" data-switch-team="' + esc(t.id) + '">' +
         '<div class="w-[34px] h-[34px] rounded-lg border border-white/10 bg-white/5 flex items-center justify-center text-xs font-bold text-white">' + esc((t.tag || t.name || '?').slice(0, 2).toUpperCase()) + '</div>' +
         '<div class="flex-1 min-w-0"><p class="text-sm font-bold text-white truncate">' + esc(t.name) + '</p>' +
-        '<div class="flex items-center gap-1.5"><p class="text-[10px]" style="color:var(--dc-ink-400)">' + esc(t.role) + (t.can_issue ? '' : ' · member') + '</p>' + gameBadge + '</div></div>' +
+        '<div class="flex items-center gap-1.5"><p class="text-xs" style="color:var(--dc-ink-400)">' + esc(roleText(t.role)) + (t.can_issue ? '' : ', can\'t create') + '</p>' + gameBadge + '</div></div>' +
         (isActive ? '<i class="fa-solid fa-check-circle" style="color:var(--dc-azure)"></i>' : '') +
         '</button>';
     }).join('');
@@ -300,22 +301,22 @@
     if (!fab) return;
     fab.addEventListener('click', function () {
       if (HUB.can_issue || HUB.user_state === 'TEAM_CAPTAIN') {
-        var bd = document.getElementById('slide-over-backdrop');
-        var pn = document.getElementById('slide-over-create-clash');
-        if (bd && pn) {
-          bd.classList.remove('hidden-spa');
-          document.body.classList.add('overflow-hidden');
-          requestAnimationFrame(function () { bd.classList.remove('opacity-0'); pn.classList.remove('translate-x-full'); });
-        }
+        // Go through the hub's own opener so the team, game and wallet fields get filled
+        var opener = document.querySelector('[data-open-slide="create-clash"]');
+        if (opener) opener.click();
       } else {
+        // Players without team authority get the solo option instead of an error
+        var t = document.querySelector('#tab-triggers [data-tab="missions"]');
+        if (t) t.click();
+        updateModeTabStyles('missions');
         var c = document.getElementById('toast-container');
         if (!c) return;
         var n = document.createElement('div');
-        n.className = 'glass-heavy border-l-4 rounded-xl p-4 shadow-2xl flex items-center gap-4 max-w-sm pointer-events-auto';
-        n.style.cssText = 'border-left-color:var(--dc-rose);background:rgba(191,56,104,.1)';
-        n.innerHTML = '<p class="text-sm text-white font-medium">Captain authority required.</p>';
+        n.className = 'rounded-xl p-4 flex items-center gap-3 max-w-sm pointer-events-auto';
+        n.style.borderLeftColor = 'var(--ch-gold)';
+        n.innerHTML = '<p class="text-sm text-white">Showdowns and bounties are created by team captains. Here are missions you can play on your own.</p>';
         c.appendChild(n);
-        setTimeout(function () { n.remove(); }, 4000);
+        setTimeout(function () { n.remove(); }, 4500);
       }
     });
   }

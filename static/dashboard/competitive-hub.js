@@ -143,7 +143,7 @@
       toast('Not enough Coins. Please visit the Treasury to top up.', 'error');
       return;
     }
-    if (err && err.status === 403) { toast('Captain authority required.', 'error'); return; }
+    if (err && err.status === 403) { toast('Only the team owner, a manager or the captain can do this.', 'error'); return; }
     if (err && err.status === 401) { toast('You need to log in.', 'error'); return; }
     toast(detail, 'error');
   }
@@ -1202,8 +1202,8 @@
       return;
     }
     const ok = await openConfirm({
-      title: 'Accept this Showdown?',
-      body: 'Your selected team entry fee locks on accept. Settlement follows the verified match result.',
+      title: 'Accept this showdown?',
+      body: 'Your team\'s entry is held when you accept. The winner gets the pot once the result is confirmed.',
       lockNote: `${Number(fee).toLocaleString()} coins will be held until this is settled.`,
       teamChoices: choices,
       selectedTeamId: choices.some((team) => String(team.id) === String(STATE.operatingTeamId)) ? STATE.operatingTeamId : (choices.length === 1 ? choices[0].id : ''),
@@ -1229,8 +1229,8 @@
     const team = selectedTeam();
     if (!team) { toast('You need a team to claim Bounties.', 'error'); return; }
     const ok = await openConfirm({
-      title: 'Claim this Bounty?',
-      body: `${team.name} will challenge the issuer under the posted rules. Your entry fee locks for verification.`,
+      title: 'Claim this bounty?',
+      body: `${team.name} plays the team that posted it. Your entry is held until the result is checked.`,
       lockNote: `${Number(fee).toLocaleString()} coins will be held until this is settled.`,
     });
     if (!ok) return;
@@ -1248,7 +1248,7 @@
   async function onReserveRoyale(id, fee) {
     const ok = await openConfirm({
       title: 'Reserve a Dropzone slot?',
-      body: 'Your entry fee is locked for the event. Room ID drops at match start. Cancel before match start to refund.',
+      body: 'Your entry is held for the lobby. Room details appear before the start. Cancel before the start for a refund.',
       lockNote: `${Number(fee).toLocaleString()} coins will be held as your entry.`,
     });
     if (!ok) return;
@@ -1262,8 +1262,8 @@
 
   async function onEnrollContract(id, fee) {
     const ok = await openConfirm({
-      title: 'Start this Mission?',
-      body: 'The entry fee is held until the mission ends. Finish the objective before the deadline to earn the reward.',
+      title: 'Start this mission?',
+      body: 'The entry is held until the mission ends. Reach the goal before the deadline to earn the reward.',
       lockNote: `${Number(fee).toLocaleString()} coins will be held until this is settled.`,
     });
     if (!ok) return;
@@ -1422,7 +1422,7 @@
     fillSelect(document.getElementById('clash-team'), myTeams, {
       placeholder: myTeams.length ? '— Select your team —' : 'No authority team found',
     });
-    fillSelect(document.getElementById('clash-game'), gameOptions(), { placeholder: '— Select game —' });
+    fillSelect(document.getElementById('clash-game'), gameOptions(), { placeholder: 'Choose a game' });
 
     const oppSel = document.getElementById('clash-opponent');
     const oppHint = document.getElementById('clash-opponent-hint');
@@ -1433,8 +1433,8 @@
       if (oppHint) oppHint.textContent = `Pre-filled from ${label}. Direct challenge.`;
     } else {
       oppSel.disabled = false;
-      oppSel.innerHTML = '<option value="">-- Open Showdown (any team may accept) --</option>';
-      if (oppHint) oppHint.textContent = 'Leave blank to broadcast on the open radar.';
+      oppSel.innerHTML = '<option value="">Open challenge: any team can accept</option>';
+      if (oppHint) oppHint.textContent = 'Leave it open and any team can accept.';
     }
 
     document.getElementById('form-create-clash').reset();
@@ -1476,8 +1476,8 @@
     if (fee > 1000)     { feeEl.classList.add('is-invalid');    return showFormError('clash', 'Anti-whale cap: max 1,000 DC.'); }
 
     const ok = await openConfirm({
-      title: 'Create this Showdown?',
-      body: 'Your entry fee locks immediately. Opponent matches on accept. Refunded on decline, cancel, or expiry.',
+      title: 'Create this showdown?',
+      body: 'Your entry is held now. The other team matches it when they accept. You get it back if it is declined, cancelled or expires.',
       lockNote: `${fee.toLocaleString()} coins will be held until this is settled.`,
     });
     if (!ok) return;
@@ -1516,7 +1516,7 @@
     fillSelect(document.getElementById('hitlist-team'), myTeams, {
       placeholder: myTeams.length ? '— Select your team —' : 'No authority team found',
     });
-    fillSelect(document.getElementById('hitlist-game'), gameOptions(), { placeholder: '— Select game —' });
+    fillSelect(document.getElementById('hitlist-game'), gameOptions(), { placeholder: 'Choose a game' });
     document.getElementById('form-create-hitlist').reset();
     document.getElementById('hitlist-reward').value = '1000';
     document.getElementById('hitlist-entry').value = '200';
@@ -1550,8 +1550,8 @@
     if (entry > 1000){ entryEl.classList.add('is-invalid');   return showFormError('hitlist', 'The entry fee can be at most 1,000 coins.'); }
 
     const ok = await openConfirm({
-      title: 'Place this Bounty?',
-      body: 'Your selected team posts this Bounty for challengers to claim. The Bounty reward locks immediately.',
+      title: 'Post this bounty?',
+      body: 'Your team posts this bounty for other teams to claim. The reward is held now.',
       lockNote: `${reward.toLocaleString()} coins will be held until this is settled.`,
     });
     if (!ok) return;
