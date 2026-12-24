@@ -5,6 +5,7 @@
 
 {% block title %}{{ profile.display_name|default:profile_user.username }} (@{{ profile_user.username }}) | {{ brand.name }}{% endblock %}
 {% block body_class %}ol-identity{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 
 {% block extra_css %}
 <!-- Google Fonts for profile design -->
@@ -14,6 +15,8 @@
 
 <!-- Follow System V2 Styles -->
 <link rel="stylesheet" href="{% static 'siteui/css/follow-system-v2.css' %}">
+<link rel="stylesheet" href="{% static 'user_profile/css/profile-polish.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'user_profile/css/profile-light.css' %}?v={{ STATIC_VERSION }}">
 
 <!-- Tailwind config for profile page -->
 <script nonce="{{ request.csp_nonce }}">
@@ -114,7 +117,7 @@
         .dashboard-grid {
             display: grid;
             gap: 1.5rem;
-            grid-template-columns: 1fr;
+            grid-template-columns: minmax(0, 1fr); /* plain 1fr grows to fit the tab row and pushes cards off-screen on phones */
             align-items: start; /* Prevents stretching to equalize height which looks bad when content differs */
         }
         
@@ -285,30 +288,49 @@
     {% if profile.banner_url %}
     <div class="relative w-full aspect-[4/1] max-h-72 overflow-hidden">
         <img src="{{ profile.banner_url }}" class="w-full h-full object-cover object-center" alt="">
-        <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(180deg, transparent 0%, transparent 55%, #0B0C0C 100%);"></div>
+        <div class="pp-cover-fade absolute inset-0 pointer-events-none"></div>
+        {% if is_owner %}
+        <input type="file" id="pp-cover-input" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1">
+        <button type="button" class="pp-edit-btn pp-edit-btn--cover" data-pp-upload="banner" aria-controls="pp-cover-input" data-url="{% url 'user_profile:upload_media' %}">
+            <i class="fa-solid fa-camera" aria-hidden="true"></i><span data-pp-upload-label>{% if profile.banner_url %}Change cover{% else %}Add cover{% endif %}</span>
+        </button>
+        {% endif %}
     </div>
     {% else %}
-    <div class="w-full h-20 md:h-24 bg-z-panel"></div>
+    <div class="pp-band pp-cover-art relative w-full">
+        {% if is_owner %}
+        <input type="file" id="pp-cover-input" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1">
+        <button type="button" class="pp-edit-btn pp-edit-btn--cover" data-pp-upload="banner" aria-controls="pp-cover-input" data-url="{% url 'user_profile:upload_media' %}">
+            <i class="fa-solid fa-camera" aria-hidden="true"></i><span data-pp-upload-label>{% if profile.banner_url %}Change cover{% else %}Add cover{% endif %}</span>
+        </button>
+        {% endif %}
+    </div>
     {% endif %}
 
     <!-- Profile Info - Dropped Below Banner (Modern Layout) -->
     <header class="relative -mt-10 md:-mt-12 z-20 px-4 md:px-8 mb-8">
         <div class="max-w-[1600px] mx-auto">
-            <div class="flex flex-col md:flex-row gap-4 md:gap-8">
+            <div class="pp-head flex flex-col md:flex-row gap-4 md:gap-8">
                 
                 <!-- Avatar with modern overlap -->
-                <div class="relative shrink-0">
+                <div class="pp-head__av relative shrink-0">
                     <div class="w-24 h-24 md:w-32 md:h-32 rounded-2xl p-0.5 bg-z-panel relative group border border-white/15">
                         {% if profile.avatar_url %}
                         <img src="{{ profile.avatar_url }}"
                             class="w-full h-full object-cover rounded-2xl bg-z-bg" alt="{{ profile_user.username }}"
-                            onerror="this.onerror=null; this.src='{% static 'img/user_avatar/default-avatar.png' %}';">
+                            data-fallback-src="{% static 'img/user_avatar/default-avatar.png' %}">
                         {% else %}
                         {% user_avatar_url profile_user as avatar_url %}
                         <img src="{{ avatar_url }}"
                             class="w-full h-full object-cover rounded-2xl bg-z-bg" alt="{{ profile_user.username }}">
                         {% endif %}
                         
+                        {% if is_owner %}
+                        <input type="file" id="pp-avatar-input" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1">
+                        <button type="button" class="pp-edit-btn pp-edit-btn--avatar" data-pp-upload="avatar" aria-controls="pp-avatar-input" data-url="{% url 'user_profile:upload_media' %}" aria-label="Change profile photo" title="Change profile photo">
+                            <i class="fa-solid fa-camera" aria-hidden="true"></i><span data-pp-upload-label class="sr-only">Change profile photo</span>
+                        </button>
+                        {% endif %}
                         <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-z-panel text-white font-semibold text-xs px-2.5 py-0.5 rounded-md border border-white/20 whitespace-nowrap">
                             Level {{ user_profile.level|default:"1" }}
                         </div>
@@ -316,8 +338,8 @@
                 </div>
 
                 <!-- User Info Section -->
-                <div class="flex-1 pt-2 md:pt-4">
-                    <div class="flex items-center gap-3 mb-2">
+                <div class="pp-head__info flex-1 pt-2 md:pt-4">
+                    <div class="pp-head__tags flex items-center gap-3 mb-2">
                         {% if user_teams and user_teams.0 %}
                         <span class="bg-white/10 text-white text-xs font-semibold px-2 py-0.5 rounded border border-white/10">
                             {% if user_teams.0.tag %}[{{ user_teams.0.tag|upper }}] {% endif %}{{ user_teams.0.name }}
@@ -331,18 +353,18 @@
                         {% endif %}
                     </div>
 
-                    <h1 class="text-3xl md:text-4xl font-display font-bold flex flex-wrap items-baseline gap-x-3 gap-y-1 leading-tight mb-2" style="color: #F6F1E7;">
+                    <h1 class="pp-head__name text-3xl md:text-4xl font-display font-bold flex flex-wrap items-baseline gap-x-3 gap-y-1 leading-tight mb-2" style="color: #F6F1E7;">
                         {{ profile.display_name|default:profile_user.username }}
                         {% if profile.display_name and profile.display_name != profile_user.username %}<span class="text-base md:text-lg font-normal" style="color: #A7A198;">@{{ profile_user.username }}</span>{% endif %}
                     </h1>
 
                     {% if profile.bio %}
-                    <p class="text-sm md:text-base max-w-2xl font-normal leading-relaxed border-l-2 border-z-cyan/50 pl-4 my-3" style="color: #D9D3C7;">
+                    <p class="pp-head__bio text-sm md:text-base max-w-2xl font-normal leading-relaxed border-l-2 border-z-cyan/50 pl-4 my-3" style="color: #D9D3C7;">
                         {{ profile.bio }}
                     </p>
                     {% endif %}
 
-                    <div class="flex flex-wrap items-center gap-x-8 gap-y-3 mt-4">
+                    <div class="pp-head__stats flex flex-wrap items-center gap-x-8 gap-y-3 mt-4">
                         <div data-click="openFollowersModal" data-click-args='["{{ profile_user.username }}"]' class="group cursor-pointer min-w-[3rem]">
                             <div class="text-xl md:text-2xl font-bold transition-colors duration-200" style="color: #F6F1E7;">{{ user_stats.followers_count|default:0 }}</div>
                             <div class="text-xs font-medium" style="color: #A7A198;">Followers</div>
@@ -359,7 +381,7 @@
                         </div>
                         
                         {% if identity_ctx.country_name %}
-                        <div class="ml-auto md:ml-0 flex items-center gap-3 px-4 py-2 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 transition cursor-pointer">
+                        <div class="pp-head__country ml-auto md:ml-0 flex items-center gap-3 px-4 py-2 rounded-full bg-white/5 border border-white/10 hover:bg-white/10 transition cursor-pointer">
                             {% if identity_ctx.country_flag_url %}
                             <img src="{{ identity_ctx.country_flag_url }}" alt="{{ identity_ctx.country_name }} flag" class="w-5 h-4 object-cover rounded-sm">
                             {% endif %}
@@ -370,7 +392,7 @@
                 </div>
 
                 <!-- Action Buttons - Now visible on all screens -->
-                <div class="flex flex-col md:flex-row lg:flex-col gap-3 shrink-0 pt-2 md:pt-4 w-full md:w-auto">
+                <div class="profile-actions flex flex-col md:flex-row lg:flex-col gap-3 shrink-0 pt-2 md:pt-4 w-full md:w-auto">
                     {% if relationship_ctx.show_edit_button %}
                     <a href="{{ settings_url }}" class="bg-z-cyan text-black font-semibold px-6 py-2.5 rounded-xl hover:brightness-110 transition flex items-center justify-center gap-2 text-sm">
                         <i class="fa-solid fa-pen" aria-hidden="true"></i> Edit Profile
@@ -440,7 +462,7 @@
             
             {% if is_owner and completion_data %}
             {# UP PHASE 8: Real Profile Completion Widget (Owner Only) #}
-            <div class="glass-panel p-6 rounded-2xl relative overflow-hidden group">
+            <div class="pp-c pp-c--status glass-panel p-6 rounded-2xl relative overflow-hidden group">
                 <div class="absolute -right-8 -top-8 bg-gradient-to-br from-z-gold/20 to-transparent w-32 h-32 rounded-full blur-2xl"></div>
                 
                 <div class="flex justify-between items-center mb-4 relative z-10">
@@ -469,7 +491,7 @@
 
             {# Connect: public, shown only when there is something to connect to (or to the owner) #}
             {% if relationship_ctx.is_owner or is_owner or discord_handle or discord_url or social_links_renderable %}
-            <div class="glass-panel p-6 rounded-2xl">
+            <div class="pp-c pp-c--connect glass-panel p-6 rounded-2xl">
                 <div class="flex items-center justify-between mb-5 border-b border-white/5 pb-3">
                     <h2 class="text-gray-400 font-bold text-xs uppercase tracking-widest flex items-center gap-2">
                         <i class="fa-solid fa-link text-z-cyan"></i> Connect
@@ -552,7 +574,7 @@
 
             {# UP PHASE 8: Gear Widget — navigates to Gear tab; shows hardware_loadout fallback #}
             {% if relationship_ctx.is_owner or is_owner or hardware_gears or hardware_loadout.is_complete %}
-            <div class="glass-panel p-5 rounded-2xl group hover:border-white/30 transition{% if hardware_gears or hardware_loadout.is_complete %} cursor-pointer{% endif %}"
+            <div class="pp-c pp-c--gear glass-panel p-5 rounded-2xl group hover:border-white/30 transition{% if hardware_gears or hardware_loadout.is_complete %} cursor-pointer{% endif %}"
                  {% if hardware_gears or hardware_loadout.is_complete %}data-profile-tab-target="gear" role="button" tabindex="0" aria-label="View gear setup"{% endif %}>
                 <div class="flex items-center justify-between mb-3">
                     <h2 class="text-gray-400 font-bold text-xs uppercase tracking-widest flex items-center gap-2">
@@ -620,7 +642,7 @@
 
             {# Wallet is private: it is rendered for the owner only #}
             {% if relationship_ctx.is_owner or is_owner %}
-            <div class="glass-panel p-0 rounded-2xl overflow-hidden relative group cursor-pointer border border-z-gold/30"
+            <div class="pp-c pp-c--wallet glass-panel p-0 rounded-2xl overflow-hidden relative group cursor-pointer border border-z-gold/30"
                  {% if relationship_ctx.is_owner %}data-profile-tab-target="economy" role="button" tabindex="0" aria-label="View wallet and economy"{% endif %}>
                 <div class="absolute inset-0 bg-gradient-to-br from-z-gold/10 via-z-bg to-z-bg group-hover:from-z-gold/20 transition duration-500"></div>
                 
@@ -687,6 +709,7 @@
                   ACTIVE_REMOVE.forEach(function (c) { btn.classList.add(c); });
                 });
 
+                document.documentElement.setAttribute('data-pp-tab', tabName);
                 /* Show content */
                 var content = document.getElementById('tab-' + tabName);
                 if (content) content.classList.remove('hidden');
@@ -797,7 +820,7 @@
             </script>
 
             <!-- Tab Navigation — scrollable with fade edge indicators -->
-            <div class="relative mb-4">
+            <div class="pp-tabs relative mb-4">
               <div id="tab-fade-l" class="pointer-events-none absolute left-0 top-0 bottom-2 w-10 bg-gradient-to-r from-black/80 to-transparent z-10 transition-opacity opacity-0"></div>
               <div id="tab-fade-r" class="pointer-events-none absolute right-0 top-0 bottom-2 w-10 bg-gradient-to-l from-black/80 to-transparent z-10 transition-opacity"></div>
               <nav id="tab-nav-bar" class="flex overflow-x-auto pb-2 scrollbar-hide gap-1.5 border-b border-white/10 scroll-smooth">
@@ -860,7 +883,7 @@
             
             {# Streams: shown only when configured (or to the owner, to add one) #}
             {% if stream_platforms or is_owner %}
-            <div class="glass-panel p-6 rounded-2xl relative overflow-hidden">
+            <div class="pp-c pp-c--streams glass-panel p-6 rounded-2xl relative overflow-hidden">
                 <div class="flex justify-between items-center mb-4">
                     <h2 class="text-gray-400 font-bold text-xs uppercase tracking-widest flex items-center gap-2">
                         <i class="fa-solid fa-tower-broadcast text-z-cyan" aria-hidden="true"></i> Streams
@@ -914,7 +937,7 @@
 
             {# ── 1. Affiliations ──────────────────────────────────────────────── #}
             {% if user_teams or is_owner %}
-            <div class="glass-panel p-5 rounded-2xl">
+            <div class="pp-c pp-c--teams glass-panel p-5 rounded-2xl">
                 <div class="flex items-center justify-between mb-3">
                     <h2 class="text-gray-400 font-bold text-xs uppercase tracking-widest flex items-center gap-2">
                         <i class="fa-solid fa-users text-z-cyan" aria-hidden="true"></i> Teams
@@ -930,16 +953,11 @@
                         <div class="w-10 h-10 rounded-lg bg-white/10 flex items-center justify-center font-black text-white text-xs border border-white/10 shrink-0">{{ team.tag|default:team.name|slice:":2"|upper }}</div>
                         {% endif %}
                         <div class="flex-1 min-w-0">
-                            <div class="text-white font-bold text-sm truncate group-hover:text-z-cyan transition">{{ team.name }}</div>
-                            <div class="flex items-center gap-1.5 mt-0.5">
-                                <span class="text-[10px] text-gray-400">{{ team.role|default:'Member' }}</span>
-                                {% if team.game %}<span class="text-gray-600">·</span><span class="text-[10px] text-gray-500">{{ team.game }}</span>{% endif %}
+                            <div class="pp-clamp2 text-white font-bold text-sm group-hover:text-z-cyan transition">{{ team.name }}</div>
+                            <div class="flex items-center gap-1.5 mt-0.5 min-w-0 whitespace-nowrap">
+                                <span class="text-[10px] text-gray-400 shrink-0">{{ team.role|default:'Member'|lower|capfirst }}</span>
+                                {% if team.game %}<span class="text-gray-600">·</span><span class="text-[10px] text-gray-500 truncate">{{ team.game }}</span>{% endif %}
                             </div>
-                        </div>
-                        <div class="shrink-0">
-                            <span class="inline-flex items-center gap-1 text-[9px] font-bold text-emerald-400 bg-emerald-400/10 px-2 py-0.5 rounded-full border border-emerald-400/20">
-                                <i class="fa-solid fa-circle text-[6px]"></i> Active
-                            </span>
                         </div>
                     </a>
                     {% endfor %}
@@ -957,7 +975,7 @@
 
             {# Uses sidebar_achievements_data: hidden removed, featured sorted first #}
             {% if sidebar_achievements_data or is_owner %}
-            <div class="glass-panel p-5 rounded-2xl cursor-pointer hover:border-white/30 transition"
+            <div class="pp-c pp-c--trophies glass-panel p-5 rounded-2xl cursor-pointer hover:border-white/30 transition"
                  data-profile-tab-target="achievements" role="button" tabindex="0" aria-label="View achievements">
                 <div class="flex items-center justify-between mb-3">
                     <h2 class="text-gray-400 font-bold text-xs uppercase tracking-widest flex items-center gap-2">
@@ -970,14 +988,14 @@
                     {% for ach in sidebar_achievements_data|slice:":3" %}
                     <div class="flex items-center gap-2.5 p-2 rounded-lg {% if ach.is_featured %}bg-z-gold/5 border border-z-gold/15{% else %}bg-white/5{% endif %}">
                         <div class="text-lg shrink-0">
-                            {% if ach.placement_label == 'Winner' %}🏆
-                            {% elif ach.placement == 2 %}🥈
-                            {% elif ach.placement == 3 %}🥉
+                            {% if ach.placement_label == 'Winner' %}<i class="fa-solid fa-trophy text-z-gold text-sm" aria-hidden="true"></i>
+                            {% elif ach.placement == 2 %}<i class="fa-solid fa-medal text-sm" style="color:#C4C8D0" aria-hidden="true"></i>
+                            {% elif ach.placement == 3 %}<i class="fa-solid fa-medal text-sm" style="color:#C98B5B" aria-hidden="true"></i>
                             {% else %}<i class="fa-solid fa-flag-checkered text-gray-500 text-sm"></i>
                             {% endif %}
                         </div>
                         <div class="flex-1 min-w-0">
-                            <div class="text-xs font-bold text-white truncate">{{ ach.tournament_name }}</div>
+                            <div class="pp-clamp2 text-xs font-bold text-white">{{ ach.tournament_name }}</div>
                             <div class="flex items-center gap-1 mt-0.5">
                                 <span class="text-[10px] text-gray-500 truncate">{{ ach.game_name }}</span>
                                 {% if ach.placement_label == 'Winner' %}<span class="text-z-gold text-[9px] shrink-0">&middot; Winner</span>{% endif %}
@@ -1006,7 +1024,7 @@
             {% if is_owner or permissions.can_view_game_passports %}
             {% with all_passports_sb=pinned_passports|add:unpinned_passports %}
             {% if all_passports_sb %}
-            <div class="glass-panel p-5 rounded-2xl">
+            <div class="pp-c pp-c--ids glass-panel p-5 rounded-2xl">
                 <div class="flex items-center justify-between mb-3">
                     <h2 class="text-gray-400 font-bold text-xs uppercase tracking-widest flex items-center gap-2">
                         <i class="fa-solid fa-id-card text-z-cyan" aria-hidden="true"></i> Game passports
@@ -1023,7 +1041,7 @@
                          role="button" tabindex="0" aria-label="View {{ passport.game.name }} career">
                         {% if passport.game.icon %}
                         <img {% image_attrs passport.game.icon "icon" %} alt="{{ passport.game.name }}" class="w-7 h-7 rounded-lg object-contain bg-black/30 p-0.5 border border-white/10 shrink-0"
-                             onerror="this.onerror=null;this.style.display='none'">
+                             data-fallback="hide">
                         {% else %}
                         <div class="w-7 h-7 rounded-lg bg-white/10 flex items-center justify-center text-[9px] font-black text-white shrink-0">{{ passport.game.short_code|default:passport.game.name|slice:":2"|upper }}</div>
                         {% endif %}
@@ -1286,5 +1304,6 @@ window.closeBountyModal = function() {
 
 <!-- Follow System V2 JavaScript -->
 <script src="{% static 'siteui/js/follow-modal-system.js' %}"></script>
+<script src="{% static 'user_profile/js/profile-enhance.js' %}?v={{ STATIC_VERSION }}" defer></script>
 
 {% endblock %}

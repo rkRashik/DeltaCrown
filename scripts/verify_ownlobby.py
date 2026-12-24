@@ -46,6 +46,13 @@ REVIEWED_URL_TAGS = {
         "{% url 'organizations:team_create' %}",
         "{% url 'organizations:organization_detail' org.slug %}",
     ],
+    # Profile owners change their photo and cover in place; the buttons post to the existing settings upload endpoint.
+    "templates/user_profile/profile/public_profile.html": [
+        "{% url 'user_profile:upload_media' %}",
+        "{% url 'user_profile:upload_media' %}",
+        "{% url 'user_profile:upload_media' %}",
+        "{% url 'account:login' %}",
+    ],
     "templates/account/password_change_done.html": [
         "{% url 'user_profile:profile_settings' %}",
         "{% url 'user_profile:profile_public' username=request.user.username %}",

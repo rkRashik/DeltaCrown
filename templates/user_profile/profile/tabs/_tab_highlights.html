@@ -63,20 +63,17 @@
         </div>
         {% endwith %}
     {% else %}
-        <!-- Empty State Hero -->
-        <div class="relative rounded-2xl overflow-hidden border border-white/10">
-            <div class="relative aspect-video bg-gradient-to-br from-gray-900 to-black z-10 rounded-xl overflow-hidden flex items-center justify-center">
-                <div class="text-center px-8">
-                    <div class="w-24 h-24 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-6 border border-white/10">
-                        <i class="fa-solid fa-video text-4xl text-gray-600"></i>
-                    </div>
-                    <h2 class="text-2xl md:text-3xl font-display font-black text-gray-400 mb-2">No highlights yet</h2>
-                    <p class="text-gray-600 text-sm">{% if relationship_ctx.is_owner %}Upload your first clip to showcase your favorite moments{% else %}No clips have been shared yet{% endif %}</p>
-                </div>
-            </div>
+        <div class="pp-empty">
+            <span class="pp-empty__icon" aria-hidden="true"><i class="fa-solid fa-video"></i></span>
+            <h2 class="pp-empty__title">No highlights yet</h2>
+            <p class="pp-empty__text">{% if relationship_ctx.is_owner %}Upload a clip to show your best moments here.{% else %}No clips have been shared yet.{% endif %}</p>
+            {% if relationship_ctx.is_owner %}
+            <button type="button" data-click="showUploadPlaceholder" class="pp-btn pp-btn--primary"><i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Upload a clip</button>
+            {% endif %}
         </div>
     {% endif %}
 
+    {% if pinned_highlight or highlight_clips %}
     <!-- Filters and Upload -->
     <div class="flex justify-between items-center gap-4 flex-wrap">
         <div class="flex gap-2 bg-white/5 p-1 rounded-lg flex-wrap" id="highlights-filters">
@@ -86,11 +83,13 @@
             {% endfor %}
         </div>
         {% if relationship_ctx.is_owner %}
-        <button type="button" data-click="showUploadPlaceholder" class="bg-z-cyan text-black px-6 py-2 rounded-lg font-bold text-xs uppercase shadow-neon-cyan hover:bg-white transition flex items-center gap-2">
-            <i class="fa-solid fa-cloud-arrow-up"></i> Upload Clip
+        <button type="button" data-click="showUploadPlaceholder" class="pp-btn pp-btn--primary">
+            <i class="fa-solid fa-cloud-arrow-up" aria-hidden="true"></i> Upload a clip
         </button>
         {% endif %}
     </div>
+
+    {% endif %}
 
     <!-- Clips Grid -->
     {% if highlight_clips %}
@@ -137,14 +136,6 @@
             </div>
         </div>
         {% endfor %}
-    </div>
-    {% elif not pinned_highlight %}
-    <!-- Empty State Grid -->
-    <div class="text-center py-16">
-        <div class="w-20 h-20 bg-white/5 rounded-full flex items-center justify-center mx-auto mb-4 border border-white/10">
-            <i class="fa-solid fa-video text-3xl text-gray-600"></i>
-        </div>
-        <p class="text-gray-500 text-sm">{% if relationship_ctx.is_owner %}Add your first highlight clip to get started{% else %}No clips available{% endif %}</p>
     </div>
     {% endif %}
 </div>

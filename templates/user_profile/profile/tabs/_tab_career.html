@@ -321,10 +321,10 @@ Last Updated: 2026-01-19
 <style>
     /* Game Active State */
     .game-btn.active {
-        background: #00F0FF !important;
-        color: #030014 !important;
-        box-shadow: 0 0 20px rgba(0, 240, 255, 0.5);
-        border-color: var(--career-accent, #00F0FF) !important;
+        background: #E2B761 !important;
+        color: #17130a !important;
+        box-shadow: none !important;
+        border-color: #E2B761 !important;
     }
     
     /* Hero card accent glow */
@@ -376,13 +376,11 @@ Last Updated: 2026-01-19
     
     .game-btn:hover {
         transform: translateY(-1px);
-        border-color: rgba(0, 240, 255, 0.3);
+        border-color: rgba(226, 183, 97, 0.35);
     }
 
     /* Neon Glow Effect */
-    .shadow-neon-cyan {
-        box-shadow: 0 0 20px rgba(0, 240, 255, 0.5), 0 0 40px rgba(0, 240, 255, 0.3);
-    }
+    .shadow-neon-cyan { box-shadow: none; }
 </style>
 
 <!-- ================================== -->
@@ -868,6 +866,10 @@ Last Updated: 2026-01-19
         }).join('');
     }
     
+    // Tournament names come from organizers: escape before they go into innerHTML.
+    function escHtml(v) { return String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])); }
+    function fmtDay(v) { const d = v ? new Date(v) : null; return d && !isNaN(d) ? d.toLocaleDateString('en-GB', {day: 'numeric', month: 'short', year: 'numeric'}) : ''; }
+
     // Render match history table
     function renderMatchHistory(data) {
         const container = document.getElementById('match-history-table');
@@ -897,16 +899,16 @@ Last Updated: 2026-01-19
                 placementBadge = '<span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-z-cyan/10 text-z-cyan text-xs font-bold border border-z-cyan/20"><i class="fa-solid fa-crown"></i> Winner</span>';
             } else {
                 const lbl = achievement.placement_label || 'Competed';
-                placementBadge = `<span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 text-gray-400 text-xs font-medium border border-white/10"><i class="fa-solid fa-flag-checkered"></i> ${lbl}</span>`;
+                placementBadge = `<span class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/5 text-gray-400 text-xs font-medium border border-white/10"><i class="fa-solid fa-flag-checkered"></i> ${escHtml(lbl)}</span>`;
             }
             
-            const prizeDisplay = achievement.prize_formatted || (achievement.prize_amount ? `$${Math.round(achievement.prize_amount)}` : '<span class="text-gray-600">-</span>');
+            const prizeDisplay = achievement.prize_amount ? escHtml(achievement.prize_formatted || `৳${Math.round(achievement.prize_amount)}`) : '<span class="text-gray-600">&mdash;</span>';
             
             return `
                 <tr class="hover:bg-white/5 transition group cursor-pointer">
                     <td class="px-6 py-4">
-                        <div class="text-white font-bold group-hover:text-z-cyan transition">${achievement.tournament_name || 'Unknown Tournament'}</div>
-                        <div class="text-[10px] text-gray-500">${achievement.date || 'N/A'}</div>
+                        <div class="text-white font-bold group-hover:text-z-cyan transition">${escHtml(achievement.tournament_name || 'Unknown tournament')}</div>
+                        <div class="text-[10px] text-gray-500">${fmtDay(achievement.date)}</div>
                     </td>
                     <td class="px-6 py-4">${placementBadge}</td>
                     <td class="px-6 py-4 text-right text-white font-mono font-bold">
