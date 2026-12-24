@@ -67,7 +67,7 @@ def api_login_required(view_func):
 
 from apps.games.models import Game
 from apps.organizations.models import Team, TeamCompetitiveSettings, TeamMembership, TeamMembershipEvent, TeamInvite
-from apps.organizations.services.roster_capacity import roster_full_message
+from apps.organizations.services.roster_capacity import roster_full_message, roster_locked_message
 from apps.organizations.choices import MembershipRole, MembershipStatus, TeamStatus, MembershipEventType, RosterSlot
 from apps.accounts.models import User
 from apps.organizations.services.hub_cache import invalidate_hub_cache
@@ -86,6 +86,13 @@ from apps.organizations.services.team_authority import (
 )
 
 ORG_TEAM_ADMIN_ROLES = ('CEO', 'MANAGER')
+MANAGER_ONLY_ERROR = 'Only the team owner can add, change or remove managers.'
+
+
+def _is_owner_level(team, user):
+    """Owner-level authority: superuser, team creator, an active OWNER, or the organization's CEO."""
+    actor = get_team_actor(user, team)
+    return actor.is_superuser or actor.is_creator or actor.role == MembershipRole.OWNER or actor.org_authority == 'CEO'
 TEAM_ADMIN_ROLES = (MembershipRole.OWNER, MembershipRole.MANAGER)
 _SOCIAL_ALLOWED_SCHEMES = frozenset(["https", "http"])
 
@@ -546,7 +553,11 @@ def add_member(request, slug):
             'error': f'User already has an active team for this game: {existing_active_membership.team.name}'
         }, status=400)
     
-    # roster_locked is not checked here: admin-initiated adds bypass the lock by design.
+    if role == MembershipRole.MANAGER and not _is_owner_level(team, request.user):
+        return JsonResponse({'error': MANAGER_ONLY_ERROR, 'error_code': 'INSUFFICIENT_PERMISSIONS'}, status=403)
+    locked = roster_locked_message(team, request.user)
+    if locked:
+        return JsonResponse({'error': locked, 'error_code': 'ROSTER_LOCKED'}, status=400)
     full = roster_full_message(team, role)
     if full:
         return JsonResponse({'error': full, 'error_code': 'ROSTER_FULL'}, status=400)
@@ -645,7 +656,8 @@ def change_role(request, slug, membership_id):
     
     # Self-edit restrictions: members can only change their own roster fields
     # (player_role, roster_slot, display_name) â€” NOT org role or captain flag
-    ROSTER_SELF_FIELDS = {'player_role', 'roster_slot', 'display_name'}
+    # roster_slot is not self-editable: a substitute must not be able to make themselves a starter.
+    ROSTER_SELF_FIELDS = {'player_role', 'display_name'}
     if is_self and not has_permission:
         # Non-admin self-edit: strip any fields they're not allowed to change
         data = {k: v for k, v in data.items() if k in ROSTER_SELF_FIELDS}
@@ -680,6 +692,20 @@ def change_role(request, slug, membership_id):
     valid_roles = [choice[0] for choice in MembershipRole.choices]
     if new_role not in valid_roles:
         return JsonResponse({'error': f'Invalid role: {new_role}'}, status=400)
+
+    # Manager hierarchy: a manager cannot change another manager or the owner, or make someone a manager.
+    if not is_self and not _is_owner_level(team, request.user) and (
+        membership.role in TEAM_ADMIN_ROLES
+        or (new_role == MembershipRole.MANAGER and membership.role != MembershipRole.MANAGER)
+    ):
+        return JsonResponse({'error': MANAGER_ONLY_ERROR, 'error_code': 'INSUFFICIENT_PERMISSIONS'}, status=403)
+
+    # Roster lock: no role or starter/substitute changes while locked (the owner can still make them).
+    slot_change = 'roster_slot' in data and (data.get('roster_slot') or '').strip() != (membership.roster_slot or '')
+    if (new_role != membership.role or slot_change):
+        locked = roster_locked_message(team, request.user)
+        if locked:
+            return JsonResponse({'error': locked, 'error_code': 'ROSTER_LOCKED'}, status=400)
     
     # Platform rule: OWNER role cannot be *assigned* to someone who isn't already OWNER
     # But if the member already IS the owner, allow edits to go through (role stays the same)
@@ -836,6 +862,13 @@ def remove_member(request, slug, membership_id):
     # Cannot remove OWNER / creator
     if membership.role == MembershipRole.OWNER or membership.user_id == team.created_by_id:
         return JsonResponse({'error': 'Cannot remove the team OWNER', 'error_code': 'CANNOT_REMOVE_OWNER'}, status=400)
+
+    if not is_self_removal and membership.role == MembershipRole.MANAGER and not _is_owner_level(team, request.user):
+        return JsonResponse({'error': MANAGER_ONLY_ERROR, 'error_code': 'INSUFFICIENT_PERMISSIONS'}, status=403)
+
+    locked = roster_locked_message(team, request.user)
+    if locked and membership.status == MembershipStatus.ACTIVE:
+        return JsonResponse({'error': locked, 'error_code': 'ROSTER_LOCKED'}, status=400)
     
     # Check team will have at least 1 active member after removal.
     if (
@@ -1272,6 +1305,9 @@ def change_member_status(request, slug, membership_id):
     # Cannot change creator's status
     if membership.user_id == team.created_by_id:
         return JsonResponse({'error': 'Cannot change the creator\'s status'}, status=400)
+
+    if membership.role in TEAM_ADMIN_ROLES and not _is_owner_level(team, request.user):
+        return JsonResponse({'error': MANAGER_ONLY_ERROR, 'error_code': 'INSUFFICIENT_PERMISSIONS'}, status=403)
     
     # Parse params â€” support both JSON body and form POST
     if request.content_type and 'application/json' in request.content_type:
@@ -1511,6 +1547,10 @@ def leave_team(request, slug):
     ).first()
     if not membership:
         return JsonResponse({'error': 'You are not an active member of this team'}, status=404)
+
+    locked = roster_locked_message(team, request.user)
+    if locked:
+        return JsonResponse({'error': locked, 'error_code': 'ROSTER_LOCKED'}, status=400)
     
     # Update membership
     old_status = membership.status
@@ -1969,6 +2009,9 @@ def send_invite(request, slug):
         return JsonResponse({
             'error': 'OWNER role cannot be assigned. Use MANAGER role instead.'
         }, status=400)
+
+    if role == MembershipRole.MANAGER and not _is_owner_level(team, request.user):
+        return JsonResponse({'error': MANAGER_ONLY_ERROR, 'error_code': 'INSUFFICIENT_PERMISSIONS'}, status=403)
 
     # Find user
     user = None
@@ -3110,6 +3153,9 @@ def offer_action(request, slug, request_id):
                 'error_code': exc.error_code,
             }, status=400)
 
+        locked = roster_locked_message(team, request.user)
+        if locked:
+            return JsonResponse({'error': locked, 'error_code': 'ROSTER_LOCKED'}, status=400)
         full = roster_full_message(team)
         if full:
             return JsonResponse({'error': full, 'error_code': 'ROSTER_FULL'}, status=400)
@@ -3246,6 +3292,9 @@ def review_join_request(request, slug, request_id):
             jr.save(update_fields=['status', 'reviewed_by', 'reviewed_at', 'updated_at'])
             return JsonResponse({'success': True, 'message': 'User is already a member.'})
 
+        locked = roster_locked_message(team, request.user)
+        if locked:
+            return JsonResponse({'error': locked, 'error_code': 'ROSTER_LOCKED'}, status=400)
         full = roster_full_message(team)
         if full:
             return JsonResponse({'error': full, 'error_code': 'ROSTER_FULL'}, status=400)

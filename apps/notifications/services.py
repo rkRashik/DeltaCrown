@@ -435,6 +435,11 @@ class NotificationActionService:
                     error_code="independent_team_conflict",
                 )
 
+        from apps.organizations.services.roster_capacity import roster_locked_message
+        locked = roster_locked_message(team, user)
+        if locked:
+            raise NotificationActionError(locked, status_code=400, error_code="roster_locked")
+
         invite.status = "ACCEPTED"
         invite.responded_at = now
         invite.save(update_fields=["status", "responded_at"])
