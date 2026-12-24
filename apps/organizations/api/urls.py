@@ -54,6 +54,7 @@ urlpatterns = [
     path('orgs/<str:org_slug>/verification/', views.request_organization_verification, name='request_verification'),
     path('orgs/<str:org_slug>/transfer/', views.transfer_organization_ownership, name='transfer_ownership'),
     path('orgs/<str:org_slug>/delete/', views.delete_organization, name='delete_organization'),
+    path('orgs/<str:org_slug>/address/', views.change_organization_slug, name='change_slug'),
     
     # Team Manage HQ (Journey 3 - Backend)
     path('teams/<str:slug>/detail/', team_manage.team_detail, name='team_manage_detail'),

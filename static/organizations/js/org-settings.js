@@ -176,6 +176,38 @@
     catch (e) { toast('Copy failed', 'error'); }
   }));
 
+  /* ---------- Page address ---------- */
+  const slugBox = root.querySelector('[data-ocs-slug]');
+  if (slugBox) {
+    const input = slugBox.querySelector('[data-ocs-slug-input]');
+    const btn = slugBox.querySelector('[data-ocs-slug-save]');
+    const err = root.querySelector('[data-ocs-slug-err]');
+    const current = SLUG;
+    // Kept out of the Profile form's saved fields (no name attribute); it posts to its own endpoint.
+    input.addEventListener('input', (e) => {
+      e.stopPropagation();
+      input.value = input.value.toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-{2,}/g, '-');
+      btn.disabled = !input.value || input.value === current;
+      err.hidden = true;
+      input.removeAttribute('aria-invalid');
+    });
+    input.addEventListener('change', (e) => e.stopPropagation());
+    btn.addEventListener('click', async () => {
+      btn.disabled = true;
+      try {
+        const data = await post('/address/', { slug: input.value.replace(/^-+|-+$/g, '') });
+        toast('Page address changed');
+        dirtyForms.clear();
+        location.href = data.settings_url + '#profile';
+      } catch (e) {
+        err.textContent = e.message;
+        err.hidden = false;
+        input.setAttribute('aria-invalid', 'true');
+        btn.disabled = false;
+      }
+    });
+  }
+
   /* ---------- Staff ---------- */
   const staff = root.querySelector('[data-ocs-staff]');
   if (staff) {

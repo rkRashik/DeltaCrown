@@ -1,4 +1,4 @@
-{% extends "base.html" %}
+{% extends "base.html" %}{% load humanize %}
 {% load static %}
 {% load org_media %}
 
@@ -37,6 +37,7 @@
       <a href="#recruiting" data-ocs-tab="recruiting">Recruiting{% if p.is_recruiting %} <span class="ocs-nav__on" title="On" aria-label="On"></span>{% endif %}</a>
       <a href="#payouts" data-ocs-tab="payouts">Payouts</a>
       <a href="#verification" data-ocs-tab="verification">Verification</a>
+      <a href="#activity" data-ocs-tab="activity">Activity</a>
       <a href="#danger" data-ocs-tab="danger" class="ocs-nav__danger">Danger zone</a>
     </nav>
 
@@ -96,9 +97,17 @@
             <div class="ocs-row__ctl"><input class="ocs-input" id="f-web" name="website" type="url" value="{{ organization.website }}" placeholder="https://yourorg.com"></div>
           </div>
           <div class="ocs-row">
-            <div class="ocs-row__label"><span class="ocs-row__lbl">Page address</span><span>Ask support if you need to change it.</span></div>
+            <div class="ocs-row__label"><span class="ocs-row__lbl">Page address</span><span>{% if is_owner %}You can change it once every 30 days. Old links keep working.{% else %}Only the owner can change it.{% endif %}</span></div>
             <div class="ocs-row__ctl">
               <div class="ocs-copy"><span>{{ request.get_host }}/orgs/{{ organization.slug }}/</span><button type="button" class="ocs-btn ocs-btn--sm" data-ocs-copy="{{ request.scheme }}://{{ request.get_host }}/orgs/{{ organization.slug }}/">Copy</button></div>
+              {% if is_owner %}
+              <div class="ocs-slug" data-ocs-slug>
+                <div class="ocs-prefix"><span>/orgs/</span><input class="ocs-input" value="{{ organization.slug }}" maxlength="50" autocomplete="off" spellcheck="false" aria-label="New page address" data-ocs-slug-input></div>
+                <button type="button" class="ocs-btn ocs-btn--sm" data-ocs-slug-save disabled>Change address</button>
+              </div>
+              <p class="ocs-err" data-ocs-slug-err role="alert" hidden></p>
+              {% if p.slug_changed_at %}<p class="ocs-hint">Last changed {{ p.slug_changed_at|date:"j M Y" }}.</p>{% endif %}
+              {% endif %}
             </div>
           </div>
           {% include "organizations/org/_settings_save.html" %}
@@ -340,6 +349,27 @@
           </div>
           <div class="ocs-foot"><p class="ocs-err" data-ocs-err role="alert" hidden></p><button type="submit" class="ocs-btn ocs-btn--primary">Request verification</button></div>
         </form>
+        {% endif %}
+      </section>
+
+      {# ---------------- Activity ---------------- #}
+      <section class="ocs-pane" id="pane-activity" data-ocs-pane="activity" aria-labelledby="h-act" hidden>
+        <div class="ocs-pane__head">
+          <h2 id="h-act">Activity</h2>
+          <p>Every change made in these settings, newest first.</p>
+        </div>
+        {% if org_activity %}
+        <ol class="ocs-log">
+          {% for a in org_activity %}
+          <li>
+            <span class="ocs-log__dot ocs-log__dot--{{ a.action }}" aria-hidden="true"></span>
+            <span class="ocs-log__body"><strong>{{ a.actor.username|default:"Someone" }}</strong> {{ a.summary|lower|slice:":1" }}{{ a.summary|slice:"1:" }}</span>
+            <time class="ocs-log__when" datetime="{{ a.created_at|date:'c' }}" title="{{ a.created_at|date:'j M Y, H:i' }}">{{ a.created_at|naturaltime }}</time>
+          </li>
+          {% endfor %}
+        </ol>
+        {% else %}
+        <div class="ocs-empty"><p class="ocs-empty__t">Nothing yet</p><p>Changes to settings, staff and ownership will show up here.</p></div>
         {% endif %}
       </section>
 

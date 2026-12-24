@@ -102,3 +102,41 @@ class OrgSettingsBackendTests(TestCase):
         assert self.post(self.owner, 'delete/', {'confirm_name': 'Night'}).status_code == 400
         assert self.post(self.owner, 'delete/', {'confirm_name': 'Night Owls'}).status_code == 200
         assert not Organization.objects.filter(id=self.org.id).exists()
+
+    # ---- page address ----
+    def test_slug_change_redirects_old_links_and_has_a_cooldown(self):
+        assert self.post(self.manager, 'address/', {'slug': 'owls'}).status_code == 403
+        assert self.post(self.owner, 'address/', {'slug': 'Bad Slug!'}).status_code == 400
+        assert self.post(self.owner, 'address/', {'slug': 'create'}).status_code == 400
+        r = self.post(self.owner, 'address/', {'slug': 'owls'})
+        assert r.status_code == 200 and r.json()['slug'] == 'owls'
+        self.org.refresh_from_db()
+        assert self.org.slug == 'owls'
+        old = self.client.get('/orgs/night-owls/?ref=x')
+        assert old.status_code == 301 and old['Location'] == '/orgs/owls/?ref=x'
+        self.api.force_authenticate(self.owner)
+        again = self.api.post('/api/vnext/orgs/owls/address/', {'slug': 'owls-two'}, format='json')
+        assert again.status_code == 400 and again.json()['error_code'] == 'SLUG_COOLDOWN'
+
+    def test_old_slug_cannot_be_claimed_by_another_org(self):
+        self.post(self.owner, 'address/', {'slug': 'owls'})
+        other = Organization.objects.create(name='Hawks', slug='hawks', ceo=self.player)
+        self.api.force_authenticate(self.player)
+        r = self.api.post(f'/api/vnext/orgs/{other.slug}/address/', {'slug': 'night-owls'}, format='json')
+        assert r.status_code == 400
+
+    # ---- activity ----
+    def test_actions_are_recorded_in_the_activity_log(self):
+        from apps.organizations.models.org_activity import OrganizationActivity
+        self.post(self.owner, 'settings/', {'tag': 'NWL', 'description': 'Hello'})
+        self.post(self.owner, 'members/add/', {'username': 'player_one', 'role': 'SCOUT'})
+        summaries = list(OrganizationActivity.objects.filter(organization=self.org).values_list('summary', flat=True))
+        assert 'Added player_one as Scout' in summaries
+        assert any(s.startswith('Updated') and 'about' in s and 'tag' in s for s in summaries)
+
+    def test_saving_unchanged_values_logs_nothing(self):
+        from apps.organizations.models.org_activity import OrganizationActivity
+        self.post(self.owner, 'settings/', {'tag': 'NWL'})
+        before = OrganizationActivity.objects.filter(organization=self.org, action='settings').count()
+        self.post(self.owner, 'settings/', {'tag': 'NWL', 'is_recruiting': 'false'})
+        assert OrganizationActivity.objects.filter(organization=self.org, action='settings').count() == before

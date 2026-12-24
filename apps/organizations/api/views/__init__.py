@@ -3558,3 +3558,14 @@ def delete_organization(request: Request, org_slug: str) -> Response:
     return _org_action(request, org_slug, lambda org: OrganizationService.delete_organization(
         organization_id=org.id, user_id=request.user.id, confirm_name=request.data.get('confirm_name', '')),
         'Organization deleted')
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def change_organization_slug(request: Request, org_slug: str) -> Response:
+    """POST /api/vnext/orgs/<org_slug>/address/ {slug}"""
+    def run(org):
+        new_slug = OrganizationService.change_slug(organization_id=org.id, user_id=request.user.id,
+                                                   new_slug=request.data.get('slug', ''))
+        return {'slug': new_slug, 'settings_url': f'/orgs/{new_slug}/control-plane/'}
+    return _org_action(request, org_slug, run, 'Page address changed')

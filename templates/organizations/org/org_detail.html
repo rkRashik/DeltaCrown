@@ -83,7 +83,7 @@
                 <div class="orx-division">
                     <div class="orx-division__head">
                         {% with first=division.list.0 %}
-                        {% if first.game_icon %}<img class="orx-division__icon" src="{{ first.game_icon|safe_file_url }}" alt="">{% else %}<span class="orx-division__icon orx-division__icon--blank" aria-hidden="true">{{ first.game_short_code|default:division.grouper|slice:":2" }}</span>{% endif %}
+                        <span class="orx-division__icon orx-division__icon--blank" aria-hidden="true">{{ first.game_short_code|default:division.grouper|slice:":2" }}{% if first.game_icon %}<img src="{{ first.game_icon|safe_file_url }}" alt="" data-fallback="hide">{% endif %}</span>
                         {% endwith %}
                         <h3>{{ division.grouper }}</h3>
                         <span class="orx-division__count">{{ division.list|length }} team{{ division.list|length|pluralize }}</span>

@@ -140,6 +140,18 @@ class OrganizationProfile(models.Model):
         help_text="Why the organization should be verified (links, history)"
     )
 
+    previous_slug = models.SlugField(
+        max_length=100,
+        blank=True,
+        db_index=True,
+        help_text="Old page address; /orgs/<previous_slug>/... redirects to the current one"
+    )
+    slug_changed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Last page address change (30-day cooldown)"
+    )
+
     # Metadata
     created_at = models.DateTimeField(
         auto_now_add=True,

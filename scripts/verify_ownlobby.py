@@ -300,6 +300,7 @@ def run(*, collect_static=False):
         "apps/games/migrations/0015_efootball_casual_identity_defaults.py",  # OL-15: data only, eFootball identity field defaults
         "apps/user_profile/migrations/0049_userprofile_google_avatar_url.py",  # CL-08: optional Google avatar URL
         "apps/organizations/migrations/0050_org_settings_fields.py",  # Org settings: additive profile columns (tag, twitch, recruiting, verification request), all with defaults
+        "apps/organizations/migrations/0051_org_activity_and_address.py",  # Org audit log table + previous_slug/slug_changed_at (nullable/blank), additive
     }
     report["new_failures"] += [f"Unexpected migration: {name}" for name in migrations if name not in approved]
     if collect_static:

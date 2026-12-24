@@ -160,7 +160,8 @@
 .orx-division__head::after { content: ""; position: absolute; left: 0; bottom: -2px; width: 48px; height: 2px; background: var(--org); }
 .orx-division__head h3 { font-size: 18px; font-weight: 700; }
 .orx-division__icon { width: 32px; height: 32px; border-radius: 8px; object-fit: cover; }
-.orx-division__icon--blank { display: grid; place-items: center; background: var(--org-soft); color: var(--olc-ink); font-size: 12px; font-weight: 800; }
+.orx-division__icon--blank { display: grid; place-items: center; background: var(--org-soft); color: var(--olc-ink); font-size: 12px; font-weight: 800; position: relative; overflow: hidden; }
+.orx-division__icon--blank img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
 .orx-division__count { margin-left: auto; font-size: 14px; color: var(--olc-muted); }
 
 .orx-teams { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }

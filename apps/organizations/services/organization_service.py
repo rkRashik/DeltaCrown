@@ -927,7 +927,9 @@ class OrganizationService:
                 role=role,
                 permissions={}
             )
-            
+            from apps.organizations.models.org_activity import OrganizationActivity
+            OrganizationActivity.record(org, added_by_user_id, 'staff_added', f"Added {user.username} as {role.title()}")
+
             return membership.id
     
     @staticmethod
@@ -1031,6 +1033,9 @@ class OrganizationService:
             # Update role
             membership.role = new_role
             membership.save(update_fields=['role'])
+            from apps.organizations.models.org_activity import OrganizationActivity
+            OrganizationActivity.record(membership.organization, updated_by_user_id, 'staff_role',
+                                        f"Changed {membership.user.username} to {new_role.title()}")
     
     @staticmethod
     def remove_organization_member(
@@ -1118,7 +1123,10 @@ class OrganizationService:
                 )
             
             # Delete membership
+            username = membership.user.username
             membership.delete()
+            from apps.organizations.models.org_activity import OrganizationActivity
+            OrganizationActivity.record(membership.organization, removed_by_user_id, 'staff_removed', f"Removed {username} from staff")
     
     @staticmethod
     def _acting_membership(organization, user_id):
@@ -1150,6 +1158,8 @@ class OrganizationService:
         profile.verification_note = note
         profile.verification_requested_at = timezone.now()
         profile.save(update_fields=['verification_note', 'verification_requested_at', 'updated_at'])
+        from apps.organizations.models.org_activity import OrganizationActivity
+        OrganizationActivity.record(org, user_id, 'verification', "Requested verification")
 
     @staticmethod
     def transfer_ownership(*, organization_id: int, user_id: int, membership_id: int, confirm_name: str) -> str:
@@ -1177,7 +1187,51 @@ class OrganizationService:
             target.save(update_fields=['role'])
             org.ceo_id = target.user_id
             org.save(update_fields=['ceo', 'updated_at'])
+            from apps.organizations.models.org_activity import OrganizationActivity
+            OrganizationActivity.record(org, user_id, 'transfer', f"Transferred ownership to {target.user.username}")
             return target.user.username
+
+    RESERVED_ORG_SLUGS = {'create', 'new', 'edit', 'settings', 'hub', 'api', 'admin', 'directory', 'teams'}
+
+    @staticmethod
+    def change_slug(*, organization_id: int, user_id: int, new_slug: str) -> str:
+        """Change the page address once per 30 days; the old address keeps redirecting."""
+        import re
+        from datetime import timedelta
+        from django.db import transaction
+        from django.utils import timezone
+        from apps.organizations.models import Organization
+        from apps.organizations.models.organization_profile import OrganizationProfile
+        from apps.organizations.models.org_activity import OrganizationActivity
+        new_slug = (new_slug or '').strip().lower()
+        if not re.match(r'^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$', new_slug) or '--' in new_slug:
+            raise ValidationError(message="Use 3 to 50 lowercase letters, numbers and single hyphens",
+                                  error_code="INVALID_FIELD", details={"field": "slug"})
+        if new_slug in OrganizationService.RESERVED_ORG_SLUGS:
+            raise ValidationError(message="That address is reserved", error_code="INVALID_FIELD", details={"field": "slug"})
+        with transaction.atomic():
+            org = Organization.objects.select_for_update().get(id=organization_id)
+            if org.ceo_id != user_id:
+                raise PermissionDeniedError(message="Only the owner can change the page address", error_code="OWNER_ONLY")
+            if new_slug == org.slug:
+                raise ValidationError(message="That's already your address", error_code="INVALID_FIELD", details={"field": "slug"})
+            taken = Organization.objects.filter(slug=new_slug).exists() or \
+                OrganizationProfile.objects.filter(previous_slug=new_slug).exclude(organization=org).exists()
+            if taken:
+                raise ValidationError(message="That address is taken", error_code="INVALID_FIELD", details={"field": "slug"})
+            profile, _ = OrganizationProfile.objects.get_or_create(organization=org)
+            if profile.slug_changed_at and profile.slug_changed_at > timezone.now() - timedelta(days=30):
+                next_date = (profile.slug_changed_at + timedelta(days=30)).date().isoformat()
+                raise ValidationError(message=f"You can change the address again on {next_date}",
+                                      error_code="SLUG_COOLDOWN", details={"field": "slug"})
+            old = org.slug
+            org.slug = new_slug
+            org.save(update_fields=['slug', 'updated_at'])
+            profile.previous_slug = old
+            profile.slug_changed_at = timezone.now()
+            profile.save(update_fields=['previous_slug', 'slug_changed_at', 'updated_at'])
+            OrganizationActivity.record(org, user_id, 'slug', f"Changed page address from /orgs/{old}/ to /orgs/{new_slug}/")
+            return new_slug
 
     @staticmethod
     def delete_organization(*, organization_id: int, user_id: int, confirm_name: str) -> None:
@@ -1358,6 +1412,7 @@ class OrganizationService:
 
             # Update Organization model fields
             updated_org_fields = []
+            changed = []  # only fields whose value actually differs, for the activity log
             for field in ORG_FIELDS:
                 if field in settings:
                     val = settings[field]
@@ -1374,6 +1429,8 @@ class OrganizationService:
                                 val = False
                             else:
                                 val = bool(val)
+                    if getattr(org, field) != val:
+                        changed.append(field)
                     setattr(org, field, val)
                     updated_org_fields.append(field)
 
@@ -1383,6 +1440,7 @@ class OrganizationService:
                 if media_file:
                     setattr(org, field, media_file)
                     updated_org_fields.append(field)
+                    changed.append(field)
 
             # Handle revenue split config (JSON)
             if 'org_take' in settings and settings.get('org_take') not in (None, ''):
@@ -1397,6 +1455,8 @@ class OrganizationService:
 
                 org_take = max(0, min(100, org_take_raw))
                 config = org.revenue_split_config or {}
+                if config.get('org_take') != org_take:
+                    changed.append('revenue_split_config')
                 config['org_take'] = org_take
                 org.revenue_split_config = config
                 updated_org_fields.append('revenue_split_config')
@@ -1419,9 +1479,24 @@ class OrganizationService:
                     organization=org
                 )
                 for field, val in profile_data.items():
+                    try:
+                        if getattr(profile, field) != profile._meta.get_field(field).to_python(val):
+                            changed.append(field)
+                    except Exception:
+                        changed.append(field)
                     setattr(profile, field, val)
                     updated_profile_fields.append(field)
                 profile.save(update_fields=updated_profile_fields + ['updated_at'])
+
+            if changed:
+                labels = {'description': 'about', 'revenue_split_config': 'prize share', 'enforce_brand': 'team logo rule',
+                          'discord_link': 'Discord', 'twitter': 'X', 'region_code': 'country', 'hq_city': 'city',
+                          'brand_color': 'brand colour', 'is_recruiting': 'recruiting', 'recruiting_note': 'recruiting note',
+                          'organization_type': 'type', 'founded_year': 'founded year', 'business_email': 'business email',
+                          'payout_method': 'payout method'}
+                names = ', '.join(dict.fromkeys(labels.get(f, f.replace('_', ' ')) for f in changed))
+                from apps.organizations.models.org_activity import OrganizationActivity
+                OrganizationActivity.record(org, updated_by_user_id, 'settings', f"Updated {names}")
 
         return {
             'updated_org_fields': updated_org_fields,

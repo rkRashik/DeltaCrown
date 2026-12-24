@@ -297,5 +297,8 @@ def get_control_plane_context(org_slug, viewer):
     context['is_owner'] = bool(viewer and viewer.is_authenticated and organization.ceo_id == viewer.id)
     context['transfer_candidates'] = [m for m in context['org_members'] if m['id'] and not m['is_ceo']]
     context['has_any_team'] = organization.teams.exists() if hasattr(organization, 'teams') else False
+    from apps.organizations.models.org_activity import OrganizationActivity
+    context['org_activity'] = list(OrganizationActivity.objects.filter(organization=organization)
+                                   .select_related('actor')[:50])
 
     return context

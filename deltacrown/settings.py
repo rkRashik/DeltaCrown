@@ -466,6 +466,7 @@ MIDDLEWARE = [
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "apps.tournaments.api.toc.audit_middleware.TOCAuditMiddleware",  # TOC Sprint 11: Audit trail for TOC write ops
+    "apps.organizations.middleware.OrgSlugRedirectMiddleware",  # old /orgs/<slug>/ addresses redirect after a slug change
     *( ["django_prometheus.middleware.PrometheusAfterMiddleware"] if ENABLE_PROMETHEUS_METRICS else []),
 ]
 
