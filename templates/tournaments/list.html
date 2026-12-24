@@ -15,6 +15,7 @@
 <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/discover.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'ownlobby/icon-motion.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'ownlobby/competitive-card.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block body_class %}ol-tourney tl-page{% endblock %}
@@ -223,6 +224,7 @@
         <span><b>Host your own</b><small>Set the prize, open registration.</small></span>
         <svg class="tl-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg>
       </a>
+      <div class="tl-host--inline">{% include "partials/competitive_hub_card.html" %}</div>
     </div>
 
     {# ───────── Right rail (wide screens) ───────── #}
@@ -247,6 +249,8 @@
         <span><b>Host a tournament</b><small>Set the prize, open registration.</small></span>
         <svg class="tl-i" aria-hidden="true"><use href="#hm-chevron-right"/></svg>
       </a>
+
+      {% include "partials/competitive_hub_card.html" %}
 
       {% if latest_winners %}
       <section class="tl-box">
