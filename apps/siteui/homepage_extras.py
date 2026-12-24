@@ -273,6 +273,21 @@ def _batch_team_logos(team_ids: list) -> dict:
     return logos
 
 
+def _side_names(rows) -> dict:
+    """{(match_id, side): display name}, from the identity service the tournament pages use."""
+    try:
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        idents = ParticipantIdentityService.for_matches(rows)
+    except Exception:
+        idents = {}
+    names = {}
+    for m in rows:
+        for side, pid, stored in ((1, m.participant1_id, m.participant1_name), (2, m.participant2_id, m.participant2_name)):
+            ident = idents.get((m.tournament_id, int(pid))) if pid else None
+            names[(m.id, side)] = ((ident or {}).get("name") or stored or ("Team A" if side == 1 else "Team B")).strip()
+    return names
+
+
 def _live_ribbon(limit: int = 5) -> List[Dict[str, Any]]:
     Match = _safe_model("tournaments", "Match")
     if Match is None:
@@ -297,6 +312,7 @@ def _live_ribbon(limit: int = 5) -> List[Dict[str, Any]]:
         if m.participant2_id and str(getattr(m.tournament, "participation_type", "")).lower() == "team"
     ]
     logo_map = _batch_team_logos(list(set(team_ids)))
+    names = _side_names(rows)
 
     out = []
     for m in rows:
@@ -324,8 +340,8 @@ def _live_ribbon(limit: int = 5) -> List[Dict[str, Any]]:
         out.append({
             "game": (game_name or "MATCH").upper(),
             "tag": (type_label or "Live").upper(),
-            "team_a": (m.participant1_name or "Team A").strip(),
-            "team_b": (m.participant2_name or "Team B").strip(),
+            "team_a": names[(m.id, 1)],
+            "team_b": names[(m.id, 2)],
             "team_a_logo": a_logo,
             "team_b_logo": b_logo,
             "score_a": m.participant1_score or 0,
@@ -361,6 +377,7 @@ def _recent_ribbon(limit: int = 4) -> List[Dict[str, Any]]:
         if pid and str(getattr(m.tournament, "participation_type", "")).lower() == "team"
     ]
     logo_map = _batch_team_logos(list(set(team_ids)))
+    names = _side_names(rows)
 
     out = []
     for m in rows:
@@ -368,7 +385,7 @@ def _recent_ribbon(limit: int = 4) -> List[Dict[str, Any]]:
         game_name = (game.display_name or game.name or "").strip() if game else ""
         a = m.participant1_score or 0
         b = m.participant2_score or 0
-        winner = (m.participant1_name or "A") if a >= b else (m.participant2_name or "B")
+        winner = names[(m.id, 1)] if a >= b else names[(m.id, 2)]
         bo = getattr(m, "best_of", None)
         rn = getattr(m, "round_number", None)
         round_parts = []
@@ -384,8 +401,8 @@ def _recent_ribbon(limit: int = 4) -> List[Dict[str, Any]]:
         out.append({
             "game": (game_name or "MATCH").upper(),
             "tag": round_label.upper(),
-            "team_a": (m.participant1_name or "Team A").strip(),
-            "team_b": (m.participant2_name or "Team B").strip(),
+            "team_a": names[(m.id, 1)],
+            "team_b": names[(m.id, 2)],
             "team_a_logo": a_logo,
             "team_b_logo": b_logo,
             "score_a": a,

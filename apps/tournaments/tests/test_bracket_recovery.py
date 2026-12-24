@@ -274,3 +274,13 @@ def test_empty_lower_bracket_node_never_borrows_the_upper_match(tree):
     assert resolve_match_for_node(upper, tournament=tournament) == semis[0][0]
     view = MatchReadModel.for_tournament(tournament).by_id(semis[0][0].pk)
     assert view['bracket_node_id'] == upper.pk and view['round_label'] == 'WB R1'
+
+
+def test_next_round_match_keeps_the_series_length(tree):
+    """A match created when a winner advances copies the feeder's best-of instead of resetting to 1 (TA-10)."""
+    tournament, final, semis = tree
+    Match.objects.filter(pk__in=[m.pk for m, _ in semis]).update(best_of=3)
+    _finish(semis[0][0], winner_id=1)
+    _finish(semis[1][0], winner_id=4)
+    advance_pending_matches()
+    assert Match.objects.get(tournament=tournament, round_number=2).best_of == 3

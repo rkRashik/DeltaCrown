@@ -397,7 +397,9 @@ class MatchDetailViewTests(TestCase):
         self.assertIn(response.status_code, (302, 401, 403))
 
     def test_match_center_fan_pulse_vote_persists_vote(self):
-        """Authenticated users can submit a fan pulse vote."""
+        """Authenticated users can submit a fan pulse vote before kick-off."""
+        Match.objects.filter(pk=self.match.pk).update(
+            state=Match.SCHEDULED, scheduled_time=timezone.now() + timedelta(hours=1))
         detail_url = reverse('tournaments:match_detail', kwargs={
             'slug': self.tournament.slug,
             'match_id': self.match.id,
@@ -426,6 +428,24 @@ class MatchDetailViewTests(TestCase):
                 poll_id=f'match-{self.match.id}-winner',
             ).exists()
         )
+
+
+    def test_match_center_fan_pulse_closes_at_kickoff(self):
+        """TA-08: a prediction is refused once the match has started (the fixture match is live)."""
+        self.client.login(username='spectator', password='pass123')
+        detail = self.client.get(reverse('tournaments:match_detail', kwargs={
+            'slug': self.tournament.slug, 'match_id': self.match.id}))
+        poll = detail.context['match_poll']
+        self.assertFalse(poll['open'])
+        self.assertFalse(poll['viewer_can_vote'])
+        response = self.client.post(
+            reverse('tournaments:match_center_fan_pulse_vote', kwargs={
+                'slug': self.tournament.slug, 'match_id': self.match.id}),
+            data=json.dumps({'option_id': poll['options'][0]['id']}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(TournamentFanPredictionVote.objects.filter(user=self.spectator).exists())
 
 
 class TournamentResultsViewTests(TestCase):

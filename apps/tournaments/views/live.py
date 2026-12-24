@@ -388,6 +388,21 @@ def _build_round_label(match, tournament):
     return f'Round {match.round_number}'
 
 
+def _bracket_code(tournament, match):
+    """The code the bracket draws for this match (P3, QF1..), so Match Center says the same thing (TA-06).
+    'in_bracket' hides the internal match number for knockout matches; Final keeps only its round name."""
+    if not getattr(match, 'bracket_id', None) and getattr(tournament, 'format', '') != 'single_elimination':
+        return {'code': '', 'in_bracket': False}
+    try:
+        from apps.tournaments.services.bracket_view_model import match_codes
+        codes = match_codes(tournament)
+    except Exception:
+        logger.exception('bracket code lookup failed for match %s', match.pk)
+        codes = {}
+    code = codes.get(match.pk, '')
+    return {'code': '' if code in ('Final', 'Third place') else code, 'in_bracket': match.pk in codes}
+
+
 def _with_youtube_origin(embed_url, request=None):
     url = str(embed_url or '').strip()
     if not url:
@@ -685,6 +700,9 @@ def _collect_match_media(match, presentation, *, public_only: bool = False):
     return entries
 
 
+_DEFAULT_POLL_QUESTION = 'Who takes the series?'
+
+
 def _build_fan_pulse_payload(match, presentation, viewer=None):
     poll_id = f'match-{match.id}-winner'
     option_a_id = f'{poll_id}:a'
@@ -747,10 +765,19 @@ def _build_fan_pulse_payload(match, presentation, viewer=None):
         },
     ]
 
+    # Predictions close at kick-off (TA-08): once a match starts, a vote is no longer a prediction.
+    kickoff = getattr(match, 'scheduled_time', None)
+    is_open = enabled and match.state in (Match.SCHEDULED, Match.CHECK_IN, Match.READY) and (
+        kickoff is None or timezone.now() < kickoff)
+    question = _safe_text(presentation.get('poll_question'), fallback=_DEFAULT_POLL_QUESTION, max_length=180)
+    if question == _DEFAULT_POLL_QUESTION and (getattr(match, 'best_of', 1) or 1) <= 1:
+        question = 'Who wins this match?'  # a single game is not a series
+
     return {
         'enabled': enabled,
+        'open': is_open,
         'poll_id': poll_id,
-        'question': _safe_text(presentation.get('poll_question'), fallback='Who takes the series?', max_length=180),
+        'question': question,
         'options': options,
         'total_votes': total_votes,
         'has_user_voted': bool(viewer_choice),
@@ -917,9 +944,18 @@ class MatchDetailView(DetailView):
         # ── Round label ──
         context['round_label'] = _build_round_label(match, tournament)
 
-        # ── Team info (for team tournaments) ──
-        team1 = self._get_team(match.participant1_id)
-        team2 = self._get_team(match.participant2_id)
+        # ── Side names and images: the identity service the tournament pages use ──
+        # (solo events store user ids, which can equal an unrelated team's id)
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        try:
+            idents = ParticipantIdentityService.for_match_participants(
+                tournament, [match.participant1_id, match.participant2_id])
+        except Exception:
+            idents = {}
+        is_team = str(getattr(tournament, 'participation_type', '') or '').lower() == 'team'
+        context['side_identities'] = {1: idents.get(match.participant1_id) or {}, 2: idents.get(match.participant2_id) or {}}
+        team1 = self._team_payload(match.participant1_id, context['side_identities'][1]) if is_team else None
+        team2 = self._team_payload(match.participant2_id, context['side_identities'][2]) if is_team else None
         context['team1'] = team1
         context['team2'] = team2
         context['is_team_tournament'] = team1 is not None or team2 is not None
@@ -1178,23 +1214,11 @@ class MatchDetailView(DetailView):
         poll_payload = _build_fan_pulse_payload(match, presentation, viewer=viewer)
         media_items = _collect_match_media(match, presentation, public_only=True)
 
-        team1_name = (
-            (context.get('team1') or {}).get('name')
-            if isinstance(context.get('team1'), dict)
-            else _safe_text(match.participant1_name, fallback='Team A', max_length=100)
-        )
-        team2_name = (
-            (context.get('team2') or {}).get('name')
-            if isinstance(context.get('team2'), dict)
-            else _safe_text(match.participant2_name, fallback='Team B', max_length=100)
-        )
+        team1_name = context['side_identities'][1].get('name') or _safe_text(match.participant1_name, fallback='Team A', max_length=100)
+        team2_name = context['side_identities'][2].get('name') or _safe_text(match.participant2_name, fallback='Team B', max_length=100)
 
-        team1_logo = ''
-        team2_logo = ''
-        if isinstance(context.get('team1'), dict):
-            team1_logo = _safe_text((context.get('team1') or {}).get('logo_url'), fallback='', max_length=500)
-        if isinstance(context.get('team2'), dict):
-            team2_logo = _safe_text((context.get('team2') or {}).get('logo_url'), fallback='', max_length=500)
+        team1_logo = _safe_text(context['side_identities'][1].get('logo_url'), fallback='', max_length=500)
+        team2_logo = _safe_text(context['side_identities'][2].get('logo_url'), fallback='', max_length=500)
 
         participant1 = context.get('participant1')
         participant2 = context.get('participant2')
@@ -1249,6 +1273,7 @@ class MatchDetailView(DetailView):
             'state_display': match.get_state_display() if hasattr(match, 'get_state_display') else _safe_text(match.state, fallback='Unknown', max_length=32),
             'round_label': context['round_label'],
             'match_number': match.match_number,
+            **_bracket_code(tournament, match),
             'best_of': context['best_of'],
             'scheduled_time': match.scheduled_time,
             'participant1_id': match.participant1_id,
@@ -1328,7 +1353,7 @@ class MatchDetailView(DetailView):
         context['match_poll'] = {
             **poll_payload,
             'vote_url': context['match_fan_pulse_vote_url'],
-            'viewer_can_vote': bool(self.request.user.is_authenticated),
+            'viewer_can_vote': bool(self.request.user.is_authenticated and poll_payload.get('open')),
         }
 
         context['match_assets'] = {
@@ -1351,24 +1376,14 @@ class MatchDetailView(DetailView):
 
         return context
 
-    def _get_team(self, participant_id):
-        """Get team details for a participant ID. Returns None if not found."""
-        if not participant_id:
+    @staticmethod
+    def _team_payload(participant_id, ident):
+        """Team details for a team event side, or None when the side is empty."""
+        if not participant_id or not ident:
             return None
-        try:
-            from apps.organizations.models import Team
-            team = Team.objects.filter(id=participant_id).first()
-            if team:
-                return {
-                    'id': team.id,
-                    'name': team.name,
-                    'tag': getattr(team, 'tag', ''),
-                    'logo_url': team.logo.url if team.logo else None,
-                }
-        except (ImportError, Exception):
-            pass
-        return None
-    
+        return {'id': participant_id, 'name': ident.get('name') or '', 'tag': '',
+                'logo_url': ident.get('logo_url') or None}
+
     def _get_participant_details(self, user_id):
         """Get user details for a participant."""
         if not user_id:
@@ -1478,6 +1493,8 @@ def match_center_fan_pulse_vote(request, slug, match_id):
     poll_payload = _build_fan_pulse_payload(match, presentation, viewer=request.user)
     if not poll_payload.get('enabled'):
         return JsonResponse({'success': False, 'error': 'Fan Pulse is currently disabled.'}, status=400)
+    if not poll_payload.get('open'):
+        return JsonResponse({'success': False, 'error': 'Voting closed when the match started.'}, status=400)
 
     submitted_option_id = _safe_text(payload.get('option_id'), fallback='', max_length=120)
     if not submitted_option_id:
