@@ -171,255 +171,182 @@
 {% block content %}
 <div class="dc-arena" id="main-app">
 
-  {# ── MARQUEE ─────────────────────────────────────────────────────── #}
+  {# ── HEADER: title, who you play as, wallet ─────────────────────── #}
   <div class="dc-app">
-    <section id="smart-hero" class="dc-marquee dc-marquee-match">
-      <div class="relative z-10 p-5 lg:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 mb-2">
-            <span class="dc-live-dot w-1.5 h-1.5 rounded-full" style="background:var(--dc-azure); color:var(--dc-azure)"></span>
-            <span class="text-[9px] font-bold uppercase tracking-[.18em]" style="color:var(--dc-azure)" id="marquee-eyebrow">Competitive hub</span>
-          </div>
-          <h1 id="hero-title" class="font-display text-xl lg:text-2xl font-extrabold text-white mb-1.5 leading-tight">
-            {{ brand.name }} <span style="color:var(--dc-azure)">Arena</span>
-          </h1>
-          <p id="hero-desc" class="text-[13px] mb-3 max-w-lg leading-relaxed" style="color:var(--dc-ink-300)">Loading&hellip;</p>
-          <div id="hero-actions" class="flex flex-wrap items-center gap-2"></div>
+    <header id="smart-hero" class="ch-top">
+      <div class="ch-top__text">
+        <h1 id="hero-title" class="ch-title">Competitive hub</h1>
+        <p id="hero-desc" class="ch-lede">Loading&hellip;</p>
+        <div id="hero-actions" class="ch-top__actions"></div>
+        <div id="hero-visualizer" hidden></div>
+      </div>
+      <div class="ch-me">
+        <button type="button" class="ch-me__who" id="panel-acting-as" aria-label="Switch team"
+                onclick="document.getElementById('team-switcher-sheet').classList.remove('dc-hidden')">
+          <span class="ch-me__av" id="ctx-avatar"><span id="ctx-avatar-fallback">--</span></span>
+          <span class="ch-me__id">
+            <span class="ch-me__name" id="ctx-name">--</span>
+            <span class="ch-me__role" id="ctx-role">--</span>
+          </span>
+          <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+        </button>
+        <div class="ch-me__wallet">
+          <span class="ch-me__coins"><i class="fa-solid fa-coins" aria-hidden="true"></i><span id="wallet-balance">--</span> {{ brand.features.coins }}</span>
+          <span class="ch-me__held"><i class="fa-solid fa-lock" aria-hidden="true"></i><span id="wallet-escrow">--</span> held in matches</span>
+          <a href="{% url 'economy:wallet_hub' %}?tab=acquire" class="ch-me__get">Get {{ brand.features.coins }}</a>
+          <span id="wallet-type-label" hidden>Your wallet</span>
         </div>
-        <div id="hero-visualizer" class="hidden xl:block w-56 flex-shrink-0"></div>
       </div>
-    </section>
+    </header>
 
-    {# ── MOBILE OPS STRIP ──────────────────────────────────────────── #}
-    <div class="dc-mob overflow-x-auto pb-2 mb-3 gap-2" id="mobile-ops-strip" style="display:none"></div>
+    <div class="dc-mob" id="mobile-ops-strip" style="display:none"></div>
 
-    {# ── MODE RAIL + GAME FILTER ───────────────────────────────────── #}
-    <div class="flex items-center justify-between gap-3 mb-4" style="min-width:0">
-      <div class="flex items-center gap-0.5 flex-shrink-0" id="tab-triggers" role="tablist">
-        <button class="dc-mode-tab tab-trigger is-active active dc-press" data-tab="showdown" role="tab" aria-selected="true" style="--dc-mode-color:var(--dc-azure)">
-          <i class="fa-solid fa-bolt" style="color:var(--dc-azure)"></i>
-          <span>Showdown</span>
-          <span class="text-[10px] font-mono opacity-60" id="mode-count-showdown"></span>
-        </button>
-        <button class="dc-mode-tab tab-trigger dc-press" data-tab="missions" role="tab" aria-selected="false" style="--dc-mode-color:var(--dc-violet-400)">
-          <i class="fa-solid fa-scroll" style="color:var(--dc-violet-400)"></i>
-          <span>Missions</span>
-          <span class="text-[10px] font-mono opacity-60" id="mode-count-missions"></span>
-        </button>
-        <button class="dc-mode-tab tab-trigger dc-press" data-tab="bounty" role="tab" aria-selected="false" style="--dc-mode-color:var(--dc-rose)">
-          <i class="fa-solid fa-crosshairs" style="color:var(--dc-rose)"></i>
-          <span>Bounty</span>
-          <span class="text-[10px] font-mono opacity-60" id="mode-count-bounty"></span>
-        </button>
-        <button class="dc-mode-tab tab-trigger dc-press" data-tab="dropzone" role="tab" aria-selected="false" style="--dc-mode-color:var(--dc-gold)">
-          <i class="fa-solid fa-parachute-box" style="color:var(--dc-gold)"></i>
-          <span>Dropzone</span>
-          <span class="text-[10px] font-mono opacity-60" id="mode-count-dropzone"></span>
-        </button>
-      </div>
+    {# ── MODES: what you can play here ──────────────────────────────── #}
+    <nav class="ch-modes" id="tab-triggers" role="tablist" aria-label="Modes">
+      <button class="dc-mode-tab tab-trigger ch-mode is-active active" data-tab="showdown" role="tab" aria-selected="true" style="--m:#0A84FF">
+        <span class="ch-mode__ic"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span>
+        <span class="ch-mode__tx"><span class="ch-mode__nm">Showdown</span><span class="ch-mode__ds">Team against team, coins on the line</span></span>
+        <span class="ch-mode__ct" id="mode-count-showdown"></span>
+      </button>
+      <button class="dc-mode-tab tab-trigger ch-mode" data-tab="missions" role="tab" aria-selected="false" style="--m:#8B74F0">
+        <span class="ch-mode__ic"><i class="fa-solid fa-scroll" aria-hidden="true"></i></span>
+        <span class="ch-mode__tx"><span class="ch-mode__nm">Missions</span><span class="ch-mode__ds">Solo goals that pay coins</span></span>
+        <span class="ch-mode__ct" id="mode-count-missions"></span>
+      </button>
+      <button class="dc-mode-tab tab-trigger ch-mode" data-tab="bounty" role="tab" aria-selected="false" style="--m:#E2557F">
+        <span class="ch-mode__ic"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i></span>
+        <span class="ch-mode__tx"><span class="ch-mode__nm">Bounty</span><span class="ch-mode__ds">Beat a team, take its reward</span></span>
+        <span class="ch-mode__ct" id="mode-count-bounty"></span>
+      </button>
+      <button class="dc-mode-tab tab-trigger ch-mode" data-tab="dropzone" role="tab" aria-selected="false" style="--m:#CFA75A">
+        <span class="ch-mode__ic"><i class="fa-solid fa-parachute-box" aria-hidden="true"></i></span>
+        <span class="ch-mode__tx"><span class="ch-mode__nm">Dropzone</span><span class="ch-mode__ds">Big battle royale lobbies</span></span>
+        <span class="ch-mode__ct" id="mode-count-dropzone"></span>
+      </button>
+    </nav>
 
-      {# Game filter chips — built by JS for proper ordering #}
-      <div class="flex items-center gap-1.5 dc-game-strip" id="game-chips"></div>
+    <div class="ch-filter">
+      <span class="ch-filter__lb">Game</span>
+      <div class="dc-game-strip" id="game-chips"></div>
     </div>
 
-    <div id="target-context-banner" class="hidden-spa mb-4 rounded-2xl border border-[var(--dc-azure)]/25 bg-[rgba(10,132,255,.08)] px-4 py-3 text-sm" style="color:var(--dc-ink-200)"></div>
-    <div id="review-alert" class="hidden-spa mb-4 rounded-2xl border border-[var(--dc-rose)]/25 bg-[rgba(191,56,104,.08)] p-4"></div>
+    <div id="target-context-banner" class="hidden-spa ch-banner"></div>
+    <div id="review-alert" class="hidden-spa"></div>
 
-    {# ── 2-COLUMN GRID ─────────────────────────────────────────────── #}
-    <div class="dc-grid">
-
-      {# ── MAIN FEED ─────────────────────────────────────────────── #}
+    {# ── FEED + RAIL ────────────────────────────────────────────────── #}
+    <div class="ch-grid">
       <section id="col-center">
-
-        {# Showdown stage header #}
         <div id="tab-content-showdown" class="tab-content active" role="tabpanel">
-          <div class="flex justify-between items-center mb-4">
-            <div>
-              <h2 class="ch-h2">
-                Open showdowns
-              </h2>
-              <p class="ch-sub">Team matches with coins on the line. Accepting holds your entry until the result is in.</p>
-            </div>
+          <div class="ch-head">
+            <div><h2 class="ch-h2">Open showdowns</h2>
+              <p class="ch-sub">Accepting holds your entry until the result is in. The winner takes the pot.</p></div>
             <div id="clash-action-container"></div>
           </div>
-          <div id="showdown-feed" class="space-y-3">
-            <div class="dc-skel rounded-xl" style="height:72px"></div>
+          <div id="showdown-feed">
             <div class="dc-skel rounded-xl" style="height:72px"></div>
             <div class="dc-skel rounded-xl" style="height:72px"></div>
           </div>
         </div>
 
         <div id="tab-content-missions" class="tab-content" role="tabpanel">
-          <div class="flex justify-between items-center mb-4">
-            <div>
-              <h2 class="ch-h2">
-                Missions
-              </h2>
-              <p class="ch-sub">Solo goals you play on your own. Finish one to earn its reward.</p>
-            </div>
+          <div class="ch-head">
+            <div><h2 class="ch-h2">Missions</h2>
+              <p class="ch-sub">Pick a goal, play it in your game, and earn its reward. No team needed.</p></div>
           </div>
-          <div id="missions-feed" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div id="missions-feed" class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div class="dc-skel rounded-xl" style="height:200px"></div>
             <div class="dc-skel rounded-xl" style="height:200px"></div>
           </div>
         </div>
 
         <div id="tab-content-bounty" class="tab-content" role="tabpanel">
-          <div class="flex justify-between items-center mb-4">
-            <div>
-              <h2 class="ch-h2">
-                Bounties
-              </h2>
-              <p class="ch-sub">A team puts up a reward. Beat them in a verified match to claim it.</p>
-            </div>
+          <div class="ch-head">
+            <div><h2 class="ch-h2">Bounties</h2>
+              <p class="ch-sub">A team puts up a reward. Beat them in a verified match to claim it.</p></div>
             <div id="hitlist-action-container"></div>
           </div>
-          <div id="bounty-feed" class="space-y-4">
-            <div class="dc-skel rounded-xl" style="height:100px"></div>
+          <div id="bounty-feed">
             <div class="dc-skel rounded-xl" style="height:100px"></div>
           </div>
         </div>
 
         <div id="tab-content-dropzone" class="tab-content" role="tabpanel">
-          <div class="flex justify-between items-center mb-4">
-            <div>
-              <h2 class="ch-h2">
-                Dropzone
-              </h2>
-              <p class="ch-sub">Battle royale lobbies. Reserve a slot, play the lobby, get scored.</p>
-            </div>
+          <div class="ch-head">
+            <div><h2 class="ch-h2">Dropzone</h2>
+              <p class="ch-sub">Reserve a slot, get the room details before the start, play, and get scored.</p></div>
           </div>
-          <div id="dropzone-feed" class="space-y-4">
-            <div class="dc-skel rounded-xl" style="height:180px"></div>
+          <div id="dropzone-feed">
             <div class="dc-skel rounded-xl" style="height:180px"></div>
           </div>
         </div>
-
       </section>
 
-      {# ── SIDE PANEL ────────────────────────────────────────────── #}
-      <aside class="dc-panel dc-scroll">
-
-        {# Acting-as trigger #}
-        <div class="rounded-[13px] p-3 cursor-pointer dc-lift" id="panel-acting-as"
-             style="background:rgba(0,0,0,.32); border:1px solid rgba(255,255,255,.1)"
-             onclick="document.getElementById('team-switcher-sheet').classList.remove('dc-hidden')">
-          <div class="flex items-center gap-3">
-            <div class="w-[38px] h-[38px] rounded-xl border border-white/10 bg-white/5 flex items-center justify-center overflow-hidden" id="ctx-avatar">
-              <span class="text-sm font-bold" style="color:var(--dc-azure)" id="ctx-avatar-fallback">--</span>
-            </div>
-            <div class="flex-1 min-w-0">
-              <p class="text-sm font-bold text-white truncate font-display" id="ctx-name">--</p>
-              <p class="text-[10px] font-bold uppercase tracking-[.16em]" id="ctx-role" style="color:var(--dc-gold-400)">--</p>
-            </div>
-            <i class="fa-solid fa-caret-down text-xs" style="color:var(--dc-ink-400)"></i>
-          </div>
+      <aside class="ch-rail">
+        <div id="panel-setup-nudge" class="dc-hidden ch-nudge">
+          <i class="fa-solid fa-id-card" aria-hidden="true"></i>
+          <span>Add your game ID to your Game Passport before you compete.</span>
         </div>
 
-        {# Chip row — tier & game #}
-        <div class="flex gap-2">
-          <span class="flex-1 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold" style="background:rgba(207,167,90,.1); border:1px solid rgba(207,167,90,.2); color:var(--dc-gold-400)">
-            <i class="fa-solid fa-medal text-[9px]"></i>
-            <span id="ctx-stat-2">--</span>
-          </span>
-          <span class="flex-1 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold" style="background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); color:var(--dc-ink-200)" id="panel-game-badge">
-            <span id="panel-game-icon" class="flex-shrink-0"><i class="fa-solid fa-gamepad text-[9px]"></i></span>
-            <span id="panel-game-label" class="truncate">--</span>
-          </span>
-        </div>
-
-        {# Wallet card #}
-        <div class="dc-wallet">
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center gap-2">
-              <i class="fa-solid fa-wallet text-sm" style="color:var(--dc-gold)"></i>
-              <span class="text-[10px] font-bold uppercase tracking-[.16em]" style="color:var(--dc-ink-400)" id="wallet-type-label">Your wallet</span>
-            </div>
-            <a href="{% url 'economy:wallet_hub' %}?tab=acquire" class="text-[10px] font-bold uppercase tracking-[.12em] dc-press px-2.5 py-1 rounded-lg" style="color:var(--dc-azure); border:1px solid rgba(10,132,255,.2)">Get {{ brand.features.coins }}</a>
-          </div>
-          <div class="flex items-baseline gap-1.5 mb-2">
-            <i class="fa-solid fa-coins" style="color:var(--dc-gold)"></i>
-            <span class="dc-coin text-xl font-bold" id="wallet-balance">--</span>
-            <span class="text-[10px] font-bold" style="color:var(--dc-ink-500)">{{ brand.features.coins }}</span>
-          </div>
-          <div class="flex items-center gap-2 text-[10px]" style="color:var(--dc-ink-400)">
-            <i class="fa-solid fa-lock text-[8px]"></i>
-            <span id="wallet-escrow">-- {{ brand.features.coins }}</span>
-            <span>held in matches</span>
-          </div>
-        </div>
-
-        {# Quick creates (captain only) #}
-        <div id="panel-quick-creates" class="grid grid-cols-2 gap-2 dc-hidden">
-          <button type="button" data-open-slide="create-clash" class="dc-press dc-lift rounded-xl p-3 text-left text-[11px] font-bold" style="background:rgba(10,132,255,.08); border:1px solid rgba(10,132,255,.18); color:var(--dc-azure)">
-            <i class="fa-solid fa-bolt mb-1 block"></i> Create showdown
-          </button>
-          <button type="button" data-open-slide="create-hitlist" class="dc-press dc-lift rounded-xl p-3 text-left text-[11px] font-bold" style="background:rgba(191,56,104,.08); border:1px solid rgba(191,56,104,.18); color:var(--dc-rose-display)">
-            <i class="fa-solid fa-crosshairs mb-1 block"></i> Post bounty
-          </button>
-        </div>
-
-        {# Setup nudge (if needed) #}
-        <div id="panel-setup-nudge" class="dc-hidden rounded-xl p-3 dc-lift cursor-pointer" style="background:rgba(10,132,255,.06); border:1px solid rgba(10,132,255,.15)">
-          <div class="flex items-center gap-2">
-            <i class="fa-solid fa-triangle-exclamation" style="color:var(--dc-azure)"></i>
-            <span class="text-[11px] font-bold" style="color:var(--dc-azure)">Complete your Game Passport to compete.</span>
-            <i class="fa-solid fa-arrow-right text-[9px]" style="color:var(--dc-azure)"></i>
-          </div>
-        </div>
-
-        {# Active Operations #}
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] font-bold uppercase tracking-[.16em]" style="color:var(--dc-ink-400)">
-              <i class="fa-solid fa-bars-progress mr-1"></i> Your activity
-            </span>
-            <span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(10,132,255,.12); color:var(--dc-azure)" id="ops-count">0</span>
-          </div>
-          <div id="active-ops-container" class="space-y-2 dc-scroll" style="max-height:220px; overflow-y:auto">
-            <div class="dc-skel rounded-lg" style="height:56px"></div>
+        <section class="ch-rail__sec">
+          <div class="ch-rail__hd"><h3>Your activity</h3><span class="ch-rail__ct" id="ops-count">0</span></div>
+          <div id="active-ops-container">
             <div class="dc-skel rounded-lg" style="height:56px"></div>
           </div>
-        </div>
+        </section>
 
-        {# Mode guide #}
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] font-bold uppercase tracking-[.16em]" style="color:var(--dc-ink-400)" id="panel-mode-label">Showdown guide</span>
-            <button type="button" data-open-guide class="text-[10px] font-bold uppercase tracking-[.12em] dc-press" style="color:var(--dc-azure)">Full Guide</button>
-          </div>
-          <p class="dc-mode-guide" id="panel-mode-text">Use Showdown when your team wants a direct competitive match against another team.</p>
-        </div>
+        <section class="ch-rail__sec">
+          <div class="ch-rail__hd"><h3>How it works</h3><button type="button" data-open-guide class="ch-link">Full guide</button></div>
+          <ol class="ch-how" data-mode="showdown">
+            <li>A captain posts a showdown with an entry fee.</li>
+            <li>Another team accepts; both entries are held.</li>
+            <li>Play the match and submit the score.</li>
+            <li>The winner gets the pot once the result is confirmed.</li>
+          </ol>
+          <ol class="ch-how" data-mode="missions">
+            <li>Start a mission. Some have a small entry.</li>
+            <li>Finish the goal in your game.</li>
+            <li>Send proof if the mission asks for it.</li>
+            <li>The reward lands in your wallet once checked.</li>
+          </ol>
+          <ol class="ch-how" data-mode="bounty">
+            <li>A team posts a bounty on itself.</li>
+            <li>Your team claims it and pays the entry.</li>
+            <li>Play the match; the result is verified.</li>
+            <li>Win and your team takes the reward.</li>
+          </ol>
+          <ol class="ch-how" data-mode="dropzone">
+            <li>Reserve a slot in a lobby.</li>
+            <li>Room details appear shortly before the start.</li>
+            <li>Play the lobby with everyone else.</li>
+            <li>Placement and kills decide the payout.</li>
+          </ol>
+        </section>
 
-        {# Smart Rec #}
-        <div id="panel-recommendation" class="dc-hidden">
-          <span class="text-[10px] font-bold uppercase tracking-[.16em] mb-2 block" style="color:var(--dc-ink-400)">Recommended</span>
+        <div id="panel-recommendation" class="dc-hidden ch-rail__sec">
+          <div class="ch-rail__hd"><h3>Recommended</h3></div>
           <div class="dc-rec-card" id="panel-rec-content"></div>
         </div>
 
-        {# Guidance / smart assist #}
-        <div id="objectives-feed" class="space-y-2"></div>
-
         {% if request.user.is_staff %}
-        <div class="rounded-xl p-3" style="border:1px solid rgba(207,167,90,.15); background:rgba(207,167,90,.04)">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] font-bold uppercase tracking-[.12em]" style="color:var(--dc-gold)">
-              <i class="fa-solid fa-screwdriver-wrench mr-1"></i> Staff Tools
-            </span>
-            <a href="/dashboard/competitive/review/" class="text-[10px] font-bold" style="color:var(--dc-gold)">Queue</a>
+        <section class="ch-rail__sec">
+          <div class="ch-rail__hd"><h3>Staff</h3><a href="/dashboard/competitive/review/" class="ch-link">Review queue</a></div>
+          <div class="ch-staff">
+            <a href="/admin/contracts/contracttemplate/">Missions admin</a>
+            <a href="/admin/royale/royalelobby/">Dropzone admin</a>
           </div>
-          <div class="grid grid-cols-2 gap-1.5">
-            <a href="/admin/contracts/contracttemplate/" class="rounded-lg px-2.5 py-1.5 text-[9px] font-bold uppercase tracking-widest text-center dc-press" style="border:1px solid rgba(255,255,255,.08); color:var(--dc-ink-300)">Missions</a>
-            <a href="/admin/royale/royalelobby/" class="rounded-lg px-2.5 py-1.5 text-[9px] font-bold uppercase tracking-widest text-center dc-press" style="border:1px solid rgba(255,255,255,.08); color:var(--dc-ink-300)">Dropzone</a>
-          </div>
-        </div>
+        </section>
         {% endif %}
-
       </aside>
     </div>
 
     {# ── HIDDEN LEGACY ELEMENTS (keep IDs for JS compat) ───────── #}
-    <div class="dc-hidden">
+    <div class="dc-hidden" hidden>
+      <span id="ctx-stat-2"></span>
+      <span id="panel-game-badge"><span id="panel-game-icon"></span><span id="panel-game-label"></span></span>
+      <div id="panel-quick-creates"></div>
+      <span id="panel-mode-label"></span><p id="panel-mode-text"></p>
+      <div id="objectives-feed"></div>
+      <span id="marquee-eyebrow"></span>
       <div id="active-ops-container-legacy"></div>
       <span id="ops-count-legacy"></span>
       <span id="ctx-stat-1"></span>

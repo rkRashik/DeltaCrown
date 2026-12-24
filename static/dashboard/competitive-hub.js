@@ -366,7 +366,10 @@
       actionsEl.innerHTML = `
         <button type="button" data-go-tab="missions" class="ch-btn ch-btn--gold">
           <i class="fa-solid fa-scroll" aria-hidden="true"></i> Browse missions
-        </button>`;
+        </button>
+        <a href="/teams/" class="ch-btn ch-btn--soft">
+          <i class="fa-solid fa-users" aria-hidden="true"></i> Find a team
+        </a>`;
     }
   }
 
@@ -384,11 +387,11 @@
       }
       clashBox.innerHTML = '';
       hitlistBox.innerHTML = `
-        <button type="button" data-open-slide="create-hitlist" class="btn-cyber bg-dc-neon/10 hover:bg-dc-neon text-dc-neon hover:text-white border border-dc-neon/30 px-5 py-2 font-bold text-xs rounded transition-all">
-          Post bounty
+        <button type="button" data-open-slide="create-hitlist" class="ch-btn ch-btn--soft">
+          <i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Post bounty
         </button>`;
     } else {
-      const reason = team ? 'Team authority required: owner, manager, or captain only' : 'Team authority required to post or claim Bounties';
+      const reason = team ? 'Only the team owner, a manager or the captain can do this.' : 'Join or create a team to take part.';
       if (dockCreate) {
         dockCreate.setAttribute('aria-disabled', 'true');
         dockCreate.classList.add('opacity-50', 'cursor-not-allowed');
@@ -396,14 +399,10 @@
         const sub = dockCreate.querySelector('p:last-child');
         if (sub) sub.textContent = reason;
       }
-      clashBox.innerHTML = `<button disabled title="${esc(reason)}" class="bg-white/5 border border-white/10 text-gray-500 px-5 py-2 font-bold text-xs uppercase tracking-widest rounded cursor-not-allowed"><i class="fa-solid fa-lock mr-1"></i> Create showdown</button>`;
-      hitlistBox.innerHTML = `
-        <div class="rounded-xl border border-white/10 bg-white/[0.03] px-4 py-3">
-          <button disabled title="${esc(reason)}" class="w-full bg-white/5 border border-white/10 text-gray-500 px-5 py-2 font-bold text-xs uppercase tracking-widest rounded cursor-not-allowed">
-            <i class="fa-solid fa-lock mr-1"></i> Post bounty
-          </button>
-          <p class="mt-2 text-[10px] leading-relaxed text-gray-500">Bounty is team-based. A team posts a Bounty on itself for other teams to claim.</p>
-        </div>`;
+      const note = team ? 'Captains create showdowns' : 'Showdowns are for teams';
+      const bnote = team ? 'Captains post bounties' : 'Bounties are for teams';
+      clashBox.innerHTML = `<span class="ch-note" title="${esc(reason)}"><i class="fa-solid fa-lock" aria-hidden="true"></i> ${note}</span>`;
+      hitlistBox.innerHTML = `<span class="ch-note" title="${esc(reason)}"><i class="fa-solid fa-lock" aria-hidden="true"></i> ${bnote}</span>`;
     }
   }
 
@@ -572,7 +571,7 @@
       feed.innerHTML = emptyState({
         icon: 'fa-bolt',
         title: 'No open showdowns yet',
-        sub: 'When a team posts a showdown for this game it shows up here. You can post the first one.',
+        sub: canIssueSelectedTeam() ? 'When a team posts a showdown for this game it shows up here. You can post the first one.' : 'When a team posts a showdown for this game it shows up here.',
         ctaText: canIssueSelectedTeam() ? 'Create showdown' : null,
         ctaSlide: canIssueSelectedTeam() ? 'create-clash' : null,
       });
@@ -997,7 +996,7 @@
           <span>${esc(game)}</span>
           ${op.team_name ? `<span>·</span><span>${esc(op.team_name)}</span>` : ''}
           ${scheduledText ? `<span>·</span><span>${esc(scheduledText)}</span>` : ''}
-          ${fee ? `<span>·</span><span>${fee.toLocaleString()} DC</span>` : ''}
+          ${fee ? `<span>·</span><span>${fee.toLocaleString()} coins</span>` : ''}
           ${reward ? `<span>·</span><span style="color:var(--dc-gold-400)">${esc(reward)}</span>` : ''}
         </div>
         ${reviewLabel ? `<div class="mb-2 rounded-lg px-2.5 py-1.5 text-[9px] font-bold" style="background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.05); color:var(--dc-ink-400)">${esc(reviewLabel)}</div>` : ''}
@@ -1021,18 +1020,14 @@
     const box = document.getElementById('active-ops-container');
     const counter = document.getElementById('ops-count');
     const operations = scopedOperations();
-    if (counter) counter.textContent = `${operations.length} ACTIVE`;
+    if (counter) counter.textContent = String(operations.length);
     renderCommandMetrics();
     renderOperationsWorkspace();
     renderReviewWorkspace();
     renderReviewAlert();
     if (!box) return;
     if (!operations.length) {
-      box.innerHTML = `<div class="rounded-2xl border border-white/10 bg-white/[0.025] text-center py-7 px-4">
-        <div class="mx-auto mb-3 h-11 w-11 rounded-2xl border border-white/10 bg-white/[0.04] grid place-items-center text-gray-500"><i class="fa-solid fa-satellite-dish"></i></div>
-        <p class="text-xs font-bold uppercase tracking-widest text-gray-400 mb-2">No operations yet</p>
-        <p class="text-[11px] leading-relaxed text-gray-600">Start a Mission, create a Showdown, claim a Bounty, or reserve a Dropzone slot.</p>
-      </div>`;
+      box.innerHTML = `<p class="ch-quiet"><strong>Nothing in progress</strong>Showdowns you join, missions you start and slots you reserve show up here.</p>`;
       return;
     }
     const groups = [
