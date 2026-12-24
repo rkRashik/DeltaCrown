@@ -124,13 +124,13 @@ class TestPublicOrganization:
         raw = client.get(f"/orgs/{org.slug}/").content.decode()
         visitor_html = re.sub(r"<(?:script|style)[^>]*>.*?</(?:script|style)>", "", raw, flags=re.S)  # DOM only
         for marker in ('id="inviteStaffBtn"', 'id="editStaffBtn"', 'id="addMemberModal"', 'id="changeRoleModal"',
-                       'id="removeMemberModal"', "Open Control Plane", "Treasury", "Pending Actions"):
+                       'id="removeMemberModal"', "Manage organization", "Treasury", "Needs attention"):
             assert marker not in visitor_html, f"manager-only marker leaked to a visitor: {marker}"
         client.force_login(org.ceo)
         manager_html = client.get(f"/orgs/{org.slug}/").content.decode()
         for marker in ('id="inviteStaffBtn"', 'id="editStaffBtn"', 'id="addMemberModal"', 'id="changeRoleModal"',
                        'id="removeMemberModal"', 'id="confirmRemoveBtn"', "/members/add/", "/role/", "/remove/",
-                       "Open Control Plane", f"/orgs/{org.slug}/control-plane/"):
+                       "Manage organization", f"/orgs/{org.slug}/control-plane/"):
             assert marker in manager_html, f"manager control missing: {marker}"
 
     def test_removed_placeholders_had_no_script_hooks(self):
