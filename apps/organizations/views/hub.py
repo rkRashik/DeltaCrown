@@ -279,8 +279,8 @@ def _get_featured_teams(game_id=None, limit=12):
         teams = list(teams_qs[:limit])
         logger.debug(f"[HUB] Returning {len(teams)} teams")
         
-        # Phase 16: Cache for 10 seconds only (prevent stale empty lists after team creation)
-        cache.set(cache_key, teams, 10)
+        # 2 minutes, as documented above: team create/edit calls invalidate_hub_cache, and empty lists are never cached.
+        cache.set(cache_key, teams, 120)
         
         return teams
     except ProgrammingError as e:

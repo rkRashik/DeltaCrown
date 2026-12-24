@@ -7,6 +7,7 @@ for each kind of game. Templates read ``dx`` and keep no decision logic.
 Tones carry meaning only: live = red, ok = green (open / good), accent = gold (your move), warn = amber (waiting),
 done = grey (finished), idle = grey (not yet).
 """
+import hashlib
 import re
 import logging
 
@@ -531,11 +532,15 @@ def _semifinal_losers(context):
     return out
 
 
-def _podium(tournament, completed, losers=()):
+def _podium(tournament, completed, losers=(), fingerprint=''):
+    from apps.common.public_cache import public_cache_get_or_set
     from apps.tournaments.services.rewards_read_model import TournamentRewardsReadModel
     from apps.tournaments.templatetags.tournament_filters import reward_amount
     try:
-        payload = TournamentRewardsReadModel.public_payload(tournament)
+        # ~20 queries; spectator-safe and the same for every viewer. shortcut: payout/certificate changes without a
+        # score change show after at most 2 minutes.
+        payload = public_cache_get_or_set(f'detail:prizes:v1:{tournament.id}:{fingerprint}',
+                                          lambda: TournamentRewardsReadModel.public_payload(tournament), 120)
     except Exception:
         return [], [], []
     rows = []
@@ -769,6 +774,9 @@ def build(tournament, context, user):
                               viewer_ids=viewer_ids, now=now, today=today,
                               time_fmt=context.get('detail_time_format') or '12h')
     matches.sort(key=lambda m: (m['dx']['ts'] or 10 ** 12, m.get('match_number') or 0))
+    # Changes whenever any match state or score changes: keys the short-lived caches below.
+    fingerprint = hashlib.md5(repr([(m.get('id'), m.get('state'), m.get('participant1_score'), m.get('participant2_score'))
+                                    for m in matches]).encode()).hexdigest()[:16]
     days, default_day = _days(matches, today)
     form = _form_map(matches, prefix)
     groups = _groups(list(context.get('standings_primary') or []), form, viewer_ids)
@@ -796,7 +804,7 @@ def build(tournament, context, user):
     if feature and len(feed) == 1 and feed[0] is feature:
         feed = []  # one match: the feature card already shows it
     completed = bool(context.get('is_completed_phase'))
-    podium, prize_rows, awards = _podium(tournament, completed, _semifinal_losers(context))
+    podium, prize_rows, awards = _podium(tournament, completed, _semifinal_losers(context), fingerprint=fingerprint)
     bracket = _bracket(context, matches, fmt, tournament) if fmt in ('single_elimination', 'double_elimination', 'group_playoff') and show['bracket'] else []
     if not show['results']:
         feature, feature_title, feed, live = None, '', [], []
@@ -837,14 +845,22 @@ def build(tournament, context, user):
         from django.urls import reverse
         from apps.common.seo import site_url
         from apps.tournaments.services import tournament_stats
+        def _stats_bundle():
+            boot = tournament_stats.golden_boot(tournament)
+            potm = tournament_stats.latest_player_of_the_match(tournament) if show['results'] else None
+            model = tournament_stats.build(tournament, viewer_ids=viewer_ids)
+            if model and not (model['totals']['matches'] and (model['featured'] or model['boards'])):
+                model = None
+            share = tournament_stats.share_payload(
+                tournament, model, url=site_url().rstrip('/') + reverse('tournaments:detail', args=[tournament.slug]))
+            return {'boot': boot, 'potm': potm}, model, share
+
         try:
-            stars = {'boot': tournament_stats.golden_boot(tournament),
-                     'potm': tournament_stats.latest_player_of_the_match(tournament) if show['results'] else None}
-            stats = tournament_stats.build(tournament, viewer_ids=viewer_ids)
-            if stats and not (stats['totals']['matches'] and (stats['featured'] or stats['boards'])):
-                stats = None
-            stats_share = tournament_stats.share_payload(
-                tournament, stats, url=site_url().rstrip('/') + reverse('tournaments:detail', args=[tournament.slug]))
+            # Two full stats builds plus name lookups per page view; any score change gives a new key (shortcut:
+            # stat-sheet or POTM edits without a score change show after at most 2 minutes).
+            key = f"detail:stats:v1:{tournament.id}:{fingerprint}:{int(show['results'])}:{','.join(map(str, sorted(viewer_ids)))}"
+            from apps.common.public_cache import public_cache_get_or_set
+            stars, stats, stats_share = public_cache_get_or_set(key, _stats_bundle, 120)
         except Exception:
             logger.exception('Detail stats failed for tournament %s', tournament.id)
 
