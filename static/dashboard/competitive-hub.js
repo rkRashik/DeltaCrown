@@ -556,6 +556,13 @@
     return `<span class="ch-game">${url ? `<img src="${esc(url)}" alt="" loading="lazy">` : ''}${esc(name)}</span>`;
   }
 
+  // The game's own mark, large and faint behind a card, so each listing reads as its game at a glance.
+  function cardArtHtml(code) {
+    const game = code ? gameByCode(code) : null;
+    const url = game && (game.icon_url || game.logo_url);
+    return url ? `<span class="ch-card__art" aria-hidden="true"><img src="${esc(url)}" alt="" loading="lazy"></span>` : '';
+  }
+
   function crestHtml(name, logo) {
     const initials = esc(String(name || '?').slice(0, 2).toUpperCase());
     return `<span class="ch-crest">${logo ? `<img src="${esc(logo)}" alt="" data-bounty-logo><span class="hidden">${initials}</span>` : `<span>${initials}</span>`}</span>`;
@@ -633,6 +640,7 @@
       const opponent = c.challenged_team_name ? `Challenges ${esc(c.challenged_team_name)}` : 'Open to any team';
       return `
         <article class="ch-card ch-card--showdown fade-enter${isHigh ? ' is-high' : ''}">
+          ${cardArtHtml(c.game_short_code)}
           <div class="ch-card__who">
             ${crestHtml(c.challenger_team_tag || c.challenger_team_name, c.challenger_team_logo_url)}
             <div class="ch-card__id">
@@ -666,6 +674,7 @@
       const cadence = missionText.includes('daily') ? 'Daily' : (missionText.includes('weekly') ? 'Weekly' : 'Curated');
       return `
         <article class="ch-card ch-card--mission fade-enter">
+          ${cardArtHtml(t.game_short_code || (t.template && t.template.game_short_code))}
           <p class="ch-tags"><span>${esc(cadence)}</span>${t.goal_type_display ? `<span>${esc(t.goal_type_display)}</span>` : ''}${cardGameHtml(t.game_short_code || (t.template && t.template.game_short_code))}</p>
           <h3>${esc(t.title)}</h3>
           ${t.description ? `<p class="ch-card__desc">${esc(t.description)}</p>` : ''}
@@ -702,6 +711,7 @@
       const label = canHunt ? 'Claim bounty' : (isOwnBounty ? 'Your bounty' : lockedLabel());
       return `
         <article class="ch-card ch-card--bounty fade-enter">
+          ${cardArtHtml(b.game_short_code)}
           <div class="ch-card__who">
             ${crestHtml(b.issuer_team_name, cleanBountyLogoUrl(b.issuer_team_logo_url))}
             <div class="ch-card__id">
@@ -742,6 +752,7 @@
       const urgency = canReserve && remaining <= Math.max(3, Math.ceil(max * 0.12));
       return `
         <article class="ch-card ch-card--drop fade-enter">
+          ${cardArtHtml(l.game_short_code)}
           <p class="ch-tags">${cardGameHtml(l.game_short_code)}<span>${esc(l.status_display || l.status || '')}</span>${urgency ? '<span class="is-hot">Filling up</span>' : ''}</p>
           <h3>${esc(l.title)}</h3>
           ${closureHtml(l)}
