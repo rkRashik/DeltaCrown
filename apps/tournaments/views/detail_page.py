@@ -77,6 +77,14 @@ def game_kind(game):
     return {'FPS': 'fps', 'MOBA': 'moba'}.get(category, 'vs')
 
 
+def tournament_kind(tournament):
+    """The battle royale format is a lobby event whatever the game (TA-15); otherwise the game decides,
+    since BR games also run as round robin and other formats."""
+    if getattr(tournament, 'format', '') == 'battle_royale':
+        return 'br'
+    return game_kind(tournament.game)
+
+
 def _local(dt):
     if not dt:
         return None
@@ -316,8 +324,8 @@ def _road(tournament, matches, context, bracket=None):
     fmt = tournament.format
     live, done = bool(context.get('is_live_phase')), bool(context.get('is_completed_phase'))
     segs = []
-    if fmt in ('round_robin', 'swiss') or game_kind(tournament.game) == 'br':
-        if game_kind(tournament.game) == 'br':
+    if fmt in ('round_robin', 'swiss') or tournament_kind(tournament) == 'br':
+        if tournament_kind(tournament) == 'br':
             by_day = defaultdict(list)
             for m in matches:
                 by_day[m['dx']['day']].append(m)
@@ -379,16 +387,19 @@ def _mark_halves(rounds):
 ROUND_BY_SIZE = {1: 'Final', 2: 'Semi-finals', 4: 'Quarter-finals'}
 
 
-def _tree_rounds(tournament, rounds):
-    """Single-elimination columns laid out from the bracket tree: every slot shows, including
-    rounds whose matches wait on byes or earlier results. None when there is no usable tree."""
+def _tree_rounds(tournament, rounds, double_elim=False):
+    """Columns laid out from the bracket tree: every slot shows, including rounds whose matches wait
+    on byes or earlier results. Double elimination adds the lower bracket, each column in its lane
+    (TA-14). None when there is no usable tree."""
     from apps.tournaments.models.bracket import Bracket, BracketNode
     from apps.tournaments.services.participant_identity import ParticipantIdentityService
+    from apps.tournaments.services.round_naming import double_elim_lane, double_elim_node_label
 
     bracket = Bracket.objects.filter(tournament=tournament).first()
     if bracket is None:
         return None
-    nodes = list(BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.MAIN, is_bye=False)
+    types = [BracketNode.MAIN, BracketNode.LOSERS] if double_elim else [BracketNode.MAIN]
+    nodes = list(BracketNode.objects.filter(bracket=bracket, bracket_type__in=types, is_bye=False)
                  .order_by('round_number', 'match_number_in_round'))
     by_id = {m.get('id'): m for r in rounds for m in r['items']}
     if not nodes or not all(n.match_id is None or n.match_id in by_id for n in nodes):
@@ -402,6 +413,19 @@ def _tree_rounds(tournament, rounds):
     def slot(pid, name):
         ident = idents.get(pid) or {}
         return {'name': ident.get('name') or name or '', 'image': ident.get('logo_url') or ident.get('avatar_url') or ''}
+
+    if double_elim:
+        structure = bracket.bracket_structure
+        lane_order = {'winners': 0, 'losers': 1, 'grand_final': 2}
+        cols = {}
+        for n in nodes:
+            item = by_id.pop(n.match_id) if n.match_id else {
+                'tbd': True, 'slots': [slot(n.participant1_id, n.participant1_name), slot(n.participant2_id, n.participant2_name)]}
+            lane = double_elim_lane(n.bracket_type, n.round_number, structure)
+            key = (lane_order[lane], n.bracket_type, n.round_number)
+            cols.setdefault(key, {'title': double_elim_node_label(n.bracket_type, n.round_number, structure),
+                                  'lane': lane, 'items': []})['items'].append(item)
+        return [cols[k] for k in sorted(cols)]
 
     titles = {r['rn']: r['title'] for r in rounds}
     cols = {}
@@ -424,6 +448,9 @@ def _bracket(context, matches, fmt, tournament=None):
             rounds.append({'title': ROUND_FULL.get(_round_short(rnd.get('round_label')), rnd.get('round_label')),
                            'lane': rnd.get('lane') or 'main', 'items': items, 'rn': rnd.get('round_number')})
     if fmt == 'double_elimination':
+        tree = _tree_rounds(tournament, rounds, double_elim=True) if tournament is not None and rounds else None
+        if tree:
+            rounds = tree
         lanes = [('winners', 'Upper bracket', 'chevrons-up', 'ok'), ('losers', 'Lower bracket', 'repeat', 'warn'),
                  ('grand_final', 'Grand final', 'crown', 'gold')]
         secs = [{'key': k, 'title': t, 'icon': i, 'tone': tone, 'rounds': [r for r in rounds if r['lane'] == k]}
@@ -713,7 +740,7 @@ def build(tournament, context, user):
     """Return the ``dx`` presentation dict for detail.html. Mutates match/standing/participant rows in place."""
     from apps.tournaments.templatetags.tournament_filters import configured_placement_rewards
 
-    kind = game_kind(tournament.game)
+    kind = tournament_kind(tournament)
     is_team, prefix = _identity_keys(tournament)
     terms = dict(KIND_TERMS[kind])
     terms['unit'] = ('Squad' if kind == 'br' else 'Team') if is_team else 'Player'

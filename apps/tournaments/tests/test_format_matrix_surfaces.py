@@ -92,3 +92,25 @@ def test_every_surface_loads_for_format(fmt):
         "overview/", "brackets/", "schedule/", "matches/", "standings/", "groups/", "lobby/"))]
     broken = [row for row in (_hit(c, u) for c, u in checks) if row.get("error") or row["status"] >= 400]
     assert broken == [], broken
+
+
+@pytest.mark.django_db
+def test_double_elim_detail_shows_the_whole_tree():
+    """TA-14: rounds with no match yet still show on the Detail Bracket tab, each in its lane."""
+    t, org, players = _make(Tournament.DOUBLE_ELIM)
+    get_strategy(Tournament.DOUBLE_ELIM).generate_fixtures(t, {})
+    _complete_first(t)
+    dx = Client().get(f"/tournaments/{t.slug}/").context["dx"]
+    lanes = {sec["key"]: [r["title"] for r in sec["rounds"]] for sec in dx["bracket"]}
+    assert lanes["winners"][-1] == "WB Final"
+    assert lanes["losers"][-1] == "LB Final"
+    assert lanes["grand_final"] == ["Grand Final"]
+
+
+@pytest.mark.django_db
+def test_battle_royale_format_uses_the_lobby_layout_on_any_game():
+    """TA-15: a battle royale event on a 1v1 game still gets the lobby layout, not a 1v1 one."""
+    t, org, players = _make(Tournament.BATTLE_ROYALE)
+    get_strategy(Tournament.BATTLE_ROYALE).generate_fixtures(t, {})
+    dx = Client().get(f"/tournaments/{t.slug}/").context["dx"]
+    assert dx["road"] and all(seg["label"].startswith("Day ") for seg in dx["road"]), dx["road"]
