@@ -600,8 +600,10 @@ def test_http_match_journey_authority_and_consistency(world):
     submit_url = _url('submit_result', tournament.slug, match_id=match.id)
     scores = {'participant1_score': 2, 'participant2_score': 1}
 
-    # Public bracket renders; participants can find their assigned match
-    assert _web().get(_url('bracket', tournament.slug), secure=True).status_code == 200
+    # Public bracket opens the Detail Bracket tab; participants can find their assigned match
+    bracket = _web().get(_url('bracket', tournament.slug), secure=True)
+    assert bracket.status_code == 302 and bracket['Location'].endswith('#bracket')
+    assert _web().get(_url('detail', tournament.slug), secure=True).status_code == 200
     for user in (p1, p2):
         assert _web(user).get(detail_url, secure=True).status_code == 200
     page = _web(p1).get('/tournaments/my/matches/', secure=True)

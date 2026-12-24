@@ -234,14 +234,25 @@ def resolve_match_for_node(node, *, tournament=None):
     if not rn or not mn:
         return None
 
+    # A match another node already owns is never borrowed: double elimination reuses
+    # round/match numbers across the upper and lower brackets.
+    try:
+        from apps.brackets.models import BracketNode as _Node
+        owned = _Node.objects.filter(match_id__isnull=False).exclude(pk=getattr(node, 'pk', None)).values('match_id')
+    except Exception:
+        owned = None
+
+    def _free(qs):
+        return qs.exclude(id__in=owned) if owned is not None else qs
+
     bracket_id = getattr(node, 'bracket_id', None)
     if bracket_id:
-        m = _Match.objects.filter(
+        m = _free(_Match.objects.filter(
             bracket_id=bracket_id,
             round_number=rn,
             match_number=mn,
             is_deleted=False,
-        ).first()
+        )).first()
         if m:
             return m
 
@@ -252,12 +263,12 @@ def resolve_match_for_node(node, *, tournament=None):
     # Only pure knockout formats have unlinked knockout matches; in Group + Playoff an
     # unlinked match at the same round/match number is a group match.
     if tournament_id and is_pure_knockout(_fmt(tournament)):
-        return _Match.objects.filter(
+        return _free(_Match.objects.filter(
             tournament_id=tournament_id,
             round_number=rn,
             match_number=mn,
             is_deleted=False,
-        ).first()
+        )).first()
     return None
 
 

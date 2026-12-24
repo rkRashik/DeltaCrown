@@ -297,6 +297,13 @@ def test_20_player_playoff_cross_group_51_matches_full_lifecycle():
     assert vm["rounds"][2]["items"][0]["a"] == {"tbd": "Winner of QF1"}
     assert len(vm["edges"]) == 14 and vm["champion"] is None
 
+    # Detail stage road follows the tree too: the Quarter-finals wait on byes but still show (TA-02).
+    detail = client.get(f"/tournaments/{tournament.slug}/")
+    assert [s["label"] for s in detail.context["dx"]["road"]] == [
+        "Groups", "Playoff Round", "Quarter-finals", "Semi-finals", "Final"]
+    # /bracket/ opens the Detail Bracket tab instead of the old standalone page (TA-01).
+    assert client.get(f"/tournaments/{tournament.slug}/bracket/")["Location"].endswith("/#bracket")
+
     # Quarter-Finals (Round 2): verify exact fixed pairings
     qf_matches = list(
         Match.objects.filter(tournament=tournament, bracket=bracket, round_number=2, is_deleted=False).order_by("match_number")
@@ -530,7 +537,7 @@ def test_public_detail_renders_pre_bracket_and_match_center_for_kickoff(client):
     assert "Knockout path" in html
     assert "dx-bk__col" in html
     assert "Playoff Round" in html
-    assert "Quarter-Finals" in html
+    assert "quarter-finals" in html.lower()
     assert "Grand Final" in html
     assert "VeryLongParticipantAlphaName" in html
     assert "â€" not in html

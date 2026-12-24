@@ -312,7 +312,7 @@ def _bo(ms):
     return c.most_common(1)[0][0] if c else 0
 
 
-def _road(tournament, matches, context):
+def _road(tournament, matches, context, bracket=None):
     fmt = tournament.format
     live, done = bool(context.get('is_live_phase')), bool(context.get('is_completed_phase'))
     segs = []
@@ -330,9 +330,14 @@ def _road(tournament, matches, context):
             segs.append(('Groups', [m for m in matches if m.get('group_name')]))
         knock = [m for m in matches if not m.get('group_name')]
         if fmt == 'double_elimination':
+            from apps.tournaments.services.round_naming import double_elim_lane
+            structure = getattr(getattr(tournament, 'bracket', None), 'bracket_structure', None)
             lanes = [('Upper bracket', 'winners'), ('Lower bracket', 'losers'), ('Grand final', 'grand_final')]
             for label, lane in lanes:
-                segs.append((label, [m for m in knock if (m.get('bracket_type') or 'main') in (lane, 'main' if lane == 'winners' else '-')]))
+                segs.append((label, [m for m in knock if double_elim_lane(m.get('bracket_type'), m.get('round_number'), structure) == lane]))
+        elif fmt in ('single_elimination', 'group_playoff') and bracket and bracket[0]['key'] == 'main':
+            # the tree knows rounds that have no matches yet (group winners waiting on byes)
+            segs.extend((r['title'], [i for i in r['items'] if not i.get('tbd')]) for r in bracket[0]['rounds'])
         else:
             rounds = defaultdict(list)
             for m in knock:
@@ -754,7 +759,8 @@ def build(tournament, context, user):
         feed = []  # one match: the feature card already shows it
     completed = bool(context.get('is_completed_phase'))
     podium, prize_rows, awards = _podium(tournament, completed, _semifinal_losers(context))
-    road = _road(tournament, matches, context)
+    bracket = _bracket(context, matches, fmt, tournament) if fmt in ('single_elimination', 'double_elimination', 'group_playoff') else []
+    road = _road(tournament, matches, context, bracket)
     now_seg = next((s['label'] for s in road if s['state'] == 'now'), '')
     champion = next((p for p in podium if p['rank'] == 1 and p['winner']), None)
     if not champion and completed and context.get('podium'):
@@ -775,7 +781,6 @@ def build(tournament, context, user):
         page_phase = 'upcoming'
 
     has_table = bool(groups) and (fmt in ('group_playoff', 'round_robin', 'swiss') or kind == 'br')
-    bracket = _bracket(context, matches, fmt, tournament) if fmt in ('single_elimination', 'double_elimination', 'group_playoff') else []
     snap_group = groups[0] if (groups and has_table) else None
     snap_round = None
     if not has_table and bracket:

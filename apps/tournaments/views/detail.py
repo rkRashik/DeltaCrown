@@ -9,6 +9,7 @@ Extracted from main.py during Phase 3 restructure.
 from deltacrown.branding import BRAND, brand_copy
 
 import json
+import logging
 import re
 from collections import defaultdict
 
@@ -34,6 +35,9 @@ from apps.tournaments.views import detail_page
 from apps.games.services import game_service
 from apps.common.game_poster_preview import static_poster
 from apps.common.seo import absolute_url, breadcrumb_schema, build_seo, truncate_meta
+
+
+logger = logging.getLogger(__name__)
 
 
 def _public_tournament_relationships(tournament):
@@ -445,7 +449,7 @@ class TournamentDetailView(DetailView):
             pi_name = context['play_in_stage'].get('name') or 'Second Chance Group'
             context['tournament_format_label'] = f"Groups → {pi_name} → Knockout"
         elif playoff_cg:
-            context['tournament_format_label'] = "Groups → Playoff Round → Quarter-Finals → Final"
+            context['tournament_format_label'] = "Groups → Playoff Round → Quarter-finals → Semi-finals → Final"
         else:
             context['tournament_format_label'] = tournament.get_format_display()
         context['tournament_platform_label'] = tournament.get_platform_display()
@@ -1461,7 +1465,7 @@ class TournamentDetailView(DetailView):
                 'winner_id': match.winner_id,
                 'map_scores': map_scores,
                 'best_of': match.best_of,
-                'bracket_type': 'losers' if (tournament.format == 'double_elimination' and match.round_number and 5 <= match.round_number <= 10) else 'main',
+                'bracket_type': _canonical_view.get('bracket_type') or 'main',
             })
 
         # Enrich matches with MVP info + per-player scoreboard from MatchPlayerStat
@@ -1569,12 +1573,21 @@ class TournamentDetailView(DetailView):
             )
         )
 
+        _de_structure = getattr(getattr(tournament, 'bracket', None), 'bracket_structure', None) if tournament.format == Tournament.DOUBLE_ELIM else None
+
+        def _de_lane(row):
+            from apps.tournaments.services.round_naming import double_elim_lane
+            return double_elim_lane(row.get('bracket_type'), row.get('round_number'), _de_structure)
+
         bracket_rounds: List[Dict[str, Any]] = []
         round_lookup: Dict[str, Dict[str, Any]] = {}
         for match_row in sorted_bracket_matches:
             round_number = match_row.get('round_number')
             if round_number is None:
                 round_key = f"stage:{match_row.get('stage_label') or match_row.get('match_label') or 'round'}"
+            elif tournament.format == Tournament.DOUBLE_ELIM:
+                # upper and lower brackets both number their rounds from 1
+                round_key = f"{_de_lane(match_row)}:round:{round_number}"
             else:
                 round_key = f"round:{round_number}"
 
@@ -1621,12 +1634,8 @@ class TournamentDetailView(DetailView):
             round_entry['is_final_round'] = idx == len(bracket_rounds) - 1 or is_named_final
 
             lane = 'main'
-            if tournament.format == Tournament.DOUBLE_ELIM:
-                lane = 'winners'
-                if any(item.get('bracket_type') == 'losers' for item in round_entry['matches']):
-                    lane = 'losers'
-                if is_named_final:
-                    lane = 'grand_final'
+            if tournament.format == Tournament.DOUBLE_ELIM and round_entry['matches']:
+                lane = _de_lane(round_entry['matches'][0])
             round_entry['lane'] = lane
 
         has_bracket_rounds = len(bracket_rounds) > 0

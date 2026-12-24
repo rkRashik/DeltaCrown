@@ -1,6 +1,6 @@
 # Continuation brief
 
-* 2026-12-24 INC-02 and TA: production runs without Redis (`REDIS_DISABLED=1`, master `045edbae`). Do not remove the flag before INC-02-F1 (cache fail-open) and F2 (request-count measurement). Next fixes in order: TA-01 standalone bracket page, TA-02 stage road, TA-03 and TA-04 double elimination; no deploy while a live match runs without owner approval.
+* 2026-12-24 INC-02 and TA: production runs without Redis (`REDIS_DISABLED=1`, master `045edbae`). Do not remove the flag before INC-02-F1 (cache fail-open) and F2 (request-count measurement). TA-01 to TA-04 are on `fix/tournament-p1` (needs merge and a manual deploy); next INC-02-F1, F2, F4, then the P2 items; no deploy while a live match runs without owner approval.
 * 2026-12-23 TUI-42: bracket redesign on `feat/bracket-redesign`. After deploy, open the live eFootball Cup Detail Bracket tab and Hub Bracket on a phone and a desktop, in dark and light: Tree shows byes A1 to D1 beside P1 to P4, lines join the right rows, Matches lists each round with the next step. If the model fails, both pages fall back to the previous bracket and log `Bracket view model failed`.
 * 2026-12-23 TUI-41: bracket display fix on `fix/bracket-group-matches`. No migration or data repair. After deploy, check the live eFootball Cup Detail Bracket tab and Hub Bracket: Playoff Round, Quarter-finals with the four group winners, Semi-finals, Final, and no group results in knockout columns.
 
