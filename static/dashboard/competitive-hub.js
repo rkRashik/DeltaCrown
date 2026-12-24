@@ -347,21 +347,24 @@
       titleEl.textContent = 'Competitive hub';
       descEl.innerHTML = `Playing as <strong class="text-white">${esc(team.name)}</strong> (${esc(roleLabel(team.role))}). Challenge another team to a showdown or post a bounty for others to take on.`;
       actionsEl.innerHTML = `
-        <button type="button" data-open-slide="create-clash" class="btn-cyber bg-dc-cyan text-black px-6 py-3 font-bold flex items-center gap-2">
+        <button type="button" data-open-slide="create-clash" class="ch-btn ch-btn--gold">
           <i class="fa-solid fa-bolt" aria-hidden="true"></i> Create showdown
+        </button>
+        <button type="button" data-open-slide="create-hitlist" class="ch-btn ch-btn--soft">
+          <i class="fa-solid fa-crosshairs" aria-hidden="true"></i> Post bounty
         </button>`;
     } else if (HUB.user_state === 'TEAM_MEMBER') {
       titleEl.textContent = 'Competitive hub';
       descEl.innerHTML = `You're on <strong class="text-white">${esc((team && team.name) || 'a team')}</strong>. Only the team owner, a manager or the captain can create showdowns and bounties. You can still play missions on your own.`;
       actionsEl.innerHTML = `
-        <button type="button" data-go-tab="missions" class="btn-cyber bg-dc-cyan text-black px-6 py-3 font-bold flex items-center gap-2">
+        <button type="button" data-go-tab="missions" class="ch-btn ch-btn--gold">
           <i class="fa-solid fa-scroll" aria-hidden="true"></i> Browse missions
         </button>`;
     } else {
       titleEl.textContent = 'Competitive hub';
-      descEl.innerHTML = `Play missions on your own: pick an objective, finish it in your game and earn coins. Join or create a team to take on showdowns and bounties.`;
+      descEl.innerHTML = `Play missions on your own: pick a goal, finish it in your game and earn coins. Join or create a team to take on showdowns and bounties.`;
       actionsEl.innerHTML = `
-        <button type="button" data-go-tab="missions" class="btn-cyber bg-dc-cyan text-black px-6 py-3 font-bold flex items-center gap-2">
+        <button type="button" data-go-tab="missions" class="ch-btn ch-btn--gold">
           <i class="fa-solid fa-scroll" aria-hidden="true"></i> Browse missions
         </button>`;
     }
@@ -525,26 +528,39 @@
     if (!item || !item.closure_reason) return '';
     const note = item.closure_note || item.closure_reason_display || item.closure_reason;
     const isAmber = /EXPIRED|NO_SHOW|CANCELLED_INSUFFICIENT/i.test(item.closure_reason);
-    const colors = isAmber
-      ? 'bg-dc-warning/10 border-dc-warning/40 text-dc-warning'
-      : 'bg-dc-neon/10 border-dc-neon/40 text-dc-neon';
-    return `
-      <div class="mt-3 inline-flex items-center gap-2 px-3 py-1 rounded-md text-[10px] font-bold uppercase tracking-widest border ${colors}">
-        <span class="w-1.5 h-1.5 rounded-full bg-current"></span>
-        Closed: ${esc(note)}
-      </div>`;
+    return `<p class="ch-closed${isAmber ? ' is-warn' : ''}"><span aria-hidden="true"></span>Closed: ${esc(note)}</p>`;
   }
 
   function emptyState({ icon, title, sub, ctaText, ctaTab, ctaSlide }) {
     return `
-      <div class="dc-empty rounded-2xl p-8 text-center" style="border:1px dashed rgba(255,255,255,.08)">
-        <div class="mx-auto mb-3 h-12 w-12 rounded-xl border border-white/8 bg-white/[0.03] grid place-items-center">
-          <i class="fa-solid ${icon} text-lg text-gray-500"></i>
-        </div>
-        <p class="text-base font-bold text-white mb-1">${esc(title)}</p>
-        <p class="text-gray-500 text-sm max-w-sm mx-auto leading-relaxed mb-4">${esc(sub)}</p>
-        ${ctaText ? `<button type="button" ${ctaSlide ? `data-open-slide="${esc(ctaSlide)}"` : `data-go-tab="${esc(ctaTab || '')}"`} class="inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-bold transition-all" style="background:rgba(10,132,255,.1); border:1px solid rgba(10,132,255,.25); color:var(--dc-azure)">${esc(ctaText)} <i class="fa-solid fa-arrow-right text-[9px]"></i></button>` : ''}
+      <div class="ch-empty">
+        <span class="ch-empty__ic" aria-hidden="true"><i class="fa-solid ${icon}"></i></span>
+        <p class="ch-empty__t">${esc(title)}</p>
+        <p class="ch-empty__s">${esc(sub)}</p>
+        ${ctaText ? `<button type="button" ${ctaSlide ? `data-open-slide="${esc(ctaSlide)}"` : `data-go-tab="${esc(ctaTab || '')}"`} class="ch-btn ch-btn--gold">${esc(ctaText)}</button>` : ''}
       </div>`;
+  }
+
+  // Small game mark for a card: the game's icon, or its short code.
+  function cardGameHtml(code) {
+    const game = code ? gameByCode(code) : null;
+    const url = game && (game.icon_url || game.logo_url);
+    const name = game ? (game.name || game.short_code) : (code || '');
+    if (!name) return '';
+    return `<span class="ch-game">${url ? `<img src="${esc(url)}" alt="" loading="lazy">` : ''}${esc(name)}</span>`;
+  }
+
+  function crestHtml(name, logo) {
+    const initials = esc(String(name || '?').slice(0, 2).toUpperCase());
+    return `<span class="ch-crest">${logo ? `<img src="${esc(logo)}" alt="" data-bounty-logo><span class="hidden">${initials}</span>` : `<span>${initials}</span>`}</span>`;
+  }
+
+  function coinsHtml(n) {
+    return `<b class="ch-coins"><i class="fa-solid fa-coins" aria-hidden="true"></i>${Number(n || 0).toLocaleString()}</b>`;
+  }
+
+  function lockedLabel() {
+    return HUB.primary_team ? 'Not available' : 'Team needed';
   }
 
   // ── Feed renderers ────────────────────────────────────────────────
@@ -563,40 +579,30 @@
       return;
     }
     feed.innerHTML = list.map((c) => {
-      const pot = Number(c.prize_pot_dc || (c.entry_fee_dc * 2));
+      const fee = Number(c.entry_fee_dc || 0);
+      const pot = Number(c.prize_pot_dc || (fee * 2));
       const closed = !!c.closure_reason;
-      const isHigh = Number(c.entry_fee_dc) >= 1000;
+      const isHigh = fee >= 1000;
       const canAccept = canIssueSelectedTeam() && !closed && c.status === 'OPEN' && !c.challenged_team_id;
-      const btnState = canAccept ? '' : 'disabled';
-      const btnStyle = canAccept
-        ? 'background:rgba(10,132,255,.12); border:1px solid rgba(10,132,255,.3); color:#3FA3FF'
-        : 'background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.06); color:#475569; cursor:not-allowed';
-      const btnText = canAccept
-        ? 'Accept'
-        : (HUB.primary_team ? '<i class="fa-solid fa-lock text-[9px] mr-1"></i>Locked' : '<i class="fa-solid fa-lock text-[9px] mr-1"></i>Team Reqd');
-      const accentBorder = isHigh ? 'rgba(207,167,90,.15)' : 'rgba(10,132,255,.10)';
-
+      const opponent = c.challenged_team_name ? `Challenges ${esc(c.challenged_team_name)}` : 'Open to any team';
       return `
-        <div class="rounded-xl p-4 flex flex-col sm:flex-row items-start sm:items-center gap-4 fade-enter" style="border:1px solid ${accentBorder}; background:rgba(255,255,255,.02); transition:border-color .15s, transform .15s">
-          <div class="flex items-center gap-3 flex-1 min-w-0">
-            <div class="flex-shrink-0 w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold text-white" style="background:rgba(255,255,255,.05); border:1px solid rgba(255,255,255,.08)">
-              ${esc((c.challenger_team_tag || c.challenger_team_name || '?').slice(0, 2).toUpperCase())}
-            </div>
-            <div class="min-w-0">
-              <p class="text-sm font-bold text-white truncate">${esc(c.challenger_team_name || 'Team')}${isHigh ? ' <span class="text-[9px] font-bold px-1.5 py-0.5 rounded" style="background:rgba(207,167,90,.15); color:#E2C588; border:1px solid rgba(207,167,90,.2)">HIGH</span>' : ''}</p>
-              <p class="text-xs truncate" style="color:var(--dc-ink-400)">${esc(c.game_short_code || '')} · ${esc(c.challenged_team_name || 'Open Radar')}</p>
+        <article class="ch-card ch-card--showdown fade-enter${isHigh ? ' is-high' : ''}">
+          <div class="ch-card__who">
+            ${crestHtml(c.challenger_team_tag || c.challenger_team_name, c.challenger_team_logo_url)}
+            <div class="ch-card__id">
+              <h3>${esc(c.challenger_team_name || 'Team')}</h3>
+              <p>${cardGameHtml(c.game_short_code)}<span>${opponent}</span></p>
               ${closureHtml(c)}
             </div>
           </div>
-          <div class="flex items-center gap-4 flex-shrink-0">
-            <span class="text-xs font-bold px-2 py-1 rounded" style="background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.07); color:var(--dc-ink-200)">BO${c.best_of || 1}</span>
-            <span class="text-sm font-bold font-mono" style="color:var(--dc-gold-400)"><i class="fa-solid fa-coins text-[10px] mr-1" style="color:var(--dc-gold)"></i>${pot.toLocaleString()}</span>
-            <button ${btnState} data-accept-clash="${esc(c.id)}" data-fee="${Number(c.entry_fee_dc)}" data-challenger-team="${esc(c.challenger_team_id || '')}"
-                    class="rounded-lg px-4 py-2 text-xs font-bold transition-all" style="${btnStyle}">
-              ${btnText}
-            </button>
-          </div>
-        </div>`;
+          <dl class="ch-card__terms">
+            <div><dt>Format</dt><dd>Best of ${Number(c.best_of || 1)}</dd></div>
+            <div><dt>Entry</dt><dd>${coinsHtml(fee)}</dd></div>
+            <div class="is-pot"><dt>Prize pot</dt><dd>${coinsHtml(pot)}</dd></div>
+          </dl>
+          <button type="button" ${canAccept ? '' : 'disabled'} data-accept-clash="${esc(c.id)}" data-fee="${fee}" data-challenger-team="${esc(c.challenger_team_id || '')}"
+                  class="ch-btn ${canAccept ? 'ch-btn--gold' : 'ch-btn--off'}">${canAccept ? 'Accept' : lockedLabel()}</button>
+        </article>`;
     }).join('');
   }
 
@@ -604,7 +610,7 @@
     const feed = document.getElementById('missions-feed');
     const list = applyFilters(STATE.data.missions);
     if (!list.length) {
-      feed.innerHTML = `<div class="col-span-full">${emptyState({ icon: 'fa-scroll', title: 'No Missions Available', sub: 'Mission board is quiet. Check back when fresh objectives drop.' })}</div>`;
+      feed.innerHTML = `<div class="col-span-full">${emptyState({ icon: 'fa-scroll', title: 'No missions right now', sub: 'New solo missions appear here when staff publish them. Check back soon.' })}</div>`;
       return;
     }
     feed.innerHTML = list.map((t) => {
@@ -613,34 +619,16 @@
       const missionText = `${t.title || ''} ${t.goal_type_display || ''} ${t.reset_period || ''} ${t.frequency || ''}`.toLowerCase();
       const cadence = missionText.includes('daily') ? 'Daily' : (missionText.includes('weekly') ? 'Weekly' : 'Curated');
       return `
-        <div class="rounded-xl p-4 h-full flex flex-col fade-enter" style="border:1px solid rgba(104,73,229,.12); background:rgba(255,255,255,.02); transition:border-color .15s">
-          <div class="flex items-start justify-between gap-2 mb-3">
-            <div class="w-9 h-9 rounded-lg flex items-center justify-center flex-shrink-0" style="background:rgba(104,73,229,.12); border:1px solid rgba(104,73,229,.2)">
-              <i class="fa-solid fa-scroll text-sm" style="color:var(--dc-violet-400)"></i>
-            </div>
-            <div class="flex items-center gap-1.5">
-              <span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(104,73,229,.1); color:var(--dc-violet-400); border:1px solid rgba(104,73,229,.18)">${esc(cadence)}</span>
-              <span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(255,255,255,.03); color:var(--dc-ink-400); border:1px solid rgba(255,255,255,.06)">${esc(t.goal_type_display || 'MISSION')}</span>
-            </div>
-          </div>
-          <h3 class="text-base font-bold text-white mb-1.5 leading-snug">${esc(t.title)}</h3>
-          <p class="text-xs leading-relaxed mb-4 flex-grow line-clamp-3" style="color:var(--dc-ink-400)">${esc(t.description || '')}</p>
-          <div class="flex items-center justify-between mb-3 py-2 px-3 rounded-lg" style="background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.04)">
-            <div>
-              <p class="text-[9px] font-bold" style="color:var(--dc-ink-500)">Entry</p>
-              <p class="text-sm font-bold text-white"><i class="fa-solid fa-coins text-[9px] mr-1" style="color:var(--dc-gold)"></i>${fee.toLocaleString()}</p>
-            </div>
-            <i class="fa-solid fa-arrow-right text-[9px]" style="color:var(--dc-ink-600)"></i>
-            <div class="text-right">
-              <p class="text-[9px] font-bold" style="color:var(--dc-gold)">Reward</p>
-              <p class="text-lg font-bold font-mono" style="color:var(--dc-gold-400)">${reward.toLocaleString()}</p>
-            </div>
-          </div>
-          <button type="button" data-enroll-contract="${esc(t.id)}" data-fee="${fee}"
-                  class="w-full py-2 rounded-lg text-xs font-bold transition-all" style="background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); color:var(--dc-ink-200)">
-            Start Mission
-          </button>
-        </div>`;
+        <article class="ch-card ch-card--mission fade-enter">
+          <p class="ch-tags"><span>${esc(cadence)}</span>${t.goal_type_display ? `<span>${esc(t.goal_type_display)}</span>` : ''}${cardGameHtml(t.game_short_code || (t.template && t.template.game_short_code))}</p>
+          <h3>${esc(t.title)}</h3>
+          ${t.description ? `<p class="ch-card__desc">${esc(t.description)}</p>` : ''}
+          <dl class="ch-card__terms">
+            <div><dt>Entry</dt><dd>${coinsHtml(fee)}</dd></div>
+            <div class="is-pot"><dt>Reward</dt><dd>${coinsHtml(reward)}</dd></div>
+          </dl>
+          <button type="button" data-enroll-contract="${esc(t.id)}" data-fee="${fee}" class="ch-btn ch-btn--soft">Start mission</button>
+        </article>`;
     }).join('');
   }
 
@@ -652,6 +640,8 @@
         icon: 'fa-crosshairs',
         title: 'No open bounties',
         sub: 'No bounty matches these filters right now.',
+        ctaText: canIssueSelectedTeam() ? 'Post a bounty' : null,
+        ctaSlide: canIssueSelectedTeam() ? 'create-hitlist' : null,
       });
       return;
     }
@@ -662,45 +652,25 @@
       const team = selectedTeam();
       const isOwnBounty = team && b.issuer_team_id && String(b.issuer_team_id) === String(team.id);
       const canHunt = canIssueSelectedTeam() && !closed && b.is_claimable && !isOwnBounty;
-      const btnState = canHunt ? '' : 'disabled';
-      const btnStyle = canHunt
-        ? 'background:rgba(191,56,104,.12); border:1px solid rgba(191,56,104,.3); color:#E2557F'
-        : 'background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.06); color:#475569; cursor:not-allowed';
-      const btnText = canHunt ? 'Claim Bounty' : (isOwnBounty ? '<i class="fa-solid fa-shield-halved mr-1 text-[9px]"></i>Yours' : (selectedTeam() ? '<i class="fa-solid fa-lock mr-1 text-[9px]"></i>Locked' : '<i class="fa-solid fa-lock mr-1 text-[9px]"></i>Team Reqd'));
-      const teamLogo = cleanBountyLogoUrl(b.issuer_team_logo_url);
-      const teamInitials = esc((b.issuer_team_name || '?').slice(0, 2).toUpperCase());
+      const label = canHunt ? 'Claim bounty' : (isOwnBounty ? 'Your bounty' : lockedLabel());
       return `
-        <div class="rounded-xl p-4 fade-enter" style="border:1px solid rgba(191,56,104,.12); background:rgba(255,255,255,.02); transition:border-color .15s">
-          <div class="flex items-start gap-4 mb-3">
-            <div class="flex-shrink-0 w-12 h-12 rounded-lg flex items-center justify-center overflow-hidden" style="background:rgba(191,56,104,.08); border:1px solid rgba(191,56,104,.18)">
-              ${teamLogo ? `<img src="${esc(teamLogo)}" alt="${esc(b.issuer_team_name || 'Team')}" data-bounty-logo class="w-full h-full object-cover"><span class="hidden text-sm font-bold" style="color:var(--dc-rose-display)">${teamInitials}</span>` : `<span class="text-sm font-bold" style="color:var(--dc-rose-display)">${teamInitials}</span>`}
-            </div>
-            <div class="flex-1 min-w-0">
-              <div class="flex items-center gap-2 mb-1">
-                <p class="text-sm font-bold text-white truncate">${esc(b.issuer_team_name || 'Team')}</p>
-                <span class="text-[9px] font-bold px-1.5 py-0.5 rounded flex-shrink-0" style="background:rgba(191,56,104,.1); color:var(--dc-rose-display); border:1px solid rgba(191,56,104,.2)">Bounty</span>
-              </div>
-              <p class="text-xs" style="color:var(--dc-ink-400)">${esc(b.game_short_code || '')}${b.game_short_code ? ' · ' : ''}"${esc(b.title || 'Beat us.')}"</p>
+        <article class="ch-card ch-card--bounty fade-enter">
+          <div class="ch-card__who">
+            ${crestHtml(b.issuer_team_name, cleanBountyLogoUrl(b.issuer_team_logo_url))}
+            <div class="ch-card__id">
+              <h3>${esc(b.issuer_team_name || 'Team')}</h3>
+              <p>${cardGameHtml(b.game_short_code)}<span>Beat them to claim it</span></p>
             </div>
           </div>
+          ${b.title ? `<blockquote class="ch-quote">${esc(b.title)}</blockquote>` : ''}
           ${closureHtml(b)}
-          <div class="flex items-center justify-between gap-3 pt-3" style="border-top:1px solid rgba(255,255,255,.05)">
-            <div class="flex items-center gap-4">
-              <div>
-                <p class="text-[9px] font-bold" style="color:var(--dc-ink-500)">Entry</p>
-                <p class="text-sm font-bold text-white">${entry.toLocaleString()} DC</p>
-              </div>
-              <div>
-                <p class="text-[9px] font-bold" style="color:var(--dc-rose-display)">Reward</p>
-                <p class="text-lg font-bold font-mono" style="color:var(--dc-gold-400)"><i class="fa-solid fa-coins text-[10px] mr-1" style="color:var(--dc-gold)"></i>${reward.toLocaleString()}</p>
-              </div>
-            </div>
-            <button ${btnState} data-hunt-bounty="${esc(b.id)}" data-fee="${entry}"
-                    class="rounded-lg px-4 py-2 text-xs font-bold transition-all flex-shrink-0" style="${btnStyle}">
-              ${btnText}
-            </button>
-          </div>
-        </div>`;
+          <dl class="ch-card__terms">
+            <div><dt>Entry</dt><dd>${coinsHtml(entry)}</dd></div>
+            <div class="is-pot"><dt>Reward</dt><dd>${coinsHtml(reward)}</dd></div>
+          </dl>
+          <button type="button" ${canHunt ? '' : 'disabled'} data-hunt-bounty="${esc(b.id)}" data-fee="${entry}"
+                  class="ch-btn ${canHunt ? 'ch-btn--gold' : 'ch-btn--off'}">${label}</button>
+        </article>`;
     }).join('');
   }
 
@@ -708,7 +678,7 @@
     const feed = document.getElementById('dropzone-feed');
     const list = applyFilters(STATE.data.dropzone);
     if (!list.length) {
-      feed.innerHTML = `<div class="col-span-full">${emptyState({ icon: 'fa-crown', title: 'No Lobbies Scheduled', sub: 'Custom rooms drop on the schedule. Check back soon.' })}</div>`;
+      feed.innerHTML = `<div class="col-span-full">${emptyState({ icon: 'fa-parachute-box', title: 'No lobbies scheduled', sub: 'Battle royale lobbies show up here when they are scheduled. Check back soon.' })}</div>`;
       return;
     }
     feed.innerHTML = list.map((l) => {
@@ -721,62 +691,25 @@
       const schedText = sched ? sched.toLocaleString(undefined, { weekday: 'short', month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
       const fillPct = max ? Math.min(100, Math.round((taken / max) * 100)) : 0;
       const lobbyUrl = `/dashboard/competitive/dropzone/lobbies/${esc(l.id)}/`;
-      const status = String(l.status || '').toUpperCase();
-      const phase = status.includes('SETTLED') || status.includes('SCORED') ? 5 : status.includes('SCOR') || status.includes('LIVE') ? 4 : status.includes('READY') || status.includes('REVEAL') ? 3 : taken > 0 ? 2 : 1;
       const canReserve = !closed && remaining > 0;
       const urgency = canReserve && remaining <= Math.max(3, Math.ceil(max * 0.12));
-      const reserveStyle = canReserve
-        ? 'background:rgba(207,167,90,.12); border:1px solid rgba(207,167,90,.3); color:#E2C588'
-        : 'background:rgba(255,255,255,.03); border:1px solid rgba(255,255,255,.06); color:#475569; cursor:not-allowed';
       return `
-        <div class="rounded-xl p-4 fade-enter" style="border:1px solid rgba(207,167,90,.12); background:rgba(255,255,255,.02); transition:border-color .15s">
-          <div class="flex items-start justify-between gap-3 mb-3">
-            <div class="min-w-0">
-              <div class="flex items-center gap-2 mb-1.5 flex-wrap">
-                <span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(207,167,90,.1); color:var(--dc-gold-400); border:1px solid rgba(207,167,90,.2)">${esc(l.game_short_code || 'DROP')}</span>
-                ${urgency ? '<span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(191,56,104,.08); color:var(--dc-rose-display); border:1px solid rgba(191,56,104,.15)">Filling</span>' : ''}
-                <span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(255,255,255,.03); color:var(--dc-ink-400); border:1px solid rgba(255,255,255,.06)">${esc(l.status_display || l.status)}</span>
-              </div>
-              <h3 class="text-base font-bold text-white leading-snug">${esc(l.title)}</h3>
-            </div>
-          </div>
+        <article class="ch-card ch-card--drop fade-enter">
+          <p class="ch-tags">${cardGameHtml(l.game_short_code)}<span>${esc(l.status_display || l.status || '')}</span>${urgency ? '<span class="is-hot">Filling up</span>' : ''}</p>
+          <h3>${esc(l.title)}</h3>
           ${closureHtml(l)}
-          ${closed ? '' : (schedText ? `<p class="text-xs mb-3 font-mono" style="color:var(--dc-ink-400)"><i class="fa-solid fa-clock text-[10px] mr-1" style="color:var(--dc-azure)"></i>${esc(schedText)}</p>` : '')}
-          <div class="status-rail mb-3" style="color:var(--dc-gold)" aria-label="Lifecycle">
-            ${[1, 2, 3, 4, 5].map((i) => `<span class="${i <= phase ? 'is-on' : ''}"></span>`).join('')}
+          ${!closed && schedText ? `<p class="ch-card__when"><i class="fa-regular fa-clock" aria-hidden="true"></i>${esc(schedText)}</p>` : ''}
+          <div class="ch-fill" role="img" aria-label="${taken} of ${max} slots taken"><span style="width:${fillPct}%"></span></div>
+          <dl class="ch-card__terms">
+            <div><dt>Slots</dt><dd>${taken} / ${max}</dd></div>
+            <div><dt>Left</dt><dd>${remaining}</dd></div>
+            <div class="is-pot"><dt>Entry per slot</dt><dd>${coinsHtml(fee)}</dd></div>
+          </dl>
+          <div class="ch-card__acts">
+            <a href="${lobbyUrl}" class="ch-btn ch-btn--soft">View lobby</a>
+            <button type="button" ${canReserve ? '' : 'disabled'} data-reserve-royale="${esc(l.id)}" data-fee="${fee}" class="ch-btn ${canReserve ? 'ch-btn--gold' : 'ch-btn--off'}">Reserve slot</button>
           </div>
-          <div class="flex items-center gap-3 mb-3">
-            <div class="flex-1 py-2 px-3 rounded-lg text-center" style="background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.05)">
-              <p class="text-[9px] font-bold" style="color:var(--dc-ink-500)">Slots</p>
-              <p class="text-lg font-bold font-mono text-white">${taken}<span class="text-xs" style="color:var(--dc-ink-500)">/${max}</span></p>
-            </div>
-            <div class="flex-1 py-2 px-3 rounded-lg text-center" style="background:rgba(0,0,0,.2); border:1px solid rgba(255,255,255,.05)">
-              <p class="text-[9px] font-bold" style="color:var(--dc-ink-500)">Left</p>
-              <p class="text-lg font-bold font-mono" style="color:var(--dc-azure)">${remaining}</p>
-            </div>
-            <div class="flex-1 py-2 px-3 rounded-lg text-center" style="background:rgba(207,167,90,.06); border:1px solid rgba(207,167,90,.12)">
-              <p class="text-[9px] font-bold" style="color:var(--dc-gold)">Entry</p>
-              <p class="text-lg font-bold font-mono" style="color:var(--dc-gold-400)">${fee}</p>
-            </div>
-          </div>
-          <div class="mb-3">
-            <div class="flex items-center justify-between text-[10px] font-mono mb-1" style="color:var(--dc-ink-500)">
-              <span>Capacity</span><span>${fillPct}%</span>
-            </div>
-            <div class="h-1.5 rounded-full overflow-hidden" style="background:rgba(255,255,255,.05)">
-              <div class="h-full rounded-full" style="width:${fillPct}%; background:linear-gradient(90deg, var(--dc-azure), var(--dc-gold))"></div>
-            </div>
-          </div>
-          <div class="flex gap-2">
-            <a href="${lobbyUrl}" class="flex-1 text-center rounded-lg py-2 text-xs font-bold transition-all" style="background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); color:var(--dc-ink-200)">
-              View Lobby
-            </a>
-            <button ${canReserve ? '' : 'disabled'} data-reserve-royale="${esc(l.id)}" data-fee="${fee}"
-                    class="flex-1 rounded-lg py-2 text-xs font-bold transition-all" style="${reserveStyle}">
-              Reserve Slot
-            </button>
-          </div>
-        </div>`;
+        </article>`;
     }).join('');
   }
 
