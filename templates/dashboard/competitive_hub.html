@@ -5,7 +5,7 @@
 
 {% block extra_head %}
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'dashboard/competitive-arena.css' %}?v=20260620">
+  <link rel="stylesheet" href="{% static 'dashboard/competitive-arena.css' %}?v={{ STATIC_VERSION }}">
   <link rel="stylesheet" href="{% static 'dashboard/competitive-polish.css' %}?v={{ STATIC_VERSION }}">
   <script nonce="{{ request.csp_nonce }}">
     tailwind.config = {
@@ -178,12 +178,12 @@
         <div class="flex-1 min-w-0">
           <div class="flex items-center gap-2 mb-2">
             <span class="dc-live-dot w-1.5 h-1.5 rounded-full" style="background:var(--dc-azure); color:var(--dc-azure)"></span>
-            <span class="text-[9px] font-bold uppercase tracking-[.18em]" style="color:var(--dc-azure)" id="marquee-eyebrow">COMPETITIVE HUB</span>
+            <span class="text-[9px] font-bold uppercase tracking-[.18em]" style="color:var(--dc-azure)" id="marquee-eyebrow">Competitive hub</span>
           </div>
           <h1 id="hero-title" class="font-display text-xl lg:text-2xl font-extrabold text-white mb-1.5 leading-tight">
             {{ brand.name }} <span style="color:var(--dc-azure)">Arena</span>
           </h1>
-          <p id="hero-desc" class="text-[13px] mb-3 max-w-lg leading-relaxed" style="color:var(--dc-ink-300)">Initializing competitive engine&hellip;</p>
+          <p id="hero-desc" class="text-[13px] mb-3 max-w-lg leading-relaxed" style="color:var(--dc-ink-300)">Loading&hellip;</p>
           <div id="hero-actions" class="flex flex-wrap items-center gap-2"></div>
         </div>
         <div id="hero-visualizer" class="hidden xl:block w-56 flex-shrink-0"></div>
@@ -237,7 +237,7 @@
             <div>
               <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
                 <span class="relative flex h-2.5 w-2.5"><span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style="background:var(--dc-azure)"></span><span class="relative inline-flex rounded-full h-2.5 w-2.5" style="background:var(--dc-azure)"></span></span>
-                Live Radar
+                Open showdowns
               </h2>
               <p class="text-xs mt-1" style="color:var(--dc-ink-400)">Open team reward matches. Acceptance locks the entry fee.</p>
             </div>
@@ -299,7 +299,7 @@
       </section>
 
       {# ── SIDE PANEL ────────────────────────────────────────────── #}
-      <aside class="dc-panel dc-scroll dc-desk">
+      <aside class="dc-panel dc-scroll">
 
         {# Acting-as trigger #}
         <div class="rounded-[13px] p-3 cursor-pointer dc-lift" id="panel-acting-as"
@@ -334,7 +334,7 @@
           <div class="flex items-center justify-between mb-2">
             <div class="flex items-center gap-2">
               <i class="fa-solid fa-wallet text-sm" style="color:var(--dc-gold)"></i>
-              <span class="text-[10px] font-bold uppercase tracking-[.16em]" style="color:var(--dc-ink-400)" id="wallet-type-label">WALLET</span>
+              <span class="text-[10px] font-bold uppercase tracking-[.16em]" style="color:var(--dc-ink-400)" id="wallet-type-label">Your wallet</span>
             </div>
             <a href="{% url 'economy:wallet_hub' %}?tab=acquire" class="text-[10px] font-bold uppercase tracking-[.12em] dc-press px-2.5 py-1 rounded-lg" style="color:var(--dc-azure); border:1px solid rgba(10,132,255,.2)">Get {{ brand.features.coins }}</a>
           </div>
@@ -346,17 +346,17 @@
           <div class="flex items-center gap-2 text-[10px]" style="color:var(--dc-ink-400)">
             <i class="fa-solid fa-lock text-[8px]"></i>
             <span id="wallet-escrow">-- {{ brand.features.coins }}</span>
-            <span>escrow</span>
+            <span>held in matches</span>
           </div>
         </div>
 
         {# Quick creates (captain only) #}
         <div id="panel-quick-creates" class="grid grid-cols-2 gap-2 dc-hidden">
           <button type="button" data-open-slide="create-clash" class="dc-press dc-lift rounded-xl p-3 text-left text-[11px] font-bold" style="background:rgba(10,132,255,.08); border:1px solid rgba(10,132,255,.18); color:var(--dc-azure)">
-            <i class="fa-solid fa-bolt mb-1 block"></i> Create Showdown
+            <i class="fa-solid fa-bolt mb-1 block"></i> Create showdown
           </button>
           <button type="button" data-open-slide="create-hitlist" class="dc-press dc-lift rounded-xl p-3 text-left text-[11px] font-bold" style="background:rgba(191,56,104,.08); border:1px solid rgba(191,56,104,.18); color:var(--dc-rose-display)">
-            <i class="fa-solid fa-crosshairs mb-1 block"></i> Post Bounty
+            <i class="fa-solid fa-crosshairs mb-1 block"></i> Post bounty
           </button>
         </div>
 
@@ -373,7 +373,7 @@
         <div>
           <div class="flex items-center justify-between mb-2">
             <span class="text-[10px] font-bold uppercase tracking-[.16em]" style="color:var(--dc-ink-400)">
-              <i class="fa-solid fa-bars-progress mr-1"></i> ACTIVE OPERATIONS
+              <i class="fa-solid fa-bars-progress mr-1"></i> Your activity
             </span>
             <span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(10,132,255,.12); color:var(--dc-azure)" id="ops-count">0</span>
           </div>
@@ -386,7 +386,7 @@
         {# Mode guide #}
         <div>
           <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] font-bold uppercase tracking-[.16em]" style="color:var(--dc-ink-400)" id="panel-mode-label">SHOWDOWN GUIDE</span>
+            <span class="text-[10px] font-bold uppercase tracking-[.16em]" style="color:var(--dc-ink-400)" id="panel-mode-label">Showdown guide</span>
             <button type="button" data-open-guide class="text-[10px] font-bold uppercase tracking-[.12em] dc-press" style="color:var(--dc-azure)">Full Guide</button>
           </div>
           <p class="dc-mode-guide" id="panel-mode-text">Use Showdown when your team wants a direct competitive match against another team.</p>
@@ -394,7 +394,7 @@
 
         {# Smart Rec #}
         <div id="panel-recommendation" class="dc-hidden">
-          <span class="text-[10px] font-bold uppercase tracking-[.16em] mb-2 block" style="color:var(--dc-ink-400)">RECOMMENDED</span>
+          <span class="text-[10px] font-bold uppercase tracking-[.16em] mb-2 block" style="color:var(--dc-ink-400)">Recommended</span>
           <div class="dc-rec-card" id="panel-rec-content"></div>
         </div>
 
@@ -594,7 +594,7 @@
   <div class="p-4 sm:p-5 flex justify-between items-center flex-shrink-0" style="border-bottom:1px solid rgba(255,255,255,.06)">
     <div>
       <h2 class="text-lg font-bold text-white flex items-center gap-2">
-        <i class="fa-solid fa-bolt text-sm" style="color:var(--dc-azure)"></i> Create Showdown
+        <i class="fa-solid fa-bolt text-sm" style="color:var(--dc-azure)"></i> Create showdown
       </h2>
       <p class="text-xs mt-0.5" style="color:var(--dc-ink-400)">Configure match parameters and lock the entry fee.</p>
     </div>
@@ -668,7 +668,7 @@
     <div class="p-5 sm:p-6 border-t border-white/10 flex-shrink-0 sticky bottom-0" style="background:rgba(4,6,10,.95); backdrop-filter:blur(20px)">
       <button type="submit" id="clash-submit" class="btn-cyber w-full font-extrabold uppercase tracking-widest py-4 transition-all flex justify-center items-center gap-3 text-lg" style="background:var(--dc-azure); color:#000; box-shadow:0 0 20px rgba(10,132,255,.3)">
         <i class="fa-solid fa-lock"></i>
-        <span class="submit-label">Lock <span id="submit-btn-amt">300</span> {{ brand.features.coins }} &amp; Create</span>
+        <span class="submit-label">Hold <span id="submit-btn-amt">300</span> {{ brand.features.coins }} &amp; create</span>
       </button>
       <p class="text-[9px] text-center mt-4 uppercase tracking-widest font-mono" style="color:var(--dc-ink-500)">Platform fee (5%) applies only during reward settlement.</p>
     </div>
@@ -680,7 +680,7 @@
   <div class="p-4 sm:p-5 flex justify-between items-center flex-shrink-0" style="border-bottom:1px solid rgba(255,255,255,.06)">
     <div>
       <h2 class="text-lg font-bold text-white flex items-center gap-2">
-        <i class="fa-solid fa-crosshairs text-sm" style="color:var(--dc-rose-display)"></i> Post Bounty
+        <i class="fa-solid fa-crosshairs text-sm" style="color:var(--dc-rose-display)"></i> Post bounty
       </h2>
       <p class="text-xs mt-0.5" style="color:var(--dc-ink-400)">Team authority required. Post a Bounty for challengers.</p>
     </div>
@@ -725,7 +725,7 @@
     <div class="p-6 border-t border-white/10 flex-shrink-0 sticky bottom-0" style="background:rgba(4,6,10,.95)">
       <button type="submit" id="hitlist-submit" class="btn-cyber w-full font-extrabold uppercase tracking-widest py-4 transition-all flex justify-center items-center gap-3 text-lg" style="background:var(--dc-rose); color:#fff; box-shadow:0 0 20px rgba(191,56,104,.3)">
         <i class="fa-solid fa-crosshairs"></i>
-        <span class="submit-label">Lock Reward &amp; Post Bounty</span>
+        <span class="submit-label">Hold reward &amp; post bounty</span>
       </button>
     </div>
   </form>
@@ -798,6 +798,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script defer src="{% static 'dashboard/competitive-hub.js' %}?v=20260620-arena"></script>
-<script defer src="{% static 'dashboard/competitive-arena-ui.js' %}?v=20260620"></script>
+<script defer src="{% static 'dashboard/competitive-hub.js' %}?v={{ STATIC_VERSION }}"></script>
+<script defer src="{% static 'dashboard/competitive-arena-ui.js' %}?v={{ STATIC_VERSION }}"></script>
 {% endblock %}

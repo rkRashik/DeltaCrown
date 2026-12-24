@@ -17,10 +17,10 @@
   };
 
   var MODE_LABELS = {
-    showdown: 'SHOWDOWN GUIDE',
-    missions: 'MISSIONS GUIDE',
-    bounty: 'BOUNTY GUIDE',
-    dropzone: 'DROPZONE GUIDE',
+    showdown: 'Showdown guide',
+    missions: 'Missions guide',
+    bounty: 'Bounty guide',
+    dropzone: 'Dropzone guide',
   };
 
   var MODE_COLORS = {
@@ -76,16 +76,16 @@
     if (ctxName) ctxName.textContent = identity.name || identity.display_name || '—';
 
     var ctxRole = document.getElementById('ctx-role');
-    if (ctxRole) ctxRole.textContent = identity.role_label || 'Agent';
+    if (ctxRole) ctxRole.textContent = identity.role_label || 'Player';
 
     var walletBal = document.getElementById('wallet-balance');
     if (walletBal) walletBal.textContent = Number(wallet.cached_balance || 0).toLocaleString();
 
     var walletEscrow = document.getElementById('wallet-escrow');
-    if (walletEscrow) walletEscrow.textContent = Number(wallet.escrow_locked_dc || 0).toLocaleString() + ' DC';
+    if (walletEscrow) walletEscrow.textContent = Number(wallet.escrow_locked_dc || 0).toLocaleString() + ' coins';
 
     var walletLabel = document.getElementById('wallet-type-label');
-    if (walletLabel) walletLabel.textContent = team ? team.name + ' Wallet' : 'WALLET';
+    if (walletLabel) walletLabel.textContent = 'Your wallet'; // the balance is always the viewer's own wallet
 
     // Game icon + name in panel
     var game = resolveTeamGame(team);

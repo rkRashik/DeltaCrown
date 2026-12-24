@@ -27,3 +27,40 @@
 /* Utility sizes baked into the JS-rendered cards (8-11px) */
 .dc-app [class*="text-[8px]"], .dc-app [class*="text-[9px]"], .dc-app [class*="text-[10px]"], .dc-app [class*="text-[11px]"] { font-size: 12px; }
 .dc-app [class*="text-[8px]"], .dc-app [class*="text-[9px]"] { padding: 2px 8px; }
+
+/* Phones and tablets: the side panel (team, wallet, Your activity) used to be hidden, so the wallet and anything
+   needing action were unreachable. It now sits below the feed as normal cards. */
+@media (max-width: 1120px) {
+  .dc-app .dc-panel { display: flex !important; position: static; max-height: none; overflow: visible; margin-top: 4px; }
+  .dc-app #active-ops-container { max-height: none !important; overflow: visible !important; }
+}
+@media (max-width: 1023px) {
+  /* The bottom bar already switches between Showdown, Missions, Bounty and Dropzone */
+  .dc-app #tab-triggers { display: none !important; }
+  /* Create lives on the + button in the bottom bar */
+  .dc-app #hero-actions { display: none !important; }
+  .dc-app #smart-hero { padding: 16px !important; }
+  .dc-app #hero-title { font-size: 22px !important; margin-bottom: 4px !important; }
+  .dc-app #hero-desc { margin-bottom: 0 !important; font-size: 14px !important; }
+  .dc-app #mobile-bottom-nav span { font-size: 11px; }
+}
+
+/* The eyebrow repeated the page title right above it */
+.dc-app #smart-hero .dc-live-dot { display: none; }
+.dc-app #marquee-eyebrow { display: none; }
+/* Calm activity cards: interface font for meta lines, no glowing progress bars */
+.dc-app .font-mono, .dc-app [class*="font-mono"] { font-family: inherit !important; letter-spacing: 0 !important; }
+.dc-app #active-ops-container [style*="box-shadow"], .dc-app #active-ops-container [class*="shadow-"] { box-shadow: none !important; }
+
+@media (max-width: 1120px) {
+  /* plain 1fr grows to fit the wide side panel and pushes cards past the screen edge */
+  .dc-app .dc-grid { grid-template-columns: minmax(0, 1fr) !important; }
+}
+@media (max-width: 1023px) {
+  /* One bottom bar: the hub's own (modes and +) replaces the site bar on this page */
+  body:has(#mobile-bottom-nav) #dc-bottom-nav { display: none !important; }
+}
+@media (max-width: 480px) {
+  .dc-app .dc-game-chip { width: 36px; height: 36px; }
+}
+.dc-app .dc-status-rail span.is-on { box-shadow: none; }
