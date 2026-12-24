@@ -598,7 +598,8 @@
     const bounties = (STATE.data.bounty || []).filter((b) => !!b.is_hitlist && b.is_claimable && !b.closure_reason);
     const missions = (STATE.data.missions || []).filter((m) => !m.closure_reason);
     const lobbies = (STATE.data.dropzone || []).filter((l) => !l.closure_reason && ['OPEN', 'FILLING', 'ANNOUNCED'].includes(String(l.status || '').toUpperCase()));
-    const pot = (c) => Number(c.prize_pot_dc || (Number(c.entry_fee_dc || 0) * 2));
+    // An open showdown holds one entry; once accepted the winner plays for both.
+    const pot = (c) => Math.max(Number(c.prize_pot_dc || 0), Number(c.entry_fee_dc || 0) * 2);
     const left = (l) => Number(l.remaining_slots != null ? l.remaining_slots : Math.max(0, Number(l.max_slots || 0) - Number(l.reserved_slots || 0)));
     const byTime = lobbies.slice().sort((a, b) => new Date(a.scheduled_at || 0) - new Date(b.scheduled_at || 0));
     return {
@@ -631,74 +632,70 @@
     }
     const stat = (mode, html) => { const el = document.querySelector(`[data-mode-stat="${mode}"]`); if (el) el.innerHTML = html; };
     const c = (v) => `<b>${Number(v || 0).toLocaleString()}</b>`;
-    stat('showdown', n.shows.length ? `${c(n.shows.length)} open, top pot ${c(n.pot(n.topShow))} coins` : 'None open yet. A captain can post the first one.');
-    stat('missions', n.missions.length ? `${c(n.missions.length)} live, rewards up to ${c(n.topMission.reward_dc)} coins` : 'New missions appear when staff publish them.');
-    stat('bounty', n.bounties.length ? `${c(n.bounties.length)} open, top reward ${c(n.topBounty.reward_amount_dc)} coins` : 'No bounties right now.');
-    stat('dropzone', n.nextLobby ? `${c(n.slots)} slots left, next drop ${esc(whenText(n.nextLobby.scheduled_at) || 'soon')}` : 'No lobby scheduled yet.');
+    stat('showdown', n.shows.length ? `${c(n.shows.length)} open, top pot ${c(n.pot(n.topShow))}` : 'None open yet');
+    stat('missions', n.missions.length ? `${c(n.missions.length)} live, up to ${c(n.topMission.reward_dc)} coins` : 'None live yet');
+    stat('bounty', n.bounties.length ? `${c(n.bounties.length)} open, top reward ${c(n.topBounty.reward_amount_dc)}` : 'None open yet');
+    stat('dropzone', n.nextLobby ? `${c(n.slots)} slots left, next ${esc(whenText(n.nextLobby.scheduled_at) || 'soon')}` : 'No lobby scheduled');
     renderMainEvent(n);
   }
 
   function renderMainEvent(n) {
     const box = document.getElementById('ch-main-event');
     if (!box) return;
-    let html = '';
+    const strip = ({ kind, label, title, meta, crests, count, unit, icon, go, goText }) => {
+      box.dataset.kind = kind;
+      box.innerHTML = `
+        <div class="ch-feature__l">
+          <p class="ch-feature__lb"><span class="ch-main__dot" aria-hidden="true"></span>${label}</p>
+          <p class="ch-feature__t">${title}</p>
+          ${meta ? `<p class="ch-feature__m">${meta}</p>` : ''}
+        </div>
+        ${crests ? `<div class="ch-feature__vs">${crests}</div>` : ''}
+        ${count != null ? `<p class="ch-feature__pot"><i class="fa-solid ${icon}" aria-hidden="true"></i><b data-main-count>0</b><span>${unit}</span></p>` : ''}
+        ${go}`;
+      if (count != null) countUp(box.querySelector('[data-main-count]'), count);
+    };
+    const goBtn = (tab, text) => `<a class="ch-btn ch-btn--gold ch-feature__go" href="#${tab}" data-stage-go="${tab}">${text}</a>`;
     if (n.topShow) {
       const s = n.topShow, g = gameByCode(s.game_short_code);
-      const away = s.challenged_team_name || 'Open';
-      html = `
-        <p class="ch-main__lb"><span class="ch-main__dot" aria-hidden="true"></span>Biggest pot right now</p>
-        <div class="ch-main__vs">
-          <div class="ch-main__side">${crestHtml(s.challenger_team_tag || s.challenger_team_name, s.challenger_team_logo_url)}<span>${esc(s.challenger_team_name || 'Team')}</span></div>
-          <b class="ch-main__x" aria-label="versus">VS</b>
-          <div class="ch-main__side${s.challenged_team_name ? '' : ' is-open'}">${s.challenged_team_name ? crestHtml(s.challenged_team_name) : '<span class="ch-crest ch-crest--open"><i class="fa-solid fa-question" aria-hidden="true"></i></span>'}<span>${esc(away === 'Open' ? 'Any team' : away)}</span></div>
-        </div>
-        <p class="ch-main__pot"><i class="fa-solid fa-coins" aria-hidden="true"></i><b data-main-count>0</b><span>coins in the pot</span></p>
-        <p class="ch-main__meta">${esc((g && (g.display_name || g.name)) || s.game_short_code || '')}${s.best_of ? ` &middot; Best of ${esc(s.best_of)}` : ''} &middot; ${Number(s.entry_fee_dc || 0).toLocaleString()} coins each</p>
-        <a class="ch-btn ch-btn--gold ch-main__go" href="#showdown" data-stage-go="showdown">See the showdown</a>`;
-      box.innerHTML = html; countUp(box.querySelector('[data-main-count]'), n.pot(s)); box.dataset.kind = 'showdown'; return;
+      const away = s.challenged_team_name ? esc(s.challenged_team_name) : 'any team';
+      strip({ kind: 'showdown', label: 'Biggest pot right now',
+        title: `${esc(s.challenger_team_name || 'Team')} <span>vs</span> ${away}`,
+        meta: `${esc((g && (g.display_name || g.name)) || s.game_short_code || '')}${s.best_of ? ` &middot; Best of ${esc(s.best_of)}` : ''} &middot; ${Number(s.entry_fee_dc || 0).toLocaleString()} coins each`,
+        crests: `${crestHtml(s.challenger_team_tag || s.challenger_team_name, s.challenger_team_logo_url)}<b class="ch-main__x" aria-hidden="true">VS</b>${s.challenged_team_name ? crestHtml(s.challenged_team_name) : '<span class="ch-crest ch-crest--open"><i class="fa-solid fa-question" aria-hidden="true"></i></span>'}`,
+        count: n.pot(s), unit: 'coins for the winner', icon: 'fa-coins', go: goBtn('showdown', 'See the showdown') });
+      return;
     }
     if (n.topBounty) {
       const b = n.topBounty;
-      html = `
-        <p class="ch-main__lb"><span class="ch-main__dot" aria-hidden="true"></span>Top bounty right now</p>
-        <div class="ch-main__vs"><div class="ch-main__side">${crestHtml(b.issuer_team_name, b.issuer_team_logo_url)}<span>${esc(b.issuer_team_name || 'Team')}</span></div></div>
-        <p class="ch-main__pot"><i class="fa-solid fa-coins" aria-hidden="true"></i><b data-main-count>0</b><span>coins to whoever beats them</span></p>
-        <p class="ch-main__meta">${Number(b.challenger_entry_fee_dc || 0).toLocaleString()} coins to try</p>
-        <a class="ch-btn ch-btn--gold ch-main__go" href="#bounty" data-stage-go="bounty">See the bounty</a>`;
-      box.innerHTML = html; countUp(box.querySelector('[data-main-count]'), b.reward_amount_dc); box.dataset.kind = 'bounty'; return;
+      strip({ kind: 'bounty', label: 'Top bounty right now', title: `Beat ${esc(b.issuer_team_name || 'this team')}`,
+        meta: `${Number(b.challenger_entry_fee_dc || 0).toLocaleString()} coins to try`, crests: crestHtml(b.issuer_team_name, b.issuer_team_logo_url),
+        count: b.reward_amount_dc, unit: 'coin reward', icon: 'fa-coins', go: goBtn('bounty', 'See the bounty') });
+      return;
     }
     if (n.nextLobby) {
       const l = n.nextLobby;
-      html = `
-        <p class="ch-main__lb"><span class="ch-main__dot" aria-hidden="true"></span>Next drop</p>
-        <p class="ch-main__title">${esc(l.title || 'Dropzone lobby')}</p>
-        <p class="ch-main__pot"><i class="fa-solid fa-parachute-box" aria-hidden="true"></i><b data-main-count>0</b><span>slots left</span></p>
-        <p class="ch-main__meta">${esc(whenText(l.scheduled_at))} &middot; ${Number(l.entry_fee_per_slot_dc || 0).toLocaleString()} coins a slot</p>
-        <a class="ch-btn ch-btn--gold ch-main__go" href="#dropzone" data-stage-go="dropzone">See the lobby</a>`;
-      box.innerHTML = html; countUp(box.querySelector('[data-main-count]'), n.left(l)); box.dataset.kind = 'dropzone'; return;
+      strip({ kind: 'dropzone', label: 'Next drop', title: esc(l.title || 'Dropzone lobby'),
+        meta: `${esc(whenText(l.scheduled_at))} &middot; ${Number(l.entry_fee_per_slot_dc || 0).toLocaleString()} coins a slot`,
+        count: n.left(l), unit: 'slots left', icon: 'fa-parachute-box', go: goBtn('dropzone', 'See the lobby') });
+      return;
     }
     if (n.topMission) {
       const m = n.topMission;
-      html = `
-        <p class="ch-main__lb"><span class="ch-main__dot" aria-hidden="true"></span>Best mission reward</p>
-        <p class="ch-main__title">${esc(m.title || 'Mission')}</p>
-        <p class="ch-main__pot"><i class="fa-solid fa-coins" aria-hidden="true"></i><b data-main-count>0</b><span>coins when you hit the goal</span></p>
-        <a class="ch-btn ch-btn--gold ch-main__go" href="#missions" data-stage-go="missions">See the mission</a>`;
-      box.innerHTML = html; countUp(box.querySelector('[data-main-count]'), m.reward_dc); box.dataset.kind = 'missions'; return;
+      strip({ kind: 'missions', label: 'Best mission reward', title: esc(m.title || 'Mission'),
+        count: m.reward_dc, unit: 'coins when you hit the goal', icon: 'fa-coins', go: goBtn('missions', 'See the mission') });
+      return;
     }
-    box.dataset.kind = 'empty';
-    box.innerHTML = `
-      <p class="ch-main__lb"><span class="ch-main__dot" aria-hidden="true"></span>The arena is quiet</p>
-      <p class="ch-main__title">${canIssueSelectedTeam() ? 'Post the first showdown and set the stakes.' : 'Be ready when the first showdown drops.'}</p>
-      <p class="ch-main__meta">Showdowns, bounties and lobbies show up here as soon as they open.</p>
-      ${canIssueSelectedTeam() ? '<button type="button" class="ch-btn ch-btn--gold ch-main__go" data-open-slide="create-clash">Create showdown</button>' : '<a class="ch-btn ch-btn--soft ch-main__go" href="#missions" data-stage-go="missions">Browse missions</a>'}`;
+    strip({ kind: 'empty', label: 'The arena is quiet',
+      title: canIssueSelectedTeam() ? 'Post the first showdown and set the stakes.' : 'Showdowns, bounties and lobbies show up here as soon as they open.',
+      go: canIssueSelectedTeam() ? '<button type="button" class="ch-btn ch-btn--gold ch-feature__go" data-open-slide="create-clash">Create showdown</button>' : goBtn('missions', 'Browse missions') });
   }
 
   document.addEventListener('click', (e) => {
     const go = e.target.closest('[data-stage-go]');
     if (!go) return;
     setTimeout(() => {
-      const col = document.getElementById('col-center');
+      const col = document.getElementById('tab-content-' + go.dataset.stageGo) || document.getElementById('col-center');
       if (col) col.scrollIntoView({ behavior: REDUCED_MOTION ? 'auto' : 'smooth', block: 'start' });
     }, 60);
   });
@@ -725,7 +722,7 @@
     }
     feed.innerHTML = list.map((c) => {
       const fee = Number(c.entry_fee_dc || 0);
-      const pot = Number(c.prize_pot_dc || (fee * 2));
+      const pot = Math.max(Number(c.prize_pot_dc || 0), fee * 2);
       const closed = !!c.closure_reason;
       const isHigh = fee >= 1000;
       const canAccept = canIssueSelectedTeam() && !closed && c.status === 'OPEN' && !c.challenged_team_id;
