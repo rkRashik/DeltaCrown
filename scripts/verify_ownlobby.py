@@ -59,6 +59,12 @@ REVIEWED_URL_TAGS = {
         "{% url 'user_profile:upload_media' %}",
         "{% url 'account:login' %}",
     ],
+    # Organization page redesign (#161): same routes, plus a "Withdrawals and history" link to the settings treasury section.
+    "templates/organizations/org/org_detail.html": [
+        "{% url 'organizations:org_control_plane' org_slug=organization.slug %}",
+        "{% url 'organizations:org_team_detail' organization.slug squad.team_slug %}",
+        "{% url 'organizations:org_control_plane' org_slug=organization.slug %}",
+    ],
     "templates/account/password_change_done.html": [
         "{% url 'user_profile:profile_settings' %}",
         "{% url 'user_profile:profile_public' username=request.user.username %}",
