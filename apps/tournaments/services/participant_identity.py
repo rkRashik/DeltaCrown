@@ -9,6 +9,7 @@ matches, and rewards do not drift.
 from __future__ import annotations
 
 import logging
+import time
 from typing import Any, Dict, Iterable, Optional
 
 from django.contrib.auth import get_user_model
@@ -108,6 +109,18 @@ class ParticipantIdentityService:
         if not ids or tournament is None:
             return {}
 
+        # One page asks for the same names several times (matches, bracket, stats): resolve them once per
+        # tournament object. Entries expire after 30s in case the object outlives the request (cached or
+        # pickled instances); callers get copies, so they can't alter the memo.
+        memo = tournament.__dict__.setdefault('_participant_identity_memo', {})
+        key, now = frozenset(ids), time.monotonic()
+        hit = memo.get(key)
+        if not hit or now - hit[0] > 30:
+            hit = memo[key] = (now, cls._resolve_match_participants(tournament, ids))
+        return {pid: dict(identity) for pid, identity in hit[1].items()}
+
+    @classmethod
+    def _resolve_match_participants(cls, tournament, ids) -> Dict[int, Dict[str, Any]]:
         is_team = str(getattr(tournament, 'participation_type', '') or '').lower() == 'team'
         out: Dict[int, Dict[str, Any]] = {}
 

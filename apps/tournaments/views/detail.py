@@ -754,23 +754,21 @@ class TournamentDetailView(DetailView):
         # Live phase extras
         if phase_ctx['is_live_phase']:
             from apps.tournaments.models import Match
-            live_matches = Match.objects.filter(
-                tournament=tournament,
-                state='live',
-                is_deleted=False
-            ).order_by('round_number', 'match_number')
-
-            phase_ctx['live_match_count'] = live_matches.count()
-
-            total_matches = Match.objects.filter(
-                tournament=tournament,
-                is_deleted=False
-            ).exclude(state='cancelled').count()
-            completed_matches = Match.objects.filter(
-                tournament=tournament,
-                state__in=['completed', 'forfeit'],
-                is_deleted=False
-            ).count()
+            from django.db.models import Min, Q
+            # One aggregate instead of a query per counter: every query is a network round trip in production.
+            _done = ['completed', 'forfeit']
+            _agg = Match.objects.filter(tournament=tournament, is_deleted=False).aggregate(
+                live=Count('id', filter=Q(state='live')),
+                total=Count('id', filter=~Q(state='cancelled')),
+                completed=Count('id', filter=Q(state__in=_done)),
+                group=Count('id', filter=Q(bracket__isnull=True)),
+                ko_total=Count('id', filter=Q(bracket__isnull=False)),
+                ko_completed=Count('id', filter=Q(bracket__isnull=False, state__in=_done)),
+                live_round=Min('round_number', filter=Q(state='live')),
+            )
+            phase_ctx['live_match_count'] = _agg['live']
+            total_matches = _agg['total']
+            completed_matches = _agg['completed']
 
             # ── Group-playoff stage-aware progress ───────────────────
             # When group stage is complete (knockout_stage active), the
@@ -789,19 +787,9 @@ class TournamentDetailView(DetailView):
                     group__tournament=tournament, is_deleted=False
                 ).exists()
                 if group_stage_done:
-                    group_match_count = Match.objects.filter(
-                        tournament=tournament, is_deleted=False,
-                        bracket__isnull=True
-                    ).count()
-                    knockout_total = Match.objects.filter(
-                        tournament=tournament, is_deleted=False,
-                        bracket__isnull=False
-                    ).count()
-                    knockout_completed = Match.objects.filter(
-                        tournament=tournament, is_deleted=False,
-                        bracket__isnull=False,
-                        state__in=['completed', 'forfeit']
-                    ).count()
+                    group_match_count = _agg['group']
+                    knockout_total = _agg['ko_total']
+                    knockout_completed = _agg['ko_completed']
 
             phase_ctx['group_stage_done'] = group_stage_done
             phase_ctx['group_match_count'] = group_match_count
@@ -822,7 +810,7 @@ class TournamentDetailView(DetailView):
             )
 
             # Current round
-            current_round = live_matches.values_list('round_number', flat=True).first()
+            current_round = _agg['live_round']
             phase_ctx['current_round'] = current_round
 
             # Bracket info
@@ -1671,12 +1659,12 @@ class TournamentDetailView(DetailView):
         }
 
         if tournament.format == 'group_playoff':
-            groups = Group.objects.filter(
+            groups = list(Group.objects.filter(
                 tournament=tournament,
                 is_deleted=False
-            ).order_by('display_order')
+            ).order_by('display_order'))
 
-            if not groups.exists():
+            if not groups:
                 return context
 
             # Pre-fetch team names for all group standings with team_id
@@ -1699,11 +1687,13 @@ class TournamentDetailView(DetailView):
             all_standings = []
             group_summaries = []
 
+            standings_by_group = {}
+            for _st in (GroupStanding.objects.filter(group__in=groups, is_deleted=False)
+                        .select_related('user', 'user__profile').order_by('rank', 'id')):
+                standings_by_group.setdefault(_st.group_id, []).append(_st)
+
             for group in groups:
-                group_standings = GroupStanding.objects.filter(
-                    group=group,
-                    is_deleted=False
-                ).select_related('user', 'user__profile').order_by('rank', 'id')
+                group_standings = standings_by_group.get(group.id, [])
 
                 advancers = []
                 others = []

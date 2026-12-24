@@ -1442,7 +1442,7 @@ def _arena_base_qs(selected_game: str, search_query: str):
             # ARCHIVED intentionally excluded: archived tournaments are hidden from public surfaces.
         ],
         state__in=ARENA_ALL_STATES,
-    ).select_related("tournament", "tournament__game")
+    ).select_related("tournament", "tournament__game", "bracket")  # bracket: round names, else one query per row
     if selected_game:
         qs = qs.filter(tournament__game__slug=selected_game)
     if search_query:
