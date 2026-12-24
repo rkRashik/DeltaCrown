@@ -26,6 +26,12 @@ BASELINE = "8270018c536df41dcd869c3f4412c3c62a1d685b"
 # signed-in user); the reset pages now use named routes instead of a hard-coded path.
 URL_TAG_PATTERN = r"{%\s*url\b.*?%}"
 REVIEWED_URL_TAGS = {
+    # Organization directory rebuilt as a league table: create link, one link per leader card and one per standings row.
+    "templates/organizations/org/org_directory.html": [
+        "{% url 'organizations:org_create' %}",
+        "{% url 'organizations:organization_detail' org_slug=org.slug %}",
+        "{% url 'organizations:organization_detail' org_slug=org.slug %}",
+    ],
     # Team page rebuilt: back link to the team list, one manage link and one sign-in link.
     "templates/organizations/team/partials/_body.html": [
         "{% url 'organizations:vnext_hub' %}",
