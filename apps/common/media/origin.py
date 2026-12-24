@@ -15,8 +15,10 @@ media returned the "busy" 503 until restart. Therefore:
     read.
 Nothing here weakens authorization: leases and the cache are used only after the caller has authorized the record.
 """
+import hashlib
 import logging
 import os
+import tempfile
 import threading
 import time
 import weakref
@@ -146,16 +148,78 @@ _cache_size = 0
 _cache_lock = threading.Lock()
 
 
+# Second tier on the instance's local disk: each derivative leaves the object store (egress) once per instance
+# start instead of whenever it drops out of the small memory tier. Same safety: authorization runs before any
+# lookup, and the key embeds the record id and content version. The disk is ephemeral; a restart starts empty.
+DISK_DIR = os.getenv("MEDIA_DERIVATIVE_DISK_DIR") or os.path.join(tempfile.gettempdir(), "ownlobby-derivatives")
+DISK_BYTES = int(os.getenv("MEDIA_DERIVATIVE_DISK_BYTES", str(256 * 1024 * 1024)))
+_disk_used = None  # bytes on disk, measured on first use
+_disk_lock = threading.Lock()
+
+
+def _disk_path(key):
+    return os.path.join(DISK_DIR, hashlib.sha256(key.encode()).hexdigest() + ".webp")
+
+
+def _disk_get(key):
+    if DISK_BYTES <= 0:
+        return None
+    try:
+        with open(_disk_path(key), "rb") as fh:
+            return fh.read()
+    except OSError:
+        return None
+
+
+def _disk_put(key, data):
+    """Best effort: a full or read-only disk only means the next read goes to the object store again."""
+    global _disk_used
+    if DISK_BYTES <= 0 or len(data) > SMALL_OBJECT_BYTES:
+        return
+    try:
+        os.makedirs(DISK_DIR, exist_ok=True)
+        path = _disk_path(key)
+        tmp = f"{path}.{threading.get_ident()}.tmp"
+        with open(tmp, "wb") as fh:
+            fh.write(data)
+        os.replace(tmp, path)
+        with _disk_lock:
+            if _disk_used is None:
+                _disk_used = sum(e.stat().st_size for e in os.scandir(DISK_DIR) if e.is_file())
+            else:
+                _disk_used += len(data)
+            if _disk_used > DISK_BYTES:  # drop the oldest files until 80% full
+                files = sorted((e for e in os.scandir(DISK_DIR) if e.is_file()), key=lambda e: e.stat().st_mtime)
+                _disk_used = sum(e.stat().st_size for e in files)
+                for entry in files:
+                    if _disk_used <= DISK_BYTES * 0.8:
+                        break
+                    size = entry.stat().st_size
+                    os.remove(entry.path)
+                    _disk_used -= size
+    except OSError:
+        log.debug("derivative disk cache write skipped", exc_info=True)
+
+
 def cache_get(key):
     with _cache_lock:
         data = _cache.get(key)
         if data is not None:
             _cache.move_to_end(key)
-        return data
+            return data
+    data = _disk_get(key)
+    if data is not None:
+        _memory_put(key, data)
+    return data
 
 
 def cache_put(key, data):
     """Keys embed the record id and the content version, so an entry can never become wrong, only unused."""
+    _memory_put(key, data)
+    _disk_put(key, data)
+
+
+def _memory_put(key, data):
     global _cache_size
     if len(data) > CACHE_ENTRY_MAX or CACHE_BYTES <= 0:
         return

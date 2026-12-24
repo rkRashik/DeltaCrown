@@ -9,6 +9,7 @@ import os
 
 # Tests share one process cache; ready-made pages would leak between tests (test_anon_page_cache turns it on).
 os.environ.setdefault('OWNLOBBY_ANON_PAGE_CACHE', '0')
+os.environ.setdefault('MEDIA_DERIVATIVE_DISK_BYTES', '0')  # same reason: the disk tier would outlive a test
 import sys
 from .db_guard import scrub_integration_env
 

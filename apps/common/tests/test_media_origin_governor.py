@@ -203,16 +203,30 @@ class OriginResilienceTests(SimpleTestCase):
 
     def test_cache_is_bounded_and_skips_large_entries(self):
         origin._cache.clear()
-        with patch.object(origin, "CACHE_BYTES", 10_000):
+        origin._cache_size = 0  # earlier tests clear the entries but not the running size
+        with patch.object(origin, "CACHE_BYTES", 10_000), patch.object(origin, "DISK_BYTES", 0):
             for i in range(10):
                 origin.cache_put(f"k{i}", b"z" * 3000)
             origin.cache_put("huge", b"z" * (origin.CACHE_ENTRY_MAX + 1))
-        self.assertEqual(sum(len(v) for v in origin._cache.values()), 9000)
-        self.assertIsNone(origin.cache_get("k0"))
-        self.assertIsNotNone(origin.cache_get("k9"))
-        self.assertIsNone(origin.cache_get("huge"))
+            self.assertEqual(sum(len(v) for v in origin._cache.values()), 9000)
+            self.assertIsNone(origin.cache_get("k0"))
+            self.assertIsNotNone(origin.cache_get("k9"))
+            self.assertIsNone(origin.cache_get("huge"))
         origin._cache.clear()
         origin._cache_size = 0
+
+    def test_disk_tier_keeps_evicted_derivatives_and_stays_bounded(self):
+        import tempfile
+        origin._cache.clear()
+        origin._cache_size = 0
+        with tempfile.TemporaryDirectory() as tmp, patch.object(origin, "DISK_DIR", tmp), \
+                patch.object(origin, "DISK_BYTES", 10_000), patch.object(origin, "CACHE_BYTES", 0), \
+                patch.object(origin, "_disk_used", None):
+            for i in range(10):
+                origin.cache_put(f"k{i}", bytes([i]) * 3000)
+            self.assertEqual(origin.cache_get("k9"), bytes([9]) * 3000)  # memory tier off: served from disk
+            on_disk = sum(e.stat().st_size for e in __import__("os").scandir(tmp))
+            self.assertLessEqual(on_disk, 10_000)
 
 
 class DerivativeGateTests(SimpleTestCase):
