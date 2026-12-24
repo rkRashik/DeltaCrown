@@ -1132,3 +1132,7 @@ body.toc-task-app {
 .toc-ms-save { position: sticky; bottom: 0; margin-top: 24px; padding: 14px 0; border-top: 1px solid var(--ws-border); background: var(--ws-canvas); }
 .toc-pd { grid-column: 1 / -1; }
 @media (prefers-reduced-motion: reduce) { .toc-switch, .toc-switch::after { transition: none; } }
+
+/* Double elimination bracket cards (toc-brackets.js) use translucent white text; give it the workspace ink. */
+.toc-workspace .bracket-match-card :is(.text-white\/70, .text-white\/80, .text-white\/60) { color: var(--ws-ink-2, var(--ws-ink)); }
+.toc-workspace .bracket-match-card .text-dc-text\/50 { color: var(--ws-muted); }

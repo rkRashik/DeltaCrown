@@ -2202,9 +2202,8 @@
   function isFootballGame() {
     var cfg = window.TOC_CONFIG || {};
     var slug = String(cfg.gameSlug || '').toLowerCase();
-    if (['efootball', 'fifa', 'pes', 'football'].indexOf(slug) !== -1) return true;
-    var cat = String(cfg.gameCategory || '').toUpperCase();
-    return cat === 'SPORTS';
+    // Same list as tournament_stats.FOOTBALL_SLUGS; the SPORTS category also holds Rocket League.
+    return ['efootball', 'pes', 'fifa', 'fc', 'eafc', 'ea-fc', 'ea-sports-fc', 'fc24', 'fc25', 'fc26', 'football'].indexOf(slug) !== -1;
   }
 
   function renderFootballStatsEditor(m) {

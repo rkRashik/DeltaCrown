@@ -49,7 +49,7 @@ SCORE_UNITS = {'fps': 'maps', 'moba': 'games', 'vs': 'points', 'sport': 'goals'}
 def is_football(tournament):
     game = getattr(tournament, 'game', None)
     slug = str(getattr(game, 'slug', '') or '').lower()
-    return slug in FOOTBALL_SLUGS or str(getattr(game, 'category', '') or '').upper() == 'SPORTS'
+    return slug in FOOTBALL_SLUGS  # not the SPORTS category: Rocket League is there too
 
 
 def _kind(tournament):
@@ -69,7 +69,7 @@ def _boards(tournament):
     return {
         'wins': ('Most wins', 'wins', 0, False, 'result', 'trophy'),
         'win_rate': ('Win rate', '%', 2, False, 'result', 'percent'),
-        'goals': (f'Most {unit} won', unit, 0, False, 'result', 'swords'),
+        'goals': (f"Most {unit} {'scored' if unit == 'goals' else 'won'}", unit, 0, False, 'result', 'swords'),
         'score_diff': (f'Best {unit} difference', unit, 0, False, 'result', 'trending-up'),
     }
 

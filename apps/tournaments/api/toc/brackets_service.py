@@ -1672,7 +1672,7 @@ class TOCBracketsService:
         ko_by_match, slots, order = {}, [], {}
         for rnd in (vm or {}).get('rounds') or []:
             key = f"ko:{rnd['n']}"
-            order[key] = (2, rnd['n'], rnd['name'])
+            order[key] = (2, 0, rnd['n'], 0, rnd['name'])
             for it in rnd['items']:
                 if it.get('kind') != 'match':
                     continue
@@ -1698,11 +1698,13 @@ class TOCBracketsService:
             elif row.get('stage') == 'knockout':
                 label = row.get('bracket_round_label') or f"Round {rn}"
                 key = f"ko:{label}"  # double elimination numbers upper and lower rounds from 1
-                order.setdefault(key, (2, rn, label))
+                # Upper before lower bracket in each round; the grand final (and reset) after both.
+                low = label.lower()
+                order.setdefault(key, (2, 1 if 'grand final' in low else 0, rn, 1 if low.startswith('lb') or 'lower' in low else 0, label))
                 row.update(phase_key=key, phase_label=label, code='')
             else:
                 key = f"grp:{rn}"
-                order.setdefault(key, (0, rn, ''))
+                order.setdefault(key, (0, 0, rn, 0, ''))
                 row.update(phase_key=key, phase_label=f"{group_word} · Round {rn}" if rn else group_word, code='')
 
         done_states = {'completed', 'forfeit', 'cancelled'}

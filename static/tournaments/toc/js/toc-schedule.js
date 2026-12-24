@@ -487,7 +487,7 @@
   function renderStageFocus(phases) {
     const now = phases.find(p => p.status === 'live') || phases.find(p => p.status === 'current');
     if (!now) return '';
-    const next = phases[phases.indexOf(now) + 1];
+    const next = phases.slice(phases.indexOf(now) + 1).find(p => p.status !== 'done');
     const untimed = phases.filter(p => p.status !== 'done').reduce((n, p) => n + (p.total - p.timed), 0);
     return `
       <div class="toc-sched-focus mb-6">

@@ -248,6 +248,11 @@ class TOCStandingsService:
                 "standings": rows,
             })
 
+        if not group_standings and tournament.format == Tournament.SWISS:
+            swiss = TOCStandingsService._swiss_table(tournament)
+            if swiss:
+                group_standings.append(swiss)
+
         # Overall summary
         total_teams = sum(len(gs["standings"]) for gs in group_standings)
         total_advancing = sum(gs["qualify_count"] for gs in group_standings)
@@ -312,6 +317,41 @@ class TOCStandingsService:
                 "focus_value": focus_value,
                 "unit_label": "Teams" if tournament.participation_type != "solo" else "Players",
             },
+        }
+
+    @staticmethod
+    def _swiss_table(tournament: Tournament) -> Optional[dict]:
+        """Swiss keeps its table in the Swiss bracket, not in groups: show it as one table (score = wins)."""
+        from apps.tournaments.models.bracket import Bracket
+        from apps.tournaments.services.swiss_service import SwissService
+        bracket = Bracket.objects.filter(tournament=tournament, format=Bracket.SWISS).first()
+        if bracket is None:
+            return None
+        rows_in = SwissService.get_standings(bracket)
+        solo = tournament.participation_type == "solo"
+        ids = {r.get("id") for r in rows_in if r.get("id")}
+        name_map = TOCStandingsService._build_name_map(set() if solo else ids, ids if solo else set())
+        rows = []
+        for rank, r in enumerate(rows_in, start=1):
+            pid, wins, losses = r.get("id"), r.get("wins", 0), r.get("losses", 0)
+            played = wins + losses
+            rows.append({
+                "id": pid, "rank": rank, "team_id": None if solo else pid, "user_id": pid if solo else None,
+                "name": name_map.get(("user" if solo else "team", pid), r.get("name") or f"#{pid}"),
+                "matches_played": played, "wins": wins, "draws": 0, "losses": losses, "points": wins,
+                "goals_for": 0, "goals_against": 0, "goal_difference": 0, "rounds_won": 0, "rounds_lost": 0,
+                "round_difference": 0, "kills": 0, "deaths": 0, "assists": 0, "kda": 0, "placement_points": 0,
+                "avg_placement": 0, "total_score": 0, "game_stats": {"buchholz": r.get("buchholz", 0)},
+                "is_advancing": False, "is_eliminated": False, "qualification_zone": "active",
+                "win_rate": round(wins / played * 100, 1) if played else 0, "form": [],
+            })
+        if not rows:
+            return None
+        structure = bracket.bracket_structure or {}
+        return {
+            "group_id": "", "group_name": f"Swiss table · Round {structure.get('current_round', 1)} of {bracket.total_rounds}",
+            "stage_role": "primary", "qualify_count": 0, "points_system": {"win": 1, "draw": 0, "loss": 0},
+            "tiebreaker_rules": ["buchholz"], "match_format": "bo1", "standings": rows,
         }
 
     @staticmethod
