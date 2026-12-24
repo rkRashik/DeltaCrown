@@ -107,10 +107,13 @@ def get_org_detail_context(org_slug, viewer):
     from apps.organizations.models import Team
     
     # Note: Team has game_id (IntegerField), not a ForeignKey, so we can't select_related('game')
+    from django.db.models import Count, Q
     active_teams = Team.objects.filter(
         organization=organization,
         status='ACTIVE'
-    ).select_related('created_by').order_by('-created_at')[:20]
+    ).select_related('created_by').annotate(
+        member_total=Count('vnext_memberships', filter=Q(vnext_memberships__status='ACTIVE'))
+    ).order_by('-created_at')[:20]
     
     active_teams_count = active_teams.count()
     
@@ -200,12 +203,24 @@ def get_org_detail_context(org_slug, viewer):
     from apps.organizations.models import OrganizationMembership
     org_memberships = OrganizationMembership.objects.filter(
         organization=organization
-    ).select_related('user').order_by('role', 'joined_at')
-    
-    member_count = org_memberships.count()
-    
+    ).select_related('user', 'user__profile').order_by('joined_at')
+    role_order = {'CEO': 0, 'MANAGER': 1, 'SCOUT': 2, 'ANALYST': 3}
+    org_memberships = sorted(org_memberships, key=lambda m: role_order.get(m.role, 9))
+
     # Build template-friendly staff dicts
     org_members = []
+    if not any(m.user_id == organization.ceo_id for m in org_memberships):
+        # The owner often has no staff row; show them anyway (id None = no row to edit).
+        ceo = organization.ceo
+        ceo_avatar = ''
+        try:
+            ceo_avatar = ceo.profile.get_avatar_url() or ''
+        except Exception:
+            ceo_avatar = ''
+        org_members.append({
+            'id': None, 'user_id': ceo.id, 'username': ceo.username, 'avatar': ceo_avatar,
+            'role': 'CEO', 'is_ceo': True, 'joined_at': organization.created_at,
+        })
     for m in org_memberships:
         avatar = ''
         if hasattr(m.user, 'profile'):
@@ -219,9 +234,10 @@ def get_org_detail_context(org_slug, viewer):
             'username': m.user.username,
             'avatar': avatar,
             'role': m.role,
-            'is_ceo': m.role == 'CEO',
+            'is_ceo': m.role == 'CEO' or m.user_id == organization.ceo_id,
             'joined_at': m.joined_at,
         })
+    member_count = len(org_members)
     
     return {
         'organization': organization,
@@ -234,7 +250,10 @@ def get_org_detail_context(org_slug, viewer):
         'member_count': member_count,
         # Empty placeholders for future wiring
         'activity_logs': [],
-        'staff_members': [],
+        'staff_members': org_members,
+        'player_total': sum(getattr(t, 'member_total', 0) or 0 for t in active_teams),
+        'game_total': len({sq['game_label'] for sq in squads}),
+        'org_profile': getattr(organization, 'profile', None) if hasattr(organization, 'profile') else None,
         'streams': [],
         # Permissions from centralized module
         **permissions,
@@ -274,7 +293,9 @@ def get_control_plane_context(org_slug, viewer):
     # Brand enforcement
     context['enforce_brand'] = organization.enforce_brand
 
-    # Replace empty staff_members placeholder with actual org_members
     context['staff_members'] = context['org_members']
+    context['is_owner'] = bool(viewer and viewer.is_authenticated and organization.ceo_id == viewer.id)
+    context['transfer_candidates'] = [m for m in context['org_members'] if m['id'] and not m['is_ceo']]
+    context['has_any_team'] = organization.teams.exists() if hasattr(organization, 'teams') else False
 
     return context

@@ -115,23 +115,24 @@ class TestPublicOrganization:
 
     def test_verified_mark_only_for_verified_organizations(self, client):
         verified = OrganizationFactory(name="Batch D Verified", is_verified=True)
-        assert "Verified organization" in client.get(f"/orgs/{verified.slug}/").content.decode()
+        assert 'class="orx-verified"' in client.get(f"/orgs/{verified.slug}/").content.decode()
+        plain = OrganizationFactory(name="Batch D Plain", is_verified=False)
+        assert 'class="orx-verified"' not in client.get(f"/orgs/{plain.slug}/").content.decode()
 
     def test_working_staff_management_stays_manager_only_and_wired(self, client):
-        """What was removed had no handler or link (no id, class or href was referenced by the page script); what stays
-        is the real staff management: Invite/Edit staff, change role, remove, and the three vnext member endpoints."""
+        """Staff are managed in organization settings; the public page only links there, and only for managers."""
         org = OrganizationFactory(name="Batch D Managed")
         raw = client.get(f"/orgs/{org.slug}/").content.decode()
         visitor_html = re.sub(r"<(?:script|style)[^>]*>.*?</(?:script|style)>", "", raw, flags=re.S)  # DOM only
-        for marker in ('id="inviteStaffBtn"', 'id="editStaffBtn"', 'id="addMemberModal"', 'id="changeRoleModal"',
-                       'id="removeMemberModal"', "Manage organization", "Treasury", "Needs attention"):
+        for marker in ("Manage organization", "Manage staff", "Treasury", "Needs attention", f"/orgs/{org.slug}/control-plane/"):
             assert marker not in visitor_html, f"manager-only marker leaked to a visitor: {marker}"
         client.force_login(org.ceo)
         manager_html = client.get(f"/orgs/{org.slug}/").content.decode()
-        for marker in ('id="inviteStaffBtn"', 'id="editStaffBtn"', 'id="addMemberModal"', 'id="changeRoleModal"',
-                       'id="removeMemberModal"', 'id="confirmRemoveBtn"', "/members/add/", "/role/", "/remove/",
-                       "Manage organization", f"/orgs/{org.slug}/control-plane/"):
+        for marker in ("Manage organization", "Manage staff", f"/orgs/{org.slug}/control-plane/"):
             assert marker in manager_html, f"manager control missing: {marker}"
+        settings_html = client.get(f"/orgs/{org.slug}/control-plane/").content.decode()
+        for marker in ("data-ocs-staff", "data-ocs-add", "org-settings.js"):
+            assert marker in settings_html, f"staff management missing from settings: {marker}"
 
     def test_removed_placeholders_had_no_script_hooks(self):
         """Guard for the claim above: none of the removed elements can be re-added unnoticed with a script hook."""
@@ -140,10 +141,11 @@ class TestPublicOrganization:
         for hook in ("mediaKit", "media-kit", "partner", "merch", "viewAllStreams", "newTeamBtn", "walletBtn", "manageAll"):
             assert hook.lower() not in script.lower(), hook
 
-    def test_org_detail_lists_streams_tab_with_a_target(self, client):
-        org = OrganizationFactory(name="Batch D Streams")
+    def test_org_detail_has_divisions_section(self, client):
+        # Streams and match history were always-empty placeholders and were removed; teams show as divisions.
+        org = OrganizationFactory(name="Batch D Divisions")
         html = client.get(f"/orgs/{org.slug}/").content.decode()
-        assert 'href="#streams"' in html and 'id="streams"' in html
+        assert 'id="teams"' in html and "Divisions" in html
 
 
 @pytest.mark.django_db

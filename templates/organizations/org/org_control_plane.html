@@ -1,2185 +1,391 @@
 {% extends "base.html" %}
 {% load static %}
+{% load org_media %}
 
+{% block title %}Settings | {{ organization.name }} | {{ brand.name }}{% endblock %}
 {% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 
 {% block extra_css %}
 <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
-<link rel="stylesheet" href="{% static 'organizations/css/org-control-polish.css' %}?v={{ STATIC_VERSION }}">
-
+<link rel="stylesheet" href="{% static 'organizations/css/org-settings.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block content %}
+{% with p=org_profile %}
+<div class="ocs tl" id="ocs" data-slug="{{ org_slug }}" data-csrf="{{ csrf_token }}" data-name="{{ organization.name }}" style="--org:{{ p.brand_color|default:'#CFA75A' }}">
 
-  <main class="ocp-page ocp tl relative z-10 max-w-[1440px] mx-auto px-6 py-12">
-    <!-- Header -->
-    <div class="flex flex-col md:flex-row justify-between items-start md:items-end gap-6 mb-12 border-b border-white/5 pb-8">
+  <header class="ocs-top">
+    <div class="ocs-top__id">
+      <span class="ocs-top__crest" data-ocs-crest>
+        {% if organization.logo %}<img src="{{ organization.logo|safe_file_url }}" alt="">{% else %}<span aria-hidden="true">{{ p.tag|default:organization.name|slice:":3"|upper }}</span>{% endif %}
+      </span>
       <div>
-        <h1 class="text-3xl md:text-4xl font-tech font-bold text-white">
-          Organization settings
-        </h1>
-        <p class="text-xs text-slate-400 mt-3 max-w-2xl leading-relaxed">
-          Manage your organization profile, teams, staff, treasury, sponsors and rules. Changes apply when you press Save all changes.
-        </p>
-      </div>
-
-      <div class="flex flex-wrap items-center gap-3">
-        <div class="hidden md:flex items-center gap-2 px-4 py-2 rounded-lg bg-white/5 border border-white/10">
-          <i class="fas fa-circle-exclamation text-delta-gold/80"></i>
-          <span id="unsavedIndicator" class="text-[10px] font-bold uppercase tracking-[0.22em] text-slate-300">All changes saved</span>
-        </div>
-        <button id="discardBtn" class="px-6 py-2.5 rounded-lg border border-white/10 text-xs font-bold uppercase hover:bg-white/5 transition">
-          Discard
-        </button>
-        <button id="saveBtn" class="px-6 py-2.5 rounded-lg bg-delta-gold text-black text-xs font-bold uppercase shadow-lg shadow-delta-gold/20 hover:scale-105 transition">
-          Save all changes
-        </button>
+        <h1 class="ocs-top__title">Organization settings</h1>
+        <p class="ocs-top__sub"><span data-ocs-name>{{ organization.name }}</span>{% if is_owner %}, you're the owner{% else %}, you're a manager{% endif %}</p>
       </div>
     </div>
-
-    <div class="flex flex-col lg:flex-row gap-10">
-      <!-- Sidebar -->
-      <aside class="w-full lg:w-72 shrink-0">
-        <nav class="flex flex-col gap-1 sticky top-8">
-          <button data-click="switchTab" data-click-args='["general"]' class="settings-sidebar-link active flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all">
-            <i class="fas fa-id-card w-5 text-center"></i> Profile
-          </button>
-
-          <button data-click="switchTab" data-click-args='["branding"]' class="settings-sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white">
-            <i class="fas fa-palette w-5 text-center"></i> Branding
-          </button>
-
-          <button data-click="switchTab" data-click-args='["squads"]' class="settings-sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white">
-            <i class="fas fa-users w-5 text-center"></i> Teams
-          </button>
-
-          <button data-click="switchTab" data-click-args='["recruitment"]' class="settings-sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white">
-            <i class="fas fa-user-plus w-5 text-center"></i> Recruiting
-          </button>
-
-          <button data-click="switchTab" data-click-args='["staff"]' class="settings-sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white">
-            <i class="fas fa-user-tie w-5 text-center"></i> Staff and roles
-          </button>
-
-          <button data-click="switchTab" data-click-args='["finance"]' class="settings-sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white">
-            <i class="fas fa-wallet w-5 text-center"></i> Treasury
-          </button>
-
-          <button data-click="switchTab" data-click-args='["sponsors"]' class="settings-sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white">
-            <i class="fas fa-handshake w-5 text-center"></i> Sponsors
-          </button>
-
-          <button data-click="switchTab" data-click-args='["media"]' class="settings-sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white">
-            <i class="fas fa-video w-5 text-center"></i> Media and streaming
-          </button>
-
-          <button data-click="switchTab" data-click-args='["notifications"]' class="settings-sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white">
-            <i class="fas fa-bell w-5 text-center"></i> Notifications
-          </button>
-
-          <button data-click="switchTab" data-click-args='["governance"]' class="settings-sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white border-t border-white/5 mt-2 pt-4">
-            <i class="fas fa-lock w-5 text-center"></i> Rules and security
-          </button>
-
-          <button data-click="switchTab" data-click-args='["verification"]' class="settings-sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white">
-            <i class="fas fa-check-double w-5 text-center"></i> Verification
-          </button>
-
-          <button data-click="switchTab" data-click-args='["audit"]' class="settings-sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all text-slate-400 hover:text-white">
-            <i class="fas fa-scroll w-5 text-center"></i> Activity log
-          </button>
-
-          <button data-click="switchTab" data-click-args='["danger"]' class="settings-sidebar-link flex items-center gap-3 px-4 py-3 rounded-lg text-sm font-bold uppercase tracking-wider transition-all text-delta-danger opacity-70 hover:opacity-100">
-            <i class="fas fa-skull w-5 text-center"></i> Danger zone
-          </button>
-        </nav>
-      </aside>
-
-      <!-- Content -->
-      <div class="flex-1 max-w-5xl">
-        <!-- GENERAL -->
-        <section id="general" class="section-tab active space-y-8">
-          <div class="glass-panel p-8 rounded-2xl">
-            <div class="flex items-center justify-between gap-4 mb-6">
-              <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                <span class="w-1 h-5 bg-delta-gold"></span> Organization profile
-              </h2>
-              <span class="chip gold"><i class="fas fa-globe"></i> Shown publicly</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Organization name</label>
-                <input type="text" class="corp-input track-change" name="name" value="{{ organization.name }}">
-              </div>
-
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Short tag</label>
-                <input type="text" class="corp-input track-change" value="" maxlength="5" placeholder="e.g. SYN">
-              </div>
-
-              <div class="md:col-span-2 space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Public address</label>
-                <div class="flex items-center">
-                  <span class="bg-white/5 border border-r-0 border-white/10 px-4 py-2 rounded-l-lg text-xs font-mono text-slate-500">{{ request.get_host }}/orgs/</span>
-                  <input id="slugInput" type="text" class="corp-input rounded-l-none track-change" name="slug" value="{{ organization.slug }}" readonly>
-                </div>
-                <p class="text-[10px] text-slate-500">Slug changes can be rate-limited (cooldown) to protect legacy links.</p>
-              </div>
-
-              <div class="md:col-span-2 space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">About the organization</label>
-                <textarea class="corp-input h-32 resize-none track-change" name="description" placeholder="We define the code of competitive excellence...">{{ organization.description }}</textarea>
-              </div>
-            </div>
-          </div>
-
-          <div class="glass-panel p-8 rounded-2xl">
-            <div class="flex items-center justify-between gap-4 mb-6">
-              <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                <span class="w-1 h-5 bg-delta-electric"></span> Social links
-              </h2>
-              <span class="chip electric"><i class="fas fa-users"></i> Community</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div class="relative">
-                <i class="fab fa-discord absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
-                <input type="text" class="corp-input pl-12 track-change" name="discord_link" placeholder="Discord Server Invite" value="{{ organization.profile.discord_link }}">
-              </div>
-              <div class="relative">
-                <i class="fab fa-facebook absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
-                <input type="text" class="corp-input pl-12 track-change" name="facebook" placeholder="Facebook Page URL" value="{{ organization.profile.facebook }}">
-              </div>
-              <div class="relative">
-                <i class="fab fa-instagram absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
-                <input type="text" class="corp-input pl-12 track-change" name="instagram" placeholder="Instagram Handle" value="{{ organization.profile.instagram }}">
-              </div>
-              <div class="relative">
-                <i class="fas fa-globe absolute left-4 top-1/2 -translate-y-1/2 text-slate-500"></i>
-                <input type="text" class="corp-input pl-12 track-change" name="website" placeholder="Official Website" value="{{ organization.website }}">
-              </div>
-            </div>
-          </div>
-
-          <div class="glass-panel p-8 rounded-2xl">
-            <div class="flex items-center justify-between gap-4 mb-6">
-              <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                <span class="w-1 h-5 bg-delta-gold"></span> Search and discovery
-              </h2>
-              <span class="chip gold"><i class="fas fa-search"></i> Indexing</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div class="space-y-2 md:col-span-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Meta title</label>
-                <input type="text" class="corp-input track-change" placeholder="{{ organization.name }} | Official Org on {{ brand.name }}">
-              </div>
-
-              <div class="space-y-2 md:col-span-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Meta description</label>
-                <textarea class="corp-input h-24 resize-none track-change" placeholder="Short description for org discovery pages"></textarea>
-              </div>
-
-              <div class="space-y-2 md:col-span-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Keywords (comma separated)</label>
-                <input type="text" class="corp-input track-change" placeholder="valorant, cs2, bangladesh esports, mobile legends">
-              </div>
-
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Public org page</label>
-                <div class="flex items-center gap-3 h-12">
-                  <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" checked class="toggle-checkbox hidden track-change">
-                    <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                      <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                    </div>
-                  </label>
-                  <span class="text-xs text-slate-400">Allow public viewing & discovery listing</span>
-                </div>
-              </div>
-
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Search engine indexing</label>
-                <div class="flex items-center gap-3 h-12">
-                  <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" checked class="toggle-checkbox hidden track-change">
-                    <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                      <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                    </div>
-                  </label>
-                  <span class="text-xs text-slate-400">Allow Google indexing (SEO)</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- BRANDING -->
-        <section id="branding" class="section-tab space-y-8">
-          <div class="glass-panel p-8 rounded-2xl">
-            <div class="flex items-center justify-between gap-4 mb-6">
-              <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                <span class="w-1 h-5 bg-delta-gold"></span> Logo and banner
-              </h2>
-              <span class="chip gold"><i class="fas fa-image"></i> Validation</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-3 gap-8">
-              <div class="space-y-4">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Corporate emblem</label>
-                <div class="relative group aspect-square rounded-xl bg-delta-base border-2 border-dashed border-white/10 flex items-center justify-center cursor-pointer overflow-hidden hover:border-delta-gold transition">
-                  <img id="logo-prev" src="{% if organization.logo %}{{ organization.logo.url }}{% else %}https://api.dicebear.com/7.x/identicon/svg?seed={{ organization.slug }}{% endif %}" class="w-full h-full object-cover" alt="">
-                  <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                    <i class="fas fa-camera text-white"></i>
-                  </div>
-                  <input id="logoFile" type="file" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer">
-                </div>
-                <p id="logoHint" class="text-[10px] text-center text-slate-500">PNG or SVG, Min 512x512px</p>
-              </div>
-
-              <div class="md:col-span-2 space-y-4">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Empire banner</label>
-                <div class="relative group h-48 rounded-xl bg-delta-base border-2 border-dashed border-white/10 flex items-center justify-center cursor-pointer overflow-hidden hover:border-delta-gold transition">
-                  <img id="banner-prev" src="{% if organization.banner %}{{ organization.banner.url }}{% else %}https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2070{% endif %}" class="w-full h-full object-cover" alt="">
-                  <div class="absolute inset-0 bg-black/60 opacity-0 group-hover:opacity-100 flex items-center justify-center transition">
-                    <i class="fas fa-image text-white text-2xl"></i>
-                  </div>
-                  <input id="bannerFile" type="file" accept="image/*" class="absolute inset-0 opacity-0 cursor-pointer">
-                </div>
-                <p id="bannerHint" class="text-[10px] text-slate-500 text-right">Recommended: 1920x400px</p>
-              </div>
-            </div>
-
-            <!-- Live Preview -->
-            <div class="mt-10 pt-8 border-t border-white/5">
-              <div class="flex items-center justify-between mb-5">
-                <label class="text-xs font-bold text-white uppercase tracking-widest">Live hub preview</label>
-                <span class="chip electric"><i class="fas fa-eye"></i> Real-time</span>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="p-5 rounded-2xl bg-black/40 border border-white/5">
-                  <div class="text-[10px] text-slate-500 uppercase tracking-[0.22em] font-bold mb-3">Org card</div>
-                  <div class="flex items-center gap-4">
-                    <div class="w-14 h-14 rounded-xl overflow-hidden border border-white/10 bg-delta-base">
-                      <img id="hubLogo" src="{% if organization.logo %}{{ organization.logo.url }}{% else %}https://api.dicebear.com/7.x/identicon/svg?seed={{ organization.slug }}{% endif %}" class="w-full h-full object-cover" alt="">
-                    </div>
-                    <div>
-                      <div class="text-white font-bold uppercase tracking-wide">{{ organization.name }} {% if organization.is_verified %}<span class="text-delta-gold">✓</span>{% endif %}</div>
-                      <div class="text-[10px] text-slate-500 font-mono">{{ request.get_host }}/orgs/{{ organization.slug }}/</div>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="p-5 rounded-2xl bg-black/40 border border-white/5 overflow-hidden">
-                  <div class="text-[10px] text-slate-500 uppercase tracking-[0.22em] font-bold mb-3">Banner strip</div>
-                  <div class="h-20 rounded-xl overflow-hidden border border-white/10 bg-delta-base">
-                    <img id="hubBanner" src="{% if organization.banner %}{{ organization.banner.url }}{% else %}https://images.unsplash.com/photo-1542751371-adc38448a05e?q=80&w=2070{% endif %}" class="w-full h-full object-cover" alt="">
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-
-          <div class="glass-panel p-8 rounded-2xl">
-            <div class="flex items-center justify-between mb-6">
-              <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                <span class="w-1 h-5 bg-delta-gold"></span> Brand colours
-              </h2>
-              <span class="chip gold"><i class="fas fa-droplet"></i> Palette</span>
-            </div>
-
-            <div class="flex flex-wrap gap-4">
-              <div class="flex-1 min-w-[220px] space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Primary color</label>
-                <div class="flex items-center gap-3 bg-black rounded-lg p-2 border border-white/10">
-                  <input id="primaryColor" type="color" class="w-8 h-8 rounded border-0 bg-transparent cursor-pointer track-change" name="brand_color" value="{{ organization.profile.brand_color|default:'#FFD700' }}">
-                  <span id="primaryHex" class="text-xs font-mono">{{ organization.profile.brand_color|default:'#FFD700' }}</span>
-                </div>
-              </div>
-
-              <div class="flex-1 min-w-[220px] space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Banner inheritance</label>
-                <div class="flex items-center gap-3 h-12">
-                  <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" {% if enforce_brand %}checked{% endif %} class="toggle-checkbox hidden track-change" name="enforce_brand">
-                    <div class="w-10 h-5 bg-white/10 rounded-full relative transition-all toggle-label">
-                      <div class="absolute w-4 h-4 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                    </div>
-                  </label>
-                  <span class="text-xs text-slate-400">Force org banner on all sub-teams</span>
-                </div>
-              </div>
-
-              <div class="flex-1 min-w-[220px] space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Brand Safety: Auto Watermark</label>
-                <div class="flex items-center gap-3 h-12">
-                  <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" class="toggle-checkbox hidden track-change">
-                    <div class="w-10 h-5 bg-white/10 rounded-full relative transition-all toggle-label">
-                      <div class="absolute w-4 h-4 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                    </div>
-                  </label>
-                  <span class="text-xs text-slate-400">Apply subtle logo watermark on org media exports</span>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- SQUADS -->
-        <section id="squads" class="section-tab space-y-8">
-          <div class="glass-panel p-8 rounded-2xl">
-            <div class="flex justify-between items-center mb-8">
-              <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                <span class="w-1 h-5 bg-delta-electric"></span> Teams
-              </h2>
-              <button class="px-4 py-2 bg-delta-electric/10 text-delta-electric border border-delta-electric/20 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-delta-electric hover:text-black transition"
-                 data-click-href="/orgs/{{ org.slug }}/teams/create/">
-                <i class="fas fa-plus mr-2"></i> Register new team
-              </button>
-            </div>
-
-            <div class="space-y-4">
-              {% for squad in squads %}
-              <div class="flex items-center justify-between p-4 bg-black/40 rounded-xl border border-white/5 hover:border-delta-gold/20 transition group" data-team-id="{{ squad.team.id }}">
-                <div class="flex items-center gap-4">
-                  <div class="w-12 h-12 rounded-lg bg-delta-surface flex items-center justify-center p-2 border border-white/5 shadow-xl">
-                    {% if squad.team.logo %}
-                      <img src="{{ squad.team.logo.url }}" class="w-8 h-8 rounded object-cover" alt="{{ squad.team_name }}">
-                    {% else %}
-                      <i class="fas fa-shield-alt text-delta-gold text-xl"></i>
-                    {% endif %}
-                  </div>
-                  <div>
-                    <h4 class="text-white font-bold text-sm uppercase tracking-wide">{{ squad.team_name }}</h4>
-                    <p class="text-[10px] text-slate-500 font-mono">
-                      {% if squad.rank %}DCRS Rank: #{{ squad.rank }} • {% endif %}{{ squad.game_label }} • {{ squad.tier }}
-                    </p>
-                  </div>
-                </div>
-                <div class="flex items-center gap-2">
-                  <a href="/orgs/{{ org.slug }}/teams/{{ squad.team_slug }}/manage/" class="w-8 h-8 rounded bg-delta-electric/10 text-delta-electric hover:bg-delta-electric/25 transition flex items-center justify-center" title="Manage Team"><i class="fas fa-cog text-xs"></i></a>
-                  <a href="/teams/{{ squad.team_slug }}/" class="w-8 h-8 rounded bg-white/5 text-slate-400 hover:text-white transition flex items-center justify-center" title="Public Page"><i class="fas fa-external-link-alt text-xs"></i></a>
-                  {% if can_manage_org %}
-                  <button class="w-8 h-8 rounded bg-white/5 text-slate-400 hover:text-delta-danger transition flex items-center justify-center btn-remove-team" data-team-id="{{ squad.team.id }}" data-team-name="{{ squad.team_name }}" title="Remove Team"><i class="fas fa-trash-alt text-xs"></i></button>
-                  {% endif %}
-                </div>
-              </div>
-              {% empty %}
-              <div class="text-center py-12 text-slate-500">
-                <i class="fas fa-layer-group text-3xl mb-3 opacity-30"></i>
-                <p class="text-sm font-bold uppercase tracking-widest">No teams registered</p>
-                <p class="text-[10px] mt-1">Register your first team to get started.</p>
-              </div>
-              {% endfor %}
-            </div>
-          </div>
-
-          <!-- Transfer & Acquisition Policy -->
-          <div class="glass-panel p-8 rounded-2xl">
-            <div class="flex items-center justify-between mb-6">
-              <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                <span class="w-1 h-5 bg-delta-gold"></span> Transfers and buyouts
-              </h2>
-              <span class="chip gold"><i class="fas fa-scale-balanced"></i> Governance</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div class="p-5 bg-black/40 border border-white/5 rounded-2xl">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <div class="text-sm font-bold text-white">Open to acquisition (transfer market)</div>
-                    <div class="text-[10px] text-slate-500 font-mono mt-1">If ON: org appears on marketplace + incoming offers allowed</div>
-                  </div>
-                  <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" class="toggle-checkbox hidden track-change" checked>
-                    <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                      <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              <div class="p-5 bg-black/40 border border-white/5 rounded-2xl">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <div class="text-sm font-bold text-white">Roster locked (hard lock)</div>
-                    <div class="text-[10px] text-slate-500 font-mono mt-1">If ON: disallow roster adds/removals except via admin approvals</div>
-                  </div>
-                  <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" class="toggle-checkbox hidden track-change">
-                    <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                      <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Global minimum buyout (BDT)</label>
-                <input type="number" class="corp-input track-change" value="50000">
-                <p class="text-[10px] text-slate-500">Offers below this threshold auto-reject (unless manually overridden).</p>
-              </div>
-
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Auto-approve transfers under (BDT)</label>
-                <input type="number" class="corp-input track-change" value="15000">
-                <p class="text-[10px] text-slate-500">If 0, all transfers require approval.</p>
-              </div>
-
-              <div class="md:col-span-2 p-5 bg-black/40 border border-white/5 rounded-2xl">
-                <div class="flex items-center justify-between mb-4">
-                  <div>
-                    <div class="text-sm font-bold text-white">Per-team buyout overrides</div>
-                    <div class="text-[10px] text-slate-500 font-mono">Example: Protocol V has higher minimum release fee</div>
-                  </div>
-                  <button class="px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-white/10 transition">
-                    <i class="fas fa-plus mr-2"></i> Add override
-                  </button>
-                </div>
-
-                <div class="space-y-3">
-                  {% if squads %}
-                  <div class="text-center py-4 text-slate-500">
-                    <p class="text-[10px]">Per-team buyout overrides will be configurable once the transfer marketplace is active.</p>
-                    <span class="inline-block mt-2 px-3 py-1 text-[9px] font-bold uppercase tracking-widest bg-delta-gold/10 text-delta-gold border border-delta-gold/20 rounded-full">Coming soon</span>
-                  </div>
-                  {% else %}
-                  <div class="text-center py-4 text-slate-500">
-                    <p class="text-[10px]">Register teams first to configure per-team buyout overrides.</p>
-                  </div>
-                  {% endif %}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <!-- Roster Windows & Integrity -->
-          <div class="glass-panel p-8 rounded-2xl">
-            <div class="flex items-center justify-between mb-6">
-              <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                <span class="w-1 h-5 bg-delta-electric"></span> Competition rules
-              </h2>
-              <span class="chip electric"><i class="fas fa-gavel"></i> Enforcement</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Transfer window mode</label>
-                <select class="corp-input track-change">
-                  <option>Open (Always)</option>
-                  <option>Closed (Always)</option>
-                  <option>Scheduled windows</option>
-                </select>
-              </div>
-
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Lock policy (tournament)</label>
-                <select class="corp-input track-change">
-                  <option>Lock on registration close</option>
-                  <option>Lock at check-in</option>
-                  <option>Lock at first match start</option>
-                </select>
-              </div>
-
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Emergency subs allowed</label>
-                <select class="corp-input track-change">
-                  <option>0 (Disabled)</option>
-                  <option>1 per tournament</option>
-                  <option>2 per tournament</option>
-                  <option>Unlimited (Admin approval)</option>
-                </select>
-              </div>
-
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Dispute escalation timeout</label>
-                <select class="corp-input track-change">
-                  <option>12 hours</option>
-                  <option selected>24 hours</option>
-                  <option>48 hours</option>
-                </select>
-                <p class="text-[10px] text-slate-500">Auto-escalate unresolved disputes to org moderators/CEO.</p>
-              </div>
-
-              <div class="md:col-span-2 p-5 bg-black/40 border border-white/5 rounded-2xl">
-                <div class="flex items-center justify-between">
-                  <div>
-                    <div class="text-sm font-bold text-white">Auto-block mid-tournament roster moves</div>
-                    <div class="text-[10px] text-slate-500 font-mono mt-1">Enforced by roster lock rules for competitive integrity.</div>
-                  </div>
-                  <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" checked class="toggle-checkbox hidden track-change">
-                    <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                      <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                    </div>
-                  </label>
-                </div>
-              </div>
-            </div>
-          </div>
-        </section>
-
-        <!-- RECRUITMENT -->
-        <section id="recruitment" class="section-tab space-y-8">
-          <div class="glass-panel p-8 rounded-2xl">
-            <div class="flex items-center justify-between mb-6">
-              <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                <span class="w-1 h-5 bg-delta-electric"></span> Recruiting
-              </h2>
-              <span class="chip electric"><i class="fas fa-filter"></i> Gatekeeper</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div class="space-y-4">
-                <h5 class="text-sm font-bold text-slate-300 italic">Automatic filtering</h5>
-
-                <div class="flex items-center justify-between p-3 bg-black/40 rounded-lg border border-white/5">
-                  <span class="text-xs text-slate-400">Strict NID/passport check</span>
-                  <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" class="toggle-checkbox hidden track-change" checked>
-                    <div class="w-10 h-5 bg-white/10 rounded-full relative transition-all toggle-label">
-                      <div class="absolute w-4 h-4 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                    </div>
-                  </label>
-                </div>
-
-                <div class="flex items-center justify-between p-3 bg-black/40 rounded-lg border border-white/5">
-                  <span class="text-xs text-slate-400">Pro-Passport holders only</span>
-                  <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" class="toggle-checkbox hidden track-change">
-                    <div class="w-10 h-5 bg-white/10 rounded-full relative transition-all toggle-label">
-                      <div class="absolute w-4 h-4 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                    </div>
-                  </label>
-                </div>
-
-                <div class="flex items-center justify-between p-3 bg-black/40 rounded-lg border border-white/5">
-                  <span class="text-xs text-slate-400">Require phone verified</span>
-                  <label class="inline-flex items-center cursor-pointer">
-                    <input type="checkbox" class="toggle-checkbox hidden track-change" checked>
-                    <div class="w-10 h-5 bg-white/10 rounded-full relative transition-all toggle-label">
-                      <div class="absolute w-4 h-4 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                    </div>
-                  </label>
-                </div>
-              </div>
-
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Global talent search vibe</label>
-                <select class="corp-input track-change">
-                  <option>Aggressive (highlight on scouting radar)</option>
-                  <option>Passive (Accept apps but don't promote)</option>
-                  <option>Closed (hide apply button)</option>
-                </select>
-
-                <div class="mt-6 space-y-2">
-                  <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Minimum DCRS score</label>
-                  <input type="number" class="corp-input track-change" value="1500" />
-                </div>
-
-                <div class="mt-4 space-y-2">
-                  <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Minimum Win Rate (%)</label>
-                  <input type="number" class="corp-input track-change" value="70" />
-                </div>
-
-                <div class="mt-4 space-y-2">
-                  <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Auto-reject if</label>
-                  <select class="corp-input track-change">
-                    <option>Off</option>
-                    <option selected>If no Game Passport linked</option>
-                    <option>If less than 50 CP (community points)</option>
-                    <option>If underage verification fails</option>
-                  </select>
-                </div>
-              </div>
-            </div>
-
-            <div class="mt-10 pt-8 border-t border-white/5">
-              <div class="flex items-center justify-between mb-4">
-                <label class="text-xs font-bold text-white uppercase tracking-widest">Application pipeline</label>
-                <span class="chip gold"><i class="fas fa-diagram-project"></i> ATS</span>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-                <div class="p-4 rounded-xl bg-black/40 border border-white/5">
-                  <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Stage 1</div>
-                  <div class="text-sm text-white font-bold mt-1">New</div>
-                  <div class="text-[10px] text-slate-500 font-mono mt-1">Auto-tags + identity checks</div>
-                </div>
-                <div class="p-4 rounded-xl bg-black/40 border border-white/5">
-                  <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Stage 2</div>
-                  <div class="text-sm text-white font-bold mt-1">Screening</div>
-                  <div class="text-[10px] text-slate-500 font-mono mt-1">Scout review + metrics</div>
-                </div>
-                <div class="p-4 rounded-xl bg-black/40 border border-white/5">
-                  <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Stage 3</div>
-                  <div class="text-sm text-white font-bold mt-1">Trial</div>
-                  <div class="text-[10px] text-slate-500 font-mono mt-1">Tryouts + scrim access</div>
-                </div>
-                <div class="p-4 rounded-xl bg-black/40 border border-white/5">
-                  <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Stage 4</div>
-                  <div class="text-sm text-white font-bold mt-1">Contract</div>
-                  <div class="text-[10px] text-slate-500 font-mono mt-1">Template + e-sign flow</div>
-                </div>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mt-6">
-                <div class="p-5 rounded-2xl bg-black/40 border border-white/5">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <div class="text-sm font-bold text-white">Enable tryout scheduling</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Applicants can book approved slots</div>
-                    </div>
-                    <label class="inline-flex items-center cursor-pointer">
-                      <input type="checkbox" class="toggle-checkbox hidden track-change" checked>
-                      <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                        <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-
-                <div class="p-5 rounded-2xl bg-black/40 border border-white/5">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <div class="text-sm font-bold text-white">Auto-grant scrim access on trial</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Temporary access expires automatically</div>
-                    </div>
-                    <label class="inline-flex items-center cursor-pointer">
-                      <input type="checkbox" class="toggle-checkbox hidden track-change">
-                      <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                        <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-            </div>
-          </div>
-
-          <!-- Contract Templates -->
-          <div class="glass-panel p-8 rounded-2xl">
-            <div class="flex items-center justify-between mb-6">
-              <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                <span class="w-1 h-5 bg-delta-gold"></span> Contract templates
-              </h2>
-              <span class="chip gold"><i class="fas fa-file-signature"></i> Templates</span>
-            </div>
-
-            <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Default contract duration</label>
-                <select class="corp-input track-change">
-                  <option>1 month</option>
-                  <option>3 months</option>
-                  <option selected>6 months</option>
-                  <option>1 year</option>
-                  <option>2 years</option>
-                </select>
-              </div>
-
-              <div class="space-y-2">
-                <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Default trial duration</label>
-                <select class="corp-input track-change">
-                  <option>7 days</option>
-                  <option selected>14 days</option>
-                  <option>30 days</option>
-                </select>
-              </div>
-
-              <div class="md:col-span-2 p-5 bg-black/40 border border-white/5 rounded-2xl">
-                <div class="flex items-center justify-between mb-4">
-                  <div>
-                    <div class="text-sm font-bold text-white">Template vault</div>
-                    <div class="text-[10px] text-slate-500 font-mono">Upload standard agreements, NDAs, buyout addendums</div>
-                  </div>
-                  <button class="px-4 py-2 bg-delta-gold/10 text-delta-gold border border-delta-gold/20 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-delta-gold hover:text-black transition">
-                    <i class="fas fa-upload mr-2"></i> Upload template
-                  </button>
-                </div>
-
-                <div class="space-y-3">
-                  <div class="flex items-center justify-between p-4 rounded-xl border border-white/10 bg-white/5">
-                    <div class="flex items-center gap-3">
-                      <i class="fas fa-file-pdf text-slate-400"></i>
-                      <div>
-                        <div class="text-sm text-white font-bold">Standard Player Agreement (v2)</div>
-                        <div class="text-[10px] text-slate-500 font-mono">Updated: Jan 08, 2026 • Owner: CEO</div>
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <button class="px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">View</button>
-                      <button class="px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">Set default</button>
-                    </div>
-                  </div>
-
-                  <div class="flex items-center justify-between p-4 rounded-xl border border-white/10 bg-white/5 opacity-70">
-                    <div class="flex items-center gap-3">
-                      <i class="fas fa-file-alt text-slate-400"></i>
-                      <div>
-                        <div class="text-sm text-white font-bold">NDA (Draft)</div>
-                        <div class="text-[10px] text-slate-500 font-mono">Updated: Dec 22, 2025 • Owner: Manager</div>
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <button class="px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">View</button>
-                      <button class="px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">Set default</button>
-                    </div>
-                  </div>
-                </div>
-
-                <p class="text-[10px] text-slate-500 mt-4">
-                  Recommended: template versioning + e-sign audit trail + per-squad contract addendums.
-                </p>
-              </div>
-            </div>
-          </div>
-        </section>
-
-          <!-- STAFF -->
-          <section id="staff" class="section-tab space-y-8">
-            <div class="glass-panel p-8 rounded-2xl">
-              <div class="flex justify-between items-center mb-8">
-                <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                  <span class="w-1 h-5 bg-delta-gold"></span> Staff permissions
-                </h2>
-                <button class="px-4 py-2 bg-delta-gold/10 text-delta-gold border border-delta-gold/20 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-delta-gold hover:text-black transition">
-                  <i class="fas fa-user-plus mr-2"></i> Appoint staff
-                </button>
-              </div>
-
-              <!-- Role Templates -->
-              <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                <div class="flex items-center justify-between mb-4">
-                  <div>
-                    <div class="text-sm font-bold text-white">Role templates</div>
-                    <div class="text-[10px] text-slate-500 font-mono mt-1">Create reusable permission presets (Manager, Scout, Finance, Coach)</div>
-                  </div>
-                  <button class="px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-white/10 transition">
-                    <i class="fas fa-plus mr-2"></i> New template
-                  </button>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div class="p-4 rounded-xl bg-white/5 border border-white/10">
-                    <div class="flex items-center justify-between">
-                      <div>
-                        <div class="text-sm font-bold text-white">General manager</div>
-                        <div class="text-[10px] text-slate-500 font-mono mt-1">Org-wide • Roster + Ops</div>
-                      </div>
-                      <span class="chip gold"><i class="fas fa-crown"></i> Template</span>
-                    </div>
-                    <div class="mt-4 flex gap-2">
-                      <button class="flex-1 px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">Edit</button>
-                      <button class="flex-1 px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">Duplicate</button>
-                    </div>
-                  </div>
-
-                  <div class="p-4 rounded-xl bg-white/5 border border-white/10">
-                    <div class="flex items-center justify-between">
-                      <div>
-                        <div class="text-sm font-bold text-white">Lead scout</div>
-                        <div class="text-[10px] text-slate-500 font-mono mt-1">Scoped • Recruitment</div>
-                      </div>
-                      <span class="chip electric"><i class="fas fa-binoculars"></i> Template</span>
-                    </div>
-                    <div class="mt-4 flex gap-2">
-                      <button class="flex-1 px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">Edit</button>
-                      <button class="flex-1 px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">Duplicate</button>
-                    </div>
-                  </div>
-
-                  <div class="p-4 rounded-xl bg-white/5 border border-white/10">
-                    <div class="flex items-center justify-between">
-                      <div>
-                        <div class="text-sm font-bold text-white">Finance officer</div>
-                        <div class="text-[10px] text-slate-500 font-mono mt-1">Treasury • Approvals</div>
-                      </div>
-                      <span class="chip gold"><i class="fas fa-vault"></i> Template</span>
-                    </div>
-                    <div class="mt-4 flex gap-2">
-                      <button class="flex-1 px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">Edit</button>
-                      <button class="flex-1 px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">Duplicate</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Staff List + Permission Matrix -->
-              <div class="mt-8 pt-8 border-t border-white/5">
-                <div class="flex items-center justify-between mb-5">
-                  <label class="text-xs font-bold text-white uppercase tracking-widest">Staff and roles ({{ org_members|length }})</label>
-                  <span class="chip electric"><i class="fas fa-sitemap"></i> Permission matrix</span>
-                </div>
-
-                <div class="space-y-4">
-                  {% for member in org_members %}
-                  <!-- Staff Card: {{ member.username }} -->
-                  <div class="p-6 bg-black/40 rounded-2xl border border-white/5" data-member-id="{{ member.id }}">
-                    <div class="flex flex-col md:flex-row md:items-center justify-between gap-6">
-                      <div class="flex items-center gap-4">
-                        <div class="w-12 h-12 rounded-lg bg-delta-surface p-1 border border-white/5">
-                          {% if member.avatar %}
-                            <img src="{{ member.avatar }}" class="w-full h-full rounded bg-black object-cover" alt="{{ member.username }}" />
-                          {% else %}
-                            <div class="w-full h-full rounded bg-gradient-to-br from-delta-gold/30 to-delta-electric/30 flex items-center justify-center text-white font-bold text-sm">{{ member.username|first|upper }}</div>
-                          {% endif %}
-                        </div>
-                        <div>
-                          <div class="flex flex-wrap items-center gap-2">
-                            <h4 class="text-white font-bold text-sm">{{ member.username }}</h4>
-                            <span class="text-[8px] {% if member.is_ceo %}bg-delta-gold/20 text-delta-gold border-delta-gold/30{% else %}bg-delta-electric/20 text-delta-electric border-delta-electric/30{% endif %} px-1.5 py-0.5 rounded font-bold border uppercase">{{ member.role }}</span>
-                          </div>
-                          <p class="text-[10px] text-slate-500 font-mono mt-1">Joined: {{ member.joined_at|date:"M d, Y" }}</p>
-                        </div>
-                      </div>
-
-                      {% if can_manage_org and not member.is_ceo %}
-                      <div class="flex items-center gap-2">
-                        <select class="corp-input w-[160px] staff-role-select" data-member-id="{{ member.id }}" data-user-id="{{ member.user_id }}">
-                          <option value="MANAGER" {% if member.role == 'MANAGER' %}selected{% endif %}>Manager</option>
-                          <option value="SCOUT" {% if member.role == 'SCOUT' %}selected{% endif %}>Scout</option>
-                          <option value="ANALYST" {% if member.role == 'ANALYST' %}selected{% endif %}>Analyst</option>
-                        </select>
-                        <button class="w-10 h-10 rounded-lg bg-delta-danger/10 text-delta-danger hover:bg-delta-danger hover:text-white transition btn-remove-member" data-member-id="{{ member.id }}" data-user-id="{{ member.user_id }}" data-username="{{ member.username }}" title="Remove member"><i class="fas fa-user-minus"></i></button>
-                      </div>
-                      {% endif %}
-                    </div>
-
-                    <!-- Permission Matrix -->
-                    <div class="mt-6 grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div class="p-4 rounded-xl border border-white/10 bg-white/5">
-                        <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-3">Roster</div>
-                        <div class="space-y-3">
-                          <label class="flex items-center justify-between text-xs text-slate-300"><span>Edit roster</span><input type="checkbox" {% if member.is_ceo %}checked{% endif %} class="track-change"></label>
-                          <label class="flex items-center justify-between text-xs text-slate-300"><span>Approve transfers</span><input type="checkbox" {% if member.is_ceo %}checked{% endif %} class="track-change"></label>
-                          <label class="flex items-center justify-between text-xs text-slate-300"><span>Emergency subs</span><input type="checkbox" {% if member.is_ceo %}checked{% endif %} class="track-change"></label>
-                        </div>
-                      </div>
-                      <div class="p-4 rounded-xl border border-white/10 bg-white/5">
-                        <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-3">Treasury</div>
-                        <div class="space-y-3">
-                          <label class="flex items-center justify-between text-xs text-slate-300"><span>Withdraw funds</span><input type="checkbox" class="track-change"></label>
-                          <label class="flex items-center justify-between text-xs text-slate-300"><span>Approve payouts</span><input type="checkbox" {% if member.is_ceo %}checked{% endif %} class="track-change"></label>
-                          <label class="flex items-center justify-between text-xs text-slate-300"><span>Edit split rules</span><input type="checkbox" {% if member.is_ceo %}checked{% endif %} class="track-change"></label>
-                        </div>
-                      </div>
-                      <div class="p-4 rounded-xl border border-white/10 bg-white/5">
-                        <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-3">Operations</div>
-                        <div class="space-y-3">
-                          <label class="flex items-center justify-between text-xs text-slate-300"><span>Accept scrims</span><input type="checkbox" {% if member.is_ceo %}checked{% endif %} class="track-change"></label>
-                          <label class="flex items-center justify-between text-xs text-slate-300"><span>Resolve disputes</span><input type="checkbox" {% if member.is_ceo %}checked{% endif %} class="track-change"></label>
-                          <label class="flex items-center justify-between text-xs text-slate-300"><span>Manage sponsors</span><input type="checkbox" {% if member.is_ceo %}checked{% endif %} class="track-change"></label>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                  {% empty %}
-                  <div class="text-center py-12 text-slate-500">
-                    <i class="fas fa-users text-3xl mb-3 opacity-30"></i>
-                    <p class="text-sm font-bold uppercase tracking-widest">No staff members</p>
-                    <p class="text-[10px] mt-1">Appoint staff to delegate organization management.</p>
-                  </div>
-                  {% endfor %}
-                </div>
-              </div>
-
-                  <!-- Approval Rules -->
-                  <div class="p-6 bg-black/40 rounded-2xl border border-white/5">
-                    <div class="flex items-center justify-between mb-4">
-                      <div>
-                        <div class="text-sm font-bold text-white">High-risk action approvals</div>
-                        <div class="text-[10px] text-slate-500 font-mono mt-1">Define how many approvals are required before execution</div>
-                      </div>
-                      <span class="chip gold"><i class="fas fa-user-shield"></i> 2-Man Rule</span>
-                    </div>
-
-                    <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
-                      <div class="p-4 rounded-xl border border-white/10 bg-white/5">
-                        <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-3">Treasury withdrawal</div>
-                        <select class="corp-input track-change">
-                          <option>None</option>
-                          <option selected>1 Approval (Finance/CEO)</option>
-                          <option>2 Approvals (2-of-3)</option>
-                          <option>CEO only</option>
-                        </select>
-                        <div class="mt-3 text-[10px] text-slate-500">Applies to cash-out & gateway payouts.</div>
-                      </div>
-
-                      <div class="p-4 rounded-xl border border-white/10 bg-white/5">
-                        <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-3">Player kick</div>
-                        <select class="corp-input track-change">
-                          <option selected>None</option>
-                          <option>1 Approval (Manager)</option>
-                          <option>2 Approvals (Manager + Captain)</option>
-                          <option>CEO only</option>
-                        </select>
-                        <div class="mt-3 text-[10px] text-slate-500">Prevents abuse; logs reason in audit.</div>
-                      </div>
-
-                      <div class="p-4 rounded-xl border border-white/10 bg-white/5">
-                        <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold mb-3">Transfer approval</div>
-                        <select class="corp-input track-change">
-                          <option>Auto (if above min buyout)</option>
-                          <option selected>Manager approval</option>
-                          <option>CEO approval</option>
-                          <option>2 Approvals (CEO + Manager)</option>
-                        </select>
-                        <div class="mt-3 text-[10px] text-slate-500">Syncs with your buyout thresholds.</div>
-                      </div>
-                    </div>
-                  </div>
-            </div>
-          </section>
-
-          <!-- FINANCE -->
-          <section id="finance" class="section-tab space-y-8">
-            <div class="glass-panel p-8 rounded-2xl">
-              <div class="flex items-center justify-between gap-4 mb-8">
-                <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                  <span class="w-1 h-5 bg-delta-gold"></span> Payouts and treasury
-                </h2>
-                <span class="chip gold"><i class="fas fa-coins"></i> Treasury</span>
-              </div>
-
-              <div class="space-y-8">
-                <!-- Global Split + Currency -->
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
-                  <div class="space-y-4">
-                    <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Default prize split</label>
-                    <div class="relative pt-1">
-                      <div class="flex mb-2 items-center justify-between">
-                        <div>
-                          <span class="text-xs font-semibold inline-block py-1 px-2 uppercase rounded-full text-delta-gold bg-delta-gold/10 border border-delta-gold/20">
-                            Organization Take: <span id="orgTakeLabel">{{ org_take_pct }}</span>%
-                          </span>
-                        </div>
-                        <div class="text-right">
-                          <span class="text-xs font-semibold inline-block text-delta-electric">
-                            Players: <span id="playerTakeLabel">{{ player_take_pct }}</span>%
-                          </span>
-                        </div>
-                      </div>
-                      <input id="splitRange" type="range" min="0" max="100" value="{{ org_take_pct }}" class="w-full h-2 bg-white/10 rounded-lg appearance-none cursor-pointer accent-delta-gold track-change" name="org_take">
-                    </div>
-                    <p class="text-[10px] text-slate-500 leading-relaxed italic">Automated prize disbursements can inherit this split unless overridden per squad.</p>
-                  </div>
-
-                  <div class="space-y-4">
-                    <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Primary ledger currency</label>
-                    <select class="corp-input appearance-none cursor-pointer track-change">
-                      <option {% if organization.profile.currency == 'BDT' or not organization.profile.currency %}selected{% endif %}>BDT - Bangladeshi Taka (default)</option>
-                      <option {% if organization.profile.currency == 'USD' %}selected{% endif %}>USD - United States Dollar</option>
-                    </select>
-                    <p class="text-[10px] text-slate-500">Visual currency on match winnings, salaries, invoices, and reports.</p>
-                  </div>
-                </div>
-
-                <!-- Per-Team Prize Split Overrides -->
-                <div class="pt-8 border-t border-white/5">
-                  <div class="flex items-center justify-between mb-5">
-                    <label class="text-xs font-bold text-white uppercase tracking-widest">Per-team prize split overrides</label>
-                    <span class="chip electric"><i class="fas fa-sliders"></i> Overrides</span>
-                  </div>
-
-                  <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                    <div class="flex items-center justify-between mb-4">
-                      <div>
-                        <div class="text-sm font-bold text-white">Dynamic rules</div>
-                        <div class="text-[10px] text-slate-500 font-mono mt-1">Example: Protocol V 90/10, Syntax FC 100/0</div>
-                      </div>
-                      <button class="px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-white/10 transition">
-                        <i class="fas fa-plus mr-2"></i> Add rule
-                      </button>
-                    </div>
-
-                    <div class="space-y-3">
-                      <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-                        {% for squad in squads %}
-                        <select class="corp-input track-change">
-                          <option selected>{{ squad.team_name }}</option>
-                        </select>
-                        {% empty %}
-                        <select class="corp-input"><option>No teams yet</option></select>
-                        {% endfor %}
-                        <input type="number" min="0" max="100" value="10" class="corp-input track-change" placeholder="Org %">
-                        <input type="number" min="0" max="100" value="90" class="corp-input track-change" placeholder="Player %">
-                        <select class="corp-input track-change">
-                          <option selected>Apply: All Prize Pools</option>
-                          <option>Apply: Tournament Winnings Only</option>
-                          <option>Apply: Scrim Rewards Only</option>
-                        </select>
-                      </div>
-                    </div>
-
-                  </div>
-                </div>
-
-                <!-- Payroll -->
-                <div class="pt-8 border-t border-white/5">
-                  <div class="flex items-center justify-between mb-5">
-                    <label class="text-xs font-bold text-white uppercase tracking-widest">Dynamic payroll</label>
-                    <span class="chip gold"><i class="fas fa-calendar-check"></i> Automation</span>
-                  </div>
-
-                  <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                      <div class="text-sm font-bold text-white">Pay frequency</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">How often salaries are disbursed</div>
-                      <select class="corp-input mt-4 track-change">
-                        <option>Weekly</option>
-                        <option selected>Monthly</option>
-                        <option>Quarterly</option>
-                      </select>
-                    </div>
-
-                    <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                      <div class="text-sm font-bold text-white">Auto-pay day</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Day of month (1-28 recommended)</div>
-                      <input type="number" min="1" max="28" value="25" class="corp-input mt-4 track-change">
-                    </div>
-
-                    <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                      <div class="text-sm font-bold text-white">Payroll safety</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Auto-freeze when treasury below threshold</div>
-                      <input type="number" value="15000" class="corp-input mt-4 track-change" placeholder="Freeze below (BDT)">
-                    </div>
-                  </div>
-
-                  <div class="mt-6 p-6 bg-black/40 border border-white/5 rounded-2xl">
-                    <div class="flex items-center justify-between mb-4">
-                      <div>
-                        <div class="text-sm font-bold text-white">Per-squad salary pools</div>
-                        <div class="text-[10px] text-slate-500 font-mono mt-1">Monthly pools used by payroll engine</div>
-                      </div>
-                      <button class="px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-white/10 transition">
-                        <i class="fas fa-plus mr-2"></i> Add pool
-                      </button>
-                    </div>
-
-                    <div class="space-y-3">
-                      <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                        {% for squad in squads %}
-                        <select class="corp-input track-change">
-                          <option selected>{{ squad.team_name }}</option>
-                        </select>
-                        {% empty %}
-                        <select class="corp-input"><option>No teams yet</option></select>
-                        {% endfor %}
-                        <input type="number" value="40000" class="corp-input track-change" placeholder="Pool Amount (BDT)">
-                        <select class="corp-input track-change">
-                          <option selected>Distribution: Manual per player</option>
-                          <option>Distribution: Equal split</option>
-                          <option>Distribution: Performance weighted</option>
-                        </select>
-                      </div>
-                    </div>
-
-                  </div>
-                </div>
-
-                <!-- Ledger + History -->
-                <div class="pt-8 border-t border-white/5">
-                  <div class="flex items-center justify-between mb-5">
-                    <label class="text-xs font-bold text-white uppercase tracking-widest">Multi-ledger history</label>
-                    <span class="chip electric"><i class="fas fa-receipt"></i> Last 5</span>
-                  </div>
-
-                  <div class="p-6 bg-black/40 border border-white/5 rounded-2xl overflow-hidden">
-                    <table class="mini-table">
-                      <thead>
-                        <tr>
-                          <th>Date</th>
-                          <th>Type</th>
-                          <th>Reference</th>
-                          <th class="text-right">Amount</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td>Jan 26, 2026</td>
-                          <td><span class="chip electric">Inflow</span></td>
-                          <td class="text-slate-300">Prize Pool — Valorant Weekly Cup</td>
-                          <td class="text-right text-delta-success font-bold">+ 12,000 BDT</td>
-                        </tr>
-                        <tr>
-                          <td>Jan 25, 2026</td>
-                          <td><span class="chip gold">Outflow</span></td>
-                          <td class="text-slate-300">Payroll — Protocol V</td>
-                          <td class="text-right text-delta-danger font-bold">- 8,000 BDT</td>
-                        </tr>
-                        <tr>
-                          <td>Jan 24, 2026</td>
-                          <td><span class="chip electric">Inflow</span></td>
-                          <td class="text-slate-300">Sponsor Deposit — Logitech</td>
-                          <td class="text-right text-delta-success font-bold">+ 30,000 BDT</td>
-                        </tr>
-                        <tr>
-                          <td>Jan 22, 2026</td>
-                          <td><span class="chip gold">Outflow</span></td>
-                          <td class="text-slate-300">Staff Payout — Manager</td>
-                          <td class="text-right text-delta-danger font-bold">- 2,500 BDT</td>
-                        </tr>
-                        <tr>
-                          <td>Jan 20, 2026</td>
-                          <td><span class="chip danger">Penalty</span></td>
-                          <td class="text-slate-300">Dispute Fine — Match Forfeit</td>
-                          <td class="text-right text-delta-danger font-bold">- 1,000 BDT</td>
-                        </tr>
-                      </tbody>
-                    </table>
-
-                    <div class="flex flex-wrap gap-3 mt-5">
-                      <button class="px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-white/10 transition">
-                        <i class="fas fa-file-export mr-2"></i> Export CSV
-                      </button>
-                      <button class="px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-white/10 transition">
-                        <i class="fas fa-tag mr-2"></i> Manage tags
-                      </button>
-                      <button class="px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-white/10 transition">
-                        <i class="fas fa-filter mr-2"></i> Filters
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Payout Channels + Policy -->
-                <div class="pt-8 border-t border-white/5 space-y-6">
-                  <div class="flex items-center justify-between">
-                    <label class="text-xs font-bold text-white uppercase tracking-widest">External payout channels</label>
-                    <span class="chip gold"><i class="fas fa-shield"></i> Policy</span>
-                  </div>
-
-                  <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                    <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                      <div class="text-sm font-bold text-white">Withdrawal approvals</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Multi-approval reduces fraud risk</div>
-                      <select class="corp-input mt-4 track-change">
-                        <option>None</option>
-                        <option selected>1 Approval (Finance/CEO)</option>
-                        <option>2-of-3 Multi-Approval</option>
-                        <option>CEO only</option>
-                      </select>
-                    </div>
-
-                    <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                      <div class="text-sm font-bold text-white">Daily withdrawal cap</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Hard ceiling per 24h window</div>
-                      <input type="number" value="50000" class="corp-input mt-4 track-change" placeholder="Cap (BDT)">
-                    </div>
-
-                    <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                      <div class="text-sm font-bold text-white">Payout freeze</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Emergency stop for all payouts</div>
-                      <div class="flex items-center justify-between mt-4 p-3 bg-white/5 border border-white/10 rounded-xl">
-                        <span class="text-xs text-slate-300">Freeze outgoing payments</span>
-                        <label class="inline-flex items-center cursor-pointer">
-                          <input type="checkbox" class="toggle-checkbox hidden track-change">
-                          <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                            <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                          </div>
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="flex items-center justify-between p-4 bg-delta-base border border-white/5 rounded-xl group hover:border-delta-gold/30 transition">
-                    <div class="flex items-center gap-4">
-                      <div class="w-10 h-10 rounded bg-[#E2136E] flex items-center justify-center font-bold text-white">bK</div>
-                      <div>
-                        <h4 class="text-sm font-bold">Mobile Banking: bKash</h4>
-                        <p class="text-[10px] text-slate-500 font-mono">**** **** 5928 (Personal)</p>
-                      </div>
-                    </div>
-                    <button class="text-xs text-delta-gold font-bold uppercase hover:underline">Manage</button>
-                  </div>
-
-                  <div class="flex items-center justify-between p-4 bg-delta-base border border-white/5 rounded-xl group hover:border-delta-gold/30 transition">
-                    <div class="flex items-center gap-4">
-                      <div class="w-10 h-10 rounded bg-blue-600 flex items-center justify-center text-white"><i class="fas fa-university"></i></div>
-                      <div>
-                        <h4 class="text-sm font-bold text-slate-400">Bank Transfer: BEFTN/Wire</h4>
-                        <p class="text-[10px] text-slate-600 font-mono">Not configured</p>
-                      </div>
-                    </div>
-                    <button class="text-xs text-delta-electric font-bold uppercase hover:underline">Link account</button>
-                  </div>
-
-                  <div class="flex items-center justify-between p-4 bg-delta-base border border-white/5 rounded-xl group hover:border-delta-gold/30 transition">
-                    <div class="flex items-center gap-4">
-                      <div class="w-10 h-10 rounded bg-[#ff5722] flex items-center justify-center text-white font-bold">N</div>
-                      <div>
-                        <h4 class="text-sm font-bold text-slate-400">Mobile Banking: Nagad</h4>
-                        <p class="text-[10px] text-slate-600 font-mono">Not configured</p>
-                      </div>
-                    </div>
-                    <button class="text-xs text-delta-electric font-bold uppercase hover:underline">Link account</button>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- SPONSORS -->
-          <section id="sponsors" class="section-tab space-y-8">
-            <div class="glass-panel p-8 rounded-2xl">
-              <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                  <span class="w-1 h-5 bg-delta-gold"></span> Sponsors
-                </h2>
-                <span class="chip gold"><i class="fas fa-handshake"></i> Whitelist</span>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <div class="text-sm font-bold text-white">Enable sponsor slots</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Display sponsors on org + sub-team pages</div>
-                    </div>
-                    <label class="inline-flex items-center cursor-pointer">
-                      <input type="checkbox" checked class="toggle-checkbox hidden track-change">
-                      <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                        <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <div class="text-sm font-bold text-white">Auto-apply sponsor to sub-teams</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Inheritance rules per team can override</div>
-                    </div>
-                    <label class="inline-flex items-center cursor-pointer">
-                      <input type="checkbox" checked class="toggle-checkbox hidden track-change">
-                      <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                        <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mt-8 pt-8 border-t border-white/5">
-                <div class="flex items-center justify-between mb-4">
-                  <label class="text-xs font-bold text-white uppercase tracking-widest">Active sponsors</label>
-                  <button class="px-4 py-2 bg-delta-gold/10 text-delta-gold border border-delta-gold/20 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-delta-gold hover:text-black transition">
-                    <i class="fas fa-plus mr-2"></i> Add sponsor
-                  </button>
-                </div>
-
-                <div class="space-y-3">
-                  <div class="flex items-center justify-between p-5 rounded-2xl bg-black/40 border border-white/5">
-                    <div class="flex items-center gap-4">
-                      <div class="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
-                        <i class="fas fa-keyboard text-delta-gold text-xl"></i>
-                      </div>
-                      <div>
-                        <div class="text-white font-bold">Logitech</div>
-                        <div class="text-[10px] text-slate-500 font-mono">Category: Peripherals • Tier: Primary</div>
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <button class="px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">Visibility</button>
-                      <button class="px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">Edit</button>
-                    </div>
-                  </div>
-
-                  <div class="flex items-center justify-between p-5 rounded-2xl bg-black/40 border border-white/5 opacity-70">
-                    <div class="flex items-center gap-4">
-                      <div class="w-12 h-12 rounded-xl bg-white/5 border border-white/10 flex items-center justify-center">
-                        <i class="fas fa-bolt text-delta-electric text-xl"></i>
-                      </div>
-                      <div>
-                        <div class="text-white font-bold">Energy partner (draft)</div>
-                        <div class="text-[10px] text-slate-500 font-mono">Category: Beverage • Tier: Secondary</div>
-                      </div>
-                    </div>
-                    <div class="flex items-center gap-2">
-                      <button class="px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">Visibility</button>
-                      <button class="px-3 py-2 text-[10px] font-bold uppercase bg-white/5 border border-white/10 rounded-lg hover:bg-white/10 transition">Edit</button>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Conflict Whitelist / Blocklist -->
-              <div class="mt-10 pt-8 border-t border-white/5">
-                <div class="flex items-center justify-between mb-5">
-                  <label class="text-xs font-bold text-white uppercase tracking-widest">Sponsor conflicts</label>
-                  <span class="chip danger"><i class="fas fa-ban"></i> Blocklist</span>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                    <div class="text-sm font-bold text-white">Blocked brands</div>
-                    <div class="text-[10px] text-slate-500 font-mono mt-1">Example: block Razer if sponsored by Logitech</div>
-
-                    <div class="mt-4 space-y-3">
-                      <div class="flex items-center gap-3">
-                        <input type="text" class="corp-input track-change" placeholder="Add brand name (e.g., Razer)">
-                        <button class="px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-white/10 transition">
-                          Add
-                        </button>
-                      </div>
-
-                      <div class="flex flex-wrap gap-2">
-                        <span class="chip danger"><i class="fas fa-xmark"></i> Razer</span>
-                        <span class="chip danger"><i class="fas fa-xmark"></i> SteelSeries</span>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                    <div class="text-sm font-bold text-white">Blocked categories</div>
-                    <div class="text-[10px] text-slate-500 font-mono mt-1">Optional: ban entire sponsor categories</div>
-
-                    <div class="mt-4 space-y-3">
-                      <select class="corp-input track-change">
-                        <option>Alcohol</option>
-                        <option>Adult products</option>
-                        <option>Tobacco / vape</option>
-                        <option selected>Competitor peripherals</option>
-                      </select>
-                      <div class="flex items-center justify-between p-3 bg-white/5 border border-white/10 rounded-xl">
-                        <span class="text-xs text-slate-300">Enforce on sub-team pages</span>
-                        <label class="inline-flex items-center cursor-pointer">
-                          <input type="checkbox" checked class="toggle-checkbox hidden track-change">
-                          <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                            <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                          </div>
-                        </label>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-              </div>
-            </div>
-          </section>
-
-          <!-- MEDIA -->
-          <section id="media" class="section-tab space-y-8">
-            <div class="glass-panel p-8 rounded-2xl">
-              <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                  <span class="w-1 h-5 bg-delta-electric"></span> Media and streaming
-                </h2>
-                <span class="chip electric"><i class="fas fa-video"></i> Integrations</span>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="space-y-2">
-                  <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Org Twitch channel</label>
-                  <input type="text" name="twitch_url" class="corp-input track-change" placeholder="https://twitch.tv/yourorg" value="">
-                </div>
-
-                <div class="space-y-2">
-                  <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Org YouTube channel</label>
-                  <input type="text" name="youtube_url" class="corp-input track-change" placeholder="https://youtube.com/@yourorg" value="{{ organization.profile.youtube|default:'' }}">
-                </div>
-
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl md:col-span-2">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <div class="text-sm font-bold text-white">Auto-feature live players</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">When org members stream, feature them on org page</div>
-                    </div>
-                    <label class="inline-flex items-center cursor-pointer">
-                      <input type="checkbox" checked class="toggle-checkbox hidden track-change">
-                      <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                        <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl md:col-span-2">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <div class="text-sm font-bold text-white">Auto-post match results as highlights</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Creates a community post after verified match completion</div>
-                    </div>
-                    <label class="inline-flex items-center cursor-pointer">
-                      <input type="checkbox" class="toggle-checkbox hidden track-change">
-                      <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                        <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl md:col-span-2">
-                  <div class="flex items-center justify-between mb-4">
-                    <div>
-                      <div class="text-sm font-bold text-white">Overlay sponsor routing</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Choose which sponsor badges appear on stream overlays</div>
-                    </div>
-                    <span class="chip gold"><i class="fas fa-layer-group"></i> Visibility</span>
-                  </div>
-
-                  <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <label class="flex items-center justify-between p-3 bg-white/5 border border-white/10 rounded-xl text-xs text-slate-300">
-                      <span>Org page</span>
-                      <input type="checkbox" checked class="track-change">
-                    </label>
-                    <label class="flex items-center justify-between p-3 bg-white/5 border border-white/10 rounded-xl text-xs text-slate-300">
-                      <span>Team pages</span>
-                      <input type="checkbox" checked class="track-change">
-                    </label>
-                    <label class="flex items-center justify-between p-3 bg-white/5 border border-white/10 rounded-xl text-xs text-slate-300">
-                      <span>Stream overlay</span>
-                      <input type="checkbox" class="track-change">
-                    </label>
-                  </div>
-
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- NOTIFICATIONS -->
-          <section id="notifications" class="section-tab space-y-8">
-            <div class="glass-panel p-8 rounded-2xl">
-              <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                  <span class="w-1 h-5 bg-delta-electric"></span> Notifications
-                </h2>
-                <span class="chip electric"><i class="fas fa-bell"></i> Routing</span>
-              </div>
-
-              <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                <div class="flex items-center justify-between mb-4">
-                  <div>
-                    <div class="text-sm font-bold text-white">Channels</div>
-                    <div class="text-[10px] text-slate-500 font-mono mt-1">Select delivery channels per event type</div>
-                  </div>
-                  <span class="chip gold"><i class="fas fa-satellite-dish"></i> Multi-channel</span>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-                  <label class="flex items-center justify-between p-3 bg-white/5 border border-white/10 rounded-xl text-xs text-slate-300">
-                    <span>In-App</span>
-                    <input type="checkbox" checked class="track-change">
-                  </label>
-                  <label class="flex items-center justify-between p-3 bg-white/5 border border-white/10 rounded-xl text-xs text-slate-300">
-                    <span>Email</span>
-                    <input type="checkbox" checked class="track-change">
-                  </label>
-                  <label class="flex items-center justify-between p-3 bg-white/5 border border-white/10 rounded-xl text-xs text-slate-300">
-                    <span>SMS</span>
-                    <input type="checkbox" class="track-change">
-                  </label>
-                  <label class="flex items-center justify-between p-3 bg-white/5 border border-white/10 rounded-xl text-xs text-slate-300">
-                    <span>Discord webhook</span>
-                    <input type="checkbox" class="track-change">
-                  </label>
-                </div>
-
-                <div class="mt-6 grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div class="space-y-2">
-                    <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Quiet hours</label>
-                    <div class="grid grid-cols-2 gap-3">
-                      <input type="time" class="corp-input track-change" value="23:00">
-                      <input type="time" class="corp-input track-change" value="08:00">
-                    </div>
-                    <p class="text-[10px] text-slate-500">Non-critical notifications are delayed during quiet hours.</p>
-                  </div>
-
-                  <div class="space-y-2">
-                    <label class="text-[10px] font-bold text-slate-500 uppercase tracking-widest">Escalation timeout</label>
-                    <select class="corp-input track-change">
-                      <option>Off</option>
-                      <option>30 minutes</option>
-                      <option>2 hours</option>
-                      <option selected>24 hours</option>
-                    </select>
-                    <p class="text-[10px] text-slate-500">If unresolved (dispute, withdrawal pending), escalate to CEO.</p>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mt-8 pt-8 border-t border-white/5">
-                <div class="flex items-center justify-between mb-4">
-                  <label class="text-xs font-bold text-white uppercase tracking-widest">Event routing</label>
-                  <span class="chip electric"><i class="fas fa-diagram-project"></i> Roles</span>
-                </div>
-
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl overflow-hidden">
-                  <table class="mini-table">
-                    <thead>
-                      <tr>
-                        <th>Event</th>
-                        <th>Scouts</th>
-                        <th>Managers</th>
-                        <th>CEO</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td class="text-slate-200">New application</td>
-                        <td><input type="checkbox" checked class="track-change"></td>
-                        <td><input type="checkbox" class="track-change"></td>
-                        <td><input type="checkbox" class="track-change"></td>
-                      </tr>
-                      <tr>
-                        <td class="text-slate-200">Match result posted</td>
-                        <td><input type="checkbox" class="track-change"></td>
-                        <td><input type="checkbox" checked class="track-change"></td>
-                        <td><input type="checkbox" class="track-change"></td>
-                      </tr>
-                      <tr>
-                        <td class="text-slate-200">Dispute opened</td>
-                        <td><input type="checkbox" class="track-change"></td>
-                        <td><input type="checkbox" checked class="track-change"></td>
-                        <td><input type="checkbox" checked class="track-change"></td>
-                      </tr>
-                      <tr>
-                        <td class="text-slate-200">Treasury withdrawal</td>
-                        <td><input type="checkbox" class="track-change"></td>
-                        <td><input type="checkbox" checked class="track-change"></td>
-                        <td><input type="checkbox" checked class="track-change"></td>
-                      </tr>
-                      <tr>
-                        <td class="text-slate-200">Sponsor added/changed</td>
-                        <td><input type="checkbox" class="track-change"></td>
-                        <td><input type="checkbox" checked class="track-change"></td>
-                        <td><input type="checkbox" checked class="track-change"></td>
-                      </tr>
-                    </tbody>
-                  </table>
-
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- GOVERNANCE -->
-          <section id="governance" class="section-tab space-y-8">
-            <div class="glass-panel p-8 rounded-2xl">
-              <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                  <span class="w-1 h-5 bg-delta-gold"></span> Rules and security
-                </h2>
-                <span class="chip gold"><i class="fas fa-lock"></i> Zero trust</span>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <div class="text-sm font-bold text-white">Require 2FA for sensitive actions</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Withdrawals, ownership transfer, org purge, template edits</div>
-                    </div>
-                    <label class="inline-flex items-center cursor-pointer">
-                      <input type="checkbox" checked class="toggle-checkbox hidden track-change">
-                      <div class="w-12 h-6 bg-white/10 rounded-full relative transition-all toggle-label">
-                        <div class="absolute w-5 h-5 bg-white rounded-full top-0.5 left-0.5 transition-all"></div>
-                      </div>
-                    </label>
-                  </div>
-                </div>
-
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <div class="text-sm font-bold text-white">Session revoke</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Log out all devices connected to org admin accounts</div>
-                    </div>
-                    <button class="px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-white/10 transition">
-                      Revoke all
-                    </button>
-                  </div>
-                </div>
-
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl md:col-span-2">
-                  <div class="flex items-center justify-between mb-4">
-                    <div>
-                      <div class="text-sm font-bold text-white">IP allowlist (enterprise)</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Restrict admin actions to known networks (optional)</div>
-                    </div>
-                    <span class="chip electric"><i class="fas fa-network-wired"></i> Advanced</span>
-                  </div>
-
-                  <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-                    <input type="text" class="corp-input track-change" placeholder="Add IP/CIDR (e.g., 103.12.34.0/24)">
-                    <select class="corp-input track-change">
-                      <option selected>Applies: Admin Actions</option>
-                      <option>Applies: All Logins</option>
-                      <option>Applies: Treasury Only</option>
-                    </select>
-                    <button class="px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-white/10 transition">
-                      Add
-                    </button>
-                  </div>
-
-                  <div class="mt-4 flex flex-wrap gap-2">
-                    <span class="chip electric"><i class="fas fa-network-wired mr-1"></i> 103.12.34.0/24 <button class="ml-2 text-delta-danger hover:text-red-400"><i class="fas fa-xmark"></i></button></span>
-                    <span class="chip electric"><i class="fas fa-network-wired mr-1"></i> 45.11.92.10 <button class="ml-2 text-delta-danger hover:text-red-400"><i class="fas fa-xmark"></i></button></span>
-                  </div>
-                </div>
-
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl md:col-span-2">
-                  <div class="flex items-center justify-between">
-                    <div>
-                      <div class="text-sm font-bold text-white">Soft delete grace window</div>
-                      <div class="text-[10px] text-slate-500 font-mono mt-1">Allow restore of accidental deletions within window (recommended)</div>
-                    </div>
-                    <select class="corp-input w-[220px] track-change">
-                      <option>Off</option>
-                      <option>1 hour</option>
-                      <option>6 hours</option>
-                      <option selected>24 hours</option>
-                      <option>72 hours</option>
-                    </select>
-                  </div>
-
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- VERIFICATION -->
-          <section id="verification" class="section-tab space-y-8">
-            <div class="glass-panel p-8 rounded-2xl relative overflow-hidden">
-
-              <div class="relative z-10 max-w-3xl">
-                <div class="flex items-center justify-between gap-4 mb-6">
-                  <div>
-                    <h2 class="text-2xl font-tech font-bold text-white uppercase mb-2">Verification</h2>
-                    <p class="text-sm text-slate-400 leading-relaxed">
-                      Verified organizations show a badge on their public page. Submit your documents here and follow the review.
-                    </p>
-                  </div>
-                  <span class="chip gold"><i class="fas fa-check-double"></i> Tiered</span>
-                </div>
-
-                <div class="p-6 bg-delta-gold/5 border border-delta-gold/30 rounded-2xl flex items-center gap-6 mb-8 shadow-glow-gold/10">
-                  <div class="w-16 h-16 rounded-full bg-delta-gold flex items-center justify-center text-black text-2xl"><i class="fas fa-hourglass-half"></i></div>
-                  <div>
-                    <h4 class="text-delta-gold font-bold uppercase tracking-widest text-sm">Action required</h4>
-                    <p class="text-xs text-white">Your business documents have not been submitted.</p>
-                    <div class="mt-2 flex flex-wrap gap-2">
-                      <span class="chip"><i class="fas fa-circle"></i> Status: NOT SUBMITTED</span>
-                      <span class="chip gold"><i class="fas fa-medal"></i> Tier: None</span>
-                    </div>
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div class="p-5 border border-white/10 rounded-2xl hover:border-delta-gold cursor-pointer transition bg-black/30">
-                    <div class="flex justify-between items-center">
-                      <div class="flex items-center gap-3">
-                        <i class="fas fa-file-pdf text-slate-500"></i>
-                        <div>
-                          <div class="text-sm text-white font-bold">Trade license / incorporation PDF</div>
-                          <div class="text-[10px] text-slate-500 font-mono mt-1">Status: Missing</div>
-                        </div>
-                      </div>
-                      <i class="fas fa-upload text-xs text-slate-600"></i>
-                    </div>
-                    <div class="mt-4 grid grid-cols-2 gap-3">
-                      <div class="space-y-1">
-                        <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Expiry</div>
-                        <input type="date" class="corp-input track-change">
-                      </div>
-                      <div class="space-y-1">
-                        <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Reminder</div>
-                        <select class="corp-input track-change">
-                          <option>Off</option>
-                          <option>7 days before</option>
-                          <option selected>30 days before</option>
-                          <option>60 days before</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div class="p-5 border border-white/10 rounded-2xl hover:border-delta-gold cursor-pointer transition bg-black/30">
-                    <div class="flex justify-between items-center">
-                      <div class="flex items-center gap-3">
-                        <i class="fas fa-id-card text-slate-500"></i>
-                        <div>
-                          <div class="text-sm text-white font-bold">Founder's NID / passport copy</div>
-                          <div class="text-[10px] text-slate-500 font-mono mt-1">Status: Missing</div>
-                        </div>
-                      </div>
-                      <i class="fas fa-upload text-xs text-slate-600"></i>
-                    </div>
-                    <div class="mt-4 grid grid-cols-2 gap-3">
-                      <div class="space-y-1">
-                        <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Document type</div>
-                        <select class="corp-input track-change">
-                          <option selected>NID</option>
-                          <option>Passport</option>
-                        </select>
-                      </div>
-                      <div class="space-y-1">
-                        <div class="text-[10px] text-slate-500 uppercase tracking-widest font-bold">Review priority</div>
-                        <select class="corp-input track-change">
-                          <option>Standard</option>
-                          <option selected>High</option>
-                        </select>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <!-- Document History -->
-                <div class="mt-10 pt-8 border-t border-white/5">
-                  <div class="flex items-center justify-between mb-4">
-                    <label class="text-xs font-bold text-white uppercase tracking-widest">Document history</label>
-                    <span class="chip electric"><i class="fas fa-clock-rotate-left"></i> Immutable</span>
-                  </div>
-
-                  <div class="p-6 bg-black/40 border border-white/5 rounded-2xl overflow-hidden">
-                    <table class="mini-table">
-                      <thead>
-                        <tr>
-                          <th>Date</th>
-                          <th>Document</th>
-                          <th>Status</th>
-                          <th>Notes</th>
-                        </tr>
-                      </thead>
-                      <tbody>
-                        <tr>
-                          <td>—</td>
-                          <td class="text-slate-200">Trade license</td>
-                          <td><span class="chip danger">Missing</span></td>
-                          <td class="text-slate-500">Upload required</td>
-                        </tr>
-                        <tr>
-                          <td>—</td>
-                          <td class="text-slate-200">Founder ID</td>
-                          <td><span class="chip danger">Missing</span></td>
-                          <td class="text-slate-500">Upload required</td>
-                        </tr>
-                      </tbody>
-                    </table>
-
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <!-- AUDIT -->
-          <section id="audit" class="section-tab space-y-8">
-            <div class="glass-panel p-8 rounded-2xl">
-              <div class="flex items-center justify-between mb-6">
-                <h2 class="text-xl font-tech font-bold text-white uppercase flex items-center gap-3">
-                  <span class="w-1 h-5 bg-delta-electric"></span> Activity log
-                </h2>
-                <span class="chip electric"><i class="fas fa-scroll"></i> Immutable</span>
-              </div>
-
-              <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                  <div class="text-sm font-bold text-white">Retention</div>
-                  <div class="text-[10px] text-slate-500 font-mono mt-1">How long logs are kept</div>
-                  <select class="corp-input mt-4 track-change">
-                    <option>30 days</option>
-                    <option selected>90 days</option>
-                    <option>180 days</option>
-                    <option>365 days</option>
-                  </select>
-                </div>
-
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                  <div class="text-sm font-bold text-white">Export</div>
-                  <div class="text-[10px] text-slate-500 font-mono mt-1">Export for compliance review</div>
-                  <button class="w-full mt-4 px-4 py-2 bg-white/5 border border-white/10 rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-white/10 transition">
-                    <i class="fas fa-file-export mr-2"></i> Export logs
-                  </button>
-                </div>
-
-                <div class="p-6 bg-black/40 border border-white/5 rounded-2xl">
-                  <div class="text-sm font-bold text-white">Filters</div>
-                  <div class="text-[10px] text-slate-500 font-mono mt-1">Action types & actors</div>
-                  <select class="corp-input mt-4 track-change">
-                    <option selected>All actions</option>
-                    <option>Treasury</option>
-                    <option>Roster</option>
-                    <option>Verification</option>
-                    <option>Sponsors</option>
-                    <option>Security</option>
-                  </select>
-                </div>
-              </div>
-
-              <div class="mt-8 p-6 bg-black/40 border border-white/5 rounded-2xl overflow-hidden">
-                <div class="flex items-center justify-between mb-4">
-                  <label class="text-xs font-bold text-white uppercase tracking-widest">Recent actions</label>
-                  <span class="chip gold"><i class="fas fa-user-clock"></i> Last 10</span>
-                </div>
-
-                <table class="mini-table">
-                  <thead>
-                    <tr>
-                      <th>Time</th>
-                      <th>Actor</th>
-                      <th>Action</th>
-                      <th>Details</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    <tr>
-                      <td>Jan 27, 2026 • 10:12</td>
-                      <td class="text-slate-200">Tactical_X</td>
-                      <td><span class="chip electric">roster.update</span></td>
-                      <td class="text-slate-400">Added player: NeoViper → Protocol V</td>
-                    </tr>
-                    <tr>
-                      <td>Jan 26, 2026 • 22:41</td>
-                      <td class="text-slate-200">CEO</td>
-                      <td><span class="chip gold">payout.split.override</span></td>
-                      <td class="text-slate-400">Protocol V split set to 90/10</td>
-                    </tr>
-                    <tr>
-                      <td>Jan 26, 2026 • 19:03</td>
-                      <td class="text-slate-200">Finance</td>
-                      <td><span class="chip gold">treasury.withdraw.request</span></td>
-                      <td class="text-slate-400">Requested 15,000 BDT via bKash</td>
-                    </tr>
-                    <tr>
-                      <td>Jan 25, 2026 • 13:20</td>
-                      <td class="text-slate-200">Manager</td>
-                      <td><span class="chip electric">sponsor.block.add</span></td>
-                      <td class="text-slate-400">Blocked brand: Razer</td>
-                    </tr>
-                    <tr>
-                      <td>Jan 24, 2026 • 09:55</td>
-                      <td class="text-slate-200">EagleEye_101</td>
-                      <td><span class="chip electric">application.stage.move</span></td>
-                      <td class="text-slate-400">Applicant #219 moved to Trial</td>
-                    </tr>
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          </section>
-
-          <!-- DANGER -->
-          <section id="danger" class="section-tab space-y-8">
-            <div class="glass-panel p-8 rounded-2xl border border-delta-danger/30">
-              <h2 class="text-xl font-tech font-bold text-delta-danger uppercase mb-6 flex items-center gap-3">
-                <span class="w-1 h-5 bg-delta-danger"></span> Danger zone
-              </h2>
-
-              <div class="space-y-6">
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 bg-delta-danger/5 border border-delta-danger/10 rounded-xl">
-                  <div class="max-w-md">
-                    <h4 class="text-white font-bold mb-1">Transfer ownership</h4>
-                    <p class="text-xs text-slate-500">Permanently transfer the Organization CEO role to another verified user. This cannot be undone.</p>
-                  </div>
-                  <button id="btnTransferOwnership" class="px-6 py-2 bg-delta-danger text-white text-[10px] font-bold uppercase rounded-lg hover:brightness-110">Initiate transfer</button>
-                </div>
-
-                <div class="flex flex-col md:flex-row md:items-center justify-between gap-6 p-6 bg-delta-danger/10 border border-delta-danger/30 rounded-xl">
-                  <div class="max-w-md">
-                    <h4 class="text-delta-danger font-bold mb-1 uppercase">Decommission organization</h4>
-                    <p class="text-xs text-slate-500">Immediately disband all sub-teams, lock the treasury, and delete all competitive history. All assets will be purged from the {{ brand.name }} network.</p>
-                    <div class="mt-3 flex flex-wrap gap-2">
-                      <span class="chip danger"><i class="fas fa-triangle-exclamation"></i> Irreversible</span>
-                      <span class="chip"><i class="fas fa-scroll"></i> Logged</span>
-                      <span class="chip"><i class="fas fa-key"></i> 2FA Required</span>
-                    </div>
-                  </div>
-                  <button id="btnDecommission" class="px-6 py-2 border border-delta-danger text-delta-danger text-[10px] font-bold uppercase rounded-lg hover:bg-delta-danger hover:text-white transition">Full purge</button>
-                </div>
-              </div>
-            </div>
-          </section>
-
+    <a class="ocs-btn" href="{% url 'organizations:organization_detail' org_slug=organization.slug %}">View public page</a>
+  </header>
+
+  <div class="ocs-layout">
+    <nav class="ocs-nav" aria-label="Settings sections">
+      <a href="#profile" data-ocs-tab="profile">Profile</a>
+      <a href="#brand" data-ocs-tab="brand">Brand</a>
+      <a href="#links" data-ocs-tab="links">Links</a>
+      <a href="#teams" data-ocs-tab="teams">Teams <span class="ocs-nav__n">{{ active_teams_count }}</span></a>
+      <a href="#staff" data-ocs-tab="staff">Staff <span class="ocs-nav__n">{{ staff_members|length }}</span></a>
+      <a href="#recruiting" data-ocs-tab="recruiting">Recruiting{% if p.is_recruiting %} <span class="ocs-nav__on" title="On" aria-label="On"></span>{% endif %}</a>
+      <a href="#payouts" data-ocs-tab="payouts">Payouts</a>
+      <a href="#verification" data-ocs-tab="verification">Verification</a>
+      <a href="#danger" data-ocs-tab="danger" class="ocs-nav__danger">Danger zone</a>
+    </nav>
+
+    <div class="ocs-panes">
+
+      {# ---------------- Profile ---------------- #}
+      <section class="ocs-pane" id="pane-profile" data-ocs-pane="profile" aria-labelledby="h-profile">
+        <div class="ocs-pane__head">
+          <h2 id="h-profile">Profile</h2>
+          <p>How your organization appears on its public page and in search.</p>
         </div>
-      </div>
-  </main>{% endblock %}
+        <form class="ocs-form" data-ocs-form="Profile" novalidate>
+          <div class="ocs-row">
+            <label class="ocs-row__label" for="f-name">Name</label>
+            <div class="ocs-row__ctl"><input class="ocs-input" id="f-name" name="name" value="{{ organization.name }}" maxlength="100" required></div>
+          </div>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><label for="f-tag">Tag</label><span>2 to 6 letters or numbers, shown next to your name.</span></div>
+            <div class="ocs-row__ctl"><input class="ocs-input ocs-input--short" id="f-tag" name="tag" value="{{ p.tag }}" maxlength="6" placeholder="TTN" autocomplete="off"></div>
+          </div>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><label for="f-about">About</label><span>A few lines about who you are and what you play.</span></div>
+            <div class="ocs-row__ctl">
+              <textarea class="ocs-input" id="f-about" name="description" rows="5" maxlength="2000" data-count>{{ organization.description }}</textarea>
+              <span class="ocs-count" aria-live="polite"></span>
+            </div>
+          </div>
+          <div class="ocs-row">
+            <label class="ocs-row__label" for="f-type">Type</label>
+            <div class="ocs-row__ctl">
+              <span class="ocs-select"><select class="ocs-input" id="f-type" name="organization_type">
+                <option value="club"{% if p.organization_type == 'club' or not p %} selected{% endif %}>Esports club</option>
+                <option value="pro"{% if p.organization_type == 'pro' %} selected{% endif %}>Pro organization</option>
+                <option value="guild"{% if p.organization_type == 'guild' %} selected{% endif %}>Community guild</option>
+              </select></span>
+            </div>
+          </div>
+          <div class="ocs-row">
+            <label class="ocs-row__label" for="f-year">Founded</label>
+            <div class="ocs-row__ctl"><input class="ocs-input ocs-input--short" id="f-year" name="founded_year" type="number" inputmode="numeric" min="1990" max="{% now 'Y' %}" value="{{ p.founded_year|default_if_none:'' }}" placeholder="{% now 'Y' %}"></div>
+          </div>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><span class="ocs-row__lbl">Based in</span><span>City and country, shown under your name.</span></div>
+            <div class="ocs-row__ctl ocs-row__ctl--pair">
+              <input class="ocs-input" name="hq_city" value="{{ p.hq_city }}" maxlength="100" placeholder="City" aria-label="City">
+              <span class="ocs-select"><select class="ocs-input" name="region_code" aria-label="Country">
+                {% for code, label in countries %}<option value="{{ code }}"{% if p.region_code == code %} selected{% endif %}>{{ label }}</option>{% endfor %}
+              </select></span>
+            </div>
+          </div>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><label for="f-email">Business email</label><span>Shown as "Email us" when you're recruiting.</span></div>
+            <div class="ocs-row__ctl"><input class="ocs-input" id="f-email" name="business_email" type="email" value="{{ p.business_email }}" placeholder="team@yourorg.com" autocomplete="email"></div>
+          </div>
+          <div class="ocs-row">
+            <label class="ocs-row__label" for="f-web">Website</label>
+            <div class="ocs-row__ctl"><input class="ocs-input" id="f-web" name="website" type="url" value="{{ organization.website }}" placeholder="https://yourorg.com"></div>
+          </div>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><span class="ocs-row__lbl">Page address</span><span>Ask support if you need to change it.</span></div>
+            <div class="ocs-row__ctl">
+              <div class="ocs-copy"><span>{{ request.get_host }}/orgs/{{ organization.slug }}/</span><button type="button" class="ocs-btn ocs-btn--sm" data-ocs-copy="{{ request.scheme }}://{{ request.get_host }}/orgs/{{ organization.slug }}/">Copy</button></div>
+            </div>
+          </div>
+          {% include "organizations/org/_settings_save.html" %}
+        </form>
+      </section>
+
+      {# ---------------- Brand ---------------- #}
+      <section class="ocs-pane" id="pane-brand" data-ocs-pane="brand" aria-labelledby="h-brand" hidden>
+        <div class="ocs-pane__head">
+          <h2 id="h-brand">Brand</h2>
+          <p>Your crest, banner and colour. The colour tints your public page.</p>
+        </div>
+        <form class="ocs-form" data-ocs-form="Brand" novalidate>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><span class="ocs-row__lbl">Crest</span><span>Square image, at least 256 by 256 pixels.</span></div>
+            <div class="ocs-row__ctl">
+              <label class="ocs-upload">
+                <span class="ocs-upload__img ocs-upload__img--crest" data-ocs-preview="logo">{% if organization.logo %}<img src="{{ organization.logo|safe_file_url }}" alt="">{% endif %}</span>
+                <span class="ocs-upload__txt"><strong>Upload a crest</strong><span>PNG, JPG or WebP</span></span>
+                <input type="file" name="logo" accept="image/png,image/jpeg,image/webp" class="ocs-sr">
+              </label>
+            </div>
+          </div>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><span class="ocs-row__lbl">Banner</span><span>Wide image behind your name, about 1600 by 400 pixels.</span></div>
+            <div class="ocs-row__ctl">
+              <label class="ocs-upload ocs-upload--wide">
+                <span class="ocs-upload__img ocs-upload__img--banner" data-ocs-preview="banner">{% if organization.banner %}<img src="{{ organization.banner|safe_file_url }}" alt="">{% endif %}</span>
+                <span class="ocs-upload__txt"><strong>Upload a banner</strong><span>PNG, JPG or WebP</span></span>
+                <input type="file" name="banner" accept="image/png,image/jpeg,image/webp" class="ocs-sr">
+              </label>
+            </div>
+          </div>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><label for="f-color">Brand colour</label><span>Used for the stripe, crest ring and accents on your page.</span></div>
+            <div class="ocs-row__ctl">
+              <div class="ocs-color">
+                <input type="color" id="f-color" value="{{ p.brand_color|default:'#CFA75A' }}" aria-label="Pick a colour" data-ocs-color>
+                <input class="ocs-input ocs-input--short" name="brand_color" value="{{ p.brand_color|default:'#CFA75A' }}" maxlength="7" pattern="#[0-9A-Fa-f]{6}" aria-label="Hex colour" data-ocs-hex>
+                <span class="ocs-color__sample" aria-hidden="true"><i></i>{{ organization.name|truncatechars:18 }}</span>
+              </div>
+            </div>
+          </div>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><label for="f-enforce">Teams use the organization crest</label><span>While this is on, team owners can't upload their own logo or colours.</span></div>
+            <div class="ocs-row__ctl"><label class="ocs-switch"><input type="checkbox" id="f-enforce" name="enforce_brand"{% if organization.enforce_brand %} checked{% endif %}><span></span></label></div>
+          </div>
+          {% include "organizations/org/_settings_save.html" %}
+        </form>
+      </section>
+
+      {# ---------------- Links ---------------- #}
+      <section class="ocs-pane" id="pane-links" data-ocs-pane="links" aria-labelledby="h-links" hidden>
+        <div class="ocs-pane__head">
+          <h2 id="h-links">Links</h2>
+          <p>Where fans and players can find you. Filled links appear under Follow on your page.</p>
+        </div>
+        <form class="ocs-form" data-ocs-form="Links" novalidate>
+          <div class="ocs-row"><label class="ocs-row__label" for="l-discord"><i class="fab fa-discord" aria-hidden="true"></i>Discord invite</label><div class="ocs-row__ctl"><input class="ocs-input" id="l-discord" name="discord_link" type="url" value="{{ p.discord_link }}" placeholder="https://discord.gg/yourorg"></div></div>
+          <div class="ocs-row"><label class="ocs-row__label" for="l-x"><svg class="ocs-x" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.2-8.3L2 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.6z"/></svg>X handle</label><div class="ocs-row__ctl"><div class="ocs-prefix"><span>@</span><input class="ocs-input" id="l-x" name="twitter" value="{{ organization.twitter }}" maxlength="16" placeholder="yourorg"></div></div></div>
+          <div class="ocs-row"><label class="ocs-row__label" for="l-ig"><i class="fab fa-instagram" aria-hidden="true"></i>Instagram</label><div class="ocs-row__ctl"><div class="ocs-prefix"><span>@</span><input class="ocs-input" id="l-ig" name="instagram" value="{{ p.instagram }}" maxlength="100" placeholder="yourorg"></div></div></div>
+          <div class="ocs-row"><label class="ocs-row__label" for="l-fb"><i class="fab fa-facebook" aria-hidden="true"></i>Facebook page</label><div class="ocs-row__ctl"><input class="ocs-input" id="l-fb" name="facebook" type="url" value="{{ p.facebook }}" placeholder="https://facebook.com/yourorg"></div></div>
+          <div class="ocs-row"><label class="ocs-row__label" for="l-yt"><i class="fab fa-youtube" aria-hidden="true"></i>YouTube</label><div class="ocs-row__ctl"><input class="ocs-input" id="l-yt" name="youtube" type="url" value="{{ p.youtube }}" placeholder="https://youtube.com/@yourorg"></div></div>
+          <div class="ocs-row"><label class="ocs-row__label" for="l-tw"><i class="fab fa-twitch" aria-hidden="true"></i>Twitch</label><div class="ocs-row__ctl"><input class="ocs-input" id="l-tw" name="twitch" type="url" value="{{ p.twitch }}" placeholder="https://twitch.tv/yourorg"></div></div>
+          {% include "organizations/org/_settings_save.html" %}
+        </form>
+      </section>
+
+      {# ---------------- Teams ---------------- #}
+      <section class="ocs-pane" id="pane-teams" data-ocs-pane="teams" aria-labelledby="h-teams" hidden>
+        <div class="ocs-pane__head ocs-pane__head--row">
+          <div>
+            <h2 id="h-teams">Teams</h2>
+            <p>Every team your organization owns. You and your managers can run each one from its Team HQ.</p>
+          </div>
+          <a class="ocs-btn ocs-btn--primary" href="{% url 'organizations:team_create' %}">New team</a>
+        </div>
+        {% if squads %}
+        <ul class="ocs-list">
+          {% for squad in squads %}
+          <li class="ocs-item">
+            <span class="ocs-item__crest">{% if squad.team.logo %}<img src="{{ squad.team.logo|safe_file_url }}" alt="">{% else %}{{ squad.team.tag|default:squad.team_name|slice:":2"|upper }}{% endif %}</span>
+            <span class="ocs-item__body">
+              <span class="ocs-item__name">{{ squad.team_name }}</span>
+              <span class="ocs-item__meta">{{ squad.game_label }}<span>{{ squad.team.member_total|default:0 }} player{{ squad.team.member_total|pluralize }}</span>{% if squad.team.is_recruiting %}<span class="ocs-pill ocs-pill--ok">Recruiting</span>{% endif %}{% if squad.team.roster_locked %}<span class="ocs-pill">Roster locked</span>{% endif %}</span>
+            </span>
+            <span class="ocs-item__acts">
+              <a class="ocs-btn ocs-btn--sm" href="{{ squad.team.get_absolute_url }}">Page</a>
+              <a class="ocs-btn ocs-btn--sm ocs-btn--primary" href="{{ squad.team.get_absolute_url }}manage/">Team HQ</a>
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+        {% else %}
+        <div class="ocs-empty"><p class="ocs-empty__t">No teams yet</p><p>Create a team and pick {{ organization.name }} as its owner.</p></div>
+        {% endif %}
+      </section>
+
+      {# ---------------- Staff ---------------- #}
+      <section class="ocs-pane" id="pane-staff" data-ocs-pane="staff" aria-labelledby="h-staff" hidden>
+        <div class="ocs-pane__head">
+          <h2 id="h-staff">Staff</h2>
+          <p>People who help run the organization. They show under Leadership on your page.</p>
+        </div>
+        <ul class="ocs-list" data-ocs-staff>
+          {% for m in staff_members %}
+          <li class="ocs-item" data-member="{{ m.id|default_if_none:'' }}" data-username="{{ m.username }}">
+            <img class="ocs-item__av" src="{{ m.avatar|safe_file_url:'/static/img/user_avatar/default-avatar.png' }}" alt="">
+            <span class="ocs-item__body">
+              <span class="ocs-item__name">{{ m.username }}</span>
+              <span class="ocs-item__meta">{% if m.is_ceo %}Full access{% else %}Joined {{ m.joined_at|date:"M Y" }}{% endif %}</span>
+            </span>
+            <span class="ocs-item__acts">
+              {% if m.is_ceo %}
+              <span class="ocs-pill ocs-pill--org">Owner</span>
+              {% elif m.role == 'MANAGER' and not is_owner %}
+              <span class="ocs-pill">Manager</span>
+              {% else %}
+              <span class="ocs-select ocs-select--sm"><select class="ocs-input" data-ocs-role aria-label="Role for {{ m.username }}">
+                {% if is_owner %}<option value="MANAGER"{% if m.role == 'MANAGER' %} selected{% endif %}>Manager</option>{% endif %}
+                <option value="SCOUT"{% if m.role == 'SCOUT' %} selected{% endif %}>Scout</option>
+                <option value="ANALYST"{% if m.role == 'ANALYST' %} selected{% endif %}>Analyst</option>
+              </select></span>
+              <button type="button" class="ocs-btn ocs-btn--sm ocs-btn--ghost-danger" data-ocs-remove>Remove</button>
+              {% endif %}
+            </span>
+          </li>
+          {% endfor %}
+        </ul>
+
+        <form class="ocs-add" data-ocs-add novalidate>
+          <h3>Add someone</h3>
+          <div class="ocs-add__row">
+            <input class="ocs-input" name="username" placeholder="OwnLobby username" autocomplete="off" aria-label="Username" required>
+            <span class="ocs-select"><select class="ocs-input" name="role" aria-label="Role">
+              {% if is_owner %}<option value="MANAGER">Manager</option>{% endif %}
+              <option value="SCOUT">Scout</option>
+              <option value="ANALYST">Analyst</option>
+            </select></span>
+            <button type="submit" class="ocs-btn ocs-btn--primary">Add</button>
+          </div>
+          <p class="ocs-err" data-ocs-err role="alert" hidden></p>
+        </form>
+
+        <div class="ocs-roles">
+          <h3>What each role can do</h3>
+          <dl>
+            <div><dt>Owner</dt><dd>Everything, including transferring or deleting the organization.</dd></div>
+            <div><dt>Manager</dt><dd>Edits these settings, runs every team's HQ, and adds or removes scouts and analysts. Only the owner can add or change managers.</dd></div>
+            <div><dt>Scout and analyst</dt><dd>Listed as staff on your page. They can't change settings or teams.</dd></div>
+          </dl>
+        </div>
+      </section>
+
+      {# ---------------- Recruiting ---------------- #}
+      <section class="ocs-pane" id="pane-recruiting" data-ocs-pane="recruiting" aria-labelledby="h-rec" hidden>
+        <div class="ocs-pane__head">
+          <h2 id="h-rec">Recruiting</h2>
+          <p>Tell players you're looking. A Recruiting card shows on your page with your Discord and email.</p>
+        </div>
+        <form class="ocs-form" data-ocs-form="Recruiting" novalidate>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><label for="r-on">We're recruiting</label><span>Turn off when your rosters are full.</span></div>
+            <div class="ocs-row__ctl"><label class="ocs-switch"><input type="checkbox" id="r-on" name="is_recruiting"{% if p.is_recruiting %} checked{% endif %}><span></span></label></div>
+          </div>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><label for="r-note">What you're looking for</label><span>Games, roles, ranks and how to apply.</span></div>
+            <div class="ocs-row__ctl">
+              <textarea class="ocs-input" id="r-note" name="recruiting_note" rows="5" maxlength="500" data-count placeholder="Looking for a Valorant IGL and two eFootball players, Diamond or above. Message us on Discord.">{{ p.recruiting_note }}</textarea>
+              <span class="ocs-count" aria-live="polite"></span>
+            </div>
+          </div>
+          {% if squads %}
+          <div class="ocs-row">
+            <div class="ocs-row__label"><span class="ocs-row__lbl">Team recruiting</span><span>Each team also has its own switch in Team HQ.</span></div>
+            <div class="ocs-row__ctl">
+              <ul class="ocs-mini">
+                {% for squad in squads %}<li><span>{{ squad.team_name }}</span>{% if squad.team.is_recruiting %}<span class="ocs-pill ocs-pill--ok">Open</span>{% else %}<span class="ocs-pill">Closed</span>{% endif %}<a href="{{ squad.team.get_absolute_url }}manage/">Change</a></li>{% endfor %}
+              </ul>
+            </div>
+          </div>
+          {% endif %}
+          {% include "organizations/org/_settings_save.html" %}
+        </form>
+      </section>
+
+      {# ---------------- Payouts ---------------- #}
+      <section class="ocs-pane" id="pane-payouts" data-ocs-pane="payouts" aria-labelledby="h-pay" hidden>
+        <div class="ocs-pane__head">
+          <h2 id="h-pay">Payouts</h2>
+          <p>How your organization handles prize money.</p>
+        </div>
+        <form class="ocs-form" data-ocs-form="Payouts" novalidate>
+          <div class="ocs-row">
+            <label class="ocs-row__label" for="p-cur">Currency</label>
+            <div class="ocs-row__ctl"><span class="ocs-select"><select class="ocs-input" id="p-cur" name="currency">
+              <option value="BDT"{% if p.currency == 'BDT' or not p %} selected{% endif %}>Bangladeshi taka (BDT)</option>
+              <option value="USD"{% if p.currency == 'USD' %} selected{% endif %}>US dollar (USD)</option>
+            </select></span></div>
+          </div>
+          <div class="ocs-row">
+            <label class="ocs-row__label" for="p-method">Preferred payout method</label>
+            <div class="ocs-row__ctl"><span class="ocs-select"><select class="ocs-input" id="p-method" name="payout_method">
+              <option value="mobile"{% if p.payout_method == 'mobile' or not p %} selected{% endif %}>Mobile banking (bKash, Nagad, Rocket)</option>
+              <option value="bank"{% if p.payout_method == 'bank' %} selected{% endif %}>Bank transfer</option>
+            </select></span></div>
+          </div>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><label for="p-split">Organization share of prize money</label><span>Your agreed cut of what your teams win. Teams see it in their HQ. OwnLobby doesn't split payouts automatically yet.</span></div>
+            <div class="ocs-row__ctl">
+              <div class="ocs-split">
+                <input type="range" id="p-split" name="org_take" min="0" max="100" step="5" value="{{ org_take_pct }}" data-ocs-split>
+                <div class="ocs-split__out"><span><strong data-ocs-org>{{ org_take_pct }}%</strong> organization</span><span><strong data-ocs-team>{{ player_take_pct }}%</strong> team</span></div>
+              </div>
+            </div>
+          </div>
+          {% include "organizations/org/_settings_save.html" %}
+        </form>
+      </section>
+
+      {# ---------------- Verification ---------------- #}
+      <section class="ocs-pane" id="pane-verification" data-ocs-pane="verification" aria-labelledby="h-ver" hidden>
+        <div class="ocs-pane__head">
+          <h2 id="h-ver">Verification</h2>
+          <p>Verified organizations get a badge on their page. OwnLobby staff review each request by hand.</p>
+        </div>
+        {% if organization.is_verified %}
+        <div class="ocs-state ocs-state--ok"><strong>Verified</strong><span>Since {{ organization.verification_date|date:"j M Y"|default:"your review" }}.</span></div>
+        {% elif p.verification_requested_at %}
+        <div class="ocs-state"><strong>Under review</strong><span>Requested {{ p.verification_requested_at|date:"j M Y" }}. We'll update this page when it's done.</span></div>
+        {% else %}
+        <form class="ocs-form" data-ocs-verify novalidate>
+          <div class="ocs-row">
+            <div class="ocs-row__label"><label for="v-note">Why should we verify you?</label><span>Links to your socials, tournaments you've played and how long you've been active.</span></div>
+            <div class="ocs-row__ctl">
+              <textarea class="ocs-input" id="v-note" name="note" rows="6" minlength="20" maxlength="1000" data-count required></textarea>
+              <span class="ocs-count" aria-live="polite"></span>
+            </div>
+          </div>
+          <div class="ocs-foot"><p class="ocs-err" data-ocs-err role="alert" hidden></p><button type="submit" class="ocs-btn ocs-btn--primary">Request verification</button></div>
+        </form>
+        {% endif %}
+      </section>
+
+      {# ---------------- Danger zone ---------------- #}
+      <section class="ocs-pane" id="pane-danger" data-ocs-pane="danger" aria-labelledby="h-danger" hidden>
+        <div class="ocs-pane__head">
+          <h2 id="h-danger">Danger zone</h2>
+          <p>{% if is_owner %}These can't be undone from here. Type the organization name to confirm.{% else %}Only the owner can transfer or delete the organization.{% endif %}</p>
+        </div>
+        {% if is_owner %}
+        <form class="ocs-danger" data-ocs-danger="transfer" novalidate>
+          <div class="ocs-danger__text"><h3>Transfer ownership</h3><p>Hand the organization to someone on your staff. You stay on as a manager.</p></div>
+          {% if transfer_candidates %}
+          <div class="ocs-danger__ctl">
+            <span class="ocs-select"><select class="ocs-input" name="membership_id" aria-label="New owner">
+              {% for m in transfer_candidates %}<option value="{{ m.id }}">{{ m.username }} ({{ m.role|title }})</option>{% endfor %}
+            </select></span>
+            <input class="ocs-input" name="confirm_name" placeholder="Type {{ organization.name }}" autocomplete="off" aria-label="Type the organization name to confirm" data-ocs-confirm>
+            <button type="submit" class="ocs-btn ocs-btn--danger" disabled>Transfer</button>
+            <p class="ocs-err" data-ocs-err role="alert" hidden></p>
+          </div>
+          {% else %}
+          <p class="ocs-quiet">Add someone to your staff first.</p>
+          {% endif %}
+        </form>
+        <form class="ocs-danger" data-ocs-danger="delete" novalidate>
+          <div class="ocs-danger__text"><h3>Delete organization</h3><p>Removes the organization page, staff list and settings for good.</p></div>
+          {% if has_any_team %}
+          <p class="ocs-quiet">Move or disband every team first. Your organization still owns {{ active_teams_count }} active team{{ active_teams_count|pluralize }}.</p>
+          {% else %}
+          <div class="ocs-danger__ctl">
+            <input class="ocs-input" name="confirm_name" placeholder="Type {{ organization.name }}" autocomplete="off" aria-label="Type the organization name to confirm" data-ocs-confirm>
+            <button type="submit" class="ocs-btn ocs-btn--danger" disabled>Delete organization</button>
+            <p class="ocs-err" data-ocs-err role="alert" hidden></p>
+          </div>
+          {% endif %}
+        </form>
+        {% endif %}
+      </section>
+
+    </div>
+  </div>
+</div>
+{% endwith %}
+{% endblock %}
 
 {% block extra_js %}
-
-  <script nonce="{{ request.csp_nonce }}">
-    // ---- Config injected from Django ----
-    const ORG_SLUG = "{{ org_slug|escapejs }}";
-    const CSRF_TOKEN = "{{ csrf_token|escapejs }}";
-
-    function getCsrfToken() {
-      if (CSRF_TOKEN && CSRF_TOKEN !== 'NOTPROVIDED') {
-        return CSRF_TOKEN;
-      }
-      const cookie = document.cookie.split(';').find(c => c.trim().startsWith('csrftoken='));
-      return cookie ? decodeURIComponent(cookie.split('=').slice(1).join('=')) : '';
-    }
-
-    function showToast(message, type) {
-      if (typeof Toastify !== 'undefined') {
-        Toastify({
-          text: message,
-          duration: 3000,
-          gravity: "top",
-          position: "right",
-          style: {
-            background: type === 'success' ? 'linear-gradient(to right, #00b09b, #96c93d)'
-                       : type === 'error' ? 'linear-gradient(to right, #ff5f6d, #ffc371)'
-                       : '#333',
-            borderRadius: '8px',
-            fontSize: '12px',
-            fontWeight: 'bold',
-            textTransform: 'uppercase',
-          },
-        }).showToast();
-      }
-    }
-
-    // ---- Unsaved changes indicator ----
-    const unsavedIndicator = document.getElementById("unsavedIndicator");
-    const saveBtn = document.getElementById("saveBtn");
-    const discardBtn = document.getElementById("discardBtn");
-
-    const trackables = () => Array.from(document.querySelectorAll(".track-change"));
-
-    function setUnsaved(state) {
-      if (!unsavedIndicator) return;
-      unsavedIndicator.textContent = state ? "Unsaved changes" : "All changes saved";
-      unsavedIndicator.classList.toggle("text-delta-gold", state);
-      unsavedIndicator.classList.toggle("text-slate-300", !state);
-    }
-
-    trackables().forEach(el => {
-      el.addEventListener("input", () => setUnsaved(true));
-      el.addEventListener("change", () => setUnsaved(true));
-    });
-
-    // ---- Save button → POST to API ----
-    if (saveBtn) {
-      saveBtn.addEventListener("click", async () => {
-        const payload = {};
-        trackables().forEach(el => {
-          if (!el.name) return;
-          if (el.type === 'checkbox') {
-            payload[el.name] = el.checked;
-          } else if (el.type === 'range') {
-            payload[el.name] = parseInt(el.value, 10);
-          } else if (el.tagName === 'TEXTAREA') {
-            payload[el.name] = el.value;
-          } else if (el.tagName === 'SELECT') {
-            // Extract currency code from "BDT - Bangladeshi Taka (Default)"
-            const val = el.value || '';
-            payload[el.name] = val.split(' - ')[0].trim();
-          } else {
-            payload[el.name] = el.value;
-          }
-        });
-
-        saveBtn.disabled = true;
-        saveBtn.textContent = 'Saving...';
-
-        // Check if logo/banner files are selected
-        const logoFileInput = document.getElementById('logoFile');
-        const bannerFileInput = document.getElementById('bannerFile');
-        const hasFiles = (logoFileInput && logoFileInput.files.length > 0) || (bannerFileInput && bannerFileInput.files.length > 0);
-
-        let fetchOptions;
-        if (hasFiles) {
-          // Use FormData for multipart upload
-          const formData = new FormData();
-          Object.entries(payload).forEach(([key, val]) => {
-            if (val !== null && val !== undefined && val !== '') formData.append(key, val);
-          });
-          if (logoFileInput && logoFileInput.files[0]) formData.append('logo', logoFileInput.files[0]);
-          if (bannerFileInput && bannerFileInput.files[0]) formData.append('banner', bannerFileInput.files[0]);
-          fetchOptions = {
-            method: 'POST',
-            headers: { 'X-CSRFToken': getCsrfToken() },
-            body: formData,
-          };
-        } else {
-          fetchOptions = {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-CSRFToken': getCsrfToken(),
-            },
-            body: JSON.stringify(payload),
-          };
-        }
-
-        try {
-          const resp = await fetch(`/api/vnext/orgs/${ORG_SLUG}/settings/`, fetchOptions);
-          const data = await resp.json();
-
-          if (resp.ok && data.success) {
-            setUnsaved(false);
-            showToast('Settings saved successfully', 'success');
-          } else {
-            showToast(data.message || 'Failed to save settings', 'error');
-          }
-        } catch (err) {
-          showToast('Network error — please try again', 'error');
-        } finally {
-          saveBtn.disabled = false;
-          saveBtn.textContent = 'Save Changes';
-        }
-      });
-    }
-
-    // ---- Discard button → reload page ----
-    if (discardBtn) {
-      discardBtn.addEventListener("click", () => {
-        if (unsavedIndicator && unsavedIndicator.textContent === 'All changes saved') return;
-        window.location.reload();
-      });
-    }
-
-    // ---- Split slider labels ----
-    const splitRange = document.getElementById("splitRange");
-    const orgTakeLabel = document.getElementById("orgTakeLabel");
-    const playerTakeLabel = document.getElementById("playerTakeLabel");
-    if (splitRange && orgTakeLabel && playerTakeLabel) {
-      const syncSplit = () => {
-        const org = parseInt(splitRange.value || "0", 10);
-        const players = 100 - org;
-        orgTakeLabel.textContent = String(org);
-        playerTakeLabel.textContent = String(players);
-      };
-      splitRange.addEventListener("input", syncSplit);
-      syncSplit();
-    }
-
-    // ---- Branding preview ----
-    const logoFile = document.getElementById("logoFile");
-    const bannerFile = document.getElementById("bannerFile");
-    const logoPrev = document.getElementById("logo-prev");
-    const bannerPrev = document.getElementById("banner-prev");
-    const hubLogo = document.getElementById("hubLogo");
-    const hubBanner = document.getElementById("hubBanner");
-
-    function previewImage(fileInput, ...targets) {
-      if (!fileInput) return;
-      fileInput.addEventListener("change", () => {
-        const file = fileInput.files && fileInput.files[0];
-        if (!file) return;
-        const url = URL.createObjectURL(file);
-        targets.forEach(t => { if (t) t.src = url; });
-        setUnsaved(true);
-      });
-    }
-    previewImage(logoFile, logoPrev, hubLogo);
-    previewImage(bannerFile, bannerPrev, hubBanner);
-
-    // ---- Primary color hex ----
-    const primaryColor = document.getElementById("primaryColor");
-    const primaryHex = document.getElementById("primaryHex");
-    if (primaryColor && primaryHex) {
-      primaryColor.addEventListener("input", () => primaryHex.textContent = primaryColor.value.toUpperCase());
-    }
-
-    // ---- Staff role change ----
-    document.querySelectorAll('.staff-role-select').forEach(select => {
-      select.addEventListener('change', async function() {
-        const memberId = this.dataset.memberId;
-        const newRole = this.value;
-        try {
-          const resp = await fetch(`/api/vnext/orgs/${ORG_SLUG}/members/${memberId}/role/`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
-            body: JSON.stringify({ role: newRole }),
-          });
-          const data = await resp.json();
-          if (resp.ok && data.success) {
-            showToast(`Role updated to ${newRole}`, 'success');
-          } else {
-            showToast(data.message || 'Failed to update role', 'error');
-          }
-        } catch (err) {
-          showToast('Network error', 'error');
-        }
-      });
-    });
-
-    // ---- Remove staff member ----
-    document.querySelectorAll('.btn-remove-member').forEach(btn => {
-      btn.addEventListener('click', async function() {
-        const memberId = this.dataset.memberId;
-        const username = this.dataset.username;
-        if (!confirm(`Remove ${username} from organization? This cannot be undone.`)) return;
-        try {
-          const resp = await fetch(`/api/vnext/orgs/${ORG_SLUG}/members/${memberId}/remove/`, {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json', 'X-CSRFToken': getCsrfToken() },
-          });
-          const data = await resp.json();
-          if (resp.ok && data.success) {
-            showToast(`${username} removed`, 'success');
-            this.parentElement.closest('[data-member-id]').remove();
-          } else {
-            showToast(data.message || 'Failed to remove member', 'error');
-          }
-        } catch (err) {
-          showToast('Network error', 'error');
-        }
-      });
-    });
-
-    // ---- Tabs ----
-    function switchTab(tabId) {
-      document.querySelectorAll(".section-tab").forEach(tab => tab.classList.remove("active"));
-      document.querySelectorAll(".settings-sidebar-link").forEach(link => {
-        link.classList.remove("active");
-        link.classList.add("text-slate-400");
-      });
-
-      const targetTab = document.getElementById(tabId);
-      if (targetTab) targetTab.classList.add("active");
-
-      const activeButton = Array.from(document.querySelectorAll(".settings-sidebar-link"))
-        .find(btn => (btn.getAttribute("data-click-args") || "").includes(`"${tabId}"`));
-
-      if (activeButton) {
-        activeButton.classList.add("active");
-        activeButton.classList.remove("text-slate-400");
-      }
-
-      if (window.innerWidth < 1024) {
-        const aside = document.querySelector("aside");
-        window.scrollTo({ top: (aside ? aside.offsetTop : 0) - 100, behavior: "smooth" });
-      }
-
-      history.replaceState(null, "", "#" + tabId);
-    }
-
-    // ---- Danger Zone: Transfer Ownership ----
-    const btnTransfer = document.getElementById('btnTransferOwnership');
-    if (btnTransfer) {
-      btnTransfer.addEventListener('click', () => {
-        const targetUser = prompt('Enter the username of the new CEO to transfer ownership to:');
-        if (!targetUser || !targetUser.trim()) return;
-        if (!confirm(`WARNING: You are about to transfer CEO ownership to "${targetUser.trim()}". This is irreversible. Are you certain?`)) return;
-        showToast('Ownership transfer API is not yet available. This feature is coming soon.', 'error');
-      });
-    }
-
-    // ---- Danger Zone: Decommission Organization ----
-    const btnDecommission = document.getElementById('btnDecommission');
-    if (btnDecommission) {
-      btnDecommission.addEventListener('click', () => {
-        const orgName = prompt('To confirm decommission, type the exact organization name:');
-        if (!orgName || !orgName.trim()) return;
-        if (!confirm(`FINAL WARNING: This will permanently delete "${orgName.trim()}" and all associated data. Continue?`)) return;
-        showToast('Decommission API is not yet available. This feature is coming soon.', 'error');
-      });
-    }
-
-    window.addEventListener("DOMContentLoaded", () => {
-      const hash = window.location.hash.replace("#", "");
-      if (hash && document.getElementById(hash)) switchTab(hash);
-    });
-  </script>
+<script src="{% static 'organizations/js/org-settings.js' %}?v={{ STATIC_VERSION }}" defer></script>
 {% endblock %}

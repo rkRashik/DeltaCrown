@@ -178,7 +178,8 @@ class OrganizationAdmin(SafeUploadMixin, ModelAdmin):
     list_per_page = 25
     list_display = ['name', 'slug', 'public_id_display', 'ceo_link', 'member_count', 'team_count', 'is_verified', 'created_at']
     search_fields = ['name', 'slug', 'public_id', 'ceo__username', 'ceo__email']
-    list_filter = ['is_verified', 'created_at']
+    list_filter = ['is_verified', ('profile__verification_requested_at', admin.EmptyFieldListFilter), 'created_at']
+    actions = ['approve_verification']
     autocomplete_fields = ['ceo']
     ordering = ['-created_at']
     readonly_fields = ['public_id', 'uuid', 'id', 'created_at', 'updated_at', 'member_count', 'team_count']
@@ -223,6 +224,14 @@ class OrganizationAdmin(SafeUploadMixin, ModelAdmin):
             _member_count=Count('staff_memberships')
         )
     
+    @admin.action(description='Approve verification for selected organizations')
+    def approve_verification(self, request, queryset):
+        from django.utils import timezone
+        from apps.organizations.models.organization_profile import OrganizationProfile
+        count = queryset.update(is_verified=True, verification_date=timezone.now())
+        OrganizationProfile.objects.filter(organization__in=queryset).update(verification_requested_at=None)
+        self.message_user(request, f'{count} organization(s) verified.')
+
     def ceo_link(self, obj):
         """Display CEO with link to user admin."""
         return format_html('<a href="/admin/auth/user/{}/change/">{}</a>', obj.ceo.id, obj.ceo.username)

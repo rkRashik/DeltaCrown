@@ -12,656 +12,194 @@
 {% endblock %}
 
 {% block content %}
-<div id="org-detail-root" class="odx tl">
+{% with p=org_profile %}
+<div id="org-detail-root" class="orx tl" style="--org:{{ org_brand|default:'#CFA75A' }}">
 
-    {% if organization.banner %}
-    <div class="odx-banner"><img src="{{ organization.banner|safe_file_url }}" alt=""></div>
-    {% endif %}
-
-    <header class="odx-id{% if organization.banner %} odx-id--banner{% endif %}">
-        <div class="odx-wrap odx-id__row">
-            <div class="odx-crest">
+    {# Masthead: the organization's own colour and crest carry the page, like a club's home ground. #}
+    <header class="orx-mast{% if organization.banner %} orx-mast--banner{% endif %}">
+        {% if organization.banner %}<img class="orx-mast__bg" src="{{ organization.banner|safe_file_url }}" alt="">{% endif %}
+        <span class="orx-sash" aria-hidden="true"></span>
+        <div class="orx-wrap orx-mast__row">
+            <div class="orx-crest">
                 {% if organization.logo %}
-                <img src="{{ organization.logo|safe_file_url }}" alt="{{ organization.name }}">
+                <img src="{{ organization.logo|safe_file_url }}" alt="{{ organization.name }} crest">
                 {% else %}
-                <span aria-hidden="true">{{ organization.name|slice:":2"|upper }}</span>
+                <span aria-hidden="true">{{ p.tag|default:organization.name|slice:":3"|upper }}</span>
                 {% endif %}
             </div>
-
-            <div class="odx-id__body">
-                <h1 class="odx-name">
-                    {{ organization.name }}
+            <div class="orx-mast__body">
+                <div class="orx-mast__kicker">
+                    <span>{% if p.organization_type == "pro" %}Pro organization{% elif p.organization_type == "guild" %}Community guild{% elif p.organization_type == "club" %}Esports club{% else %}Esports organization{% endif %}</span>
                     {% if organization.is_verified %}
-                    <span class="odx-verified" title="Verified organization">
-                        <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clip-rule="evenodd"/></svg>
-                        <span class="sr-only">Verified organization</span>
-                    </span>
+                    <span class="orx-verified"><svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 1.5l2.2 1.6 2.7-.2.9 2.6 2.3 1.5-.8 2.6.8 2.6-2.3 1.5-.9 2.6-2.7-.2L10 18.5l-2.2-1.6-2.7.2-.9-2.6-2.3-1.5.8-2.6-.8-2.6 2.3-1.5.9-2.6 2.7.2zm3.7 6.2a.9.9 0 00-1.3-1.3L9 9.8 7.6 8.4a.9.9 0 00-1.3 1.3l2 2a.9.9 0 001.3 0z" clip-rule="evenodd"/></svg>Verified</span>
                     {% endif %}
-                </h1>
-                <ul class="odx-meta">
-                    {% if organization.country %}
-                    <li><img class="odx-flag" src="https://flagcdn.com/w40/{{ organization.country|lower }}.png" alt="">{{ organization.get_country_display }}</li>
-                    {% endif %}
-                    <li>Founded {% if organization.profile and organization.profile.founded_year %}{{ organization.profile.founded_year }}{% else %}{{ organization.created_at|date:"Y" }}{% endif %}</li>
-                    <li>{{ active_teams_count }} team{{ active_teams_count|pluralize }}</li>
-                    {% if organization.website %}
-                    <li><a href="{{ organization.website }}" target="_blank" rel="noopener noreferrer">{{ organization.website|slice:"8:"|truncatechars:28 }}</a></li>
-                    {% endif %}
-                </ul>
-                {% if organization.description %}
-                <p class="odx-about">{{ organization.description }}</p>
-                {% endif %}
-            </div>
-
-            <div class="odx-id__actions">
-                {% if organization.twitter or organization.discord or organization.youtube %}
-                <div class="odx-socials">
-                    {% if organization.twitter %}<a class="odx-icobtn" href="https://twitter.com/{{ organization.twitter }}" target="_blank" rel="noopener noreferrer" aria-label="X (Twitter)"><i class="fab fa-twitter" aria-hidden="true"></i></a>{% endif %}
-                    {% if organization.discord %}<a class="odx-icobtn" href="{{ organization.discord }}" target="_blank" rel="noopener noreferrer" aria-label="Discord"><i class="fab fa-discord" aria-hidden="true"></i></a>{% endif %}
-                    {% if organization.youtube %}<a class="odx-icobtn" href="{{ organization.youtube }}" target="_blank" rel="noopener noreferrer" aria-label="YouTube"><i class="fab fa-youtube" aria-hidden="true"></i></a>{% endif %}
                 </div>
-                {% endif %}
+                <h1 class="orx-name">{{ organization.name }}{% if p.tag %} <span class="orx-tag">{{ p.tag }}</span>{% endif %}</h1>
+                <ul class="orx-facts">
+                    {% if p.hq_city or org_country %}<li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.1-7-11.5A7 7 0 0119 9.5C19 14.9 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>{% if p.hq_city %}{{ p.hq_city }}{% if org_country %}, {% endif %}{% endif %}{{ org_country }}</li>{% endif %}
+                    <li><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/></svg>Founded {% if p.founded_year %}{{ p.founded_year }}{% else %}{{ organization.created_at|date:"Y" }}{% endif %}</li>
+                    {% if organization.website %}<li><a href="{{ organization.website }}" target="_blank" rel="noopener noreferrer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/></svg>{{ organization.website|slice:"8:"|cut:"www."|truncatechars:30 }}</a></li>{% endif %}
+                </ul>
+            </div>
+            <div class="orx-mast__actions">
                 {% if can_manage_org %}
-                <a class="odx-btn odx-btn--primary" href="{% url 'organizations:org_control_plane' org_slug=organization.slug %}">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15a3 3 0 100-6 3 3 0 000 6z"/><path d="M19.4 15a1.65 1.65 0 00.33 1.82l.06.06a2 2 0 11-2.83 2.83l-.06-.06a1.65 1.65 0 00-1.82-.33 1.65 1.65 0 00-1 1.51V21a2 2 0 11-4 0v-.09A1.65 1.65 0 009 19.4a1.65 1.65 0 00-1.82.33l-.06.06a2 2 0 11-2.83-2.83l.06-.06A1.65 1.65 0 004.68 15a1.65 1.65 0 00-1.51-1H3a2 2 0 110-4h.09A1.65 1.65 0 004.6 9a1.65 1.65 0 00-.33-1.82l-.06-.06a2 2 0 112.83-2.83l.06.06A1.65 1.65 0 009 4.68a1.65 1.65 0 001-1.51V3a2 2 0 114 0v.09a1.65 1.65 0 001 1.51 1.65 1.65 0 001.82-.33l.06-.06a2 2 0 112.83 2.83l-.06.06A1.65 1.65 0 0019.4 9a1.65 1.65 0 001.51 1H21a2 2 0 110 4h-.09a1.65 1.65 0 00-1.51 1z"/></svg>
+                <a class="orx-btn orx-btn--primary" href="{% url 'organizations:org_control_plane' org_slug=organization.slug %}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 11-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 11-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 11-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 110-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 112.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 114 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 112.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 110 4h-.1a1.7 1.7 0 00-1.5 1z"/></svg>
                     Manage organization
                 </a>
                 {% endif %}
+                <button type="button" class="orx-btn" data-orx-share data-url="{{ request.build_absolute_uri }}" data-title="{{ organization.name }}">
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12v7a2 2 0 002 2h12a2 2 0 002-2v-7M16 6l-4-4-4 4M12 2v14"/></svg>
+                    Share
+                </button>
             </div>
         </div>
+
+        {# Ledger: the club's numbers in one line. #}
+        <div class="orx-band"><div class="orx-wrap">
+            <dl class="orx-ledger">
+                <div><dt>Teams</dt><dd>{{ active_teams_count }}</dd></div>
+                <div><dt>Players</dt><dd>{{ player_total|default:0 }}</dd></div>
+                <div><dt>Games</dt><dd>{{ game_total|default:0 }}</dd></div>
+                <div><dt>Trophies</dt><dd>{{ org_empire_score.trophies|default:0 }}</dd></div>
+                <div><dt>Global rank</dt><dd>{% if org_empire_score.rank %}#{{ org_empire_score.rank }}{% else %}<span class="orx-ledger__none">Unranked</span>{% endif %}</dd></div>
+            </dl>
+        </div></div>
     </header>
 
-    <nav class="odx-tabs" aria-label="Organization sections">
-        <div class="odx-wrap odx-tabs__row">
-            <a href="#overview" class="nav-link active">Overview</a>
-            <a href="#teams" class="nav-link">Teams <span class="odx-count">{{ active_teams_count }}</span></a>
-            <a href="#streams" class="nav-link">Streams{% if streams %} <span class="odx-livedot" role="img" aria-label="Live now"></span>{% endif %}</a>
-            <a href="#matches" class="nav-link">Match history{% if activity_logs %} <span class="odx-count">{{ activity_logs|length }}</span>{% endif %}</a>
-            {% if can_manage_org %}<a href="#finance" class="nav-link">Treasury</a>{% endif %}
-            {% if entity_links %}
-            <span class="odx-tabs__ext">
-                {% for link in entity_links %}{% if link.url != "#teams" %}<a href="{{ link.url }}">{{ link.label }}</a>{% endif %}{% endfor %}
-            </span>
-            {% endif %}
-        </div>
-    </nav>
-
-    <div class="odx-wrap odx-grid{% if staff_members or can_manage_org %} odx-grid--rail{% endif %}">
-        <div class="odx-main">
-
-            <section id="overview" class="odx-sec" aria-label="Overview">
-                <div class="odx-stats">
-                    <div class="odx-stat">
-                        <span class="odx-stat__label">Global rank</span>
-                        {% if org_empire_score.rank %}
-                        <span class="odx-stat__value">#{{ org_empire_score.rank }}</span>
-                        {% else %}
-                        <span class="odx-stat__value odx-stat__value--none">Unranked</span>
-                        {% endif %}
-                        {% if org_empire_score.percentile %}<span class="odx-stat__note odx-up">Top {{ org_empire_score.percentile }}%</span>{% else %}<span class="odx-stat__note odx-stat__note--hint">Ranks come from tournament results</span>{% endif %}
+    <div class="orx-wrap orx-grid">
+        <main class="orx-main">
+            <section id="teams" class="orx-sec" aria-labelledby="orx-div-h">
+                <div class="orx-sec__head">
+                    <div>
+                        <h2 id="orx-div-h">Divisions</h2>
+                        <p>Every team playing under {{ organization.name }}, grouped by game.</p>
                     </div>
-                    {% if org_empire_score.total_earnings and org_empire_score.total_earnings != "N/A" and org_empire_score.total_earnings != "0" %}
-                    <div class="odx-stat">
-                        <span class="odx-stat__label">Prize earnings</span>
-                        <span class="odx-stat__value">{{ org_empire_score.total_earnings }}</span>
-                        <span class="odx-stat__note">Recorded prize money</span>
-                    </div>
-                    {% endif %}
-                    <div class="odx-stat">
-                        <span class="odx-stat__label">Teams</span>
-                        <span class="odx-stat__value">{{ active_teams_count }}</span>
-                        {% if squads %}
-                        <span class="odx-stack" aria-hidden="true">
-                            {% for squad in squads|slice:":4" %}<span class="odx-stack__item">{% if squad.team.logo %}<img src="{{ squad.team.logo|safe_file_url }}" alt="">{% else %}{{ squad.team_name|slice:":1"|upper }}{% endif %}</span>{% endfor %}
-                            {% if active_teams_count > 4 %}<span class="odx-stack__item odx-stack__more">+{{ active_teams_count|add:"-4" }}</span>{% endif %}
-                        </span>
-                        {% else %}
-                        <span class="odx-stat__note">No teams yet</span>
-                        {% endif %}
-                    </div>
-                    <div class="odx-stat">
-                        <span class="odx-stat__label">Trophies</span>
-                        <span class="odx-stat__value">{{ org_empire_score.trophies|default:"0" }}</span>
-                        <span class="odx-stat__note">{% if org_empire_score.trophies_this_season %}+{{ org_empire_score.trophies_this_season }} this season · {% endif %}{{ org_empire_score.major_titles|default:"0" }} major title{{ org_empire_score.major_titles|default:0|pluralize }}</span>
-                    </div>
+                    {% if can_manage_org %}<a class="orx-btn orx-btn--sm" href="{% url 'organizations:team_create' %}">New team</a>{% endif %}
                 </div>
+
+                {% regroup squads|dictsort:"game_label" by game_label as divisions %}
+                {% for division in divisions %}
+                <div class="orx-division">
+                    <div class="orx-division__head">
+                        {% with first=division.list.0 %}
+                        {% if first.game_icon %}<img class="orx-division__icon" src="{{ first.game_icon|safe_file_url }}" alt="">{% else %}<span class="orx-division__icon orx-division__icon--blank" aria-hidden="true">{{ first.game_short_code|default:division.grouper|slice:":2" }}</span>{% endif %}
+                        {% endwith %}
+                        <h3>{{ division.grouper }}</h3>
+                        <span class="orx-division__count">{{ division.list|length }} team{{ division.list|length|pluralize }}</span>
+                    </div>
+                    <ul class="orx-teams">
+                        {% for squad in division.list %}
+                        <li>
+                            <a class="orx-team" href="{{ squad.team.get_absolute_url }}"{% if squad.team.primary_color %} style="--team:{{ squad.team.primary_color }}"{% endif %}>
+                                <span class="orx-team__crest">
+                                    {% if squad.team.logo %}<img src="{{ squad.team.logo|safe_file_url }}" alt="">{% else %}<span aria-hidden="true">{{ squad.team.tag|default:squad.team_name|slice:":2"|upper }}</span>{% endif %}
+                                </span>
+                                <span class="orx-team__body">
+                                    <span class="orx-team__name">{{ squad.team_name }}</span>
+                                    <span class="orx-team__meta">{{ squad.team.member_total|default:0 }} player{{ squad.team.member_total|pluralize }}{% if squad.rank %}<span class="orx-team__rank">Rank #{{ squad.rank }}</span>{% endif %}</span>
+                                </span>
+                                {% if squad.team.is_recruiting %}<span class="orx-chip orx-chip--open">Recruiting</span>{% endif %}
+                                <svg class="orx-team__go" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+                            </a>
+                        </li>
+                        {% endfor %}
+                    </ul>
+                </div>
+                {% empty %}
+                <div class="orx-empty">
+                    <p class="orx-empty__title">No teams yet</p>
+                    <p>{% if can_manage_org %}Create the first team and it will show up here as a division.{% else %}{{ organization.name }} hasn't added a team yet.{% endif %}</p>
+                    {% if can_manage_org %}<a class="orx-btn orx-btn--primary" href="{% url 'organizations:team_create' %}">Create a team</a>{% endif %}
+                </div>
+                {% endfor %}
             </section>
+        </main>
 
-            <section id="teams" class="odx-sec">
-                <div class="odx-sec__head">
-                    <h2>Teams</h2>
-                    <span class="odx-sec__hint">{{ active_teams_count }} active</span>
-                </div>
-                {% if squads %}
-                <div class="odx-teams">
-                    {% for squad in squads %}
-                    <a class="odx-team" href="{% url 'organizations:org_team_detail' organization.slug squad.team_slug %}">
-                        <span class="odx-team__crest">
-                            {% if squad.team.logo %}<img src="{{ squad.team.logo|safe_file_url }}" alt="">{% else %}<span aria-hidden="true">{{ squad.team_name|slice:":2"|upper }}</span>{% endif %}
-                        </span>
-                        <span class="odx-team__body">
-                            <span class="odx-team__name">{{ squad.team_name }}</span>
-                            {% if squad.game_label and squad.game_label != "—" %}
-                            <span class="odx-team__game">
-                                {% if squad.game_icon %}<img src="{{ squad.game_icon }}" alt="">{% endif %}{{ squad.game_label }}
-                            </span>
-                            {% endif %}
-                            {% if squad.rank or squad.tier != 'UNRANKED' or squad.score %}
-                            <span class="odx-team__facts">
-                                {% if squad.rank %}<span class="odx-chip odx-chip--gold">Rank #{{ squad.rank }}</span>{% endif %}
-                                {% if squad.tier != 'UNRANKED' %}<span class="odx-chip">{{ squad.tier|title }}</span>{% endif %}
-                                {% if squad.score %}<span class="odx-chip">{{ squad.score }} {{ brand.features.ranking_points }}</span>{% endif %}
-                            </span>
-                            {% endif %}
-                        </span>
-                        <svg class="odx-team__go" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M7.3 14.7a1 1 0 010-1.4L10.6 10 7.3 6.7a1 1 0 011.4-1.4l4 4a1 1 0 010 1.4l-4 4a1 1 0 01-1.4 0z" clip-rule="evenodd"/></svg>
-                    </a>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <div class="odx-empty">
-                    <p class="odx-empty__title">No active teams yet</p>
-                    <p>{% if can_manage_org %}Add a team from Manage organization and it shows up here.{% else %}Teams this organization fields will show up here.{% endif %}</p>
-                </div>
-                {% endif %}
+        <aside class="orx-rail">
+            {% if organization.description %}
+            <section class="orx-card" aria-labelledby="orx-about-h">
+                <h2 id="orx-about-h" class="orx-card__title">About</h2>
+                <p class="orx-about">{{ organization.description|linebreaksbr }}</p>
             </section>
-
-            <section id="streams" class="odx-sec">
-                <div class="odx-sec__head">
-                    <h2>Live now</h2>
-                    {% if streams %}<span class="odx-live">Live</span>{% endif %}
-                </div>
-                {% if streams %}
-                <div class="odx-streams">
-                    {% for stream in streams %}
-                    <div class="odx-stream">
-                        <img class="odx-stream__thumb" src="{{ stream.thumbnail_url }}" alt="">
-                        <span class="odx-stream__badge">Live</span>
-                        <span class="odx-stream__viewers">{{ stream.viewers|default:"0" }} watching</span>
-                        <div class="odx-stream__foot">
-                            <img src="{{ stream.streamer_avatar }}" alt="">
-                            <span>
-                                <span class="odx-stream__name">{{ stream.streamer_name|default:"Streamer" }}</span>
-                                <span class="odx-stream__title">{{ stream.title|default:"Live stream" }}</span>
-                            </span>
-                        </div>
-                    </div>
-                    {% endfor %}
-                </div>
-                {% else %}
-                <p class="odx-quiet">Nobody from {{ organization.name }} is streaming right now.</p>
-                {% endif %}
-            </section>
-
-            <section id="matches" class="odx-sec">
-                <div class="odx-sec__head">
-                    <h2>Match history</h2>
-                </div>
-                {% if activity_logs %}
-                <div class="odx-card odx-tablewrap" role="region" aria-label="Match history" tabindex="0">
-                    <table class="odx-table">
-                        <thead>
-                            <tr><th>Result</th><th>Date</th><th>Team</th><th>Event</th><th>Opponent</th><th>Score</th><th class="odx-r">Prize</th></tr>
-                        </thead>
-                        <tbody>
-                            {% for log in activity_logs %}
-                            <tr>
-                                <td data-label="Result"><span class="odx-chip">{{ log.status }}</span></td>
-                                <td data-label="Date" class="odx-num">{{ log.date|date:"M d" }}</td>
-                                <td data-label="Team" class="odx-strong">{{ log.squad }}</td>
-                                <td data-label="Event" class="odx-mutedcell">{{ log.event }}</td>
-                                <td data-label="Opponent">{{ log.opponent }}</td>
-                                <td data-label="Score" class="odx-num odx-strong">{{ log.score }}</td>
-                                <td data-label="Prize" class="odx-num odx-r">{{ log.prize }}</td>
-                            </tr>
-                            {% endfor %}
-                        </tbody>
-                    </table>
-                </div>
-                {% else %}
-                <div class="odx-empty">
-                    <p class="odx-empty__title">No matches played yet</p>
-                    <p>Results from tournaments this organization's teams play in will be listed here.</p>
-                </div>
-                {% endif %}
-            </section>
-
-        </div>
-
-        {% if staff_members or can_manage_org %}
-        <aside class="odx-rail">
-
-            {% if can_manage_org %}
-            <div id="finance" class="odx-card odx-treasury" role="region" aria-labelledby="odx-treasury-h">
-                <div class="odx-card__head">
-                    <h3 id="odx-treasury-h">Treasury</h3>
-                    <span class="odx-tag">Staff only</span>
-                </div>
-                <span class="odx-bal__label">Available balance</span>
-                <div class="odx-bal">
-                    <span class="odx-bal__num">{{ treasury_balance|default:"0.00" }}</span>
-                    <span class="odx-bal__cur">{{ organization.profile.currency|default:"BDT" }}</span>
-                </div>
-                <dl class="odx-kv">
-                    <div><dt>Pending payouts</dt><dd>{{ pending_payouts|default:"0.00" }}</dd></div>
-                    <div><dt>Last withdrawal</dt><dd>{% if last_withdrawal_date %}{{ last_withdrawal_date|timesince }} ago{% else %}None yet{% endif %}</dd></div>
-                </dl>
-                <a class="odx-btn odx-btn--quiet odx-btn--block" href="{% url 'organizations:org_control_plane' org_slug=organization.slug %}#finance">Withdrawals and history</a>
-            </div>
             {% endif %}
 
-            <section class="odx-card" aria-labelledby="odx-staff-h">
-                <div class="odx-card__head">
-                    <h3 id="odx-staff-h">Staff</h3>
-                    {% if can_manage_org %}<button type="button" id="editStaffBtn" class="odx-link">Edit</button>{% endif %}
+            {% if p.is_recruiting %}
+            <section class="orx-card orx-card--recruit" aria-labelledby="orx-rec-h">
+                <h2 id="orx-rec-h" class="orx-card__title"><span class="orx-dot" aria-hidden="true"></span>Recruiting</h2>
+                <p class="orx-about">{% if p.recruiting_note %}{{ p.recruiting_note|linebreaksbr }}{% else %}{{ organization.name }} is looking for new players.{% endif %}</p>
+                {% if p.discord_link or p.business_email %}
+                <div class="orx-card__actions">
+                    {% if p.discord_link %}<a class="orx-btn orx-btn--sm" href="{{ p.discord_link }}" target="_blank" rel="noopener noreferrer"><i class="fab fa-discord" aria-hidden="true"></i>Ask on Discord</a>{% endif %}
+                    {% if p.business_email %}<a class="orx-btn orx-btn--sm" href="mailto:{{ p.business_email }}">Email us</a>{% endif %}
                 </div>
+                {% endif %}
+            </section>
+            {% endif %}
 
-                <ul class="odx-staff" id="staffList">
+            <section class="orx-card" aria-labelledby="orx-lead-h">
+                <div class="orx-card__head">
+                    <h2 id="orx-lead-h" class="orx-card__title">Leadership</h2>
+                    {% if can_manage_org %}<a class="orx-link" href="{% url 'organizations:org_control_plane' org_slug=organization.slug %}#staff">Manage staff</a>{% endif %}
+                </div>
+                <ul class="orx-board" id="staffList">
                     {% for staff in staff_members %}
-                    <li class="odx-person" data-member-id="{{ staff.id }}" data-member-username="{{ staff.username }}" data-member-role="{{ staff.role }}">
-                        <img class="odx-person__av{% if staff.is_ceo %} odx-person__av--ceo{% endif %}" src="{{ staff.avatar|safe_file_url:"/static/img/user_avatar/default-avatar.png" }}" alt="">
-                        <span class="odx-person__body">
-                            <span class="odx-person__name">{{ staff.username }}</span>
-                            <span class="odx-person__role{% if staff.is_ceo %} odx-person__role--ceo{% endif %}">{% if staff.is_ceo %}CEO{% else %}{{ staff.role|title }}{% endif %}</span>
+                    <li class="orx-person{% if staff.is_ceo %} orx-person--owner{% endif %}">
+                        <img class="orx-person__av" src="{{ staff.avatar|safe_file_url:"/static/img/user_avatar/default-avatar.png" }}" alt="" loading="lazy">
+                        <span class="orx-person__body">
+                            <a class="orx-person__name" href="/@{{ staff.username }}/">{{ staff.username }}</a>
+                            <span class="orx-person__role">{% if staff.is_ceo %}Owner{% else %}{{ staff.role|title }}{% endif %}</span>
                         </span>
-                        {% if can_manage_org and not staff.is_ceo %}
-                        <span class="member-actions hidden odx-person__actions">
-                            <button type="button" class="btn-change-role odx-icobtn odx-icobtn--sm" aria-label="Change role for {{ staff.username }}" title="Change role">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
-                            </button>
-                            <button type="button" class="btn-remove-member odx-icobtn odx-icobtn--sm odx-icobtn--danger" aria-label="Remove {{ staff.username }}" title="Remove">
-                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M8 6V4h8v2"/><path d="M19 6l-1 14H6L5 6"/></svg>
-                            </button>
-                        </span>
-                        {% endif %}
+                        {% if staff.is_ceo %}<svg class="orx-person__crown" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5z"/></svg>{% endif %}
                     </li>
                     {% empty %}
-                    <li class="odx-quiet">No staff listed yet.</li>
+                    <li class="orx-quiet">No staff listed yet.</li>
                     {% endfor %}
                 </ul>
-
-                {% if can_manage_org %}
-                <button type="button" id="inviteStaffBtn" class="odx-btn odx-btn--quiet odx-btn--block">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-                    Add staff member
-                </button>
-                {% endif %}
             </section>
 
-            {% if can_manage_org %}
-            <section class="odx-card" aria-labelledby="odx-todo-h">
-                <div class="odx-card__head">
-                    <h3 id="odx-todo-h">Needs attention</h3>
-                    {% if pending_actions_count %}<span class="odx-tag odx-tag--alert">{{ pending_actions_count }} new</span>{% endif %}
-                </div>
-                {% if pending_actions %}
-                <ul class="odx-todo">
-                    {% for action in pending_actions %}
-                    <li>
-                        <span class="odx-todo__msg">{{ action.message }}</span>
-                        <span class="odx-todo__when">{{ action.created_at|timesince }} ago</span>
-                    </li>
-                    {% endfor %}
+            {% if p.discord_link or organization.twitter or p.instagram or p.facebook or p.youtube or p.twitch %}
+            <section class="orx-card" aria-labelledby="orx-links-h">
+                <h2 id="orx-links-h" class="orx-card__title">Follow</h2>
+                <ul class="orx-links">
+                    {% if p.discord_link %}<li><a href="{{ p.discord_link }}" target="_blank" rel="noopener noreferrer"><i class="fab fa-discord" aria-hidden="true"></i>Discord</a></li>{% endif %}
+                    {% if organization.twitter %}<li><a href="https://x.com/{{ organization.twitter }}" target="_blank" rel="noopener noreferrer"><svg class="orx-x" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M17.8 3h3.1l-6.8 7.7L22 21h-6.2l-4.9-6.4L5.3 21H2.2l7.2-8.3L2 3h6.4l4.4 5.8zm-1.1 16.2h1.7L7.4 4.7H5.6z"/></svg>@{{ organization.twitter }}</a></li>{% endif %}
+                    {% if p.instagram %}<li><a href="{% if 'http' in p.instagram %}{{ p.instagram }}{% else %}https://instagram.com/{{ p.instagram }}{% endif %}" target="_blank" rel="noopener noreferrer"><i class="fab fa-instagram" aria-hidden="true"></i>Instagram</a></li>{% endif %}
+                    {% if p.facebook %}<li><a href="{{ p.facebook }}" target="_blank" rel="noopener noreferrer"><i class="fab fa-facebook" aria-hidden="true"></i>Facebook</a></li>{% endif %}
+                    {% if p.youtube %}<li><a href="{{ p.youtube }}" target="_blank" rel="noopener noreferrer"><i class="fab fa-youtube" aria-hidden="true"></i>YouTube</a></li>{% endif %}
+                    {% if p.twitch %}<li><a href="{{ p.twitch }}" target="_blank" rel="noopener noreferrer"><i class="fab fa-twitch" aria-hidden="true"></i>Twitch</a></li>{% endif %}
                 </ul>
-                {% else %}
-                <p class="odx-quiet odx-quiet--ok">
-                    <svg viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.7-9.3a1 1 0 00-1.4-1.4L9 10.6 7.7 9.3a1 1 0 00-1.4 1.4l2 2a1 1 0 001.4 0l4-4z" clip-rule="evenodd"/></svg>
-                    You're all caught up.
-                </p>
-                {% endif %}
             </section>
             {% endif %}
 
+            {% if entity_links %}
+            <nav class="orx-card orx-card--quiet" aria-label="Explore">
+                <ul class="orx-explore">
+                    {% for link in entity_links %}{% if link.url != "#teams" %}<li><a href="{{ link.url }}">{{ link.label }}<span>{{ link.detail }}</span></a></li>{% endif %}{% endfor %}
+                </ul>
+            </nav>
+            {% endif %}
         </aside>
-        {% endif %}
-    </div>
-
-</div>
-
-{% if can_manage_org %}
-<!-- Staff management dialogs: the page script opens and closes them by id. -->
-<div id="addMemberModal" class="odx-modal tl hidden" role="dialog" aria-modal="true" aria-labelledby="addMemberTitle">
-    <div class="odx-modal__panel">
-        <div class="odx-modal__head">
-            <h3 id="addMemberTitle">Add a staff member</h3>
-            <button type="button" class="modal-close odx-icobtn odx-icobtn--sm" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-        </div>
-        <form id="addMemberForm" class="odx-form">
-            <label class="odx-field">
-                <span>Username</span>
-                <input type="text" id="newMemberUsername" class="odx-input" placeholder="Their OwnLobby username" autocomplete="off" required>
-            </label>
-            <label class="odx-field">
-                <span>Role</span>
-                <span class="odx-select">
-                    <select id="newMemberRole" class="odx-input">
-                        <option value="MANAGER">Manager</option>
-                        <option value="SCOUT">Scout</option>
-                        <option value="ANALYST">Analyst</option>
-                    </select>
-                </span>
-            </label>
-            <div id="addMemberError" class="hidden odx-error" role="alert"></div>
-            <div class="odx-modal__actions">
-                <button type="button" class="modal-close odx-btn odx-btn--quiet">Cancel</button>
-                <button type="submit" class="odx-btn odx-btn--primary">Add to staff</button>
-            </div>
-        </form>
     </div>
 </div>
-
-<div id="changeRoleModal" class="odx-modal tl hidden" role="dialog" aria-modal="true" aria-labelledby="changeRoleTitle">
-    <div class="odx-modal__panel">
-        <div class="odx-modal__head">
-            <h3 id="changeRoleTitle">Change role</h3>
-            <button type="button" class="modal-close odx-icobtn odx-icobtn--sm" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-        </div>
-        <form id="changeRoleForm" class="odx-form">
-            <input type="hidden" id="changeMemberId">
-            <p class="odx-modal__text">New role for <strong id="changeMemberName"></strong></p>
-            <label class="odx-field">
-                <span>Role</span>
-                <span class="odx-select">
-                    <select id="changeRoleSelect" class="odx-input">
-                        <option value="MANAGER">Manager</option>
-                        <option value="SCOUT">Scout</option>
-                        <option value="ANALYST">Analyst</option>
-                    </select>
-                </span>
-            </label>
-            <div id="changeRoleError" class="hidden odx-error" role="alert"></div>
-            <div class="odx-modal__actions">
-                <button type="button" class="modal-close odx-btn odx-btn--quiet">Cancel</button>
-                <button type="submit" class="odx-btn odx-btn--primary">Save role</button>
-            </div>
-        </form>
-    </div>
-</div>
-
-<div id="removeMemberModal" class="odx-modal tl hidden" role="dialog" aria-modal="true" aria-labelledby="removeMemberTitle">
-    <div class="odx-modal__panel">
-        <div class="odx-modal__head">
-            <h3 id="removeMemberTitle">Remove from staff</h3>
-            <button type="button" class="modal-close odx-icobtn odx-icobtn--sm" aria-label="Close"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
-        </div>
-        <p class="odx-modal__text">Remove <strong id="removeMemberName"></strong> from this organization's staff? They lose staff access right away.</p>
-        <div id="removeMemberError" class="hidden odx-error" role="alert"></div>
-        <div class="odx-modal__actions">
-            <button type="button" class="modal-close odx-btn odx-btn--quiet">Cancel</button>
-            <button type="button" id="confirmRemoveBtn" class="odx-btn odx-btn--danger">Remove</button>
-        </div>
-    </div>
-</div>
-{% endif %}
-
+{% endwith %}
 {% endblock %}
 
 {% block extra_js %}
 <script nonce="{{ request.csp_nonce }}">
-    document.addEventListener('DOMContentLoaded', () => {
-
-        // --- BOOTSTRAP CONFIG ---
-        const ORG_SLUG = '{{ organization.slug }}';
-        const CAN_MANAGE = {{ can_manage_org|yesno:"true,false" }};
-        const CSRF_TOKEN = '{{ csrf_token }}';
-        let editMode = false;
-
-        // --- 1. NAVIGATION TAB FILTERING ---
-        const links = document.querySelectorAll('.nav-link');
-        const orgRoot = document.getElementById('org-detail-root');
-
-        let spyPausedUntil = 0;  // a clicked tab wins over the scroll spy while the smooth scroll runs (short pages never reach the band)
-        links.forEach(link => {
-            link.addEventListener('click', (e) => {
-                e.preventDefault();
-                spyPausedUntil = Date.now() + 1200;
-
-                // Update UI
-                links.forEach(l => {
-                    l.classList.remove('active', 'border-delta-gold', 'text-white');
-                    l.classList.add('text-slate-400', 'border-transparent');
-                });
-                e.currentTarget.classList.add('active', 'border-delta-gold', 'text-white');
-                e.currentTarget.classList.remove('text-slate-400', 'border-transparent');
-
-                // Scroll to Section
-                const targetId = e.currentTarget.getAttribute('href').substring(1);
-                const targetSection = document.getElementById(targetId);
-
-                if (targetSection) {
-                    const navHeight = 100;
-                    const targetPosition = targetSection.getBoundingClientRect().top + window.pageYOffset - navHeight;
-
-                    window.scrollTo({
-                        top: targetPosition,
-                        behavior: 'smooth'
-                    });
-                }
-            });
-        });
-
-        // --- 2. INTERSECTION OBSERVER FOR ACTIVE TAB ---
-        const sections = document.querySelectorAll('main section[id]');
-        const observerOptions = {
-            root: null,
-            rootMargin: '-100px 0px -80% 0px',
-            threshold: 0
-        };
-
-        const observer = new IntersectionObserver((entries) => {
-            if (Date.now() < spyPausedUntil) return;
-            entries.forEach(entry => {
-                if (entry.isIntersecting) {
-                    const id = entry.target.getAttribute('id');
-                    links.forEach(link => {
-                        link.classList.remove('active', 'border-delta-gold', 'text-white');
-                        link.classList.add('text-slate-400', 'border-transparent');
-                        if (link.getAttribute('href') === `#${id}`) {
-                            link.classList.add('active', 'border-delta-gold', 'text-white');
-                            link.classList.remove('text-slate-400', 'border-transparent');
-                        }
-                    });
-                }
-            });
-        }, observerOptions);
-
-        sections.forEach(section => observer.observe(section));
-
-        // --- 3. MEMBER MANAGEMENT (requires CAN_MANAGE) ---
-        if (!CAN_MANAGE) return;
-
-        // Toast helper (uses Toastify if available, falls back to alert)
-        function showToast(message, type = 'success') {
-            if (typeof Toastify === 'function') {
-                Toastify({
-                    text: message,
-                    duration: 3000,
-                    gravity: 'top',
-                    position: 'right',
-                    style: {
-                        background: type === 'success'
-                            ? 'linear-gradient(135deg, #10B981, #059669)'
-                            : 'linear-gradient(135deg, #EF4444, #DC2626)',
-                        borderRadius: '8px',
-                        fontSize: '13px',
-                        fontWeight: '600',
-                    }
-                }).showToast();
-            } else {
-                console.log(`[${type}] ${message}`);
-            }
+(() => {
+    const share = document.querySelector('[data-orx-share]');
+    if (!share) return;
+    const toast = (msg, type) => (window.DCToast && window.DCToast.show) ? window.DCToast.show(msg, type || 'success') : null;
+    share.addEventListener('click', async () => {
+        const url = share.dataset.url, title = share.dataset.title;
+        if (navigator.share) {
+            try { await navigator.share({ title, url }); } catch (e) { /* closed by the user */ }
+            return;
         }
-
-        // Modal helpers
-        function openModal(id) {
-            document.getElementById(id)?.classList.remove('hidden');
-        }
-        function closeModal(id) {
-            document.getElementById(id)?.classList.add('hidden');
-        }
-        function closeAllModals() {
-            document.querySelectorAll('#addMemberModal, #changeRoleModal, #removeMemberModal').forEach(m => m.classList.add('hidden'));
-        }
-
-        // Close modal on backdrop click or close button
-        document.querySelectorAll('.modal-close').forEach(btn => {
-            btn.addEventListener('click', closeAllModals);
-        });
-        document.querySelectorAll('#addMemberModal, #changeRoleModal, #removeMemberModal').forEach(modal => {
-            modal.addEventListener('click', (e) => {
-                if (e.target === modal) closeAllModals();
-            });
-        });
-
-        // Edit Staff toggle — show/hide action buttons
-        const editStaffBtn = document.getElementById('editStaffBtn');
-        if (editStaffBtn) {
-            editStaffBtn.addEventListener('click', () => {
-                editMode = !editMode;
-                editStaffBtn.textContent = editMode ? 'Done' : 'Edit';
-                document.querySelectorAll('.member-actions').forEach(el => {
-                    el.classList.toggle('hidden', !editMode);
-                });
-            });
-        }
-
-        // Invite Staff → open Add Member modal
-        const inviteStaffBtn = document.getElementById('inviteStaffBtn');
-        if (inviteStaffBtn) {
-            inviteStaffBtn.addEventListener('click', () => {
-                document.getElementById('newMemberUsername').value = '';
-                document.getElementById('newMemberRole').value = 'MANAGER';
-                document.getElementById('addMemberError').classList.add('hidden');
-                openModal('addMemberModal');
-            });
-        }
-
-        // Change Role buttons (delegated)
-        document.getElementById('staffList')?.addEventListener('click', (e) => {
-            const changeBtn = e.target.closest('.btn-change-role');
-            const removeBtn = e.target.closest('.btn-remove-member');
-            const memberRow = e.target.closest('[data-member-id]');
-            if (!memberRow) return;
-
-            const memberId = memberRow.dataset.memberId;
-            const username = memberRow.dataset.memberUsername;
-            const role = memberRow.dataset.memberRole;
-
-            if (changeBtn) {
-                document.getElementById('changeMemberId').value = memberId;
-                document.getElementById('changeMemberName').textContent = username;
-                document.getElementById('changeRoleSelect').value = role;
-                document.getElementById('changeRoleError').classList.add('hidden');
-                openModal('changeRoleModal');
-            }
-
-            if (removeBtn) {
-                document.getElementById('removeMemberName').textContent = username;
-                document.getElementById('removeMemberModal').dataset.memberId = memberId;
-                document.getElementById('removeMemberError').classList.add('hidden');
-                openModal('removeMemberModal');
-            }
-        });
-
-        // --- API: Add Member ---
-        document.getElementById('addMemberForm')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const errorEl = document.getElementById('addMemberError');
-            errorEl.classList.add('hidden');
-
-            const username = document.getElementById('newMemberUsername').value.trim();
-            const role = document.getElementById('newMemberRole').value;
-
-            if (!username) {
-                errorEl.textContent = 'Username is required.';
-                errorEl.classList.remove('hidden');
-                return;
-            }
-
-            try {
-                const res = await fetch(`/api/vnext/orgs/${ORG_SLUG}/members/add/`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': CSRF_TOKEN,
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    credentials: 'same-origin',
-                    body: JSON.stringify({ username, role }),
-                });
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) throw new Error(data.message || data.safe_message || 'Failed to add member');
-
-                showToast(`${username} added as ${role}`);
-                closeAllModals();
-                window.location.reload();  // Refresh to show updated server-rendered list
-            } catch (err) {
-                errorEl.textContent = err.message;
-                errorEl.classList.remove('hidden');
-            }
-        });
-
-        // --- API: Change Role ---
-        document.getElementById('changeRoleForm')?.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const errorEl = document.getElementById('changeRoleError');
-            errorEl.classList.add('hidden');
-
-            const memberId = document.getElementById('changeMemberId').value;
-            const newRole = document.getElementById('changeRoleSelect').value;
-
-            try {
-                const res = await fetch(`/api/vnext/orgs/${ORG_SLUG}/members/${memberId}/role/`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': CSRF_TOKEN,
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    credentials: 'same-origin',
-                    body: JSON.stringify({ role: newRole }),
-                });
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) throw new Error(data.message || data.safe_message || 'Failed to update role');
-
-                showToast('Role updated successfully');
-                closeAllModals();
-                window.location.reload();
-            } catch (err) {
-                errorEl.textContent = err.message;
-                errorEl.classList.remove('hidden');
-            }
-        });
-
-        // --- API: Remove Member ---
-        document.getElementById('confirmRemoveBtn')?.addEventListener('click', async () => {
-            const errorEl = document.getElementById('removeMemberError');
-            errorEl.classList.add('hidden');
-
-            const memberId = document.getElementById('removeMemberModal').dataset.memberId;
-
-            try {
-                const res = await fetch(`/api/vnext/orgs/${ORG_SLUG}/members/${memberId}/remove/`, {
-                    method: 'POST',
-                    headers: {
-                        'Content-Type': 'application/json',
-                        'X-CSRFToken': CSRF_TOKEN,
-                        'X-Requested-With': 'XMLHttpRequest',
-                    },
-                    credentials: 'same-origin',
-                });
-                const data = await res.json().catch(() => ({}));
-                if (!res.ok) throw new Error(data.message || data.safe_message || 'Failed to remove member');
-
-                showToast('Member removed');
-                closeAllModals();
-                window.location.reload();
-            } catch (err) {
-                errorEl.textContent = err.message;
-                errorEl.classList.remove('hidden');
-            }
-        });
-
+        try { await navigator.clipboard.writeText(url); toast('Link copied'); }
+        catch (e) { toast('Copy failed. Use the address bar instead.', 'error'); }
     });
+})();
 </script>
 {% endblock %}

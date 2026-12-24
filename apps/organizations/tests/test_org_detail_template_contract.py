@@ -96,20 +96,10 @@ class TestOrgDetailTemplateContracts:
                 f"Found unprotected 'Manager' reference at position {match.start()}. " \
                 f"Context: ...{context[-400:]}..."  # Show last 400 chars of context
     
-    def test_media_streams_tab_exists(self, template_content):
-        """
-        CONTRACT: Template MUST have "Media / Streams" tab in navigation.
-        
-        WHY: Requirement #4 - Add tab with red pulsing dot indicator.
-        """
-        # Check for tab link
-        assert 'Media / Streams' in template_content or 'media' in template_content.lower(), \
-            "Template must have Media / Streams tab"
-        
-        # Check for the live dot on the Streams tab
-        assert 'href="#streams"' in template_content and 'aria-label="Live now"' in template_content, \
-            "Streams tab must have a labelled live indicator"
-    
+    def test_divisions_group_teams_by_game(self, template_content):
+        """Teams render as divisions grouped by game (streams/match history were always-empty placeholders)."""
+        assert 'regroup squads' in template_content and 'by game_label' in template_content
+
     def test_settings_tab_does_not_exist(self, template_content):
         """
         CONTRACT: Template MUST NOT have "Settings" tab in navigation.
@@ -123,19 +113,10 @@ class TestOrgDetailTemplateContracts:
         assert match is None, \
             "Template must not have Settings tab. Found: " + (match.group(0) if match else "")
     
-    def test_live_now_streams_section_exists(self, template_content):
-        """
-        CONTRACT: Template MUST have "Live Now" streams section.
-        
-        WHY: Requirement #5 - Insert Live Now streams block from Additional template.
-        """
-        assert 'Live now' in template_content, \
-            "Template must have Live Now streams section"
-        
-        # Check for streams container
-        assert 'id="streams"' in template_content or 'streams' in template_content.lower(), \
-            "Template must have streams section"
-    
+    def test_org_colour_drives_the_page(self, template_content):
+        """The organization's brand colour is set on the root so the page reads as that org."""
+        assert 'style="--org:{{ org_brand' in template_content
+
     def test_squad_cards_have_igl_manager_blocks(self, template_content):
         """
         CONTRACT: Squad cards MUST have structure for IGL and Manager display.

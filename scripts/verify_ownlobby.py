@@ -26,6 +26,18 @@ BASELINE = "8270018c536df41dcd869c3f4412c3c62a1d685b"
 # signed-in user); the reset pages now use named routes instead of a hard-coded path.
 URL_TAG_PATTERN = r"{%\s*url\b.*?%}"
 REVIEWED_URL_TAGS = {
+    # Organization page rebuilt: manage link (header and Leadership) and new-team links (header and empty state).
+    "templates/organizations/org/org_detail.html": [
+        "{% url 'organizations:org_control_plane' org_slug=organization.slug %}",
+        "{% url 'organizations:team_create' %}",
+        "{% url 'organizations:team_create' %}",
+        "{% url 'organizations:org_control_plane' org_slug=organization.slug %}",
+    ],
+    # Organization settings rebuilt: public page link and new-team link; everything else posts to /api/vnext/orgs/.
+    "templates/organizations/org/org_control_plane.html": [
+        "{% url 'organizations:organization_detail' org_slug=organization.slug %}",
+        "{% url 'organizations:team_create' %}",
+    ],
     # Team page rebuilt: back link to the team list, one manage link and one sign-in link.
     "templates/organizations/team/partials/_body.html": [
         "{% url 'organizations:vnext_hub' %}",
@@ -287,6 +299,7 @@ def run(*, collect_static=False):
         "apps/tournaments/migrations/0072_clip_is_published.py",  # Public match clips: additive ClipSubmission.is_published flag, default False
         "apps/games/migrations/0015_efootball_casual_identity_defaults.py",  # OL-15: data only, eFootball identity field defaults
         "apps/user_profile/migrations/0049_userprofile_google_avatar_url.py",  # CL-08: optional Google avatar URL
+        "apps/organizations/migrations/0050_org_settings_fields.py",  # Org settings: additive profile columns (tag, twitch, recruiting, verification request), all with defaults
     }
     report["new_failures"] += [f"Unexpected migration: {name}" for name in migrations if name not in approved]
     if collect_static:

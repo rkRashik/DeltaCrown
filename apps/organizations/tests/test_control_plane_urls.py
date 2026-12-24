@@ -43,7 +43,7 @@ class TestControlPlaneTemplate:
         """Test template file exists at expected path."""
         template_path = Path(__file__).parent.parent.parent.parent / 'templates' / 'organizations' / 'org' / 'org_control_plane.html'
         assert template_path.exists(), f"Template not found: {template_path}"
-        assert template_path.stat().st_size > 100000, "Template file too small"
+        assert template_path.stat().st_size > 10000, "Template file too small"
     
     def test_template_has_unique_markers_from_raw(self):
         """Test template contains unique strings that are definitely in raw template."""
@@ -53,25 +53,10 @@ class TestControlPlaneTemplate:
         # These strings are from the raw template header section
         assert 'Organization settings' in content
         
-        # Verify all 13 tabs exist (exact names from raw template)
-        tabs = [
-            'Profile',
-            'Branding',
-            'Teams',
-            'Recruiting',
-            'Staff and roles',
-            'Treasury',
-            'Sponsors',
-            'Media and streaming',
-            'Notifications',
-            'Rules and security',
-            'Verification',
-            'Activity log',
-            'Danger zone',
-        ]
-        for tab in tabs:
-            assert tab in content, f"Missing tab: {tab}"
-    
+        # Every section backed by a real endpoint (placeholder tabs with no backend were removed)
+        for pane in ('profile', 'brand', 'links', 'teams', 'staff', 'recruiting', 'payouts', 'verification', 'danger'):
+            assert f'data-ocs-pane="{pane}"' in content, f"Missing section: {pane}"
+
     def test_template_uses_django_blocks(self):
         """Test template properly uses Django block structure."""
         template_path = Path(__file__).parent.parent.parent.parent / 'templates' / 'organizations' / 'org' / 'org_control_plane.html'
