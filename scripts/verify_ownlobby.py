@@ -37,6 +37,7 @@ REVIEWED_URL_TAGS = {
     "templates/organizations/org/org_control_plane.html": [
         "{% url 'organizations:organization_detail' org_slug=organization.slug %}",
         "{% url 'organizations:team_create' %}",
+    ],
     # Organization directory rebuilt as a league table: create link, one link per leader card and one per standings row.
     "templates/organizations/org/org_directory.html": [
         "{% url 'organizations:org_create' %}",
