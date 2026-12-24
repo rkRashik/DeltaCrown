@@ -47,6 +47,12 @@ logger = logging.getLogger(__name__)
 # Full-time screen stats beyond the form's own fields; read from the result screenshot and shown in the Match Center.
 _FOOTBALL_EXTRA_STATS = ('passes_attempted', 'fouls', 'offsides', 'corner_kicks', 'free_kicks', 'crosses',
                          'interceptions', 'tackles', 'saves')
+# Every stat on the eFootball full-time screen, with the largest value accepted.
+_FOOTBALL_STAT_LIMITS = {
+    'possession_pct': 100, 'shots': 99, 'shots_on_target': 99, 'passes_completed': 9999,
+    'pass_accuracy_pct': 100, 'passes_attempted': 9999,
+    **{key: 999 for key in _FOOTBALL_EXTRA_STATS if key != 'passes_attempted'},
+}
 
 
 _PURE_KNOCKOUT_FORMATS = frozenset({
@@ -406,28 +412,35 @@ class TOCMatchesService:
                     parsed = int(fallback)
                 return max(minimum, min(maximum, parsed))
 
-            return {
+            team = {
                 'display_name': str(side_payload.get('display_name') or '').strip()[:80],
                 'goals': _int_clamped(side_payload.get('goals'), fallback=score_fallback, maximum=99),
                 'penalties': _int_clamped(side_payload.get('penalties'), fallback=0, maximum=99),
-                'possession_pct': _int_clamped(side_payload.get('possession_pct'), maximum=100),
-                'shots': _int_clamped(side_payload.get('shots'), maximum=99),
-                'shots_on_target': _int_clamped(side_payload.get('shots_on_target'), maximum=99),
-                'passes_completed': _int_clamped(side_payload.get('passes_completed'), maximum=9999),
-                'pass_accuracy_pct': _int_clamped(side_payload.get('pass_accuracy_pct'), maximum=100),
-                **{key: _int_clamped(side_payload[key], maximum=9999 if key == 'passes_attempted' else 999)
-                   for key in _FOOTBALL_EXTRA_STATS if key in side_payload},
             }
+            # Only the stats that were entered, so "not recorded" never reads as zero in tournament totals.
+            for key, maximum in _FOOTBALL_STAT_LIMITS.items():
+                if side_payload.get(key) not in (None, ''):
+                    team[key] = _int_clamped(side_payload[key], maximum=maximum)
+            attempted, completed = team.get('passes_attempted'), team.get('passes_completed')
+            if attempted and completed is not None and completed <= attempted:
+                team['pass_accuracy_pct'] = round(completed * 100 / attempted)
+            return team
 
         team1 = _team(payload.get('team1'), match.participant1_score or 0)
         team2 = _team(payload.get('team2'), match.participant2_score or 0)
+        # ft = full time, aet = after extra time, pens = shoot-out (scores level, shoot-out decides).
+        decided_by = str(payload.get('decided_by') or '').lower()
+        if decided_by not in ('ft', 'aet', 'pens'):
+            decided_by = 'pens' if payload.get('has_penalties') or team1['penalties'] or team2['penalties'] else 'ft'
+        if decided_by != 'pens':
+            team1['penalties'] = team2['penalties'] = 0
 
         lobby_info = dict(match.lobby_info or {})
         lobby_info['football_stats'] = {
             'team1': team1,
             'team2': team2,
-            'has_penalties': bool(payload.get('has_penalties'))
-                or team1['penalties'] > 0 or team2['penalties'] > 0,
+            'has_penalties': decided_by == 'pens',
+            'decided_by': decided_by,
             'updated_at': timezone.now().isoformat(),
             'updated_by': int(user_id) if user_id else None,
         }

@@ -25,7 +25,7 @@ const HubEngine = (() => {
   const BROKEN_AVATAR_CACHE_KEY = 'hub_broken_avatar_urls';
   const HUB_TABS = new Set([
     'overview', 'announcements', 'matches', 'squad', 'schedule',
-    'bracket', 'standings', 'results-achievements', 'prizes', 'resources',
+    'bracket', 'standings', 'stats', 'results-achievements', 'prizes', 'resources',
     'clips', 'participants', 'rulebook', 'support',
   ]);
   const TAB_ALIASES = {

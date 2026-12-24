@@ -211,6 +211,12 @@
         {% include "tournaments/hub/_tab_standings.html" %}
       </div>
 
+      {% if hub_stats %}
+      <div id="hub-tab-stats" class="hub-tab-content">
+        {% include "tournaments/hub/_tab_stats.html" %}
+      </div>
+      {% endif %}
+
       {% comment %}Tab: Results & Achievements{% endcomment %}
       <div id="hub-tab-results-achievements" class="hub-tab-content">
         {% include "tournaments/hub/_tab_results_achievements.html" %}

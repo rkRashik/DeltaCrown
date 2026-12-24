@@ -1176,13 +1176,28 @@
     var nameB = ($('#score-label-b') || {}).textContent || 'Side B';
     if (!a || !b || a.value === '' || b.value === '') { out.textContent = 'Enter both scores to record the result.'; out.dataset.state = 'empty'; return; }
     var pick = sel ? sel.value : '';
+    var ending = currentEnding();
+    var level = Number(a.value) === Number(b.value);
+    if (ending === 'pens' && pick !== 'a' && pick !== 'b') {
+      var k1 = readPens(1), k2 = readPens(2);
+      if (!level) { out.textContent = 'A shoot-out only follows a level score.'; out.dataset.state = 'warn'; }
+      else if (k1 == null || k2 == null) { out.textContent = 'Enter the shoot-out score.'; out.dataset.state = 'warn'; }
+      else if (k1 === k2) { out.textContent = 'The shoot-out cannot end level.'; out.dataset.state = 'warn'; }
+      else { out.textContent = 'Winner: ' + (k1 > k2 ? nameA : nameB) + ' on penalties (' + k1 + '–' + k2 + ')'; out.dataset.state = 'ok'; }
+      return;
+    }
+    if (!level && pick !== 'a' && pick !== 'b' && pick !== 'draw') {
+      out.textContent = 'Winner: ' + (Number(a.value) > Number(b.value) ? nameA : nameB) + (ending === 'aet' ? ' after extra time' : '');
+      out.dataset.state = 'ok';
+      return;
+    }
     if (pick === 'a' || pick === 'b') {
       out.textContent = 'Winner: ' + (pick === 'a' ? nameA : nameB) + (Number(a.value) === Number(b.value) ? ' (level score, winner chosen below)' : '');
       out.dataset.state = 'ok';
     } else if (pick === 'draw') {
       out.textContent = 'Draw'; out.dataset.state = 'ok';
     } else {
-      out.textContent = 'Level score: open "Winner override" and pick who goes through (penalties).';
+      out.textContent = $('#score-ending') && !$('#score-ending').hidden ? 'Level score: choose Penalties and enter the shoot-out.' : 'Level score: open "Winner override" and pick who goes through.';
       out.dataset.state = 'warn';
     }
   }
@@ -1741,12 +1756,149 @@
   }
 
   // Full-time screen stats that have no input of their own: kept from the screenshot read (or the saved match) and sent on save.
-  var FOOTBALL_EXTRA_KEYS = ['passes_attempted', 'fouls', 'offsides', 'corner_kicks', 'free_kicks', 'crosses', 'interceptions', 'tackles', 'saves'];
-  var footballExtra = { t1: {}, t2: {} };
-  function _pickExtra(src) {
-    var out = {};
-    FOOTBALL_EXTRA_KEYS.forEach(function (k) { if (src && src[k] != null) out[k] = src[k]; });
-    return out;
+  // eFootball full-time screen, top to bottom (TCR-17). auto: worked out from other rows, not typed.
+  var FOOTBALL_FIELDS = [
+    { key: 'possession_pct', label: 'Possession', max: 100, pct: true },
+    { key: 'shots', label: 'Shots', max: 99 },
+    { key: 'shots_on_target', label: 'Shots on target', max: 99 },
+    { key: 'fouls', label: 'Fouls', max: 99 },
+    { key: 'offsides', label: 'Offsides', max: 99 },
+    { key: 'corner_kicks', label: 'Corner kicks', max: 99 },
+    { key: 'free_kicks', label: 'Free kicks', max: 99 },
+    { key: 'passes_attempted', label: 'Passes', max: 9999 },
+    { key: 'passes_completed', label: 'Successful passes', max: 9999 },
+    { key: 'pass_accuracy_pct', label: 'Pass accuracy', pct: true, auto: true },
+    { key: 'crosses', label: 'Crosses', max: 999 },
+    { key: 'interceptions', label: 'Interceptions', max: 999 },
+    { key: 'tackles', label: 'Tackles', max: 999 },
+    { key: 'saves', label: 'Saves', max: 999 },
+  ];
+  var matchEnding = 'ft';
+  var legacyPassAccuracy = { 1: null, 2: null };
+
+  function fsInput(key, side) { return document.querySelector('#score-football-grid [data-fs="' + key + '"][data-side="' + side + '"]'); }
+  function fsRead(key, side) {
+    var el = fsInput(key, side);
+    if (!el || el.value === '') return null;
+    var n = parseInt(el.value, 10);
+    return Number.isFinite(n) ? n : null;
+  }
+  function readPens(side) {
+    var el = document.getElementById('score-football-t' + side + '-pens');
+    if (!el || el.value === '') return null;
+    var n = parseInt(el.value, 10);
+    return Number.isFinite(n) && n >= 0 ? n : null;
+  }
+
+  function buildFootballGrid(nameA, nameB) {
+    var grid = document.getElementById('score-football-grid');
+    if (!grid) return;
+    grid.dataset.nameA = nameA;
+    grid.dataset.nameB = nameB;
+    var cell = function (f, side) {
+      var who = side === 1 ? nameA : nameB;
+      if (f.auto) return '<output class="toc-fs__auto" data-fs-out="' + f.key + '" data-side="' + side + '" aria-label="' + esc(who + ' ' + f.label.toLowerCase()) + '">–</output>';
+      return '<span class="toc-fs__in"><input type="number" min="0" max="' + f.max + '" inputmode="numeric" data-fs="' + f.key + '" data-side="' + side + '" aria-label="' + esc(who + ' ' + f.label.toLowerCase()) + '">' + (f.pct ? '<i aria-hidden="true">%</i>' : '') + '</span>';
+    };
+    grid.innerHTML = '<span class="toc-fs__who">' + esc(nameA) + '</span><span></span><span class="toc-fs__who is-b">' + esc(nameB) + '</span>'
+      + FOOTBALL_FIELDS.map(function (f) { return cell(f, 1) + '<span class="toc-fs__label">' + f.label + '</span>' + cell(f, 2); }).join('');
+    if (!grid.dataset.bound) {
+      grid.dataset.bound = '1';
+      grid.addEventListener('input', onFootballInput);
+    }
+  }
+
+  function onFootballInput(e) {
+    var el = e.target;
+    if (!el || !el.dataset || !el.dataset.fs) return;
+    delete el.dataset.auto;
+    if (el.dataset.fs === 'possession_pct') {
+      // Possession is a split: typing one side fills the other unless it was typed too.
+      var other = fsInput('possession_pct', el.dataset.side === '1' ? 2 : 1);
+      var v = parseInt(el.value, 10);
+      if (other && (other.value === '' || other.dataset.auto)) {
+        if (Number.isFinite(v) && v >= 0 && v <= 100) { other.value = String(100 - v); other.dataset.auto = '1'; }
+        else if (el.value === '') { other.value = ''; }
+      }
+    }
+    if (el.dataset.fs === 'passes_attempted' || el.dataset.fs === 'passes_completed') legacyPassAccuracy[el.dataset.side] = null;
+    refreshFootballDerived();
+  }
+
+  function passAccuracy(side) {
+    var att = fsRead('passes_attempted', side), done = fsRead('passes_completed', side);
+    if (att && done != null && done <= att) return Math.round(done * 100 / att);
+    return legacyPassAccuracy[side];
+  }
+
+  function refreshFootballDerived() {
+    var grid = document.getElementById('score-football-grid');
+    if (!grid) return;
+    var issues = [];
+    [1, 2].forEach(function (side) {
+      var name = side === 1 ? grid.dataset.nameA : grid.dataset.nameB;
+      var out = grid.querySelector('[data-fs-out="pass_accuracy_pct"][data-side="' + side + '"]');
+      var acc = passAccuracy(side);
+      if (out) out.textContent = acc == null ? '–' : acc + '%';
+      [['shots_on_target', 'shots', 'more shots on target than shots'],
+       ['passes_completed', 'passes_attempted', 'more successful passes than passes']].forEach(function (rule) {
+        var x = fsRead(rule[0], side), y = fsRead(rule[1], side);
+        var wrong = x != null && y != null && x > y;
+        var el = fsInput(rule[0], side);
+        if (el) el.setAttribute('aria-invalid', wrong ? 'true' : 'false');
+        if (wrong) issues.push(name + ' has ' + rule[2] + '.');
+      });
+    });
+    var p1 = fsRead('possession_pct', 1), p2 = fsRead('possession_pct', 2);
+    if (p1 != null && p2 != null && Math.abs(p1 + p2 - 100) > 1) issues.push('Possession should add up to 100%.');
+    var check = document.getElementById('score-football-check');
+    if (check) { check.textContent = issues.join(' '); check.hidden = !issues.length; }
+  }
+
+  function fillFootballStats(s1, s2) {
+    s1 = s1 || {}; s2 = s2 || {};
+    FOOTBALL_FIELDS.forEach(function (f) {
+      if (f.auto) return;
+      [[1, s1], [2, s2]].forEach(function (pair) {
+        var el = fsInput(f.key, pair[0]);
+        if (!el) return;
+        var v = pair[1][f.key];
+        el.value = v == null ? '' : String(v);
+        delete el.dataset.auto;
+      });
+    });
+    // Older results stored a typed pass accuracy without the pass counts.
+    legacyPassAccuracy = { 1: s1.passes_attempted ? null : (s1.pass_accuracy_pct || null), 2: s2.passes_attempted ? null : (s2.pass_accuracy_pct || null) };
+    refreshFootballDerived();
+  }
+
+  /* -- How a knockout football match ended: full time, after extra time, or on penalties -- */
+  function showEnding(m) {
+    var box = $('#score-ending');
+    if (!box) return;
+    box.hidden = !(isFootballGame() && !isDrawAllowed(m));
+    var fs = ((m && m.lobby_info) || {}).football_stats || {};
+    var t1 = fs.team1 || {}, t2 = fs.team2 || {};
+    var setPens = function (side, v) { var el = document.getElementById('score-football-t' + side + '-pens'); if (el) el.value = v ? String(v) : ''; };
+    setPens(1, t1.penalties); setPens(2, t2.penalties);
+    [1, 2].forEach(function (side) { var el = document.getElementById('score-football-t' + side + '-pens'); if (el) el.oninput = updateWinnerPreview; });
+    var l1 = document.getElementById('score-football-t1-label-pens'), l2 = document.getElementById('score-football-t2-label-pens');
+    if (l1) l1.textContent = m.participant1_name || 'Player 1';
+    if (l2) l2.textContent = m.participant2_name || 'Player 2';
+    setEnding(fs.decided_by || (fs.has_penalties ? 'pens' : 'ft'));
+  }
+
+  function setEnding(kind) {
+    matchEnding = ['ft', 'aet', 'pens'].indexOf(kind) !== -1 ? kind : 'ft';
+    $$('#score-ending [data-end]').forEach(function (b) { b.setAttribute('aria-checked', b.dataset.end === matchEnding ? 'true' : 'false'); });
+    var so = $('#score-shootout');
+    if (so) so.hidden = matchEnding !== 'pens';
+    updateWinnerPreview();
+  }
+
+  function currentEnding() {
+    var box = $('#score-ending');
+    return box && !box.hidden ? matchEnding : 'ft';
   }
 
   function _fillSportsInputs(p1Score, p2Score, p1Stats, p2Stats, hasPenalties) {
@@ -1760,35 +1912,18 @@
       inputB.value = String(p2Score);
       inputB.dispatchEvent(new Event('input', { bubbles: true }));
     }
-
     var s1 = (p1Stats && typeof p1Stats === 'object') ? p1Stats : {};
     var s2 = (p2Stats && typeof p2Stats === 'object') ? p2Stats : {};
-    var hasAnyStats = Object.keys(s1).length > 0 || Object.keys(s2).length > 0;
-    if (hasAnyStats) {
-      footballExtra = { t1: _pickExtra(s1), t2: _pickExtra(s2) };
-      function setStat(id, val) {
-        var el = document.getElementById(id);
-        if (!el) return;
-        el.value = (val != null) ? String(val) : '';
-        el.dispatchEvent(new Event('input', { bubbles: true }));
-      }
-      setStat('score-football-t1-poss', s1.possession_pct);
-      setStat('score-football-t2-poss', s2.possession_pct);
-      setStat('score-football-t1-shots', s1.shots);
-      setStat('score-football-t2-shots', s2.shots);
-      setStat('score-football-t1-sot', s1.shots_on_target);
-      setStat('score-football-t2-sot', s2.shots_on_target);
-      setStat('score-football-t1-passes', s1.passes_completed);
-      setStat('score-football-t2-passes', s2.passes_completed);
-      setStat('score-football-t1-pass-acc', s1.pass_accuracy_pct);
-      setStat('score-football-t2-pass-acc', s2.pass_accuracy_pct);
-      setStat('score-football-t1-pens', s1.penalties);
-      setStat('score-football-t2-pens', s2.penalties);
+    if (Object.keys(s1).length || Object.keys(s2).length) {
+      fillFootballStats(s1, s2);
+      var det = document.querySelector('details[data-wraps="score-football-stats"]');
+      if (det) det.open = true;
     }
-
-    var pensCheckbox = document.getElementById('score-football-has-pens');
-    if (pensCheckbox && hasAnyStats) {
-      pensCheckbox.checked = !!hasPenalties;
+    if (hasPenalties && !$('#score-ending')?.hidden) {
+      var a = document.getElementById('score-football-t1-pens'), b = document.getElementById('score-football-t2-pens');
+      if (a && s1.penalties != null) a.value = String(s1.penalties);
+      if (b && s2.penalties != null) b.value = String(s2.penalties);
+      setEnding('pens');
     }
   }
 
@@ -2020,74 +2155,31 @@
   function renderFootballStatsEditor(m) {
     var section = document.getElementById('score-football-stats');
     if (!section) return;
+    showEnding(m || {});
     if (!isFootballGame()) { section.classList.add('hidden'); return; }
     section.classList.remove('hidden');
-
-    var t1Name = m.participant1_name || 'Team A';
-    var t2Name = m.participant2_name || 'Team B';
-    ['pens', 'poss', 'shots', 'sot', 'passes', 'pass-acc'].forEach(function (key) {
-      var l1 = document.getElementById('score-football-t1-label-' + key);
-      var l2 = document.getElementById('score-football-t2-label-' + key);
-      if (l1) l1.textContent = t1Name;
-      if (l2) l2.textContent = t2Name;
-    });
-
+    buildFootballGrid(m.participant1_name || 'Player 1', m.participant2_name || 'Player 2');
     var existing = ((m.lobby_info || {}).football_stats) || {};
     if (typeof existing !== 'object') existing = {};
-    var et1 = (existing.team1 && typeof existing.team1 === 'object') ? existing.team1 : {};
-    var et2 = (existing.team2 && typeof existing.team2 === 'object') ? existing.team2 : {};
-    footballExtra = { t1: _pickExtra(et1), t2: _pickExtra(et2) };
-
-    function setVal(id, value) {
-      var el = document.getElementById(id);
-      if (el) el.value = (value == null) ? '' : String(value);
-    }
-    setVal('score-football-t1-pens', et1.penalties);
-    setVal('score-football-t2-pens', et2.penalties);
-    setVal('score-football-t1-poss', et1.possession_pct);
-    setVal('score-football-t2-poss', et2.possession_pct);
-    setVal('score-football-t1-shots', et1.shots);
-    setVal('score-football-t2-shots', et2.shots);
-    setVal('score-football-t1-sot', et1.shots_on_target);
-    setVal('score-football-t2-sot', et2.shots_on_target);
-    setVal('score-football-t1-passes', et1.passes_completed);
-    setVal('score-football-t2-passes', et2.passes_completed);
-    setVal('score-football-t1-pass-acc', et1.pass_accuracy_pct);
-    setVal('score-football-t2-pass-acc', et2.pass_accuracy_pct);
-
-    var pensCheckbox = document.getElementById('score-football-has-pens');
-    if (pensCheckbox) {
-      pensCheckbox.checked = !!existing.has_penalties;
-    }
+    fillFootballStats(existing.team1, existing.team2);
   }
 
+  // Only the rows that were filled in, so an empty form never saves a match full of zeros.
   function collectFootballStats(m) {
     if (!isFootballGame()) return null;
-    function readInt(id) {
-      var el = document.getElementById(id);
-      if (!el || el.value === '' || el.value == null) return null;
-      var n = parseInt(el.value, 10);
-      return Number.isFinite(n) ? n : null;
-    }
-    function maybe(obj, key, value) { if (value !== null) obj[key] = value; }
-
-    var t1 = Object.assign({ display_name: m.participant1_name || 'Team A' }, footballExtra.t1);
-    var t2 = Object.assign({ display_name: m.participant2_name || 'Team B' }, footballExtra.t2);
-    maybe(t1, 'penalties', readInt('score-football-t1-pens'));
-    maybe(t2, 'penalties', readInt('score-football-t2-pens'));
-    maybe(t1, 'possession_pct', readInt('score-football-t1-poss'));
-    maybe(t2, 'possession_pct', readInt('score-football-t2-poss'));
-    maybe(t1, 'shots', readInt('score-football-t1-shots'));
-    maybe(t2, 'shots', readInt('score-football-t2-shots'));
-    maybe(t1, 'shots_on_target', readInt('score-football-t1-sot'));
-    maybe(t2, 'shots_on_target', readInt('score-football-t2-sot'));
-    maybe(t1, 'passes_completed', readInt('score-football-t1-passes'));
-    maybe(t2, 'passes_completed', readInt('score-football-t2-passes'));
-    maybe(t1, 'pass_accuracy_pct', readInt('score-football-t1-pass-acc'));
-    maybe(t2, 'pass_accuracy_pct', readInt('score-football-t2-pass-acc'));
-    var pensCheckbox = document.getElementById('score-football-has-pens');
-    var hasPens = pensCheckbox ? !!pensCheckbox.checked : false;
-    return { team1: t1, team2: t2, has_penalties: hasPens };
+    var t1 = { display_name: m.participant1_name || 'Player 1' };
+    var t2 = { display_name: m.participant2_name || 'Player 2' };
+    var any = false;
+    FOOTBALL_FIELDS.forEach(function (f) {
+      [[1, t1], [2, t2]].forEach(function (pair) {
+        var v = f.auto ? passAccuracy(pair[0]) : fsRead(f.key, pair[0]);
+        if (v != null) { pair[1][f.key] = v; any = true; }
+      });
+    });
+    var ending = currentEnding();
+    if (ending === 'pens') { t1.penalties = readPens(1) || 0; t2.penalties = readPens(2) || 0; }
+    if (!any && ending === 'ft') return null;
+    return { team1: t1, team2: t2, has_penalties: ending === 'pens', decided_by: ending };
   }
 
   /* -- Series Panel (BO3/BO5) -- */
@@ -3784,6 +3876,14 @@
     var drawAllowed = isDrawAllowed(selected);
     var winnerSide = normalizeWinnerSide(winner);
 
+    var ending = currentEnding();
+    if (ending === 'pens') {
+      if (p1 !== p2) { toast('A shoot-out only follows a level score. Enter the score after extra time.', 'error'); return; }
+      var k1 = readPens(1), k2 = readPens(2);
+      if (k1 == null || k2 == null || k1 === k2) { toast('Enter the shoot-out score. It cannot be level.', 'error'); return; }
+      if (!winnerSide) winnerSide = k1 > k2 ? '1' : '2';
+    }
+
     if (p1 === p2) {
       if (drawAllowed) {
         winnerSide = 'draw';
@@ -4662,7 +4762,7 @@
     generateMatchesFromEmptyState: generateMatchesFromEmptyState,
     switchDetailTab: switchDetailTab,
     markLive: markLive, pause: pause, resume: resume, forceComplete: forceComplete,
-    submitScore: submitScore, openOfficialResult: openOfficialResult, stepScore: stepScore,
+    submitScore: submitScore, openOfficialResult: openOfficialResult, stepScore: stepScore, setEnding: setEnding,
     openDispute: openDispute, closeDisputeModal: closeDisputeModal, confirmDispute: confirmDispute,
     resetMatch: resetMatch,
     openLobbyEditor: openLobbyEditor, closeLobbyEditor: closeLobbyEditor, saveLobbyInfo: saveLobbyInfo,

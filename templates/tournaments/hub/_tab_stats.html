@@ -1,0 +1,101 @@
+{% comment %}
+  Tab: Stats (football games). Leaders across the event, built by services/tournament_stats.py (TCR-18).
+  Goals and clean sheets come from confirmed results; the other boards from the full-time stats entered in the TOC.
+{% endcomment %}
+{% with s=hub_stats t=hub_stats.totals %}
+<div class="hx-page hst">
+  {% include "tournaments/hub/_competition_nav.html" with active="stats" %}
+
+  <header class="hx-head">
+    <div>
+      <h2>Stats</h2>
+      <p>Leaders from every confirmed match. Updates as results come in.</p>
+    </div>
+  </header>
+
+  {% if not t.matches %}
+  <div class="hx-card">
+    <div class="hx-empty">
+      <span class="hx-empty__g"><i data-lucide="bar-chart-3" aria-hidden="true"></i></span>
+      <p><b>No stats yet</b>Leaders appear here once the first results are confirmed.</p>
+    </div>
+  </div>
+  {% else %}
+
+  <dl class="hst-totals" aria-label="Event totals">
+    <div><dt>Matches played</dt><dd>{{ t.matches }}</dd></div>
+    <div><dt>Goals</dt><dd>{{ t.goals }}</dd></div>
+    <div><dt>Goals per match</dt><dd>{{ t.goals_per_match }}</dd></div>
+    {% if t.extra_time %}<div><dt>Went to extra time</dt><dd>{{ t.extra_time }}</dd></div>{% endif %}
+    {% if t.shootouts %}<div><dt>Penalty shoot-outs</dt><dd>{{ t.shootouts }}</dd></div>{% endif %}
+  </dl>
+
+  {% if s.featured %}{% with lead=s.featured.rows.0 %}
+  <section class="hx-card hst-feature" aria-labelledby="hst-feature-title">
+    <div class="hst-feature__lead{% if lead.me %} is-me{% endif %}">
+      <span class="hst-av hst-av--lg">{% if lead.img %}<img src="{{ lead.img }}" alt="" loading="lazy">{% else %}{{ lead.name|slice:":1"|upper }}{% endif %}</span>
+      <div class="hst-feature__who">
+        <h3 id="hst-feature-title">Top scorer</h3>
+        <p class="hst-feature__name">{{ lead.name }}{% if lead.me %} <span class="hst-you">You</span>{% endif %}</p>
+        <p class="hst-feature__sub">{{ lead.sub }}</p>
+      </div>
+      <p class="hst-feature__val"><b>{{ lead.display }}</b><span>goals</span></p>
+    </div>
+    {% if s.featured.rows|length > 1 %}
+    <ol class="hst-list" start="2">
+      {% for r in s.featured.rows|slice:"1:" %}
+      <li class="{% if r.me %}is-me{% endif %}">
+        <span class="hst-rank">{{ r.rank }}</span>
+        <span class="hst-av">{% if r.img %}<img src="{{ r.img }}" alt="" loading="lazy">{% else %}{{ r.name|slice:":1"|upper }}{% endif %}</span>
+        <span class="hst-name">{{ r.name }}{% if r.me %} <span class="hst-you">You</span>{% endif %}<small>{{ r.sub }}</small></span>
+        <span class="hst-val">{{ r.display }}</span>
+        <progress class="hst-bar" max="100" value="{{ r.share }}" aria-hidden="true"></progress>
+      </li>
+      {% endfor %}
+    </ol>
+    {% endif %}
+  </section>
+  {% endwith %}{% endif %}
+
+  {% if s.boards %}
+  <div class="hst-grid">
+    {% for b in s.boards %}
+    <section class="hx-card hst-board" aria-labelledby="hst-{{ b.key }}">
+      <header class="hst-board__h">
+        <h3 id="hst-{{ b.key }}">{{ b.title }}</h3>
+        {% if b.note %}<small>{{ b.note }}</small>{% endif %}
+      </header>
+      <ol class="hst-list">
+        {% for r in b.rows %}
+        <li class="{% if r.me %}is-me{% endif %}{% if forloop.first %} is-first{% endif %}">
+          <span class="hst-rank">{{ r.rank }}</span>
+          <span class="hst-av">{% if r.img %}<img src="{{ r.img }}" alt="" loading="lazy">{% else %}{{ r.name|slice:":1"|upper }}{% endif %}</span>
+          <span class="hst-name">{{ r.name }}{% if r.me %} <span class="hst-you">You</span>{% endif %}<small>{{ r.sub }}</small></span>
+          <span class="hst-val">{{ r.display }}{% if b.unit %}<small> {{ b.unit }}</small>{% endif %}</span>
+          <progress class="hst-bar" max="100" value="{{ r.share }}" aria-hidden="true"></progress>
+        </li>
+        {% endfor %}
+      </ol>
+    </section>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if s.records %}
+  <section class="hx-card hst-records" aria-label="Records">
+    {% for rec in s.records %}
+    <a class="hst-record" href="{{ rec.href }}">
+      <span class="hst-record__label">{{ rec.label }}</span>
+      <span class="hst-record__line"><span>{{ rec.a }}</span><b>{{ rec.score }}</b><span>{{ rec.b }}</span></span>
+    </a>
+    {% endfor %}
+  </section>
+  {% endif %}
+
+  <p class="hst-foot">
+    Goals and clean sheets come from confirmed results. The other boards use the full-time stats organizers record:
+    {{ t.with_stats }} of {{ t.matches }} match{{ t.matches|pluralize:"es" }} so far.
+  </p>
+  {% endif %}
+</div>
+{% endwith %}

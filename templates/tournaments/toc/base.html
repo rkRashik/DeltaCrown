@@ -1266,6 +1266,23 @@
                                             </div>
                                         </div>
 
+                                        {# Knockout football: full time, after extra time, or a shoot-out (the shoot-out decides the winner). #}
+                                        <div id="score-ending" class="toc-result-ending" hidden>
+                                            <span id="score-ending-label" class="toc-result-ending__label">How it ended</span>
+                                            <div class="toc-mx-seg" role="radiogroup" aria-labelledby="score-ending-label">
+                                                <button type="button" role="radio" aria-checked="true" data-end="ft" data-click="TOC.matches.setEnding" data-click-args='["ft"]'>Full time</button>
+                                                <button type="button" role="radio" aria-checked="false" data-end="aet" data-click="TOC.matches.setEnding" data-click-args='["aet"]'>Extra time</button>
+                                                <button type="button" role="radio" aria-checked="false" data-end="pens" data-click="TOC.matches.setEnding" data-click-args='["pens"]'>Penalties</button>
+                                            </div>
+                                            <div id="score-shootout" class="toc-result-shootout" hidden>
+                                                <span class="toc-result-ending__label">Shoot-out</span>
+                                                <label for="score-football-t1-pens" id="score-football-t1-label-pens">Player 1</label>
+                                                <input id="score-football-t1-pens" type="number" min="0" max="30" inputmode="numeric" placeholder="0">
+                                                <span aria-hidden="true">&ndash;</span>
+                                                <input id="score-football-t2-pens" type="number" min="0" max="30" inputmode="numeric" placeholder="0" aria-labelledby="score-football-t2-label-pens">
+                                                <span id="score-football-t2-label-pens">Player 2</span>
+                                            </div>
+                                        </div>
                                         <p id="score-winner-preview" class="toc-result-winner" aria-live="polite"></p>
                                         <div class="toc-result-save"><button data-click="TOC.matches.submitScore" type="button" class="toc-match-primary px-5 py-2.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Confirm match result">
                                         <i data-lucide="check" class="w-4 h-4"></i> Save result
@@ -1357,68 +1374,13 @@
                                     </div>
 
                                     <details class="toc-result-more is-card" data-wraps="score-football-stats">
-                                        <summary>Match stats (optional)</summary>
+                                        <summary>Match stats</summary>
                                         <div class="toc-result-more__body">
                                     {# Football stats — only shown for eFootball / SPORTS games. Driven by toc-matches.js. #}
-                                    <div id="score-football-stats" class="hidden space-y-3 border-t border-dc-border pt-4">
-                                        <div class="flex items-center justify-between">
-                                            <p class="text-xs font-bold text-dc-text uppercase tracking-widest">Football Stats (Optional)</p>
-                                            <label class="flex items-center gap-2 text-[11px] text-dc-text">
-                                                <input id="score-football-has-pens" type="checkbox" class="h-3.5 w-3.5 rounded border-dc-border bg-dc-panel text-theme focus:ring-theme/30">
-                                                Penalty Shootout
-                                            </label>
-                                        </div>
-                                        <div class="grid grid-cols-2 gap-3 text-xs">
-                                            <div>
-                                                <label for="score-football-t1-pens" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t1-label-pens">Team A</span> Penalties</label>
-                                                <input id="score-football-t1-pens" type="number" min="0" max="99" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t2-pens" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t2-label-pens">Team B</span> Penalties</label>
-                                                <input id="score-football-t2-pens" type="number" min="0" max="99" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t1-poss" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t1-label-poss">Team A</span> Possession %</label>
-                                                <input id="score-football-t1-poss" type="number" min="0" max="100" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t2-poss" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t2-label-poss">Team B</span> Possession %</label>
-                                                <input id="score-football-t2-poss" type="number" min="0" max="100" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t1-shots" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t1-label-shots">Team A</span> Shots</label>
-                                                <input id="score-football-t1-shots" type="number" min="0" max="99" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t2-shots" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t2-label-shots">Team B</span> Shots</label>
-                                                <input id="score-football-t2-shots" type="number" min="0" max="99" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t1-sot" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t1-label-sot">Team A</span> Shots on Target</label>
-                                                <input id="score-football-t1-sot" type="number" min="0" max="99" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t2-sot" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t2-label-sot">Team B</span> Shots on Target</label>
-                                                <input id="score-football-t2-sot" type="number" min="0" max="99" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t1-passes" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t1-label-passes">Team A</span> Passes Completed</label>
-                                                <input id="score-football-t1-passes" type="number" min="0" max="9999" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t2-passes" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t2-label-passes">Team B</span> Passes Completed</label>
-                                                <input id="score-football-t2-passes" type="number" min="0" max="9999" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t1-pass-acc" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t1-label-pass-acc">Team A</span> Pass Accuracy %</label>
-                                                <input id="score-football-t1-pass-acc" type="number" min="0" max="100" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t2-pass-acc" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t2-label-pass-acc">Team B</span> Pass Accuracy %</label>
-                                                <input id="score-football-t2-pass-acc" type="number" min="0" max="100" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                        </div>
-                                        <p class="text-[10px] text-dc-text/60">Possession adds to ~100% across both teams. Penalties only apply when a knockout match goes to a shootout.</p>
+                                    <div id="score-football-stats" class="hidden toc-fs">
+                                        <p class="toc-fs__hint">Copy the numbers from the in-game full-time screen, row by row. Pass accuracy and the other side's possession fill in by themselves.</p>
+                                        <div id="score-football-grid" class="toc-fs__grid" role="group" aria-label="Match stats"></div>
+                                        <p id="score-football-check" class="toc-fs__check" aria-live="polite"></p>
                                     </div>
                                         </div>
                                     </details>

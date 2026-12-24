@@ -1258,6 +1258,9 @@ class MatchDetailView(DetailView):
             context['team2_stats'] = football_team2
             context['map_player_stats'] = []
             context['football'] = _football_compare_rows(football_team1, football_team2)
+            fs_raw = (match.lobby_info or {}).get('football_stats') if isinstance(match.lobby_info, dict) else None
+            if context['football'] and isinstance(fs_raw, dict) and fs_raw.get('decided_by') == 'aet':
+                context['football']['after_extra_time'] = True
 
         game_slug = (getattr(getattr(tournament, 'game', None), 'slug', '') or '').lower()
         br_squads = _br_squad_rows(match) if game_family == 'br' else []

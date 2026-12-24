@@ -157,11 +157,22 @@ def build(tournament, *, viewer_ids=(), prize=''):
             sa, sb = m.participant1_score, m.participant2_score
             if m.participant1_id and m.participant1_id == n.participant2_id:
                 sa, sb = sb, sa
+        end = ''
+        if m and state == 'ft':  # how a level knockout match was settled (TOC result form, TCR-17)
+            fs = (m.lobby_info or {}).get('football_stats') if isinstance(m.lobby_info, dict) else None
+            fs = fs if isinstance(fs, dict) else {}
+            if fs.get('decided_by') == 'pens' or fs.get('has_penalties'):
+                pa, pb = (fs.get('team1') or {}).get('penalties'), (fs.get('team2') or {}).get('penalties')
+                if m.participant1_id and m.participant1_id == n.participant2_id:
+                    pa, pb = pb, pa
+                end = f'Pens {pa}–{pb}' if pa is not None and pb is not None else 'Penalties'
+            elif fs.get('decided_by') == 'aet':
+                end = 'After extra time'
         win_id = n.winner_id or (m.winner_id if m and state == 'ft' else None)
         win = 1 if win_id and win_id == n.participant1_id else 2 if win_id and win_id == n.participant2_id else 0
         return {'kind': 'match', 'id': f'n{n.id}', 'w': weight(n), 'code': codes.get(n.id, ''), 'state': state,
                 'when': _when(m.scheduled_time if m else plan.get(n.id)), 'bo': f"BO{getattr(m, 'best_of', None) or 1}",
-                'a': slots[0], 'b': slots[1], 'sa': sa, 'sb': sb, 'win': win, 'href': href(m), 'mid': m.id if m else None}
+                'a': slots[0], 'b': slots[1], 'sa': sa, 'sb': sb, 'win': win, 'href': href(m), 'mid': m.id if m else None, 'end': end}
 
     items = {n.id: item(n) for lst in order.values() for n in lst}
     for n in main:  # where each winner goes, for the Matches view

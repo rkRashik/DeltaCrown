@@ -3471,6 +3471,13 @@ class TournamentHubView(LoginRequiredMixin, View):
             is_staff_view=view_mode['is_staff_view'],
         )
         context.update(view_mode)
+        from apps.tournaments.services import tournament_stats
+        try:  # football leaders for the Stats tab (TCR-18); None hides the tab
+            context['hub_stats'] = tournament_stats.build(
+                tournament, viewer_ids=_resolve_hub_participant_ids(tournament, registration, request.user))
+        except Exception:
+            logger.exception('Hub stats failed for tournament %s', tournament.id)
+            context['hub_stats'] = None
         context['hub_view_as_staff_url'] = request.path
         context['hub_view_as_participant_url'] = f"{request.path}?view_as=participant"
         return render(request, self.template_name, context)
