@@ -1,11 +1,11 @@
-<div class="ach-row relative rounded-2xl border {{ border_cls }} overflow-hidden
+<div class="ach-row ach-surface relative rounded-2xl border {{ border_cls }} overflow-hidden
      {% if ach.is_hidden %}opacity-35{% elif ach.is_featured %}ring-1 ring-z-gold/30{% endif %}"
      data-ach-type="{% if ach.is_hidden %}hidden{% else %}{{ card_class }}{% endif %}"
      data-reg-id="{{ ach.registration_id }}"
      data-game-slug="{{ ach.game_slug|default:'' }}"
      data-is-hidden="{{ ach.is_hidden|yesno:'true,false' }}"
      data-is-featured="{{ ach.is_featured|yesno:'true,false' }}"
-     style="background:linear-gradient(145deg,rgba(14,14,20,.93) 0%,rgba(8,8,12,.97) 100%)">
+     >
   <div class="absolute inset-0 bg-gradient-to-br {{ bg_cls }} to-transparent pointer-events-none"></div>
   {% if ach.is_featured and not ach.is_hidden %}
   <div class="absolute top-0 right-0 w-16 h-16 bg-z-gold/6 rounded-bl-3xl pointer-events-none"></div>

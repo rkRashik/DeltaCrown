@@ -70,8 +70,6 @@
 /* ---------- Phones: an app-style profile. Desktop (768px and up) keeps its three-column layout. ---------- */
 @media (max-width: 767px) {
   .profile-zenith-wrapper { overflow-x: clip !important; } /* hidden made the wrapper a scroll box, so the tab bar could not stick */
-  .profile-zenith-wrapper .pp-band { display: none; }
-  .profile-zenith-wrapper .pp-band + header { margin-top: 16px !important; }
   .profile-zenith-wrapper > header { margin-bottom: 4px !important; }
 
   /* Header: avatar beside the name, then bio, a stat strip and the actions */
@@ -154,4 +152,52 @@
 @media (min-width: 1024px) {
   .pp-tabs #tab-nav-bar { gap: 2px !important; }
   .pp-tabs .tab-btn { padding-left: 12px !important; padding-right: 12px !important; }
+}
+
+/* Achievements surfaces (were inline dark gradients, which light mode could not reach) */
+.ach-hero { background: radial-gradient(circle at 10% 8%, rgba(251,191,36,.12) 0%, transparent 52%), linear-gradient(170deg, rgba(14,14,20,.9), rgba(8,8,12,.97)); }
+.ach-surface { background: linear-gradient(145deg, rgba(14,14,20,.93) 0%, rgba(8,8,12,.97) 100%); }
+.pp-cover-fade { background: linear-gradient(180deg, transparent 0%, transparent 55%, #0B0C0C 100%); }
+
+/* ---------- Card watermarks: each section's own icon, large and faint behind the content ---------- */
+.profile-zenith-wrapper .glass-panel.pp-has-ghost { position: relative; isolation: isolate; }
+.pp-ghost { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; pointer-events: none; z-index: -1; }
+.pp-ghost i { position: absolute; right: -18px; bottom: -26px; font-size: 132px; line-height: 1; color: #E2B761; opacity: .05; transform: rotate(-12deg); }
+
+/* ---------- Default cover: soft gold light and the OwnLobby arch as a ghost mark ---------- */
+.profile-zenith-wrapper .pp-cover-art {
+  height: 148px;
+  background:
+    radial-gradient(60% 140% at 16% 120%, rgba(226,183,97,.22), transparent 62%),
+    radial-gradient(40% 120% at 92% -20%, rgba(226,183,97,.10), transparent 60%),
+    linear-gradient(180deg, #15161A 0%, #0F1012 100%);
+  border-bottom: 1px solid rgba(255,255,255,.06);
+  overflow: hidden;
+}
+.profile-zenith-wrapper .pp-cover-art::before {
+  content: ""; position: absolute; right: 6%; top: -38px; width: 260px; height: 240px;
+  background: #E2B761; opacity: .07;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 110'%3E%3Cpath d='M12 92 L24 43 L60 18 L96 43 L108 92 L84 79 L78 49 L60 37 L42 49 L36 79 Z M53 57 L68 47 L68 84 L53 93 Z'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 120 110'%3E%3Cpath d='M12 92 L24 43 L60 18 L96 43 L108 92 L84 79 L78 49 L60 37 L42 49 L36 79 Z M53 57 L68 47 L68 84 L53 93 Z'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+.profile-zenith-wrapper .pp-cover-art::after { /* fine diagonal hatching */
+  content: ""; position: absolute; inset: 0; opacity: .35;
+  background: repeating-linear-gradient(115deg, rgba(255,255,255,.025) 0 1px, transparent 1px 14px);
+}
+
+/* ---------- Owner edit controls ---------- */
+.pp-edit-btn { display: inline-flex; align-items: center; gap: 8px; border: 1px solid rgba(255,255,255,.16); background: rgba(11,12,12,.62); color: #F6F1E7; font-size: 13px; font-weight: 600; cursor: pointer; backdrop-filter: blur(8px); transition: background .15s, border-color .15s; }
+.pp-edit-btn:hover { background: rgba(11,12,12,.8); border-color: rgba(226,183,97,.5); }
+.pp-edit-btn:focus-visible { outline: 2px solid #E2B761; outline-offset: 2px; }
+.pp-edit-btn:disabled { opacity: .7; cursor: progress; }
+.pp-edit-btn--cover { position: absolute; right: 16px; bottom: 14px; z-index: 5; min-height: 36px; padding: 0 14px; border-radius: 999px; }
+.pp-edit-btn--avatar { position: absolute; right: -8px; top: -8px; z-index: 5; width: 36px; height: 36px; justify-content: center; border-radius: 999px; }
+.pp-edit-btn--avatar.is-error { width: auto; padding: 0 12px; white-space: nowrap; }
+.pp-edit-btn.is-busy i { animation: pp-pulse 1s ease-in-out infinite; }
+@keyframes pp-pulse { 50% { opacity: .35; } }
+@media (prefers-reduced-motion: reduce) { .pp-edit-btn.is-busy i { animation: none; } }
+@media (max-width: 767px) {
+  .profile-zenith-wrapper .pp-cover-art { height: 104px; }
+  .profile-zenith-wrapper .pp-cover-art::before { width: 170px; height: 160px; top: -24px; }
+  .pp-edit-btn--cover { right: 12px; top: 10px; bottom: auto; min-height: 32px; padding: 0 12px; font-size: 12px; }
 }

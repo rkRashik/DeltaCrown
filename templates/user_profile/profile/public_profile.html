@@ -288,10 +288,23 @@
     {% if profile.banner_url %}
     <div class="relative w-full aspect-[4/1] max-h-72 overflow-hidden">
         <img src="{{ profile.banner_url }}" class="w-full h-full object-cover object-center" alt="">
-        <div class="absolute inset-0 pointer-events-none" style="background: linear-gradient(180deg, transparent 0%, transparent 55%, #0B0C0C 100%);"></div>
+        <div class="pp-cover-fade absolute inset-0 pointer-events-none"></div>
+        {% if is_owner %}
+        <input type="file" id="pp-cover-input" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1">
+        <button type="button" class="pp-edit-btn pp-edit-btn--cover" data-pp-upload="banner" aria-controls="pp-cover-input" data-url="{% url 'user_profile:upload_media' %}">
+            <i class="fa-solid fa-camera" aria-hidden="true"></i><span data-pp-upload-label>{% if profile.banner_url %}Change cover{% else %}Add cover{% endif %}</span>
+        </button>
+        {% endif %}
     </div>
     {% else %}
-    <div class="pp-band w-full h-20 md:h-24 bg-z-panel"></div>
+    <div class="pp-band pp-cover-art relative w-full">
+        {% if is_owner %}
+        <input type="file" id="pp-cover-input" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1">
+        <button type="button" class="pp-edit-btn pp-edit-btn--cover" data-pp-upload="banner" aria-controls="pp-cover-input" data-url="{% url 'user_profile:upload_media' %}">
+            <i class="fa-solid fa-camera" aria-hidden="true"></i><span data-pp-upload-label>{% if profile.banner_url %}Change cover{% else %}Add cover{% endif %}</span>
+        </button>
+        {% endif %}
+    </div>
     {% endif %}
 
     <!-- Profile Info - Dropped Below Banner (Modern Layout) -->
@@ -312,6 +325,12 @@
                             class="w-full h-full object-cover rounded-2xl bg-z-bg" alt="{{ profile_user.username }}">
                         {% endif %}
                         
+                        {% if is_owner %}
+                        <input type="file" id="pp-avatar-input" accept="image/jpeg,image/png,image/webp" class="sr-only" tabindex="-1">
+                        <button type="button" class="pp-edit-btn pp-edit-btn--avatar" data-pp-upload="avatar" aria-controls="pp-avatar-input" data-url="{% url 'user_profile:upload_media' %}" aria-label="Change profile photo" title="Change profile photo">
+                            <i class="fa-solid fa-camera" aria-hidden="true"></i><span data-pp-upload-label class="sr-only">Change profile photo</span>
+                        </button>
+                        {% endif %}
                         <div class="absolute -bottom-2 left-1/2 -translate-x-1/2 bg-z-panel text-white font-semibold text-xs px-2.5 py-0.5 rounded-md border border-white/20 whitespace-nowrap">
                             Level {{ user_profile.level|default:"1" }}
                         </div>
@@ -1285,5 +1304,6 @@ window.closeBountyModal = function() {
 
 <!-- Follow System V2 JavaScript -->
 <script src="{% static 'siteui/js/follow-modal-system.js' %}"></script>
+<script src="{% static 'user_profile/js/profile-enhance.js' %}?v={{ STATIC_VERSION }}" defer></script>
 
 {% endblock %}

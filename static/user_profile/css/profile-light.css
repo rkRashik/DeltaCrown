@@ -52,3 +52,17 @@ html[data-ol-theme="light"] .profile-zenith-wrapper [style*="color: #FFD60A"] { 
 html[data-ol-theme="light"] .profile-zenith-wrapper .absolute:is([class*="from-z-bg"], [class*="from-black"], [class*="from-gray-900"]).bg-gradient-to-t { background-image: linear-gradient(to top, rgb(255 255 255 / .92), rgb(255 255 255 / 0) 70%) !important; }
 html[data-ol-theme="light"] .profile-zenith-wrapper .absolute:is([class*="from-z-bg"], [class*="from-black"], [class*="from-gray-900"]).bg-gradient-to-b { background-image: linear-gradient(to bottom, rgb(255 255 255 / .92), rgb(255 255 255 / 0) 70%) !important; }
 html[data-ol-theme="light"] .profile-zenith-wrapper .absolute:is([class*="from-z-bg"], [class*="from-black"], [class*="from-gray-900"]).bg-gradient-to-r { background-image: linear-gradient(to right, rgb(255 255 255 / .92), rgb(255 255 255 / 0) 70%) !important; }
+
+/* Achievements and cover fade on paper */
+html[data-ol-theme="light"] .profile-zenith-wrapper .ach-hero { background: radial-gradient(circle at 10% 8%, rgba(199,154,69,.16) 0%, transparent 55%), #fff; }
+html[data-ol-theme="light"] .profile-zenith-wrapper .ach-surface { background: #fff; }
+html[data-ol-theme="light"] .profile-zenith-wrapper .pp-cover-fade { background: linear-gradient(180deg, transparent 0%, transparent 55%, #F2F1EE 100%); }
+html[data-ol-theme="light"] .profile-zenith-wrapper .pp-ghost i { color: #8A5F1E; opacity: .06; }
+html[data-ol-theme="light"] .profile-zenith-wrapper .pp-cover-art {
+  background: radial-gradient(60% 140% at 16% 120%, rgba(199,154,69,.26), transparent 62%), radial-gradient(40% 120% at 92% -20%, rgba(199,154,69,.12), transparent 60%), linear-gradient(180deg, #FFFFFF 0%, #F7F6F3 100%);
+  border-bottom-color: #E3E0D9;
+}
+html[data-ol-theme="light"] .profile-zenith-wrapper .pp-cover-art::before { background: #8A5F1E; opacity: .08; }
+html[data-ol-theme="light"] .profile-zenith-wrapper .pp-cover-art::after { background: repeating-linear-gradient(115deg, rgba(18,19,20,.035) 0 1px, transparent 1px 14px); }
+html[data-ol-theme="light"] .pp-edit-btn { background: rgba(255,255,255,.88); border-color: #D9D5CD; color: #121314; }
+html[data-ol-theme="light"] .pp-edit-btn:hover { background: #fff; border-color: #C79A45; }
