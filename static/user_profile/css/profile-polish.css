@@ -190,7 +190,7 @@
 .pp-edit-btn:hover { background: rgba(11,12,12,.8); border-color: rgba(226,183,97,.5); }
 .pp-edit-btn:focus-visible { outline: 2px solid #E2B761; outline-offset: 2px; }
 .pp-edit-btn:disabled { opacity: .7; cursor: progress; }
-.pp-edit-btn--cover { position: absolute; right: 16px; bottom: 14px; z-index: 5; min-height: 36px; padding: 0 14px; border-radius: 999px; }
+.pp-edit-btn--cover { position: absolute; right: 16px; top: 14px; z-index: 5; min-height: 36px; padding: 0 14px; border-radius: 999px; }
 .pp-edit-btn--avatar { position: absolute; right: -8px; top: -8px; z-index: 5; width: 36px; height: 36px; justify-content: center; border-radius: 999px; }
 .pp-edit-btn--avatar.is-error { width: auto; padding: 0 12px; white-space: nowrap; }
 .pp-edit-btn.is-busy i { animation: pp-pulse 1s ease-in-out infinite; }
