@@ -55,7 +55,7 @@ def patched_read_model(monkeypatch):
     from apps.tournaments.services import match_read_model as mrm
 
     def _make(*, format='single_elimination', matches=None, nodes=None,
-             total_rounds=3, bracket_id=500):
+             total_rounds=3, bracket_id=500, structure=None):
         from types import SimpleNamespace
         matches = matches or []
         nodes = nodes or []
@@ -63,7 +63,7 @@ def patched_read_model(monkeypatch):
             pk=1, id=1, format=format, is_deleted=False,
         )
         bracket = SimpleNamespace(id=bracket_id, tournament=tournament,
-                                   total_rounds=total_rounds,
+                                   total_rounds=total_rounds, bracket_structure=structure or {},
                                    get_round_name=lambda rn: f'Knockout {rn}')
 
         class _MatchQS(list):
@@ -171,6 +171,25 @@ class TestCanonicalRoundAndStage:
         assert view['stage'] == 'group_stage'
         assert view['source'] == 'match'
         assert view['participant1_id'] == 10
+
+    def test_double_elim_ambiguous_coordinate_is_not_inferred(self, patched_read_model):
+        # Upper and lower round 1 both have a match-1 node without a match: neither may be guessed (TA-04).
+        m = _fake_match(id=1, round_number=1, match_number=1, bracket_id=500)
+        upper = _fake_node(id=100, match_id=None, bracket_type='main')
+        lower = _fake_node(id=101, match_id=None, bracket_type='losers')
+        view = patched_read_model(format='double_elimination', matches=[m], nodes=[upper, lower]).by_id(1)
+        assert view['source'] != 'inferred_legacy'
+        assert view['bracket_node_id'] is None
+
+    def test_double_elim_labels_follow_the_node_lane(self, patched_read_model):
+        structure = {'wb_rounds': 3, 'lb_rounds': 4}
+        matches = [_fake_match(id=1, round_number=1), _fake_match(id=2, round_number=4, match_number=1),
+                   _fake_match(id=3, round_number=4, match_number=2)]
+        nodes = [_fake_node(id=100, match_id=1, round_number=1, bracket_type='losers'),
+                 _fake_node(id=101, match_id=2, round_number=4, bracket_type='losers'),
+                 _fake_node(id=102, match_id=3, round_number=4, match_number_in_round=1, bracket_type='main')]
+        rm = patched_read_model(format='double_elimination', matches=matches, nodes=nodes, structure=structure)
+        assert [rm.by_id(i)['round_label'] for i in (1, 2, 3)] == ['LB R1', 'LB Final', 'Grand Final']
 
     def test_group_playoff_without_node_is_group(self, patched_read_model):
         m = _fake_match(id=1, round_number=1, bracket_id=None)
@@ -416,6 +435,7 @@ def test_resolve_match_for_node_skips_group_matches_in_group_playoff(monkeypatch
         def __init__(self, kw): self.kw = kw
         def first(self):
             return None if 'bracket_id' in self.kw else group_match
+        def exclude(self, **kw): return self
 
     class _Mgr:
         @staticmethod

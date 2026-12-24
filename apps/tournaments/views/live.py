@@ -23,11 +23,11 @@ from django.contrib.auth.decorators import login_required
 from django.db import DatabaseError
 from django.db.models import F, Count, Prefetch
 from django.http import Http404, JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
-from django.utils.safestring import mark_safe
 from django.views.decorators.http import require_GET, require_POST
+from django.views import View
 from django.views.generic import DetailView
 
 from apps.common.seo import breadcrumb_schema, build_seo
@@ -39,7 +39,7 @@ from apps.tournaments.models import (
     Tournament,
     TournamentFanPredictionVote,
 )
-from apps.tournaments.models.bracket import BracketNode
+from apps.tournaments.models.bracket import Bracket, BracketNode
 from apps.tournaments.models.result import TournamentResult
 from apps.user_profile.services.url_validator import validate_highlight_url, validate_stream_url
 from apps.common.display_time import format_local
@@ -274,21 +274,6 @@ def _resolve_match_stats_source(match):
     return 'manual'
 
 
-DOUBLE_ELIM_LABELS = {
-    1: 'UB Round 1',
-    2: 'UB Quarterfinals',
-    3: 'UB Semifinals',
-    4: 'UB Final',
-    5: 'LB Round 1',
-    6: 'LB Round 2',
-    7: 'LB Round 3',
-    8: 'LB Round 4',
-    9: 'LB Semifinal',
-    10: 'LB Final',
-    11: 'Grand Final',
-}
-
-
 def _safe_text(value, *, fallback='', max_length=240):
     text_value = str(value or '').strip()
     if not text_value:
@@ -374,6 +359,7 @@ def _tournament_total_rounds(tournament):
 
 
 from apps.tournaments.services.round_naming import (
+    double_elim_node_label,
     knockout_round_label as _knockout_round_label,
 )
 
@@ -381,18 +367,19 @@ from apps.tournaments.services.round_naming import (
 def _build_round_label(match, tournament):
     fmt = (getattr(tournament, 'format', '') or '').lower()
 
+    if fmt == 'double_elimination' and match.round_number:
+        # upper and lower brackets both number rounds from 1: the node's own type decides
+        node = BracketNode.objects.filter(match_id=match.pk).select_related('bracket').first()
+        if node:
+            return double_elim_node_label(node.bracket_type, node.round_number, node.bracket.bracket_structure)
+        return f'Round {match.round_number}'
+
     # Prefer the bracket-persisted label (canonical, set during generation).
-    # This handles DE (WB R3 / LB R2 / Grand Final / Reset) at any size.
     if getattr(match, 'bracket_id', None) and getattr(match, 'bracket', None):
         try:
             return match.bracket.get_round_name(match.round_number)
         except (AttributeError, DatabaseError):
             pass
-
-    if fmt == 'double_elimination' and match.round_number:
-        return DOUBLE_ELIM_LABELS.get(
-            match.round_number, f'Round {match.round_number}'
-        )
 
     if fmt in _KNOCKOUT_FORMATS and match.round_number:
         total_rounds = _tournament_total_rounds(tournament)
@@ -827,459 +814,17 @@ def _build_match_timeline_rows(match, participant_resolver=None):
     return timeline
 
 
-class TournamentBracketView(DetailView):
-    """
-    FE-T-008: Live Bracket View
-    
-    Displays tournament bracket structure with matches organized by round.
-    Public access (no authentication required).
-    
-    URL: /tournaments/<slug>/bracket/
-    Template: tournaments/live/bracket.html
-    """
-    model = Tournament
-    template_name = 'tournaments/public/live/bracket.html'
-    context_object_name = 'tournament'
-    
-    def get_queryset(self):
-        """Optimize queries with select_related and prefetch_related."""
-        return Tournament.objects.filter(
-            is_deleted=False
-        ).select_related(
-            'game',
-            'organizer',
-            'bracket'
-        ).prefetch_related(
-            Prefetch(
-                'matches',
-                queryset=Match.objects.filter(
-                    is_deleted=False
-                ).select_related(
-                    'tournament'
-                ).order_by('round_number', 'match_number')
-            )
-        )
-    
-    def get_context_data(self, **kwargs):
-        """Add bracket-specific context."""
-        context = super().get_context_data(**kwargs)
-        tournament = self.object
-        
-        bracket_available = self._is_bracket_available(tournament)
-        context['bracket_available'] = bracket_available
-        
-        if bracket_available:
-            # Only include bracket matches for bracket visualization
-            all_matches = list(
-                Match.objects.filter(
-                    tournament=tournament,
-                    bracket=tournament.bracket,
-                    is_deleted=False,
-                ).order_by('round_number', 'match_number')
-            )
+class TournamentBracketView(View):
+    """/tournaments/<slug>/bracket/ now opens the Detail page's Bracket tab, which renders the
+    shared bracket model; the old standalone page drew byes as matches and lost slots (TA-01)."""
 
-            # Batch-load logos/avatars for participants
-            teams_map = {}
-            if all_matches:
-                pids = set()
-                for m in all_matches:
-                    if m.participant1_id:
-                        pids.add(m.participant1_id)
-                    if m.participant2_id:
-                        pids.add(m.participant2_id)
-                if pids and tournament.participation_type == 'team':
-                    from apps.organizations.models import Team
-                    for t in Team.objects.filter(id__in=pids).only('id', 'name', 'logo', 'tag'):
-                        try:
-                            logo = t.logo.url if t.logo else ''
-                        except Exception:
-                            logo = ''
-                        teams_map[t.id] = {'name': t.name, 'logo': logo, 'tag': t.tag}
-                elif pids and tournament.participation_type == 'solo':
-                    from apps.accounts.models import User
-                    for u in User.objects.filter(id__in=pids).select_related('profile').only('id', 'username', 'profile__avatar', 'profile__google_avatar_url'):
-                        try:
-                            logo = u.profile.get_avatar_url() or ''
-                        except Exception:
-                            logo = ''
-                        teams_map[u.id] = {'name': u.username, 'logo': logo, 'tag': ''}
-
-            node_slots = {}
-            slot_participant_ids = set()
-            if getattr(tournament, 'bracket', None):
-                node_rows = BracketNode.objects.filter(bracket=tournament.bracket).only(
-                    'round_number',
-                    'match_number_in_round',
-                    'participant1_id',
-                    'participant1_name',
-                    'participant2_id',
-                    'participant2_name',
-                )
-                for node in node_rows:
-                    slot_key = (node.round_number or 0, node.match_number_in_round or 0)
-                    node_slots[slot_key] = {
-                        'participant1_id': node.participant1_id,
-                        'participant1_name': node.participant1_name or '',
-                        'participant2_id': node.participant2_id,
-                        'participant2_name': node.participant2_name or '',
-                    }
-                    if node.participant1_id:
-                        slot_participant_ids.add(node.participant1_id)
-                    if node.participant2_id:
-                        slot_participant_ids.add(node.participant2_id)
-
-            missing_slot_ids = [pid for pid in slot_participant_ids if pid and pid not in teams_map]
-            if missing_slot_ids and tournament.participation_type == 'team':
-                from apps.organizations.models import Team
-
-                for t in Team.objects.filter(id__in=missing_slot_ids).only('id', 'name', 'logo', 'tag'):
-                    try:
-                        logo = t.logo.url if t.logo else ''
-                    except Exception:
-                        logo = ''
-                    teams_map[t.id] = {'name': t.name, 'logo': logo, 'tag': t.tag}
-            elif missing_slot_ids and tournament.participation_type == 'solo':
-                from apps.accounts.models import User
-
-                for u in User.objects.filter(id__in=missing_slot_ids).select_related('profile').only('id', 'username', 'profile__avatar', 'profile__google_avatar_url'):
-                    try:
-                        logo = u.profile.get_avatar_url() or ''
-                    except Exception:
-                        logo = ''
-                    teams_map[u.id] = {'name': u.username, 'logo': logo, 'tag': ''}
-
-            # Organize matches by round with enriched data
-            # Pre-build round name lookup to avoid O(n) scan per match.
-            # Falls back to Final/Semifinal/Quarterfinal for single_elim
-            # tournaments when bracket_structure rounds[] omits round_name.
-            _round_name_map = {}
-            _bracket_total_rounds = 0
-            if hasattr(tournament, 'bracket') and tournament.bracket:
-                _bracket_total_rounds = int(getattr(tournament.bracket, 'total_rounds', 0) or 0)
-                for rd in (tournament.bracket.bracket_structure or {}).get('rounds', []):
-                    if isinstance(rd, dict) and rd.get('round_number') is not None:
-                        _round_name_map[rd['round_number']] = rd.get('round_name') or ''
-            if _bracket_total_rounds <= 0:
-                _bracket_total_rounds = _tournament_total_rounds(tournament)
-
-            def _round_name_for(round_num):
-                name = _round_name_map.get(round_num)
-                if name:
-                    return name
-                fmt = (getattr(tournament, 'format', '') or '').lower()
-                if fmt == 'single_elimination':
-                    return _knockout_round_label(round_num, _bracket_total_rounds) or f'Round {round_num}'
-                if fmt == 'double_elimination':
-                    return DOUBLE_ELIM_LABELS.get(round_num, f'Round {round_num}')
-                return f'Round {round_num}'
-
-            matches_by_round = {}
-            for match in all_matches:
-                round_num = match.round_number
-                if round_num not in matches_by_round:
-                    matches_by_round[round_num] = {
-                        'round_number': round_num,
-                        'round_name': _round_name_for(round_num),
-                        'matches': []
-                    }
-
-                # Determine bracket type for double-elim
-                if tournament.format == 'double_elimination' and match.round_number:
-                    if 5 <= match.round_number <= 10:
-                        bracket_type = 'losers'
-                    elif match.round_number == 11:
-                        bracket_type = 'grand_final'
-                    else:
-                        bracket_type = 'winners'
-                else:
-                    bracket_type = 'main'
-
-                # Team info enrichment
-                t1 = teams_map.get(match.participant1_id, {})
-                t2 = teams_map.get(match.participant2_id, {})
-
-                # Parse map scores
-                map_scores = []
-                gs = match.game_scores or {}
-                gs_maps = gs.get('maps', []) if isinstance(gs, dict) else gs if isinstance(gs, list) else []
-                for gm in gs_maps:
-                    map_scores.append({
-                        'map_name': gm.get('map', gm.get('map_name', '')),
-                        'p1_score': gm.get('p1', gm.get('p1_score', gm.get('team1_rounds', 0))),
-                        'p2_score': gm.get('p2', gm.get('p2_score', gm.get('team2_rounds', 0))),
-                        'winner_side': gm.get('winner_side', gm.get('winner_slot', 0)),
-                    })
-
-                best_of_label = ''
-                if match.best_of and match.best_of > 1:
-                    best_of_label = f'BO{match.best_of}'
-
-                match_data = {
-                    'id': match.id,
-                    'match_number': match.match_number,
-                    'round_number': match.round_number,
-                    'state': match.state,
-                    'bracket_type': bracket_type,
-                    'round_label': _round_name_for(round_num),
-                    'team1_name': t1.get('name') or match.participant1_name or 'TBD',
-                    'team2_name': t2.get('name') or match.participant2_name or 'TBD',
-                    'team1_logo': t1.get('logo', ''),
-                    'team2_logo': t2.get('logo', ''),
-                    'team1_tag': t1.get('tag', ''),
-                    'team2_tag': t2.get('tag', ''),
-                    'participant1_id': match.participant1_id,
-                    'participant2_id': match.participant2_id,
-                    'score1': match.participant1_score,
-                    'score2': match.participant2_score,
-                    'winner_id': match.winner_id,
-                    'team1_is_winner': match.winner_id and match.participant1_id == match.winner_id,
-                    'team2_is_winner': match.winner_id and match.participant2_id == match.winner_id,
-                    'is_live': match.state == 'live',
-                    'is_completed': match.state in ('completed', 'forfeit'),
-                    'scheduled_time': match.scheduled_time,
-                    'best_of_label': best_of_label,
-                    'map_scores': mark_safe(json.dumps(map_scores)),
-                }
-                matches_by_round[round_num]['matches'].append(match_data)
-
-            def _slot_team_payload(participant_id, participant_name):
-                team_meta = teams_map.get(participant_id, {})
-                return {
-                    'id': participant_id,
-                    'name': team_meta.get('name') or participant_name or 'TBD',
-                    'logo': team_meta.get('logo', ''),
-                    'tag': team_meta.get('tag', ''),
-                }
-
-            def _merge_slot_teams(match_payload, slot_payload):
-                if not slot_payload:
-                    return
-
-                slot_team1 = _slot_team_payload(
-                    slot_payload.get('participant1_id'),
-                    slot_payload.get('participant1_name'),
-                )
-                slot_team2 = _slot_team_payload(
-                    slot_payload.get('participant2_id'),
-                    slot_payload.get('participant2_name'),
-                )
-
-                current_name_1 = str(match_payload.get('team1_name') or '').strip()
-                current_name_2 = str(match_payload.get('team2_name') or '').strip()
-
-                if match_payload.get('participant1_id') in (None, '') and slot_team1['id']:
-                    match_payload['participant1_id'] = slot_team1['id']
-                if match_payload.get('participant2_id') in (None, '') and slot_team2['id']:
-                    match_payload['participant2_id'] = slot_team2['id']
-
-                if (not current_name_1 or current_name_1 == 'TBD') and slot_team1['name']:
-                    match_payload['team1_name'] = slot_team1['name']
-                if (not current_name_2 or current_name_2 == 'TBD') and slot_team2['name']:
-                    match_payload['team2_name'] = slot_team2['name']
-
-                if not match_payload.get('team1_logo') and slot_team1['logo']:
-                    match_payload['team1_logo'] = slot_team1['logo']
-                if not match_payload.get('team2_logo') and slot_team2['logo']:
-                    match_payload['team2_logo'] = slot_team2['logo']
-
-                if not match_payload.get('team1_tag') and slot_team1['tag']:
-                    match_payload['team1_tag'] = slot_team1['tag']
-                if not match_payload.get('team2_tag') and slot_team2['tag']:
-                    match_payload['team2_tag'] = slot_team2['tag']
-            
-            # Fill placeholder TBD entries for future bracket rounds
-            bs = (tournament.bracket.bracket_structure or {})
-            for sr in bs.get('rounds', []):
-                try:
-                    rn = int(sr.get('round_number', 0) or 0)
-                except (TypeError, ValueError):
-                    rn = 0
-                round_name = sr.get('round_name') or _round_name_for(rn)
-                round_payload = matches_by_round.get(rn)
-                if round_payload is None:
-                    round_payload = {
-                        'round_number': rn,
-                        'round_name': round_name,
-                        'matches': [],
-                    }
-                    matches_by_round[rn] = round_payload
-                elif not round_payload.get('round_name'):
-                    round_payload['round_name'] = round_name
-
-                existing_matches = {
-                    m.get('match_number'): m
-                    for m in round_payload.get('matches', [])
-                    if m.get('match_number') is not None
-                }
-
-                try:
-                    match_count = max(int(sr.get('matches', 0) or 0), 0)
-                except (TypeError, ValueError):
-                    match_count = 0
-
-                if tournament.format == 'double_elimination' and rn:
-                    if 5 <= rn <= 10:
-                        placeholder_bracket_type = 'losers'
-                    elif rn == 11:
-                        placeholder_bracket_type = 'grand_final'
-                    else:
-                        placeholder_bracket_type = 'winners'
-                else:
-                    placeholder_bracket_type = 'main'
-
-                placeholder_matches = []
-                for mi in range(1, match_count + 1):
-                    slot_payload = node_slots.get((rn, mi), {})
-                    existing_match = existing_matches.get(mi)
-                    if existing_match is not None:
-                        _merge_slot_teams(existing_match, slot_payload)
-                        continue
-
-                    slot_team1 = _slot_team_payload(
-                        slot_payload.get('participant1_id'),
-                        slot_payload.get('participant1_name'),
-                    )
-                    slot_team2 = _slot_team_payload(
-                        slot_payload.get('participant2_id'),
-                        slot_payload.get('participant2_name'),
-                    )
-
-                    placeholder_matches.append({
-                        'id': None,
-                        'match_number': mi,
-                        'round_number': rn,
-                        'state': 'pending',
-                        'bracket_type': placeholder_bracket_type,
-                        'round_label': round_name,
-                        'team1_name': slot_team1['name'],
-                        'team2_name': slot_team2['name'],
-                        'team1_logo': slot_team1['logo'],
-                        'team2_logo': slot_team2['logo'],
-                        'team1_tag': slot_team1['tag'],
-                        'team2_tag': slot_team2['tag'],
-                        'participant1_id': slot_team1['id'],
-                        'participant2_id': slot_team2['id'],
-                        'score1': 0,
-                        'score2': 0,
-                        'winner_id': None,
-                        'team1_is_winner': False,
-                        'team2_is_winner': False,
-                        'is_live': False,
-                        'is_completed': False,
-                        'scheduled_time': None,
-                        'best_of_label': '',
-                        'map_scores': mark_safe('[]'),
-                    })
-
-                if placeholder_matches:
-                    round_payload['matches'].extend(placeholder_matches)
-                round_payload['matches'].sort(key=lambda row: row.get('match_number') or 0)
-
-            context['matches_by_round'] = sorted(
-                matches_by_round.values(),
-                key=lambda x: x['round_number']
-            )
-            context['bracket'] = tournament.bracket
-            context['is_double_elim'] = tournament.format == 'double_elimination'
-
-            # Flatten all match dicts for the template
-            all_match_dicts = []
-            for rd in context['matches_by_round']:
-                all_match_dicts.extend(rd['matches'])
-            context['all_matches'] = all_match_dicts
-        else:
-            context['matches_by_round'] = []
-            context['bracket'] = None
-            context['not_ready_reason'] = self._get_not_ready_reason(tournament)
-            context['is_double_elim'] = False
-            context['all_matches'] = []
-        
-        # Effective status for template (stage-aware)
-        effective_status = getattr(tournament, 'get_effective_status', lambda: tournament.status)()
-        context['effective_status'] = effective_status
-        context['effective_status_display'] = effective_status.replace('_', ' ').title()
-        current_stage = getattr(tournament, 'get_current_stage', lambda: None)()
-        stage_display = None
-        if current_stage == 'group_stage':
-            stage_display = 'Group Stage'
-        elif current_stage == 'knockout_stage':
-            stage_display = 'Knockout Stage'
-        context['stage_display'] = stage_display
-
-        context['seo'] = build_seo(
-            title=f"{tournament.name} Bracket | {brand_copy('[[brand]]')}",
-            description=f"View the public bracket for {tournament.name} on {brand_copy('[[brand]]')}, including rounds, match status, participants, and progression.",
-            path=f"/tournaments/{tournament.slug}/bracket/",
-            schema=breadcrumb_schema([
-                ('Home', '/'),
-                ('Tournaments', '/tournaments/'),
-                (tournament.name, f"/tournaments/{tournament.slug}/"),
-                ('Bracket', f"/tournaments/{tournament.slug}/bracket/"),
-            ]),
-        )
-        return context
-    
-    def _is_bracket_available(self, tournament):
-        """Determine if bracket can be displayed."""
-        # Too early states
-        if tournament.status in [
-            Tournament.DRAFT,
-            Tournament.PENDING_APPROVAL,
-            Tournament.PUBLISHED,
-            Tournament.REGISTRATION_OPEN
-        ]:
-            return False
-        
-        # Cancelled tournament
-        if tournament.status == Tournament.CANCELLED:
-            return False
-        
-        # No bracket generated
-        if not hasattr(tournament, 'bracket') or not tournament.bracket:
-            return False
-        
-        # Bracket generation not complete — show if finalized OR if generated_at is set
-        if not tournament.bracket.is_finalized and not tournament.bracket.generated_at:
-            return False
-        
-        return True
-    
-    def _get_not_ready_reason(self, tournament):
-        """Get human-readable reason why bracket is not available."""
-        if tournament.status == Tournament.CANCELLED:
-            return "Tournament has been cancelled."
-        
-        if tournament.status in [Tournament.DRAFT, Tournament.PENDING_APPROVAL]:
-            return "Tournament is not yet published."
-        
-        if tournament.status in [Tournament.PUBLISHED, Tournament.REGISTRATION_OPEN]:
-            return "Tournament is still accepting registrations. Bracket will be generated once registration closes."
-        
-        if tournament.status == Tournament.REGISTRATION_CLOSED:
-            confirmed = tournament.registrations.filter(
-                status__in=(Registration.CONFIRMED, Registration.AUTO_APPROVED)
-            ).exists()
-            if not confirmed:
-                return "Registration is closed and no participants are confirmed, so there is no bracket to show."
-            return "Bracket is being generated. Please check back soon."
-        
-        if not hasattr(tournament, 'bracket') or not tournament.bracket:
-            return "Bracket has not been generated yet."
-        
-        if hasattr(tournament, 'bracket') and not tournament.bracket.is_finalized and not tournament.bracket.generated_at:
-            return "Bracket generation is in progress."
-        
-        return "Bracket is not available at this time."
-    
-    def _get_round_name(self, round_number, tournament):
-        """Get canonical round name. Prefers persisted bracket_structure label."""
-        if hasattr(tournament, 'bracket') and tournament.bracket:
-            try:
-                return tournament.bracket.get_round_name(round_number)
-            except (AttributeError, DatabaseError):
-                pass
-        total_rounds = _tournament_total_rounds(tournament)
-        return _knockout_round_label(round_number, total_rounds) or f'Round {round_number}'
+    def get(self, request, slug):
+        tournament = get_object_or_404(Tournament, slug=slug, is_deleted=False)
+        url = reverse('tournaments:detail', kwargs={'slug': tournament.slug})
+        has_tree = tournament.format in (
+            Tournament.SINGLE_ELIM, Tournament.DOUBLE_ELIM, Tournament.GROUP_PLAYOFF,
+        ) and Bracket.objects.filter(tournament=tournament).exists()
+        return redirect(f'{url}#bracket' if has_tree else url)
 
 
 class MatchDetailView(DetailView):

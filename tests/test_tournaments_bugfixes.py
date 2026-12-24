@@ -102,8 +102,8 @@ class TournamentLiveViewTests(TestCase):
     def test_bracket_view_loads(self):
         """Test /tournaments/<slug>/bracket/ loads"""
         response = self.client.get(reverse('tournaments:bracket', args=[self.tournament.slug]))
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'tournaments/public/live/bracket.html')
+        self.assertEqual(response.status_code, 302)
+        self.assertTrue(response['Location'].startswith(reverse('tournaments:detail', args=[self.tournament.slug])))
     
     def test_match_detail_loads(self):
         """Test /tournaments/<slug>/matches/<id>/ loads"""
