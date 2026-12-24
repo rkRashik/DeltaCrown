@@ -27,3 +27,42 @@
   .profile-zenith-wrapper .ml-auto { margin-left: 0 !important; }
   .profile-zenith-wrapper [role="tablist"] button, .profile-zenith-wrapper .tab-btn { min-height: 44px; }
 }
+
+/* ---------- TUI-42: every tab on the same calm system as Overview ---------- */
+/* The compiled utilities are !important inside a cascade layer, so overrides lose; retint the variable they read instead */
+.profile-zenith-wrapper { --z-cyan: #E2B761; --pp-accent: #E2B761; --pp-accent-ink: #17130a; --pp-line: rgba(255, 255, 255, .08); --pp-line-2: rgba(255, 255, 255, .14); --pp-raised: #16171b; --pp-muted: #9a9ba3; }
+/* One accent: the old neon cyan becomes the brand gold, and nothing glows */
+.profile-zenith-wrapper .bg-z-cyan { background-color: var(--pp-accent) !important; color: var(--pp-accent-ink) !important; }
+.profile-zenith-wrapper [class*="bg-z-cyan/"] { background-color: rgba(226, 183, 97, .1) !important; }
+.profile-zenith-wrapper .text-z-cyan, .profile-zenith-wrapper [class*="hover:text-z-cyan"]:hover { color: var(--pp-accent) !important; }
+.profile-zenith-wrapper [class*="border-z-cyan"] { border-color: rgba(226, 183, 97, .4) !important; }
+.profile-zenith-wrapper [class*="shadow-neon"], .profile-zenith-wrapper [class*="shadow-[0_0_"] { box-shadow: none !important; }
+/* Gradient headline text reads as decoration; keep it solid */
+.profile-zenith-wrapper .bg-clip-text { background: none !important; -webkit-text-fill-color: currentColor !important; color: #f4f2ee !important; }
+/* Data labels use the interface font with even-width digits, not a typewriter face */
+.profile-zenith-wrapper .font-mono { font-family: inherit !important; font-variant-numeric: tabular-nums; letter-spacing: 0 !important; }
+
+/* Panels: one surface, a faint top highlight, low-contrast edge */
+.profile-zenith-wrapper #center-column .glass-panel { background: linear-gradient(180deg, rgba(255, 255, 255, .025), rgba(255, 255, 255, 0) 40%), var(--pp-raised) !important; border: 1px solid var(--pp-line) !important; border-radius: 20px; box-shadow: 0 1px 0 rgba(255, 255, 255, .04) inset, 0 16px 32px -24px rgba(0, 0, 0, .7); }
+
+/* Achievements: the build has no /8 or /3 opacity steps, so these borders fell back to near-white */
+.profile-zenith-wrapper .ach-row { border-color: var(--pp-line) !important; }
+.profile-zenith-wrapper .ach-row[data-ach-type="winner"] { border-color: rgba(226, 183, 97, .38) !important; }
+.profile-zenith-wrapper .ach-row[data-ach-type="placement"] { border-color: rgba(255, 255, 255, .14) !important; }
+.profile-zenith-wrapper .ach-row:hover { border-color: var(--pp-line-2) !important; }
+.profile-zenith-wrapper .ach-row .truncate { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.profile-zenith-wrapper :is(.ach-toggle-hidden, .ach-toggle-featured) { min-height: 32px; padding: 0 12px !important; font-size: 12px !important; border-color: var(--pp-line) !important; background: rgba(255, 255, 255, .03) !important; color: #c9cad0 !important; }
+.profile-zenith-wrapper :is(.ach-toggle-hidden, .ach-toggle-featured):hover { border-color: var(--pp-line-2) !important; color: #fff !important; }
+.profile-zenith-wrapper :is(.ach-toggle-hidden, .ach-toggle-featured) i { font-size: 11px !important; }
+
+/* Shared empty state and buttons for the rebuilt bits */
+.pp-empty { display: grid; justify-items: center; gap: 8px; padding: 48px 24px; text-align: center; border-radius: 20px; border: 1px dashed var(--pp-line-2, rgba(255,255,255,.14)); background: rgba(255, 255, 255, .02); }
+.pp-empty__icon { display: grid; place-items: center; width: 56px; height: 56px; margin-bottom: 6px; border-radius: 16px; background: rgba(226, 183, 97, .1); color: var(--pp-accent, #E2B761); font-size: 22px; }
+.pp-empty__title { font-size: 18px; font-weight: 750; color: #f4f2ee; }
+.pp-empty__text { max-width: 42ch; font-size: 14px; line-height: 1.5; color: var(--pp-muted, #9a9ba3); }
+.pp-empty .pp-btn { margin-top: 10px; }
+.pp-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 44px; padding: 0 18px; border-radius: 999px; border: 1px solid var(--pp-line-2, rgba(255,255,255,.14)); background: rgba(255, 255, 255, .04); color: #f4f2ee; font-size: 14px; font-weight: 650; cursor: pointer; transition: filter .15s, border-color .15s; }
+.pp-btn--primary { background: var(--pp-accent, #E2B761); border-color: var(--pp-accent, #E2B761); color: var(--pp-accent-ink, #17130a); }
+.pp-btn:hover { filter: brightness(1.06); }
+.pp-btn:focus-visible { outline: 2px solid var(--pp-accent, #E2B761); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .pp-btn { transition: none; } }

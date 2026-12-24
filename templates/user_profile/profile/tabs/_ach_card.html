@@ -28,14 +28,13 @@
           </div>
           <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
             {% if ach.team_name %}
-            <span class="text-[10px] text-gray-400">{{ ach.team_name }}</span>
+            <span class="text-[10px] text-gray-400 w-full">{{ ach.team_name }}</span>
             {% endif %}
             {% if ach.date_formatted %}
-            {% if ach.team_name %}<span class="text-gray-700">&middot;</span>{% endif %}
             <span class="text-[10px] text-gray-500">{{ ach.date_formatted }}</span>
             {% endif %}
             {% if ach.tournament_tier_display %}
-            <span class="text-gray-700">&middot;</span>
+            {% if ach.date_formatted %}<span class="text-gray-700">&middot;</span>{% endif %}
             <span class="text-[9px] text-gray-500 font-semibold uppercase">{{ ach.tournament_tier_display }}</span>
             {% endif %}
           </div>

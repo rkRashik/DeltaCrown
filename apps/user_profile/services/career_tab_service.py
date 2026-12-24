@@ -1596,7 +1596,7 @@ class CareerTabService:
     @staticmethod
     def format_prize_amount(amount) -> str:
         """
-        Format prize amount in compact notation: $12k, $1.5M, etc.
+        Format prize amount in compact notation in taka (the platform currency): ৳12k, ৳1.5M; no prize is an em dash.
         
         Args:
             amount: int or float prize amount
@@ -1604,15 +1604,14 @@ class CareerTabService:
         Returns:
             str: Formatted prize amount
         """
-        if not amount or amount == 0:
-            return "$0"
-        
+        if not amount:
+            return "\u2014"
+        amount = float(amount)
         if amount >= 1_000_000:
-            return f"${amount/1_000_000:.1f}M"
+            return f"\u09f3{amount/1_000_000:.1f}M"
         elif amount >= 1_000:
-            return f"${amount/1_000:.0f}k"
-        else:
-            return f"${int(amount)}"
+            return f"\u09f3{amount/1_000:.0f}k"
+        return f"\u09f3{int(amount)}"
 
 
 def redact_career_payload(payload, viewer, user_profile, passport):
