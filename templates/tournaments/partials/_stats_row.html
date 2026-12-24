@@ -1,0 +1,6 @@
+<li class="ost-row{% if r.me %} is-me{% endif %}{% if r.rank == 1 %} is-first{% endif %}"{% if extra %} data-extra hidden{% endif %}>
+  <span class="ost-rank">{{ r.rank }}</span>
+  <span class="ost-av">{% if r.img %}<img src="{{ r.img }}" alt="" loading="lazy">{% else %}{{ r.name|slice:":1"|upper }}{% endif %}</span>
+  <span class="ost-name"><span>{{ r.name }}</span>{% if r.me %}<span class="ost-you">You</span>{% endif %}{% if rate %}<small>{{ r.sub }}</small>{% endif %}</span>
+  <span class="ost-val">{{ r.display }}</span>
+</li>

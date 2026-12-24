@@ -211,6 +211,7 @@ class BracketService:
     @staticmethod
     @transaction.atomic
     def create_bronze_match_from_semifinal_losers(tournament_id: int, actor=None) -> Match:
+        from apps.tournaments.services import knockout_plan
         tournament = Tournament.objects.select_for_update().get(pk=tournament_id)
         bracket = (
             Bracket.objects
@@ -287,7 +288,7 @@ class BracketService:
             participant2_id=existing_node.participant2_id,
             participant2_name=existing_node.participant2_name or '',
             state=Match.SCHEDULED,
-            scheduled_time=BracketService._default_knockout_start(tournament),
+            scheduled_time=knockout_plan.planned_third(tournament) or BracketService._default_knockout_start(tournament),
             lobby_info={
                 'stage': 'third_place',
                 'third_place_match': True,
@@ -296,6 +297,9 @@ class BracketService:
         )
         existing_node.match = match
         existing_node.save(update_fields=['match'])
+        if knockout_plan.planned_third(tournament):
+            knockout_plan.save_planned(tournament, {knockout_plan.THIRD: None})  # the match owns its time now
+            tournament.refresh_from_db(fields=['config'])
 
         structure = dict(bracket.bracket_structure or {})
         structure['third_place_match_enabled'] = True
@@ -2189,6 +2193,9 @@ class BracketService:
             
             parent_node.match = parent_match
             parent_node.save(update_fields=['match'])
+            # A kick-off planned ahead in TOC Schedule applies as soon as the match exists.
+            from apps.tournaments.services.knockout_plan import apply_to_new_match
+            apply_to_new_match(parent_match, parent_node)
             
             created_matches.append({
                 'match_id': parent_match.id,

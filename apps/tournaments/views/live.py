@@ -44,6 +44,7 @@ from apps.tournaments.models.result import TournamentResult
 from apps.user_profile.services.url_validator import validate_highlight_url, validate_stream_url
 from apps.common.display_time import format_local
 
+from apps.tournaments.services.competition_display import PublicDisplayGate
 
 logger = logging.getLogger(__name__)
 
@@ -841,7 +842,8 @@ def _build_match_timeline_rows(match, participant_resolver=None):
     return timeline
 
 
-class TournamentBracketView(View):
+class TournamentBracketView(PublicDisplayGate, View):
+    display_key = 'bracket'
     """/tournaments/<slug>/bracket/ now opens the Detail page's Bracket tab, which renders the
     shared bracket model; the old standalone page drew byes as matches and lost slots (TA-01)."""
 
@@ -854,7 +856,8 @@ class TournamentBracketView(View):
         return redirect(f'{url}#bracket' if has_tree else url)
 
 
-class MatchDetailView(DetailView):
+class MatchDetailView(PublicDisplayGate, DetailView):
+    display_key = 'results'
     """
     FE-T-009: Match Watch / Match Detail Page
     
@@ -1258,6 +1261,24 @@ class MatchDetailView(DetailView):
             context['team2_stats'] = football_team2
             context['map_player_stats'] = []
             context['football'] = _football_compare_rows(football_team1, football_team2)
+            fs_raw = (match.lobby_info or {}).get('football_stats') if isinstance(match.lobby_info, dict) else None
+            if context['football'] and isinstance(fs_raw, dict) and fs_raw.get('decided_by') == 'aet':
+                context['football']['after_extra_time'] = True
+
+        # Form (last five results each, this game, platform-wide) and every earlier meeting of the two (TCR-19).
+        context['form_guide'] = None
+        context['h2h'] = None
+        if not is_br_layout and match.participant1_id and match.participant2_id:
+            from apps.tournaments.services import tournament_stats
+            try:
+                context['form_guide'] = {
+                    'a': tournament_stats.form_guide(tournament, match.participant1_id, before=match),
+                    'b': tournament_stats.form_guide(tournament, match.participant2_id, before=match),
+                }
+                context['h2h'] = tournament_stats.head_to_head(
+                    tournament, match.participant1_id, match.participant2_id, exclude=match)
+            except Exception:
+                logger.exception('Form guide failed for match %s', match.id)
 
         game_slug = (getattr(getattr(tournament, 'game', None), 'slug', '') or '').lower()
         br_squads = _br_squad_rows(match) if game_family == 'br' else []

@@ -2490,6 +2490,10 @@
     if (requiresMatchEvidence() && !proofFile) { showToast('Evidence image is required before submitting.', 'error'); return; }
     if (proofFile && !String(proofFile.type || '').toLowerCase().startsWith('image/')) { showToast('Only image files are allowed for evidence upload.', 'error'); return; }
     if (proofFile && Number(proofFile.size || 0) > (10 * 1024 * 1024)) { showToast('Evidence image exceeds 10MB limit.', 'error'); return; }
+    var resultsPhase = phaseRegistry.results;
+    var playerStats = resultsPhase && resultsPhase.collectStats ? resultsPhase.collectStats() : null;
+    var statsMode = resultsPhase && resultsPhase.statsMode ? resultsPhase.statsMode(ctx()) : 'off';
+    if (statsMode === 'required' && !playerStats) { showToast('Add the full-time match stats before submitting.', 'error'); return; }
 
     // Immediately lock the submit button + disable all form inputs to prevent
     // any further interaction while the upload is in flight.
@@ -2512,6 +2516,7 @@
     formData.append('note', valueOf('result-note'));
     if (proofUrl) formData.append('proof_screenshot_url', proofUrl);
     if (proofFile) formData.append('proof', proofFile);
+    if (playerStats) formData.append('stats', JSON.stringify(playerStats));
 
     var startedAt = Date.now();
     try {

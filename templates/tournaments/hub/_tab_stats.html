@@ -1,0 +1,15 @@
+{% comment %}
+  Tab: Stats. Leaders across the event (services/tournament_stats.py), drawn by the shared
+  partials/_stats_board.html that the Detail page Stats tab also uses. The organizer picks the
+  boards in TOC > Competition > Stats.
+{% endcomment %}
+<div class="hx-page">
+  {% include "tournaments/hub/_competition_nav.html" with active="stats" %}
+  <header class="hx-head">
+    <div>
+      <h2>Stats</h2>
+      <p>Leaders from every confirmed match. Updates as results come in.</p>
+    </div>
+  </header>
+  {% include "tournaments/partials/_stats_board.html" with s=hub_stats share=hub_stats_share %}
+</div>

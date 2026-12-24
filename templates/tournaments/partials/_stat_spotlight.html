@@ -1,0 +1,38 @@
+{% comment %}
+  Golden Boot (top scorer, or top performer for other games) and the latest Player of the Match (TCR-19).
+  Used on the Hub overview and the Detail overview. Needs: boot, potm; optional stats_href.
+  Styles: static/tournaments/css/ol-spotlight.css (competition tokens, light and dark).
+{% endcomment %}
+{% if boot or potm %}
+<div class="ols" aria-label="Stars of the event">
+  {% if boot %}
+  <article class="ols-card is-boot">
+    <svg class="ols-ghost" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h10l-1 7a4 4 0 0 1-8 0L7 3Z"/><path d="M5 5H3v2a3 3 0 0 0 3 3M19 5h2v2a3 3 0 0 1-3 3M10 14.5V17h4v-2.5M8 21h8l-1-4H9l-1 4Z"/></svg>
+    <p class="ols-kicker"><i data-lucide="award" aria-hidden="true"></i>{{ boot.title }}</p>
+    <div class="ols-who">
+      <span class="ols-av">{% if boot.person.img %}<img src="{{ boot.person.img }}" alt="" loading="lazy">{% else %}{{ boot.person.name|slice:":1"|upper }}{% endif %}</span>
+      <div class="ols-id">
+        <p class="ols-name">{{ boot.person.name }}</p>
+        <p class="ols-sub">{{ boot.sub }}{% if boot.chase %} · {{ boot.chase }}{% endif %}</p>
+      </div>
+      <p class="ols-val"><b>{{ boot.value }}</b><span>{{ boot.unit }}</span></p>
+    </div>
+    {% if stats_href %}<a class="ols-link" href="{{ stats_href }}">All leaders <i data-lucide="arrow-right" aria-hidden="true"></i></a>{% endif %}
+  </article>
+  {% endif %}
+  {% if potm %}
+  <article class="ols-card is-potm">
+    <svg class="ols-ghost" viewBox="0 0 24 24" aria-hidden="true"><path d="m12 2 2.9 6.26 6.85.75-5.1 4.64 1.42 6.75L12 16.9l-6.07 3.5 1.42-6.75-5.1-4.64 6.85-.75L12 2Z"/></svg>
+    <p class="ols-kicker"><i data-lucide="star" aria-hidden="true"></i>Player of the match</p>
+    <div class="ols-who">
+      <span class="ols-av">{% if potm.person.img %}<img src="{{ potm.person.img }}" alt="" loading="lazy">{% else %}{{ potm.person.name|slice:":1"|upper }}{% endif %}</span>
+      <div class="ols-id">
+        <p class="ols-name">{{ potm.person.name }}</p>
+        <p class="ols-sub">{{ potm.score }} vs {{ potm.vs }}{% if potm.line %} · {{ potm.line }}{% endif %}</p>
+      </div>
+    </div>
+    <a class="ols-link" href="{{ potm.href }}">Match report <i data-lucide="arrow-right" aria-hidden="true"></i></a>
+  </article>
+  {% endif %}
+</div>
+{% endif %}

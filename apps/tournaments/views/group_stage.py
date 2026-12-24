@@ -23,6 +23,8 @@ from apps.tournaments.services.group_stage_service import GroupStageService
 from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 
 
+from apps.tournaments.services.competition_display import PublicDisplayGate
+
 class GroupConfigurationView(LoginRequiredMixin, View):
     """
     FE-T-011: Group Configuration Interface
@@ -238,7 +240,8 @@ class GroupDrawView(LoginRequiredMixin, View):
         return checker.can_manage_bracket()
 
 
-class GroupStandingsView(View):
+class GroupStandingsView(PublicDisplayGate, View):
+    display_key = 'standings'
     """/groups/standings/ opens the Detail Table tab, which shows display names, W-D-L, form and the
     tiebreak order; the old page showed usernames and recalculated standings on every visit (TA-05, TA-07)."""
 

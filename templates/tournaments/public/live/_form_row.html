@@ -1,0 +1,6 @@
+<div class="mcf-row">
+  <span class="mcf-name">{{ name }}</span>
+  <ol class="mcf-pills" aria-label="{{ name }}, last {{ rows|length }} result{{ rows|length|pluralize }}, newest first">
+    {% for r in rows %}<li><a class="mcf-pill is-{{ r.r|lower }}" href="{{ r.href }}" title="{{ r.score }} vs {{ r.vs }}">{{ r.r }}<span class="sr-only">, {{ r.score }} against {{ r.vs }}</span></a></li>{% empty %}<li class="mcf-none">No earlier matches</li>{% endfor %}
+  </ol>
+</div>

@@ -686,8 +686,11 @@ def _widgets(widgets):
     return cards
 
 
-def _layout(page_phase, *, step, feature, feed, snap, champ, media, stream, prizes, widgets, venue, about):
+def _layout(page_phase, *, step, feature, feed, snap, champ, media, stream, prizes, widgets, venue, about,
+            stars=False, private=False):
     rows = []
+    if private:
+        rows.append(('private', 12))
     if page_phase == 'cancelled':
         rows.append(('cancel', 12))
     elif page_phase in ('registration', 'upcoming'):
@@ -711,6 +714,8 @@ def _layout(page_phase, *, step, feature, feed, snap, champ, media, stream, priz
             cards.append(('prize', 'n'))  # visitors have no next-step card: the prizes fill that slot
             prizes = False
         rows += _pair(cards)
+    if stars and page_phase in ('live', 'completed'):
+        rows.append(('stars', 12))
     if media:
         rows.append(('media', 12))
     if stream and page_phase != 'live':
@@ -746,6 +751,12 @@ def build(tournament, context, user):
     terms['unit'] = ('Squad' if kind == 'br' else 'Team') if is_team else 'Player'
     terms['units'] = terms['unit'] + 's'
     _apply_identities(tournament, context)
+
+    from apps.tournaments.services import competition_display
+    # What the organizer shares publicly (TOC > Event page). Players and staff always see everything (TCR-19).
+    insider = not context.get('view_as_spectator') and competition_display.viewer_is_insider(tournament, user)
+    show = {k: insider or competition_display.is_public(tournament, k) for k in competition_display.PUBLIC_KEYS}
+    is_private = competition_display.public_display(tournament)['private']
 
     now = timezone.localtime()
     today = now.date()
@@ -786,11 +797,16 @@ def build(tournament, context, user):
         feed = []  # one match: the feature card already shows it
     completed = bool(context.get('is_completed_phase'))
     podium, prize_rows, awards = _podium(tournament, completed, _semifinal_losers(context))
-    bracket = _bracket(context, matches, fmt, tournament) if fmt in ('single_elimination', 'double_elimination', 'group_playoff') else []
+    bracket = _bracket(context, matches, fmt, tournament) if fmt in ('single_elimination', 'double_elimination', 'group_playoff') and show['bracket'] else []
+    if not show['results']:
+        feature, feature_title, feed, live = None, '', [], []
+        podium, champion_hidden = [], True
+    else:
+        champion_hidden = False
     road = _road(tournament, matches, context, bracket)
     now_seg = next((s['label'] for s in road if s['state'] == 'now'), '')
     champion = next((p for p in podium if p['rank'] == 1 and p['winner']), None)
-    if not champion and completed and context.get('podium'):
+    if not champion and completed and context.get('podium') and not champion_hidden:
         first = context['podium'][0]
         name = getattr(getattr(first, 'team', None), 'name', '') or getattr(getattr(first, 'player', None), 'username', '')
         champion = {'winner': name, 'image': ''} if name else None
@@ -807,7 +823,7 @@ def build(tournament, context, user):
     else:
         page_phase = 'upcoming'
 
-    has_table = bool(groups) and (fmt in ('group_playoff', 'round_robin', 'swiss') or kind == 'br')
+    has_table = bool(groups) and (fmt in ('group_playoff', 'round_robin', 'swiss') or kind == 'br') and show['standings']
     snap_group = groups[0] if (groups and has_table) else None
     snap_round = None
     if not has_table and bracket:
@@ -816,14 +832,32 @@ def build(tournament, context, user):
         snap_round = {'title': (sec['title'] + ' · ' if sec['title'] else '') + snap_round['title'],
                       'items': [i for i in snap_round['items'] if not i.get('tbd')]} if snap_round else None
 
+    stars, stats, stats_share = {}, None, None
+    if show['stats'] and page_phase in ('live', 'completed'):
+        from django.urls import reverse
+        from apps.common.seo import site_url
+        from apps.tournaments.services import tournament_stats
+        try:
+            stars = {'boot': tournament_stats.golden_boot(tournament),
+                     'potm': tournament_stats.latest_player_of_the_match(tournament) if show['results'] else None}
+            stats = tournament_stats.build(tournament, viewer_ids=viewer_ids)
+            if stats and not (stats['totals']['matches'] and (stats['featured'] or stats['boards'])):
+                stats = None
+            stats_share = tournament_stats.share_payload(
+                tournament, stats, url=site_url().rstrip('/') + reverse('tournaments:detail', args=[tournament.slug]))
+        except Exception:
+            logger.exception('Detail stats failed for tournament %s', tournament.id)
+
     tabs = [('overview', 'Overview', '')]
-    if matches:
+    if matches and show['results']:
         badge = f"{len(todays)} today" if (todays and page_phase == 'live') else ''
         tabs.append(('matches', terms['matches'], badge))
     if has_table:
         tabs.append(('standings', terms['table'], ''))
-    if bracket or (fmt == 'group_playoff' and context.get('detail_pre_bracket')):
+    if bracket or (fmt == 'group_playoff' and context.get('detail_pre_bracket') and show['bracket']):
         tabs.append(('bracket', 'Bracket', ''))
+    if stats:
+        tabs.append(('stats', 'Stats', ''))
     if context.get('show_participants', True):
         tabs.append(('players', terms['units'], ''))
     tabs += [('rules', 'Rules', ''), ('prizes', 'Prizes', '')]
@@ -848,7 +882,8 @@ def build(tournament, context, user):
         prizes=bool(podium or prize_rows or awards) and not (completed and (podium or champion)),
         widgets=_widgets(context.get('detail_widgets')),
         venue=str(getattr(tournament, 'mode', '') or '').lower() in ('lan', 'hybrid') and bool(getattr(tournament, 'venue_name', '')),
-        about=bool(context.get('event_description')))
+        about=bool(context.get('event_description')),
+        stars=bool(stars.get('boot') or stars.get('potm')), private=is_private and not insider)
     filled, total = context.get('slots_filled') or 0, context.get('slots_total') or 0
     rule_keys, rule_steps = _rule_keys(tournament, matches, kind)
     return {
@@ -856,7 +891,8 @@ def build(tournament, context, user):
         'poster': poster, 'thumb': thumb, 'step': step, 'layout': layout,
         'game_art': getattr(tournament.game, 'card_image', None) or getattr(tournament.game, 'banner', None) or None,
         'game_logo': getattr(tournament.game, 'logo', None) or getattr(tournament.game, 'icon', None) or None,
-        'pre_bracket': _pre_bracket(context.get('detail_pre_bracket')) if not bracket else None,
+        'pre_bracket': _pre_bracket(context.get('detail_pre_bracket')) if not bracket and show['bracket'] else None,
+        'stars': stars, 'show': show, 'stats': stats, 'stats_share': stats_share,
         'started': bool(tournament.tournament_start and tournament.tournament_start <= timezone.now()),
         'matches': matches, 'days': days, 'default_day': default_day, 'groups': groups,
         'has_groups': len(groups) > 1, 'has_table': has_table, 'bracket': bracket, 'bracket_vm': bracket_vm,

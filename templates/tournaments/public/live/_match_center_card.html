@@ -39,7 +39,7 @@
           <span class="mcc-score__sep">–</span>
           <span id="mc-score2"{% if w and w != p2 %} class="is-dim"{% endif %}>{{ core.participant2_score }}</span>
         </div>
-        {% if football.penalties %}<span class="mcc-score__pen">{{ football.penalties.0 }}–{{ football.penalties.1 }} on penalties</span>{% endif %}
+        {% if football.penalties %}<span class="mcc-score__pen">{{ football.penalties.0 }}–{{ football.penalties.1 }} on penalties</span>{% endif %}{% if football.after_extra_time %}<span class="mcc-score__pen">After extra time</span>{% endif %}
         {% elif core.scheduled_time %}
         <div class="mcc-kick">{{ core.scheduled_time|date:"g:i A" }}<small>{{ core.scheduled_time|date:"D, M j" }}</small></div>
         {% else %}

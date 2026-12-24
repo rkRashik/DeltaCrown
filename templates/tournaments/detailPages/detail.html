@@ -15,6 +15,8 @@
 <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'tournaments/css/detail.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/ol-spotlight.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/ol-stats.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block tournament_content %}
@@ -48,6 +50,7 @@
     {% if 'standings' in dx.tab_keys %}<section class="dx-panel" id="dx-p-standings" role="tabpanel" aria-labelledby="dx-t-standings" data-panel="standings" hidden>{% include "tournaments/detailPages/_standings.html" %}</section>{% endif %}
     {% if 'bracket' in dx.tab_keys %}<section class="dx-panel" id="dx-p-bracket" role="tabpanel" aria-labelledby="dx-t-bracket" data-panel="bracket" hidden>{% include "tournaments/detailPages/_bracket.html" %}</section>{% endif %}
     {% if 'players' in dx.tab_keys %}<section class="dx-panel" id="dx-p-players" role="tabpanel" aria-labelledby="dx-t-players" data-panel="players" hidden>{% include "tournaments/detailPages/_players.html" %}</section>{% endif %}
+    {% if 'stats' in dx.tab_keys %}<section class="dx-panel" id="dx-p-stats" role="tabpanel" aria-labelledby="dx-t-stats" data-panel="stats" hidden>{% include "tournaments/partials/_stats_board.html" with s=dx.stats share=dx.stats_share %}</section>{% endif %}
     <section class="dx-panel" id="dx-p-rules" role="tabpanel" aria-labelledby="dx-t-rules" data-panel="rules" hidden>{% include "tournaments/detailPages/_rules.html" %}</section>
     <section class="dx-panel" id="dx-p-prizes" role="tabpanel" aria-labelledby="dx-t-prizes" data-panel="prizes" hidden>{% include "tournaments/detailPages/_prizes.html" %}</section>
   </div>
@@ -90,4 +93,6 @@
 {% block tournament_js %}
 <script src="{% static 'js/chrome-autohide.js' %}?v={{ STATIC_VERSION }}" defer></script>
 <script src="{% static 'tournaments/js/detail-page.js' %}?v={{ STATIC_VERSION }}" defer></script>
+{% if 'stats' in dx.tab_keys %}<script src="{% static 'tournaments/js/ol-share-card.js' %}?v={{ STATIC_VERSION }}" defer></script>
+<script src="{% static 'tournaments/js/ol-stats.js' %}?v={{ STATIC_VERSION }}" defer></script>{% endif %}
 {% endblock %}
