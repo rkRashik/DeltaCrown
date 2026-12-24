@@ -43,3 +43,24 @@
 #view-matches #bo1-score-inputs input{font:600 36px/1.2 system-ui,sans-serif;min-height:72px;font-variant-numeric:tabular-nums}
 #view-matches .detail-tab{font-size:13px;text-transform:none;letter-spacing:0;min-height:44px}
 #view-matches #match-action-row{background:var(--ws-raised,#1b1c20)}
+
+/* Phones and tablets: the list shows every match on the page instead of a one-card scroll box,
+   and the detail pane appears only once a match is picked, sized to the screen (TCR-12). */
+@media (max-width: 1023px) {
+  #view-matches .toc-match-grid { height: auto; min-height: 0; }
+  #view-matches .toc-match-grid > :first-child #match-list { overflow: visible; flex: none; }
+  #view-matches .toc-match-grid:not(.has-selection) > :nth-child(2) { display: none; }
+  #view-matches .toc-match-grid > :nth-child(2) { height: calc(100dvh - 96px); min-height: 520px; scroll-margin-top: 72px; }
+}
+@media (max-width: 639px) {
+  /* Names on their own rows above and below the score, not squeezed letter by letter beside it. */
+  #match-detail-header .toc-match-scoreline { display: grid; grid-template-columns: 1fr; gap: 8px; }
+  #match-detail-header .toc-match-scoreline > div { text-align: left; }
+  #match-detail-header .toc-match-scoreline > div:first-child > div { flex-direction: row-reverse; justify-content: flex-end; }
+  #match-detail-header .toc-match-scoreline > div:nth-child(2) { order: 3; padding: 0; text-align: left; }
+  #match-detail-header .toc-match-scoreline > div:nth-child(3) { order: 2; }
+  #match-detail-header .toc-match-scoreline #detail-avatar-a,
+  #match-detail-header .toc-match-scoreline #detail-avatar-b { width: 32px; height: 32px; flex: none; }
+  #detail-team-a, #detail-team-b { font-size: 16px; overflow-wrap: anywhere; word-break: normal; }
+  #detail-score-a, #detail-score-b { font-size: 28px; }
+}

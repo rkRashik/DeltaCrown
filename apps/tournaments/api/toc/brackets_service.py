@@ -1616,6 +1616,7 @@ class TOCBracketsService:
             # knockout slots whose match does not exist yet, so later rounds can be planned.
             "phases": phase_info["phases"],
             "planned_slots": phase_info["planned_slots"],
+            "third_place": phase_info.get("third_place"),
             "summary": {
                 "total": total,
                 "total_matches": total,
@@ -1665,7 +1666,7 @@ class TOCBracketsService:
                 if it.get('kind') != 'match':
                     continue
                 if it.get('mid'):
-                    ko_by_match[it['mid']] = (key, rnd['name'], it.get('code') or '')
+                    ko_by_match[it['mid']] = (key, rnd['name'], it.get('code') or '', it)
                     continue
                 node_id = int(str(it['id']).lstrip('n'))
                 when = plan.get(node_id)
@@ -1680,7 +1681,9 @@ class TOCBracketsService:
             rn = row.get('round_number') or 0
             hit = ko_by_match.get(row.get('id'))
             if hit:
-                row.update(phase_key=hit[0], phase_label=hit[1], code=hit[2], stage='knockout')
+                # Display names with seeds ("Name (A1)"), as the bracket shows them.
+                row.update(phase_key=hit[0], phase_label=hit[1], code=hit[2], stage='knockout',
+                           side_a=side(hit[3]['a']), side_b=side(hit[3]['b']))
             elif row.get('stage') == 'knockout':
                 label = row.get('bracket_round_label') or f"Round {rn}"
                 key = f"ko:{label}"  # double elimination numbers upper and lower rounds from 1
@@ -1710,7 +1713,18 @@ class TOCBracketsService:
                 "timed": sum(1 for r in ms if r.get('scheduled_time')) + sum(1 for x in sl if x['planned_time']),
                 "waiting": len(sl),
             })
-        return {"phases": phases, "planned_slots": slots}
+        third = None
+        if vm is not None:
+            t_item = vm.get('third')
+            planned = knockout_plan.planned_third(tournament)
+            third = {
+                "enabled": t_item is not None,
+                "match_id": (t_item or {}).get('mid'),
+                "side_a": side((t_item or {}).get('a') or {}) if t_item else 'Loser of SF1',
+                "side_b": side((t_item or {}).get('b') or {}) if t_item else 'Loser of SF2',
+                "planned_time": planned.isoformat() if planned else None,
+            }
+        return {"phases": phases, "planned_slots": slots, "third_place": third}
 
     @staticmethod
     def _validate_planned_slots(tournament, slot_changes, match_changes=None):
@@ -1780,6 +1794,143 @@ class TOCBracketsService:
         knockout_plan.save_planned(tournament, {node.id: when})
         return {"node_id": node.id, "planned_time": when.isoformat() if when else None,
                 "message": "Planned kick-off saved." if when else "Planned kick-off cleared."}
+
+    @staticmethod
+    @transaction.atomic
+    def plan_fixture(tournament, data: Dict, user) -> Dict[str, Any]:
+        """Save the whole knockout fixture in one go, as the organizer laid it out in the planner.
+
+        ``items``: [{"node_id": 73 | "third", "scheduled_time": "2026-12-25T21:00" or null}].
+        Naive times are read in the tournament's time zone. Matches that already exist and have not
+        started get the time directly; waiting slots keep it as a planned kick-off. ``third_place``
+        (bool, optional) switches the third-place match on or off before its match exists.
+        """
+        from datetime import timedelta
+        from zoneinfo import ZoneInfo
+        from django.utils.dateparse import parse_datetime
+        from apps.tournaments.models.bracket import Bracket, BracketNode
+        from apps.tournaments.services import knockout_plan
+
+        tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
+        if tournament.status in {Tournament.COMPLETED, Tournament.ARCHIVED, Tournament.CANCELLED}:
+            raise ValueError("Scheduling is closed for this tournament.")
+        zone = ZoneInfo(tournament.timezone_name or "Asia/Dhaka")
+        bracket = Bracket.objects.filter(tournament=tournament).first()
+        if bracket is None:
+            raise ValueError("Generate the knockout bracket first.")
+
+        def when_of(raw):
+            if raw in (None, ""):
+                return None
+            when = parse_datetime(str(raw))
+            if when is None:
+                raise ValueError("Invalid date or time.")
+            return when.replace(tzinfo=zone) if timezone.is_naive(when) else when
+
+        # Third-place switch (only before its match exists).
+        third_node = BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.THIRD_PLACE).first()
+        if "third_place" in data:
+            want = bool(data.get("third_place"))
+            from apps.tournaments.services.bracket_service import BracketService
+            have = BracketService._bronze_match_enabled(tournament, bracket)
+            if want != have:
+                if third_node is not None:
+                    raise ValueError("The third-place match already exists and cannot be switched off here.")
+                config = dict(tournament.config or {})
+                settings_ = dict(config.get("bracket_settings") or {})
+                settings_["third_place_match_enabled"] = want
+                settings_["bronze_match_enabled"] = want
+                config["bracket_settings"] = settings_
+                for key in ("third_place_match_enabled", "bronze_match_enabled"):
+                    config.pop(key, None)
+                knockout = dict(config.get("knockout_config") or {})
+                for key in ("third_place_match_enabled", "bronze_match_enabled"):
+                    knockout.pop(key, None)
+                config["knockout_config"] = knockout
+                tournament.config = config
+                tournament.save(update_fields=["config"])
+                structure = dict(bracket.bracket_structure or {})
+                structure["third_place_match_enabled"] = want
+                structure["bronze_match_enabled"] = want
+                bracket.bracket_structure = structure
+                bracket.save(update_fields=["bracket_structure"])
+                if want:
+                    BracketService._ensure_bronze_match_if_enabled(bracket)  # Semi-finals may be done already
+                    third_node = BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.THIRD_PLACE).first()
+
+        nodes = {n.id: n for n in BracketNode.objects.filter(bracket=bracket).select_related("match")}
+        open_states = {Match.SCHEDULED, Match.CHECK_IN, Match.READY}
+        match_changes, slot_changes, third_change, skipped = {}, {}, "unset", []
+        node_by_match = {n.match_id: n.id for n in nodes.values() if n.match_id}
+        for row in data.get("items") or []:
+            key = row.get("node_id")
+            if key in (None, "") and row.get("match_id") is not None:
+                try:
+                    key = node_by_match[int(row["match_id"])]
+                except (KeyError, TypeError, ValueError):
+                    raise ValueError("That match is not part of the knockout bracket.")
+            when = when_of(row.get("scheduled_time"))
+            if key == knockout_plan.THIRD:
+                if third_node is not None and third_node.match_id:
+                    key = third_node.id
+                else:
+                    third_change = when
+                    continue
+            try:
+                node = nodes[int(key)]
+            except (KeyError, TypeError, ValueError):
+                raise ValueError("That bracket slot was not found.")
+            match = node.match
+            if match is None:
+                slot_changes[node.id] = when
+            elif match.state in open_states:
+                if when is None:
+                    raise ValueError("A match that already exists needs a time; it cannot be cleared here.")
+                if match.scheduled_time != when:
+                    match_changes[match.id] = when
+            elif when is not None and match.scheduled_time != when:
+                skipped.append(node.id)  # already started or played: its time is history
+
+        now = timezone.now()
+        if any(w is not None and w < now for w in [*match_changes.values(), *slot_changes.values()]
+               + ([third_change] if third_change not in ("unset", None) else [])):
+            raise ValueError("Pick kick-off times in the future.")
+        if match_changes:
+            TOCBracketsService._validate_schedule_edits(tournament, match_changes)
+        TOCBracketsService._validate_planned_slots(tournament, slot_changes, match_changes)
+        if third_change not in ("unset", None):
+            # After every Semi-final (60 minutes assumed for one without a match yet).
+            final_round = max((n.round_number for n in nodes.values() if n.bracket_type == BracketNode.MAIN), default=0)
+            plan = {**knockout_plan.planned_times(tournament), **slot_changes}
+            for n in nodes.values():
+                if n.bracket_type != BracketNode.MAIN or n.round_number != final_round - 1 or n.is_bye:
+                    continue
+                start = (match_changes.get(n.match_id) or n.match.scheduled_time) if n.match else plan.get(n.id)
+                if start and third_change < start + timedelta(minutes=60):
+                    raise ValueError("The third-place match must start after the Semi-finals end.")
+
+        for match in Match.objects.select_for_update().filter(id__in=list(match_changes), tournament=tournament):
+            match.scheduled_time = match_changes[match.id]
+            match.lobby_info, _ = hydrate_match_lobby_info(match, create_if_missing=True, reset_reminder_marks=True)
+            match.save(update_fields=["scheduled_time", "lobby_info"])
+        plan_changes = dict(slot_changes)
+        if third_change != "unset":
+            plan_changes[knockout_plan.THIRD] = third_change
+        if plan_changes:
+            knockout_plan.save_planned(tournament, plan_changes)
+        notify = bool(match_changes and data.get("notify_participants", True))
+        if notify:
+            TOCBracketsService._fire_schedule_generated_event(
+                tournament, scheduled_count=len(match_changes), round_count=1,
+                force_email=False, reason="fixture_plan",
+            )
+        saved = len(match_changes) + len([w for w in plan_changes.values() if w is not None])
+        return {
+            "matches_scheduled": len(match_changes), "slots_planned": len(plan_changes),
+            "skipped_started": skipped, "notified_participants": notify,
+            "message": f"Fixture saved: {saved} kick-off{'s' if saved != 1 else ''} set."
+                       + (f" {len(skipped)} started match{'es' if len(skipped) != 1 else ''} kept {'their' if len(skipped) != 1 else 'its'} time." if skipped else ""),
+        }
 
     @staticmethod
     @transaction.atomic

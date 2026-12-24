@@ -140,6 +140,7 @@ urlpatterns = [
     path('<slug:slug>/schedule/bulk-shift/', brackets.ScheduleBulkShiftView.as_view(), name='schedule-bulk-shift'),
     path('<slug:slug>/schedule/plan-round/', brackets.SchedulePlanRoundView.as_view(), name='schedule-plan-round'),
     path('<slug:slug>/schedule/plan-slot/', brackets.SchedulePlanSlotView.as_view(), name='schedule-plan-slot'),
+    path('<slug:slug>/schedule/plan-fixture/', brackets.SchedulePlanFixtureView.as_view(), name='schedule-plan-fixture'),
     path('<slug:slug>/schedule/add-break/', brackets.ScheduleAddBreakView.as_view(), name='schedule-add-break'),
     path('<slug:slug>/schedule/<int:pk>/reschedule/', brackets.ScheduleRescheduleMatchView.as_view(), name='schedule-reschedule-match'),
     path('<slug:slug>/schedule/<int:pk>/manual/', brackets.ScheduleManualMatchView.as_view(), name='schedule-manual-match'),

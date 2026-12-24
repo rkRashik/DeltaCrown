@@ -915,6 +915,12 @@
     var content = $('#match-detail-content');
     if (empty) empty.classList.add('hidden');
     if (content) content.classList.remove('hidden');
+    var grid = document.querySelector('#view-matches .toc-match-grid');
+    if (grid) {
+      grid.classList.add('has-selection');
+      // Stacked layout: bring the picked match into view instead of leaving it below the list.
+      if (window.innerWidth < 1024 && grid.children[1]) grid.children[1].scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
 
     // Render basic header from list data
     var m = allMatches.find(function (x) { return x.id === id; });
@@ -953,6 +959,7 @@
     var content = $('#match-detail-content');
     if (empty) empty.classList.remove('hidden');
     if (content) content.classList.add('hidden');
+    document.querySelector('#view-matches .toc-match-grid')?.classList.remove('has-selection');
   }
 
   /* -- Detail Header -- */
@@ -961,7 +968,8 @@
     var sc = stateConfig[m.state] || stateConfig.scheduled;
 
     var matchIdEl = $('#detail-match-id');
-    if (matchIdEl) matchIdEl.textContent = m.match_code ? 'Match ' + m.match_code : 'Match #' + m.match_number;
+    var code = m.match_code || (allMatches.find(function (x) { return x.id === m.id; }) || {}).match_code;
+    if (matchIdEl) matchIdEl.textContent = code ? 'Match ' + code : 'Match #' + m.match_number;
 
     var stateEl = $('#detail-match-state');
     if (stateEl) {

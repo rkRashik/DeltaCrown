@@ -1144,6 +1144,18 @@ class SchedulePlanSlotView(TOCBaseView):
         return Response(data)
 
 
+class SchedulePlanFixtureView(TOCBaseView):
+    """POST /api/toc/<slug>/schedule/plan-fixture/ — save the whole knockout fixture at once."""
+
+    def post(self, request, slug):
+        try:
+            data = TOCBracketsService.plan_fixture(self.tournament, request.data, request.user)
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'overview', 'analytics')
+        return Response(data)
+
+
 # ── Group Stage endpoints ──────────────────────────────────────
 
 class GroupStageView(TOCBaseView):

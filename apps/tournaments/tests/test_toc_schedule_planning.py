@@ -104,3 +104,53 @@ def test_plan_round_never_moves_played_matches():
     assert Match.objects.get(pk=playoff[0].pk).scheduled_time == played_at
     assert dict(Match.objects.filter(tournament=t, bracket__isnull=True).values_list('id', 'scheduled_time')) == group_times
     assert Bracket.objects.filter(tournament=t).exists()
+
+
+@pytest.mark.django_db
+def test_plan_fixture_saves_the_whole_knockout_with_third_place_in_local_time():
+    from zoneinfo import ZoneInfo
+    from apps.tournaments.services import bracket_view_model, knockout_plan
+
+    t, org, playoff, kickoff = _groups_done("sched-fixture")
+    zone = ZoneInfo(t.timezone_name or "Asia/Dhaka")
+    slots = {x["code"]: x["node_id"] for x in TOCBracketsService.get_schedule(t)["planned_slots"]}
+    day = timezone.localtime(kickoff, zone).date() + timedelta(days=1)
+    at = lambda d, hm: f"{(day + timedelta(days=d)).isoformat()}T{hm}"
+    p1 = playoff[0]
+    items = [{"match_id": p1.id, "scheduled_time": at(-1, "23:30")}]
+    items += [{"node_id": slots[f"QF{i}"], "scheduled_time": at(0, hm)} for i, hm in enumerate(["21:00", "21:30", "22:00", "22:30"], 1)]
+    items += [{"node_id": slots["SF1"], "scheduled_time": at(1, "21:30")}, {"node_id": slots["SF2"], "scheduled_time": at(1, "22:15")},
+              {"node_id": slots["Final"], "scheduled_time": at(2, "22:00")}, {"node_id": "third", "scheduled_time": at(2, "21:15")}]
+    res = TOCBracketsService.plan_fixture(t, {"items": items, "third_place": True, "notify_participants": False}, org)
+    assert res["matches_scheduled"] == 1 and res["slots_planned"] == 8
+
+    t.refresh_from_db()
+    p1.refresh_from_db()
+    assert timezone.localtime(p1.scheduled_time, zone).strftime("%H:%M") == "23:30"
+    plan = knockout_plan.planned_times(t)
+    assert timezone.localtime(plan[slots["QF1"]], zone).strftime("%d %H:%M") == f"{day.day:02d} 21:00"
+    assert timezone.localtime(knockout_plan.planned_third(t), zone).strftime("%H:%M") == "21:15"
+
+    vm = bracket_view_model.build(t)
+    qf = next(r for r in vm["rounds"] if r["name"] == "Quarter-finals")
+    assert qf["items"][0]["when"].endswith("9:00 PM")
+    assert vm["third"]["code"] == "Third place" and vm["third"]["a"] == {"tbd": "Loser of SF1"}
+    assert vm["third"]["when"].endswith("9:15 PM")
+    assert TOCBracketsService.get_schedule(t)["third_place"]["enabled"] is True
+
+
+@pytest.mark.django_db
+def test_plan_fixture_refuses_out_of_order_rounds_and_keeps_played_matches():
+    t, org, playoff, kickoff = _groups_done("sched-fixture-guard")
+    slots = {x["code"]: x["node_id"] for x in TOCBracketsService.get_schedule(t)["planned_slots"]}
+    with pytest.raises(ValueError, match="order of the tournament rounds"):
+        TOCBracketsService.plan_fixture(t, {"items": [{"node_id": slots["SF1"], "scheduled_time": kickoff.isoformat()}]}, org)
+    with pytest.raises(ValueError, match="future"):
+        TOCBracketsService.plan_fixture(t, {"items": [{"node_id": slots["QF1"], "scheduled_time": (timezone.now() - timedelta(hours=1)).isoformat()}]}, org)
+
+    played = playoff[0]
+    _complete_match(played, 2, 1)
+    before = played.scheduled_time
+    res = TOCBracketsService.plan_fixture(t, {"items": [{"match_id": played.id, "scheduled_time": (kickoff + timedelta(days=3)).isoformat()}]}, org)
+    played.refresh_from_db()
+    assert played.scheduled_time == before and res["skipped_started"]

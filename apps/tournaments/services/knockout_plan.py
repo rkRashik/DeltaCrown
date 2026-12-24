@@ -12,6 +12,7 @@ from django.utils.dateparse import parse_datetime
 
 logger = logging.getLogger(__name__)
 KEY = 'knockout_plan'
+THIRD = 'third'  # the third-place match has no bracket node until both Semi-finals finish
 
 
 def planned_times(tournament):
@@ -22,6 +23,14 @@ def planned_times(tournament):
         if when is not None and str(node_id).isdigit():
             out[int(node_id)] = when if timezone.is_aware(when) else timezone.make_aware(when)
     return out
+
+
+def planned_third(tournament):
+    """Planned kick-off of the third-place match, or None."""
+    when = parse_datetime(str(((tournament.config or {}).get(KEY) or {}).get(THIRD) or ''))
+    if when is None:
+        return None
+    return when if timezone.is_aware(when) else timezone.make_aware(when)
 
 
 def save_planned(tournament, changes):

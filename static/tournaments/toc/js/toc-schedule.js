@@ -493,7 +493,8 @@
       <div class="toc-sched-focus mb-6">
         <div><span class="toc-sched-focus__k">Now</span><b>${_esc(now.label)}</b><span>${now.done} of ${now.total} played</span></div>
         ${next ? `<div><span class="toc-sched-focus__k">Next</span><b>${_esc(next.label)}</b><span>${next.waiting ? next.waiting + ' waiting for winners' : next.total + ' matches'}</span></div>` : ''}
-        <div><span class="toc-sched-focus__k">Without a time</span><b>${untimed}</b><span>${untimed ? 'Use Schedule round on each round below' : 'Every remaining match has a time'}</span></div>
+        <div><span class="toc-sched-focus__k">Without a time</span><b>${untimed}</b><span>${untimed ? 'Plan them all in the knockout fixture' : 'Every remaining match has a time'}</span></div>
+        ${knockoutPhases().length ? `<div class="toc-sched-focus__cta"><button type="button" class="toc-sched-plan-btn" data-click="TOC.schedule.openFixturePlanner"><i data-lucide="calendar-range" class="w-3.5 h-3.5"></i> Plan knockout fixture</button></div>` : ''}
       </div>`;
   }
 
@@ -794,12 +795,12 @@
         <div class="toc-sched-players">
           <div class="toc-sched-player ${p1Win ? 'is-winner' : ''}">
             <span class="toc-sched-dot ${p1Win ? 'is-win' : ''}"></span>
-            <span class="toc-sched-name">${_esc(m.participant1_name || 'TBD')}</span>
+            <span class="toc-sched-name">${_esc(m.side_a || m.participant1_name || 'TBD')}</span>
             <span class="toc-sched-score">${m.participant1_score ?? '—'}</span>
           </div>
           <div class="toc-sched-player ${p2Win ? 'is-winner' : ''}">
             <span class="toc-sched-dot ${p2Win ? 'is-win' : ''}"></span>
-            <span class="toc-sched-name">${_esc(m.participant2_name || 'TBD')}</span>
+            <span class="toc-sched-name">${_esc(m.side_b || m.participant2_name || 'TBD')}</span>
             <span class="toc-sched-score">${m.participant2_score ?? '—'}</span>
           </div>
         </div>
@@ -1482,7 +1483,23 @@
    *  Auto-Schedule (Enhanced with Smart Defaults)
    * ═══════════════════════════════════════════════════════════════ */
 
+  function knockoutPhases() {
+    return (state.data?.phases || []).filter(p => p.stage === 'knockout' && String(p.key).startsWith('ko:') && /^ko:\d+$/.test(p.key));
+  }
+
+  function knockoutIsNext() {
+    const phases = state.data?.phases || [];
+    const groups = phases.filter(p => p.stage === 'group_stage');
+    return knockoutPhases().length > 0 && groups.every(p => p.status === 'done');
+  }
+
   function openAutoSchedule() {
+    if (knockoutIsNext()) { openFixturePlanner(); return; }
+    openAutoScheduleClassic();
+  }
+
+  function openAutoScheduleClassic() {
+    closeFixturePlanner();
     const trigger = document.activeElement;
     const matches = getAllMatches();
     const tz = window.TOC_CONFIG?.tournamentTimezone || 'Asia/Dhaka';
@@ -1957,6 +1974,266 @@
    *  Overlay / Modal Helpers
    * ═══════════════════════════════════════════════════════════════ */
 
+
+  /* ═══════════════════════════════════════════════════════════════
+   *  Knockout fixture planner: the whole bracket on one screen, a
+   *  date and time per match, "fill round" per column, one Save.
+   *  Times are entered and shown in the tournament's time zone.
+   * ═══════════════════════════════════════════════════════════════ */
+
+  const OPEN_STATES = ['scheduled', 'check_in', 'ready'];
+
+  function tournamentZone() {
+    return window.TOC_CONFIG?.tournamentTimezone || 'Asia/Dhaka';
+  }
+
+  function zoneParts(iso) {
+    // {date: 'YYYY-MM-DD', time: 'HH:MM'} of an ISO time in the tournament's zone.
+    if (!iso) return { date: '', time: '' };
+    const d = new Date(iso);
+    if (isNaN(d)) return { date: '', time: '' };
+    const parts = {};
+    new Intl.DateTimeFormat('en-CA', { timeZone: tournamentZone(), year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' })
+      .formatToParts(d).forEach(p => { parts[p.type] = p.value; });
+    return { date: `${parts.year}-${parts.month}-${parts.day}`, time: `${parts.hour}:${parts.minute}` };
+  }
+
+  function zoneLabel(iso) {
+    if (!iso) return '';
+    return new Date(iso).toLocaleString(undefined, { timeZone: tournamentZone(), weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+  }
+
+  function addMinutes(date, time, minutes) {
+    // Wall-clock arithmetic on 'YYYY-MM-DD' + 'HH:MM' (no zone math needed for a fixture day).
+    const [y, mo, d] = date.split('-').map(Number);
+    const [h, mi] = time.split(':').map(Number);
+    const t = new Date(Date.UTC(y, mo - 1, d, h, mi + minutes));
+    const pad = n => String(n).padStart(2, '0');
+    return { date: `${t.getUTCFullYear()}-${pad(t.getUTCMonth() + 1)}-${pad(t.getUTCDate())}`, time: `${pad(t.getUTCHours())}:${pad(t.getUTCMinutes())}` };
+  }
+
+  function codeNumber(code) {
+    const m = /(\d+)$/.exec(code || '');
+    return m ? parseInt(m[1], 10) : 0;
+  }
+
+  function fixtureColumns() {
+    const all = getAllMatches();
+    const slots = state.data?.planned_slots || [];
+    return knockoutPhases().map(p => {
+      const items = all.filter(m => m.phase_key === p.key).map(m => {
+        const locked = !OPEN_STATES.includes(m.state);
+        return {
+          ref: 'm' + m.id, payload: { match_id: m.id }, code: m.code || ('M' + m.match_number),
+          a: m.side_a || m.participant1_name || 'TBD', b: m.side_b || m.participant2_name || 'TBD',
+          iso: m.scheduled_time, locked, state: m.state,
+          score: locked && m.state !== 'live' ? `${m.participant1_score ?? 0}–${m.participant2_score ?? 0}` : '',
+        };
+      }).concat(slots.filter(x => x.phase_key === p.key).map(x => ({
+        ref: 'n' + x.node_id, payload: { node_id: x.node_id }, code: x.code, a: x.side_a, b: x.side_b,
+        iso: x.planned_time, locked: false, state: 'waiting', score: '',
+      })));
+      items.sort((x, y) => codeNumber(x.code) - codeNumber(y.code));
+      return { phase: p, items };
+    });
+  }
+
+  function fixtureCard(it) {
+    const v = zoneParts(it.iso);
+    const status = it.state === 'live' ? '<span class="toc-fx-tag is-live">Live</span>'
+      : it.locked ? `<span class="toc-fx-tag is-done">${_esc(it.score || 'Played')}</span>`
+      : it.state === 'waiting' ? '<span class="toc-fx-tag">Waiting</span>' : '<span class="toc-fx-tag is-ready">Ready</span>';
+    const when = it.locked
+      ? `<p class="toc-fx-when">${_esc(zoneLabel(it.iso) || 'No time')}</p>`
+      : `<div class="toc-fx-inputs">
+           <label><span class="sr-only">${_esc(it.code)} date</span><input type="date" data-fx-ref="${it.ref}" data-fx-part="date" value="${v.date}"></label>
+           <label><span class="sr-only">${_esc(it.code)} time</span><input type="time" step="300" data-fx-ref="${it.ref}" data-fx-part="time" value="${v.time}"></label>
+         </div>`;
+    return `
+      <div class="toc-fx-card${it.locked ? ' is-locked' : ''}" data-fx-card="${it.ref}">
+        <div class="toc-fx-card__top"><b>${_esc(it.code)}</b>${status}</div>
+        <p class="toc-fx-side">${_esc(it.a)}</p>
+        <p class="toc-fx-side">${_esc(it.b)}</p>
+        ${when}
+      </div>`;
+  }
+
+  function fixtureColumn(col, i) {
+    const open = col.items.filter(it => !it.locked);
+    const first = open.map(it => zoneParts(it.iso)).find(v => v.date) || { date: '', time: '' };
+    const filler = open.length ? `
+      <details class="toc-fx-fill">
+        <summary>Fill this round</summary>
+        <div class="toc-fx-fill__body">
+          <label>Day<input type="date" data-fx-fill="${i}" data-fx-part="date" value="${first.date}"></label>
+          <label>First kick-off<input type="time" step="300" data-fx-fill="${i}" data-fx-part="time" value="${first.time || '21:00'}"></label>
+          <label>Minutes apart<input type="number" min="0" max="600" step="5" data-fx-fill="${i}" data-fx-part="gap" value="30"></label>
+          <button type="button" class="toc-fx-btn" data-click="TOC.schedule.fillFixtureRound" data-click-args="[${i}]">Fill ${open.length} match${open.length !== 1 ? 'es' : ''}</button>
+        </div>
+      </details>` : '';
+    return `
+      <section class="toc-fx-col" aria-label="${_esc(col.phase.label)}">
+        <header class="toc-fx-col__h">
+          <h4>${_esc(col.phase.label)}</h4>
+          <span>${col.phase.done} of ${col.phase.total} played</span>
+        </header>
+        ${filler}
+        <div class="toc-fx-col__list">${col.items.map(fixtureCard).join('')}</div>
+      </section>`;
+  }
+
+  function thirdPlaceBlock() {
+    const t = state.data?.third_place;
+    if (!t) return '';
+    if (t.match_id) {
+      const m = getAllMatches().find(x => x.id === t.match_id);
+      if (m) {
+        const locked = !OPEN_STATES.includes(m.state);
+        return `<div class="toc-fx-third"><h5>Third place</h5>${fixtureCard({ ref: 'm' + m.id, payload: { match_id: m.id }, code: 'Third place', a: t.side_a, b: t.side_b, iso: m.scheduled_time, locked, state: m.state, score: locked && m.state !== 'live' ? `${m.participant1_score ?? 0}–${m.participant2_score ?? 0}` : '' })}</div>`;
+      }
+    }
+    const on = state.fixture?.third ?? t.enabled;
+    return `
+      <div class="toc-fx-third">
+        <label class="toc-fx-switch"><input type="checkbox" id="fx-third" ${on ? 'checked' : ''} data-change="TOC.schedule.toggleFixtureThird"> Third-place match</label>
+        ${on ? fixtureCard({ ref: 'third', payload: { node_id: 'third' }, code: 'Third place', a: t.side_a, b: t.side_b, iso: t.planned_time, locked: false, state: 'waiting', score: '' }) : '<p class="toc-fx-note">Losers of the Semi-finals play for third. The match is created when both Semi-finals finish.</p>'}
+      </div>`;
+  }
+
+  function openFixturePlanner() {
+    const cols = fixtureColumns();
+    if (!cols.length) { toast('Generate the knockout bracket first', 'error'); return; }
+    state.fixture = state.fixture || { third: null };
+    closeFixturePlanner();
+    const lastIdx = cols.length - 1;
+    const body = cols.map((c, i) => i === lastIdx
+      ? fixtureColumn(c, i).replace('</section>', thirdPlaceBlock() + '</section>')
+      : fixtureColumn(c, i)).join('');
+    const host = document.querySelector('.toc-workspace') || document.body;
+    const el = document.createElement('div');
+    el.id = 'fixture-planner';
+    el.className = 'toc-fx';
+    el.setAttribute('role', 'dialog');
+    el.setAttribute('aria-modal', 'true');
+    el.setAttribute('aria-labelledby', 'fx-title');
+    el.innerHTML = `
+      <div class="toc-fx__panel">
+        <header class="toc-fx__head">
+          <div>
+            <h3 id="fx-title">Knockout fixture</h3>
+            <p>Set a date and time for every match, then save once. Times are ${_esc(tournamentZone())}. Played and live matches stay as they are; matches still waiting for winners take their time when they are created.</p>
+          </div>
+          <button type="button" class="toc-fx-close" data-click="TOC.schedule.closeFixturePlanner" aria-label="Close"><i data-lucide="x" class="w-5 h-5"></i></button>
+        </header>
+        <div class="toc-fx__board">${body}</div>
+        <footer class="toc-fx__foot">
+          <label class="toc-fx-switch"><input type="checkbox" id="fx-notify" checked> Notify players of new times</label>
+          <span id="fx-dirty" class="toc-fx-dirty" aria-live="polite"></span>
+          <button type="button" class="toc-fx-link" data-click="TOC.schedule.openAutoScheduleClassic">Advanced auto-schedule</button>
+          <button type="button" class="toc-fx-btn is-ghost" data-click="TOC.schedule.closeFixturePlanner">Cancel</button>
+          <button type="button" class="toc-fx-btn is-primary" id="fx-save" data-click="TOC.schedule.saveFixture">Save fixture</button>
+        </footer>
+      </div>`;
+    host.appendChild(el);
+    el.addEventListener('input', markFixtureDirty);
+    el.addEventListener('keydown', e => { if (e.key === 'Escape') closeFixturePlanner(); });
+    document.body.style.overflow = 'hidden';
+    state.fixture.initial = collectFixture();
+    markFixtureDirty();
+    _reinitIcons();
+    el.querySelector('input[type="date"], .toc-fx-close')?.focus();
+  }
+
+  function closeFixturePlanner() {
+    const el = document.getElementById('fixture-planner');
+    if (!el) return;
+    el.remove();
+    document.body.style.overflow = '';
+  }
+
+  function collectFixture() {
+    const out = {};
+    document.querySelectorAll('#fixture-planner [data-fx-ref]').forEach(inp => {
+      const ref = inp.dataset.fxRef;
+      out[ref] = out[ref] || { date: '', time: '' };
+      out[ref][inp.dataset.fxPart] = inp.value;
+    });
+    return out;
+  }
+
+  function changedFixture() {
+    const now = collectFixture();
+    const before = state.fixture?.initial || {};
+    return Object.keys(now).filter(ref => {
+      const a = now[ref], b = before[ref] || { date: '', time: '' };
+      return a.date !== b.date || a.time !== b.time;
+    }).map(ref => ({ ref, ...now[ref] }));
+  }
+
+  function markFixtureDirty() {
+    const n = changedFixture().length;
+    const thirdChanged = state.fixture && state.fixture.third !== null && state.fixture.third !== !!state.data?.third_place?.enabled;
+    const label = document.getElementById('fx-dirty');
+    if (label) label.textContent = n ? `${n} change${n !== 1 ? 's' : ''} not saved` : (thirdChanged ? 'Third-place change not saved' : 'No changes');
+    const save = document.getElementById('fx-save');
+    if (save) save.disabled = !n && !thirdChanged;
+  }
+
+  function fillFixtureRound(i) {
+    const get = part => document.querySelector(`#fixture-planner [data-fx-fill="${i}"][data-fx-part="${part}"]`)?.value;
+    const date = get('date'), time = get('time'), gap = parseInt(get('gap'), 10) || 0;
+    if (!date || !time) { toast('Pick the day and the first kick-off', 'error'); return; }
+    const col = fixtureColumns()[i];
+    if (!col) return;
+    col.items.filter(it => !it.locked).forEach((it, k) => {
+      const v = addMinutes(date, time, gap * k);
+      const set = (part, val) => { const inp = document.querySelector(`#fixture-planner [data-fx-ref="${it.ref}"][data-fx-part="${part}"]`); if (inp) inp.value = val; };
+      set('date', v.date); set('time', v.time);
+    });
+    markFixtureDirty();
+  }
+
+  function toggleFixtureThird() {
+    const keep = collectFixture();
+    state.fixture.third = !!document.getElementById('fx-third')?.checked;
+    const initial = state.fixture.initial;
+    openFixturePlanner();
+    state.fixture.initial = initial;
+    Object.entries(keep).forEach(([ref, v]) => ['date', 'time'].forEach(part => {
+      const inp = document.querySelector(`#fixture-planner [data-fx-ref="${ref}"][data-fx-part="${part}"]`);
+      if (inp) inp.value = v[part];
+    }));
+    markFixtureDirty();
+  }
+
+  async function saveFixture() {
+    const changes = changedFixture();
+    const refs = {};
+    fixtureColumns().forEach(c => c.items.forEach(it => { refs[it.ref] = it.payload; }));
+    const t = state.data?.third_place;
+    if (t?.match_id) refs['m' + t.match_id] = { match_id: t.match_id };
+    refs.third = { node_id: 'third' };
+    const items = [];
+    for (const c of changes) {
+      if ((c.date && !c.time) || (!c.date && c.time)) { toast('Each match needs both a day and a time', 'error'); return; }
+      items.push({ ...refs[c.ref], scheduled_time: c.date ? `${c.date}T${c.time}` : null });
+    }
+    const body = { items, notify_participants: !!document.getElementById('fx-notify')?.checked };
+    if (state.fixture?.third !== null && state.fixture?.third !== undefined) body.third_place = state.fixture.third;
+    const btn = document.getElementById('fx-save');
+    if (btn) { btn.disabled = true; btn.textContent = 'Saving…'; }
+    try {
+      const res = await API.post('schedule/plan-fixture/', body);
+      toast(res?.message || 'Fixture saved', 'success');
+      state.fixture = null;
+      closeFixturePlanner();
+      refresh({ force: true });
+    } catch (e) {
+      toast(e.message || 'Could not save the fixture', 'error');
+      if (btn) { btn.disabled = false; btn.textContent = 'Save fixture'; }
+    }
+  }
+
   function showOverlay(id, innerHtml) {
     const existing = document.getElementById(id);
     if (existing) existing.remove();
@@ -2088,6 +2365,12 @@
     debouncedSearch,
     toggleSort,
     openAutoSchedule,
+    openAutoScheduleClassic,
+    openFixturePlanner,
+    closeFixturePlanner,
+    fillFixtureRound,
+    toggleFixtureThird,
+    saveFixture,
     openBulkShift,
     confirmBulkShift,
     openAddBreak,
