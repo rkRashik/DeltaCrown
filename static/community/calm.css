@@ -89,3 +89,6 @@ html[data-ol-theme="light"] #dc-navbar .comm-theme-btn { color: #5B564E !importa
 /* Light: panels are white paper like the rails, not grey */
 html[data-ol-theme="light"] body.dc-community-page .dc-glass,
 html[data-ol-theme="light"] body.dc-community-page .dc-glass-strong { background: #FFFFFF !important; border-color: #E3E0D9 !important; }
+/* Post cards and the composer: solid surface like the rails (they were a 3% tint over the page) */
+body.dc-community-page .dc-card, body.dc-community-page .dc-compose { background: var(--dc-surface) !important; }
+html[data-ol-theme="light"] body.dc-community-page .dc-card, html[data-ol-theme="light"] body.dc-community-page .dc-compose { background: #FFFFFF !important; border-color: #E3E0D9 !important; }
