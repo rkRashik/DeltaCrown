@@ -1,0 +1,108 @@
+{% comment %}
+  Event stats: totals, the featured leader, filterable leader boards and records.
+  Shared by the Hub Stats tab and the Detail Stats tab. Model: services/tournament_stats.build (s),
+  share-image payload: tournament_stats.share_payload (share). Behaviour: static/tournaments/js/ol-stats.js.
+{% endcomment %}
+{% with t=s.totals %}
+<div class="ost" data-ost>
+  {% if not t.matches %}
+  <div class="ost-empty">
+    <i data-lucide="bar-chart-3" aria-hidden="true"></i>
+    <p><b>No stats yet</b>Leaders appear here once the first results are confirmed.</p>
+  </div>
+  {% else %}
+
+  <dl class="ost-totals" aria-label="Event totals">
+    <div><dt>Matches</dt><dd>{{ t.matches }}</dd></div>
+    <div><dt>{{ s.unit|capfirst }}</dt><dd>{{ t.goals }}</dd></div>
+    <div><dt>Per match</dt><dd>{{ t.goals_per_match }}</dd></div>
+    {% if t.extra_time %}<div><dt>Extra time</dt><dd>{{ t.extra_time }}</dd></div>{% endif %}
+    {% if t.shootouts %}<div><dt>Shoot-outs</dt><dd>{{ t.shootouts }}</dd></div>{% endif %}
+  </dl>
+
+  {% if s.featured %}{% with b=s.featured lead=s.featured.rows.0 %}
+  <section class="ost-hero" aria-labelledby="ost-hero-title">
+    <svg class="ost-hero__art" viewBox="0 0 120 120" aria-hidden="true"><path d="M38 18h44v22a22 22 0 0 1-44 0Z M38 26H22a16 16 0 0 0 16 18 M82 26h16a16 16 0 0 1-16 18 M60 62v18 M44 98h32 M50 80h20l4 18H46Z" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round" stroke-linecap="round"/></svg>
+    <div class="ost-hero__lead{% if lead.me %} is-me{% endif %}">
+      <p class="ost-eyebrow" id="ost-hero-title"><i data-lucide="award" aria-hidden="true"></i>{% if s.football %}Golden Boot race{% else %}{{ b.title }}{% endif %}</p>
+      <div class="ost-hero__who">
+        <span class="ost-av ost-av--lg">{% if lead.img %}<img src="{{ lead.img }}" alt="" loading="lazy">{% else %}{{ lead.name|slice:":1"|upper }}{% endif %}</span>
+        <div>
+          <p class="ost-hero__name">{{ lead.name }}{% if lead.me %} <span class="ost-you">You</span>{% endif %}</p>
+          <p class="ost-hero__sub">{{ lead.sub }}</p>
+        </div>
+      </div>
+      <p class="ost-hero__val"><b>{{ lead.display }}</b><span>{{ b.unit }}</span></p>
+    </div>
+    <div class="ost-hero__chase">
+      <div class="ost-hero__bar">
+        <span>Chasing</span>
+        <button type="button" class="ost-icon-btn" data-ost-share="{{ b.key }}" aria-label="Share {{ b.title }} as an image"><i data-lucide="share-2" aria-hidden="true"></i></button>
+      </div>
+      {% if b.rows|length > 1 %}
+      <ol class="ost-list">
+        {% for r in b.rows|slice:"1:" %}{% include "tournaments/partials/_stats_row.html" %}{% endfor %}
+        {% for r in b.more %}{% include "tournaments/partials/_stats_row.html" with extra=True %}{% endfor %}
+      </ol>
+      {% if b.more %}<button type="button" class="ost-more" data-ost-more aria-expanded="false">Show all {{ b.count }}</button>{% endif %}
+      {% else %}
+      <p class="ost-quiet">No one else has scored yet.</p>
+      {% endif %}
+    </div>
+  </section>
+  {% endwith %}{% endif %}
+
+  {% if s.boards %}
+  {% if s.groups %}
+  <div class="ost-chips" role="group" aria-label="Show boards">
+    <button type="button" class="ost-chip" data-ost-group="" aria-pressed="true">All</button>
+    {% for g in s.groups %}<button type="button" class="ost-chip" data-ost-group="{{ g }}" aria-pressed="false">{{ g }}</button>{% endfor %}
+  </div>
+  {% endif %}
+  <div class="ost-grid">
+    {% for b in s.boards %}
+    <section class="ost-board" data-group="{{ b.group }}" aria-labelledby="ost-{{ b.key }}">
+      <i class="ost-board__art" data-lucide="{{ b.icon }}" aria-hidden="true"></i>
+      <header class="ost-board__h">
+        <span class="ost-board__ic"><i data-lucide="{{ b.icon }}" aria-hidden="true"></i></span>
+        <div>
+          <h3 id="ost-{{ b.key }}">{{ b.title }}</h3>
+          <p>{{ b.caption }}</p>
+        </div>
+      </header>
+      <ol class="ost-list">
+        {% for r in b.rows %}{% include "tournaments/partials/_stats_row.html" with rate=b.rate %}{% endfor %}
+        {% for r in b.more %}{% include "tournaments/partials/_stats_row.html" with rate=b.rate extra=True %}{% endfor %}
+      </ol>
+      <footer class="ost-board__f">
+        {% if b.more %}<button type="button" class="ost-more" data-ost-more aria-expanded="false">Show all {{ b.count }}</button>{% else %}<span></span>{% endif %}
+        <button type="button" class="ost-icon-btn" data-ost-share="{{ b.key }}" aria-label="Share {{ b.title }} as an image"><i data-lucide="share-2" aria-hidden="true"></i></button>
+      </footer>
+    </section>
+    {% endfor %}
+  </div>
+  {% endif %}
+
+  {% if s.records %}
+  <section class="ost-records" aria-labelledby="ost-records-title">
+    <h3 id="ost-records-title" class="ost-section-title">Records</h3>
+    <div class="ost-records__grid">
+      {% for rec in s.records %}
+      <a class="ost-record" href="{{ rec.href }}">
+        <span class="ost-record__label">{{ rec.label }}</span>
+        <span class="ost-record__line"><span>{{ rec.a }}</span><b>{{ rec.score }}</b><span>{{ rec.b }}</span></span>
+      </a>
+      {% endfor %}
+    </div>
+  </section>
+  {% endif %}
+
+  {% if s.football %}
+  <p class="ost-foot"><i data-lucide="info" aria-hidden="true"></i>
+    Goals, wins and clean sheets come from confirmed results. The other boards use full-time match stats, entered for {{ t.with_stats }} of {{ t.matches }} match{{ t.matches|pluralize:"es" }} so far.
+  </p>
+  {% endif %}
+  {% endif %}
+</div>
+{{ share|json_script:"ost-share" }}
+{% endwith %}

@@ -8,7 +8,7 @@
   <div><b>Results are shared with players</b><p>The organizer keeps fixtures, standings and stats in the player hub for this event.</p></div></section>
 
 {% elif key == 'stars' %}
-<section class="s{{ span }} dx-rv">{% include "tournaments/partials/_stat_spotlight.html" with boot=dx.stars.boot potm=dx.stars.potm %}</section>
+<section class="s{{ span }} dx-rv">{% if dx.stats %}{% include "tournaments/partials/_stat_spotlight.html" with boot=dx.stars.boot potm=dx.stars.potm stats_href="#stats" %}{% else %}{% include "tournaments/partials/_stat_spotlight.html" with boot=dx.stars.boot potm=dx.stars.potm %}{% endif %}</section>
 
 {% elif key == 'reg' %}
 <section class="s{{ span }} dx-card dx-pad dx-rv" id="register">

@@ -32,6 +32,15 @@ FOOTBALL_BOARDS = {
     'saves': ('Saves', 'saves', 0, False, 'stats', 'hand'),
     'fair_play': ('Fair play', 'fouls a match', 2, True, 'stats', 'scale'),
 }
+# Filter chips on the Stats tab; boards not listed (other games) sit under "Results".
+BOARD_GROUP = {'clean_sheets': 'Defence', 'best_defence': 'Defence', 'interceptions': 'Defence', 'tackles': 'Defence',
+               'saves': 'Defence', 'shots': 'Attack', 'shots_on_target': 'Attack', 'crosses': 'Attack',
+               'corner_kicks': 'Attack', 'passes_completed': 'Passing', 'pass_accuracy': 'Passing',
+               'possession': 'Passing', 'fair_play': 'Discipline'}
+# What a board's number means, when the title alone does not say it; other boards read "N ranked".
+CAPTIONS = {'best_defence': 'Goals conceded per match', 'fair_play': 'Fouls per match',
+            'pass_accuracy': 'Share of passes completed', 'possession': 'Average per match',
+            'win_rate': 'Share of matches won', 'score_diff': 'Scored minus conceded'}
 SUMMED = ('shots', 'shots_on_target', 'passes_attempted', 'passes_completed', 'crosses', 'corner_kicks',
           'interceptions', 'tackles', 'saves', 'fouls')
 SCORE_UNITS = {'fps': 'maps', 'moba': 'games', 'vs': 'points', 'sport': 'goals'}
@@ -162,7 +171,7 @@ def build(tournament, *, viewer_ids=(), boards_filter=True):
 
     unit = 'goals' if football else SCORE_UNITS.get(_kind(tournament), 'points')
     totals['goals_per_match'] = f"{totals['goals'] / totals['matches']:.1f}" if matches else '0'
-    model = {'football': football, 'unit': unit, 'totals': totals, 'featured': None, 'boards': [], 'records': []}
+    model = {'football': football, 'unit': unit, 'totals': totals, 'featured': None, 'boards': [], 'records': [], 'groups': []}
     if not matches:
         return model
     person = _identities(tournament, rows, viewer_ids)
@@ -205,16 +214,21 @@ def build(tournament, *, viewer_ids=(), boards_filter=True):
         ranked.sort(key=lambda vr: ((vr[0] if lower else -vr[0]), vr[1]['stat_matches' if stat_based else 'played']))
         best = ranked[0][0]
         entries = []
+        rank = 0
         for i, (v, r) in enumerate(ranked):
+            if i == 0 or v != ranked[i - 1][0]:
+                rank = i + 1  # level players share a rank: 1, 1, 3
             n = r['stat_matches'] if stat_based else r['played']
             share = (round(best * 100 / v) if v else 100) if lower else (round(v * 100 / best) if best else 0)
             shown = f'{v}%' if board_unit == '%' else (f'+{v}' if key == 'score_diff' else str(v))
-            entries.append({**person(r['id'], r['fallback']), 'rank': i + 1, 'value': v, 'display': shown,
+            entries.append({**person(r['id'], r['fallback']), 'rank': rank, 'value': v, 'display': shown,
                             'share': max(min(share, 100), 4), 'sub': f"{n} match{'es' if n != 1 else ''}"})
         note = (f'At least {min_matches} matches' + (' with stats' if stat_based else '')) if min_matches > 1 else ''
+        caption = ' · '.join(x for x in (CAPTIONS.get(key) or f'{len(entries)} ranked', note.lower()) if x)
         model['boards'].append({'key': key, 'title': title, 'unit': '' if board_unit == '%' else board_unit,
                                 'icon': icon, 'rows': entries[:TOP], 'more': entries[TOP:], 'count': len(entries),
-                                'note': note, 'lower': lower})
+                                'note': note, 'caption': caption, 'lower': lower, 'group': BOARD_GROUP.get(key, 'Results'),
+                                'rate': min_matches > 1 or board_unit == '%'})
 
     slug = tournament.slug
 
@@ -232,6 +246,11 @@ def build(tournament, *, viewer_ids=(), boards_filter=True):
 
     if model['boards'] and model['boards'][0]['key'] == 'goals':
         model['featured'] = model['boards'].pop(0)
+    groups = []
+    for b in model['boards']:
+        if b['group'] not in groups:
+            groups.append(b['group'])
+    model['groups'] = groups if len(groups) > 1 else []
     return model
 
 

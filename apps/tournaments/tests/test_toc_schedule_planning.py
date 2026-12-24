@@ -174,3 +174,18 @@ def test_plan_fixture_schedules_group_matches_before_a_bracket_exists():
     assert first.scheduled_time == when and second.scheduled_time == when + timedelta(minutes=30)
     with pytest.raises(ValueError, match="knockout bracket"):
         TOCBracketsService.plan_fixture(t, {"items": [{"node_id": "third", "scheduled_time": when.isoformat()}]}, org)
+
+
+@pytest.mark.django_db
+def test_hub_fixtures_list_planned_knockout_slots_with_their_kickoff():
+    from apps.tournaments.views.hub import _planned_knockout_rows
+    t, org, playoff, kickoff = _groups_done("sched-hub-rows")
+    qf_start = kickoff + timedelta(hours=3)
+    TOCBracketsService.plan_round(t, {"phase_key": "ko:2", "start_time": qf_start.isoformat(), "gap_minutes": 30}, org)
+    t.refresh_from_db()
+    rows = _planned_knockout_rows(t)
+    assert [r["match_code"] for r in rows] == ["QF1", "QF2", "QF3", "QF4", "SF1", "SF2", "Final"]
+    qf1 = rows[0]
+    assert qf1["is_planned"] and qf1["state"] == "scheduled" and qf1["stage"] == "knockout"
+    assert qf1["scheduled_at"] == qf_start.isoformat()
+    assert rows[4]["scheduled_at"] is None  # semi-finals not planned yet

@@ -1,111 +1,15 @@
 {% comment %}
-  Tab: Stats. Leaders across the event, built by services/tournament_stats.py (TCR-18, TCR-19).
-  The boards depend on the game and on the organizer's choice in TOC > Competition > Stats.
-  Every board can be shared as an image (static/tournaments/js/ol-share-card.js).
+  Tab: Stats. Leaders across the event (services/tournament_stats.py), drawn by the shared
+  partials/_stats_board.html that the Detail page Stats tab also uses. The organizer picks the
+  boards in TOC > Competition > Stats.
 {% endcomment %}
-{% with s=hub_stats t=hub_stats.totals %}
-<div class="hx-page hst">
+<div class="hx-page">
   {% include "tournaments/hub/_competition_nav.html" with active="stats" %}
-
   <header class="hx-head">
     <div>
       <h2>Stats</h2>
       <p>Leaders from every confirmed match. Updates as results come in.</p>
     </div>
   </header>
-
-  {% if not t.matches %}
-  <div class="hx-card">
-    <div class="hx-empty">
-      <span class="hx-empty__g"><i data-lucide="bar-chart-3" aria-hidden="true"></i></span>
-      <p><b>No stats yet</b>Leaders appear here once the first results are confirmed.</p>
-    </div>
-  </div>
-  {% else %}
-
-  <dl class="hst-totals" aria-label="Event totals">
-    <div><dt>Matches played</dt><dd>{{ t.matches }}</dd></div>
-    <div><dt>{{ s.unit|capfirst }}</dt><dd>{{ t.goals }}</dd></div>
-    <div><dt>{{ s.unit|capfirst }} per match</dt><dd>{{ t.goals_per_match }}</dd></div>
-    {% if t.extra_time %}<div><dt>Went to extra time</dt><dd>{{ t.extra_time }}</dd></div>{% endif %}
-    {% if t.shootouts %}<div><dt>Penalty shoot-outs</dt><dd>{{ t.shootouts }}</dd></div>{% endif %}
-  </dl>
-
-  {% if s.featured %}{% with lead=s.featured.rows.0 b=s.featured %}
-  <section class="hx-card hst-feature" aria-labelledby="hst-feature-title">
-    <i class="hst-ghost" data-lucide="{{ b.icon }}" aria-hidden="true"></i>
-    <div class="hst-feature__lead{% if lead.me %} is-me{% endif %}">
-      <span class="hst-av hst-av--lg">{% if lead.img %}<img src="{{ lead.img }}" alt="" loading="lazy">{% else %}{{ lead.name|slice:":1"|upper }}{% endif %}</span>
-      <div class="hst-feature__who">
-        <h3 id="hst-feature-title">{% if s.football %}Golden Boot race{% else %}{{ b.title }}{% endif %}</h3>
-        <p class="hst-feature__name">{{ lead.name }}{% if lead.me %} <span class="hst-you">You</span>{% endif %}</p>
-        <p class="hst-feature__sub">{{ lead.sub }}</p>
-      </div>
-      <p class="hst-feature__val"><b>{{ lead.display }}</b><span>{{ b.unit }}</span></p>
-    </div>
-    {% if b.rows|length > 1 %}
-    <ol class="hst-list" start="2">
-      {% for r in b.rows|slice:"1:" %}{% include "tournaments/hub/_stats_row.html" with unit="" %}{% endfor %}
-    </ol>
-    {% endif %}
-    {% if b.more %}
-    <details class="hst-more">
-      <summary>View all {{ b.count }}</summary>
-      <ol class="hst-list">{% for r in b.more %}{% include "tournaments/hub/_stats_row.html" with unit="" %}{% endfor %}</ol>
-    </details>
-    {% endif %}
-    <button type="button" class="hst-share" data-click="HubEngine.shareStatBoard" data-click-args='["{{ b.key }}"]'>
-      <i data-lucide="share-2" aria-hidden="true"></i><span>Share</span>
-    </button>
-  </section>
-  {% endwith %}{% endif %}
-
-  {% if s.boards %}
-  <div class="hst-grid">
-    {% for b in s.boards %}
-    <section class="hx-card hst-board" aria-labelledby="hst-{{ b.key }}">
-      <i class="hst-ghost" data-lucide="{{ b.icon }}" aria-hidden="true"></i>
-      <header class="hst-board__h">
-        <div>
-          <h3 id="hst-{{ b.key }}">{{ b.title }}</h3>
-          {% if b.note %}<small>{{ b.note }}</small>{% elif b.lower %}<small>Fewer is better</small>{% endif %}
-        </div>
-        <button type="button" class="hst-share is-icon" data-click="HubEngine.shareStatBoard" data-click-args='["{{ b.key }}"]' aria-label="Share {{ b.title }} as an image">
-          <i data-lucide="share-2" aria-hidden="true"></i>
-        </button>
-      </header>
-      <ol class="hst-list">
-        {% for r in b.rows %}{% include "tournaments/hub/_stats_row.html" with unit=b.unit %}{% endfor %}
-      </ol>
-      {% if b.more %}
-      <details class="hst-more">
-        <summary>View all {{ b.count }}</summary>
-        <ol class="hst-list">{% for r in b.more %}{% include "tournaments/hub/_stats_row.html" with unit=b.unit %}{% endfor %}</ol>
-      </details>
-      {% endif %}
-    </section>
-    {% endfor %}
-  </div>
-  {% endif %}
-
-  {% if s.records %}
-  <section class="hx-card hst-records" aria-label="Records">
-    {% for rec in s.records %}
-    <a class="hst-record" href="{{ rec.href }}">
-      <span class="hst-record__label">{{ rec.label }}</span>
-      <span class="hst-record__line"><span>{{ rec.a }}</span><b>{{ rec.score }}</b><span>{{ rec.b }}</span></span>
-    </a>
-    {% endfor %}
-  </section>
-  {% endif %}
-
-  {% if s.football %}
-  <p class="hst-foot">
-    Goals, wins and clean sheets come from confirmed results. The other boards use full-time stats:
-    {{ t.with_stats }} of {{ t.matches }} match{{ t.matches|pluralize:"es" }} have them so far.
-  </p>
-  {% endif %}
-  {% endif %}
+  {% include "tournaments/partials/_stats_board.html" with s=hub_stats share=hub_stats_share %}
 </div>
-{{ hub_stats_share|json_script:"hub-stats-share" }}
-{% endwith %}

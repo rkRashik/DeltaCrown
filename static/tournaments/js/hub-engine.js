@@ -749,17 +749,6 @@ const HubEngine = (() => {
   // Tab Switching
   // ──────────────────────────────────────────────────────────
   // Stats tab: draw a board as a shareable image (ol-share-card.js, TCR-19).
-  function shareStatBoard(key) {
-    const node = document.getElementById('hub-stats-share');
-    if (!node || !window.OLShareCard) return;
-    let data = null;
-    try { data = JSON.parse(node.textContent); } catch (e) { return; }
-    const board = data && data.boards && data.boards[key];
-    if (!board) return;
-    window.OLShareCard.open({ event: data.event, game: data.game, url: data.url, title: board.title,
-      unit: board.unit, note: board.note, lower: board.lower, rows: board.rows });
-  }
-
   function switchTab(tabId, options = {}) {
     const {
       syncUrl = true,
@@ -8633,7 +8622,6 @@ const HubEngine = (() => {
 
   // ── Public API ──────────────────────────────────────────
   return {
-    shareStatBoard,
     init,
     destroy,
     switchTab,

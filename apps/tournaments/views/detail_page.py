@@ -832,14 +832,21 @@ def build(tournament, context, user):
         snap_round = {'title': (sec['title'] + ' · ' if sec['title'] else '') + snap_round['title'],
                       'items': [i for i in snap_round['items'] if not i.get('tbd')]} if snap_round else None
 
-    stars = {}
+    stars, stats, stats_share = {}, None, None
     if show['stats'] and page_phase in ('live', 'completed'):
+        from django.urls import reverse
+        from apps.common.seo import site_url
         from apps.tournaments.services import tournament_stats
         try:
             stars = {'boot': tournament_stats.golden_boot(tournament),
                      'potm': tournament_stats.latest_player_of_the_match(tournament) if show['results'] else None}
+            stats = tournament_stats.build(tournament, viewer_ids=viewer_ids)
+            if stats and not (stats['totals']['matches'] and (stats['featured'] or stats['boards'])):
+                stats = None
+            stats_share = tournament_stats.share_payload(
+                tournament, stats, url=site_url().rstrip('/') + reverse('tournaments:detail', args=[tournament.slug]))
         except Exception:
-            logger.exception('Detail stars failed for tournament %s', tournament.id)
+            logger.exception('Detail stats failed for tournament %s', tournament.id)
 
     tabs = [('overview', 'Overview', '')]
     if matches and show['results']:
@@ -849,6 +856,8 @@ def build(tournament, context, user):
         tabs.append(('standings', terms['table'], ''))
     if bracket or (fmt == 'group_playoff' and context.get('detail_pre_bracket') and show['bracket']):
         tabs.append(('bracket', 'Bracket', ''))
+    if stats:
+        tabs.append(('stats', 'Stats', ''))
     if context.get('show_participants', True):
         tabs.append(('players', terms['units'], ''))
     tabs += [('rules', 'Rules', ''), ('prizes', 'Prizes', '')]
@@ -883,7 +892,7 @@ def build(tournament, context, user):
         'game_art': getattr(tournament.game, 'card_image', None) or getattr(tournament.game, 'banner', None) or None,
         'game_logo': getattr(tournament.game, 'logo', None) or getattr(tournament.game, 'icon', None) or None,
         'pre_bracket': _pre_bracket(context.get('detail_pre_bracket')) if not bracket and show['bracket'] else None,
-        'stars': stars, 'show': show,
+        'stars': stars, 'show': show, 'stats': stats, 'stats_share': stats_share,
         'started': bool(tournament.tournament_start and tournament.tournament_start <= timezone.now()),
         'matches': matches, 'days': days, 'default_day': default_day, 'groups': groups,
         'has_groups': len(groups) > 1, 'has_table': has_table, 'bracket': bracket, 'bracket_vm': bracket_vm,
