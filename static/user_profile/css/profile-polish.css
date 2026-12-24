@@ -201,3 +201,58 @@
   .profile-zenith-wrapper .pp-cover-art::before { width: 170px; height: 160px; top: -24px; }
   .pp-edit-btn--cover { right: 12px; top: 10px; bottom: auto; min-height: 32px; padding: 0 12px; font-size: 12px; }
 }
+
+/* ---------- v3: less gold. Each section has its own quiet colour, gold stays for coins, trophies and the main action ---------- */
+.profile-zenith-wrapper { --k-azure: #5AA9FF; --k-teal: #3DDBB0; --k-rose: #F0708F; --k-violet: #9B8CFF; --k-slate: #A1A9B6; --k-gold: #E2B761; --k-green: #3DDBB0; }
+.profile-zenith-wrapper [data-pp-kind="azure"]  { --k: var(--k-azure); }
+.profile-zenith-wrapper [data-pp-kind="teal"]   { --k: var(--k-teal); }
+.profile-zenith-wrapper [data-pp-kind="rose"]   { --k: var(--k-rose); }
+.profile-zenith-wrapper [data-pp-kind="violet"] { --k: var(--k-violet); }
+.profile-zenith-wrapper [data-pp-kind="slate"]  { --k: var(--k-slate); }
+.profile-zenith-wrapper [data-pp-kind="gold"]   { --k: var(--k-gold); }
+.profile-zenith-wrapper [data-pp-kind] .pp-head-icon { color: var(--k) !important; display: inline-block; transition: transform .35s cubic-bezier(.2,.8,.2,1); animation: pp-icon-in .5s cubic-bezier(.2,.8,.2,1) both; animation-delay: calc(var(--pp-i, 0) * 60ms + 120ms); }
+.profile-zenith-wrapper [data-pp-kind]:hover .pp-head-icon { transform: translateY(-2px) rotate(-8deg) scale(1.08); }
+.profile-zenith-wrapper [data-pp-kind] .pp-ghost i { color: var(--k); opacity: .045; transition: transform .8s cubic-bezier(.2,.8,.2,1), opacity .4s ease; }
+.profile-zenith-wrapper [data-pp-kind]:hover .pp-ghost i { transform: rotate(-4deg) translate(-6px, -4px); opacity: .075; }
+@keyframes pp-icon-in { from { opacity: 0; transform: scale(.6) rotate(-20deg); } to { opacity: 1; transform: none; } }
+
+/* Desktop tabs: a thin gold underline under the active tab, not a gold box */
+@media (min-width: 768px) {
+  .profile-zenith-wrapper .tab-btn.border-z-cyan { background: transparent !important; color: #F2F4F7 !important; border-color: transparent !important; box-shadow: inset 0 -2px 0 var(--pp-accent) !important; border-radius: 0 !important; }
+}
+/* Phone tabs: neutral active pill */
+@media (max-width: 767px) {
+  .pp-tabs .tab-btn.border-z-cyan { background: #F2F4F7 !important; border-color: #F2F4F7 !important; color: #121314 !important; }
+}
+
+/* Profile status: no gold glow blob, a calm chip and an azure bar */
+.profile-zenith-wrapper .pp-c--status > .blur-2xl { display: none; }
+.profile-zenith-wrapper .pp-c--status [style*="FFD60A"] { background: rgb(255 255 255 / .06) !important; color: #E6E8EC !important; border-color: rgb(255 255 255 / .12) !important; }
+.profile-zenith-wrapper .pp-c--status [class*="bg-gradient"][class*="z-gold"], .profile-zenith-wrapper .pp-c--status [style*="linear-gradient"] { background: linear-gradient(90deg, #5AA9FF, #3DDBB0) !important; }
+
+/* Wallet card: plain surface, green coin mark; the balance number keeps its coin gold */
+.profile-zenith-wrapper .pp-c--wallet { border-color: var(--pp-line) !important; --k: var(--k-green); }
+.profile-zenith-wrapper .pp-c--wallet > .bg-gradient-to-br { display: none; }
+.profile-zenith-wrapper .pp-c--wallet .rounded-full.text-z-gold { background: rgb(61 219 176 / .12) !important; border-color: rgb(61 219 176 / .35) !important; color: var(--k-green) !important; }
+.profile-zenith-wrapper .pp-c--wallet span.text-z-gold.uppercase { color: #E6E8EC !important; text-transform: none !important; letter-spacing: 0 !important; font-size: 14px !important; }
+.profile-zenith-wrapper .pp-c--wallet .fa-chevron-right { color: #6F7786 !important; transition: transform .25s ease; }
+.profile-zenith-wrapper .pp-c--wallet:hover .fa-chevron-right { transform: translateX(3px); }
+.profile-zenith-wrapper .pp-c--wallet .fa-coins { animation: pp-coin 3.6s ease-in-out infinite; }
+@keyframes pp-coin { 0%, 82%, 100% { transform: none; } 88% { transform: translateY(-2px) rotate(-12deg); } 94% { transform: translateY(0) rotate(6deg); } }
+
+/* Default cover: gold, azure and violet light instead of gold alone */
+.profile-zenith-wrapper .pp-cover-art {
+  background:
+    radial-gradient(55% 140% at 14% 120%, rgba(226,183,97,.14), transparent 62%),
+    radial-gradient(45% 130% at 58% -30%, rgba(90,169,255,.10), transparent 60%),
+    radial-gradient(40% 120% at 94% 10%, rgba(155,140,255,.10), transparent 60%),
+    linear-gradient(180deg, #15161A 0%, #0F1012 100%) !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .profile-zenith-wrapper [data-pp-kind] .pp-head-icon, .profile-zenith-wrapper .pp-c--wallet .fa-coins { animation: none !important; transition: none !important; }
+  .profile-zenith-wrapper [data-pp-kind]:hover .pp-head-icon, .profile-zenith-wrapper [data-pp-kind]:hover .pp-ghost i { transform: none !important; }
+}
+/* Outlines are neutral; gold only appears on hover */
+.profile-zenith-wrapper [class*="border-z-cyan"]:not(.tab-btn), .profile-zenith-wrapper [class*="border-z-gold"]:not(.pp-c--wallet) { border-color: var(--pp-line-2) !important; transition: border-color .2s ease; }
+.profile-zenith-wrapper a[class*="border-z-cyan"]:hover, .profile-zenith-wrapper a[class*="border-z-gold"]:hover { border-color: rgba(226, 183, 97, .45) !important; }

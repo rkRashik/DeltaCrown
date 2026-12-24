@@ -5,9 +5,17 @@
   if (!root) return;
 
   // Each section card shows its own header icon as a faint watermark.
+  // Each section gets its own quiet colour from its icon, so the page is not one shade of gold.
+  var KIND = { "fa-link": "azure", "fa-cloud-arrow-up": "azure", "fa-users": "teal", "fa-tower-broadcast": "rose",
+    "fa-chart-pie": "violet", "fa-id-card": "violet", "fa-microchip": "slate", "fa-list": "slate",
+    "fa-trophy": "gold", "fa-crosshairs": "gold" };
+  var n = 0;
   root.querySelectorAll(".glass-panel").forEach(function (panel) {
     var icon = panel.querySelector("h2 i[class*='fa-'], h3 i[class*='fa-']");
     if (!icon || panel.querySelector(".pp-ghost")) return;
+    var name = (icon.className.match(/fa-(?!solid|regular|brands)[a-z-]+/) || [""])[0];
+    panel.setAttribute("data-pp-kind", KIND[name] || "slate");
+    panel.style.setProperty("--pp-i", n++);
     var ghost = document.createElement("span");
     ghost.className = "pp-ghost";
     ghost.setAttribute("aria-hidden", "true");
@@ -15,6 +23,7 @@
     i.className = icon.className.replace(/\btext-[\w-\/]+/g, "");
     ghost.appendChild(i);
     panel.classList.add("pp-has-ghost");
+    icon.classList.add("pp-head-icon");
     panel.prepend(ghost);
   });
 
