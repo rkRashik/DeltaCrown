@@ -43,7 +43,7 @@
 #view-matches .toc-mx-filters select { flex: 0 1 170px; min-width: 0; padding: 0 10px; cursor: pointer; }
 
 /* Two panes */
-#view-matches .toc-mx-grid { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 14px; height: calc(100dvh - 250px); min-height: 560px; }
+#view-matches .toc-mx-grid { display: grid; grid-template-columns: minmax(320px, 400px) minmax(0, 1fr); gap: 14px; height: calc(100dvh - 210px); min-height: 600px; }
 #view-matches .toc-mx-grid > * { min-width: 0; min-height: 0; }
 #view-matches :is(.toc-mx-list, .toc-mx-detail) { display: flex; flex-direction: column; overflow: hidden; border: 1px solid var(--ws-border); border-radius: 12px; background: var(--ws-surface); }
 
@@ -246,11 +246,12 @@
 #view-matches .toc-result-ending[hidden], #view-matches .toc-result-shootout[hidden] { display: none; }
 #view-matches .toc-result-ending__label { font-size: 13px; font-weight: 600; color: var(--ws-muted); }
 #view-matches .toc-result-ending .toc-mx-seg button[aria-checked="true"] { background: var(--ws-surface); color: var(--ws-ink); box-shadow: 0 1px 2px rgb(0 0 0 / 14%); }
-#view-matches .toc-result-shootout { display: flex; flex-basis: 100%; align-items: center; justify-content: center; gap: 10px; font-size: 13.5px; font-weight: 600; }
-#view-matches .toc-result-shootout .toc-result-ending__label { margin-right: 4px; }
+#view-matches .toc-result-shootout { display: grid; flex-basis: 100%; grid-template-columns: minmax(0, 1fr) 56px auto 56px minmax(0, 1fr); align-items: center; gap: 8px 10px; min-width: 0; font-size: 13.5px; font-weight: 600; }
+#view-matches .toc-result-shootout .toc-result-ending__label { grid-column: 1 / -1; text-align: center; }
+#view-matches .toc-result-shootout label { text-align: right; }
 #view-matches .toc-result-shootout input { width: 56px; height: 40px; border: 1px solid var(--ws-border); border-radius: 9px; background: var(--ws-canvas); color: var(--ws-ink); text-align: center; font: 750 18px/1 inherit; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
 #view-matches .toc-result-shootout input::-webkit-inner-spin-button { -webkit-appearance: none; }
-#view-matches .toc-result-shootout :is(label, span:last-child) { max-width: 22ch; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#view-matches .toc-result-shootout :is(label, span:last-child) { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Match stats: the full-time screen as a three-column table (TCR-17) */
 #view-matches .toc-fs { display: flex; flex-direction: column; gap: 10px; }
@@ -271,5 +272,25 @@
 @media (max-width: 639px) {
   #view-matches .toc-fs__grid { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 4px 8px; }
   #view-matches .toc-fs__label { font-size: 12px; white-space: normal; max-width: 9ch; }
-  #view-matches .toc-result-shootout { flex-wrap: wrap; }
+}
+
+
+/* Saved results are read-only until "Edit result" (TCR-19) */
+#view-matches .toc-result-lock { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 12px; margin: 0 0 14px; padding: 10px 12px;
+  border: 1px solid var(--ws-border); border-radius: 10px; background: var(--ws-raised); }
+#view-matches .toc-result-lock[hidden] { display: none; }
+#view-matches .toc-result-lock svg { flex: none; width: 18px; height: 18px; color: var(--ws-gold); }
+#view-matches .toc-result-lock p { flex: 1 1 200px; display: grid; gap: 1px; margin: 0; }
+#view-matches .toc-result-lock strong { font-weight: 650; color: var(--ws-ink); }
+#view-matches .toc-result-lock span { font-size: 12.5px; color: var(--ws-muted); }
+#view-matches #detail-tab-score.is-locked .toc-result-save { display: none; }
+#view-matches #detail-tab-score.is-locked :is(input, select, textarea):disabled { opacity: .85; cursor: not-allowed; }
+#view-matches #detail-tab-score.is-locked :is(.toc-result-stepper, .toc-mx-seg) button:disabled { opacity: .5; }
+
+/* Wide screens: result on the left, match stats and the screenshot reader on the right, one view for the whole match */
+@media (min-width: 1280px) {
+  #view-matches #detail-tab-score { max-width: none; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  #view-matches #detail-tab-score > * { margin-top: 0 !important; }
+  #view-matches #detail-tab-score > .toc-result-card { grid-column: 1; grid-row: 1 / span 6; }
+  #view-matches #detail-tab-score > :not(.toc-result-card) { grid-column: 2; }
 }

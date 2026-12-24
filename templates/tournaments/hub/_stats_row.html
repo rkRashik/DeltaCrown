@@ -1,0 +1,7 @@
+<li class="{% if r.me %}is-me{% endif %}{% if r.rank == 1 %} is-first{% endif %}">
+  <span class="hst-rank">{{ r.rank }}</span>
+  <span class="hst-av">{% if r.img %}<img src="{{ r.img }}" alt="" loading="lazy">{% else %}{{ r.name|slice:":1"|upper }}{% endif %}</span>
+  <span class="hst-name">{{ r.name }}{% if r.me %} <span class="hst-you">You</span>{% endif %}<small>{{ r.sub }}</small></span>
+  <span class="hst-val">{{ r.display }}{% if unit %}<small> {{ unit }}</small>{% endif %}</span>
+  <progress class="hst-bar" max="100" value="{{ r.share }}" aria-hidden="true"></progress>
+</li>

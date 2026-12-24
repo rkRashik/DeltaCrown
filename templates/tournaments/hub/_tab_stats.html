@@ -1,6 +1,7 @@
 {% comment %}
-  Tab: Stats (football games). Leaders across the event, built by services/tournament_stats.py (TCR-18).
-  Goals and clean sheets come from confirmed results; the other boards from the full-time stats entered in the TOC.
+  Tab: Stats. Leaders across the event, built by services/tournament_stats.py (TCR-18, TCR-19).
+  The boards depend on the game and on the organizer's choice in TOC > Competition > Stats.
+  Every board can be shared as an image (static/tournaments/js/ol-share-card.js).
 {% endcomment %}
 {% with s=hub_stats t=hub_stats.totals %}
 <div class="hx-page hst">
@@ -24,36 +25,38 @@
 
   <dl class="hst-totals" aria-label="Event totals">
     <div><dt>Matches played</dt><dd>{{ t.matches }}</dd></div>
-    <div><dt>Goals</dt><dd>{{ t.goals }}</dd></div>
-    <div><dt>Goals per match</dt><dd>{{ t.goals_per_match }}</dd></div>
+    <div><dt>{{ s.unit|capfirst }}</dt><dd>{{ t.goals }}</dd></div>
+    <div><dt>{{ s.unit|capfirst }} per match</dt><dd>{{ t.goals_per_match }}</dd></div>
     {% if t.extra_time %}<div><dt>Went to extra time</dt><dd>{{ t.extra_time }}</dd></div>{% endif %}
     {% if t.shootouts %}<div><dt>Penalty shoot-outs</dt><dd>{{ t.shootouts }}</dd></div>{% endif %}
   </dl>
 
-  {% if s.featured %}{% with lead=s.featured.rows.0 %}
+  {% if s.featured %}{% with lead=s.featured.rows.0 b=s.featured %}
   <section class="hx-card hst-feature" aria-labelledby="hst-feature-title">
+    <i class="hst-ghost" data-lucide="{{ b.icon }}" aria-hidden="true"></i>
     <div class="hst-feature__lead{% if lead.me %} is-me{% endif %}">
       <span class="hst-av hst-av--lg">{% if lead.img %}<img src="{{ lead.img }}" alt="" loading="lazy">{% else %}{{ lead.name|slice:":1"|upper }}{% endif %}</span>
       <div class="hst-feature__who">
-        <h3 id="hst-feature-title">Top scorer</h3>
+        <h3 id="hst-feature-title">{% if s.football %}Golden Boot race{% else %}{{ b.title }}{% endif %}</h3>
         <p class="hst-feature__name">{{ lead.name }}{% if lead.me %} <span class="hst-you">You</span>{% endif %}</p>
         <p class="hst-feature__sub">{{ lead.sub }}</p>
       </div>
-      <p class="hst-feature__val"><b>{{ lead.display }}</b><span>goals</span></p>
+      <p class="hst-feature__val"><b>{{ lead.display }}</b><span>{{ b.unit }}</span></p>
     </div>
-    {% if s.featured.rows|length > 1 %}
+    {% if b.rows|length > 1 %}
     <ol class="hst-list" start="2">
-      {% for r in s.featured.rows|slice:"1:" %}
-      <li class="{% if r.me %}is-me{% endif %}">
-        <span class="hst-rank">{{ r.rank }}</span>
-        <span class="hst-av">{% if r.img %}<img src="{{ r.img }}" alt="" loading="lazy">{% else %}{{ r.name|slice:":1"|upper }}{% endif %}</span>
-        <span class="hst-name">{{ r.name }}{% if r.me %} <span class="hst-you">You</span>{% endif %}<small>{{ r.sub }}</small></span>
-        <span class="hst-val">{{ r.display }}</span>
-        <progress class="hst-bar" max="100" value="{{ r.share }}" aria-hidden="true"></progress>
-      </li>
-      {% endfor %}
+      {% for r in b.rows|slice:"1:" %}{% include "tournaments/hub/_stats_row.html" with unit="" %}{% endfor %}
     </ol>
     {% endif %}
+    {% if b.more %}
+    <details class="hst-more">
+      <summary>View all {{ b.count }}</summary>
+      <ol class="hst-list">{% for r in b.more %}{% include "tournaments/hub/_stats_row.html" with unit="" %}{% endfor %}</ol>
+    </details>
+    {% endif %}
+    <button type="button" class="hst-share" data-click="HubEngine.shareStatBoard" data-click-args='["{{ b.key }}"]'>
+      <i data-lucide="share-2" aria-hidden="true"></i><span>Share</span>
+    </button>
   </section>
   {% endwith %}{% endif %}
 
@@ -61,21 +64,25 @@
   <div class="hst-grid">
     {% for b in s.boards %}
     <section class="hx-card hst-board" aria-labelledby="hst-{{ b.key }}">
+      <i class="hst-ghost" data-lucide="{{ b.icon }}" aria-hidden="true"></i>
       <header class="hst-board__h">
-        <h3 id="hst-{{ b.key }}">{{ b.title }}</h3>
-        {% if b.note %}<small>{{ b.note }}</small>{% endif %}
+        <div>
+          <h3 id="hst-{{ b.key }}">{{ b.title }}</h3>
+          {% if b.note %}<small>{{ b.note }}</small>{% elif b.lower %}<small>Fewer is better</small>{% endif %}
+        </div>
+        <button type="button" class="hst-share is-icon" data-click="HubEngine.shareStatBoard" data-click-args='["{{ b.key }}"]' aria-label="Share {{ b.title }} as an image">
+          <i data-lucide="share-2" aria-hidden="true"></i>
+        </button>
       </header>
       <ol class="hst-list">
-        {% for r in b.rows %}
-        <li class="{% if r.me %}is-me{% endif %}{% if forloop.first %} is-first{% endif %}">
-          <span class="hst-rank">{{ r.rank }}</span>
-          <span class="hst-av">{% if r.img %}<img src="{{ r.img }}" alt="" loading="lazy">{% else %}{{ r.name|slice:":1"|upper }}{% endif %}</span>
-          <span class="hst-name">{{ r.name }}{% if r.me %} <span class="hst-you">You</span>{% endif %}<small>{{ r.sub }}</small></span>
-          <span class="hst-val">{{ r.display }}{% if b.unit %}<small> {{ b.unit }}</small>{% endif %}</span>
-          <progress class="hst-bar" max="100" value="{{ r.share }}" aria-hidden="true"></progress>
-        </li>
-        {% endfor %}
+        {% for r in b.rows %}{% include "tournaments/hub/_stats_row.html" with unit=b.unit %}{% endfor %}
       </ol>
+      {% if b.more %}
+      <details class="hst-more">
+        <summary>View all {{ b.count }}</summary>
+        <ol class="hst-list">{% for r in b.more %}{% include "tournaments/hub/_stats_row.html" with unit=b.unit %}{% endfor %}</ol>
+      </details>
+      {% endif %}
     </section>
     {% endfor %}
   </div>
@@ -92,10 +99,13 @@
   </section>
   {% endif %}
 
+  {% if s.football %}
   <p class="hst-foot">
-    Goals and clean sheets come from confirmed results. The other boards use the full-time stats organizers record:
-    {{ t.with_stats }} of {{ t.matches }} match{{ t.matches|pluralize:"es" }} so far.
+    Goals, wins and clean sheets come from confirmed results. The other boards use full-time stats:
+    {{ t.with_stats }} of {{ t.matches }} match{{ t.matches|pluralize:"es" }} have them so far.
   </p>
   {% endif %}
+  {% endif %}
 </div>
+{{ hub_stats_share|json_script:"hub-stats-share" }}
 {% endwith %}

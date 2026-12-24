@@ -1225,6 +1225,11 @@
                                 <div id="detail-tab-score" class="detail-tab-content p-5 space-y-4" role="tabpanel">
 
                                     <section class="toc-result-card" aria-labelledby="toc-result-title">
+                                        <div id="score-locked" class="toc-result-lock" hidden>
+                                            <i data-lucide="lock" aria-hidden="true"></i>
+                                            <p><strong>Result saved</strong><span>Editing it updates the bracket, standings and stats.</span></p>
+                                            <button type="button" id="score-edit-btn" class="toc-workspace-button" data-lock-keep data-click="TOC.matches.unlockResult">Edit result</button>
+                                        </div>
                                         <div class="toc-result-card__head">
                                             <h4 id="toc-result-title">Result</h4>
                                             {# Series format selector (BO1/BO3/BO5) #}
@@ -1281,6 +1286,15 @@
                                                 <span aria-hidden="true">&ndash;</span>
                                                 <input id="score-football-t2-pens" type="number" min="0" max="30" inputmode="numeric" placeholder="0" aria-labelledby="score-football-t2-label-pens">
                                                 <span id="score-football-t2-label-pens">Player 2</span>
+                                            </div>
+                                        </div>
+                                        {# Player of the match: Auto picks the winner. Shown on the event page and hub (TCR-19). #}
+                                        <div id="score-potm" class="toc-result-ending" hidden>
+                                            <span id="score-potm-label" class="toc-result-ending__label">Player of the match</span>
+                                            <div class="toc-mx-seg" role="radiogroup" aria-labelledby="score-potm-label">
+                                                <button type="button" role="radio" aria-checked="true" data-potm="0" data-click="TOC.matches.setPotm" data-click-args='[0]'>Auto</button>
+                                                <button type="button" role="radio" aria-checked="false" data-potm="1" data-click="TOC.matches.setPotm" data-click-args='[1]'><span id="score-potm-a">Player 1</span></button>
+                                                <button type="button" role="radio" aria-checked="false" data-potm="2" data-click="TOC.matches.setPotm" data-click-args='[2]'><span id="score-potm-b">Player 2</span></button>
                                             </div>
                                         </div>
                                         <p id="score-winner-preview" class="toc-result-winner" aria-live="polite"></p>
@@ -3258,6 +3272,12 @@
                             <i data-lucide="arrow-up-right" aria-hidden="true"></i>
                         </a>
                     </section>
+                    <section class="toc-event-settings-group toc-pd" aria-labelledby="toc-pd-title">
+                        <h3 id="toc-pd-title">What the public sees</h3>
+                        <p class="toc-set-help">Players and staff always see everything in the player hub. These switches decide what everyone else sees on the event page and shared links.</p>
+                        <div id="toc-pd-rows" class="toc-set-list" aria-busy="true"></div>
+                        <div class="toc-set-save"><button type="button" class="toc-workspace-button toc-workspace-primary" data-click="TOC.display.save" data-click-args='["public"]'>Save</button><span class="toc-set-status" role="status" data-display-status="public"></span></div>
+                    </section>
                     <section class="toc-event-settings-group" aria-labelledby="toc-event-predictions-title">
                         <h3 id="toc-event-predictions-title">Fan predictions</h3>
                         <button type="button" data-click="TOC.navigate" data-click-args='["fan-predictions"]' class="toc-event-tool">
@@ -3272,6 +3292,41 @@
                         </a>
                     </section>
                 </div>
+            </div>
+
+            {# ── Competition: Stats (TCR-19) — leader boards, match endings, player-reported stats ── #}
+            <div id="view-match-stats" data-tab-content="match-stats" class="hidden-view toc-event-settings toc-ms">
+                <header class="toc-event-settings-header">
+                    <div>
+                        <h2>Stats</h2>
+                        <p>Choose the leader boards players and fans see, how knockout matches can end, and whether players report match stats.</p>
+                    </div>
+                    <div class="toc-event-settings-actions">
+                        <a href="{{ toc_tournament_hub_url }}#stats" target="_blank" rel="noopener" class="toc-workspace-button"><i data-lucide="external-link" aria-hidden="true"></i> Open hub stats</a>
+                    </div>
+                </header>
+                <div class="toc-event-settings-grid">
+                    <section class="toc-event-settings-group" aria-labelledby="toc-ms-boards-title">
+                        <div class="toc-set-head">
+                            <h3 id="toc-ms-boards-title">Leader boards</h3>
+                            <span class="toc-set-quick"><button type="button" class="toc-text-button" data-click="TOC.display.selectBoards" data-click-args='[true]'>All</button><button type="button" class="toc-text-button" data-click="TOC.display.selectBoards" data-click-args='[false]'>None</button></span>
+                        </div>
+                        <p class="toc-set-help">Boards with no data yet stay hidden until results or stats come in.</p>
+                        <div id="toc-ms-boards" class="toc-set-list" aria-busy="true"></div>
+                    </section>
+                    <div class="toc-ms-side">
+                        <section class="toc-event-settings-group" aria-labelledby="toc-ms-end-title" id="toc-ms-endings">
+                            <h3 id="toc-ms-end-title">Knockout endings</h3>
+                            <div class="toc-set-list" id="toc-ms-end-rows"></div>
+                        </section>
+                        <section class="toc-event-settings-group" aria-labelledby="toc-ms-player-title" id="toc-ms-player">
+                            <h3 id="toc-ms-player-title">Stats from players</h3>
+                            <p class="toc-set-help">When players report a result in the match room they can also enter the full-time stats. You still confirm every result, and you can correct the stats in Matches.</p>
+                            <div class="toc-set-list" id="toc-ms-player-rows" role="radiogroup" aria-labelledby="toc-ms-player-title"></div>
+                        </section>
+                    </div>
+                </div>
+                <div class="toc-set-save toc-ms-save"><button type="button" class="toc-workspace-button toc-workspace-primary" data-click="TOC.display.save" data-click-args='["stats"]'>Save changes</button><span class="toc-set-status" role="status" data-display-status="stats"></span></div>
             </div>
 
             {# ════════════════════════════════════════════════════════════════ #}
@@ -4718,6 +4773,7 @@
     <script defer src="{% static 'tournaments/toc/js/toc-clips.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-analytics.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-fan-predictions.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-display.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-match-center.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-prizes.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/js/results-achievements-engine.js' %}?v={{ STATIC_VERSION }}"></script>

@@ -66,8 +66,30 @@ def test_hub_stats_rank_leaders_and_ignore_shootout_goals():
 
 
 @pytest.mark.django_db
-def test_hub_stats_only_for_football_games():
-    t, _, _ = _create_20_player_playoff_cg_tournament('fs-other')
+def test_other_games_get_result_boards_and_battle_royale_gets_none():
+    t, _, p = _create_20_player_playoff_cg_tournament('fs-other')
     t.game.slug = 'valorant'
     t.game.category = 'FPS'
+    _match(t, p[0], p[1], 13, 7, 1, {'team1': _side(13, shots=40), 'team2': _side(7)})
+    s = tournament_stats.build(t)
+    assert s['football'] is False
+    keys = {b['key'] for b in s['boards'] + [s.get('featured') or {'key': 'goals'}]}
+    assert keys <= {'wins', 'win_rate', 'goals', 'score_diff'} and 'wins' in keys  # no football rows elsewhere
+    t.format = 'battle_royale'
     assert tournament_stats.build(t) is None
+
+
+@pytest.mark.django_db
+def test_form_guide_and_head_to_head():
+    t, _, p = _create_20_player_playoff_cg_tournament('fs-form')
+    a, b, c = p[0], p[1], p[2]
+    _match(t, a, b, 2, 0, 1)
+    _match(t, a, c, 0, 1, 2)
+    m3 = _match(t, b, a, 1, 1, 3)
+    m3.winner_id = m3.loser_id = None
+    m3.save(update_fields=['winner_id', 'loser_id'])
+    form = tournament_stats.form_guide(t, a.id)
+    assert sorted(f['r'] for f in form) == ['D', 'L', 'W'] and len(form) == 3
+    h2h = tournament_stats.head_to_head(t, a.id, b.id)
+    assert (h2h['a_wins'], h2h['b_wins'], h2h['draws'], h2h['total']) == (1, 0, 1, 2)
+    assert tournament_stats.head_to_head(t, a.id, None) is None

@@ -29,6 +29,34 @@
       (proof ? '<a class="inline-flex items-center gap-1 text-[10px] text-ac hover:underline" href="' + c.esc(proof) + '" target="_blank" rel="noopener"><i data-lucide="image" class="w-3 h-3"></i> View proof</a>' : '') + '</div>';
   }
 
+  // Full-time stats players can add with their score (TOC > Competition > Stats > Stats from players).
+  var STAT_FIELDS = [
+    ['possession_pct', 'Possession %', 100], ['shots', 'Shots', 99], ['shots_on_target', 'Shots on target', 99],
+    ['fouls', 'Fouls', 99], ['offsides', 'Offsides', 99], ['corner_kicks', 'Corner kicks', 99],
+    ['free_kicks', 'Free kicks', 99], ['passes_attempted', 'Passes', 9999], ['passes_completed', 'Successful passes', 9999],
+    ['crosses', 'Crosses', 999], ['interceptions', 'Interceptions', 999], ['tackles', 'Tackles', 999], ['saves', 'Saves', 999],
+  ];
+  function statsMode(c) {
+    var mode = String(c.asObject(c.asObject(c.state.room.workflow).policy).player_stats || 'off');
+    return mode === 'optional' || mode === 'required' ? mode : 'off';
+  }
+  function renderStatsInputs(c, canSubmit) {
+    var mode = statsMode(c);
+    if (mode === 'off') return '';
+    var rows = STAT_FIELDS.map(function (f) {
+      var cell = function (who) {
+        return '<td><input type="number" min="0" max="' + f[2] + '" inputmode="numeric" data-room-stat="' + f[0] + '" data-room-side="' + who + '" ' +
+          'aria-label="' + c.esc(f[1] + (who === 'mine' ? ', you' : ', opponent')) + '" class="room-stat-input" ' + (canSubmit ? '' : 'disabled') + '></td>';
+      };
+      return '<tr>' + cell('mine') + '<th scope="row">' + c.esc(f[1]) + '</th>' + cell('theirs') + '</tr>';
+    }).join('');
+    return '<details class="room-stats"' + (mode === 'required' ? ' open' : '') + '>' +
+      '<summary>Full-time stats' + (mode === 'required' ? ' <span class="room-stats__req">Required</span>' : ' <span class="room-stats__opt">Optional</span>') + '</summary>' +
+      '<p class="room-stats__hint">Copy the numbers from the full-time stats screen. Pass accuracy is worked out for you.</p>' +
+      '<table class="room-stats__table"><thead><tr><th scope="col">You</th><th scope="col"><span class="sr-only">Stat</span></th><th scope="col">Opponent</th></tr></thead><tbody>' + rows + '</tbody></table>' +
+      '</details>';
+  }
+
   function _nextStepCTAs(c) {
     // CTA row rendered once the participant has submitted — gives them
     // an explicit "what to do now" so they don't sit confused waiting.
@@ -249,6 +277,8 @@
         '<input id="result-score-against" type="number" min="0" value="' + c.esc(String(scoreAgainst)) + '" ' + (canSubmit ? '' : 'disabled') +
         ' class="w-16 mx-auto block text-center text-2xl font-display font-black text-white bg-transparent border-b-2 border-white/20 focus:border-ac outline-none pb-1 tabular-nums" /></div></div>' +
 
+        (hasSubmitted ? '' : renderStatsInputs(c, canSubmit)) +
+
         // Evidence
         '<div class="mt-4 space-y-3">' +
         '<label class="block text-[10px] font-bold text-gray-400 uppercase tracking-wider">Evidence ' + (evidenceRequired ? '<span class="text-red-400">*</span>' : '') +
@@ -279,6 +309,21 @@
         '</section>';
     },
 
-    onAction: async function () { return false; }
+    onAction: async function () { return false; },
+
+    // {mine, theirs} from the stats table, null when nothing was typed; used by match-room-core submit.
+    collectStats: function () {
+      var out = { mine: {}, theirs: {} };
+      var any = false;
+      Array.prototype.forEach.call(document.querySelectorAll('[data-room-stat]'), function (el) {
+        if (el.value === '') return;
+        var v = parseInt(el.value, 10);
+        if (!isFinite(v) || v < 0) return;
+        out[el.getAttribute('data-room-side')][el.getAttribute('data-room-stat')] = v;
+        any = true;
+      });
+      return any ? out : null;
+    },
+    statsMode: statsMode
   });
 })();

@@ -3034,3 +3034,32 @@ html.hub-sheet-open, html.hub-sheet-open body { overflow: hidden; }
   .hst-totals > div { padding: 10px; }
   .hst-totals dd { font-size: 19px; }
 }
+
+/* Stats cards: a quiet watermark of the stat's icon, share button and "View all" (TCR-19) */
+.hst-feature, .hst-board { position: relative; overflow: hidden; isolation: isolate; }
+.hst-ghost { position: absolute; z-index: -1; right: -14px; bottom: -20px; width: 132px; height: 132px; color: var(--olc-ink);
+  opacity: .05; stroke-width: 1.1; transform: rotate(-10deg); pointer-events: none; }
+.hst-feature .hst-ghost { right: 8%; top: -36px; bottom: auto; width: 230px; height: 230px; color: var(--olc-accent); opacity: .08; }
+.hst-board__h > div { min-width: 0; }
+.hst-board .hst-val { display: flex; flex-direction: column; align-items: flex-end; line-height: 1.1; }
+.hst-board .hst-val small { font-size: 11.5px; }
+.hst-board__h small { display: block; margin-top: 2px; }
+.hst-share { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border: 1px solid var(--olc-rule); border-radius: 10px;
+  background: var(--olc-raised); color: var(--olc-ink-2); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+.hst-share:hover { color: var(--olc-ink); border-color: var(--olc-accent); }
+.hst-share:focus-visible { outline: 2px solid var(--olc-accent); outline-offset: 2px; }
+.hst-share svg { width: 15px; height: 15px; }
+.hst-share.is-icon { flex: none; width: 32px; padding: 0; justify-content: center; }
+.hst-feature > .hst-share { justify-self: start; }
+.hst-more { border-top: 1px solid var(--olc-rule); }
+.hst-more > summary { list-style: none; padding: 10px 0 6px; font-size: 13px; font-weight: 650; color: var(--olc-accent-text); cursor: pointer; }
+.hst-more > summary::-webkit-details-marker { display: none; }
+.hst-more > summary::after { content: ' ↓'; }
+.hst-more[open] > summary::after { content: ' ↑'; }
+.hst-more > summary:focus-visible { outline: 2px solid var(--olc-accent); outline-offset: 2px; border-radius: 6px; }
+
+/* Planned knockout slots in Fixtures: shown with their bracket code, not clickable until the match exists */
+.hx-code { display: inline-grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 7px; font-size: 11px; font-weight: 800;
+  background: var(--olc-seg); color: var(--olc-ink); box-shadow: inset 0 0 0 1px var(--olc-rule); white-space: nowrap; }
+.hx-ar.is-planned, .fx-card.is-planned { cursor: default; }
+.hx-ar.is-planned .hx-ar__t b, .fx-card.is-planned .fx-side b { color: var(--olc-muted); font-weight: 600; }

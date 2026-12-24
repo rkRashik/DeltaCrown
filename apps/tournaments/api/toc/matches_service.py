@@ -326,6 +326,7 @@ class TOCMatchesService:
         winner_side: Optional[Any] = None,
         football_stats: Optional[Dict[str, Any]] = None,
         admin_note: str = "",
+        potm: Optional[int] = None,
     ) -> Dict[str, Any]:
         # Lock the feeder row so two concurrent corrections serialize (the second sees the first's winner).
         match = Match.objects.select_for_update().get(pk=match_id, tournament=tournament)
@@ -383,6 +384,15 @@ class TOCMatchesService:
         )
         if football_stats is not None:
             cls._persist_football_stats(updated, football_stats, user_id=user_id)
+        if potm is not None:  # Player of the match: 0 clears the pick (the winner is shown), 1 or 2 picks a side
+            updated.refresh_from_db(fields=['lobby_info'])
+            info = dict(updated.lobby_info or {})
+            if potm in (1, 2):
+                info['potm'] = potm
+            else:
+                info.pop('potm', None)
+            updated.lobby_info = info
+            updated.save(update_fields=['lobby_info'])
         detail = f'Result {p1_score}-{p2_score} recorded.'
         if admin_note:
             detail += ' Reason: ' + str(admin_note).strip()[:500]

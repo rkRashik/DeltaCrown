@@ -13,7 +13,10 @@ from apps.tournaments.models import Tournament, Match, Registration
 from apps.tournaments.models.group import GroupStanding
 
 
-class TournamentLeaderboardView(DetailView):
+from apps.tournaments.services.competition_display import PublicDisplayGate
+
+class TournamentLeaderboardView(PublicDisplayGate, DetailView):
+    display_key = 'standings'
     """
     FE-T-010: Tournament Leaderboard Page
     

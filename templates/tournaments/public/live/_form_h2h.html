@@ -1,0 +1,33 @@
+{% comment %}
+  Form guide (last five results in this game, newest first) and head-to-head record (TCR-19).
+  Needs: form_guide {a, b}, h2h, match_core. Styles: match-center.css (.mcf-*).
+{% endcomment %}
+<div class="mcc"><section class="mcc-panel mcf" aria-labelledby="mcf-title">
+  <div class="mcc-panel__h"><i data-lucide="activity" class="mcc-ic"></i><h3 id="mcf-title">Form and head-to-head</h3></div>
+  <div class="mcf-form">
+    {% include "tournaments/public/live/_form_row.html" with rows=form_guide.a name=match_core.participant1_name %}
+    {% include "tournaments/public/live/_form_row.html" with rows=form_guide.b name=match_core.participant2_name %}
+    <p class="mcf-key">Newest first. W win, D draw, L loss.</p>
+  </div>
+  {% if h2h %}
+  <div class="mcf-h2h">
+    {% if h2h.total %}
+    <div class="mcf-tally" aria-label="Head-to-head: {{ h2h.total }} meeting{{ h2h.total|pluralize }}">
+      <div><b>{{ h2h.a_wins }}</b><span>{{ match_core.participant1_name }}</span></div>
+      <div class="is-mid"><b>{{ h2h.draws }}</b><span>Draw{{ h2h.draws|pluralize }}</span></div>
+      <div><b>{{ h2h.b_wins }}</b><span>{{ match_core.participant2_name }}</span></div>
+    </div>
+    {% if h2h.a_wins or h2h.b_wins or h2h.draws %}
+    <div class="mcf-bar" aria-hidden="true"><i style="flex:{{ h2h.a_wins }}"></i><i class="is-d" style="flex:{{ h2h.draws }}"></i><i class="is-b" style="flex:{{ h2h.b_wins }}"></i></div>
+    {% endif %}
+    <ul class="mcf-meets">
+      {% for mt in h2h.meetings %}
+      <li><a href="{{ mt.href }}"><b class="is-{{ mt.r }}">{{ mt.score }}</b><span>{{ mt.event }}</span>{% if mt.when %}<time datetime="{{ mt.when|date:'c' }}">{{ mt.when|date:"M j, Y" }}</time>{% endif %}</a></li>
+      {% endfor %}
+    </ul>
+    {% else %}
+    <p class="mcf-first">First meeting between these two.</p>
+    {% endif %}
+  </div>
+  {% endif %}
+</section></div>

@@ -24,6 +24,10 @@ def _when(dt):
     return f"{dt.day} {dt:%b} · {hour}:{dt:%M} {'AM' if dt.hour < 12 else 'PM'}"
 
 
+def _iso(dt):
+    return dt.isoformat() if dt else None
+
+
 def _seeds(tournament, pids):
     """participant id -> 'A1' (group letter + finishing place) for Group + Playoff events."""
     if tournament.format != 'group_playoff' or not pids:
@@ -171,7 +175,8 @@ def build(tournament, *, viewer_ids=(), prize=''):
         win_id = n.winner_id or (m.winner_id if m and state == 'ft' else None)
         win = 1 if win_id and win_id == n.participant1_id else 2 if win_id and win_id == n.participant2_id else 0
         return {'kind': 'match', 'id': f'n{n.id}', 'w': weight(n), 'code': codes.get(n.id, ''), 'state': state,
-                'when': _when(m.scheduled_time if m else plan.get(n.id)), 'bo': f"BO{getattr(m, 'best_of', None) or 1}",
+                'when': _when(m.scheduled_time if m else plan.get(n.id)), 'at': _iso(m.scheduled_time if m else plan.get(n.id)),
+                'bo': f"BO{getattr(m, 'best_of', None) or 1}",
                 'a': slots[0], 'b': slots[1], 'sa': sa, 'sb': sb, 'win': win, 'href': href(m), 'mid': m.id if m else None, 'end': end}
 
     items = {n.id: item(n) for lst in order.values() for n in lst}
@@ -240,7 +245,8 @@ def build(tournament, *, viewer_ids=(), prize=''):
         while len(sides) < 2:
             sides.append({'tbd': 'To be decided'})
         third_item = {'kind': 'match', 'id': 'third', 'w': 1, 'code': 'Third place', 'state': 'tba',
-                      'when': _when(knockout_plan.planned_third(tournament)), 'bo': 'BO1',
+                      'when': _when(knockout_plan.planned_third(tournament)),
+                      'at': _iso(knockout_plan.planned_third(tournament)), 'bo': 'BO1',
                       'a': sides[0], 'b': sides[1], 'sa': None, 'sb': None, 'win': 0, 'href': '', 'mid': None,
                       'next': 'Winner takes third place'}
     return {

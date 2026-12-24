@@ -24,7 +24,7 @@ from apps.tournaments.api.toc import (
     participants_advanced, payments, brackets, matches, disputes,
     settings, announcements, stats, rbac, audit,
     standings, checkin, streams, analytics, lobby, rules, rosters,
-    notifications as notif_views, performance, match_center, prizes, clips,
+    notifications as notif_views, performance, match_center, prizes, clips, display,
 )
 
 app_name = 'toc_api'
@@ -251,6 +251,7 @@ urlpatterns = [
 
     # ── Stats Summary (S9-B1) ──
     path('<slug:slug>/stats/', stats.StatsOverviewView.as_view(), name='stats-overview'),
+    path('<slug:slug>/display-settings/', display.DisplaySettingsView.as_view(), name='display-settings'),
 
     # ── Certificate Templates (S9-B2) ──
     path('<slug:slug>/certificates/', stats.CertificateTemplateListView.as_view(), name='certificate-templates'),

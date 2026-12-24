@@ -66,6 +66,7 @@
   <div class="mcp-grid">
     <div class="mcp-main">
       {% include "tournaments/public/live/_match_center_card.html" %}
+      {% if form_guide %}{% include "tournaments/public/live/_form_h2h.html" %}{% endif %}
       {% include "tournaments/public/live/_match_media.html" with section=published_match_media.highlights %}
       {% include "tournaments/public/live/_match_media.html" with section=published_match_media.full_match %}
     </div>

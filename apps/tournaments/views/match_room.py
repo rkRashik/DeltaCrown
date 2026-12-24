@@ -994,6 +994,56 @@ def _normalize_round_overrides(raw_overrides: Any) -> Dict[str, Dict[str, bool]]
     return normalized
 
 
+def _player_stats_mode(tournament) -> str:
+    """off / optional / required: full-time stats players add when they report a result (TCR-19, football only)."""
+    try:
+        from apps.tournaments.services import competition_display, tournament_stats
+        if tournament is not None and tournament_stats.is_football(tournament):
+            return competition_display.stats_settings(tournament)["player_stats"]
+    except Exception:
+        logger.exception("player stats mode failed for tournament %s", getattr(tournament, "pk", None))
+    return "off"
+
+
+def _player_stats_from_payload(raw: Any) -> Optional[Dict[str, Dict[str, int]]]:
+    """Validate ``{mine: {...}, theirs: {...}}`` (a JSON string in multipart posts) with the screenshot reader's limits."""
+    if isinstance(raw, str):
+        try:
+            raw = json.loads(raw or "{}")
+        except json.JSONDecodeError:
+            return None
+    if not isinstance(raw, dict):
+        return None
+    from apps.tournaments.services.sports_screenshot_service import _validate_side_stats
+    out = {}
+    for key in ("mine", "theirs"):
+        side = _validate_side_stats(raw.get(key))
+        side.pop("penalties", None)  # the shoot-out is part of the result, not a stat
+        side.pop("pass_accuracy_pct", None)  # recomputed from the pass counts
+        out[key] = side
+    return out if (out["mine"] or out["theirs"]) else None
+
+
+def _merge_player_stats(lobby_info: Dict[str, Any], side: int, stats: Dict[str, Dict[str, int]], user_id) -> None:
+    """Add a player's full-time stats to ``lobby_info['football_stats']``. Stats an organizer entered are never
+    touched; between players the first report wins each value, and the organizer corrects them in the TOC."""
+    current = lobby_info.get("football_stats")
+    fs = dict(current) if isinstance(current, dict) else {}
+    if fs and fs.get("source") != "player":
+        return
+    for slot, part in ((side, stats.get("mine") or {}), (3 - side, stats.get("theirs") or {})):
+        team = dict(fs.get(f"team{slot}") or {})
+        for key, value in part.items():
+            team.setdefault(key, value)
+        attempted, completed = team.get("passes_attempted"), team.get("passes_completed")
+        if attempted and completed is not None and completed <= attempted:
+            team["pass_accuracy_pct"] = round(completed * 100 / attempted)
+        fs[f"team{slot}"] = team
+    fs.setdefault("decided_by", "ft")
+    fs.update({"source": "player", "updated_at": timezone.now().isoformat(), "updated_by": user_id})
+    lobby_info["football_stats"] = fs
+
+
 def _resolve_lobby_policy(match: Match) -> Dict[str, Any]:
     tournament = match.tournament
     game_profile = resolve_lobby_game_profile(getattr(tournament, "game", None))
@@ -1052,6 +1102,7 @@ def _resolve_lobby_policy(match: Match) -> Dict[str, Any]:
     return {
         "base": base,
         "effective": effective,
+        "player_stats": _player_stats_mode(tournament),
         "check_in_per_round": per_round,
         "round_overrides": round_overrides,
         "capabilities": {
@@ -3020,6 +3071,11 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 if int(getattr(proof_file, "size", 0) or 0) > 10 * 1024 * 1024:
                     raise ValueError("Proof image exceeds 10MB limit.")
 
+            stats_mode = _player_stats_mode(match.tournament)
+            player_stats = _player_stats_from_payload(payload.get("stats")) if stats_mode != "off" else None
+            if stats_mode == "required" and not player_stats:
+                raise ValueError("Add the full-time match stats before submitting the result.")
+
             submission = _persist_side_submission(
                 side=actor_side,
                 score_for=score_for,
@@ -3028,6 +3084,11 @@ class MatchRoomWorkflowView(LoginRequiredMixin, View):
                 proof_file=proof_file,
                 proof_url=proof_url,
             )
+
+            if player_stats:
+                submission.raw_result_payload = {**(submission.raw_result_payload or {}), "stats": player_stats}
+                submission.save(update_fields=["raw_result_payload"])
+                _merge_player_stats(lobby_info, actor_side, player_stats, access.get("user_id"))
 
             submissions = _safe_dict(workflow.get("result_submissions"))
             submissions.setdefault("1", None)

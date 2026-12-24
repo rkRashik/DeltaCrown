@@ -213,6 +213,8 @@
 
   <section id="hub-overview-my-fixtures" class="hx-fixtures" aria-label="Your upcoming matches" hidden></section>
 
+  {% if hub_stats %}{% include "tournaments/partials/_stat_spotlight.html" with boot=hub_golden_boot potm=hub_potm stats_href="#stats" %}{% endif %}
+
   {% if is_post_completion and not is_staff_view %}
   <section id="hub-overview-final-result-card" class="hx-card hx-final">
     <header class="hx-card__h"><h2>{{ hub_command_center.title|default:'Tournament complete' }}</h2></header>

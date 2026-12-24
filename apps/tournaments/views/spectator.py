@@ -22,11 +22,14 @@ from apps.tournaments.models.bracket import BracketNode
 from apps.tournaments.models.group import GroupStanding
 from apps.tournaments.views.leaderboard import TournamentLeaderboardView
 
+from apps.tournaments.services.competition_display import PublicDisplayGate
+
 _LIVE_STATES = (Match.LIVE, Match.PENDING_RESULT)
 _UPCOMING_STATES = (Match.SCHEDULED, Match.CHECK_IN, Match.READY)
 
 
-class PublicSpectatorView(TemplateView):
+class PublicSpectatorView(PublicDisplayGate, TemplateView):
+    display_key = 'results'
     """
     Public spectator view for live and completed tournaments.
 

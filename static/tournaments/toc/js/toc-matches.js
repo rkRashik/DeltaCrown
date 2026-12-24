@@ -1086,6 +1086,8 @@
 
     // Football stats sub-form (eFootball / SPORTS only)
     renderFootballStatsEditor(m);
+    showPotm(m);
+    applyResultLock(m);
 
     // AI Score Extractor visibility — hide on BR lobby sessions (those use
     // the dedicated /br-score-screenshot/ endpoint with a leaderboard grid).
@@ -1886,6 +1888,59 @@
     if (l1) l1.textContent = m.participant1_name || 'Player 1';
     if (l2) l2.textContent = m.participant2_name || 'Player 2';
     setEnding(fs.decided_by || (fs.has_penalties ? 'pens' : 'ft'));
+    applyExtraTimeSetting();
+  }
+
+  // Extra time is offered unless the organizer turned it off (TOC > Competition > Stats).
+  function applyExtraTimeSetting() {
+    var btn = document.querySelector('#score-ending [data-end="aet"]');
+    var display = window.TOC && window.TOC.display;
+    if (!btn || !display) return;
+    display.load().then(function (d) {
+      var off = d && d.match_stats && d.match_stats.extra_time === false;
+      btn.hidden = off && matchEnding !== 'aet';  // a stored "after extra time" result stays editable
+    });
+  }
+
+  // Player of the match: 0 = auto (the winner), 1 or 2 = the organizer's pick.
+  var matchPotm = 0;
+  function showPotm(m) {
+    var box = $('#score-potm');
+    if (!box) return;
+    box.hidden = !(m && m.participant1_id && m.participant2_id);
+    var a = $('#score-potm-a'), b = $('#score-potm-b');
+    if (a) a.textContent = m.participant1_name || 'Player 1';
+    if (b) b.textContent = m.participant2_name || 'Player 2';
+    var stored = ((m && m.lobby_info) || {}).potm;
+    setPotm(stored === 1 || stored === 2 ? stored : 0);
+  }
+  function setPotm(side) {
+    matchPotm = side === 1 || side === 2 ? side : 0;
+    $$('#score-potm [data-potm]').forEach(function (btn) { btn.setAttribute('aria-checked', String(Number(btn.dataset.potm) === matchPotm)); });
+  }
+
+  // A saved result is read-only until the organizer chooses Edit result, so a stray click cannot change it.
+  var unlockedResults = {};
+  function applyResultLock(m) {
+    var tab = $('#detail-tab-score');
+    var banner = $('#score-locked');
+    if (!tab || !banner) return;
+    var locked = !!(m && (m.state === 'completed' || m.state === 'forfeit') && !unlockedResults[m.id]);
+    banner.hidden = !locked;
+    tab.classList.toggle('is-locked', locked);
+    tab.querySelectorAll('input, select, textarea, button').forEach(function (el) {
+      if (el.hasAttribute('data-lock-keep')) return;
+      if (locked) { if (!el.disabled) { el.disabled = true; el.setAttribute('data-lock-off', ''); } }
+      else if (el.hasAttribute('data-lock-off')) { el.disabled = false; el.removeAttribute('data-lock-off'); }
+    });
+  }
+  function unlockResult() {
+    if (!selectedMatchId) return;
+    unlockedResults[selectedMatchId] = true;
+    var m = allMatches.find(function (x) { return x.id === selectedMatchId; });
+    applyResultLock(m || { id: selectedMatchId });
+    var first = $('#score-input-a');
+    if (first) first.focus();
   }
 
   function setEnding(kind) {
@@ -3912,6 +3967,8 @@
       participant2_name: $('#score-label-b')?.textContent || 'Team B',
     });
     if (football) body.football_stats = football;
+    var potmBox = $('#score-potm');
+    if (potmBox && !potmBox.hidden) body.potm = matchPotm;
 
     var matchId = selectedMatchId;
     _officialScoreSaving = true;
@@ -3920,6 +3977,7 @@
     try {
       await API.post('matches/' + matchId + '/score/', body);
       toast('Official result saved', 'success');
+      unlockedResults[matchId] = false;  // lock again after saving
       await refresh({force:true});
       if (selectedMatchId === matchId) await selectMatch(matchId);
     } catch (e) {
@@ -4762,7 +4820,7 @@
     generateMatchesFromEmptyState: generateMatchesFromEmptyState,
     switchDetailTab: switchDetailTab,
     markLive: markLive, pause: pause, resume: resume, forceComplete: forceComplete,
-    submitScore: submitScore, openOfficialResult: openOfficialResult, stepScore: stepScore, setEnding: setEnding,
+    submitScore: submitScore, openOfficialResult: openOfficialResult, stepScore: stepScore, setEnding: setEnding, setPotm: setPotm, unlockResult: unlockResult,
     openDispute: openDispute, closeDisputeModal: closeDisputeModal, confirmDispute: confirmDispute,
     resetMatch: resetMatch,
     openLobbyEditor: openLobbyEditor, closeLobbyEditor: closeLobbyEditor, saveLobbyInfo: saveLobbyInfo,

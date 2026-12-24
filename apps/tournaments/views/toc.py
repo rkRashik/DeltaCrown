@@ -174,6 +174,8 @@ class TOCView(LoginRequiredMixin, TemplateView):
         ])
         if has_standings:
             base_tabs.append({'id': 'standings', 'label': 'Standings', 'icon': 'trophy', 'group': 'Competition'})
+        if fmt != 'battle_royale':  # leader boards, match endings, player stats, public sharing (TCR-19)
+            base_tabs.append({'id': 'match-stats', 'label': 'Stats', 'icon': 'bar-chart-3', 'group': 'Competition'})
         # Show Lobbies for multiplayer/team games or when game has dedicated servers
         game_category = getattr(game, 'category', 'OTHER') if game else 'OTHER'
         show_lobby = game_has_servers or (not is_solo) or game_category in ('FPS', 'MOBA', 'BR', 'SPORTS')
