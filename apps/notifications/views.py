@@ -705,6 +705,11 @@ def accept_team_invite_inline(request, invite_id):
                     ),
                 }, status=409)
 
+        from apps.organizations.services.roster_capacity import roster_locked_message
+        locked = roster_locked_message(team, user)
+        if locked:
+            return JsonResponse({"success": False, "error": locked}, status=400)
+
         with transaction.atomic():
             # Mark invite accepted
             invite.status = "ACCEPTED"
