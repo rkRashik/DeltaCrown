@@ -374,3 +374,19 @@ html[data-ol-theme="light"] #createApp .tournament-wizard-error { background: #f
 #createApp #loadingOverlay .glass-panel { background: var(--olc-sheet); border: 0; box-shadow: var(--olc-shadow-pop); }
 #createApp #deployOverlay { background: color-mix(in srgb, var(--olc-canvas) 96%, transparent); }
 #createApp #deployText { letter-spacing: 0; font-size: 13.5px; text-transform: none; }
+
+/* Format cards: a small line drawing of how the format runs */
+#createApp .wz-format-diagram { flex: none; width: 72px; height: 56px; padding: 6px; border-radius: 12px; background: var(--ws-raised); color: var(--ws-muted); }
+#createApp #formatGrid .choice-card.selected .wz-format-diagram { color: var(--game, var(--accent)); }
+#createApp #formatGrid .choice-card.disabled .wz-format-diagram { opacity: .4; }
+@media (min-width: 768px) { #createApp #formatGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+/* Progress already shows in the sidebar (desktop) and the top header (phones); the bottom bar keeps only Back and Continue */
+#createApp .wizard-actions > .flex-1 > div, #createApp #bottomStepLabel { display: none; }
+/* The Summary card above already lists these values; the tip card keeps only the advice */
+#createApp #step-3 #configPreview { display: none; }
+/* Phones: the step header moves up when the site header hides on scroll */
+@media (max-width: 1023px) {
+  body:has(#dc-mobile-header.nav-hidden) #createApp .tw-mobile { top: 0; }
+  #createApp .tw-mobile { transition: top .2s ease; }
+}
+@media (max-width: 1023px) and (prefers-reduced-motion: reduce) { #createApp .tw-mobile { transition: none; } }

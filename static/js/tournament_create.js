@@ -887,6 +887,21 @@
     return firstAllowed ? firstAllowed.value : "single_elimination";
   }
 
+  // Small line drawing of how each format runs; strokes use currentColor so the card colour carries through.
+  var FORMAT_DIAGRAMS = {
+    single_elimination: '<path d="M4 8h18v12H4M4 36h18v12H4M22 14h14v14h10M22 42h14V28"/><path d="M46 28h16"/><circle cx="66" cy="28" r="3"/>',
+    double_elimination: '<path d="M4 6h16v10H4M20 11h14v8h8M4 26h16v-10"/><path d="M4 38h16v10H4M20 43h14v-8h8"/><path d="M42 19h10v8h12M42 35h10v-8"/><circle cx="68" cy="27" r="3"/>',
+    round_robin: '<circle cx="36" cy="8" r="3.5"/><circle cx="58" cy="28" r="3.5"/><circle cx="36" cy="48" r="3.5"/><circle cx="14" cy="28" r="3.5"/><path d="M36 11.5v33M17.5 28h37M38.5 10.5l17 15M33.5 10.5l-17 15M38.5 45.5l17-15M33.5 45.5l-17-15"/>',
+    swiss: '<rect x="4" y="12" width="14" height="8" rx="2"/><rect x="4" y="36" width="14" height="8" rx="2"/><rect x="28" y="4" width="14" height="8" rx="2"/><rect x="28" y="24" width="14" height="8" rx="2"/><rect x="28" y="44" width="14" height="8" rx="2"/><path d="M18 16l10-8M18 16l10 12M18 40l10-12M18 40l10 8M42 8h10M42 28h10M42 48h10"/><circle cx="58" cy="8" r="3"/><circle cx="58" cy="28" r="3"/><circle cx="58" cy="48" r="3"/>',
+    group_playoff: '<rect x="4" y="4" width="20" height="20" rx="3"/><rect x="4" y="32" width="20" height="20" rx="3"/><path d="M9 10h10M9 14h10M9 18h10M9 38h10M9 42h10M9 46h10"/><path d="M24 14h12v14h8M24 42h12V28"/><path d="M44 28h14"/><circle cx="62" cy="28" r="3"/>',
+    battle_royale: '<rect x="4" y="6" width="60" height="7" rx="2"/><rect x="4" y="18" width="48" height="7" rx="2"/><rect x="4" y="30" width="38" height="7" rx="2"/><rect x="4" y="42" width="26" height="7" rx="2"/>'
+  };
+  function formatDiagram(value) {
+    var body = FORMAT_DIAGRAMS[value];
+    if (!body) return "";
+    return '<svg class="wz-format-diagram" viewBox="0 0 72 56" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + body + "</svg>";
+  }
+
   function renderFormatCards() {
     var supportedMap = selectedGame && selectedGame.supported_formats ? selectedGame.supported_formats : {};
     var recommended = selectedGame && selectedGame.recommended_format;
@@ -909,8 +924,9 @@
 
           return (
             '<button type="button" class="' + classes + '" data-format-value="' + escapeHtml(choice.value) + '" aria-pressed="' + selected + '" ' + (supported ? "" : "disabled") + '>' +
-              '<div class="flex items-start justify-between gap-3">' +
-                '<div>' +
+              '<div class="flex items-start gap-4">' +
+                formatDiagram(choice.value) +
+                '<div class="min-w-0">' +
                   '<strong class="block text-sm font-bold">' + escapeHtml(choice.label) + "</strong>" +
                   '<p class="mt-1 text-xs text-white/55">' + escapeHtml(choice.description || "") + "</p>" +
                   '<p class="mt-1 text-[11px] text-white/40">Best for: ' + escapeHtml(choice.best_for || "") + "</p>" +
@@ -1214,7 +1230,7 @@
       '<div class="tw-card-body"><p><span>' + game + "</span><span>" + escapeHtml(start) + "</span></p><h4>" + name + "</h4>" +
       "<dl><div><dt>Prize</dt><dd>" + escapeHtml(Number(state.prizePool) > 0 ? prize : "—") + "</dd></div><div><dt>Entry</dt><dd>" +
       escapeHtml(entry) + "</dd></div><div><dt>Slots</dt><dd>0/" + escapeHtml(String(state.maxParticipants)) + "</dd></div></dl></div></article>";
-    var header = '<p class="tw-preview-label">Event page header (representative)</p><div class="tw-event">' + image(banner, "tw-event-banner") +
+    var header = '<p class="tw-preview-label">Event page header</p><div class="tw-event">' + image(banner, "tw-event-banner") +
       "<div>" + image(logo, "tw-event-logo") + "<span><strong>" + name + "</strong><small>" + game + " · " +
       escapeHtml(formatLabel(state.format)) + " · " + escapeHtml(platformLabel(state.platform)) + "</small></span></div></div>";
     toArray(document.querySelectorAll("[data-card-preview]")).forEach(function (node) {
