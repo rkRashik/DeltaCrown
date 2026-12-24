@@ -1,14 +1,15 @@
-/* Competitive hub detail, review and dispute pages (TUI-46). Same tokens as the hub; light theme included. */
+/* Competitive hub detail, review and dispute pages (TUI-46). Same tokens as the hub; light theme included.
+   One accent like the hub: "azure" and "violet" now map to gold and plain text; red, green and amber stay for status. */
 .cp {
   --bg: #0B0C0E; --surface: #121418; --raised: #171A1F; --line: rgb(255 255 255 / .07); --line2: rgb(255 255 255 / .12);
   --fg: #F2F4F7; --muted: #A1A9B6; --faint: #6F7786; --gold: #CFA75A; --gold-text: #E2B761; --gold-ink: #17130A;
-  --azure: #4DA3FF; --violet: #9C88F5; --rose: #E2557F; --green: #3DDBB0; --amber: #F0B252;
-  min-height: calc(100vh - 64px); padding: 28px 16px 64px; background: radial-gradient(80% 40% at 50% 0%, rgb(10 132 255 / .07), transparent 70%), var(--bg); color: var(--fg);
+  --azure: var(--gold-text); --violet: var(--fg); --rose: #E2557F; --green: #3DDBB0; --amber: #F0B252;
+  min-height: calc(100vh - 64px); padding: 28px 16px 64px; background: var(--bg); color: var(--fg);
 }
 html[data-ol-theme="light"] .cp {
   --bg: #F2F1EE; --surface: #FFFFFF; --raised: #F7F6F3; --line: #E3E0D9; --line2: #D9D5CD;
   --fg: #121314; --muted: #5B564E; --faint: #6F6A62; --gold: #C79A45; --gold-text: #8A5F1E; --gold-ink: #17120A;
-  --azure: #0A6FD6; --violet: #5B42D6; --rose: #C2335F; --green: #0E7F62; --amber: #9A6206;
+  --azure: var(--gold-text); --violet: var(--fg); --rose: #C2335F; --green: #0E7F62; --amber: #9A6206;
   background: var(--bg);
 }
 .cp-wrap { max-width: 1120px; margin: 0 auto; }
@@ -83,7 +84,7 @@ b.cp-accent-cyan, b.cp-accent-violet, b.cp-accent-neon, b.cp-accent-gold, b.cp-a
 .cp-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; letter-spacing: .02em; }
 
 .cp-notes { display: grid; gap: 8px; margin-top: 16px; }
-.cp-note { padding: 12px 14px; border-radius: 12px; background: var(--raised); border-left: 3px solid var(--azure); }
+.cp-note { padding: 12px 14px; border-radius: 12px; background: var(--raised); border: 1px solid var(--line); }
 .cp-note.is-internal { border-left-color: var(--amber); }
 .cp-note__meta { display: flex; flex-wrap: wrap; gap: 8px; font-size: 12px; color: var(--faint); }
 .cp-note__meta span { font-weight: 700; color: var(--muted); }
