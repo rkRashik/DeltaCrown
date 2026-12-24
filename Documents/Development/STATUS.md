@@ -1,6 +1,7 @@
 # Current status
 
-* 2026-12-24 INC-02 production outage: the Upstash Redis free plan hit its 500,000-request limit on 2026-12-23 about 12:52 UTC and every page returned 500. Hotfix `fix/run-without-redis` lets production run on process memory (`REDIS_DISABLED=1` or no `REDIS_URL`): one Daphne process, no Celery worker, so cache and websockets behave the same. 
+* 2026-12-24 INC-02 production outage, mitigated: the Upstash Redis free plan hit its 500,000-request limit on 2026-12-23 about 12:52 UTC and every page returned 500. Since 2026-12-24 03:18 UTC production runs master `045edbae` (PR #163) with `REDIS_DISABLED=1`: cache, websockets and the task publisher use process memory (one Daphne process, no Celery worker). Home, tournaments, Arena and the live event pages returned 200 after the deploy and the new instance logged no Redis errors. Rollback target `3fa26926` without `REDIS_DISABLED`, only once the quota resets. Follow-ups INC-02-F1 to F4 in BACKLOG.
+* 2026-12-24 tournament audit (TA-01 to TA-13 in BACKLOG): the live Detail and Hub knockout brackets are correct; the standalone `/bracket/` page, the Detail stage road (Quarter-finals missing) and double-elimination lanes are wrong; names and match codes differ between pages.
 * 2026-12-23 TUI-42 bracket redesign candidate: Detail and Hub knockout brackets use the new Tree and Matches views (dark and light, phone to desktop). Display-only, no migration. Needs merge and a manual Render deploy.
 * 2026-12-23 TUI-41 bracket fix candidate: Group + Playoff Detail and Hub brackets no longer show group fixtures as knockout matches; Detail shows the full tree with byes. Display-only, no migration. Needs merge and a manual Render deploy.
 
