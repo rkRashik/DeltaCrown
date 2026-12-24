@@ -15,7 +15,9 @@
     {# Icon #}
     <div class="shrink-0 w-11 h-11 rounded-xl {{ icon_cls }} border flex items-center justify-center text-xl shadow-sm mt-0.5">
       {% if ach.is_hidden %}<i class="fa-solid fa-eye-slash text-sm"></i>
-      {% else %}{{ trophy_emoji }}{% endif %}
+      {% elif card_class == 'winner' %}<i class="fa-solid fa-trophy text-base" aria-hidden="true"></i>
+      {% elif card_class == 'placement' %}<i class="fa-solid fa-medal text-base" aria-hidden="true"></i>
+      {% else %}<i class="fa-solid fa-flag text-sm" aria-hidden="true"></i>{% endif %}
     </div>
 
     {# Content #}

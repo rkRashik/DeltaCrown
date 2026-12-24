@@ -66,3 +66,92 @@
 .pp-btn:hover { filter: brightness(1.06); }
 .pp-btn:focus-visible { outline: 2px solid var(--pp-accent, #E2B761); outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { .pp-btn { transition: none; } }
+
+/* ---------- Phones: an app-style profile. Desktop (768px and up) keeps its three-column layout. ---------- */
+@media (max-width: 767px) {
+  .profile-zenith-wrapper { overflow-x: clip !important; } /* hidden made the wrapper a scroll box, so the tab bar could not stick */
+  .profile-zenith-wrapper .pp-band { display: none; }
+  .profile-zenith-wrapper .pp-band + header { margin-top: 16px !important; }
+  .profile-zenith-wrapper > header { margin-bottom: 4px !important; }
+
+  /* Header: avatar beside the name, then bio, a stat strip and the actions */
+  .pp-head { display: grid !important; grid-template-columns: 76px minmax(0, 1fr); column-gap: 14px; row-gap: 14px !important; align-items: center; }
+  .pp-head__info { display: contents; }
+  .pp-head__av { grid-column: 1; grid-row: 1 / span 2; align-self: start; }
+  .pp-head__av > div { width: 76px !important; height: 76px !important; border-radius: 20px !important; }
+  .pp-head__av img { border-radius: 18px !important; }
+  .pp-head__av > div > div { bottom: -9px !important; font-size: 11px !important; padding: 1px 8px !important; }
+  .profile-zenith-wrapper .pp-head__name { grid-column: 2; grid-row: 1; align-self: end; display: flex !important; flex-direction: column; align-items: flex-start; gap: 2px !important; margin: 0 !important; font-size: 22px !important; line-height: 1.2 !important; overflow-wrap: anywhere; }
+  .pp-head__name > span { font-size: 14px !important; }
+  .pp-head__tags { grid-column: 2; grid-row: 2; align-self: start; flex-wrap: wrap; gap: 6px !important; margin: 0 !important; }
+  .pp-head__tags:empty { display: none; }
+  .pp-head__bio { grid-column: 1 / -1; margin: 0 !important; padding: 0 !important; border: 0 !important; font-size: 14.5px !important; line-height: 1.5 !important; }
+  .pp-head__stats { grid-column: 1 / -1; display: grid !important; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0 !important; margin: 0 !important; border: 1px solid var(--pp-line); border-radius: 16px; background: rgba(255, 255, 255, .025); }
+  .pp-head__stats > :not(.pp-head__country) { min-height: 58px; display: grid; align-content: center; justify-items: center; text-align: center; padding: 8px 4px; }
+  .pp-head__stats > :not(.pp-head__country) + :not(.pp-head__country) { border-left: 1px solid var(--pp-line); }
+  .pp-head__stats > :not(.pp-head__country) > :first-child { font-size: 18px !important; line-height: 1.2; }
+  .pp-head__country { display: none !important; } /* the country is in Player details on Overview */
+  .pp-head > .profile-actions { grid-column: 1 / -1; padding-top: 0 !important; }
+
+  /* Tabs: one pill row that stays under the site header while you scroll */
+  .pp-tabs { position: sticky !important; top: calc(var(--nav-height-mobile, 56px) + env(safe-area-inset-top)); z-index: 30; margin: 0 -16px 12px !important; padding: 10px 16px; background: rgba(11, 12, 12, .92); -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px); border-bottom: 1px solid var(--pp-line); transition: top .2s ease; }
+  body:has(#dc-mobile-header.nav-hidden) .pp-tabs { top: 0; }
+  .pp-tabs #tab-fade-l, .pp-tabs #tab-fade-r { display: none; }
+  .pp-tabs #tab-nav-bar { gap: 6px !important; padding-bottom: 0 !important; border-bottom: 0 !important; scrollbar-width: none; -webkit-mask-image: linear-gradient(90deg, #000 90%, transparent); mask-image: linear-gradient(90deg, #000 90%, transparent); }
+  .pp-tabs .tab-btn { min-height: 40px; padding: 0 16px !important; border: 1px solid var(--pp-line) !important; border-radius: 999px !important; background: transparent !important; color: #c9cad0 !important; font-size: 14px !important; font-weight: 600 !important; box-shadow: none !important; }
+  .pp-tabs .tab-btn.border-z-cyan { background: var(--pp-accent) !important; border-color: var(--pp-accent) !important; color: var(--pp-accent-ink) !important; }
+
+  /* Side cards join the page flow, sit under Overview in a useful order, and hide on the other tabs */
+  .profile-zenith-wrapper .dashboard-grid { gap: 12px !important; }
+  .dashboard-grid > #left-sidebar, .dashboard-grid > #right-sidebar { display: contents; }
+  :where(#left-sidebar, #right-sidebar) > * { order: 20; margin: 0 !important; }
+  #center-column > .tab-content { margin-top: 0 !important; }
+  .pp-c--status { order: 2; } .pp-c--teams { order: 3; } .pp-c--trophies { order: 4; } .pp-c--wallet { order: 5; }
+  .pp-c--ids { order: 6; } .pp-c--streams { order: 7; } .pp-c--connect { order: 8; } .pp-c--gear { order: 9; }
+  #right-sidebar > .glass-panel.text-center:not(.pp-c) { display: none !important; } /* Follow is already in the header */
+  html[data-pp-tab]:not([data-pp-tab="overview"]) :is(#left-sidebar, #right-sidebar) > * { display: none !important; }
+
+  /* Tighter cards */
+  .profile-zenith-wrapper .glass-panel { border-radius: 18px !important; }
+  .profile-zenith-wrapper #center-column .glass-panel:is(.p-4, .p-5, .p-6, .p-8), .pp-c { padding: 16px !important; }
+  /* Cards built from a header strip and a body keep no outer padding; only their sections tighten */
+  .profile-zenith-wrapper #center-column .glass-panel > .px-6 { padding-left: 16px !important; padding-right: 16px !important; }
+  .profile-zenith-wrapper #center-column .glass-panel > .p-6 { padding: 16px !important; }
+  .pp-c--wallet { padding: 0 !important; }
+  .pp-c--wallet > .p-6 { padding: 16px !important; }
+  .pp-c h2 { font-size: 15px !important; font-weight: 700 !important; color: #f4f2ee !important; }
+  .pp-c [class*="mb-5"], .pp-c [class*="mb-4"] { margin-bottom: 12px !important; }
+  .pp-c--streams .bg-black\/40 { padding: 12px !important; }
+  .pp-c--streams .fa-video-slash { display: none !important; }
+
+  /* Career: the game chips scroll with the page (the tab bar is the sticky one), two stat tiles per row, a name that fits */
+  #tab-career .sticky { position: static !important; }
+  #tab-career #stat-tiles-container { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; gap: 10px !important; }
+  #tab-career #identity-slot-a-value { font-size: 26px !important; overflow-wrap: break-word; }
+  #tab-career .relative.z-10.p-8 { padding: 20px !important; }
+  #tab-career .relative.z-10.p-8 > .flex.items-start.justify-between { flex-direction: column; gap: 14px; }
+  #tab-career .relative.z-10.p-8 > .flex.items-start.justify-between > * { text-align: left !important; }
+
+  /* Wallet activity: each transaction is a two-line row instead of a four-column table */
+  .pp-txn thead { display: none; }
+  .pp-txn tbody tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 12px 16px; }
+  .pp-txn tbody td { padding: 0 !important; text-align: left; }
+  .pp-txn tbody td:nth-child(1) { grid-row: 1; }
+  .pp-txn tbody td:nth-child(2) { grid-row: 2; font-size: 14px; }
+  .pp-txn tbody td:nth-child(3) { grid-row: 3; }
+  .pp-txn tbody td:nth-child(4) { grid-column: 2; grid-row: 1 / span 3; align-self: center; white-space: nowrap; text-align: right; }
+  .pp-txn tbody td[colspan] { grid-column: 1 / -1; grid-row: auto; text-align: center; padding: 32px 0 !important; }
+}
+@media (max-width: 767px) and (prefers-reduced-motion: reduce) { .pp-tabs { transition: none; } }
+
+/* Missions header on the same calm surface as the other tabs (all screen sizes) */
+#tab-bounty .border-indigo-500\/25 { background: var(--pp-raised) !important; border-color: var(--pp-line) !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+#tab-bounty [class*="text-indigo-300"] { color: var(--pp-accent) !important; }
+
+/* Long team and tournament names wrap to two lines instead of being cut mid-word */
+.pp-clamp2 { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; line-height: 1.3; }
+/* Desktop: all tabs fit in the centre column at common widths instead of hiding behind the fade */
+@media (min-width: 1024px) {
+  .pp-tabs #tab-nav-bar { gap: 2px !important; }
+  .pp-tabs .tab-btn { padding-left: 12px !important; padding-right: 12px !important; }
+}
