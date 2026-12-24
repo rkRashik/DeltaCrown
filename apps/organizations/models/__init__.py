@@ -30,6 +30,7 @@ __all__ = [
 
 if not _MINIMAL_TEST_APPS:
     from .organization_profile import OrganizationProfile
+    from .org_activity import OrganizationActivity
     from .membership import TeamMembership
     from .membership_event import TeamMembershipEvent
     from .team_invite import TeamInvite
@@ -55,6 +56,7 @@ if not _MINIMAL_TEST_APPS:
 
     __all__.extend([
         'OrganizationProfile',
+        'OrganizationActivity',
         'TeamMembership',
         'TeamMembershipEvent',
         'TeamInvite',

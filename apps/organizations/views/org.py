@@ -73,6 +73,9 @@ def organization_detail(request, org_slug):
                 org_schema['image'] = absolute_url(image_url)
             if org.website:
                 org_schema['sameAs'] = [org.website]
+            profile = context.get('org_profile')
+            context['org_country'] = dict(COUNTRIES).get(getattr(profile, 'region_code', '') or '', '')
+            context['org_brand'] = (getattr(profile, 'brand_color', '') or '#CFA75A')
             context['entity_links'] = [
                 {'label': 'Teams', 'url': '#teams', 'detail': f"{context.get('active_teams_count', 0)} public teams"},
                 {'label': 'Rankings', 'url': '/competition/leaderboards/', 'detail': 'See how teams rank'},
@@ -259,6 +262,7 @@ def org_control_plane(request, org_slug):
         }
     )
     
+    context['countries'] = COUNTRIES
     return render(request, 'organizations/org/org_control_plane.html', context)
 
 

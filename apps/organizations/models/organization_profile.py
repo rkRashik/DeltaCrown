@@ -110,6 +110,48 @@ class OrganizationProfile(models.Model):
         help_text="Primary brand color (hex code, e.g., #FFD700)"
     )
     
+    # Settings page (control plane)
+    tag = models.CharField(
+        max_length=6,
+        blank=True,
+        help_text="Short tag shown next to the name (e.g., SYN)"
+    )
+    twitch = models.URLField(
+        blank=True,
+        help_text="Twitch channel URL"
+    )
+    is_recruiting = models.BooleanField(
+        default=False,
+        help_text="Shows a Recruiting card on the public organization page"
+    )
+    recruiting_note = models.TextField(
+        max_length=500,
+        blank=True,
+        help_text="What the organization is looking for"
+    )
+    verification_requested_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="When the organization asked for verification (cleared on review)"
+    )
+    verification_note = models.TextField(
+        max_length=1000,
+        blank=True,
+        help_text="Why the organization should be verified (links, history)"
+    )
+
+    previous_slug = models.SlugField(
+        max_length=100,
+        blank=True,
+        db_index=True,
+        help_text="Old page address; /orgs/<previous_slug>/... redirects to the current one"
+    )
+    slug_changed_at = models.DateTimeField(
+        null=True,
+        blank=True,
+        help_text="Last page address change (30-day cooldown)"
+    )
+
     # Metadata
     created_at = models.DateTimeField(
         auto_now_add=True,

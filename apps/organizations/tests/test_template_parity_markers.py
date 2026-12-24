@@ -12,64 +12,32 @@ from django.template.loader import get_template
 class TestControlPlaneTemplateParity:
     """Verify Control Plane template contains critical markers from raw template."""
 
+    @staticmethod
+    def _source():
+        from pathlib import Path
+        return (Path(__file__).resolve().parents[3] / 'templates/organizations/org/org_control_plane.html').read_text(encoding='utf-8')
+
     def test_template_contains_unique_markers(self):
-        """Template must contain at least 10 unique markers from raw design."""
-        template = get_template('organizations/org/org_control_plane.html')
-        content = template.template.source
-        
-        # These are unique markers from the raw Organization_Control_Plane.html
-        # that must exist in the Django template to prove parity
-        markers = [
-            'id="control-plane-root"',
-            'data-role="{{ viewer_role }}"',
-            'ORGANIZATION CONTROL PLANE',
-            'class="tab-content-item active"',
-            'id="tab-organization"',
-            'id="tab-finance"',
-            'id="tab-staff"',
-            'id="tab-governance"',
-            'id="tab-danger"',
-            'role-staff-only',
-            'role-ceo-only',
-            'Finance Overview',
-            'Staff Management',
-            'Delete Organization',
-            'Transfer Ownership',
-        ]
-        
-        found_markers = []
-        missing_markers = []
-        
-        for marker in markers:
-            if marker in content:
-                found_markers.append(marker)
-            else:
-                missing_markers.append(marker)
-        
-        assert len(found_markers) >= 10, (
-            f"Template parity check failed. "
-            f"Found only {len(found_markers)}/15 markers. "
-            f"Missing: {missing_markers}"
-        )
+        """Settings page root, section panes and the script that saves them."""
+        content = self._source()
+        for marker in ('id="ocs"', 'data-slug="{{ org_slug }}"', 'data-ocs-form="Profile"', 'data-ocs-staff',
+                       'data-ocs-add', 'data-ocs-verify', 'data-ocs-danger="transfer"', 'data-ocs-danger="delete"',
+                       'org-settings.js'):
+            assert marker in content, marker
 
     def test_template_has_role_based_visibility(self):
-        """Template must use role-based CSS visibility classes."""
-        template = get_template('organizations/org/org_control_plane.html')
-        content = template.template.source
-        
-        # Role-based visibility classes are critical for permission enforcement
-        assert 'role-staff-only' in content
-        assert 'role-ceo-only' in content
-        assert 'role-admin-only' in content or 'role-admin-ceo' in content
+        """Owner-only actions are rendered only for the owner; managers get an explanation instead."""
+        content = self._source()
+        danger = content[content.index('data-ocs-pane="danger"'):]
+        assert '{% if is_owner %}' in danger and 'Only the owner can transfer or delete' in danger
+        assert '{% if is_owner %}<option value="MANAGER"' in content  # only the owner can add managers
 
     def test_template_has_danger_zone_safeguards(self):
-        """Template must contain danger zone section with terminal actions."""
-        template = get_template('organizations/org/org_control_plane.html')
-        content = template.template.source
-        
-        # Danger zone markers
-        assert 'Delete Organization' in content or 'delete-org' in content
-        assert 'Transfer Ownership' in content or 'transfer' in content
+        """Transfer and delete need the typed organization name, and delete is blocked while teams exist."""
+        content = self._source()
+        assert content.count('name="confirm_name"') == 2
+        assert 'Transfer ownership' in content and 'Delete organization' in content
+        assert '{% if has_any_team %}' in content
 
     def test_template_extends_base(self):
         """Template must extend base layout."""

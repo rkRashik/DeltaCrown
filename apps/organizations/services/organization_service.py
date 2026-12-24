@@ -887,10 +887,7 @@ class OrganizationService:
                 )
             
             # Permission check: CEO or MANAGER can add members
-            added_by_membership = OrganizationMembership.objects.filter(
-                organization_id=organization_id,
-                user_id=added_by_user_id
-            ).first()
+            added_by_membership = OrganizationService._acting_membership(org, added_by_user_id)
             
             if not added_by_membership or added_by_membership.role not in ['CEO', 'MANAGER']:
                 raise PermissionDeniedError(
@@ -898,10 +895,16 @@ class OrganizationService:
                     error_code="INSUFFICIENT_PERMISSIONS",
                     details={"required_role": "CEO or MANAGER"}
                 )
+            if role == 'MANAGER' and added_by_membership.role != 'CEO':
+                raise PermissionDeniedError(
+                    message="Only the owner can add managers",
+                    error_code="CANNOT_ADD_MANAGER",
+                    details={"required_role": "CEO"}
+                )
             
-            # Verify user exists
+            # Verify user exists (accepts an id or a username)
             try:
-                user = User.objects.get(id=user_id)
+                user = User.objects.get(id=user_id) if str(user_id).isdigit() else User.objects.get(username__iexact=str(user_id).strip().lstrip('@'))
             except User.DoesNotExist:
                 raise NotFoundError(
                     message=f"User with ID {user_id} not found",
@@ -910,11 +913,11 @@ class OrganizationService:
                 )
             
             # Check if user already member
-            if OrganizationMembership.objects.filter(organization_id=organization_id, user_id=user_id).exists():
+            if OrganizationMembership.objects.filter(organization_id=organization_id, user_id=user.id).exists():
                 raise ConflictError(
                     message=f"User {user.username} is already a member of this organization",
                     error_code="ALREADY_MEMBER",
-                    details={"user_id": user_id, "username": user.username}
+                    details={"user_id": user.id, "username": user.username}
                 )
             
             # Create membership
@@ -924,7 +927,9 @@ class OrganizationService:
                 role=role,
                 permissions={}
             )
-            
+            from apps.organizations.models.org_activity import OrganizationActivity
+            OrganizationActivity.record(org, added_by_user_id, 'staff_added', f"Added {user.username} as {role.title()}")
+
             return membership.id
     
     @staticmethod
@@ -1000,10 +1005,7 @@ class OrganizationService:
                 )
             
             # Get updater's membership
-            updater_membership = OrganizationMembership.objects.filter(
-                organization=membership.organization,
-                user_id=updated_by_user_id
-            ).first()
+            updater_membership = OrganizationService._acting_membership(membership.organization, updated_by_user_id)
             
             if not updater_membership:
                 raise PermissionDeniedError(
@@ -1021,7 +1023,7 @@ class OrganizationService:
                 )
             
             # BUSINESS RULE: Managers can't change other Manager roles (only CEO can)
-            if membership.role == 'MANAGER' and updater_membership.role != 'CEO':
+            if (membership.role == 'MANAGER' or new_role == 'MANAGER') and updater_membership.role != 'CEO':
                 raise PermissionDeniedError(
                     message="Only the CEO can change Manager roles",
                     error_code="CANNOT_CHANGE_MANAGER_ROLE",
@@ -1031,6 +1033,9 @@ class OrganizationService:
             # Update role
             membership.role = new_role
             membership.save(update_fields=['role'])
+            from apps.organizations.models.org_activity import OrganizationActivity
+            OrganizationActivity.record(membership.organization, updated_by_user_id, 'staff_role',
+                                        f"Changed {membership.user.username} to {new_role.title()}")
     
     @staticmethod
     def remove_organization_member(
@@ -1092,10 +1097,7 @@ class OrganizationService:
                 )
             
             # Get remover's membership
-            remover_membership = OrganizationMembership.objects.filter(
-                organization=membership.organization,
-                user_id=removed_by_user_id
-            ).first()
+            remover_membership = OrganizationService._acting_membership(membership.organization, removed_by_user_id)
             
             if not remover_membership:
                 raise PermissionDeniedError(
@@ -1121,8 +1123,218 @@ class OrganizationService:
                 )
             
             # Delete membership
+            username = membership.user.username
             membership.delete()
+            from apps.organizations.models.org_activity import OrganizationActivity
+            OrganizationActivity.record(membership.organization, removed_by_user_id, 'staff_removed', f"Removed {username} from staff")
     
+    @staticmethod
+    def _acting_membership(organization, user_id):
+        """Staff row of the acting user; the org owner counts as CEO even without one."""
+        from types import SimpleNamespace
+        from apps.organizations.models import OrganizationMembership
+        if organization.ceo_id == user_id:
+            return SimpleNamespace(role='CEO')
+        return OrganizationMembership.objects.filter(organization=organization, user_id=user_id).first()
+
+    @staticmethod
+    def request_verification(*, organization_id: int, user_id: int, note: str) -> None:
+        """Record a verification request; staff review it in the admin."""
+        from django.utils import timezone
+        from apps.organizations.models import Organization
+        from apps.organizations.models.organization_profile import OrganizationProfile
+        org = Organization.objects.get(id=organization_id)
+        acting = OrganizationService._acting_membership(org, user_id)
+        if not acting or acting.role not in ('CEO', 'MANAGER'):
+            raise PermissionDeniedError(message="Only the CEO or a manager can request verification",
+                                        error_code="INSUFFICIENT_PERMISSIONS")
+        if org.is_verified:
+            raise ValidationError(message="This organization is already verified", error_code="ALREADY_VERIFIED")
+        note = (note or '').strip()
+        if len(note) < 20 or len(note) > 1000:
+            raise ValidationError(message="Tell us a little more (20 to 1000 characters)", error_code="INVALID_FIELD",
+                                  details={"field": "verification_note"})
+        profile, _ = OrganizationProfile.objects.get_or_create(organization=org)
+        profile.verification_note = note
+        profile.verification_requested_at = timezone.now()
+        profile.save(update_fields=['verification_note', 'verification_requested_at', 'updated_at'])
+        from apps.organizations.models.org_activity import OrganizationActivity
+        OrganizationActivity.record(org, user_id, 'verification', "Requested verification")
+
+    @staticmethod
+    def transfer_ownership(*, organization_id: int, user_id: int, membership_id: int, confirm_name: str) -> str:
+        """Hand the organization to an existing staff member; the old owner stays on as a manager."""
+        from django.db import transaction
+        from apps.organizations.models import Organization, OrganizationMembership
+        with transaction.atomic():
+            org = Organization.objects.select_for_update().get(id=organization_id)
+            if org.ceo_id != user_id:
+                raise PermissionDeniedError(message="Only the owner can transfer the organization",
+                                            error_code="OWNER_ONLY")
+            if (confirm_name or '').strip() != org.name:
+                raise ValidationError(message="Type the organization name exactly to confirm",
+                                      error_code="CONFIRM_MISMATCH")
+            try:
+                target = OrganizationMembership.objects.select_for_update().select_related('user').get(
+                    id=membership_id, organization=org)
+            except OrganizationMembership.DoesNotExist:
+                raise NotFoundError(message="Pick someone from your staff list", error_code="MEMBERSHIP_NOT_FOUND")
+            if target.user_id == user_id:
+                raise ValidationError(message="You already own this organization", error_code="ALREADY_OWNER")
+            OrganizationMembership.objects.filter(organization=org, role='CEO').exclude(id=target.id).update(role='MANAGER')
+            OrganizationMembership.objects.get_or_create(organization=org, user_id=user_id, defaults={'role': 'MANAGER', 'permissions': {}})
+            target.role = 'CEO'
+            target.save(update_fields=['role'])
+            org.ceo_id = target.user_id
+            org.save(update_fields=['ceo', 'updated_at'])
+            from apps.organizations.models.org_activity import OrganizationActivity
+            OrganizationActivity.record(org, user_id, 'transfer', f"Transferred ownership to {target.user.username}")
+            return target.user.username
+
+    RESERVED_ORG_SLUGS = {'create', 'new', 'edit', 'settings', 'hub', 'api', 'admin', 'directory', 'teams'}
+
+    @staticmethod
+    def change_slug(*, organization_id: int, user_id: int, new_slug: str) -> str:
+        """Change the page address once per 30 days; the old address keeps redirecting."""
+        import re
+        from datetime import timedelta
+        from django.db import transaction
+        from django.utils import timezone
+        from apps.organizations.models import Organization
+        from apps.organizations.models.organization_profile import OrganizationProfile
+        from apps.organizations.models.org_activity import OrganizationActivity
+        new_slug = (new_slug or '').strip().lower()
+        if not re.match(r'^[a-z0-9](?:[a-z0-9-]{1,48}[a-z0-9])$', new_slug) or '--' in new_slug:
+            raise ValidationError(message="Use 3 to 50 lowercase letters, numbers and single hyphens",
+                                  error_code="INVALID_FIELD", details={"field": "slug"})
+        if new_slug in OrganizationService.RESERVED_ORG_SLUGS:
+            raise ValidationError(message="That address is reserved", error_code="INVALID_FIELD", details={"field": "slug"})
+        with transaction.atomic():
+            org = Organization.objects.select_for_update().get(id=organization_id)
+            if org.ceo_id != user_id:
+                raise PermissionDeniedError(message="Only the owner can change the page address", error_code="OWNER_ONLY")
+            if new_slug == org.slug:
+                raise ValidationError(message="That's already your address", error_code="INVALID_FIELD", details={"field": "slug"})
+            taken = Organization.objects.filter(slug=new_slug).exists() or \
+                OrganizationProfile.objects.filter(previous_slug=new_slug).exclude(organization=org).exists()
+            if taken:
+                raise ValidationError(message="That address is taken", error_code="INVALID_FIELD", details={"field": "slug"})
+            profile, _ = OrganizationProfile.objects.get_or_create(organization=org)
+            if profile.slug_changed_at and profile.slug_changed_at > timezone.now() - timedelta(days=30):
+                next_date = (profile.slug_changed_at + timedelta(days=30)).date().isoformat()
+                raise ValidationError(message=f"You can change the address again on {next_date}",
+                                      error_code="SLUG_COOLDOWN", details={"field": "slug"})
+            old = org.slug
+            org.slug = new_slug
+            org.save(update_fields=['slug', 'updated_at'])
+            profile.previous_slug = old
+            profile.slug_changed_at = timezone.now()
+            profile.save(update_fields=['previous_slug', 'slug_changed_at', 'updated_at'])
+            OrganizationActivity.record(org, user_id, 'slug', f"Changed page address from /orgs/{old}/ to /orgs/{new_slug}/")
+            return new_slug
+
+    @staticmethod
+    def delete_organization(*, organization_id: int, user_id: int, confirm_name: str) -> None:
+        """Delete an organization that no longer owns any team."""
+        from django.db import transaction
+        from apps.organizations.models import Organization, Team
+        with transaction.atomic():
+            org = Organization.objects.select_for_update().get(id=organization_id)
+            if org.ceo_id != user_id:
+                raise PermissionDeniedError(message="Only the owner can delete the organization", error_code="OWNER_ONLY")
+            if (confirm_name or '').strip() != org.name:
+                raise ValidationError(message="Type the organization name exactly to confirm", error_code="CONFIRM_MISMATCH")
+            # Any team, even disbanded, keeps its history linked here, so it must be moved out first.
+            if Team.objects.filter(organization=org).exists():
+                raise ValidationError(message="Move or disband every team before deleting the organization",
+                                      error_code="HAS_TEAMS")
+            org.delete()
+
+    @staticmethod
+    def _clean_settings_payload(settings: dict) -> dict:
+        """Validate and coerce control-plane fields; unknown keys pass through untouched."""
+        import re
+        from datetime import date
+        from django.core.validators import URLValidator, validate_email
+        from django.core.exceptions import ValidationError as DjangoValidationError
+
+        def fail(field, message):
+            raise ValidationError(message=message, error_code="INVALID_FIELD", details={"field": field})
+
+        def as_bool(val):
+            if isinstance(val, bool):
+                return val
+            return str(val or '').strip().lower() in {'1', 'true', 'yes', 'on'}
+
+        out = dict(settings)
+        for key in list(out):
+            if isinstance(out[key], str):
+                out[key] = out[key].strip()
+
+        if 'name' in out:
+            if not out['name'] or len(out['name']) > 100:
+                fail('name', "Name is required and must be 100 characters or fewer")
+        if 'description' in out and len(out['description'] or '') > 2000:
+            fail('description', "About must be 2000 characters or fewer")
+        url_check = URLValidator(schemes=['http', 'https'])
+        for key in ('website', 'discord_link', 'facebook', 'youtube', 'twitch'):
+            if out.get(key):
+                try:
+                    url_check(out[key])
+                except DjangoValidationError:
+                    fail(key, "Enter a full link starting with https://")
+        if out.get('twitter'):
+            out['twitter'] = out['twitter'].lstrip('@')
+            if not re.match(r'^[A-Za-z0-9_]{1,15}$', out['twitter']):
+                fail('twitter', "Enter an X handle like ownlobby")
+        if out.get('instagram'):
+            out['instagram'] = out['instagram'].lstrip('@')[:100]
+        brand_color = out.get('brand_color')
+        if brand_color and not re.match(r'^#[0-9a-fA-F]{6}$', str(brand_color)):
+            raise ValidationError(
+                message="Invalid color format. Must be hex format like #ff5733",
+                error_code="INVALID_COLOR_FORMAT",
+                details={"brand_color": brand_color}
+            )
+        if 'tag' in out:
+            out['tag'] = (out['tag'] or '').upper()
+            if out['tag'] and not re.match(r'^[A-Z0-9]{2,6}$', out['tag']):
+                fail('tag', "Tag must be 2 to 6 letters or numbers")
+        if 'founded_year' in out:
+            if out['founded_year'] in (None, ''):
+                out['founded_year'] = None
+            else:
+                try:
+                    year = int(out['founded_year'])
+                except (TypeError, ValueError):
+                    fail('founded_year', "Enter a year like 2021")
+                if not 1990 <= year <= date.today().year:
+                    fail('founded_year', f"Year must be between 1990 and {date.today().year}")
+                out['founded_year'] = year
+        if 'organization_type' in out and out['organization_type'] not in {'club', 'pro', 'guild'}:
+            fail('organization_type', "Pick an organization type")
+        if 'region_code' in out:
+            out['region_code'] = (out['region_code'] or '').upper()
+            if not re.match(r'^[A-Z]{2,3}$', out['region_code']):
+                fail('region_code', "Pick a country")
+        if out.get('business_email'):
+            try:
+                validate_email(out['business_email'])
+            except DjangoValidationError:
+                fail('business_email', "Enter a valid email address")
+        if 'hq_city' in out and len(out['hq_city'] or '') > 100:
+            fail('hq_city', "City must be 100 characters or fewer")
+        if 'currency' in out and out['currency'] not in {'BDT', 'USD'}:
+            fail('currency', "Currency must be BDT or USD")
+        if 'payout_method' in out and out['payout_method'] not in {'mobile', 'bank'}:
+            fail('payout_method', "Pick a payout method")
+        if 'recruiting_note' in out and len(out['recruiting_note'] or '') > 500:
+            fail('recruiting_note', "Keep the recruiting note under 500 characters")
+        for key in ('enforce_brand', 'is_recruiting'):
+            if key in out:
+                out[key] = as_bool(out[key])
+        return out
+
     @staticmethod
     def update_organization_settings(
         *,
@@ -1164,20 +1376,14 @@ class OrganizationService:
         settings = normalized_settings
 
         # Field allowlists
-        ORG_FIELDS = {'name', 'description', 'website', 'enforce_brand'}
+        ORG_FIELDS = {'name', 'description', 'website', 'enforce_brand', 'twitter'}
         ORG_MEDIA_FIELDS = {'logo', 'banner'}
-        PROFILE_FIELDS = {'discord_link', 'facebook', 'instagram', 'brand_color', 'currency'}
-
-        # Validate brand_color if provided
-        brand_color = settings.get('brand_color')
-        if isinstance(brand_color, str):
-            brand_color = brand_color.strip()
-        if brand_color and not re.match(r'^#[0-9a-fA-F]{6}$', str(brand_color)):
-            raise ValidationError(
-                message="Invalid color format. Must be hex format like #ff5733",
-                error_code="INVALID_COLOR_FORMAT",
-                details={"brand_color": brand_color}
-            )
+        PROFILE_FIELDS = {
+            'discord_link', 'facebook', 'instagram', 'youtube', 'twitch', 'brand_color', 'currency',
+            'tag', 'founded_year', 'organization_type', 'hq_city', 'region_code', 'business_email',
+            'payout_method', 'is_recruiting', 'recruiting_note',
+        }
+        settings = OrganizationService._clean_settings_payload(settings)
 
         with transaction.atomic():
             # Fetch org with lock
@@ -1206,6 +1412,7 @@ class OrganizationService:
 
             # Update Organization model fields
             updated_org_fields = []
+            changed = []  # only fields whose value actually differs, for the activity log
             for field in ORG_FIELDS:
                 if field in settings:
                     val = settings[field]
@@ -1222,6 +1429,8 @@ class OrganizationService:
                                 val = False
                             else:
                                 val = bool(val)
+                    if getattr(org, field) != val:
+                        changed.append(field)
                     setattr(org, field, val)
                     updated_org_fields.append(field)
 
@@ -1231,6 +1440,7 @@ class OrganizationService:
                 if media_file:
                     setattr(org, field, media_file)
                     updated_org_fields.append(field)
+                    changed.append(field)
 
             # Handle revenue split config (JSON)
             if 'org_take' in settings and settings.get('org_take') not in (None, ''):
@@ -1245,10 +1455,18 @@ class OrganizationService:
 
                 org_take = max(0, min(100, org_take_raw))
                 config = org.revenue_split_config or {}
+                if config.get('org_take') != org_take:
+                    changed.append('revenue_split_config')
                 config['org_take'] = org_take
                 org.revenue_split_config = config
                 updated_org_fields.append('revenue_split_config')
 
+            if 'name' in updated_org_fields and Organization.objects.filter(name__iexact=org.name).exclude(id=org.id).exists():
+                raise ValidationError(
+                    message="Another organization already uses that name",
+                    error_code="NAME_TAKEN",
+                    details={"name": org.name},
+                )
             if updated_org_fields:
                 org.save(update_fields=list(dict.fromkeys(updated_org_fields + ['updated_at'])))
 
@@ -1261,9 +1479,24 @@ class OrganizationService:
                     organization=org
                 )
                 for field, val in profile_data.items():
+                    try:
+                        if getattr(profile, field) != profile._meta.get_field(field).to_python(val):
+                            changed.append(field)
+                    except Exception:
+                        changed.append(field)
                     setattr(profile, field, val)
                     updated_profile_fields.append(field)
                 profile.save(update_fields=updated_profile_fields + ['updated_at'])
+
+            if changed:
+                labels = {'description': 'about', 'revenue_split_config': 'prize share', 'enforce_brand': 'team logo rule',
+                          'discord_link': 'Discord', 'twitter': 'X', 'region_code': 'country', 'hq_city': 'city',
+                          'brand_color': 'brand colour', 'is_recruiting': 'recruiting', 'recruiting_note': 'recruiting note',
+                          'organization_type': 'type', 'founded_year': 'founded year', 'business_email': 'business email',
+                          'payout_method': 'payout method'}
+                names = ', '.join(dict.fromkeys(labels.get(f, f.replace('_', ' ')) for f in changed))
+                from apps.organizations.models.org_activity import OrganizationActivity
+                OrganizationActivity.record(org, updated_by_user_id, 'settings', f"Updated {names}")
 
         return {
             'updated_org_fields': updated_org_fields,

@@ -178,9 +178,8 @@ class TestOrgDetailLinking:
         response = client.get(f'/orgs/{org.slug}/')
         content = response.content.decode()
         
-        # Check for Streams tab
-        assert 'Media / Streams' in content or 'Media/Streams' in content or 'href="#streams"' in content
-        assert 'id="streams"' in content
+        # Streams placeholder was removed; teams show as divisions
+        assert 'id="teams"' in content and 'Divisions' in content
     
     def test_legacy_wall_tab_exists(self, client, org_factory):
         """Test Legacy Wall tab exists in template."""

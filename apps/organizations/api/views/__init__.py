@@ -1658,14 +1658,14 @@ def add_organization_member(request: Request, org_slug: str) -> Response:
         org = Organization.objects.get(slug=org_slug)
         
         # Validate payload
-        user_id = request.data.get('user_id')
+        user_id = request.data.get('user_id') or request.data.get('username')
         role = request.data.get('role')
         
         if not user_id or not role:
             return Response(
                 {
                     'error_code': 'MISSING_REQUIRED_FIELDS',
-                    'message': 'user_id and role are required',
+                    'message': 'username and role are required',
                 },
                 status=status.HTTP_400_BAD_REQUEST
             )
@@ -2018,6 +2018,7 @@ def update_organization_settings(request: Request, org_slug: str) -> Response:
             {
                 'error_code': e.error_code,
                 'message': str(e),
+                'details': getattr(e, 'details', None) or {},
             },
             status=status.HTTP_403_FORBIDDEN if isinstance(e, PermissionDeniedError) else status.HTTP_400_BAD_REQUEST
         )
@@ -3507,3 +3508,64 @@ def create_organization_multipart_legacy(request: Request) -> Response:
             'error_code': 'INTERNAL_ERROR',
             'safe_message': 'Failed to create organization. Please try again.',
         }, status=status.HTTP_500_INTERNAL_SERVER_ERROR)
+
+
+def _org_action(request, org_slug, run, ok_message):
+    """Shared wrapper for the control-plane actions below: 404/400/403 mapping like the settings endpoint."""
+    from apps.organizations.models import Organization
+    try:
+        org = Organization.objects.get(slug=org_slug)
+        extra = run(org) or {}
+        logger.info(f"Organization action: {ok_message}", extra={'event_type': 'org_control_action', 'user_id': request.user.id, 'org_slug': org_slug})
+        return Response({'success': True, 'message': ok_message, **extra}, status=status.HTTP_200_OK)
+    except Organization.DoesNotExist:
+        return Response({'error_code': 'ORG_NOT_FOUND', 'message': 'Organization not found'}, status=status.HTTP_404_NOT_FOUND)
+    except PermissionDeniedError as e:
+        return Response({'error_code': e.error_code, 'message': str(e)}, status=status.HTTP_403_FORBIDDEN)
+    except (ValidationError, NotFoundError) as e:
+        return Response({'error_code': e.error_code, 'message': str(e), 'details': getattr(e, 'details', None) or {}}, status=status.HTTP_400_BAD_REQUEST)
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def request_organization_verification(request: Request, org_slug: str) -> Response:
+    """POST /api/vnext/orgs/<org_slug>/verification/ {note}"""
+    return _org_action(request, org_slug, lambda org: OrganizationService.request_verification(
+        organization_id=org.id, user_id=request.user.id, note=request.data.get('note', '')),
+        'Verification requested')
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def transfer_organization_ownership(request: Request, org_slug: str) -> Response:
+    """POST /api/vnext/orgs/<org_slug>/transfer/ {membership_id, confirm_name}"""
+    def run(org):
+        try:
+            membership_id = int(request.data.get('membership_id'))
+        except (TypeError, ValueError):
+            raise ValidationError(message="Pick someone from your staff list", error_code="MEMBERSHIP_REQUIRED")
+        username = OrganizationService.transfer_ownership(
+            organization_id=org.id, user_id=request.user.id,
+            membership_id=membership_id, confirm_name=request.data.get('confirm_name', ''))
+        return {'new_owner': username}
+    return _org_action(request, org_slug, run, 'Ownership transferred')
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def delete_organization(request: Request, org_slug: str) -> Response:
+    """POST /api/vnext/orgs/<org_slug>/delete/ {confirm_name}"""
+    return _org_action(request, org_slug, lambda org: OrganizationService.delete_organization(
+        organization_id=org.id, user_id=request.user.id, confirm_name=request.data.get('confirm_name', '')),
+        'Organization deleted')
+
+
+@api_view(['POST'])
+@permission_classes([IsAuthenticated])
+def change_organization_slug(request: Request, org_slug: str) -> Response:
+    """POST /api/vnext/orgs/<org_slug>/address/ {slug}"""
+    def run(org):
+        new_slug = OrganizationService.change_slug(organization_id=org.id, user_id=request.user.id,
+                                                   new_slug=request.data.get('slug', ''))
+        return {'slug': new_slug, 'settings_url': f'/orgs/{new_slug}/control-plane/'}
+    return _org_action(request, org_slug, run, 'Page address changed')

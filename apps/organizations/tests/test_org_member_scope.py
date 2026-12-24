@@ -67,7 +67,12 @@ class OrgMemberScopeTests(TestCase):
         self.assertFalse(OrganizationMembership.objects.filter(pk=self.scout_b.pk).exists())
 
     def test_control_plane_sends_the_membership_id(self):
+        # The settings script moved to org-settings.js; each staff row carries the membership id
+        # (org_detail_service builds rows with 'id': membership.id) and the script reads that attribute.
         template = Path(settings.BASE_DIR, "templates/organizations/org/org_control_plane.html").read_text("utf-8")
+        script = Path(settings.BASE_DIR, "static/organizations/js/org-settings.js").read_text("utf-8")
 
-        self.assertEqual(template.count("members/${memberId}/"), 2)
-        self.assertNotIn("members/${userId}/", template)
+        self.assertIn('data-member="{{ m.id|default_if_none:\'\' }}"', template)
+        self.assertEqual(script.count("/members/${row.dataset.member}/"), 2)
+        self.assertNotIn("userId", script)
+        self.assertNotIn("user_id", script)
