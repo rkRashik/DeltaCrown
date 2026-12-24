@@ -207,6 +207,7 @@ class TOCMatchesService:
             codes = {}
         for row in matches:
             row['match_code'] = codes.get(row.get('id'), '')
+        cls._add_display_identities(tournament, matches)
 
         # Determine current tournament stage
         current_stage = None
@@ -1085,12 +1086,10 @@ class TOCMatchesService:
         except Exception:
             pass
 
+        match_row = cls._serialize_match(match, canonical_view=_detail_canonical_view, tournament=tournament)
+        cls._add_display_identities(tournament, [match_row])
         return {
-            'match': cls._serialize_match(
-                match,
-                canonical_view=_detail_canonical_view,
-                tournament=tournament,
-            ),
+            'match': match_row,
             'submissions': subs_data,
             'media': media_data,
             'disputes': disputes,
@@ -1618,6 +1617,31 @@ class TOCMatchesService:
         return f'user-{uid}'
 
     # ── Private serializer ───────────────────────────────────
+
+    @staticmethod
+    def _add_display_identities(tournament, rows):
+        """Show display names and group seeds (A1, C2) instead of usernames (TCR-09).
+        participant*_name keeps the stored name in raw_participant*_name."""
+        pids = {r.get(k) for r in rows for k in ('participant1_id', 'participant2_id') if r.get(k)}
+        if not pids:
+            return
+        try:
+            from apps.tournaments.services.participant_identity import ParticipantIdentityService
+            from apps.tournaments.services.bracket_view_model import _seeds
+            idents = ParticipantIdentityService.for_match_participants(tournament, pids)
+            seeds = _seeds(tournament, pids)
+        except Exception:
+            logger.exception("match identities failed for tournament %s", getattr(tournament, 'pk', None))
+            return
+        for r in rows:
+            for n in (1, 2):
+                pid = r.get(f'participant{n}_id')
+                name = (idents.get(pid) or {}).get('name')
+                if name:
+                    if r.get('winner_name') and r.get('winner_name') == r.get(f'participant{n}_name'):
+                        r['winner_name'] = name
+                    r[f'participant{n}_name'] = name
+                r[f'participant{n}_seed'] = seeds.get(pid, '')
 
     @classmethod
     def _serialize_match(

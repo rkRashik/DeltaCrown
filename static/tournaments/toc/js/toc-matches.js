@@ -316,24 +316,24 @@
     if (!el) return;
 
     if (mode === 'loading') {
-      el.className = 'text-[10px] font-mono text-dc-warning mt-1';
+      el.className = 'toc-mx-sync is-warn';
       el.textContent = note || 'Syncing matches...';
       return;
     }
 
     if (mode === 'error') {
-      el.className = 'text-[10px] font-mono text-dc-danger mt-1';
+      el.className = 'toc-mx-sync is-bad';
       el.textContent = note || 'Sync failed';
       return;
     }
 
     if (_matchesLastFetchedAt > 0) {
-      el.className = 'text-[10px] font-mono text-dc-text mt-1';
-      el.textContent = 'Last sync ' + formatClock(_matchesLastFetchedAt, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      el.className = 'toc-mx-sync';
+      el.textContent = 'Updated ' + formatClock(_matchesLastFetchedAt, { hour: '2-digit', minute: '2-digit', second: '2-digit' });
       return;
     }
 
-    el.className = 'text-[10px] font-mono text-dc-text mt-1';
+    el.className = 'toc-mx-sync';
     el.textContent = 'Not synced yet';
   }
 
@@ -531,38 +531,18 @@
     if (!container) return;
     var cfg = window.TOC_CONFIG || {};
     var fmt = (cfg.tournamentFormat || '').toLowerCase();
-    var currentStage = (cfg.currentStage || '').toLowerCase();
-    // Only show stage tabs for group_playoff format
     if (fmt !== 'group_playoff') { container.classList.add('hidden'); return; }
     container.classList.remove('hidden');
-
-    // Stage context banner
-    var bannerHtml = '';
-    if (currentStage === 'knockout_stage') {
-      bannerHtml = '<div class="flex items-center gap-2 px-3 py-2 mb-2 rounded-lg border border-theme/20 bg-theme/5">'
-        + '<i data-lucide="trophy" class="w-3.5 h-3.5 text-theme"></i>'
-        + '<span class="text-[10px] font-bold text-theme uppercase tracking-widest">Knockout Stage Active</span>'
-        + '<span class="text-[10px] text-dc-text/50 ml-auto">Group stage completed</span></div>';
-    } else if (currentStage === 'group_stage') {
-      bannerHtml = '<div class="flex items-center gap-2 px-3 py-2 mb-2 rounded-lg border border-dc-info/20 bg-dc-info/5">'
-        + '<i data-lucide="users" class="w-3.5 h-3.5 text-dc-info"></i>'
-        + '<span class="text-[10px] font-bold text-dc-info uppercase tracking-widest">Group Stage Active</span></div>';
-    }
-
+    container.className = 'toc-mx-seg';
     var tabs = [
-      { key: '', label: 'All Matches' },
-      { key: 'group_stage', label: 'Group Stage' },
       { key: 'knockout', label: 'Knockout' },
+      { key: 'group_stage', label: 'Group stage' },
+      { key: '', label: 'All' },
     ];
-    container.innerHTML = bannerHtml + '<div class="flex items-center gap-2 flex-wrap">' + tabs.map(function(t) {
+    container.innerHTML = tabs.map(function (t) {
       var active = activeStageFilter === t.key;
-      return '<button data-stage="' + t.key + '" class="' +
-        (active ? 'bg-theme/15 text-theme border-theme/30' : 'bg-dc-bg text-dc-text border-dc-border hover:text-white') +
-        ' px-3 py-1.5 rounded-lg text-xs font-bold uppercase tracking-wider transition-all border" ' +
-        'data-click="TOC.matches.filterStage" data-click-args="[&quot;' + t.key + '&quot;]" role="tab" aria-selected="' + active + '">' +
-        t.label + '</button>';
-    }).join('') + '</div>';
-    if (typeof lucide !== 'undefined') lucide.createIcons({ nodes: [container] });
+      return '<button type="button" data-stage="' + t.key + '" data-click="TOC.matches.filterStage" data-click-args="[&quot;' + t.key + '&quot;]" role="tab" aria-selected="' + active + '">' + t.label + '</button>';
+    }).join('');
   }
 
   function filterStage(stage) {
@@ -577,29 +557,19 @@
   function populateGroupPills(matches) {
     var container = $('#match-group-pills');
     if (!container) return;
-    // Hide group pills during knockout filter
     if (activeStageFilter === 'knockout') { container.innerHTML = ''; return; }
     var groups = [];
     var seen = {};
     matches.forEach(function (m) {
-      if (m.group_label && !seen[m.group_label]) {
-        seen[m.group_label] = true;
-        groups.push(m.group_label);
-      }
+      if (m.group_label && !seen[m.group_label]) { seen[m.group_label] = true; groups.push(m.group_label); }
     });
     groups.sort();
     if (groups.length <= 1) { container.innerHTML = ''; return; }
-
-    var html = '<button data-group="" class="match-pill ' +
-      (activeGroupFilter === '' ? 'active bg-theme/15 text-theme border-theme/20' : 'bg-dc-bg text-dc-text border-dc-border hover:text-white') +
-      ' px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-widest transition-all border" data-click="TOC.matches.filterGroup" data-click-args="[&quot;&quot;]" role="radio" aria-checked="' + (activeGroupFilter === '' ? 'true' : 'false') + '">All</button>';
-    groups.forEach(function (g) {
-      var eg = esc(g);
-      html += '<button data-group="' + eg + '" class="match-pill ' +
-        (activeGroupFilter === g ? 'active bg-theme/15 text-theme border-theme/20' : 'bg-dc-bg text-dc-text border-dc-border hover:text-white') +
-        ' px-3 py-1.5 rounded-md text-xs font-bold uppercase tracking-widest transition-all border" data-click="TOC.matches.filterGroup" data-click-args="[&quot;' + eg.replace(/"/g, '\\&quot;') + '&quot;]"  role="radio" aria-checked="' + (activeGroupFilter === g ? 'true' : 'false') + '">' + eg + '</button>';
-    });
-    container.innerHTML = html;
+    var chip = function (value, label) {
+      var on = activeGroupFilter === value;
+      return '<button type="button" class="match-pill' + (on ? ' active' : '') + '" data-group="' + esc(value) + '" data-click="TOC.matches.filterGroup" data-click-args="[&quot;' + esc(value).replace(/"/g, '\\&quot;') + '&quot;]" role="radio" aria-checked="' + on + '">' + esc(label) + '</button>';
+    };
+    container.innerHTML = chip('', 'All groups') + groups.map(function (g) { return chip(g, g); }).join('');
   }
 
   function filterGroup(group) {
@@ -670,7 +640,7 @@
     }
 
     var current = sel.value;
-    sel.innerHTML = '<option value="">All Rounds</option>' +
+    sel.innerHTML = '<option value="">All rounds</option>' +
       options.map(function (o) {
         return '<option value="' + o.value + '"'
           + (String(o.value) === current ? ' selected' : '')
@@ -687,113 +657,71 @@
   var _vsRafId = 0;
   var _vsLastStart = -1;
   var _vsLastEnd = -1;
-  var CARD_H = 92;         // estimated card height in px
+  var CARD_H = 104;        // row height in px (fixed in toc-match-operations.css)
   var VS_BUFFER = 4;       // extra items above/below viewport
 
+  // Short kick-off label in the event's time zone: "Thu 24 Dec · 9:30 PM".
+  function kickoffLabel(iso) {
+    if (!iso) return 'No time set';
+    var d = formatDateTime(iso, { weekday: 'short', day: 'numeric', month: 'short' });
+    var t = formatDateTime(iso, { hour: 'numeric', minute: '2-digit' });
+    return d && t ? d + ' · ' + t : (d || t || 'No time set');
+  }
+
+  function seriesScore(m) {
+    var bestOf = Number(m.best_of || 1);
+    var gs = m.game_scores || [];
+    if (typeof gs === 'string') { try { gs = JSON.parse(gs); } catch (_e) { gs = []; } }
+    if (gs && typeof gs === 'object' && !Array.isArray(gs) && Array.isArray(gs.maps)) {
+      gs = gs.maps.map(function (mp) { return { p1_score: mp.team1_rounds || 0, p2_score: mp.team2_rounds || 0 }; });
+    }
+    if (bestOf > 1 && Array.isArray(gs) && gs.length) {
+      var a = 0, b = 0;
+      gs.forEach(function (g) { if ((g.p1_score || 0) > (g.p2_score || 0)) a++; else if ((g.p2_score || 0) > (g.p1_score || 0)) b++; });
+      return [a, b];
+    }
+    return [m.participant1_score, m.participant2_score];
+  }
+
+  var PLAYED_STATES = ['live', 'pending_result', 'completed', 'disputed', 'forfeit'];
+
   function _buildMatchCard(m) {
-      var sc = stateConfig[m.state] || stateConfig.scheduled;
-      var isSelected = m.id === selectedMatchId;
-      var isWinner1 = m.winner_id && m.winner_id === m.participant1_id;
-      var isWinner2 = m.winner_id && m.winner_id === m.participant2_id;
-      var p1Logo = m.p1_logo_url || m.participant1_logo_url || m.participant1_logo || m.participant1_avatar_url || '';
-      var p2Logo = m.p2_logo_url || m.participant2_logo_url || m.participant2_logo || m.participant2_avatar_url || '';
-      var isLive = m.state === 'live';
-      var canOpenRoom = isRoomOpenState(m.state);
-      var liveDot = m.state === 'live' ? '<span class="w-2 h-2 rounded-full bg-dc-success animate-pulse inline-block"></span>' : '';
-      var groupTag = m.group_label ? ' <span class="text-theme/70">&middot;</span> <span class="text-theme font-bold">' + esc(m.group_label) + '</span>' : '';
-      var bracketTag = m.bracket_round_label ? ' <span class="text-amber-400/70">&middot;</span> <span class="text-amber-300 font-bold">' + esc(m.bracket_round_label) + '</span>' : '';
-      var phaseTag = m.stage === 'knockout' ? bracketTag : groupTag;
-      var disputedBorder = m.state === 'disputed' ? ' ring-1 ring-dc-danger/30' : '';
-      var liveCard = isLive ? ' border border-emerald-400/35 shadow-[0_0_22px_rgba(16,185,129,0.24)] bg-emerald-500/[0.03]' : '';
-
-      // Check-in dots
-      var checkinHtml = '';
-      if (m.state === 'check_in' || m.state === 'ready') {
-        var c1 = m.participant1_checked_in ? 'bg-dc-success' : 'bg-dc-border';
-        var c2 = m.participant2_checked_in ? 'bg-dc-success' : 'bg-dc-border';
-        checkinHtml = '<span class="flex items-center gap-0.5 text-xs text-dc-text" title="Check-in: P1 ' + (m.participant1_checked_in ? '\u2713' : '\u2717') + ', P2 ' + (m.participant2_checked_in ? '\u2713' : '\u2717') + '">' +
-          '<span class="w-1.5 h-1.5 rounded-full ' + c1 + '"></span>' +
-          '<span class="w-1.5 h-1.5 rounded-full ' + c2 + '"></span></span>';
-      }
-
-      // Swiss round label + BO series vars for card display
-      var isSwissRound = (window.TOC_CONFIG || {}).tournamentFormat === 'swiss';
-      var roundLabel = m.bracket_round_label || '';
-      var roundPrefix = roundLabel ? '' : (isSwissRound ? 'Swiss R' : 'R');
-      var roundDisplay = roundLabel || (roundPrefix + m.round_number);
-      var bestOf = m.best_of || 1;
-      var rawGs = m.game_scores || [];
-      if (typeof rawGs === 'string') { try { rawGs = JSON.parse(rawGs); } catch (_e) { rawGs = []; } }
-      if (rawGs && typeof rawGs === 'object' && !Array.isArray(rawGs) && Array.isArray(rawGs.maps)) {
-        rawGs = rawGs.maps.map(function(mp, i) {
-          return { game: i+1, p1_score: mp.team1_rounds||0, p2_score: mp.team2_rounds||0, map_name: mp.map_name||'' };
-        });
-      }
-      var gameScores = Array.isArray(rawGs) ? rawGs : [];
-      var sp1 = 0; var sp2 = 0;
-      gameScores.forEach(function(g) { if ((g.p1_score||0) > (g.p2_score||0)) sp1++; else if ((g.p2_score||0) > (g.p1_score||0)) sp2++; });
-      var showSeries = bestOf > 1 && gameScores.length > 0;
-      var scoreA = showSeries ? sp1 : (m.participant1_score != null ? m.participant1_score : '-');
-      var scoreB = showSeries ? sp2 : (m.participant2_score != null ? m.participant2_score : '-');
-      var boLabel = bestOf > 1 ? '<span class="text-[8px] font-mono text-dc-text/40">BO' + bestOf + '</span> ' : '';
-      var roomCtaClass = 'toc-match-room toc-workspace-button';
-      var liveCta = canOpenRoom
-        ? '<a href="/tournaments/' + slug + '/matches/' + m.id + '/room/?admin=1" data-click="event.stopPropagation" class="' + roomCtaClass + '">' + (isLive ? 'LIVE - Enter Lobby' : 'Enter Lobby') + '</a>'
-        : '';
-
-      return '<div class="match-card px-4 py-3 cursor-pointer transition-all hover:bg-white/[0.03]' +
-        (isSelected ? ' bg-theme/5 border-l-[3px] border-l-theme' : ' border-l-[3px] border-l-transparent') +
-        disputedBorder + liveCard +
-        '" data-click="TOC.matches.selectMatch" data-click-args="[' + m.id + ']" data-match-id="' + m.id + '"' +
-        ' tabindex="0" role="option" aria-selected="' + (isSelected ? 'true' : 'false') + '"' +
-        ' aria-label="Match ' + m.match_number + ': ' + esc(m.participant1_name || 'TBD') + ' vs ' + esc(m.participant2_name || 'TBD') + '">' +
-
-        // Row 1: Round/match info + state badge
-        '<div class="flex items-center justify-between mb-2">' +
-        '<span class="text-xs font-mono text-dc-text">' + (m.match_code ? esc(m.match_code) + ' &middot; ' + esc(roundDisplay) : esc(roundDisplay) + ' &middot; #' + m.match_number + phaseTag) + '</span>' +
-        '<div class="flex items-center gap-2">' + checkinHtml + liveDot +
-        '<span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ' + sc.cls + '">' + sc.label + '</span>' +
-        (m.is_paused ? '<span class="text-xs font-bold text-dc-warning" title="Paused">&#x23F8;</span>' : '') +
-        '</div></div>' +
-
-        // Row 2: Teams + score
-        '<div class="flex items-center gap-3">' +
-  renderParticipantIdentity(m.participant1_name || 'TBD', p1Logo, 'left', isWinner1) +
-        '<span class="font-mono font-black text-sm text-white px-3 py-1 rounded bg-dc-bg border border-dc-border min-w-[56px] text-center">' + boLabel + (['scheduled', 'check_in', 'ready', 'pending'].indexOf(m.state) !== -1 && !Number(m.participant1_score) && !Number(m.participant2_score) ? 'vs' : scoreA + ' \u2013 ' + scoreB) + '</span>' +
-  renderParticipantIdentity(m.participant2_name || 'TBD', p2Logo, 'right', isWinner2) +
-        '</div>' +
-
-        // Row 3: Time info (if scheduled)
-        (m.scheduled_time ? '<div class="mt-1.5 text-xs text-dc-text/50 font-mono text-center">' +
-        '<i data-lucide="clock" class="w-3 h-3 inline-block mr-1"></i>' +
-  formatDateTime(m.scheduled_time, { month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit' }) +
-        '</div>' : '') +
-
-        (canOpenRoom ? '<div class="mt-2 flex items-center justify-center">' + liveCta + '</div>' : '') +
-
-        // Row 4: Map/server/mode/BO metadata chips
-        (function() {
-          var li = (m.lobby_info && typeof m.lobby_info === 'object') ? m.lobby_info : {};
-          var chips = [];
-          var mapName = String(li.map || li.map_name || '').trim();
-          var server  = String(li.server || '').trim();
-          var mode    = String(li.game_mode || '').trim();
-          var boVal   = Number(m.best_of || 1);
-          if (boVal > 1) chips.push('<span class="toc-meta-chip toc-meta-chip--bo">BO' + boVal + '</span>');
-          if (mapName)   chips.push('<span class="toc-meta-chip"><i data-lucide="map" class="w-2.5 h-2.5 inline"></i> ' + esc(mapName) + '</span>');
-          if (server)    chips.push('<span class="toc-meta-chip"><i data-lucide="server" class="w-2.5 h-2.5 inline"></i> ' + esc(server) + '</span>');
-          if (mode)      chips.push('<span class="toc-meta-chip">' + esc(mode) + '</span>');
-          // Evidence/review state
-          var wf = li._workflow || {};
-          var resultStatus = String((typeof li === 'object' && li.workflow && li.workflow.result_status) || '').trim();
-          if (!resultStatus && m._workflow_result_status) resultStatus = String(m._workflow_result_status);
-          if (resultStatus === 'ocr_review_needed' || resultStatus === 'staff_review_required') {
-            chips.push('<span class="toc-meta-chip toc-meta-chip--warn"><i data-lucide="eye" class="w-2.5 h-2.5 inline"></i> Review Needed</span>');
-          }
-          return chips.length ? '<div class="mt-2 flex flex-wrap gap-1">' + chips.join('') + '</div>' : '';
-        })() +
-
-        '</div>';
+    var sc = stateConfig[m.state] || stateConfig.scheduled;
+    var isSelected = m.id === selectedMatchId;
+    var won = function (n) { return m.winner_id && m.winner_id === m['participant' + n + '_id']; };
+    var played = PLAYED_STATES.indexOf(m.state) !== -1;
+    var score = seriesScore(m);
+    var isSwiss = (window.TOC_CONFIG || {}).tournamentFormat === 'swiss';
+    var round = m.bracket_round_label || ((isSwiss ? 'Swiss round ' : 'Round ') + m.round_number);
+    var code = m.match_code || ('#' + m.match_number);
+    var where = m.stage !== 'knockout' && m.group_label ? m.group_label + ' · ' + round : round;
+    var side = function (n) {
+      var name = m['participant' + n + '_name'] || '';
+      var seed = m['participant' + n + '_seed'] || '';
+      var cls = !m.winner_id ? '' : (won(n) ? ' is-w' : ' is-l');
+      var val = played && score[n - 1] != null ? score[n - 1] : '';
+      return '<div class="toc-mx-rp' + cls + (name ? '' : ' is-tbd') + '"><span class="toc-mx-seed">' + esc(seed) + '</span>'
+        + '<span class="toc-mx-name" title="' + esc(name) + '">' + esc(name || 'To be decided') + '</span>'
+        + '<span class="toc-mx-sc">' + esc(String(val)) + '</span></div>';
+    };
+    var notes = [];
+    if (m.state === 'check_in' || m.state === 'ready') {
+      notes.push('Checked in ' + ((m.participant1_checked_in ? 1 : 0) + (m.participant2_checked_in ? 1 : 0)) + '/2');
+    }
+    if (m.is_paused) notes.push('Paused');
+    if (Number(m.best_of || 1) > 1) notes.push('BO' + m.best_of);
+    var li = (m.lobby_info && typeof m.lobby_info === 'object') ? m.lobby_info : {};
+    var review = String((li.workflow && li.workflow.result_status) || m._workflow_result_status || '');
+    if (review === 'ocr_review_needed' || review === 'staff_review_required') notes.push('Needs review');
+    var time = m.state === 'completed' && m.completed_at ? 'Finished ' + kickoffLabel(m.completed_at) : kickoffLabel(m.scheduled_time);
+    var label = code + ', ' + round + ': ' + (m.participant1_name || 'To be decided') + ' against ' + (m.participant2_name || 'To be decided') + ', ' + sc.label;
+    return '<div class="match-card toc-mx-row is-' + esc(m.state || 'scheduled') + (isSelected ? ' is-selected' : '') + '"'
+      + ' data-click="TOC.matches.selectMatch" data-click-args="[' + m.id + ']" data-match-id="' + m.id + '"'
+      + ' tabindex="0" role="option" aria-selected="' + isSelected + '" aria-label="' + esc(label) + '">'
+      + '<div class="toc-mx-rhead"><b>' + esc(code) + '</b><span>' + esc(where) + '</span><em class="toc-mx-pill is-' + esc(m.state || 'scheduled') + '">' + sc.label + '</em></div>'
+      + side(1) + side(2)
+      + '<div class="toc-mx-rfoot"><span>' + esc(time) + '</span>' + (notes.length ? '<span>' + esc(notes.join(' · ')) + '</span>' : '') + '</div>'
+      + '</div>';
   }
 
   function _vsOnScroll() {
@@ -844,20 +772,12 @@
     if (!matches.length) {
       _vsItems = [];
       list.removeEventListener('scroll', _vsOnScroll);
-      list.innerHTML =
-        '<div class="flex items-center justify-center h-full min-h-[300px]">' +
-        '<div class="text-center max-w-xs px-6">' +
-        '<div class="w-16 h-16 rounded-2xl bg-dc-border/10 mx-auto mb-4 flex items-center justify-center">' +
-        '<i data-lucide="swords" class="w-8 h-8 text-dc-border/50"></i></div>' +
-        '<h3 class="text-sm font-bold text-dc-text/60 mb-2">No Matches Yet</h3>' +
-        '<p class="text-xs text-dc-text/40 mb-5">Matches have not been generated for this tournament yet. Generate them here, then continue with scheduling.</p>' +
-        '<div class="flex flex-col sm:flex-row items-center justify-center gap-2">' +
-        '<button data-click="TOC.matches.generateMatchesFromEmptyState" class="px-4 py-2 bg-theme text-dc-bg text-xs font-black uppercase tracking-widest rounded-lg hover:opacity-90 transition-opacity">' +
-        '<i data-lucide="swords" class="w-3.5 h-3.5 inline-block mr-1.5"></i>Generate Matches</button>' +
-        '<button data-click="TOC.navigate" data-click-args="[&quot;schedule&quot;]" class="px-4 py-2 bg-theme/10 border border-theme/20 text-theme text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-theme/20 transition-colors">' +
-        '<i data-lucide="calendar" class="w-3.5 h-3.5 inline-block mr-1.5"></i>Go to Schedule</button>' +
-        '</div>' +
-        '</div></div>';
+      var filtered = activeStageFilter || activeGroupFilter || ($('#match-search') || {}).value || ($('#match-filter-state') || {}).value || ($('#match-filter-round') || {}).value;
+      list.innerHTML = filtered
+        ? '<div class="toc-mx-none"><i data-lucide="search-x" aria-hidden="true"></i><p>No matches fit these filters</p><span>Change the stage, round or status above, or clear the search.</span></div>'
+        : '<div class="toc-mx-none"><i data-lucide="swords" aria-hidden="true"></i><p>No matches yet</p><span>Generate them here, then set times in Schedule.</span>'
+          + '<div class="toc-mx-none__do"><button type="button" class="toc-mx-btn is-primary" data-click="TOC.matches.generateMatchesFromEmptyState">Generate matches</button>'
+          + '<button type="button" class="toc-mx-btn" data-click="TOC.navigate" data-click-args="[&quot;schedule&quot;]">Go to Schedule</button></div></div>';
       if (typeof lucide !== 'undefined') lucide.createIcons();
       return;
     }
@@ -898,16 +818,9 @@
 
     // Highlight selected card in list
     $$('.match-card').forEach(function (el) {
-      var mid = parseInt(el.dataset.matchId);
-      if (mid === id) {
-        el.classList.add('bg-theme/5', 'border-l-theme');
-        el.classList.remove('border-l-transparent');
-        el.setAttribute('aria-selected', 'true');
-      } else {
-        el.classList.remove('bg-theme/5', 'border-l-theme');
-        el.classList.add('border-l-transparent');
-        el.setAttribute('aria-selected', 'false');
-      }
+      var on = parseInt(el.dataset.matchId) === id;
+      el.classList.toggle('is-selected', on);
+      el.setAttribute('aria-selected', on ? 'true' : 'false');
     });
 
     // Show detail content, hide empty state
@@ -966,60 +879,49 @@
   function renderDetailHeader(m) {
     if (!m) return;
     var sc = stateConfig[m.state] || stateConfig.scheduled;
+    var listRow = allMatches.find(function (x) { return x.id === m.id; }) || {};
+    var code = m.match_code || listRow.match_code;
+    var set = function (sel, text) { var e = $(sel); if (e) e.textContent = text; };
 
-    var matchIdEl = $('#detail-match-id');
-    var code = m.match_code || (allMatches.find(function (x) { return x.id === m.id; }) || {}).match_code;
-    if (matchIdEl) matchIdEl.textContent = code ? 'Match ' + code : 'Match #' + m.match_number;
-
+    set('#detail-match-id', code || ('Match #' + m.match_number));
     var stateEl = $('#detail-match-state');
-    if (stateEl) {
-      stateEl.textContent = sc.label;
-      stateEl.className = 'text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest border ' + sc.cls;
-    }
+    if (stateEl) { stateEl.textContent = sc.label; stateEl.className = 'toc-mx-state toc-mx-pill is-' + (m.state || 'scheduled'); }
 
-    var teamA = $('#detail-team-a');
-    if (teamA) teamA.textContent = m.participant1_name || 'TBD';
+    var meta = function (n) {
+      var seed = m['participant' + n + '_seed'] || listRow['participant' + n + '_seed'];
+      return [seed ? 'Seed ' + seed : '', m.stage !== 'knockout' ? (m.group_label || '') : ''].filter(Boolean).join(' · ');
+    };
+    set('#detail-team-a', m.participant1_name || 'To be decided');
+    set('#detail-team-b', m.participant2_name || 'To be decided');
+    set('#detail-team-a-meta', meta(1));
+    set('#detail-team-b-meta', meta(2));
 
-    var teamAMeta = $('#detail-team-a-meta');
-    if (teamAMeta) teamAMeta.textContent = m.group_label ? m.group_label + ' | Seed ' + (m.participant1_seed || '-') : 'Seed ' + (m.participant1_seed || '-');
+    var played = PLAYED_STATES.indexOf(m.state) !== -1;
+    var score = seriesScore(m);
+    set('#detail-score-a', score[0] != null ? score[0] : '0');
+    set('#detail-score-b', score[1] != null ? score[1] : '0');
+    var mid = document.querySelector('#match-detail-header .toc-mx-mid');
+    if (mid) mid.dataset.played = played ? 'true' : 'false';
+    var sides = document.querySelectorAll('#match-detail-header .toc-mx-side');
+    [1, 2].forEach(function (n, i) {
+      if (!sides[i]) return;
+      sides[i].classList.toggle('is-w', !!m.winner_id && m.winner_id === m['participant' + n + '_id']);
+      sides[i].classList.toggle('is-l', !!m.winner_id && m.winner_id !== m['participant' + n + '_id']);
+    });
 
-    var teamB = $('#detail-team-b');
-    if (teamB) teamB.textContent = m.participant2_name || 'TBD';
+    var round = m.bracket_round_label || ('Round ' + m.round_number);
+    set('#detail-round', [round, 'BO' + (m.best_of || 1), kickoffLabel(m.scheduled_time)].join(' · '));
 
-    var teamBMeta = $('#detail-team-b-meta');
-    if (teamBMeta) teamBMeta.textContent = m.group_label ? m.group_label + ' | Seed ' + (m.participant2_seed || '-') : 'Seed ' + (m.participant2_seed || '-');
-
-    var scoreA = $('#detail-score-a');
-    if (scoreA) scoreA.textContent = m.participant1_score != null ? m.participant1_score : '-';
-
-    var scoreB = $('#detail-score-b');
-    if (scoreB) scoreB.textContent = m.participant2_score != null ? m.participant2_score : '-';
-
-    var roundEl = $('#detail-round');
-    if (roundEl) {
-      var detailRoundLabel = m.bracket_round_label || ('Round ' + m.round_number);
-      roundEl.textContent = detailRoundLabel + (m.scheduled_time ? ' | ' + formatDateTime(m.scheduled_time) : '');
-    }
-
-    renderAvatar('detail-avatar-a', m.participant1_avatar_url || m.p1_logo_url || m.participant1_logo_url);
-    renderAvatar('detail-avatar-b', m.participant2_avatar_url || m.p2_logo_url || m.participant2_logo_url);
-
-    // Lobby info row
+    renderAvatar('detail-avatar-a', m.participant1_avatar_url || m.p1_logo_url || m.participant1_logo_url, m.participant1_name);
+    renderAvatar('detail-avatar-b', m.participant2_avatar_url || m.p2_logo_url || m.participant2_logo_url, m.participant2_name);
     renderLobbyRow(m);
-
-    // Check-in indicators
     renderCheckinIndicators(m);
   }
 
-  function renderAvatar(containerId, url) {
+  function renderAvatar(containerId, url, name) {
     var el = $('#' + containerId);
     if (!el) return;
-    if (url) {
-      el.innerHTML = '<img src="' + esc(url) + '" alt="" class="w-full h-full object-cover">';
-    } else {
-      el.innerHTML = '<i data-lucide="user" class="w-5 h-5 text-dc-border"></i>';
-      if (typeof lucide !== 'undefined') lucide.createIcons();
-    }
+    el.innerHTML = url ? '<img src="' + esc(url) + '" alt="">' : '<span>' + esc(name ? nameInitials(name) : '?') + '</span>';
   }
 
   /* -- Lobby Info Row -- */
@@ -1092,28 +994,21 @@
 
   /* -- Check-in Indicators -- */
   function renderCheckinIndicators(m) {
-    var p1El = $('#detail-checkin-p1');
-    var p2El = $('#detail-checkin-p2');
-    if (!p1El || !p2El) return;
-
-    var dot1 = p1El.querySelector('span.rounded-full');
-    var dot2 = p2El.querySelector('span.rounded-full');
-
-    if (dot1) {
-      dot1.className = 'w-2 h-2 rounded-full ' + (m.participant1_checked_in ? 'bg-dc-success' : 'bg-dc-border');
-    }
-    if (dot2) {
-      dot2.className = 'w-2 h-2 rounded-full ' + (m.participant2_checked_in ? 'bg-dc-success' : 'bg-dc-border');
-    }
-
-    // Deadline countdown
-    if (m.check_in_deadline && (m.state === 'check_in')) {
-      var deadline = new Date(m.check_in_deadline);
-      var now = new Date();
-      var diff = Math.max(0, Math.round((deadline - now) / 1000 / 60));
-      p1El.title = 'Check-in deadline: ' + diff + 'min remaining';
-      p2El.title = p1El.title;
-    }
+    [1, 2].forEach(function (n) {
+      var el = $('#detail-checkin-p' + n);
+      if (!el) return;
+      var on = !!m['participant' + n + '_checked_in'];
+      var who = m['participant' + n + '_name'] || ('Player ' + n);
+      el.classList.toggle('is-on', on);
+      var label = el.querySelector('.toc-mx-ci');
+      if (label) label.textContent = who + (on ? ' checked in' : ' not checked in');
+      if (m.check_in_deadline && m.state === 'check_in') {
+        var mins = Math.max(0, Math.round((new Date(m.check_in_deadline) - new Date()) / 60000));
+        el.title = 'Check-in closes in ' + mins + ' min';
+      } else {
+        el.removeAttribute('title');
+      }
+    });
   }
 
   /* -- Copy Lobby Code -- */
@@ -2211,6 +2106,7 @@
     [1, 3, 5].forEach(function (bo) {
       var btn = $('#bo-btn-' + bo);
       if (!btn) return;
+      btn.setAttribute('aria-pressed', bo === bestOf ? 'true' : 'false');
       if (bo === bestOf) {
         btn.classList.add('border-theme', 'text-theme', 'bg-theme/10');
         btn.classList.remove('border-dc-border', 'text-dc-text', 'bg-dc-surface');

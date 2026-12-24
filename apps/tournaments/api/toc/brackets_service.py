@@ -867,7 +867,18 @@ class TOCBracketsService:
             "visualization": viz,
             "nodes": [_annotate(n) for n in nodes],
             "current_stage": current_stage,
+            # The same Tree / Matches model the Detail page and Hub draw, so all three agree.
+            "view_model": TOCBracketsService._bracket_view_model(tournament),
         }
+
+    @staticmethod
+    def _bracket_view_model(tournament):
+        from apps.tournaments.services import bracket_view_model
+        try:
+            return bracket_view_model.build(tournament)
+        except Exception:
+            logger.exception("TOC bracket view model failed for tournament %s", tournament.pk)
+            return None
 
     @staticmethod
     def reorder_seeds(tournament, seeds: List[Dict], user) -> Dict[str, Any]:

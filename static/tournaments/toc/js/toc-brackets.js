@@ -885,8 +885,27 @@
       return;
     }
 
-    if (window.DCBracketRenderer && typeof window.DCBracketRenderer.renderToc === 'function') {
-      window.DCBracketRenderer.renderToc(container, data, { prefix: 'toc-bk' });
+    // Single elimination and Group + Playoff: the same Tree / Matches bracket the Detail page and Hub show.
+    var useShared = data.view_model && window.OLBracket;
+    if (useShared || (window.DCBracketRenderer && typeof window.DCBracketRenderer.renderToc === 'function')) {
+      if (useShared) {
+        container.innerHTML = '<div class="toc-olb"></div>';
+        window.OLBracket.mount(container.firstChild, data.view_model);
+        if (!container.dataset.olbClicks) {
+          container.dataset.olbClicks = '1';
+          // A match card opens that match in the Matches tab instead of the public page.
+          container.addEventListener('click', function (e) {
+            var a = e.target.closest('a.olb-m[href]');
+            var id = a && (a.getAttribute('href').match(/\/matches\/(\d+)/) || [])[1];
+            if (!id || e.ctrlKey || e.metaKey || e.shiftKey) return;
+            e.preventDefault();
+            window.TOC.navigate('matches');
+            setTimeout(function () { window.TOC.matches && window.TOC.matches.selectMatch(Number(id)); }, 300);
+          });
+        }
+      } else {
+        window.DCBracketRenderer.renderToc(container, data, { prefix: 'toc-bk' });
+      }
       if (seedEditor && !b.is_finalized && !b.has_matches && nodes.length) {
         seedEditor.classList.remove('hidden');
         renderSeedList(nodes);
