@@ -17,10 +17,10 @@
   };
 
   var MODE_LABELS = {
-    showdown: 'SHOWDOWN GUIDE',
-    missions: 'MISSIONS GUIDE',
-    bounty: 'BOUNTY GUIDE',
-    dropzone: 'DROPZONE GUIDE',
+    showdown: 'Showdown guide',
+    missions: 'Missions guide',
+    bounty: 'Bounty guide',
+    dropzone: 'Dropzone guide',
   };
 
   var MODE_COLORS = {
@@ -30,6 +30,7 @@
     dropzone: 'var(--dc-gold)',
   };
 
+  function roleText(r) { r = String(r || '').replace(/_/g, ' ').toLowerCase(); return r.charAt(0).toUpperCase() + r.slice(1); }
   function esc(s) {
     return String(s == null ? '' : s)
       .replace(/&/g, '&amp;').replace(/</g, '&lt;')
@@ -76,16 +77,16 @@
     if (ctxName) ctxName.textContent = identity.name || identity.display_name || '—';
 
     var ctxRole = document.getElementById('ctx-role');
-    if (ctxRole) ctxRole.textContent = identity.role_label || 'Agent';
+    if (ctxRole) ctxRole.textContent = identity.role_label || 'Player';
 
     var walletBal = document.getElementById('wallet-balance');
     if (walletBal) walletBal.textContent = Number(wallet.cached_balance || 0).toLocaleString();
 
     var walletEscrow = document.getElementById('wallet-escrow');
-    if (walletEscrow) walletEscrow.textContent = Number(wallet.escrow_locked_dc || 0).toLocaleString() + ' DC';
+    if (walletEscrow) walletEscrow.textContent = Number(wallet.escrow_locked_dc || 0).toLocaleString() + ' coins';
 
     var walletLabel = document.getElementById('wallet-type-label');
-    if (walletLabel) walletLabel.textContent = team ? team.name + ' Wallet' : 'WALLET';
+    if (walletLabel) walletLabel.textContent = 'Your wallet'; // the balance is always the viewer's own wallet
 
     // Game icon + name in panel
     var game = resolveTeamGame(team);
@@ -117,25 +118,26 @@
     if (!container) return;
 
     var allTeams = (HUB.all_teams && HUB.all_teams.length) ? HUB.all_teams : (HUB.my_teams || []);
-    if (allTeams.length < 2) {
-      var trigger = document.getElementById('panel-acting-as');
-      if (trigger) { trigger.style.cursor = 'default'; trigger.onclick = null; }
-      container.innerHTML = '<p class="text-xs" style="color:var(--dc-ink-500)">No other teams available.</p>';
+    var note = document.getElementById('team-switcher-note');
+    if (!allTeams.length) {
+      if (note) note.hidden = true;
+      container.innerHTML = '<div class="ch-pop__solo"><span class="ch-pop__solo-ic"><i class="fa-solid fa-user" aria-hidden="true"></i></span>' +
+        '<div><p class="ch-pop__solo-t">You\'re playing solo</p><p class="ch-pop__solo-d">Missions and Dropzone are open to you. Join or create a team to play showdowns and bounties.</p></div></div>';
       return;
     }
+    if (note) note.hidden = false;
 
     var activeTeam = getActingTeam();
     var activeId = activeTeam ? String(activeTeam.id) : '';
     container.innerHTML = allTeams.map(function (t) {
       var isActive = String(t.id) === activeId;
-      var style = isActive ? 'outline:1px solid rgba(10,132,255,.32); background:rgba(10,132,255,.12)' : 'border:1px solid rgba(255,255,255,.08)';
       var game = resolveTeamGame(t);
-      var gameBadge = game ? '<span class="text-[9px] font-bold rounded px-1.5 py-0.5" style="background:rgba(255,255,255,.06); color:var(--dc-ink-400)">' + esc(game.short_code) + '</span>' : '';
-      return '<button type="button" class="w-full flex items-center gap-3 p-3 rounded-xl dc-press text-left" style="' + style + '" data-switch-team="' + esc(t.id) + '">' +
-        '<div class="w-[34px] h-[34px] rounded-lg border border-white/10 bg-white/5 flex items-center justify-center text-xs font-bold text-white">' + esc((t.tag || t.name || '?').slice(0, 2).toUpperCase()) + '</div>' +
-        '<div class="flex-1 min-w-0"><p class="text-sm font-bold text-white truncate">' + esc(t.name) + '</p>' +
-        '<div class="flex items-center gap-1.5"><p class="text-[10px]" style="color:var(--dc-ink-400)">' + esc(t.role) + (t.can_issue ? '' : ' · member') + '</p>' + gameBadge + '</div></div>' +
-        (isActive ? '<i class="fa-solid fa-check-circle" style="color:var(--dc-azure)"></i>' : '') +
+      var gameBadge = game ? '<span class="ch-pop__game">' + esc(game.short_code) + '</span>' : '';
+      return '<button type="button" class="ch-pop__team' + (isActive ? ' is-on' : '') + '" aria-pressed="' + (isActive ? 'true' : 'false') + '" data-switch-team="' + esc(t.id) + '">' +
+        '<span class="ch-pop__av">' + esc((t.tag || t.name || '?').slice(0, 2).toUpperCase()) + '</span>' +
+        '<span class="ch-pop__id"><span class="ch-pop__nm">' + esc(t.name) + '</span>' +
+        '<span class="ch-pop__rl">' + esc(roleText(t.role)) + (t.can_issue ? '' : ', can\'t create') + gameBadge + '</span></span>' +
+        (isActive ? '<i class="fa-solid fa-check ch-pop__ok" aria-hidden="true"></i>' : '') +
         '</button>';
     }).join('');
   }
@@ -197,8 +199,7 @@
     var iconUrl = g.icon_url || g.logo_url;
     if (iconUrl) {
       return '<img src="' + esc(iconUrl) + '" alt="' + esc(g.short_code) +
-        '" style="width:' + sz + 'px;height:' + sz + 'px;border-radius:' + r + 'px;object-fit:cover"' +
-        ' onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'flex\'">' +
+        '" data-chip-img style="width:' + sz + 'px;height:' + sz + 'px;border-radius:' + r + 'px;object-fit:cover">' +
         '<span class="dc-chip-fb" style="display:none;width:' + sz + 'px;height:' + sz + 'px;border-radius:' + r + 'px">' +
         esc((g.short_code || '?').slice(0, 3)) + '</span>';
     }
@@ -272,7 +273,7 @@
         var m = document.getElementById('missions-feed');
         var b = document.getElementById('bounty-feed');
         var d = document.getElementById('dropzone-feed');
-        var set = function (id, n) { var el = document.getElementById(id); if (el) el.textContent = n || ''; };
+        var set = function (id, n) { var el = document.getElementById(id); var v = String(n || ''); if (el && el.textContent !== v) el.textContent = v; };
         set('mode-count-showdown', s ? s.querySelectorAll('[data-accept-clash]').length : 0);
         set('mode-count-missions', m ? m.querySelectorAll('[data-enroll-contract]').length : 0);
         set('mode-count-bounty', b ? b.querySelectorAll('[data-hunt-bounty]').length : 0);
@@ -301,22 +302,22 @@
     if (!fab) return;
     fab.addEventListener('click', function () {
       if (HUB.can_issue || HUB.user_state === 'TEAM_CAPTAIN') {
-        var bd = document.getElementById('slide-over-backdrop');
-        var pn = document.getElementById('slide-over-create-clash');
-        if (bd && pn) {
-          bd.classList.remove('hidden-spa');
-          document.body.classList.add('overflow-hidden');
-          requestAnimationFrame(function () { bd.classList.remove('opacity-0'); pn.classList.remove('translate-x-full'); });
-        }
+        // Go through the hub's own opener so the team, game and wallet fields get filled
+        var opener = document.querySelector('[data-open-slide="create-clash"]');
+        if (opener) opener.click();
       } else {
+        // Players without team authority get the solo option instead of an error
+        var t = document.querySelector('#tab-triggers [data-tab="missions"]');
+        if (t) t.click();
+        updateModeTabStyles('missions');
         var c = document.getElementById('toast-container');
         if (!c) return;
         var n = document.createElement('div');
-        n.className = 'glass-heavy border-l-4 rounded-xl p-4 shadow-2xl flex items-center gap-4 max-w-sm pointer-events-auto';
-        n.style.cssText = 'border-left-color:var(--dc-rose);background:rgba(191,56,104,.1)';
-        n.innerHTML = '<p class="text-sm text-white font-medium">Captain authority required.</p>';
+        n.className = 'rounded-xl p-4 flex items-center gap-3 max-w-sm pointer-events-auto';
+        n.style.borderLeftColor = 'var(--ch-gold)';
+        n.innerHTML = '<p class="text-sm text-white">Showdowns and bounties are created by team captains. Here are missions you can play on your own.</p>';
         c.appendChild(n);
-        setTimeout(function () { n.remove(); }, 4000);
+        setTimeout(function () { n.remove(); }, 4500);
       }
     });
   }
@@ -373,12 +374,13 @@
     if (!vis) return;
     var roleEl = vis.querySelector('.font-display.text-3xl');
     if (!roleEl) return;
-    var raw = (roleEl.textContent || '').trim().toUpperCase();
+    var raw = (roleEl.textContent || '').trim();
     var canIssue = HUB.can_issue || HUB.user_state === 'TEAM_CAPTAIN';
-    if (raw === 'PLAYER' && canIssue) roleEl.textContent = 'Captain';
-    else if (raw === 'PLAYER') roleEl.textContent = 'Player';
-    else if (raw === 'OWNER') roleEl.textContent = 'Owner';
-    else if (raw === 'MANAGER') roleEl.textContent = 'Manager';
+    var up = raw.toUpperCase();
+    var label = up === 'PLAYER' ? (canIssue ? 'Captain' : 'Player')
+              : up === 'OWNER' ? 'Owner' : up === 'MANAGER' ? 'Manager' : null;
+    // Only write when the text changes: this runs from a MutationObserver on the same node, so an unconditional write loops forever.
+    if (label && raw !== label) roleEl.textContent = label;
   }
 
   function init() {
@@ -389,6 +391,57 @@
     updateMarquee();
     setupMobileFab();
     wireGameChips();
+
+    // CSP blocks inline handlers: broken game icons fall back to their short code, and the team sheet opens/closes here
+    document.addEventListener('error', function (e) {
+      var img = e.target;
+      if (!img || !img.matches || !img.matches('img[data-chip-img]')) return;
+      img.style.display = 'none';
+      if (img.nextElementSibling) img.nextElementSibling.style.display = 'flex';
+    }, true);
+    var sheet = document.getElementById('team-switcher-sheet');
+    var who = document.getElementById('panel-acting-as');
+    var panel = document.getElementById('team-switcher-panel');
+    // Desktop: a dropdown under the button. Phones: a bottom sheet.
+    function placeTeamPanel() {
+      if (!panel || !who) return;
+      var pop = window.innerWidth >= 768;
+      sheet.classList.toggle('is-pop', pop);
+      if (!pop) { panel.style.top = panel.style.left = ''; return; }
+      var r = who.getBoundingClientRect(), w = Math.max(320, Math.min(380, r.width + 40));
+      panel.style.width = w + 'px';
+      panel.style.top = Math.round(r.bottom + 8) + 'px';
+      panel.style.left = Math.round(Math.min(Math.max(16, r.right - w), window.innerWidth - w - 16)) + 'px';
+    }
+    function closeTeamPanel() {
+      if (!sheet || sheet.classList.contains('dc-hidden')) return;
+      sheet.classList.add('dc-hidden');
+      if (who) { who.setAttribute('aria-expanded', 'false'); }
+    }
+    window.closeTeamPanel = closeTeamPanel;
+    if (who && sheet) who.addEventListener('click', function () {
+      if (!sheet.classList.contains('dc-hidden')) { closeTeamPanel(); return; }
+      buildTeamSwitcherList();
+      placeTeamPanel();
+      sheet.classList.remove('dc-hidden');
+      who.setAttribute('aria-expanded', 'true');
+      var first = panel && panel.querySelector('.ch-pop__team.is-on, .ch-pop__team, a');
+      if (first) first.focus({ preventScroll: true });
+    });
+    var scrim = document.querySelector('[data-close-team-sheet]');
+    if (scrim && sheet) scrim.addEventListener('click', closeTeamPanel);
+    window.addEventListener('resize', function () { if (sheet && sheet.classList.contains('is-pop')) closeTeamPanel(); });
+    // The dropdown follows its button while the page scrolls; it closes once the button leaves the screen.
+    var placing = false;
+    window.addEventListener('scroll', function () {
+      if (!sheet || sheet.classList.contains('dc-hidden') || !sheet.classList.contains('is-pop') || placing) return;
+      placing = true;
+      requestAnimationFrame(function () {
+        placing = false;
+        var r = who.getBoundingClientRect();
+        if (r.bottom < 0 || r.top > window.innerHeight) closeTeamPanel(); else placeTeamPanel();
+      });
+    }, { passive: true });
 
     // Patch hero role after core JS renders it
     var heroVis = document.getElementById('hero-visualizer');
@@ -421,7 +474,7 @@
         var teamId = sw.dataset.switchTeam;
         var sel = document.getElementById('operating-team-select');
         if (sel) { sel.value = String(teamId); sel.dispatchEvent(new Event('change')); }
-        document.getElementById('team-switcher-sheet').classList.add('dc-hidden');
+        if (window.closeTeamPanel) window.closeTeamPanel();
         var teams = (HUB.all_teams && HUB.all_teams.length) ? HUB.all_teams : (HUB.my_teams || []);
         var nt = teams.find(function (t) { return String(t.id) === String(teamId); });
         if (nt) {
@@ -441,7 +494,7 @@
     });
 
     document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') closeOverflow();
+      if (e.key === 'Escape') { closeOverflow(); if (window.closeTeamPanel) { var open = sheet && !sheet.classList.contains('dc-hidden'); window.closeTeamPanel(); if (open && who) who.focus(); } }
     });
 
     // Rebuild chips on resize (available width changes)

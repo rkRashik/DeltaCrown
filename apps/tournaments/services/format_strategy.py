@@ -902,7 +902,7 @@ class GroupPlayoffStrategy(FormatStrategy):
             {"key": "draw_groups",       "label": "Draw Groups",      "icon": "shuffle"},
             {"key": "generate_matches",  "label": "Generate Matches", "icon": "swords"},
             {"key": "group_stage_live",  "label": "Group Stage",      "icon": "users"},
-            {"key": "generate_playoffs", "label": "Playoffs",         "icon": "trophy"},
+            {"key": "generate_playoffs", "label": "Knockout draw",    "icon": "trophy"},
             {"key": "knockout_live",     "label": "Knockout",         "icon": "swords"},
             {"key": "completed",         "label": "Completed",        "icon": "flag"},
         ]

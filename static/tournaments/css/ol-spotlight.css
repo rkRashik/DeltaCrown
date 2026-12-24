@@ -1,0 +1,48 @@
+/* Golden Boot and Player of the Match cards (Hub and Detail overview, TCR-19). Uses competition tokens. */
+.ols { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 12px; }
+.ols-card { position: relative; isolation: isolate; overflow: hidden; display: grid; gap: 12px; padding: 16px 18px;
+  border: 1px solid var(--olc-rule); border-radius: 18px; background: var(--olc-raised); color: var(--olc-ink); }
+.ols-card.is-boot { border-color: color-mix(in srgb, var(--olc-accent) 34%, var(--olc-rule)); }
+.ols-ghost { position: absolute; z-index: -1; right: -18px; bottom: -26px; width: 150px; height: 150px; fill: none; stroke: currentColor;
+  stroke-width: 1; stroke-linejoin: round; color: var(--olc-accent); opacity: .09; transform: rotate(-10deg); pointer-events: none; }
+.ols-card.is-potm .ols-ghost { color: var(--olc-ink); opacity: .05; }
+.ols-kicker { display: flex; align-items: center; gap: 6px; margin: 0; font-size: 12.5px; font-weight: 700; color: var(--olc-accent-text); }
+.ols-kicker svg { width: 15px; height: 15px; }
+.ols-card.is-potm .ols-kicker { color: var(--olc-ink-2); }
+.ols-who { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ols-av { flex: none; display: grid; place-items: center; width: 48px; height: 48px; overflow: hidden; border-radius: 50%;
+  background: var(--olc-seg); color: var(--olc-ink-2); font-weight: 750; font-size: 18px; }
+.ols-card.is-boot .ols-av { box-shadow: 0 0 0 2px var(--olc-raised), 0 0 0 4px var(--olc-accent); }
+.ols-av img { width: 100%; height: 100%; object-fit: cover; }
+.ols-id { flex: 1; min-width: 0; }
+.ols-name { margin: 0; font-size: 18px; font-weight: 760; letter-spacing: -.012em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ols-sub { margin: 2px 0 0; font-size: 13px; color: var(--olc-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ols-val { margin: 0; display: flex; flex-direction: column; align-items: flex-end; line-height: 1; }
+.ols-val b { font-size: 36px; font-weight: 800; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.ols-val span { margin-top: 3px; font-size: 12px; color: var(--olc-muted); }
+.ols-link { justify-self: start; display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 650; color: var(--olc-accent-text); text-decoration: none; }
+.ols-link svg { width: 14px; height: 14px; }
+.ols-link:hover { text-decoration: underline; }
+.ols-link:focus-visible { outline: 2px solid var(--olc-accent); outline-offset: 2px; border-radius: 4px; }
+
+/* Share-image dialog (ol-share-card.js) */
+.olsc { width: min(560px, calc(100vw - 24px)); max-height: calc(100dvh - 24px); padding: 0; border: 1px solid var(--olc-rule, #2a2b2f);
+  border-radius: 20px; background: var(--olc-raised, #141518); color: var(--olc-ink, #f4f1ea); box-shadow: 0 24px 60px rgba(0,0,0,.45); }
+.olsc::backdrop { background: rgba(6, 7, 9, .62); }
+.olsc-box { display: grid; gap: 14px; padding: 18px; }
+.olsc-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.olsc-head h2 { margin: 0; font-size: 17px; font-weight: 750; }
+.olsc-x { width: 36px; height: 36px; border: 0; border-radius: 10px; background: var(--olc-seg, #222); color: inherit; font-size: 22px; line-height: 1; cursor: pointer; }
+.olsc-seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; padding: 4px; border-radius: 14px; background: var(--olc-seg, #1d1e22); }
+.olsc-seg button { display: grid; gap: 1px; padding: 8px 10px; border: 0; border-radius: 10px; background: transparent; color: var(--olc-ink-2, #c9c3b8); font: inherit; text-align: left; cursor: pointer; }
+.olsc-seg button b { font-size: 14px; }
+.olsc-seg button small { font-size: 12px; color: var(--olc-muted, #9c968b); }
+.olsc-seg button[aria-pressed="true"] { background: var(--olc-raised, #141518); color: var(--olc-ink, #fff); box-shadow: inset 0 0 0 1px var(--olc-accent, #cfa75a); }
+.olsc-preview { display: grid; place-items: center; max-height: 52dvh; overflow: hidden; border-radius: 12px; background: #0b0c0e; }
+.olsc-preview img { display: block; max-width: 100%; max-height: 52dvh; object-fit: contain; }
+.olsc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.olsc-btn { flex: 1 1 140px; height: 42px; border: 1px solid var(--olc-rule, #2a2b2f); border-radius: 12px; background: var(--olc-raised, #141518);
+  color: var(--olc-ink, #fff); font: inherit; font-size: 14px; font-weight: 650; cursor: pointer; }
+.olsc-btn.is-primary { border-color: transparent; background: var(--olc-accent, #cfa75a); color: var(--olc-on-accent, #14110b); }
+.olsc-btn:focus-visible, .olsc-seg button:focus-visible, .olsc-x:focus-visible { outline: 2px solid var(--olc-accent, #cfa75a); outline-offset: 2px; }
+.olsc-status { min-height: 1.2em; margin: 0; font-size: 13px; color: var(--olc-muted, #9c968b); }

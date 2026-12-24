@@ -112,109 +112,28 @@ class TournamentBracketViewTests(TestCase):
             scheduled_time=timezone.now()
         )
 
-    def test_bracket_page_loads_for_live_tournament(self):
-        """Test that bracket page loads successfully for live tournament."""
-        url = reverse('tournaments:bracket', kwargs={'slug': self.tournament.slug})
-        response = self.client.get(url)
-        
-        self.assertEqual(response.status_code, 200)
-        self.assertTemplateUsed(response, 'tournaments/public/live/bracket.html')
-        self.assertEqual(response.context['tournament'], self.tournament)
-        self.assertTrue(response.context['bracket_available'])
-        self.assertIn('matches_by_round', response.context)
+    def test_bracket_url_opens_the_detail_bracket_tab(self):
+        """The standalone page is gone: /bracket/ lands on the Detail Bracket tab (TA-01)."""
+        response = self.client.get(reverse('tournaments:bracket', kwargs={'slug': self.tournament.slug}))
+        detail = reverse('tournaments:detail', kwargs={'slug': self.tournament.slug})
+        self.assertRedirects(response, f'{detail}#bracket', fetch_redirect_response=False)
 
-    def test_bracket_view_organizes_matches_by_round(self):
-        """Test that matches are properly organized by round."""
-        url = reverse('tournaments:bracket', kwargs={'slug': self.tournament.slug})
-        response = self.client.get(url)
-        
-        matches_by_round = response.context['matches_by_round']
-        self.assertEqual(len(matches_by_round), 2)
-        self.assertEqual(matches_by_round[0]['round_number'], 1)
-        self.assertEqual(len(matches_by_round[0]['matches']), 2)
-        self.assertEqual(matches_by_round[0]['round_name'], 'Semi Finals')
-        self.assertEqual(matches_by_round[1]['round_number'], 2)
-        self.assertEqual(matches_by_round[1]['round_name'], 'Finals')
-        self.assertEqual(len(matches_by_round[1]['matches']), 1)
-        self.assertIsNone(matches_by_round[1]['matches'][0]['id'])
-        self.assertEqual(matches_by_round[1]['matches'][0]['team1_name'], 'TBD')
-        self.assertEqual(matches_by_round[1]['matches'][0]['team2_name'], 'TBD')
-
-    def test_bracket_page_shows_not_ready_for_early_tournament(self):
-        """Test that bracket shows 'not ready' for tournaments in registration phase."""
-        # Create tournament in registration phase
-        early_tournament = Tournament.objects.create(
-            name='Early Tournament',
-            slug='early-tournament',
-            game=self.game,
-            organizer=self.organizer,
-            status=Tournament.REGISTRATION_OPEN,
-            max_participants=16,
+    def test_bracket_url_without_a_bracket_opens_the_detail_page(self):
+        early = Tournament.objects.create(
+            name='Early Tournament', slug='early-tournament', game=self.game, organizer=self.organizer,
+            status=Tournament.REGISTRATION_OPEN, max_participants=16,
             registration_start=timezone.now() - timedelta(days=2),
             registration_end=timezone.now() + timedelta(days=3),
             tournament_start=timezone.now() + timedelta(days=5),
-            tournament_end=timezone.now() + timedelta(days=10)
+            tournament_end=timezone.now() + timedelta(days=10),
         )
-        
-        url = reverse('tournaments:bracket', kwargs={'slug': early_tournament.slug})
-        response = self.client.get(url)
-        
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.context['bracket_available'])
-        self.assertIn('not_ready_reason', response.context)
-        self.assertIn('still accepting registrations', response.context['not_ready_reason'])
+        response = self.client.get(reverse('tournaments:bracket', kwargs={'slug': early.slug}))
+        self.assertRedirects(response, reverse('tournaments:detail', kwargs={'slug': early.slug}),
+                             fetch_redirect_response=False)
 
     def test_bracket_view_404_for_invalid_slug(self):
-        """Test that invalid tournament slug returns 404."""
-        url = reverse('tournaments:bracket', kwargs={'slug': 'nonexistent'})
-        response = self.client.get(url)
-        
+        response = self.client.get(reverse('tournaments:bracket', kwargs={'slug': 'nonexistent'}))
         self.assertEqual(response.status_code, 404)
-
-    def _closed_tournament(self, slug):
-        return Tournament.objects.create(
-            name=slug, slug=slug, game=self.game, organizer=self.organizer,
-            status=Tournament.REGISTRATION_CLOSED, max_participants=16,
-            registration_start=timezone.now() - timedelta(days=7),
-            registration_end=timezone.now() - timedelta(days=2),
-            tournament_start=timezone.now() + timedelta(days=1),
-            tournament_end=timezone.now() + timedelta(days=5),
-        )
-
-    def test_closed_tournament_without_participants_does_not_promise_a_bracket(self):
-        closed = self._closed_tournament('closed-empty')
-        response = self.client.get(reverse('tournaments:bracket', kwargs={'slug': closed.slug}))
-        reason = response.context['not_ready_reason']
-        self.assertIn('no participants are confirmed', reason)
-        self.assertNotIn('check back soon', reason)
-
-    def test_closed_tournament_with_participants_still_says_bracket_is_coming(self):
-        closed = self._closed_tournament('closed-with-player')
-        Registration.objects.create(tournament=closed, user=self.organizer, status=Registration.CONFIRMED)
-        response = self.client.get(reverse('tournaments:bracket', kwargs={'slug': closed.slug}))
-        self.assertIn('check back soon', response.context['not_ready_reason'])
-
-    def test_bracket_view_shows_cancelled_state(self):
-        """Test that cancelled tournament shows appropriate message."""
-        cancelled_tournament = Tournament.objects.create(
-            name='Cancelled Tournament',
-            slug='cancelled-tournament',
-            game=self.game,
-            organizer=self.organizer,
-            status=Tournament.CANCELLED,
-            max_participants=16,
-            registration_start=timezone.now() - timedelta(days=7),
-            registration_end=timezone.now() - timedelta(days=2),
-            tournament_start=timezone.now() - timedelta(days=1),
-            tournament_end=timezone.now() + timedelta(days=5)
-        )
-        
-        url = reverse('tournaments:bracket', kwargs={'slug': cancelled_tournament.slug})
-        response = self.client.get(url)
-        
-        self.assertEqual(response.status_code, 200)
-        self.assertFalse(response.context['bracket_available'])
-        self.assertIn('cancelled', response.context['not_ready_reason'].lower())
 
 
 class MatchDetailViewTests(TestCase):
@@ -478,7 +397,9 @@ class MatchDetailViewTests(TestCase):
         self.assertIn(response.status_code, (302, 401, 403))
 
     def test_match_center_fan_pulse_vote_persists_vote(self):
-        """Authenticated users can submit a fan pulse vote."""
+        """Authenticated users can submit a fan pulse vote before kick-off."""
+        Match.objects.filter(pk=self.match.pk).update(
+            state=Match.SCHEDULED, scheduled_time=timezone.now() + timedelta(hours=1))
         detail_url = reverse('tournaments:match_detail', kwargs={
             'slug': self.tournament.slug,
             'match_id': self.match.id,
@@ -507,6 +428,37 @@ class MatchDetailViewTests(TestCase):
                 poll_id=f'match-{self.match.id}-winner',
             ).exists()
         )
+
+
+    def test_match_center_fan_pulse_closes_at_kickoff(self):
+        """TA-08: a prediction is refused once the match has started (the fixture match is live)."""
+        self.client.login(username='spectator', password='pass123')
+        detail = self.client.get(reverse('tournaments:match_detail', kwargs={
+            'slug': self.tournament.slug, 'match_id': self.match.id}))
+        poll = detail.context['match_poll']
+        self.assertFalse(poll['open'])
+        self.assertFalse(poll['viewer_can_vote'])
+        response = self.client.post(
+            reverse('tournaments:match_center_fan_pulse_vote', kwargs={
+                'slug': self.tournament.slug, 'match_id': self.match.id}),
+            data=json.dumps({'option_id': poll['options'][0]['id']}),
+            content_type='application/json',
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertFalse(TournamentFanPredictionVote.objects.filter(user=self.spectator).exists())
+
+
+    def test_match_completed_notification_names_the_winner(self):
+        """Players saw "Winner: Participant 170"; the notification uses the public name."""
+        from apps.tournaments.signals import _winner_display_name
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        self.tournament.participation_type = Tournament.SOLO
+        Registration.objects.create(tournament=self.tournament, user=self.participant1, status=Registration.CONFIRMED)
+        self.match.winner_id = self.participant1.id
+        expected = ParticipantIdentityService.for_match_participants(
+            self.tournament, [self.participant1.id])[self.participant1.id]['name']
+        self.assertEqual(_winner_display_name(self.match), expected)
+        self.assertNotIn('Participant ', _winner_display_name(self.match))
 
 
 class TournamentResultsViewTests(TestCase):
@@ -721,21 +673,6 @@ class QueryOptimizationTests(TestCase):
                 state=Match.SCHEDULED,
                 scheduled_time=timezone.now() + timedelta(hours=i)
             )
-
-    def test_bracket_view_uses_prefetch_related(self):
-        """Test that bracket view uses prefetch_related for matches."""
-        url = reverse('tournaments:bracket', kwargs={'slug': self.tournament.slug})
-        
-        # Verify query count stays bounded (avoid regressions/N+1).
-        with CaptureQueriesContext(connection) as queries:
-            response = self.client.get(url)
-        
-        self.assertEqual(response.status_code, 200)
-        self.assertLessEqual(
-            len(queries),
-            12,
-            f"Too many bracket view queries ({len(queries)}). Expected <= 12.",
-        )
 
     def test_match_detail_uses_select_related(self):
         """Test that match detail view uses select_related."""

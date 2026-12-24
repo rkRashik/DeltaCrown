@@ -15,7 +15,7 @@ from dataclasses import dataclass
 
 from apps.organizations.models import Team, TeamMembership, TeamInvite, TeamMembershipEvent
 from apps.organizations.choices import MembershipStatus, MembershipEventType, TeamStatus
-from apps.organizations.services.roster_capacity import roster_full_message
+from apps.organizations.services.roster_capacity import roster_full_message, roster_locked_message
 
 User = get_user_model()
 
@@ -406,7 +406,7 @@ class TeamInviteService:
             raise InviteNotFoundError("Invite was withdrawn")
 
         _assert_no_active_game_membership(membership.user, membership.team)
-        full = roster_full_message(membership.team, membership.role)
+        full = roster_locked_message(membership.team, membership.user) or roster_full_message(membership.team, membership.role)
         if full:
             raise InviteRosterFullError(full)
         

@@ -27,7 +27,7 @@
     return `<div class="olb-r ${cls}" data-p="${esc(p.name)}"><span class="olb-sd${seed.slice(1) === '1' ? ' is-g' : ''}">${esc(seed)}</span>${avatar(p)}<span class="olb-nm" title="${esc(p.name)}">${esc(p.name)}</span>${p.me ? '<span class="olb-you">You</span>' : ''}${cls === 'is-w' ? I.check : ''}<span class="olb-sc">${score == null ? '' : esc(score)}</span></div>`;
   }
   function card(m, opts) {
-    const st = m.state === 'ft' ? '<span class="olb-ft">Full time</span>'
+    const st = m.state === 'ft' ? `<span class="olb-ft">${esc(m.end || 'Full time')}</span>`
       : m.state === 'live' ? '<span class="olb-lv">Live</span>'
         : m.state === 'review' ? '<span class="olb-rv">Awaiting result</span>' : `<span>${esc(m.when)}</span>`;
     const cls = (i) => (!m.win ? '' : m.win === i ? 'is-w' : 'is-l');

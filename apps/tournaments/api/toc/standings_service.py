@@ -248,6 +248,11 @@ class TOCStandingsService:
                 "standings": rows,
             })
 
+        if not group_standings and tournament.format == Tournament.SWISS:
+            swiss = TOCStandingsService._swiss_table(tournament)
+            if swiss:
+                group_standings.append(swiss)
+
         # Overall summary
         total_teams = sum(len(gs["standings"]) for gs in group_standings)
         total_advancing = sum(gs["qualify_count"] for gs in group_standings)
@@ -287,6 +292,14 @@ class TOCStandingsService:
         else:
             bracket_standings = None
 
+        # Last card: the group leader means little once the knockout runs, so show the round in
+        # play (or the champion) instead.
+        focus_label, focus_value = "Current Leader", leader
+        if bracket_standings and bracket_standings.get("champion"):
+            focus_label, focus_value = "Champion", bracket_standings["champion"]
+        elif bracket_standings and bracket_standings.get("current_round"):
+            focus_label, focus_value = "Now Playing", bracket_standings["current_round"]
+
         return {
             "groups": group_standings,
             "stages": stage_list,
@@ -300,12 +313,108 @@ class TOCStandingsService:
                 "completed_matches": completed_matches,
                 "completion_pct": completion_pct,
                 "leader": leader,
+                "focus_label": focus_label,
+                "focus_value": focus_value,
+                "unit_label": "Teams" if tournament.participation_type != "solo" else "Players",
             },
         }
 
     @staticmethod
+    def _swiss_table(tournament: Tournament) -> Optional[dict]:
+        """Swiss keeps its table in the Swiss bracket, not in groups: show it as one table (score = wins)."""
+        from apps.tournaments.models.bracket import Bracket
+        from apps.tournaments.services.swiss_service import SwissService
+        bracket = Bracket.objects.filter(tournament=tournament, format=Bracket.SWISS).first()
+        if bracket is None:
+            return None
+        rows_in = SwissService.get_standings(bracket)
+        solo = tournament.participation_type == "solo"
+        ids = {r.get("id") for r in rows_in if r.get("id")}
+        name_map = TOCStandingsService._build_name_map(set() if solo else ids, ids if solo else set())
+        rows = []
+        for rank, r in enumerate(rows_in, start=1):
+            pid, wins, losses = r.get("id"), r.get("wins", 0), r.get("losses", 0)
+            played = wins + losses
+            rows.append({
+                "id": pid, "rank": rank, "team_id": None if solo else pid, "user_id": pid if solo else None,
+                "name": name_map.get(("user" if solo else "team", pid), r.get("name") or f"#{pid}"),
+                "matches_played": played, "wins": wins, "draws": 0, "losses": losses, "points": wins,
+                "goals_for": 0, "goals_against": 0, "goal_difference": 0, "rounds_won": 0, "rounds_lost": 0,
+                "round_difference": 0, "kills": 0, "deaths": 0, "assists": 0, "kda": 0, "placement_points": 0,
+                "avg_placement": 0, "total_score": 0, "game_stats": {"buchholz": r.get("buchholz", 0)},
+                "is_advancing": False, "is_eliminated": False, "qualification_zone": "active",
+                "win_rate": round(wins / played * 100, 1) if played else 0, "form": [],
+            })
+        if not rows:
+            return None
+        structure = bracket.bracket_structure or {}
+        return {
+            "group_id": "", "group_name": f"Swiss table · Round {structure.get('current_round', 1)} of {bracket.total_rounds}",
+            "stage_role": "primary", "qualify_count": 0, "points_system": {"win": 1, "draw": 0, "loss": 0},
+            "tiebreaker_rules": ["buchholz"], "match_format": "bo1", "standings": rows,
+        }
+
+    @staticmethod
     def _get_bracket_standings(tournament: Tournament) -> Optional[dict]:
-        """Build knockout bracket standings from BracketNodes and their matches."""
+        """Knockout standings. Single elimination and Group + Playoff use the shared bracket model
+        (same codes, names and seeds as Detail and Hub); byes are listed as players waiting in the
+        next round, not as pending matches."""
+        try:
+            from apps.tournaments.services import bracket_view_model
+            vm = bracket_view_model.build(tournament)
+        except Exception:
+            logger.exception("standings: bracket model failed for tournament %s", tournament.pk)
+            vm = None
+        if vm:
+            return TOCStandingsService._bracket_standings_from_model(tournament, vm)
+        return TOCStandingsService._legacy_bracket_standings(tournament)
+
+    @staticmethod
+    def _bracket_standings_from_model(tournament: Tournament, vm: dict) -> dict:
+        def side(p):
+            if p.get("name"):
+                return f"{p['name']} ({p['seed']})" if p.get("seed") else p["name"]
+            return p.get("tbd") or "To be decided"
+
+        state_word = {"ft": "completed", "live": "live", "review": "pending_result", "up": "scheduled", "tba": "waiting"}
+        rounds, total, done, current = [], 0, 0, ""
+        for r in vm["rounds"]:
+            matches, byes = [], []
+            for it in r["items"]:
+                if it["kind"] == "bye":
+                    p = it.get("p") or {}
+                    byes.append({"name": side(p), "note": it.get("note") or ""})
+                    continue
+                total += 1
+                done += it["state"] == "ft"
+                matches.append({
+                    "code": it.get("code") or "",
+                    "match_id": it.get("mid"),
+                    "participant1_name": side(it["a"]),
+                    "participant2_name": side(it["b"]),
+                    "score1": it.get("sa"), "score2": it.get("sb"),
+                    "winner": "p1" if it.get("win") == 1 else "p2" if it.get("win") == 2 else "",
+                    "match_state": state_word.get(it["state"], it["state"]),
+                    "when": it.get("when") or "",
+                    "next": it.get("next") or "",
+                    "round_label": r["name"],
+                })
+            if not current and r["status"] in ("now", "live"):
+                current = r["name"]
+            rounds.append({"round": r["n"], "round_label": r["name"], "status": r["status"],
+                           "matches": matches, "byes": byes})
+        champion = (vm.get("champion") or {}).get("name") or ""
+        return {
+            "format": "single-elimination", "model": "tree",
+            "total_rounds": len(rounds), "is_finalized": bool(champion),
+            "rounds": rounds, "total_matches": total, "completed_matches": done,
+            "completion_pct": round(done / total * 100) if total else 0,
+            "current_round": current, "champion": champion,
+        }
+
+    @staticmethod
+    def _legacy_bracket_standings(tournament: Tournament) -> Optional[dict]:
+        """Node-by-node standings for brackets the shared model does not draw (double elimination)."""
         try:
             from apps.brackets.models import Bracket, BracketNode
         except ImportError:

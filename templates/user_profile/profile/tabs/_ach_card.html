@@ -1,11 +1,11 @@
-<div class="ach-row relative rounded-2xl border {{ border_cls }} overflow-hidden
+<div class="ach-row ach-surface relative rounded-2xl border {{ border_cls }} overflow-hidden
      {% if ach.is_hidden %}opacity-35{% elif ach.is_featured %}ring-1 ring-z-gold/30{% endif %}"
      data-ach-type="{% if ach.is_hidden %}hidden{% else %}{{ card_class }}{% endif %}"
      data-reg-id="{{ ach.registration_id }}"
      data-game-slug="{{ ach.game_slug|default:'' }}"
      data-is-hidden="{{ ach.is_hidden|yesno:'true,false' }}"
      data-is-featured="{{ ach.is_featured|yesno:'true,false' }}"
-     style="background:linear-gradient(145deg,rgba(14,14,20,.93) 0%,rgba(8,8,12,.97) 100%)">
+     >
   <div class="absolute inset-0 bg-gradient-to-br {{ bg_cls }} to-transparent pointer-events-none"></div>
   {% if ach.is_featured and not ach.is_hidden %}
   <div class="absolute top-0 right-0 w-16 h-16 bg-z-gold/6 rounded-bl-3xl pointer-events-none"></div>
@@ -15,7 +15,9 @@
     {# Icon #}
     <div class="shrink-0 w-11 h-11 rounded-xl {{ icon_cls }} border flex items-center justify-center text-xl shadow-sm mt-0.5">
       {% if ach.is_hidden %}<i class="fa-solid fa-eye-slash text-sm"></i>
-      {% else %}{{ trophy_emoji }}{% endif %}
+      {% elif card_class == 'winner' %}<i class="fa-solid fa-trophy text-base" aria-hidden="true"></i>
+      {% elif card_class == 'placement' %}<i class="fa-solid fa-medal text-base" aria-hidden="true"></i>
+      {% else %}<i class="fa-solid fa-flag text-sm" aria-hidden="true"></i>{% endif %}
     </div>
 
     {# Content #}
@@ -28,14 +30,13 @@
           </div>
           <div class="flex items-center gap-1.5 mt-0.5 flex-wrap">
             {% if ach.team_name %}
-            <span class="text-[10px] text-gray-400">{{ ach.team_name }}</span>
+            <span class="text-[10px] text-gray-400 w-full">{{ ach.team_name }}</span>
             {% endif %}
             {% if ach.date_formatted %}
-            {% if ach.team_name %}<span class="text-gray-700">&middot;</span>{% endif %}
             <span class="text-[10px] text-gray-500">{{ ach.date_formatted }}</span>
             {% endif %}
             {% if ach.tournament_tier_display %}
-            <span class="text-gray-700">&middot;</span>
+            {% if ach.date_formatted %}<span class="text-gray-700">&middot;</span>{% endif %}
             <span class="text-[9px] text-gray-500 font-semibold uppercase">{{ ach.tournament_tier_display }}</span>
             {% endif %}
           </div>

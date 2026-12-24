@@ -721,3 +721,9 @@ a.dx-li:hover { background: var(--d-seg); }
   .dx-dlg--img { margin: auto; border-radius: 20px; width: calc(100vw - 20px); }
   .dx-foot { padding-bottom: 150px; }
 }
+
+/* Tab bar: the tabs keep their room; the sticky event title shrinks first, then hides (eight tabs with Stats). */
+.dx-tabs__l { flex: 0 1 auto; min-width: 0; }
+.dx-tabs__mini { flex: 0 1000 auto; min-width: 0; }
+.dx-tabs__mini b { min-width: 0; }
+@media (max-width: 1280px) { .dx-tabs__mini b { display: none; } }

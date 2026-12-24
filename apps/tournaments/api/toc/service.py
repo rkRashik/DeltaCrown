@@ -461,14 +461,32 @@ class TOCService:
             )
             .order_by('scheduled_time')[:5]
         )
+        upcoming = list(upcoming)
+        # Knockout rows use the bracket's code, round name and display names (P3 · Playoff Round).
+        ko = {}
+        if any(m.bracket_id for m in upcoming):
+            try:
+                from apps.tournaments.services import bracket_view_model
+                vm = bracket_view_model.build(tournament) or {}
+                for rnd in vm.get('rounds') or []:
+                    for it in rnd.get('items') or []:
+                        if it.get('kind') == 'match' and it.get('mid'):
+                            ko[it['mid']] = (it, rnd.get('name') or '')
+            except Exception:
+                ko = {}
         result = []
         for m in upcoming:
+            item, round_name = ko.get(m.id, (None, ''))
+            a = (item or {}).get('a') or {}
+            b = (item or {}).get('b') or {}
             result.append({
                 'id': m.id,
                 'match_number': m.match_number,
                 'round_number': m.round_number,
-                'participant1_name': m.participant1_name or 'TBD',
-                'participant2_name': m.participant2_name or 'TBD',
+                'code': (item or {}).get('code') or '',
+                'round_name': round_name,
+                'participant1_name': a.get('name') or m.participant1_name or 'TBD',
+                'participant2_name': b.get('name') or m.participant2_name or 'TBD',
                 'scheduled_time': m.scheduled_time.isoformat() if m.scheduled_time else None,
                 'state': m.state,
             })
@@ -643,7 +661,7 @@ class TOCService:
             # For GROUP_PLAYOFF, split live into two sub-phases
             if fmt == 'group_playoff':
                 steps.append({'key': 'group_stage_live', 'label': 'Group Stage', 'icon': 'users'})
-                steps.append({'key': 'generate_playoffs', 'label': 'Playoffs', 'icon': 'trophy'})
+                steps.append({'key': 'generate_playoffs', 'label': 'Knockout draw', 'icon': 'trophy'})
                 steps.append({'key': 'knockout_live', 'label': 'Knockout', 'icon': 'swords'})
             else:
                 steps.append({'key': 'live', 'label': 'Live', 'icon': 'radio'})
@@ -961,6 +979,10 @@ class TOCService:
             completed=models.Count('id', filter=models.Q(state=Match.COMPLETED)),
             scheduled=models.Count('id', filter=models.Q(state=Match.SCHEDULED)),
             forfeits=models.Count('id', filter=models.Q(state='forfeit')),
+            # Both sides known but no kick-off time: next-round matches made when a winner advances (TA-10)
+            unscheduled=models.Count('id', filter=models.Q(
+                state=Match.SCHEDULED, scheduled_time__isnull=True,
+                participant1_id__isnull=False, participant2_id__isnull=False)),
             avg_dur=models.Avg(
                 models.F('completed_at') - models.F('started_at'),
                 filter=models.Q(
@@ -976,6 +998,7 @@ class TOCService:
             'completed': agg.get('completed') or 0,
             'scheduled': agg.get('scheduled') or 0,
             'forfeits': agg.get('forfeits') or 0,
+            'unscheduled': agg.get('unscheduled') or 0,
             'avg_dur': agg.get('avg_dur'),
         }
 

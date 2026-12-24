@@ -7,7 +7,7 @@
     <div class="flex justify-between items-center mb-5">
         <h3 class="text-gray-400 font-bold text-xs uppercase tracking-widest flex items-center gap-2">
             <i class="fa-solid fa-chart-pie text-z-cyan" aria-hidden="true"></i> Match stats
-            {% if stats_ctx.is_fallback %}<span class="text-[9px] text-gray-600 normal-case tracking-normal font-normal">based on completed matches</span>{% endif %}
+            {% if stats_ctx.is_fallback %}<span class="hidden sm:inline text-[9px] text-gray-600 normal-case tracking-normal font-normal">based on completed matches</span>{% endif %}
         </h3>
         <button data-profile-tab-target="career" class="text-[10px] text-gray-500 hover:text-z-cyan transition font-medium flex items-center gap-1 cursor-pointer" tabindex="0" aria-label="View full career stats">
             Career <i class="fa-solid fa-arrow-right" aria-hidden="true"></i>

@@ -47,6 +47,12 @@ logger = logging.getLogger(__name__)
 # Full-time screen stats beyond the form's own fields; read from the result screenshot and shown in the Match Center.
 _FOOTBALL_EXTRA_STATS = ('passes_attempted', 'fouls', 'offsides', 'corner_kicks', 'free_kicks', 'crosses',
                          'interceptions', 'tackles', 'saves')
+# Every stat on the eFootball full-time screen, with the largest value accepted.
+_FOOTBALL_STAT_LIMITS = {
+    'possession_pct': 100, 'shots': 99, 'shots_on_target': 99, 'passes_completed': 9999,
+    'pass_accuracy_pct': 100, 'passes_attempted': 9999,
+    **{key: 999 for key in _FOOTBALL_EXTRA_STATS if key != 'passes_attempted'},
+}
 
 
 _PURE_KNOCKOUT_FORMATS = frozenset({
@@ -199,6 +205,15 @@ class TOCMatchesService:
             )
             for m in page_matches
         ]
+        # Same codes the bracket draws (P3, QF1, Final) so the TOC, bracket and Match Center agree.
+        try:
+            from apps.tournaments.services.bracket_view_model import match_codes
+            codes = match_codes(tournament) if any(m.bracket_id for m in page_matches) else {}
+        except Exception:
+            codes = {}
+        for row in matches:
+            row['match_code'] = codes.get(row.get('id'), '')
+        cls._add_display_identities(tournament, matches)
 
         # Determine current tournament stage
         current_stage = None
@@ -311,6 +326,7 @@ class TOCMatchesService:
         winner_side: Optional[Any] = None,
         football_stats: Optional[Dict[str, Any]] = None,
         admin_note: str = "",
+        potm: Optional[int] = None,
     ) -> Dict[str, Any]:
         # Lock the feeder row so two concurrent corrections serialize (the second sees the first's winner).
         match = Match.objects.select_for_update().get(pk=match_id, tournament=tournament)
@@ -368,6 +384,15 @@ class TOCMatchesService:
         )
         if football_stats is not None:
             cls._persist_football_stats(updated, football_stats, user_id=user_id)
+        if potm is not None:  # Player of the match: 0 clears the pick (the winner is shown), 1 or 2 picks a side
+            updated.refresh_from_db(fields=['lobby_info'])
+            info = dict(updated.lobby_info or {})
+            if potm in (1, 2):
+                info['potm'] = potm
+            else:
+                info.pop('potm', None)
+            updated.lobby_info = info
+            updated.save(update_fields=['lobby_info'])
         detail = f'Result {p1_score}-{p2_score} recorded.'
         if admin_note:
             detail += ' Reason: ' + str(admin_note).strip()[:500]
@@ -397,28 +422,35 @@ class TOCMatchesService:
                     parsed = int(fallback)
                 return max(minimum, min(maximum, parsed))
 
-            return {
+            team = {
                 'display_name': str(side_payload.get('display_name') or '').strip()[:80],
                 'goals': _int_clamped(side_payload.get('goals'), fallback=score_fallback, maximum=99),
                 'penalties': _int_clamped(side_payload.get('penalties'), fallback=0, maximum=99),
-                'possession_pct': _int_clamped(side_payload.get('possession_pct'), maximum=100),
-                'shots': _int_clamped(side_payload.get('shots'), maximum=99),
-                'shots_on_target': _int_clamped(side_payload.get('shots_on_target'), maximum=99),
-                'passes_completed': _int_clamped(side_payload.get('passes_completed'), maximum=9999),
-                'pass_accuracy_pct': _int_clamped(side_payload.get('pass_accuracy_pct'), maximum=100),
-                **{key: _int_clamped(side_payload[key], maximum=9999 if key == 'passes_attempted' else 999)
-                   for key in _FOOTBALL_EXTRA_STATS if key in side_payload},
             }
+            # Only the stats that were entered, so "not recorded" never reads as zero in tournament totals.
+            for key, maximum in _FOOTBALL_STAT_LIMITS.items():
+                if side_payload.get(key) not in (None, ''):
+                    team[key] = _int_clamped(side_payload[key], maximum=maximum)
+            attempted, completed = team.get('passes_attempted'), team.get('passes_completed')
+            if attempted and completed is not None and completed <= attempted:
+                team['pass_accuracy_pct'] = round(completed * 100 / attempted)
+            return team
 
         team1 = _team(payload.get('team1'), match.participant1_score or 0)
         team2 = _team(payload.get('team2'), match.participant2_score or 0)
+        # ft = full time, aet = after extra time, pens = shoot-out (scores level, shoot-out decides).
+        decided_by = str(payload.get('decided_by') or '').lower()
+        if decided_by not in ('ft', 'aet', 'pens'):
+            decided_by = 'pens' if payload.get('has_penalties') or team1['penalties'] or team2['penalties'] else 'ft'
+        if decided_by != 'pens':
+            team1['penalties'] = team2['penalties'] = 0
 
         lobby_info = dict(match.lobby_info or {})
         lobby_info['football_stats'] = {
             'team1': team1,
             'team2': team2,
-            'has_penalties': bool(payload.get('has_penalties'))
-                or team1['penalties'] > 0 or team2['penalties'] > 0,
+            'has_penalties': decided_by == 'pens',
+            'decided_by': decided_by,
             'updated_at': timezone.now().isoformat(),
             'updated_by': int(user_id) if user_id else None,
         }
@@ -1077,12 +1109,10 @@ class TOCMatchesService:
         except Exception:
             pass
 
+        match_row = cls._serialize_match(match, canonical_view=_detail_canonical_view, tournament=tournament)
+        cls._add_display_identities(tournament, [match_row])
         return {
-            'match': cls._serialize_match(
-                match,
-                canonical_view=_detail_canonical_view,
-                tournament=tournament,
-            ),
+            'match': match_row,
             'submissions': subs_data,
             'media': media_data,
             'disputes': disputes,
@@ -1610,6 +1640,31 @@ class TOCMatchesService:
         return f'user-{uid}'
 
     # ── Private serializer ───────────────────────────────────
+
+    @staticmethod
+    def _add_display_identities(tournament, rows):
+        """Show display names and group seeds (A1, C2) instead of usernames (TCR-09).
+        participant*_name keeps the stored name in raw_participant*_name."""
+        pids = {r.get(k) for r in rows for k in ('participant1_id', 'participant2_id') if r.get(k)}
+        if not pids:
+            return
+        try:
+            from apps.tournaments.services.participant_identity import ParticipantIdentityService
+            from apps.tournaments.services.bracket_view_model import _seeds
+            idents = ParticipantIdentityService.for_match_participants(tournament, pids)
+            seeds = _seeds(tournament, pids)
+        except Exception:
+            logger.exception("match identities failed for tournament %s", getattr(tournament, 'pk', None))
+            return
+        for r in rows:
+            for n in (1, 2):
+                pid = r.get(f'participant{n}_id')
+                name = (idents.get(pid) or {}).get('name')
+                if name:
+                    if r.get('winner_name') and r.get('winner_name') == r.get(f'participant{n}_name'):
+                        r['winner_name'] = name
+                    r[f'participant{n}_name'] = name
+                r[f'participant{n}_seed'] = seeds.get(pid, '')
 
     @classmethod
     def _serialize_match(

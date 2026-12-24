@@ -9,16 +9,21 @@
   var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
   /* Old #hash links (notifications, bookmarks) land on the right new place. */
-  var LEGACY = { command: 'home', 'join-requests': 'roster', training: 'compete', competition: 'compete', history: 'compete', achievements: 'compete',
-    community: 'profile', discord: 'profile', sponsors: 'profile', store: 'profile', treasury: 'settings', guide: 'settings' };
+  var LEGACY = { command: 'home', 'join-requests': 'roster', competition: 'compete', history: 'activity', achievements: 'trophies',
+    guide: 'home', tools: 'home', 'team-profile': 'profile' };
   var tabs = $$('[data-hq-tab]'), panels = $$('[data-hq-panel]');
   function show(name) {
     name = LEGACY[name] || name;
     if (!panels.some(function (p) { return p.dataset.hqPanel === name; })) name = 'home';
     panels.forEach(function (p) { p.hidden = p.dataset.hqPanel !== name; });
     tabs.forEach(function (t) { if (t.dataset.hqTab === name) t.setAttribute('aria-current', 'page'); else t.removeAttribute('aria-current'); });
+    root.dataset.tab = name;
+    var more = $('[data-hq-more]'), mo = document.getElementById('hq-more');
+    if (more) more.classList.toggle('is-on', !!(mo && $('[data-hq-tab="' + name + '"]', mo)));
+    if (mo && mo.open) mo.close();
     if (location.hash.slice(1) !== name) history.replaceState(null, '', '#' + name);
     window.scrollTo({ top: 0 });
+    document.dispatchEvent(new CustomEvent('hq:show', { detail: name }));
   }
   tabs.forEach(function (t) { t.addEventListener('click', function () { show(t.dataset.hqTab); }); });
   $$('[data-hq-go]').forEach(function (b) { b.addEventListener('click', function () { show(b.dataset.hqGo); }); });
@@ -26,17 +31,76 @@
 
   var toastEl = $('[data-hq-toast]'), toastT;
   function toast(msg, bad) {
+    // Shared engine: same look as every other page and it stays above open sheets (top layer).
+    if (window.DCToast) { window.DCToast.show(msg, bad ? 'error' : 'success'); return; }
     toastEl.textContent = msg; toastEl.classList.toggle('is-bad', !!bad); toastEl.hidden = false;
     clearTimeout(toastT); toastT = setTimeout(function () { toastEl.hidden = true; }, 3200);
   }
-  function api(path, body) {
-    return fetch(API + path, { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
+  function api(path, body, method) {
+    return fetch(API + path, { method: method || 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': CSRF, 'Content-Type': 'application/json' }, body: JSON.stringify(body || {}) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.success === false) throw new Error(d.error || d.message || 'Something went wrong. Try again.'); return d; }); });
+  }
+  function get(path) {
+    return fetch(API + path, { credentials: 'same-origin', headers: { Accept: 'application/json' } })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.success === false) { var e = new Error(d.error || d.message || 'Something went wrong. Try again.'); e.status = r.status; throw e; } return d; }); });
   }
   function busy(btn, work) {
     btn.disabled = true;
     return work.then(function (d) { btn.disabled = false; return d; }, function (e) { btn.disabled = false; toast(e.message, true); throw e; });
   }
+  /* A styled confirm instead of the browser's: o = { title, text, ok, tone, typed }. Resolves true or false. */
+  function ask(o) {
+    var d = document.getElementById('hq-confirm');
+    return new Promise(function (resolve) {
+      var ok = $('[data-c-ok]', d), no = $('[data-c-cancel]', d), box = $('[data-c-typed]', d), input = $('[data-c-input]', d), done = false;
+      $('[data-c-title]', d).textContent = o.title; $('[data-c-text]', d).textContent = o.text || '';
+      ok.textContent = o.ok || 'Confirm'; ok.className = 'hq-btn ' + (o.tone === 'go' ? 'hq-btn--go' : 'is-bad');
+      box.hidden = !o.typed; input.value = ''; ok.disabled = !!o.typed;
+      if (o.typed) $('[data-c-typed-l]', d).textContent = 'Type "' + o.typed + '" to confirm';
+      function finish(v) { if (done) return; done = true; ok.onclick = no.onclick = input.oninput = d.onclose = null; if (d.open) d.close(); resolve(v); }
+      ok.onclick = function () { finish(true); }; no.onclick = function () { finish(false); }; d.onclose = function () { finish(false); };
+      input.oninput = function () { ok.disabled = input.value.trim() !== o.typed; };
+      d.showModal(); (o.typed ? input : no).focus();
+    });
+  }
+  /* A saved form shows its values as plain text with an Edit button, so nothing stays open to change by accident. */
+  function lockable(form, startLocked) {
+    var submit = $('[type=submit]', form); if (!submit || form.dataset.hqLockReady) return;
+    form.dataset.hqLockReady = '1';
+    var bar = document.createElement('div'); bar.className = 'hq-form__r hq-lockbar';
+    submit.parentNode.insertBefore(bar, submit); bar.appendChild(submit);
+    function mk(label) { var b = document.createElement('button'); b.type = 'button'; b.className = 'hq-btn'; b.textContent = label; bar.insertBefore(b, submit); return b; }
+    var saved = document.createElement('span'); saved.className = 'hq-chip is-go'; saved.textContent = 'Saved'; bar.insertBefore(saved, submit);
+    var edit = mk('Edit'), cancel = mk('Cancel'), snap = [];
+    function fields() { return $$('input:not([type=hidden]), select, textarea', form).filter(function (f) { return !bar.contains(f); }); }
+    function set(locked) {
+      form.classList.toggle('is-locked', locked);
+      fields().forEach(function (f) {
+        f.disabled = locked;
+        if (locked && !f.value && f.placeholder !== undefined && f.type !== 'checkbox') { if (f.dataset.ph === undefined) f.dataset.ph = f.placeholder; f.placeholder = 'Not set'; }
+        else if (!locked && f.dataset.ph !== undefined) { f.placeholder = f.dataset.ph; delete f.dataset.ph; }
+      });
+      submit.hidden = locked; cancel.hidden = locked; edit.hidden = !locked; saved.hidden = !locked;
+    }
+    edit.onclick = function () { snap = fields().map(function (f) { return f.value; }); set(false); var f = fields()[0]; if (f) f.focus(); };
+    cancel.onclick = function () { fields().forEach(function (f, i) { f.value = snap[i]; }); set(true); };
+    form.addEventListener('hq:saved', function () { set(true); });
+    set(!!startLocked);
+  }
+  $$('[data-hq-lockable]').forEach(function (f) { lockable(f, f.dataset.hqLockable === 'locked'); });
+  /* Countdown on the next-match card */
+  $$('[data-hq-count]').forEach(function (el) {
+    var t = new Date(el.dataset.hqCount);
+    function tick() {
+      var ms = t - Date.now(); if (isNaN(t)) { el.hidden = true; return; }
+      if (ms < -3 * 3600000) { el.hidden = true; return; }
+      if (ms <= 0) { el.textContent = 'Starting now'; return; }
+      var m = Math.floor(ms / 60000), d = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
+      el.textContent = 'Starts in ' + (d ? d + ' d ' + h + ' h' : h ? h + ' h ' + (m % 60) + ' min' : m + ' min');
+    }
+    tick(); setInterval(tick, 30000);
+  });
+  window.HQ = { member: function () { return member; }, root: root, api: api, get: get, busy: busy, toast: toast, show: show, ask: ask, lockable: lockable, API: API, CSRF: CSRF, $: $, $$: $$ };
   function reloadSoon() { setTimeout(function () { location.reload(); }, 500); }
 
   /* Sheets */
@@ -68,8 +132,11 @@
       busy(e.currentTarget, api('members/' + member.id + '/role/', body)).then(function () { toast('Saved'); reloadSoon(); }, function () {});
     });
     $('[data-m-remove]', msheet).addEventListener('click', function (e) {
-      if (!confirm('Remove ' + member.name + ' from the team?')) return;
-      busy(e.currentTarget, api('members/' + member.id + '/remove/')).then(function () { toast('Removed'); reloadSoon(); }, function () {});
+      var btn = e.currentTarget;
+      msheet.close();
+      ask({ title: 'Remove ' + member.name + '?', text: 'They lose access to the team right away. You can invite them again later.', ok: 'Remove from team' }).then(function (yes) {
+        if (yes) busy(btn, api('members/' + member.id + '/remove/')).then(function () { toast('Removed'); reloadSoon(); }, function () {});
+      });
     });
   }
 
@@ -106,9 +173,36 @@
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       var body = {}; new FormData(f).forEach(function (v, k) { body[k] = v; });
-      busy($('[type=submit]', f), api('settings/', body)).then(function () { toast('Saved'); }, function () {});
+      busy($('[type=submit]', f), api('settings/', body)).then(function () { toast('Saved'); f.dispatchEvent(new Event('hq:saved')); }, function () {});
     });
   });
+  /* Logo and banner upload, team colours */
+  $$('[data-hq-upload]').forEach(function (inp) {
+    inp.addEventListener('change', function () {
+      var file = inp.files && inp.files[0], type = inp.dataset.hqUpload;
+      inp.value = '';
+      if (!file) return;
+      if (!/^image\//.test(file.type)) { toast('Choose an image file.', true); return; }
+      if (file.size > 5 * 1024 * 1024) { toast('That image is over 5 MB.', true); return; }
+      var fd = new FormData(); fd.append('type', type); fd.append('file', file);
+      toast('Uploading…');
+      fetch(API + 'media/', { method: 'POST', credentials: 'same-origin', headers: { 'X-CSRFToken': CSRF }, body: fd })
+        .then(function (r) { return r.json().catch(function () { return {}; }).then(function (d) { if (!r.ok || d.error) throw new Error(d.error || 'Upload failed. Try again.'); return d; }); })
+        .then(function (d) {
+          var url = d.url ? d.url + (d.url.indexOf('?') > -1 ? '&' : '?') + 't=' + Date.now() : URL.createObjectURL(file);
+          if (type === 'banner') { var b = $('[data-hq-banner]'); b.style.backgroundImage = 'url("' + url + '")'; var e = $('span:not(.hq-banner__logo)', b); if (e) e.remove(); var hb = $('[data-hq-banner-bg]'); if (hb) hb.style.backgroundImage = 'url("' + url + '")'; }
+          else { $$('[data-hq-logo], .hq-crest').forEach(function (el) { el.innerHTML = '<img src="' + url + '" alt="">'; }); }
+          toast(d.message || 'Saved');
+        }, function (err) { toast(err.message, true); });
+    });
+  });
+  var saveColors = $('[data-hq-save-colors]');
+  if (saveColors) saveColors.addEventListener('click', function () {
+    var box = $('[data-hq-colors]');
+    busy(saveColors, api('profile/', { primary_color: $('[name=primary_color]', box).value.toUpperCase(), accent_color: $('[name=accent_color]', box).value.toUpperCase() }))
+      .then(function () { toast('Colours saved'); }, function () {});
+  });
+
   $$('[data-hq-toggle]').forEach(function (i) {
     i.addEventListener('change', function () {
       var body = {}; body[i.dataset.hqToggle] = i.checked;
@@ -129,15 +223,16 @@
   /* Danger zone */
   var leave = $('[data-hq-leave]');
   if (leave) leave.addEventListener('click', function () {
-    if (!confirm('Leave this team?')) return;
-    busy(leave, api('leave/')).then(function () { location.href = '/teams/'; }, function () {});
+    ask({ title: 'Leave this team?', text: 'You lose access to the team and its tools. You can ask to rejoin later.', ok: 'Leave team' }).then(function (yes) {
+      if (yes) busy(leave, api('leave/')).then(function () { location.href = '/teams/'; }, function () {});
+    });
   });
   var dis = $('[data-hq-disband]');
   if (dis) dis.addEventListener('click', function () {
-    var name = document.querySelector('.hq-id h1').textContent.trim();
-    var typed = prompt('This removes the team for everyone. Type "' + name + '" to confirm.');
-    if (typed === null) return;
-    busy(dis, api('disband/', { confirm: typed.trim() })).then(function () { location.href = '/teams/'; }, function () {});
+    var name = document.querySelector('.hq-brand__t b').textContent.trim();
+    ask({ title: 'Disband ' + name + '?', text: 'This removes the team for everyone and cannot be undone.', typed: name, ok: 'Disband team' }).then(function (yes) {
+      if (yes) busy(dis, api('disband/', { confirm: name })).then(function () { location.href = '/teams/'; }, function () {});
+    });
   });
   var tr = document.getElementById('hq-transfer');
   if (tr) $('[data-t-go]', tr).addEventListener('click', function (e) {

@@ -124,9 +124,14 @@ class MatchScoreView(TOCBaseView):
                 status=status.HTTP_400_BAD_REQUEST,
             )
 
+        potm = request.data.get('potm')
+        if potm not in (None, 0, 1, 2):
+            return Response({'error': 'potm must be 0, 1 or 2.'}, status=status.HTTP_400_BAD_REQUEST)
+
         try:
             data = TOCMatchesService.submit_score(
                 match_id=pk,
+                potm=potm,
                 tournament=self.tournament,
                 p1_score=p1_score,
                 p2_score=p2_score,

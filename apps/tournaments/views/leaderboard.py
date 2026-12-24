@@ -6,13 +6,17 @@ FE-T-010: Tournament Leaderboard Page
 
 from django.views.generic import DetailView
 from django.db.models import Q, Count, Case, When, IntegerField
-from django.shortcuts import get_object_or_404
+from django.shortcuts import get_object_or_404, redirect
+from django.urls import reverse
 
 from apps.tournaments.models import Tournament, Match, Registration
 from apps.tournaments.models.group import GroupStanding
 
 
-class TournamentLeaderboardView(DetailView):
+from apps.tournaments.services.competition_display import PublicDisplayGate
+
+class TournamentLeaderboardView(PublicDisplayGate, DetailView):
+    display_key = 'standings'
     """
     FE-T-010: Tournament Leaderboard Page
     
@@ -29,6 +33,13 @@ class TournamentLeaderboardView(DetailView):
         return Tournament.objects.filter(
             is_deleted=False
         ).select_related('game', 'organizer', 'bracket')
+
+    def get(self, request, *args, **kwargs):
+        # One table across groups hides who went through; the Detail Table tab shows each group (TA-07).
+        tournament = get_object_or_404(self.get_queryset(), slug=kwargs.get('slug'))
+        if tournament.format == Tournament.GROUP_PLAYOFF:
+            return redirect(reverse('tournaments:detail', kwargs={'slug': tournament.slug}) + '#standings')
+        return super().get(request, *args, **kwargs)
     
     def get_context_data(self, **kwargs):
         context = super().get_context_data(**kwargs)

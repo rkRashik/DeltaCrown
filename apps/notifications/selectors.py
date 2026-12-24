@@ -472,10 +472,10 @@ def _normalize_notification_type(notification: Notification) -> str:
 def _user_span(username: str) -> str:
     username_clean = str(username or "").lstrip("@")
     if not username_clean:
-        return '<a href="/" class="hl-user" data-inline-link="1" onclick="event.stopPropagation();">@Player</a>'
+        return '<a href="/" class="hl-user" data-inline-link="1">@Player</a>'
     escaped_username = escape(username_clean)
     return (
-        f'<a href="/@{escaped_username}/" class="hl-user" data-inline-link="1" onclick="event.stopPropagation();">'
+        f'<a href="/@{escaped_username}/" class="hl-user" data-inline-link="1">'
         f"@{escaped_username}</a>"
     )
 
@@ -483,13 +483,13 @@ def _user_span(username: str) -> str:
 def _user_span_label(username: str, label: str, include_at: bool = False) -> str:
     username_clean = str(username or "").lstrip("@")
     if not username_clean:
-        return '<a href="/" class="hl-user" data-inline-link="1" onclick="event.stopPropagation();">Player</a>'
+        return '<a href="/" class="hl-user" data-inline-link="1">Player</a>'
     escaped_username = escape(username_clean)
     visible = escape(label or username_clean)
     if include_at and not visible.startswith("@"):
         visible = f"@{visible}"
     return (
-        f'<a href="/@{escaped_username}/" class="hl-user" data-inline-link="1" onclick="event.stopPropagation();">'
+        f'<a href="/@{escaped_username}/" class="hl-user" data-inline-link="1">'
         f"{visible}</a>"
     )
 
@@ -504,10 +504,10 @@ def _team_span(team_name: str, team_slug: str) -> str:
     escaped_slug = escape(team_slug or "")
     if escaped_slug:
         return (
-            f'<a href="/teams/{escaped_slug}/" class="hl-team" data-inline-link="1" onclick="event.stopPropagation();">'
+            f'<a href="/teams/{escaped_slug}/" class="hl-team" data-inline-link="1">'
             f"{escaped_name}</a>"
         )
-    return f'<a href="/teams/" class="hl-team" data-inline-link="1" onclick="event.stopPropagation();">{escaped_name}</a>'
+    return f'<a href="/teams/" class="hl-team" data-inline-link="1">{escaped_name}</a>'
 
 
 def _tourney_span(name: str, slug: str) -> str:
@@ -515,10 +515,10 @@ def _tourney_span(name: str, slug: str) -> str:
     escaped_slug = escape(slug or "")
     if escaped_slug:
         return (
-            f'<a href="/tournaments/{escaped_slug}/hub/" class="hl-tourney" data-inline-link="1" onclick="event.stopPropagation();">'
+            f'<a href="/tournaments/{escaped_slug}/hub/" class="hl-tourney" data-inline-link="1">'
             f"{escaped_name}</a>"
         )
-    return f'<a href="/tournaments/" class="hl-tourney" data-inline-link="1" onclick="event.stopPropagation();">{escaped_name}</a>'
+    return f'<a href="/tournaments/" class="hl-tourney" data-inline-link="1">{escaped_name}</a>'
 
 
 def _org_span(name: str, slug: str) -> str:
@@ -526,10 +526,10 @@ def _org_span(name: str, slug: str) -> str:
     escaped_slug = escape(slug or "")
     if escaped_slug:
         return (
-            f'<a href="/orgs/{escaped_slug}/" class="hl-org" data-inline-link="1" onclick="event.stopPropagation();">'
+            f'<a href="/orgs/{escaped_slug}/" class="hl-org" data-inline-link="1">'
             f"{escaped_name}</a>"
         )
-    return f'<a href="/orgs/" class="hl-org" data-inline-link="1" onclick="event.stopPropagation();">{escaped_name}</a>'
+    return f'<a href="/orgs/" class="hl-org" data-inline-link="1">{escaped_name}</a>'
 
 
 def _resolve_entity_context(

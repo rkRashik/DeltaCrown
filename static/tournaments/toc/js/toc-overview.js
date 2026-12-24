@@ -764,10 +764,10 @@
       }
       const date = match.scheduled_time ? new Date(match.scheduled_time) : null;
       const time = date ? date.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : 'Time pending';
-      action.innerHTML = '<span class="toc-row-icon" aria-hidden="true">M' + _esc(String(match.match_number || '')) +
+      action.innerHTML = '<span class="toc-row-icon" aria-hidden="true">' + _esc(match.code || ('M' + (match.match_number || ''))) +
         '</span><span><strong>' + _esc(match.participant1_name || 'Participant pending') + ' vs ' +
         _esc(match.participant2_name || 'Participant pending') + '</strong><small>' + _esc(time) +
-        (match.round_number ? ' · Round ' + _esc(String(match.round_number)) : '') + '</small></span>' +
+        (match.round_name ? ' · ' + _esc(match.round_name) : match.round_number ? ' · Round ' + _esc(String(match.round_number)) : '') + '</small></span>' +
         (isLive ? '<span class="toc-live-label">Open live match</span>' : '<i data-lucide="chevron-right" aria-hidden="true" class="w-4 h-4"></i>');
       row.append(action);
       list.append(row);

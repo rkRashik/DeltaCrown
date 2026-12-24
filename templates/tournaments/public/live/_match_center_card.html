@@ -14,7 +14,7 @@
       <span class="mcc-state" id="mc-state-pill"><i data-lucide="calendar-clock"></i>{{ core.state_display }}</span>
       {% endif %}
     </div>
-    <p class="mcc-stage" data-mc-subline>{% if group_label %}{{ group_label }} · {% endif %}{{ core.round_label }}{% if core.match_number %} · Match {{ core.match_number }}{% endif %}</p>
+    <p class="mcc-stage" data-mc-subline>{% if group_label %}{{ group_label }} · {% endif %}{{ core.round_label }}{% if core.code %} · {{ core.code }}{% elif core.match_number and not core.in_bracket %} · Match {{ core.match_number }}{% endif %}</p>
 
     {% if is_br_layout %}
     <div class="mcc-vs" style="grid-template-columns:1fr">
@@ -39,7 +39,7 @@
           <span class="mcc-score__sep">–</span>
           <span id="mc-score2"{% if w and w != p2 %} class="is-dim"{% endif %}>{{ core.participant2_score }}</span>
         </div>
-        {% if football.penalties %}<span class="mcc-score__pen">{{ football.penalties.0 }}–{{ football.penalties.1 }} on penalties</span>{% endif %}
+        {% if football.penalties %}<span class="mcc-score__pen">{{ football.penalties.0 }}–{{ football.penalties.1 }} on penalties</span>{% endif %}{% if football.after_extra_time %}<span class="mcc-score__pen">After extra time</span>{% endif %}
         {% elif core.scheduled_time %}
         <div class="mcc-kick">{{ core.scheduled_time|date:"g:i A" }}<small>{{ core.scheduled_time|date:"D, M j" }}</small></div>
         {% else %}

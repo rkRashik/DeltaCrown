@@ -3,6 +3,13 @@
 <section class="s{{ span }} dx-card dx-pad dx-cancel dx-rv"><span class="dx-glyph g-live" style="--gs:52px" aria-hidden="true"><i data-lucide="ban"></i></span>
   <div><b>This event was cancelled</b><p>{{ detail_cta_note|default:'The organizer called it off. Entry fees follow the refund policy in the rules.' }}</p></div></section>
 
+{% elif key == 'private' %}
+<section class="s{{ span }} dx-card dx-pad dx-rv dx-private"><span class="dx-glyph" style="--gs:44px" aria-hidden="true"><i data-lucide="lock"></i></span>
+  <div><b>Results are shared with players</b><p>The organizer keeps fixtures, standings and stats in the player hub for this event.</p></div></section>
+
+{% elif key == 'stars' %}
+<section class="s{{ span }} dx-rv">{% if dx.stats %}{% include "tournaments/partials/_stat_spotlight.html" with boot=dx.stars.boot potm=dx.stars.potm stats_href="#stats" %}{% else %}{% include "tournaments/partials/_stat_spotlight.html" with boot=dx.stars.boot potm=dx.stars.potm %}{% endif %}</section>
+
 {% elif key == 'reg' %}
 <section class="s{{ span }} dx-card dx-pad dx-rv" id="register">
   <div class="dx-regc__top">

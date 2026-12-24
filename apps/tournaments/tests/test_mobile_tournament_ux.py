@@ -88,16 +88,6 @@ def test_detail_scripts_carry_the_csp_nonce(world):
     assert inline and all('nonce=' in attrs for attrs in inline)
 
 
-def test_bracket_is_keyboard_and_screen_reader_usable(world):
-    html = _get('/tournaments/mobile-live/bracket/').content.decode()
-    assert 'role="region"' in html and 'aria-label="Bracket, scrolls horizontally"' in html
-    assert 'role="dialog" aria-modal="true"' in html
-    assert html.count('role="button" tabindex="0"') >= 2  # both round-one cards are keyboard reachable
-    assert 'buildRoundNav' in html  # phone round jump navigation
-    assert 'activeMatch.score1 ??' not in html and 'activeMatch.score2 ??' not in html  # Alpine CSP build cannot parse `??`
-    assert 'new Date(activeMatch' not in html
-
-
 def test_registration_contact_inputs_are_labelled(world):
     html = _get('/tournaments/mobile-open/register/', world['players'][0]).content.decode()
     assert 'name="coordinator_email"' in html

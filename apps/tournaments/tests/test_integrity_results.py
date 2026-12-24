@@ -148,13 +148,12 @@ class TestOL004GroupStandings:
     def test_unconfigured_groups_redirect_not_500(self, client, organizer, game):
         t = _group_tournament(organizer, game, 'it-st-none')
         r = client.get(reverse('tournaments:group_standings', kwargs={'slug': t.slug}))
-        assert r.status_code == 302
+        assert r.status_code == 302 and r['Location'] == reverse('tournaments:detail', kwargs={'slug': t.slug})
 
-    def test_drawn_groups_without_results_render(self, client, organizer, game):
+    def test_drawn_groups_open_the_detail_table(self, client, organizer, game):
         t = self._configured(organizer, game, 'it-st-drawn')
         r = client.get(reverse('tournaments:group_standings', kwargs={'slug': t.slug}))
-        assert r.status_code == 200
-        assert b'it-st-drawn-p0' in r.content
+        assert r.status_code == 302 and r['Location'].endswith('/#standings')
 
     def test_standings_follow_completed_results(self, client, organizer, game):
         from apps.tournaments.models import Group
@@ -162,14 +161,15 @@ class TestOL004GroupStandings:
         group = Group.objects.filter(tournament=t, is_deleted=False).order_by('display_order').first()
         standings = list(group.standings.filter(is_deleted=False).select_related('user'))
         winner, loser = standings[0], standings[1]
-        Match.objects.create(
-            tournament=t, round_number=1, match_number=1, state=Match.COMPLETED,
+        match = Match.objects.create(
+            tournament=t, round_number=1, match_number=1, state=Match.SCHEDULED,
             participant1_id=winner.user_id, participant1_name=winner.user.username,
             participant2_id=loser.user_id, participant2_name=loser.user.username,
-            participant1_score=2, participant2_score=0, winner_id=winner.user_id, loser_id=loser.user_id,
             lobby_info={'group_id': group.id, 'group_name': group.name})
-        r = client.get(reverse('tournaments:group_standings', kwargs={'slug': t.slug}))
-        assert r.status_code == 200
+        match.state, match.participant1_score, match.participant2_score = Match.COMPLETED, 2, 0
+        match.winner_id, match.loser_id = winner.user_id, loser.user_id
+        match.save()
+        # the completion signal recalculates the group; no page visit is needed
         winner.refresh_from_db()
         assert winner.matches_won == 1 and winner.points == 3
 

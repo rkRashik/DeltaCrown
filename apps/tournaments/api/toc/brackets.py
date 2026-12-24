@@ -1120,6 +1120,42 @@ class ScheduleManualMatchView(TOCBaseView):
             )
 
 
+class SchedulePlanRoundView(TOCBaseView):
+    """POST /api/toc/<slug>/schedule/plan-round/ — timetable one round (matches + waiting slots)."""
+
+    def post(self, request, slug):
+        try:
+            data = TOCBracketsService.plan_round(self.tournament, request.data, request.user)
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'overview', 'analytics')
+        return Response(data)
+
+
+class SchedulePlanSlotView(TOCBaseView):
+    """POST /api/toc/<slug>/schedule/plan-slot/ — planned kick-off for a knockout slot with no match yet."""
+
+    def post(self, request, slug):
+        try:
+            data = TOCBracketsService.plan_slot(self.tournament, request.data, request.user)
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'overview', 'analytics')
+        return Response(data)
+
+
+class SchedulePlanFixtureView(TOCBaseView):
+    """POST /api/toc/<slug>/schedule/plan-fixture/ — save the whole knockout fixture at once."""
+
+    def post(self, request, slug):
+        try:
+            data = TOCBracketsService.plan_fixture(self.tournament, request.data, request.user)
+        except ValueError as e:
+            return Response({"error": str(e)}, status=status.HTTP_400_BAD_REQUEST)
+        bump_toc_scopes(self.tournament.id, 'brackets', 'matches', 'overview', 'analytics')
+        return Response(data)
+
+
 # ── Group Stage endpoints ──────────────────────────────────────
 
 class GroupStageView(TOCBaseView):

@@ -259,3 +259,28 @@ def test_grand_final_reset_is_recovered_once(tree, winner_id, reset_expected):
     else:
         assert (gfr.participant1_id, gfr.participant2_id, gfr.is_bye) == (None, None, True)
         assert resets == 0
+
+
+def test_empty_lower_bracket_node_never_borrows_the_upper_match(tree):
+    """WB R1 M1 and LB R1 M1 share coordinates; an empty LB node must not show the WB match (TA-04)."""
+    from apps.tournaments.services.match_classification import resolve_match_for_node
+    from apps.tournaments.services.match_read_model import MatchReadModel
+
+    tournament, final, semis, lb = _de_tree(tree)
+    Tournament.objects.filter(pk=tournament.pk).update(format=Tournament.DOUBLE_ELIM)
+    tournament.refresh_from_db()
+    assert resolve_match_for_node(lb, tournament=tournament) is None
+    upper = BracketNode.objects.get(match=semis[0][0])
+    assert resolve_match_for_node(upper, tournament=tournament) == semis[0][0]
+    view = MatchReadModel.for_tournament(tournament).by_id(semis[0][0].pk)
+    assert view['bracket_node_id'] == upper.pk and view['round_label'] == 'WB R1'
+
+
+def test_next_round_match_keeps_the_series_length(tree):
+    """A match created when a winner advances copies the feeder's best-of instead of resetting to 1 (TA-10)."""
+    tournament, final, semis = tree
+    Match.objects.filter(pk__in=[m.pk for m, _ in semis]).update(best_of=3)
+    _finish(semis[0][0], winner_id=1)
+    _finish(semis[1][0], winner_id=4)
+    advance_pending_matches()
+    assert Match.objects.get(tournament=tournament, round_number=2).best_of == 3

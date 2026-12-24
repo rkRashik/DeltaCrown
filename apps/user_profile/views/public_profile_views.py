@@ -1465,10 +1465,11 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     # PERF: Log total request time
     step_start = time.perf_counter()
     _ua = request.META.get('HTTP_USER_AGENT', '').lower()
+    # The responsive profile page now serves phones too; ?ui=mobile brings back the old phone page during the soak.
     _is_mobile = any(x in _ua for x in ('mobile', 'android', 'iphone', 'ipod', 'blackberry', 'windows phone'))
     _template = (
         'user_profile/profile/public_profile_mobile.html'
-        if _is_mobile else
+        if (_is_mobile and request.GET.get('ui') == 'mobile') else
         'user_profile/profile/public_profile.html'
     )
     response = render(request, _template, context)

@@ -25,7 +25,7 @@ const HubEngine = (() => {
   const BROKEN_AVATAR_CACHE_KEY = 'hub_broken_avatar_urls';
   const HUB_TABS = new Set([
     'overview', 'announcements', 'matches', 'squad', 'schedule',
-    'bracket', 'standings', 'results-achievements', 'prizes', 'resources',
+    'bracket', 'standings', 'stats', 'results-achievements', 'prizes', 'resources',
     'clips', 'participants', 'rulebook', 'support',
   ]);
   const TAB_ALIASES = {
@@ -748,6 +748,7 @@ const HubEngine = (() => {
   // ──────────────────────────────────────────────────────────
   // Tab Switching
   // ──────────────────────────────────────────────────────────
+  // Stats tab: draw a board as a shareable image (ol-share-card.js, TCR-19).
   function switchTab(tabId, options = {}) {
     const {
       syncUrl = true,
@@ -6422,10 +6423,12 @@ const HubEngine = (() => {
     }
     const marks = (m.has_stream ? `<span class="hx-mk${tone === 'live' ? ' is-live' : ''}" title="${tone === 'live' ? 'Watch live' : 'Stream'}"><i data-lucide="tv" aria-hidden="true"></i></span>` : '')
       + (m.has_highlights ? '<span class="hx-mk" title="Highlights"><i data-lucide="clapperboard" aria-hidden="true"></i></span>' : '');
-    const row = `<article class="hx-ar is-${tone}${m.is_my_match ? ' is-mine' : ''}" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]' role="button" tabindex="0" aria-label="${_esc(p1)} vs ${_esc(p2)}, open Match Center">`
+    const open = m.is_planned ? `aria-label="${_esc(m.match_code || m.round_name || '')}: ${_esc(p1)} vs ${_esc(p2)}, planned"`
+      : `data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]' role="button" tabindex="0" aria-label="${_esc(p1)} vs ${_esc(p2)}, open Match Center"`;
+    const row = `<article class="hx-ar is-${tone}${m.is_my_match ? ' is-mine' : ''}${m.is_planned ? ' is-planned' : ''}" ${open}>`
       + `<span class="hx-ar__d is-${out || tone}" title="${glyph ? glyph[1] : ''}">${mark}</span>`
       + side('is-a', p1, m.p1_logo_url, win === 2)
-      + `<span class="hx-ar__mid">${pill}<span class="hx-ar__meta">${_groupTile(m.group_name)}${_boPips(m.best_of)}</span></span>`
+      + `<span class="hx-ar__mid">${pill}<span class="hx-ar__meta">${m.match_code ? `<span class="hx-code">${_esc(m.match_code)}</span>` : _groupTile(m.group_name)}${_boPips(m.best_of)}</span></span>`
       + side('is-b', p2, m.p2_logo_url || m.opponent_logo_url, win === 1)
       + `<span class="hx-ar__mk">${marks}</span></article>`;
     return actions ? `<div class="hx-item">${row}<div class="hx-act">${actions}</div></div>` : row;
@@ -6450,8 +6453,10 @@ const HubEngine = (() => {
       : tone === 'wait' ? '<span class="fx-pill"><i data-lucide="hourglass" aria-hidden="true"></i>Result due</span>'
       : tone === 'closed' ? '<span class="fx-pill is-warn"><i data-lucide="alarm-clock-off" aria-hidden="true"></i>Room expired</span>'
       : (showScore ? '' : `<span class="fx-pill">${tone === 'soon' ? 'Starting soon' : 'Upcoming'}</span>`);
-    const card = `<article class="fx-card is-${tone}${m.is_my_match ? ' is-mine' : ''}" data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]' role="button" tabindex="0" aria-label="${_esc(p1)} vs ${_esc(p2)}">
-        <header><span class="fx-stage">${_groupTile(m.group_name)}<span>${_esc(m.round_name || 'Round')} · #${_esc(String(m.match_number || ''))}</span></span>${badge}</header>
+    const open = m.is_planned ? `aria-label="${_esc(p1)} vs ${_esc(p2)}, planned"`
+      : `data-click="HubEngine.openMatchReport" data-click-args='["${_esc(String(m.id || ''))}"]' role="button" tabindex="0" aria-label="${_esc(p1)} vs ${_esc(p2)}"`;
+    const card = `<article class="fx-card is-${tone}${m.is_my_match ? ' is-mine' : ''}${m.is_planned ? ' is-planned' : ''}" ${open}>
+        <header><span class="fx-stage">${_groupTile(m.group_name)}<span>${_esc(m.round_name || 'Round')} · ${_esc(m.match_code || `#${m.match_number || ''}`)}</span></span>${badge}</header>
         <div class="fx-vs">${side(p1, m.p1_logo_url, win === 1, win === 2)}${mid}${side(p2, m.p2_logo_url || m.opponent_logo_url, win === 2, win === 1)}</div>
       </article>`;
     return actions ? `<div class="fx-item">${card}<div class="hx-act">${actions}</div></div>` : card;

@@ -24,6 +24,10 @@ def _when(dt):
     return f"{dt.day} {dt:%b} · {hour}:{dt:%M} {'AM' if dt.hour < 12 else 'PM'}"
 
 
+def _iso(dt):
+    return dt.isoformat() if dt else None
+
+
 def _seeds(tournament, pids):
     """participant id -> 'A1' (group letter + finishing place) for Group + Playoff events."""
     if tournament.format != 'group_playoff' or not pids:
@@ -69,6 +73,8 @@ def build(tournament, *, viewer_ids=(), prize=''):
     if bracket is None:
         return None
     nodes = list(BracketNode.objects.filter(bracket=bracket).select_related('match'))
+    from apps.tournaments.services import knockout_plan
+    plan = knockout_plan.planned_times(tournament)  # kick-offs set in the TOC before a match exists
     main = [n for n in nodes if n.bracket_type == BracketNode.MAIN]
     roots = [n for n in main if not n.parent_node_id]
     if not main or len(roots) != 1:
@@ -155,11 +161,23 @@ def build(tournament, *, viewer_ids=(), prize=''):
             sa, sb = m.participant1_score, m.participant2_score
             if m.participant1_id and m.participant1_id == n.participant2_id:
                 sa, sb = sb, sa
+        end = ''
+        if m and state == 'ft':  # how a level knockout match was settled (TOC result form, TCR-17)
+            fs = (m.lobby_info or {}).get('football_stats') if isinstance(m.lobby_info, dict) else None
+            fs = fs if isinstance(fs, dict) else {}
+            if fs.get('decided_by') == 'pens' or fs.get('has_penalties'):
+                pa, pb = (fs.get('team1') or {}).get('penalties'), (fs.get('team2') or {}).get('penalties')
+                if m.participant1_id and m.participant1_id == n.participant2_id:
+                    pa, pb = pb, pa
+                end = f'Pens {pa}–{pb}' if pa is not None and pb is not None else 'Penalties'
+            elif fs.get('decided_by') == 'aet':
+                end = 'After extra time'
         win_id = n.winner_id or (m.winner_id if m and state == 'ft' else None)
         win = 1 if win_id and win_id == n.participant1_id else 2 if win_id and win_id == n.participant2_id else 0
         return {'kind': 'match', 'id': f'n{n.id}', 'w': weight(n), 'code': codes.get(n.id, ''), 'state': state,
-                'when': _when(m.scheduled_time if m else None), 'bo': f"BO{getattr(m, 'best_of', None) or 1}",
-                'a': slots[0], 'b': slots[1], 'sa': sa, 'sb': sb, 'win': win, 'href': href(m)}
+                'when': _when(m.scheduled_time if m else plan.get(n.id)), 'at': _iso(m.scheduled_time if m else plan.get(n.id)),
+                'bo': f"BO{getattr(m, 'best_of', None) or 1}",
+                'a': slots[0], 'b': slots[1], 'sa': sa, 'sb': sb, 'win': win, 'href': href(m), 'mid': m.id if m else None, 'end': end}
 
     items = {n.id: item(n) for lst in order.values() for n in lst}
     for n in main:  # where each winner goes, for the Matches view
@@ -219,7 +237,36 @@ def build(tournament, *, viewer_ids=(), prize=''):
         lede = 'Seeds show group and finishing place: A1 is the Group A winner.'
         if any(c['kind'] == 'bye' for c in items.values()):
             lede = 'Group winners skip the first round and wait in the next one. ' + lede
+    third_item = dict(item(third), code='Third place') if third is not None and not third.is_bye else None
+    if third_item is None and _third_place_on(tournament, bracket):
+        # Created only when both Semi-finals finish; show the slot (and its planned time) before that.
+        semis = [n for n in order.get(rounds_total - 1, []) if not n.is_bye]
+        sides = [{'tbd': f"Loser of {codes.get(n.id, 'SF')}"} for n in semis[:2]]
+        while len(sides) < 2:
+            sides.append({'tbd': 'To be decided'})
+        third_item = {'kind': 'match', 'id': 'third', 'w': 1, 'code': 'Third place', 'state': 'tba',
+                      'when': _when(knockout_plan.planned_third(tournament)),
+                      'at': _iso(knockout_plan.planned_third(tournament)), 'bo': 'BO1',
+                      'a': sides[0], 'b': sides[1], 'sa': None, 'sb': None, 'win': 0, 'href': '', 'mid': None,
+                      'next': 'Winner takes third place'}
     return {
         'rounds': rounds, 'edges': edges, 'champion': champion, 'prize': prize, 'lede': lede,
-        'third': dict(item(third), code='Third place') if third is not None and not third.is_bye else None,
+        'third': third_item,
     }
+
+
+def _third_place_on(tournament, bracket):
+    from apps.tournaments.services.bracket_service import BracketService
+    try:
+        return BracketService._bronze_match_enabled(tournament, bracket)
+    except Exception:
+        return False
+
+
+def match_codes(tournament):
+    """{match_id: code} with the codes the bracket draws (P1..P4, QF1.., Final), for other pages."""
+    vm = build(tournament)
+    if not vm:
+        return {}
+    items = [i for r in vm['rounds'] for i in r['items']] + ([vm['third']] if vm.get('third') else [])
+    return {i['mid']: i['code'] for i in items if i.get('kind') == 'match' and i.get('mid') and i.get('code')}

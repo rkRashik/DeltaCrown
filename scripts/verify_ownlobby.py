@@ -37,6 +37,11 @@ REVIEWED_URL_TAGS = {
     "templates/organizations/org/org_control_plane.html": [
         "{% url 'organizations:organization_detail' org_slug=organization.slug %}",
         "{% url 'organizations:team_create' %}",
+    # Organization directory rebuilt as a league table: create link, one link per leader card and one per standings row.
+    "templates/organizations/org/org_directory.html": [
+        "{% url 'organizations:org_create' %}",
+        "{% url 'organizations:organization_detail' org_slug=org.slug %}",
+        "{% url 'organizations:organization_detail' org_slug=org.slug %}",
     ],
     # Team page rebuilt: back link to the team list, one manage link and one sign-in link.
     "templates/organizations/team/partials/_body.html": [
@@ -57,6 +62,13 @@ REVIEWED_URL_TAGS = {
         "{% url 'organizations:team_find' %}",
         "{% url 'organizations:team_create' %}",
         "{% url 'organizations:organization_detail' org.slug %}",
+    ],
+    # Profile owners change their photo and cover in place; the buttons post to the existing settings upload endpoint.
+    "templates/user_profile/profile/public_profile.html": [
+        "{% url 'user_profile:upload_media' %}",
+        "{% url 'user_profile:upload_media' %}",
+        "{% url 'user_profile:upload_media' %}",
+        "{% url 'account:login' %}",
     ],
     "templates/account/password_change_done.html": [
         "{% url 'user_profile:profile_settings' %}",

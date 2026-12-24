@@ -90,3 +90,20 @@ class TestRoundRobinAndSwiss:
 
     def test_swiss_zero(self):
         assert swiss_round_label(0, 5) == ''
+
+
+def test_double_elim_node_label_and_lane_use_the_node_type():
+    """Upper and lower rounds both start at 1; the grand final is a 'main' round after the upper final (TA-03)."""
+    from apps.tournaments.services.round_naming import double_elim_lane, double_elim_node_label
+    s8 = {'wb_rounds': 3, 'lb_rounds': 4}
+    assert double_elim_node_label('main', 1, s8) == 'WB Quarterfinal'  # 8 players: round 1 is the quarter-finals
+    assert double_elim_node_label('main', 3, s8) == 'WB Final'
+    assert double_elim_node_label('losers', 1, s8) == 'LB R1'
+    assert double_elim_node_label('losers', 4, s8) == 'LB Final'
+    assert double_elim_node_label('main', 4, s8) == 'Grand Final'
+    assert double_elim_node_label('main', 5, s8) == 'Grand Final Reset'
+    assert [double_elim_lane(bt, rn, s8) for bt, rn in [('main', 1), ('losers', 4), ('main', 4), ('main', 5)]] == [
+        'winners', 'losers', 'grand_final', 'grand_final']
+    s16 = {'wb_rounds': 4, 'lb_rounds': 6}
+    assert double_elim_node_label('losers', 5, s16) == 'LB Semifinal'
+    assert double_elim_lane('losers', 5, s16) == 'losers'

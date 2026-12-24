@@ -36,12 +36,20 @@ body {
   -webkit-backdrop-filter: blur(16px);
   box-shadow: 0 4px 24px -1px rgba(0,0,0,0.4);
 }
-.tier-badge-crown      { color: #ffd700; background: rgba(255,215,0,0.1); border: 1px solid rgba(255,215,0,0.25); }
-.tier-badge-legend     { color: #f97316; background: rgba(249,115,22,0.1); border: 1px solid rgba(249,115,22,0.25); }
-.tier-badge-master     { color: #8b5cf6; background: rgba(139,92,246,0.1); border: 1px solid rgba(139,92,246,0.25); }
-.tier-badge-elite      { color: #3b82f6; background: rgba(59,130,246,0.1); border: 1px solid rgba(59,130,246,0.25); }
-.tier-badge-challenger { color: #22c55e; background: rgba(34,197,94,0.1); border: 1px solid rgba(34,197,94,0.25); }
-.tier-badge-rookie     { color: #9ca3af; background: rgba(156,163,175,0.1); border: 1px solid rgba(156,163,175,0.25); }
+/* Tier identity: same icons and colours as the home ladder, leaderboard and team hub */
+.ra-tier { --tc: #94a3b8; --tc-rgb: 148,163,184; display: flex; gap: 14px; align-items: flex-start; padding: 16px; border-radius: 16px; border: 1px solid rgba(var(--tc-rgb), .22); background: linear-gradient(160deg, rgba(var(--tc-rgb), .09), transparent 62%); transition: border-color .2s; }
+.ra-tier:hover { border-color: rgba(var(--tc-rgb), .45); }
+.ra-tier.tier-rookie { --tc: var(--ol-tier-rookie, #94a3b8); --tc-rgb: var(--ol-tier-rookie-rgb, 148,163,184); }
+.ra-tier.tier-challenger { --tc: var(--ol-tier-challenger, #2dd4bf); --tc-rgb: var(--ol-tier-challenger-rgb, 45,212,191); }
+.ra-tier.tier-elite { --tc: var(--ol-tier-elite, #a78bfa); --tc-rgb: var(--ol-tier-elite-rgb, 167,139,250); }
+.ra-tier.tier-master { --tc: var(--ol-tier-master, #f472b6); --tc-rgb: var(--ol-tier-master-rgb, 244,114,182); }
+.ra-tier.tier-legend { --tc: var(--ol-tier-legend, #fb923c); --tc-rgb: var(--ol-tier-legend-rgb, 251,146,60); }
+.ra-tier.tier-the-crown { --tc: var(--ol-tier-crown, #f4c65b); --tc-rgb: var(--ol-tier-crown-rgb, 244,198,91); }
+.ra-glyph { flex: none; display: grid; place-items: center; width: 46px; height: 46px; border-radius: 15px; color: #fff; background: linear-gradient(145deg, var(--tc), rgba(var(--tc-rgb), .55)); border: 1px solid rgba(var(--tc-rgb), .6); box-shadow: 0 8px 18px -8px rgba(var(--tc-rgb), .7); }
+.ra-glyph .hm-i { width: 58%; height: 58%; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.ra-tn { font-size: 15px; font-weight: 700; color: var(--tc); }
+.ra-pts { font-family: 'Rajdhani', sans-serif; font-size: 24px; font-weight: 700; line-height: 1.15; color: #fff; }
+.ra-tier p { margin-top: 4px; font-size: 13px; line-height: 1.5; color: #9ca3af; }
 .fade-in-up {
   opacity: 0; transform: translateY(20px);
   animation: fadeInUp 0.7s cubic-bezier(0.16, 1, 0.3, 1) forwards;
@@ -56,6 +64,7 @@ body {
 {% endblock %}
 
 {% block content %}
+{% include "partials/hm_icons.html" %}
 <div class="relative min-h-screen pb-20 selection:bg-dc-cyan selection:text-black">
 <div class="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 pt-10 lg:pt-16">
 
@@ -125,47 +134,53 @@ body {
       Ranking Tiers
     </h2>
     <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
-      <div class="p-4 rounded-xl bg-gradient-to-br from-[#ffd700]/8 to-transparent border border-[#ffd700]/15 hover:border-[#ffd700]/30 transition-colors">
-        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest tier-badge-crown mb-2">
-          <i class="fa-solid fa-crown mr-1.5"></i> The Crown
-        </span>
-        <div class="font-rajdhani text-2xl font-bold text-[#ffd700]">30,000+ {{ brand.features.ranking_points_short }}</div>
-        <p class="text-xs text-dc-muted mt-1">The absolute elite. Undisputed champions.</p>
+      <div class="ra-tier tier-the-crown">
+        <span class="ra-glyph">{% include "partials/hm_tier_icon.html" with name="The Crown" %}</span>
+        <div>
+          <div class="ra-tn">The Crown</div>
+          <div class="ra-pts">30,000+ {{ brand.features.ranking_points_short }}</div>
+          <p>The absolute elite. Undisputed champions.</p>
+        </div>
       </div>
-      <div class="p-4 rounded-xl bg-gradient-to-br from-orange-500/8 to-transparent border border-orange-500/15 hover:border-orange-500/30 transition-colors">
-        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest tier-badge-legend mb-2">
-          <i class="fa-solid fa-fire mr-1.5"></i> Legend
-        </span>
-        <div class="font-rajdhani text-2xl font-bold text-orange-400">8,000+ {{ brand.features.ranking_points_short }}</div>
-        <p class="text-xs text-dc-muted mt-1">Household names in competitive play.</p>
+      <div class="ra-tier tier-legend">
+        <span class="ra-glyph">{% include "partials/hm_tier_icon.html" with name="Legend" %}</span>
+        <div>
+          <div class="ra-tn">Legend</div>
+          <div class="ra-pts">8,000+ {{ brand.features.ranking_points_short }}</div>
+          <p>Household names in competitive play.</p>
+        </div>
       </div>
-      <div class="p-4 rounded-xl bg-gradient-to-br from-purple-500/8 to-transparent border border-purple-500/15 hover:border-purple-500/30 transition-colors">
-        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest tier-badge-master mb-2">
-          <i class="fa-solid fa-gem mr-1.5"></i> Master
-        </span>
-        <div class="font-rajdhani text-2xl font-bold text-purple-400">2,000+ {{ brand.features.ranking_points_short }}</div>
-        <p class="text-xs text-dc-muted mt-1">Proven teams with tournament-level skill.</p>
+      <div class="ra-tier tier-master">
+        <span class="ra-glyph">{% include "partials/hm_tier_icon.html" with name="Master" %}</span>
+        <div>
+          <div class="ra-tn">Master</div>
+          <div class="ra-pts">2,000+ {{ brand.features.ranking_points_short }}</div>
+          <p>Proven teams with tournament-level skill.</p>
+        </div>
       </div>
-      <div class="p-4 rounded-xl bg-gradient-to-br from-blue-500/8 to-transparent border border-blue-500/15 hover:border-blue-500/30 transition-colors">
-        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest tier-badge-elite mb-2">
-          <i class="fa-solid fa-medal mr-1.5"></i> Elite
-        </span>
-        <div class="font-rajdhani text-2xl font-bold text-blue-400">500+ {{ brand.features.ranking_points_short }}</div>
-        <p class="text-xs text-dc-muted mt-1">Skilled competitors on the rise.</p>
+      <div class="ra-tier tier-elite">
+        <span class="ra-glyph">{% include "partials/hm_tier_icon.html" with name="Elite" %}</span>
+        <div>
+          <div class="ra-tn">Elite</div>
+          <div class="ra-pts">500+ {{ brand.features.ranking_points_short }}</div>
+          <p>Skilled competitors on the rise.</p>
+        </div>
       </div>
-      <div class="p-4 rounded-xl bg-gradient-to-br from-green-500/8 to-transparent border border-green-500/15 hover:border-green-500/30 transition-colors">
-        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest tier-badge-challenger mb-2">
-          <i class="fa-solid fa-shield-halved mr-1.5"></i> Challenger
-        </span>
-        <div class="font-rajdhani text-2xl font-bold text-green-400">100+ {{ brand.features.ranking_points_short }}</div>
-        <p class="text-xs text-dc-muted mt-1">Active teams building their record.</p>
+      <div class="ra-tier tier-challenger">
+        <span class="ra-glyph">{% include "partials/hm_tier_icon.html" with name="Challenger" %}</span>
+        <div>
+          <div class="ra-tn">Challenger</div>
+          <div class="ra-pts">100+ {{ brand.features.ranking_points_short }}</div>
+          <p>Active teams building their record.</p>
+        </div>
       </div>
-      <div class="p-4 rounded-xl bg-gradient-to-br from-slate-500/8 to-transparent border border-slate-500/15 hover:border-slate-500/30 transition-colors">
-        <span class="inline-flex items-center px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest tier-badge-rookie mb-2">
-          <i class="fa-solid fa-seedling mr-1.5"></i> Rookie
-        </span>
-        <div class="font-rajdhani text-2xl font-bold text-slate-400">0 &ndash; 99 {{ brand.features.ranking_points_short }}</div>
-        <p class="text-xs text-dc-muted mt-1">New teams starting their journey.</p>
+      <div class="ra-tier tier-rookie">
+        <span class="ra-glyph">{% include "partials/hm_tier_icon.html" with name="Rookie" %}</span>
+        <div>
+          <div class="ra-tn">Rookie</div>
+          <div class="ra-pts">0 &ndash; 99 {{ brand.features.ranking_points_short }}</div>
+          <p>New teams starting their journey.</p>
+        </div>
       </div>
     </div>
   </div>

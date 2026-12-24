@@ -8,11 +8,14 @@ matches, and rewards do not drift.
 
 from __future__ import annotations
 
+import logging
 from typing import Any, Dict, Iterable, Optional
 
 from django.contrib.auth import get_user_model
 
 from apps.tournaments.models.registration import Registration
+
+logger = logging.getLogger(__name__)
 
 
 def _to_int(value: Any) -> Optional[int]:
@@ -121,6 +124,22 @@ class ParticipantIdentityService:
         if missing:
             for reg_id, identity in cls.for_registrations(tournament, missing).items():
                 out.setdefault(reg_id, identity)
+        return out
+
+    @classmethod
+    def for_matches(cls, matches) -> Dict[tuple, Dict[str, Any]]:
+        """{(tournament_id, participant_id): identity} for the sides of matches from any tournaments."""
+        by_tournament: Dict[int, tuple] = {}
+        for match in matches:
+            entry = by_tournament.setdefault(match.tournament_id, (match.tournament, set()))
+            entry[1].update(pid for pid in (match.participant1_id, match.participant2_id) if pid)
+        out: Dict[tuple, Dict[str, Any]] = {}
+        for tid, (tournament, ids) in by_tournament.items():
+            try:
+                for pid, ident in cls.for_match_participants(tournament, ids).items():
+                    out[(tid, pid)] = ident
+            except Exception:
+                logger.exception('identity lookup failed for tournament %s', tid)
         return out
 
     @classmethod

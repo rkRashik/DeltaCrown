@@ -1,0 +1,35 @@
+/* Light theme for pages built from Tailwind's dark utilities (TUI-28).
+   A page opts in by including partials/ol_theme_boot.html and putting class "ol-lightmap" on its wrapper. Nothing here
+   applies in dark mode. It maps text-white, the grey scale, the translucent white fills and borders, the near-black
+   wells and the site's dc-* tokens to the shared paper palette, and darkens the bright status colours so they stay
+   readable on white. White text on solid colour fills and dark photo overlays stays white. */
+html[data-ol-theme="light"] .ol-lightmap { background: #F2F1EE !important; color: #121314 !important; }
+
+/* Surfaces */
+html[data-ol-theme="light"] .ol-lightmap :is(.bg-dc-surface, .bg-dc-card, .bg-dc-dark, .bg-dc-bg, .bg-delta-surface, .bg-delta-base, .bg-delta-highlight) { background-color: #FFFFFF !important; }
+html[data-ol-theme="light"] .ol-lightmap :is(.hover\:bg-dc-card-hover:hover, .bg-dc-card-hover, .bg-dc-cardhover) { background-color: #F7F6F3 !important; }
+html[data-ol-theme="light"] .ol-lightmap [class*="bg-white/"] { background-color: rgb(18 19 20 / .04) !important; }
+html[data-ol-theme="light"] .ol-lightmap :is(.bg-white\/10, .bg-white\/20) { background-color: rgb(18 19 20 / .07) !important; }
+html[data-ol-theme="light"] .ol-lightmap :is(.bg-black\/20, .bg-black\/30, .bg-black\/40, .bg-black\/50) { background-color: #F7F6F3 !important; }
+html[data-ol-theme="light"] .ol-lightmap :is([class*="border-white/"], .border-dc-border, .border-dc) { border-color: #E3E0D9 !important; }
+html[data-ol-theme="light"] .ol-lightmap :is(.border-white\/20, .border-white\/30) { border-color: #D9D5CD !important; }
+html[data-ol-theme="light"] .ol-lightmap :is(.divide-white\/5, .divide-white\/10) > * + * { border-color: #E3E0D9 !important; }
+
+/* Text */
+html[data-ol-theme="light"] .ol-lightmap :is(.text-white, .text-gray-100, .text-gray-200, .hover\:text-white:hover) { color: #121314 !important; }
+html[data-ol-theme="light"] .ol-lightmap :is(.text-gray-300, .text-gray-400) { color: #5B564E !important; }
+html[data-ol-theme="light"] .ol-lightmap :is(.text-gray-500, .text-gray-600) { color: #6F6A62 !important; }
+html[data-ol-theme="light"] .ol-lightmap .text-gray-700 { color: #8A857C !important; }
+html[data-ol-theme="light"] .ol-lightmap [class*="text-white/"] { color: rgb(18 19 20 / .5) !important; }
+html[data-ol-theme="light"] .ol-lightmap :is(.text-emerald-300, .text-emerald-400, .text-green-400, .text-dc-emerald) { color: #0E7F62 !important; }
+html[data-ol-theme="light"] .ol-lightmap :is(.text-red-300, .text-red-400) { color: #C2335F !important; }
+html[data-ol-theme="light"] .ol-lightmap :is(.text-yellow-400, .text-yellow-500, .text-amber-400, .text-amber-500, .text-dc-gold) { color: #9A6206 !important; }
+html[data-ol-theme="light"] .ol-lightmap :is(.text-blue-300, .text-blue-400, .text-cyan-400, .text-dc-cyan, .text-dc-accent) { color: #0A6FD6 !important; }
+html[data-ol-theme="light"] .ol-lightmap :is(.text-purple-300, .text-purple-400, .text-violet-400, .text-dc-purple) { color: #5B42D6 !important; }
+/* White stays white on solid fills and dark overlays */
+html[data-ol-theme="light"] .ol-lightmap :is([class*="bg-emerald-5"], [class*="bg-emerald-6"], [class*="bg-red-5"], [class*="bg-red-6"], [class*="bg-blue-5"], [class*="bg-blue-6"], [class*="bg-purple-5"], [class*="bg-purple-6"], [class*="bg-indigo-"], .bg-black\/60, .bg-black\/70, .bg-black\/80):not([class*="/1"], [class*="/2"], [class*="/3"], [class*="/4"]).text-white,
+html[data-ol-theme="light"] .ol-lightmap :is(.bg-black\/60, .bg-black\/70, .bg-black\/80) .text-white { color: #FFFFFF !important; }
+
+/* Placeholders and native controls */
+html[data-ol-theme="light"] .ol-lightmap :is(input, textarea, select)::placeholder { color: #8A857C; }
+html[data-ol-theme="light"] .ol-lightmap ::-webkit-scrollbar-thumb { background: #CFCAC0; }

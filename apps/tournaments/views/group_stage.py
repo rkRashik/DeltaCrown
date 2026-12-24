@@ -23,6 +23,8 @@ from apps.tournaments.services.group_stage_service import GroupStageService
 from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 
 
+from apps.tournaments.services.competition_display import PublicDisplayGate
+
 class GroupConfigurationView(LoginRequiredMixin, View):
     """
     FE-T-011: Group Configuration Interface
@@ -238,96 +240,15 @@ class GroupDrawView(LoginRequiredMixin, View):
         return checker.can_manage_bracket()
 
 
-class GroupStandingsView(View):
-    """
-    FE-T-013: Group Standings Page (Public)
-    
-    Display standings for all groups with game-specific columns.
-    Supports all 9 games.
-    """
-    
-    template_name = 'tournaments/groups/standings.html'
-    
-    def get(self, request, slug):
-        """Render group standings."""
-        tournament = get_object_or_404(Tournament, slug=slug)
-        
-        # Get all groups
-        groups = Group.objects.filter(
-            tournament=tournament,
-            is_deleted=False
-        ).order_by('display_order').prefetch_related('standings__user')  # team is a plain team_id, not a relation
-        
-        if not groups.exists():
-            messages.info(request, "Groups have not been configured yet")
-            return redirect('tournaments:detail', slug=slug)
-        
-        # Calculate standings for each group
-        groups_with_standings = []
-        for group in groups:
-            # Recalculate standings
-            try:
-                from apps.games.services import game_service
-                canonical_slug = game_service.normalize_slug(tournament.game.slug)
-                standings = GroupStageService.calculate_standings(
-                    group_id=group.id,
-                    game_slug=canonical_slug
-                )
-            except Exception:
-                # Use existing standings if calculation fails
-                standings = list(group.standings.filter(
-                    is_deleted=False
-                ).order_by('rank'))
-            
-            groups_with_standings.append({
-                'group': group,
-                'standings': standings,
-            })
-        
-        # Team names for team events (GroupStanding stores only team_id)
-        team_ids = {st.team_id for entry in groups_with_standings for st in entry['standings'] if st.team_id}
-        team_names = {}
-        if team_ids:
-            from apps.organizations.models import Team
-            team_names = dict(Team.objects.filter(id__in=team_ids).values_list('id', 'name'))
-        for entry in groups_with_standings:
-            for st in entry['standings']:
-                st.team_name = team_names.get(st.team_id, f'Team #{st.team_id}') if st.team_id else ''
+class GroupStandingsView(PublicDisplayGate, View):
+    display_key = 'standings'
+    """/groups/standings/ opens the Detail Table tab, which shows display names, W-D-L, form and the
+    tiebreak order; the old page showed usernames and recalculated standings on every visit (TA-05, TA-07)."""
 
-        # Determine which stat columns to show based on game
-        from apps.games.services import game_service
-        game_slug = tournament.game.slug
-        
-        # Get stat columns from GameTournamentConfig
-        tournament_config = game_service.get_tournament_config(tournament.game)
-        if tournament_config and tournament_config.scoring_rules:
-            # Use configured stat columns from scoring_rules JSON
-            stat_config = tournament_config.scoring_rules.get('display_columns', {})
-            stat_columns = stat_config.get('columns', ['matches_won', 'matches_lost'])
-            stat_labels = stat_config.get('labels', ['W', 'L'])
-        else:
-            # Fallback based on scoring type
-            scoring_type = tournament_config.default_scoring_type if tournament_config else 'WIN_LOSS'
-            if scoring_type == 'GOALS':
-                stat_columns = ['goals_for', 'goals_against', 'goal_difference']
-                stat_labels = ['GF', 'GA', 'GD']
-            elif scoring_type == 'ROUNDS':
-                stat_columns = ['rounds_won', 'rounds_lost', 'round_difference']
-                stat_labels = ['RW', 'RL', 'RD']
-            elif scoring_type in ['PLACEMENT', 'KILLS']:
-                stat_columns = ['total_kills', 'placement_points', 'average_placement']
-                stat_labels = ['Kills', 'Placement Pts', 'Avg Place']
-            else:
-                stat_columns = ['matches_won', 'matches_lost']
-                stat_labels = ['W', 'L']
-        
-        context = {
-            'tournament': tournament,
-            'groups_with_standings': groups_with_standings,
-            'stat_columns': stat_columns,
-            'stat_labels': stat_labels,
-            'game_name': tournament.game.name,
-            'game_slug': game_slug,  # Already normalized above
-        }
-        
-        return render(request, self.template_name, context)
+    def get(self, request, slug):
+        tournament = get_object_or_404(Tournament, slug=slug)
+        url = reverse('tournaments:detail', kwargs={'slug': tournament.slug})
+        has_groups = Group.objects.filter(tournament=tournament, is_deleted=False).exists()
+        return redirect(f'{url}#standings' if has_groups else url)
+
+

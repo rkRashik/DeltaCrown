@@ -1,11 +1,13 @@
 {% extends "base.html" %}
 {% load static %}
 
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 {% block title %}{{ brand.features.competitive_hub }} — Competitive{% endblock %}
 
 {% block extra_head %}
   <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;600;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'dashboard/competitive-arena.css' %}?v=20260620">
+  <link rel="stylesheet" href="{% static 'dashboard/competitive-arena.css' %}?v={{ STATIC_VERSION }}">
+  <link rel="stylesheet" href="{% static 'dashboard/competitive-polish.css' %}?v={{ STATIC_VERSION }}">
   <script nonce="{{ request.csp_nonce }}">
     tailwind.config = {
       darkMode: 'class',
@@ -170,256 +172,210 @@
 {% block content %}
 <div class="dc-arena" id="main-app">
 
-  {# ── MARQUEE ─────────────────────────────────────────────────────── #}
+  {# ── HEADER: title, who you play as, wallet ─────────────────────── #}
   <div class="dc-app">
-    <section id="smart-hero" class="dc-marquee dc-marquee-match">
-      <div class="relative z-10 p-5 lg:p-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-4">
-        <div class="flex-1 min-w-0">
-          <div class="flex items-center gap-2 mb-2">
-            <span class="dc-live-dot w-1.5 h-1.5 rounded-full" style="background:var(--dc-azure); color:var(--dc-azure)"></span>
-            <span class="text-[9px] font-bold uppercase tracking-[.18em]" style="color:var(--dc-azure)" id="marquee-eyebrow">COMPETITIVE HUB</span>
-          </div>
-          <h1 id="hero-title" class="font-display text-xl lg:text-2xl font-extrabold text-white mb-1.5 leading-tight">
-            {{ brand.name }} <span style="color:var(--dc-azure)">Arena</span>
-          </h1>
-          <p id="hero-desc" class="text-[13px] mb-3 max-w-lg leading-relaxed" style="color:var(--dc-ink-300)">Initializing competitive engine&hellip;</p>
-          <div id="hero-actions" class="flex flex-wrap items-center gap-2"></div>
+    <header id="smart-hero" class="ch-top">
+      <div class="ch-top__text">
+        <h1 id="hero-title" class="ch-title">Competitive hub</h1>
+        <p id="hero-desc" class="ch-lede">Loading&hellip;</p>
+        <div id="hero-actions" class="ch-top__actions"></div>
+        <div id="hero-visualizer" hidden></div>
+      </div>
+      <div class="ch-me">
+        <button type="button" class="ch-me__who" id="panel-acting-as" aria-label="Choose the team you play as" aria-haspopup="dialog" aria-expanded="false" aria-controls="team-switcher-panel">
+          <span class="ch-me__av" id="ctx-avatar"><span id="ctx-avatar-fallback">--</span></span>
+          <span class="ch-me__id">
+            <span class="ch-me__name" id="ctx-name">--</span>
+            <span class="ch-me__role" id="ctx-role">--</span>
+          </span>
+          <i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+        </button>
+        <div class="ch-me__wallet">
+          <span class="ch-me__coins"><i class="fa-solid fa-coins" aria-hidden="true"></i><span id="wallet-balance">--</span> {{ brand.features.coins }}</span>
+          <span class="ch-me__held"><i class="fa-solid fa-lock" aria-hidden="true"></i><span id="wallet-escrow">--</span> held in matches</span>
+          <a href="{% url 'economy:wallet_hub' %}?tab=acquire" class="ch-me__get">Get {{ brand.features.coins|lower }}</a>
+          <span id="wallet-type-label" hidden>Your wallet</span>
         </div>
-        <div id="hero-visualizer" class="hidden xl:block w-56 flex-shrink-0"></div>
       </div>
-    </section>
+    </header>
+    <div class="dc-mob" id="mobile-ops-strip" style="display:none"></div>
 
-    {# ── MOBILE OPS STRIP ──────────────────────────────────────────── #}
-    <div class="dc-mob overflow-x-auto pb-2 mb-3 gap-2" id="mobile-ops-strip" style="display:none"></div>
+   {# ── MODES: what you can play here. Each tile carries a small animated picture of the mode. ── #}
+   <nav class="ch-modes" id="tab-triggers" role="tablist" aria-label="Modes">
+      <button class="dc-mode-tab tab-trigger ch-mode is-active active" data-tab="showdown" role="tab" aria-selected="true">
+        <span class="ch-mode__body">
+          <span class="ch-mode__nm">Showdown</span>
+          <span class="ch-mode__stat" data-mode-stat="showdown">&nbsp;</span>
+        </span>
+        <span class="ch-art ch-art--showdown" aria-hidden="true"><svg viewBox="0 0 120 120" fill="none">
+          <circle class="a-glow" cx="60" cy="62" r="34"/>
+          <g class="a-shield a-shield--l"><path d="M18 36l22-8 22 8v22c0 16-10 26-22 32-12-6-22-16-22-32z"/><path class="a-line" d="M40 40v42"/></g>
+          <g class="a-shield a-shield--r"><path d="M58 36l22-8 22 8v22c0 16-10 26-22 32-12-6-22-16-22-32z"/><path class="a-line" d="M80 40v42"/></g>
+          <path class="a-bolt" d="M64 30L52 62h10l-6 28 18-36H64l6-24z"/>
+        </svg></span>
+        <span class="ch-mode__ct" id="mode-count-showdown"></span>
+      </button>
+      <button class="dc-mode-tab tab-trigger ch-mode" data-tab="missions" role="tab" aria-selected="false">
+        <span class="ch-mode__body">
+          <span class="ch-mode__nm">Missions</span>
+          <span class="ch-mode__stat" data-mode-stat="missions">&nbsp;</span>
+        </span>
+        <span class="ch-art ch-art--missions" aria-hidden="true"><svg viewBox="0 0 120 120" fill="none">
+          <circle class="a-track" cx="60" cy="60" r="38"/>
+          <circle class="a-ring" cx="60" cy="60" r="38" pathLength="100"/>
+          <circle class="a-dot a-dot--1" cx="60" cy="22" r="5"/><circle class="a-dot a-dot--2" cx="98" cy="60" r="5"/><circle class="a-dot a-dot--3" cx="60" cy="98" r="5"/>
+          <path class="a-check" d="M44 61l11 11 22-24" pathLength="100"/>
+        </svg></span>
+        <span class="ch-mode__ct" id="mode-count-missions"></span>
+      </button>
+      <button class="dc-mode-tab tab-trigger ch-mode" data-tab="bounty" role="tab" aria-selected="false">
+        <span class="ch-mode__body">
+          <span class="ch-mode__nm">Bounty</span>
+          <span class="ch-mode__stat" data-mode-stat="bounty">&nbsp;</span>
+        </span>
+        <span class="ch-art ch-art--bounty" aria-hidden="true"><svg viewBox="0 0 120 120" fill="none">
+          <g class="a-coin"><circle cx="60" cy="60" r="15"/><path d="M60 52v16M55 56h7a3 3 0 010 6h-4a3 3 0 000 6h7"/></g>
+          <g class="a-reticle"><circle cx="60" cy="60" r="34"/><circle cx="60" cy="60" r="24" class="a-thin"/><path d="M60 14v16M60 90v16M14 60h16M90 60h16"/></g>
+        </svg></span>
+        <span class="ch-mode__ct" id="mode-count-bounty"></span>
+      </button>
+      <button class="dc-mode-tab tab-trigger ch-mode" data-tab="dropzone" role="tab" aria-selected="false">
+        <span class="ch-mode__body">
+          <span class="ch-mode__nm">Dropzone</span>
+          <span class="ch-mode__stat" data-mode-stat="dropzone">&nbsp;</span>
+        </span>
+        <span class="ch-art ch-art--dropzone" aria-hidden="true"><svg viewBox="0 0 120 120" fill="none">
+          <ellipse class="a-zone" cx="60" cy="100" rx="44" ry="10"/>
+          <ellipse class="a-zone a-zone--in" cx="60" cy="100" rx="26" ry="6"/>
+          <g class="a-chute"><path class="a-canopy" d="M28 44c0-18 14-30 32-30s32 12 32 30c-5-4-10-4-16 0-5-4-11-4-16 0-5-4-11-4-16 0-6-4-11-4-16 0z"/>
+            <path class="a-thin" d="M30 44l26 26M90 44L64 70M46 44l12 26M74 44L62 70"/><rect class="a-crate" x="52" y="68" width="16" height="14" rx="2"/></g>
+        </svg></span>
+        <span class="ch-mode__ct" id="mode-count-dropzone"></span>
+      </button>
+   </nav>
 
-    {# ── MODE RAIL + GAME FILTER ───────────────────────────────────── #}
-    <div class="flex items-center justify-between gap-3 mb-4" style="min-width:0">
-      <div class="flex items-center gap-0.5 flex-shrink-0" id="tab-triggers" role="tablist">
-        <button class="dc-mode-tab tab-trigger is-active active dc-press" data-tab="showdown" role="tab" aria-selected="true" style="--dc-mode-color:var(--dc-azure)">
-          <i class="fa-solid fa-bolt" style="color:var(--dc-azure)"></i>
-          <span>Showdown</span>
-          <span class="text-[10px] font-mono opacity-60" id="mode-count-showdown"></span>
-        </button>
-        <button class="dc-mode-tab tab-trigger dc-press" data-tab="missions" role="tab" aria-selected="false" style="--dc-mode-color:var(--dc-violet-400)">
-          <i class="fa-solid fa-scroll" style="color:var(--dc-violet-400)"></i>
-          <span>Missions</span>
-          <span class="text-[10px] font-mono opacity-60" id="mode-count-missions"></span>
-        </button>
-        <button class="dc-mode-tab tab-trigger dc-press" data-tab="bounty" role="tab" aria-selected="false" style="--dc-mode-color:var(--dc-rose)">
-          <i class="fa-solid fa-crosshairs" style="color:var(--dc-rose)"></i>
-          <span>Bounty</span>
-          <span class="text-[10px] font-mono opacity-60" id="mode-count-bounty"></span>
-        </button>
-        <button class="dc-mode-tab tab-trigger dc-press" data-tab="dropzone" role="tab" aria-selected="false" style="--dc-mode-color:var(--dc-gold)">
-          <i class="fa-solid fa-parachute-box" style="color:var(--dc-gold)"></i>
-          <span>Dropzone</span>
-          <span class="text-[10px] font-mono opacity-60" id="mode-count-dropzone"></span>
-        </button>
-      </div>
-
-      {# Game filter chips — built by JS for proper ordering #}
-      <div class="flex items-center gap-1.5 dc-game-strip" id="game-chips"></div>
+    <div class="ch-filter">
+      <span class="ch-filter__lb">Game</span>
+      <div class="dc-game-strip" id="game-chips"></div>
     </div>
 
-    <div id="target-context-banner" class="hidden-spa mb-4 rounded-2xl border border-[var(--dc-azure)]/25 bg-[rgba(10,132,255,.08)] px-4 py-3 text-sm" style="color:var(--dc-ink-200)"></div>
-    <div id="review-alert" class="hidden-spa mb-4 rounded-2xl border border-[var(--dc-rose)]/25 bg-[rgba(191,56,104,.08)] p-4"></div>
+    <div id="target-context-banner" class="hidden-spa ch-banner"></div>
+    <div id="review-alert" class="hidden-spa"></div>
 
-    {# ── 2-COLUMN GRID ─────────────────────────────────────────────── #}
-    <div class="dc-grid">
-
-      {# ── MAIN FEED ─────────────────────────────────────────────── #}
+    {# ── FEED + RAIL ────────────────────────────────────────────────── #}
+    <div class="ch-grid">
       <section id="col-center">
-
-        {# Showdown stage header #}
         <div id="tab-content-showdown" class="tab-content active" role="tabpanel">
-          <div class="flex justify-between items-center mb-4">
-            <div>
-              <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
-                <span class="relative flex h-2.5 w-2.5"><span class="animate-ping absolute inline-flex h-full w-full rounded-full opacity-75" style="background:var(--dc-azure)"></span><span class="relative inline-flex rounded-full h-2.5 w-2.5" style="background:var(--dc-azure)"></span></span>
-                Live Radar
-              </h2>
-              <p class="text-xs mt-1" style="color:var(--dc-ink-400)">Open team reward matches. Acceptance locks the entry fee.</p>
-            </div>
+          <div class="ch-head">
+            <div><h2 class="ch-h2">Open showdowns</h2>
+              <p class="ch-sub">Accepting holds your entry until the result is in. The winner takes the pot.</p></div>
             <div id="clash-action-container"></div>
           </div>
-          <div id="showdown-feed" class="space-y-3">
-            <div class="dc-skel rounded-xl" style="height:72px"></div>
+          <div id="showdown-feed">
             <div class="dc-skel rounded-xl" style="height:72px"></div>
             <div class="dc-skel rounded-xl" style="height:72px"></div>
           </div>
         </div>
 
         <div id="tab-content-missions" class="tab-content" role="tabpanel">
-          <div class="flex justify-between items-center mb-4">
-            <div>
-              <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-scroll" style="color:var(--dc-violet-400)"></i> Mission Database
-              </h2>
-              <p class="text-xs mt-1" style="color:var(--dc-ink-400)">Staff-curated solo objectives and progression rewards.</p>
-            </div>
+          <div class="ch-head">
+            <div><h2 class="ch-h2">Missions</h2>
+              <p class="ch-sub">Pick a goal, play it in your game, and earn its reward. No team needed.</p></div>
           </div>
-          <div id="missions-feed" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+          <div id="missions-feed" class="grid grid-cols-1 md:grid-cols-2 gap-3">
             <div class="dc-skel rounded-xl" style="height:200px"></div>
             <div class="dc-skel rounded-xl" style="height:200px"></div>
           </div>
         </div>
 
         <div id="tab-content-bounty" class="tab-content" role="tabpanel">
-          <div class="flex justify-between items-center mb-4">
-            <div>
-              <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-crosshairs" style="color:var(--dc-rose-display)"></i> Bounty Board
-              </h2>
-              <p class="text-xs mt-1" style="color:var(--dc-ink-400)">Post a Bounty for challengers to claim, or claim one through verified team play.</p>
-            </div>
+          <div class="ch-head">
+            <div><h2 class="ch-h2">Bounties</h2>
+              <p class="ch-sub">A team puts up a reward. Beat them in a verified match to claim it.</p></div>
             <div id="hitlist-action-container"></div>
           </div>
-          <div id="bounty-feed" class="space-y-4">
-            <div class="dc-skel rounded-xl" style="height:100px"></div>
+          <div id="bounty-feed">
             <div class="dc-skel rounded-xl" style="height:100px"></div>
           </div>
         </div>
 
         <div id="tab-content-dropzone" class="tab-content" role="tabpanel">
-          <div class="flex justify-between items-center mb-4">
-            <div>
-              <h2 class="font-display text-lg font-bold text-white flex items-center gap-2">
-                <i class="fa-solid fa-parachute-box" style="color:var(--dc-gold)"></i> Dropzone
-              </h2>
-              <p class="text-xs mt-1" style="color:var(--dc-ink-400)">Custom battle royale lobbies with slot reservation and scoring.</p>
-            </div>
+          <div class="ch-head">
+            <div><h2 class="ch-h2">Dropzone</h2>
+              <p class="ch-sub">Reserve a slot, get the room details before the start, play, and get scored.</p></div>
           </div>
-          <div id="dropzone-feed" class="space-y-4">
-            <div class="dc-skel rounded-xl" style="height:180px"></div>
+          <div id="dropzone-feed">
             <div class="dc-skel rounded-xl" style="height:180px"></div>
           </div>
         </div>
-
       </section>
 
-      {# ── SIDE PANEL ────────────────────────────────────────────── #}
-      <aside class="dc-panel dc-scroll dc-desk">
-
-        {# Acting-as trigger #}
-        <div class="rounded-[13px] p-3 cursor-pointer dc-lift" id="panel-acting-as"
-             style="background:rgba(0,0,0,.32); border:1px solid rgba(255,255,255,.1)"
-             onclick="document.getElementById('team-switcher-sheet').classList.remove('dc-hidden')">
-          <div class="flex items-center gap-3">
-            <div class="w-[38px] h-[38px] rounded-xl border border-white/10 bg-white/5 flex items-center justify-center overflow-hidden" id="ctx-avatar">
-              <span class="text-sm font-bold" style="color:var(--dc-azure)" id="ctx-avatar-fallback">--</span>
-            </div>
-            <div class="flex-1 min-w-0">
-              <p class="text-sm font-bold text-white truncate font-display" id="ctx-name">--</p>
-              <p class="text-[10px] font-bold uppercase tracking-[.16em]" id="ctx-role" style="color:var(--dc-gold-400)">--</p>
-            </div>
-            <i class="fa-solid fa-caret-down text-xs" style="color:var(--dc-ink-400)"></i>
-          </div>
+      <aside class="ch-rail">
+        <div id="panel-setup-nudge" class="dc-hidden ch-nudge">
+          <i class="fa-solid fa-id-card" aria-hidden="true"></i>
+          <span>Add your game ID to your Game Passport before you compete.</span>
         </div>
 
-        {# Chip row — tier & game #}
-        <div class="flex gap-2">
-          <span class="flex-1 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold" style="background:rgba(207,167,90,.1); border:1px solid rgba(207,167,90,.2); color:var(--dc-gold-400)">
-            <i class="fa-solid fa-medal text-[9px]"></i>
-            <span id="ctx-stat-2">--</span>
-          </span>
-          <span class="flex-1 flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[10px] font-bold" style="background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.08); color:var(--dc-ink-200)" id="panel-game-badge">
-            <span id="panel-game-icon" class="flex-shrink-0"><i class="fa-solid fa-gamepad text-[9px]"></i></span>
-            <span id="panel-game-label" class="truncate">--</span>
-          </span>
-        </div>
-
-        {# Wallet card #}
-        <div class="dc-wallet">
-          <div class="flex items-center justify-between mb-2">
-            <div class="flex items-center gap-2">
-              <i class="fa-solid fa-wallet text-sm" style="color:var(--dc-gold)"></i>
-              <span class="text-[10px] font-bold uppercase tracking-[.16em]" style="color:var(--dc-ink-400)" id="wallet-type-label">WALLET</span>
-            </div>
-            <a href="{% url 'economy:wallet_hub' %}?tab=acquire" class="text-[10px] font-bold uppercase tracking-[.12em] dc-press px-2.5 py-1 rounded-lg" style="color:var(--dc-azure); border:1px solid rgba(10,132,255,.2)">Get {{ brand.features.coins }}</a>
-          </div>
-          <div class="flex items-baseline gap-1.5 mb-2">
-            <i class="fa-solid fa-coins" style="color:var(--dc-gold)"></i>
-            <span class="dc-coin text-xl font-bold" id="wallet-balance">--</span>
-            <span class="text-[10px] font-bold" style="color:var(--dc-ink-500)">{{ brand.features.coins }}</span>
-          </div>
-          <div class="flex items-center gap-2 text-[10px]" style="color:var(--dc-ink-400)">
-            <i class="fa-solid fa-lock text-[8px]"></i>
-            <span id="wallet-escrow">-- {{ brand.features.coins }}</span>
-            <span>escrow</span>
-          </div>
-        </div>
-
-        {# Quick creates (captain only) #}
-        <div id="panel-quick-creates" class="grid grid-cols-2 gap-2 dc-hidden">
-          <button type="button" data-open-slide="create-clash" class="dc-press dc-lift rounded-xl p-3 text-left text-[11px] font-bold" style="background:rgba(10,132,255,.08); border:1px solid rgba(10,132,255,.18); color:var(--dc-azure)">
-            <i class="fa-solid fa-bolt mb-1 block"></i> Create Showdown
-          </button>
-          <button type="button" data-open-slide="create-hitlist" class="dc-press dc-lift rounded-xl p-3 text-left text-[11px] font-bold" style="background:rgba(191,56,104,.08); border:1px solid rgba(191,56,104,.18); color:var(--dc-rose-display)">
-            <i class="fa-solid fa-crosshairs mb-1 block"></i> Post Bounty
-          </button>
-        </div>
-
-        {# Setup nudge (if needed) #}
-        <div id="panel-setup-nudge" class="dc-hidden rounded-xl p-3 dc-lift cursor-pointer" style="background:rgba(10,132,255,.06); border:1px solid rgba(10,132,255,.15)">
-          <div class="flex items-center gap-2">
-            <i class="fa-solid fa-triangle-exclamation" style="color:var(--dc-azure)"></i>
-            <span class="text-[11px] font-bold" style="color:var(--dc-azure)">Complete your Game Passport to compete.</span>
-            <i class="fa-solid fa-arrow-right text-[9px]" style="color:var(--dc-azure)"></i>
-          </div>
-        </div>
-
-        {# Active Operations #}
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] font-bold uppercase tracking-[.16em]" style="color:var(--dc-ink-400)">
-              <i class="fa-solid fa-bars-progress mr-1"></i> ACTIVE OPERATIONS
-            </span>
-            <span class="text-[9px] font-bold px-2 py-0.5 rounded" style="background:rgba(10,132,255,.12); color:var(--dc-azure)" id="ops-count">0</span>
-          </div>
-          <div id="active-ops-container" class="space-y-2 dc-scroll" style="max-height:220px; overflow-y:auto">
-            <div class="dc-skel rounded-lg" style="height:56px"></div>
+        <section class="ch-rail__sec">
+          <div class="ch-rail__hd"><h3>Your activity</h3><span class="ch-rail__ct" id="ops-count">0</span></div>
+          <div id="active-ops-container">
             <div class="dc-skel rounded-lg" style="height:56px"></div>
           </div>
-        </div>
+        </section>
 
-        {# Mode guide #}
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] font-bold uppercase tracking-[.16em]" style="color:var(--dc-ink-400)" id="panel-mode-label">SHOWDOWN GUIDE</span>
-            <button type="button" data-open-guide class="text-[10px] font-bold uppercase tracking-[.12em] dc-press" style="color:var(--dc-azure)">Full Guide</button>
-          </div>
-          <p class="dc-mode-guide" id="panel-mode-text">Use Showdown when your team wants a direct competitive match against another team.</p>
-        </div>
+        <section class="ch-rail__sec">
+          <div class="ch-rail__hd"><h3>How it works</h3><button type="button" data-open-guide class="ch-link">Full guide</button></div>
+          <ol class="ch-how" data-mode="showdown">
+            <li>A captain posts a showdown with an entry fee.</li>
+            <li>Another team accepts; both entries are held.</li>
+            <li>Play the match and submit the score.</li>
+            <li>The winner gets the pot once the result is confirmed.</li>
+          </ol>
+          <ol class="ch-how" data-mode="missions">
+            <li>Start a mission. Some have a small entry.</li>
+            <li>Finish the goal in your game.</li>
+            <li>Send proof if the mission asks for it.</li>
+            <li>The reward lands in your wallet once checked.</li>
+          </ol>
+          <ol class="ch-how" data-mode="bounty">
+            <li>A team posts a bounty on itself.</li>
+            <li>Your team claims it and pays the entry.</li>
+            <li>Play the match; the result is verified.</li>
+            <li>Win and your team takes the reward.</li>
+          </ol>
+          <ol class="ch-how" data-mode="dropzone">
+            <li>Reserve a slot in a lobby.</li>
+            <li>Room details appear shortly before the start.</li>
+            <li>Play the lobby with everyone else.</li>
+            <li>Placement and kills decide the payout.</li>
+          </ol>
+        </section>
 
-        {# Smart Rec #}
-        <div id="panel-recommendation" class="dc-hidden">
-          <span class="text-[10px] font-bold uppercase tracking-[.16em] mb-2 block" style="color:var(--dc-ink-400)">RECOMMENDED</span>
+        <div id="panel-recommendation" class="dc-hidden ch-rail__sec">
+          <div class="ch-rail__hd"><h3>Recommended</h3></div>
           <div class="dc-rec-card" id="panel-rec-content"></div>
         </div>
 
-        {# Guidance / smart assist #}
-        <div id="objectives-feed" class="space-y-2"></div>
-
         {% if request.user.is_staff %}
-        <div class="rounded-xl p-3" style="border:1px solid rgba(207,167,90,.15); background:rgba(207,167,90,.04)">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[10px] font-bold uppercase tracking-[.12em]" style="color:var(--dc-gold)">
-              <i class="fa-solid fa-screwdriver-wrench mr-1"></i> Staff Tools
-            </span>
-            <a href="/dashboard/competitive/review/" class="text-[10px] font-bold" style="color:var(--dc-gold)">Queue</a>
+        <section class="ch-rail__sec">
+          <div class="ch-rail__hd"><h3>Staff</h3><a href="/dashboard/competitive/review/" class="ch-link">Review queue</a></div>
+          <div class="ch-staff">
+            <a href="/admin/contracts/contracttemplate/">Missions admin</a>
+            <a href="/admin/royale/royalelobby/">Dropzone admin</a>
           </div>
-          <div class="grid grid-cols-2 gap-1.5">
-            <a href="/admin/contracts/contracttemplate/" class="rounded-lg px-2.5 py-1.5 text-[9px] font-bold uppercase tracking-widest text-center dc-press" style="border:1px solid rgba(255,255,255,.08); color:var(--dc-ink-300)">Missions</a>
-            <a href="/admin/royale/royalelobby/" class="rounded-lg px-2.5 py-1.5 text-[9px] font-bold uppercase tracking-widest text-center dc-press" style="border:1px solid rgba(255,255,255,.08); color:var(--dc-ink-300)">Dropzone</a>
-          </div>
-        </div>
+        </section>
         {% endif %}
-
       </aside>
     </div>
 
     {# ── HIDDEN LEGACY ELEMENTS (keep IDs for JS compat) ───────── #}
-    <div class="dc-hidden">
+    <div class="dc-hidden" hidden>
+      <span id="ctx-stat-2"></span>
+      <span id="panel-game-badge"><span id="panel-game-icon"></span><span id="panel-game-label"></span></span>
+      <div id="panel-quick-creates"></div>
+      <span id="panel-mode-label"></span><p id="panel-mode-text"></p>
+      <div id="objectives-feed"></div>
+      <span id="marquee-eyebrow"></span>
       <div id="active-ops-container-legacy"></div>
       <span id="ops-count-legacy"></span>
       <span id="ctx-stat-1"></span>
@@ -478,313 +434,231 @@
 
   {# ── TEAM SWITCHER BOTTOM SHEET ─────────────────────────────────── #}
   <div id="team-switcher-sheet" class="dc-hidden" style="z-index:70">
-    <div class="fixed inset-0 bg-black/55" style="backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px)" onclick="document.getElementById('team-switcher-sheet').classList.add('dc-hidden')"></div>
-    <div class="dc-sheet dc-scroll" style="z-index:71; position:fixed; bottom:0; left:50%; transform:translateX(-50%); animation:dcSheet .32s cubic-bezier(.22,1,.36,1)">
-      <div class="p-5">
-        <div class="w-10 h-1 rounded-full mx-auto mb-4" style="background:rgba(255,255,255,.15)"></div>
-        <h3 class="font-display text-lg font-bold text-white mb-4">Switch Team</h3>
-        <div id="team-switcher-list" class="space-y-2"></div>
-        <p class="text-[10px] mt-4 leading-relaxed" style="color:var(--dc-ink-400)">Switching updates recommendations, marketplace, and available actions.</p>
-      </div>
+    <div class="ch-pop-scrim" data-close-team-sheet></div>
+    <div class="dc-sheet dc-scroll ch-pop" id="team-switcher-panel" role="dialog" aria-label="Play as">
+      <span class="ch-pop__grab" aria-hidden="true"></span>
+      <p class="ch-pop__hd">Play as</p>
+      <div id="team-switcher-list" class="ch-pop__list"></div>
+      <p class="ch-pop__note" id="team-switcher-note">Showdowns and bounties use the team you pick here.</p>
+      <div class="ch-pop__links"><a href="/teams/"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i>Find a team</a><a href="/teams/create/"><i class="fa-solid fa-plus" aria-hidden="true"></i>Create a team</a></div>
     </div>
   </div>
 
 </div>
 
 {# ── GUIDE MODAL ───────────────────────────────────────────────────── #}
-<div id="guide-modal" class="modal-shell hidden-spa">
-  <div class="modal-card guide-shell">
-    <div class="relative overflow-hidden border-b border-white/10 px-5 py-5 sm:px-7 sm:py-6" style="background:var(--dc-ink-900)">
-      <div class="absolute inset-0 pointer-events-none opacity-70" style="background:radial-gradient(circle at 12% 0%,rgba(10,132,255,.16),transparent 34%),radial-gradient(circle at 88% 10%,rgba(207,167,90,.10),transparent 30%)"></div>
-      <div class="relative flex items-start justify-between gap-4">
-        <div class="max-w-3xl">
-          <p class="text-[9px] uppercase tracking-[0.2em] font-bold mb-1.5" style="color:var(--dc-azure)">Competitive Guide</p>
-          <h2 class="text-xl sm:text-2xl font-bold text-white leading-tight">Four competitive paths</h2>
-          <p class="mt-2 text-sm leading-relaxed" style="color:var(--dc-ink-400)">Choose the one that matches what you want to do.</p>
-        </div>
-        <button type="button" data-close-guide class="h-11 w-11 shrink-0 rounded-2xl border border-white/10 bg-white/[0.04] hover:bg-white/[0.08]" style="color:var(--dc-ink-400)">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
+<div id="guide-modal" class="modal-shell hidden-spa" role="dialog" aria-modal="true" aria-labelledby="guide-title">
+  <div class="modal-card guide-shell chm-card chm-card--wide">
+    <div class="chm-head">
+      <div>
+        <h2 id="guide-title" class="chm-title">How the Competitive hub works</h2>
+        <p class="chm-sub">Four ways to play for coins. Pick the one that fits what you want to do.</p>
       </div>
-      <div class="relative mt-5 grid grid-cols-2 lg:grid-cols-4 gap-2">
-        <button type="button" data-guide-mode="showdown" class="guide-tab is-active rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3 text-left transition" style="color:var(--dc-ink-200)">
-          <i class="fa-solid fa-bolt mb-2" style="color:var(--dc-azure)"></i>
-          <span class="block text-sm font-bold text-white">Showdown</span>
-          <span class="block text-[10px]" style="color:var(--dc-ink-500)">Team vs team</span>
-        </button>
-        <button type="button" data-guide-mode="missions" class="guide-tab rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3 text-left transition" style="color:var(--dc-ink-200)">
-          <i class="fa-solid fa-scroll mb-2" style="color:var(--dc-violet-400)"></i>
-          <span class="block text-sm font-bold text-white">Missions</span>
-          <span class="block text-[10px]" style="color:var(--dc-ink-500)">Solo progression</span>
-        </button>
-        <button type="button" data-guide-mode="bounty" class="guide-tab rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3 text-left transition" style="color:var(--dc-ink-200)">
-          <i class="fa-solid fa-crosshairs mb-2" style="color:var(--dc-rose-display)"></i>
-          <span class="block text-sm font-bold text-white">Bounty</span>
-          <span class="block text-[10px]" style="color:var(--dc-ink-500)">Claim team rewards</span>
-        </button>
-        <button type="button" data-guide-mode="dropzone" class="guide-tab rounded-2xl border border-white/10 bg-white/[0.04] px-3 py-3 text-left transition" style="color:var(--dc-ink-200)">
-          <i class="fa-solid fa-parachute-box mb-2" style="color:var(--dc-gold)"></i>
-          <span class="block text-sm font-bold text-white">Dropzone</span>
-          <span class="block text-[10px]" style="color:var(--dc-ink-500)">Battle royale lobbies</span>
-        </button>
-      </div>
+      <button type="button" data-close-guide class="chm-x" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
     </div>
-    <div class="max-h-[56vh] overflow-y-auto p-5 sm:p-7">
+    <div class="chm-guide-tabs">
+      <button type="button" data-guide-mode="showdown" class="guide-tab is-active" style="--m:#0A84FF"><i class="fa-solid fa-bolt" aria-hidden="true"></i><span>Showdown</span></button>
+      <button type="button" data-guide-mode="missions" class="guide-tab" style="--m:#8B74F0"><i class="fa-solid fa-scroll" aria-hidden="true"></i><span>Missions</span></button>
+      <button type="button" data-guide-mode="bounty" class="guide-tab" style="--m:#E2557F"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i><span>Bounty</span></button>
+      <button type="button" data-guide-mode="dropzone" class="guide-tab" style="--m:#CFA75A"><i class="fa-solid fa-parachute-box" aria-hidden="true"></i><span>Dropzone</span></button>
+    </div>
+    <div class="chm-body">
       <section data-guide-panel="showdown" class="guide-panel is-active">
-        <div class="grid lg:grid-cols-[.8fr_1.2fr] gap-5">
-          <div class="rounded-3xl p-5" style="border:1px solid rgba(10,132,255,.2); background:rgba(10,132,255,.06)">
-            <p class="text-[10px] uppercase tracking-[0.22em] font-black" style="color:var(--dc-azure-400)">Showdown</p>
-            <h3 class="mt-2 text-2xl font-extrabold text-white">Challenge another team.</h3>
-            <p class="mt-3 text-sm leading-6" style="color:var(--dc-ink-400)">Use Showdown when your team wants a direct competitive match. You can open a challenge for any eligible opponent or target a specific team.</p>
-          </div>
-          <div class="space-y-4">
-            <div class="guide-rail" style="color:var(--dc-azure)"><span><strong>Create</strong><small>Captain sets game, format, entry fee, and opponent.</small></span><span><strong>Match Room</strong><small>Teams get the room for match details.</small></span><span><strong>Result</strong><small>One side submits the winner and score.</small></span><span><strong>Review</strong><small>The opponent confirms, or the case goes under review.</small></span><span><strong>Settled</strong><small>Confirmed result and reward state are closed.</small></span></div>
-          </div>
-        </div>
+        <h3>Challenge another team</h3>
+        <p>For a direct match against one team, or an open challenge any team can accept. Both entries are held until the result is confirmed.</p>
+        <ol class="chm-steps"><li><strong>Create</strong><span>The captain picks the game, format and entry fee, and optionally a specific opponent.</span></li><li><strong>Match room</strong><span>Both teams get a room with the match details.</span></li><li><strong>Result</strong><span>One side submits the winner and the score.</span></li><li><strong>Confirm</strong><span>The other side confirms, or it goes to review.</span></li><li><strong>Paid out</strong><span>The winner receives the pot.</span></li></ol>
       </section>
       <section data-guide-panel="missions" class="guide-panel">
-        <div class="grid lg:grid-cols-[.8fr_1.2fr] gap-5">
-          <div class="rounded-3xl p-5" style="border:1px solid rgba(104,73,229,.2); background:rgba(104,73,229,.06)">
-            <p class="text-[10px] uppercase tracking-[0.22em] font-black" style="color:var(--dc-violet-400)">Missions</p>
-            <h3 class="mt-2 text-2xl font-extrabold text-white">Solo goals for progression.</h3>
-            <p class="mt-3 text-sm leading-6" style="color:var(--dc-ink-400)">Use Missions when you want individual objectives. Start, complete, then submit proof if required.</p>
-          </div>
-          <div class="space-y-4">
-            <div class="guide-rail" style="color:var(--dc-violet-400)"><span><strong>Start</strong><small>Pick a daily, weekly, or special mission.</small></span><span><strong>Progress</strong><small>Follow the objective and deadline.</small></span><span><strong>Proof</strong><small>Add link/note/file when proof is required.</small></span><span><strong>Review</strong><small>Staff checks the submission.</small></span><span><strong>Reward</strong><small>Approved mission outcome visible in feed.</small></span></div>
-          </div>
-        </div>
+        <h3>Solo goals that pay coins</h3>
+        <p>No team needed. Start a mission, reach the goal in your game, and send proof when the mission asks for it.</p>
+        <ol class="chm-steps"><li><strong>Start</strong><span>Pick a daily, weekly or special mission.</span></li><li><strong>Play</strong><span>Reach the goal before the deadline.</span></li><li><strong>Proof</strong><span>Add a link, a screenshot or a note if required.</span></li><li><strong>Check</strong><span>Staff checks the proof.</span></li><li><strong>Reward</strong><span>Coins land in your wallet.</span></li></ol>
       </section>
       <section data-guide-panel="bounty" class="guide-panel">
-        <div class="grid lg:grid-cols-[.8fr_1.2fr] gap-5">
-          <div class="rounded-3xl p-5" style="border:1px solid rgba(191,56,104,.2); background:rgba(191,56,104,.06)">
-            <p class="text-[10px] uppercase tracking-[0.22em] font-black" style="color:var(--dc-rose-display)">Bounty</p>
-            <h3 class="mt-2 text-2xl font-extrabold text-white">Post a challenge for others to claim.</h3>
-            <p class="mt-3 text-sm leading-6" style="color:var(--dc-ink-400)">A team posts a Bounty on itself. Other teams claim it, play the challenge, and wait for verification.</p>
-          </div>
-          <div class="space-y-4">
-            <div class="guide-rail" style="color:var(--dc-rose)"><span><strong>Post</strong><small>Team announces the Bounty.</small></span><span><strong>Claim</strong><small>Opponent accepts from Bounty board.</small></span><span><strong>Match Room</strong><small>Linked room for proof and result.</small></span><span><strong>Verify</strong><small>Staff checks the claim.</small></span><span><strong>Reward</strong><small>Approved claims settle safely.</small></span></div>
-          </div>
-        </div>
+        <h3>Put a reward on your own team</h3>
+        <p>A team posts a bounty on itself. Other teams pay an entry to claim it and play; if they win, they take the reward.</p>
+        <ol class="chm-steps"><li><strong>Post</strong><span>Your team sets the reward and the entry.</span></li><li><strong>Claim</strong><span>Another team accepts it from the board.</span></li><li><strong>Match room</strong><span>Both teams get the room for proof and result.</span></li><li><strong>Verify</strong><span>Staff checks the result.</span></li><li><strong>Paid out</strong><span>The reward goes to the winner.</span></li></ol>
       </section>
       <section data-guide-panel="dropzone" class="guide-panel">
-        <div class="grid lg:grid-cols-[.8fr_1.2fr] gap-5">
-          <div class="rounded-3xl p-5" style="border:1px solid rgba(207,167,90,.2); background:rgba(207,167,90,.06)">
-            <p class="text-[10px] uppercase tracking-[0.22em] font-black" style="color:var(--dc-gold-400)">Dropzone</p>
-            <h3 class="mt-2 text-2xl font-extrabold text-white">Reserve a battle royale slot.</h3>
-            <p class="mt-3 text-sm leading-6" style="color:var(--dc-ink-400)">Use Dropzone for large custom lobbies. Reserve, wait for room reveal, play, then check scoring.</p>
-          </div>
-          <div class="space-y-4">
-            <div class="guide-rail" style="color:var(--dc-gold)"><span><strong>Reserve</strong><small>Choose lobby and secure slot.</small></span><span><strong>Reveal</strong><small>Room credentials appear when allowed.</small></span><span><strong>Lobby</strong><small>Join the custom room.</small></span><span><strong>Scoring</strong><small>Operators record results.</small></span><span><strong>Results</strong><small>Leaderboard after scoring complete.</small></span></div>
-          </div>
-        </div>
+        <h3>Big battle royale lobbies</h3>
+        <p>Reserve a slot in a custom lobby. Room details appear shortly before the start; placement and kills decide the payout.</p>
+        <ol class="chm-steps"><li><strong>Reserve</strong><span>Choose a lobby and hold your slot.</span></li><li><strong>Room details</strong><span>The room ID and password appear before the start.</span></li><li><strong>Play</strong><span>Join the custom room.</span></li><li><strong>Scoring</strong><span>Operators record placement and kills.</span></li><li><strong>Results</strong><span>See the standings and your payout.</span></li></ol>
       </section>
-      <div class="mt-5 rounded-3xl p-4" style="border:1px solid rgba(255,255,255,.08); background:rgba(255,255,255,.03)">
-        <p class="text-[10px] uppercase tracking-[0.22em] font-bold mb-2" style="color:var(--dc-ink-500)">Smart rule</p>
-        <p class="text-sm leading-6" style="color:var(--dc-ink-400)">When unsure, check <strong class="text-white">My Operations</strong>. It shows the safest next button for your current state.</p>
-      </div>
+      <p class="chm-tip"><i class="fa-solid fa-circle-info" aria-hidden="true"></i> Not sure what to do next? <strong>Your activity</strong> on the hub always shows the next step for anything you've joined.</p>
     </div>
   </div>
 </div>
 
 {# ── Create Showdown slide-over ────────────────────────────────────── #}
-<div id="slide-over-backdrop" class="fixed inset-0 bg-black/[0.82] backdrop-blur-md z-[120] hidden-spa opacity-0 transition-all duration-300"></div>
+<div id="slide-over-backdrop" class="fixed inset-0 bg-black/[0.72] backdrop-blur-sm z-[120] hidden-spa opacity-0 transition-all duration-300"></div>
 
-<div id="slide-over-create-clash" class="drawer-panel fixed inset-y-0 right-0 h-dvh w-full max-w-lg z-[130] transform translate-x-full flex flex-col" style="background:var(--dc-ink-950); border-left:1px solid rgba(255,255,255,.06); box-shadow:-12px 0 40px rgba(0,0,0,.6)">
-  <div class="p-4 sm:p-5 flex justify-between items-center flex-shrink-0" style="border-bottom:1px solid rgba(255,255,255,.06)">
+<div id="slide-over-create-clash" class="drawer-panel chm-drawer fixed inset-y-0 right-0 h-dvh w-full max-w-lg z-[130] transform translate-x-full flex flex-col" role="dialog" aria-modal="true" aria-labelledby="clash-drawer-title">
+  <div class="chm-head chm-head--drawer">
     <div>
-      <h2 class="text-lg font-bold text-white flex items-center gap-2">
-        <i class="fa-solid fa-bolt text-sm" style="color:var(--dc-azure)"></i> Create Showdown
-      </h2>
-      <p class="text-xs mt-0.5" style="color:var(--dc-ink-400)">Configure match parameters and lock the entry fee.</p>
+      <h2 id="clash-drawer-title" class="chm-title"><span class="chm-ic" style="--m:#0A84FF"><i class="fa-solid fa-bolt" aria-hidden="true"></i></span> Create showdown</h2>
+      <p class="chm-sub">Set the match and the entry. Your entry is held until the result is in.</p>
     </div>
-    <button type="button" data-close-slide="create-clash" class="w-8 h-8 rounded-lg flex items-center justify-center hover:text-white transition-colors" style="background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.06); color:var(--dc-ink-400)">
-      <i class="fa-solid fa-times"></i>
-    </button>
+    <button type="button" data-close-slide="create-clash" class="chm-x" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
   </div>
   <form id="form-create-clash" class="flex-grow overflow-y-auto overscroll-contain" novalidate>
-    <div class="p-5 sm:p-8 space-y-5">
-      <div class="drawer-section flex items-start gap-4" style="border-color:rgba(10,132,255,.25); background:rgba(10,132,255,.055)">
-        <i class="fa-solid fa-shield-halved mt-1 text-xl" style="color:var(--dc-azure)"></i>
-        <div>
-          <p class="text-sm text-white font-bold mb-1" id="so-acting-as">Acting as: --</p>
-          <p class="text-[10px] leading-relaxed uppercase tracking-wider" style="color:var(--dc-ink-400)">Entry fee locks from the selected team wallet on submit.</p>
-        </div>
-      </div>
-      <div class="drawer-section">
-        <label class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-ink-500)">Your Team</label>
+    <div class="chm-form">
+      <p class="chm-note"><i class="fa-solid fa-shield-halved" aria-hidden="true"></i><span><strong id="so-acting-as">Acting as: --</strong><br>The entry is taken from your wallet when you create it.</span></p>
+      <div class="chm-field">
+        <label for="clash-team">Your team</label>
         <select id="clash-team" name="challenger_team_id" class="field-select" required></select>
       </div>
-      <div class="drawer-section">
-        <label class="text-[10px] uppercase font-bold tracking-widest mb-2 flex justify-between" style="color:var(--dc-ink-500)">
-          <span>Target Opponent</span><span style="color:var(--dc-azure)">Open Radar (Optional)</span>
-        </label>
+      <div class="chm-field">
+        <label for="clash-opponent">Opponent <span class="chm-opt">optional</span></label>
         <select id="clash-opponent" name="challenged_team_id" class="field-select">
-          <option value="">— Open challenge (any team may accept) —</option>
+          <option value="">Open challenge: any team can accept</option>
         </select>
-        <p class="text-[10px] mt-1.5" style="color:var(--dc-ink-500)" id="clash-opponent-hint">Leave blank to broadcast on the open radar.</p>
+        <p class="chm-help" id="clash-opponent-hint">Leave it open and any team can accept.</p>
       </div>
-      <div class="drawer-section">
-        <label class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-ink-500)">Game</label>
+      <div class="chm-field">
+        <label for="clash-game">Game</label>
         <select id="clash-game" name="game_id" class="field-select" required></select>
       </div>
-      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-        <div class="drawer-section">
-          <label class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-ink-500)">Match Format</label>
+      <div class="chm-row">
+        <div class="chm-field">
+          <label for="clash-format">Format</label>
           <select id="clash-format" name="best_of" class="field-select">
-            <option value="1">BO1 — Single map</option>
-            <option value="3" selected>BO3 — Best of 3</option>
-            <option value="5">BO5 — Best of 5</option>
-            <option value="7">BO7 — Best of 7</option>
+            <option value="1">Best of 1</option>
+            <option value="3" selected>Best of 3</option>
+            <option value="5">Best of 5</option>
+            <option value="7">Best of 7</option>
           </select>
         </div>
-        <div class="drawer-section">
-          <label class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-ink-500)">Headline</label>
-          <input id="clash-title" name="title" type="text" maxlength="120" placeholder="Friday Night Showdown" class="field-input" required>
+        <div class="chm-field">
+          <label for="clash-title">Title</label>
+          <input id="clash-title" name="title" type="text" maxlength="120" placeholder="Friday night showdown" class="field-input" required>
         </div>
       </div>
-      <div class="p-5 rounded-2xl border relative overflow-hidden mt-6" style="background:linear-gradient(135deg,rgba(207,167,90,.08),rgba(0,0,0,.4)); border-color:rgba(207,167,90,.3)">
-        <div class="flex justify-between items-end mb-4 relative z-10">
-          <label class="block text-[10px] uppercase font-bold tracking-widest" style="color:var(--dc-gold)">Entry Fee (Per Team)</label>
-          <span class="text-[10px] uppercase font-bold px-2 py-1 rounded" style="color:var(--dc-ink-500); background:rgba(0,0,0,.5); border:1px solid rgba(255,255,255,.1)" id="so-wallet-bal">Bal: -- {{ brand.features.coins }}</span>
+      <div class="chm-stake">
+        <div class="chm-stake__top">
+          <label for="clash-fee">Entry per team</label>
+          <span class="chm-stake__bal" id="so-wallet-bal">Balance: -- {{ brand.features.coins }}</span>
         </div>
-        <div class="relative flex items-center mb-4 z-10">
-          <i class="fa-solid fa-coins absolute left-4 text-xl z-10" style="color:var(--dc-gold)"></i>
-          <input id="clash-fee" name="entry_fee_dc" type="number" min="1" max="1000" step="1" value="300" class="field-input pl-12 font-display font-extrabold text-3xl !text-white" style="border-color:rgba(207,167,90,.5)" required>
+        <div class="chm-stake__in"><i class="fa-solid fa-coins" aria-hidden="true"></i>
+          <input id="clash-fee" name="entry_fee_dc" type="number" min="1" max="1000" step="1" value="300" class="field-input" required>
         </div>
-        <p class="text-[10px] mb-3 relative z-10" style="color:var(--dc-ink-500)">Anti-whale cap: <strong style="color:var(--dc-gold)">1,000 {{ brand.features.coins }}</strong> per side.</p>
-        <div class="flex justify-between items-center p-3 rounded-lg relative z-10" style="background:rgba(0,0,0,.4); border:1px solid rgba(255,255,255,.05)">
-          <div class="flex items-center gap-2">
-            <div class="w-6 h-6 rounded-full flex items-center justify-center" style="background:rgba(207,167,90,.2); border:1px solid rgba(207,167,90,.4)">
-              <i class="fa-solid fa-trophy text-[10px]" style="color:var(--dc-gold)"></i>
-            </div>
-            <span class="text-xs font-bold uppercase tracking-widest" style="color:var(--dc-ink-300)">Reward Pool</span>
-          </div>
-          <span class="font-display font-extrabold text-2xl" style="color:var(--dc-gold)" id="clash-pot-display"><i class="fa-solid fa-coins text-sm mr-1"></i>600</span>
-        </div>
+        <p class="chm-help">Up to 1,000 {{ brand.features.coins }} per team.</p>
+        <div class="chm-stake__pot"><span>Prize pot</span><b id="clash-pot-display"><i class="fa-solid fa-coins text-sm mr-1"></i>600</b></div>
       </div>
       <div id="clash-form-error" class="form-error hidden" role="alert"></div>
     </div>
-    <div class="p-5 sm:p-6 border-t border-white/10 flex-shrink-0 sticky bottom-0" style="background:rgba(4,6,10,.95); backdrop-filter:blur(20px)">
-      <button type="submit" id="clash-submit" class="btn-cyber w-full font-extrabold uppercase tracking-widest py-4 transition-all flex justify-center items-center gap-3 text-lg" style="background:var(--dc-azure); color:#000; box-shadow:0 0 20px rgba(10,132,255,.3)">
-        <i class="fa-solid fa-lock"></i>
-        <span class="submit-label">Lock <span id="submit-btn-amt">300</span> {{ brand.features.coins }} &amp; Create</span>
+    <div class="chm-foot">
+      <button type="submit" id="clash-submit" class="chm-submit">
+        <i class="fa-solid fa-lock" aria-hidden="true"></i>
+        <span class="submit-label">Hold <span id="submit-btn-amt">300</span> {{ brand.features.coins }} and create</span>
       </button>
-      <p class="text-[9px] text-center mt-4 uppercase tracking-widest font-mono" style="color:var(--dc-ink-500)">Platform fee (5%) applies only during reward settlement.</p>
+      <p class="chm-help chm-help--center">A 5% platform fee is taken from the pot only when it is paid out.</p>
     </div>
   </form>
 </div>
 
 {# ── Post Bounty slide-over ────────────────────────────────────────── #}
-<div id="slide-over-create-hitlist" class="drawer-panel fixed inset-y-0 right-0 h-dvh w-full max-w-lg z-[130] transform translate-x-full flex flex-col" style="background:var(--dc-ink-950); border-left:1px solid rgba(255,255,255,.06); box-shadow:-12px 0 40px rgba(0,0,0,.6)">
-  <div class="p-4 sm:p-5 flex justify-between items-center flex-shrink-0" style="border-bottom:1px solid rgba(255,255,255,.06)">
+<div id="slide-over-create-hitlist" class="drawer-panel chm-drawer fixed inset-y-0 right-0 h-dvh w-full max-w-lg z-[130] transform translate-x-full flex flex-col" role="dialog" aria-modal="true" aria-labelledby="hitlist-drawer-title">
+  <div class="chm-head chm-head--drawer">
     <div>
-      <h2 class="text-lg font-bold text-white flex items-center gap-2">
-        <i class="fa-solid fa-crosshairs text-sm" style="color:var(--dc-rose-display)"></i> Post Bounty
-      </h2>
-      <p class="text-xs mt-0.5" style="color:var(--dc-ink-400)">Team authority required. Post a Bounty for challengers.</p>
+      <h2 id="hitlist-drawer-title" class="chm-title"><span class="chm-ic" style="--m:#E2557F"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i></span> Post bounty</h2>
+      <p class="chm-sub">Put a reward on your team. Teams that beat you take it.</p>
     </div>
-    <button type="button" data-close-slide="create-hitlist" class="w-8 h-8 rounded-lg flex items-center justify-center hover:text-white transition-colors" style="background:rgba(255,255,255,.04); border:1px solid rgba(255,255,255,.06); color:var(--dc-ink-400)">
-      <i class="fa-solid fa-times"></i>
-    </button>
+    <button type="button" data-close-slide="create-hitlist" class="chm-x" aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
   </div>
   <form id="form-create-hitlist" class="flex-grow overflow-y-auto overscroll-contain" novalidate>
-    <div class="p-8 space-y-6">
-      <div class="rounded-2xl p-4" style="border:1px solid rgba(191,56,104,.25); background:rgba(191,56,104,.06)">
-        <p class="text-[10px] uppercase tracking-[0.22em] font-bold mb-1" style="color:var(--dc-rose-display)">Team-based operation</p>
-        <p class="text-xs leading-relaxed" style="color:var(--dc-ink-300)">Your selected team posts this Bounty on itself. Other authorized teams can claim it.</p>
-      </div>
-      <div>
-        <label class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-ink-500)">Your Team (Issuer)</label>
+    <div class="chm-form">
+      <p class="chm-note chm-note--rose"><i class="fa-solid fa-crosshairs" aria-hidden="true"></i><span>Your team posts this bounty on itself. Other teams pay the entry to claim it and play you.</span></p>
+      <div class="chm-field">
+        <label for="hitlist-team">Your team</label>
         <select id="hitlist-team" name="issuer_team_id" class="field-select" required></select>
       </div>
-      <div>
-        <label class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-ink-500)">Game</label>
+      <div class="chm-field">
+        <label for="hitlist-game">Game</label>
         <select id="hitlist-game" name="game_id" class="field-select" required></select>
       </div>
-      <div>
-        <label class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-ink-500)">Bounty Headline</label>
-        <input id="hitlist-title" name="title" type="text" maxlength="120" placeholder="Can You Beat the Kings?" class="field-input" required>
+      <div class="chm-field">
+        <label for="hitlist-title">Title</label>
+        <input id="hitlist-title" name="title" type="text" maxlength="120" placeholder="Can you beat the champions?" class="field-input" required>
       </div>
-      <div class="p-5 rounded-xl relative overflow-hidden mt-2" style="background:linear-gradient(135deg,rgba(191,56,104,.08),rgba(0,0,0,.4)); border:1px solid rgba(191,56,104,.3)">
-        <div class="grid grid-cols-2 gap-4 relative z-10">
-          <div>
-            <label class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-rose-display)">Reward ({{ brand.features.coins }})</label>
-            <input id="hitlist-reward" name="reward_amount_dc" type="number" min="1" step="1" value="1000" class="field-input" required>
-            <p class="text-[10px] mt-1.5" style="color:var(--dc-ink-500)">Locked from your wallet immediately.</p>
-          </div>
-          <div>
-            <label class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-gold)">Challenger Entry ({{ brand.features.coins }})</label>
-            <input id="hitlist-entry" name="challenger_entry_fee_dc" type="number" min="1" max="1000" step="1" value="200" class="field-input" required>
-            <p class="text-[10px] mt-1.5" style="color:var(--dc-ink-500)">Cap: 1,000 {{ brand.features.coins }}.</p>
-          </div>
+      <div class="chm-stake chm-row">
+        <div class="chm-field">
+          <label for="hitlist-reward">Reward ({{ brand.features.coins }})</label>
+          <input id="hitlist-reward" name="reward_amount_dc" type="number" min="1" step="1" value="1000" class="field-input" required>
+          <p class="chm-help">Held from your wallet now.</p>
+        </div>
+        <div class="chm-field">
+          <label for="hitlist-entry">Entry to claim ({{ brand.features.coins }})</label>
+          <input id="hitlist-entry" name="challenger_entry_fee_dc" type="number" min="1" max="1000" step="1" value="200" class="field-input" required>
+          <p class="chm-help">Up to 1,000 {{ brand.features.coins }}.</p>
         </div>
       </div>
       <div id="hitlist-form-error" class="form-error hidden" role="alert"></div>
     </div>
-    <div class="p-6 border-t border-white/10 flex-shrink-0 sticky bottom-0" style="background:rgba(4,6,10,.95)">
-      <button type="submit" id="hitlist-submit" class="btn-cyber w-full font-extrabold uppercase tracking-widest py-4 transition-all flex justify-center items-center gap-3 text-lg" style="background:var(--dc-rose); color:#fff; box-shadow:0 0 20px rgba(191,56,104,.3)">
-        <i class="fa-solid fa-crosshairs"></i>
-        <span class="submit-label">Lock Reward &amp; Post Bounty</span>
+    <div class="chm-foot">
+      <button type="submit" id="hitlist-submit" class="chm-submit">
+        <i class="fa-solid fa-crosshairs" aria-hidden="true"></i>
+        <span class="submit-label">Hold reward and post bounty</span>
       </button>
     </div>
   </form>
 </div>
 
 {# ── Result submission modal ──────────────────────────────────────── #}
-<div id="showdown-result-modal" class="modal-shell hidden-spa" role="dialog" aria-modal="true">
-  <form id="form-showdown-result" class="modal-card">
-    <div class="flex items-start justify-between gap-4 mb-5">
+<div id="showdown-result-modal" class="modal-shell hidden-spa" role="dialog" aria-modal="true" aria-labelledby="result-modal-title">
+  <form id="form-showdown-result" class="modal-card chm-card">
+    <div class="chm-head">
       <div>
-        <h3 class="font-display text-2xl font-extrabold text-white uppercase tracking-wider">Submit Result</h3>
-        <p id="result-showdown-title" class="text-xs mt-1" style="color:var(--dc-ink-400)">Showdown Result</p>
+        <h3 id="result-modal-title" class="chm-title">Submit result</h3>
+        <p id="result-showdown-title" class="chm-sub">Showdown result</p>
       </div>
-      <button type="button" class="text-2xl leading-none hover:text-white" style="color:var(--dc-ink-400)" data-close-result-modal>&times;</button>
+      <button type="button" class="chm-x" data-close-result-modal aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
     </div>
-    <div id="showdown-result-form-error" class="form-error hidden" role="alert"></div>
-    <div class="space-y-4">
-      <label class="block">
-        <span class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-ink-500)">Result</span>
+    <div class="chm-form chm-form--modal">
+      <div id="showdown-result-form-error" class="form-error hidden" role="alert"></div>
+      <div class="chm-field">
+        <label for="showdown-result-result">Result</label>
         <select id="showdown-result-result" class="field-select"></select>
-      </label>
-      <div class="grid grid-cols-2 gap-3">
-        <label class="block">
-          <span id="showdown-result-challenger-label" class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-ink-500)">Challenger</span>
-          <input id="showdown-result-challenger-score" type="number" min="0" step="1" class="field-input" placeholder="0">
-        </label>
-        <label class="block">
-          <span id="showdown-result-challenged-label" class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-ink-500)">Opponent</span>
-          <input id="showdown-result-challenged-score" type="number" min="0" step="1" class="field-input" placeholder="0">
-        </label>
       </div>
-      <label class="block">
-        <span class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-ink-500)">Evidence URL</span>
+      <div class="chm-row">
+        <div class="chm-field">
+          <label for="showdown-result-challenger-score" id="showdown-result-challenger-label">Challenger</label>
+          <input id="showdown-result-challenger-score" type="number" min="0" step="1" class="field-input" placeholder="0">
+        </div>
+        <div class="chm-field">
+          <label for="showdown-result-challenged-score" id="showdown-result-challenged-label">Opponent</label>
+          <input id="showdown-result-challenged-score" type="number" min="0" step="1" class="field-input" placeholder="0">
+        </div>
+      </div>
+      <div class="chm-field">
+        <label for="showdown-result-evidence">Proof link <span class="chm-opt">optional</span></label>
         <input id="showdown-result-evidence" type="url" class="field-input" placeholder="https://">
-      </label>
+      </div>
     </div>
-    <div class="flex gap-3 justify-end mt-6">
-      <button type="button" class="px-4 py-2 rounded-xl text-sm font-bold bg-white/5 border border-white/10 text-white hover:bg-white/10" data-close-result-modal>Cancel</button>
-      <button type="submit" class="btn-cyber px-5 py-2 text-sm font-extrabold uppercase tracking-widest" style="background:var(--dc-azure); color:#000">Submit Result</button>
+    <div class="chm-acts">
+      <button type="button" class="ch-btn ch-btn--soft" data-close-result-modal>Cancel</button>
+      <button type="submit" class="ch-btn ch-btn--gold">Submit result</button>
     </div>
   </form>
 </div>
 
 {# ── Confirmation modal ───────────────────────────────────────────── #}
-<div id="confirm-modal" class="modal-shell hidden-spa" role="dialog" aria-modal="true">
-  <div class="modal-card">
-    <div class="flex items-center justify-between mb-4">
-      <h3 id="confirm-title" class="text-base font-extrabold text-white">Confirm action</h3>
-      <button type="button" class="text-2xl leading-none hover:text-white" style="color:var(--dc-ink-400)" data-cancel-confirm>&times;</button>
+<div id="confirm-modal" class="modal-shell hidden-spa" role="dialog" aria-modal="true" aria-labelledby="confirm-title">
+  <div class="modal-card chm-card">
+    <div class="chm-head">
+      <h3 id="confirm-title" class="chm-title">Confirm action</h3>
+      <button type="button" class="chm-x" data-cancel-confirm aria-label="Close"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
     </div>
-    <p id="confirm-body" class="text-sm leading-relaxed mb-2" style="color:var(--dc-ink-400)">&hellip;</p>
-    <div id="confirm-team-wrap" class="hidden-spa mb-4">
-      <label class="block text-[10px] uppercase font-bold tracking-widest mb-2" style="color:var(--dc-ink-500)">Accepting Team</label>
-      <select id="confirm-team-select" class="field-select"></select>
-      <p class="text-[10px] mt-1.5" style="color:var(--dc-ink-500)">Choose which managed team will accept.</p>
+    <div class="chm-form chm-form--modal">
+      <p id="confirm-body" class="chm-text">&hellip;</p>
+      <div id="confirm-team-wrap" class="hidden-spa chm-field">
+        <label for="confirm-team-select">Accept with</label>
+        <select id="confirm-team-select" class="field-select"></select>
+        <p class="chm-help">Choose which of your teams accepts.</p>
+      </div>
+      <p id="confirm-lock" class="chm-lock">&hellip;</p>
     </div>
-    <p id="confirm-lock" class="text-xs font-mono mb-6 font-bold" style="color:var(--dc-gold)">&hellip;</p>
-    <div class="flex gap-3 justify-end">
-      <button type="button" class="px-4 py-2 rounded-xl text-sm font-bold bg-white/5 border border-white/10 text-white hover:bg-white/10" data-cancel-confirm>Cancel</button>
-      <button type="button" id="confirm-go" class="btn-cyber px-5 py-2 text-sm font-extrabold uppercase tracking-widest" style="background:var(--dc-azure); color:#000">Confirm &amp; Lock</button>
+    <div class="chm-acts">
+      <button type="button" class="ch-btn ch-btn--soft" data-cancel-confirm>Cancel</button>
+      <button type="button" id="confirm-go" class="ch-btn ch-btn--gold">Confirm</button>
     </div>
   </div>
 </div>
@@ -797,6 +671,6 @@
 {% endblock %}
 
 {% block extra_js %}
-<script defer src="{% static 'dashboard/competitive-hub.js' %}?v=20260620-arena"></script>
-<script defer src="{% static 'dashboard/competitive-arena-ui.js' %}?v=20260620"></script>
+<script defer src="{% static 'dashboard/competitive-hub.js' %}?v={{ STATIC_VERSION }}"></script>
+<script defer src="{% static 'dashboard/competitive-arena-ui.js' %}?v={{ STATIC_VERSION }}"></script>
 {% endblock %}

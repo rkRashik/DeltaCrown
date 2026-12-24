@@ -442,6 +442,7 @@ function showSuccessAnimation(element) {
 }
 
 function showToast(message, type = 'info') {
+    if (window.DCToast) { window.DCToast.show(String(message).replace(/<[^>]+>/g, ''), type); return; }
     // Create toast notification
     const toast = document.createElement('div');
     toast.className = `alert alert-${type} alert-dismissible fade show position-fixed`;

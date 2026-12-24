@@ -77,6 +77,14 @@ def game_kind(game):
     return {'FPS': 'fps', 'MOBA': 'moba'}.get(category, 'vs')
 
 
+def tournament_kind(tournament):
+    """The battle royale format is a lobby event whatever the game (TA-15); otherwise the game decides,
+    since BR games also run as round robin and other formats."""
+    if getattr(tournament, 'format', '') == 'battle_royale':
+        return 'br'
+    return game_kind(tournament.game)
+
+
 def _local(dt):
     if not dt:
         return None
@@ -312,12 +320,12 @@ def _bo(ms):
     return c.most_common(1)[0][0] if c else 0
 
 
-def _road(tournament, matches, context):
+def _road(tournament, matches, context, bracket=None):
     fmt = tournament.format
     live, done = bool(context.get('is_live_phase')), bool(context.get('is_completed_phase'))
     segs = []
-    if fmt in ('round_robin', 'swiss') or game_kind(tournament.game) == 'br':
-        if game_kind(tournament.game) == 'br':
+    if fmt in ('round_robin', 'swiss') or tournament_kind(tournament) == 'br':
+        if tournament_kind(tournament) == 'br':
             by_day = defaultdict(list)
             for m in matches:
                 by_day[m['dx']['day']].append(m)
@@ -330,9 +338,14 @@ def _road(tournament, matches, context):
             segs.append(('Groups', [m for m in matches if m.get('group_name')]))
         knock = [m for m in matches if not m.get('group_name')]
         if fmt == 'double_elimination':
+            from apps.tournaments.services.round_naming import double_elim_lane
+            structure = getattr(getattr(tournament, 'bracket', None), 'bracket_structure', None)
             lanes = [('Upper bracket', 'winners'), ('Lower bracket', 'losers'), ('Grand final', 'grand_final')]
             for label, lane in lanes:
-                segs.append((label, [m for m in knock if (m.get('bracket_type') or 'main') in (lane, 'main' if lane == 'winners' else '-')]))
+                segs.append((label, [m for m in knock if double_elim_lane(m.get('bracket_type'), m.get('round_number'), structure) == lane]))
+        elif fmt in ('single_elimination', 'group_playoff') and bracket and bracket[0]['key'] == 'main':
+            # the tree knows rounds that have no matches yet (group winners waiting on byes)
+            segs.extend((r['title'], [i for i in r['items'] if not i.get('tbd')]) for r in bracket[0]['rounds'])
         else:
             rounds = defaultdict(list)
             for m in knock:
@@ -374,16 +387,19 @@ def _mark_halves(rounds):
 ROUND_BY_SIZE = {1: 'Final', 2: 'Semi-finals', 4: 'Quarter-finals'}
 
 
-def _tree_rounds(tournament, rounds):
-    """Single-elimination columns laid out from the bracket tree: every slot shows, including
-    rounds whose matches wait on byes or earlier results. None when there is no usable tree."""
+def _tree_rounds(tournament, rounds, double_elim=False):
+    """Columns laid out from the bracket tree: every slot shows, including rounds whose matches wait
+    on byes or earlier results. Double elimination adds the lower bracket, each column in its lane
+    (TA-14). None when there is no usable tree."""
     from apps.tournaments.models.bracket import Bracket, BracketNode
     from apps.tournaments.services.participant_identity import ParticipantIdentityService
+    from apps.tournaments.services.round_naming import double_elim_lane, double_elim_node_label
 
     bracket = Bracket.objects.filter(tournament=tournament).first()
     if bracket is None:
         return None
-    nodes = list(BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.MAIN, is_bye=False)
+    types = [BracketNode.MAIN, BracketNode.LOSERS] if double_elim else [BracketNode.MAIN]
+    nodes = list(BracketNode.objects.filter(bracket=bracket, bracket_type__in=types, is_bye=False)
                  .order_by('round_number', 'match_number_in_round'))
     by_id = {m.get('id'): m for r in rounds for m in r['items']}
     if not nodes or not all(n.match_id is None or n.match_id in by_id for n in nodes):
@@ -397,6 +413,19 @@ def _tree_rounds(tournament, rounds):
     def slot(pid, name):
         ident = idents.get(pid) or {}
         return {'name': ident.get('name') or name or '', 'image': ident.get('logo_url') or ident.get('avatar_url') or ''}
+
+    if double_elim:
+        structure = bracket.bracket_structure
+        lane_order = {'winners': 0, 'losers': 1, 'grand_final': 2}
+        cols = {}
+        for n in nodes:
+            item = by_id.pop(n.match_id) if n.match_id else {
+                'tbd': True, 'slots': [slot(n.participant1_id, n.participant1_name), slot(n.participant2_id, n.participant2_name)]}
+            lane = double_elim_lane(n.bracket_type, n.round_number, structure)
+            key = (lane_order[lane], n.bracket_type, n.round_number)
+            cols.setdefault(key, {'title': double_elim_node_label(n.bracket_type, n.round_number, structure),
+                                  'lane': lane, 'items': []})['items'].append(item)
+        return [cols[k] for k in sorted(cols)]
 
     titles = {r['rn']: r['title'] for r in rounds}
     cols = {}
@@ -419,6 +448,9 @@ def _bracket(context, matches, fmt, tournament=None):
             rounds.append({'title': ROUND_FULL.get(_round_short(rnd.get('round_label')), rnd.get('round_label')),
                            'lane': rnd.get('lane') or 'main', 'items': items, 'rn': rnd.get('round_number')})
     if fmt == 'double_elimination':
+        tree = _tree_rounds(tournament, rounds, double_elim=True) if tournament is not None and rounds else None
+        if tree:
+            rounds = tree
         lanes = [('winners', 'Upper bracket', 'chevrons-up', 'ok'), ('losers', 'Lower bracket', 'repeat', 'warn'),
                  ('grand_final', 'Grand final', 'crown', 'gold')]
         secs = [{'key': k, 'title': t, 'icon': i, 'tone': tone, 'rounds': [r for r in rounds if r['lane'] == k]}
@@ -654,8 +686,11 @@ def _widgets(widgets):
     return cards
 
 
-def _layout(page_phase, *, step, feature, feed, snap, champ, media, stream, prizes, widgets, venue, about):
+def _layout(page_phase, *, step, feature, feed, snap, champ, media, stream, prizes, widgets, venue, about,
+            stars=False, private=False):
     rows = []
+    if private:
+        rows.append(('private', 12))
     if page_phase == 'cancelled':
         rows.append(('cancel', 12))
     elif page_phase in ('registration', 'upcoming'):
@@ -679,6 +714,8 @@ def _layout(page_phase, *, step, feature, feed, snap, champ, media, stream, priz
             cards.append(('prize', 'n'))  # visitors have no next-step card: the prizes fill that slot
             prizes = False
         rows += _pair(cards)
+    if stars and page_phase in ('live', 'completed'):
+        rows.append(('stars', 12))
     if media:
         rows.append(('media', 12))
     if stream and page_phase != 'live':
@@ -708,12 +745,18 @@ def build(tournament, context, user):
     """Return the ``dx`` presentation dict for detail.html. Mutates match/standing/participant rows in place."""
     from apps.tournaments.templatetags.tournament_filters import configured_placement_rewards
 
-    kind = game_kind(tournament.game)
+    kind = tournament_kind(tournament)
     is_team, prefix = _identity_keys(tournament)
     terms = dict(KIND_TERMS[kind])
     terms['unit'] = ('Squad' if kind == 'br' else 'Team') if is_team else 'Player'
     terms['units'] = terms['unit'] + 's'
     _apply_identities(tournament, context)
+
+    from apps.tournaments.services import competition_display
+    # What the organizer shares publicly (TOC > Event page). Players and staff always see everything (TCR-19).
+    insider = not context.get('view_as_spectator') and competition_display.viewer_is_insider(tournament, user)
+    show = {k: insider or competition_display.is_public(tournament, k) for k in competition_display.PUBLIC_KEYS}
+    is_private = competition_display.public_display(tournament)['private']
 
     now = timezone.localtime()
     today = now.date()
@@ -754,10 +797,16 @@ def build(tournament, context, user):
         feed = []  # one match: the feature card already shows it
     completed = bool(context.get('is_completed_phase'))
     podium, prize_rows, awards = _podium(tournament, completed, _semifinal_losers(context))
-    road = _road(tournament, matches, context)
+    bracket = _bracket(context, matches, fmt, tournament) if fmt in ('single_elimination', 'double_elimination', 'group_playoff') and show['bracket'] else []
+    if not show['results']:
+        feature, feature_title, feed, live = None, '', [], []
+        podium, champion_hidden = [], True
+    else:
+        champion_hidden = False
+    road = _road(tournament, matches, context, bracket)
     now_seg = next((s['label'] for s in road if s['state'] == 'now'), '')
     champion = next((p for p in podium if p['rank'] == 1 and p['winner']), None)
-    if not champion and completed and context.get('podium'):
+    if not champion and completed and context.get('podium') and not champion_hidden:
         first = context['podium'][0]
         name = getattr(getattr(first, 'team', None), 'name', '') or getattr(getattr(first, 'player', None), 'username', '')
         champion = {'winner': name, 'image': ''} if name else None
@@ -774,8 +823,7 @@ def build(tournament, context, user):
     else:
         page_phase = 'upcoming'
 
-    has_table = bool(groups) and (fmt in ('group_playoff', 'round_robin', 'swiss') or kind == 'br')
-    bracket = _bracket(context, matches, fmt, tournament) if fmt in ('single_elimination', 'double_elimination', 'group_playoff') else []
+    has_table = bool(groups) and (fmt in ('group_playoff', 'round_robin', 'swiss') or kind == 'br') and show['standings']
     snap_group = groups[0] if (groups and has_table) else None
     snap_round = None
     if not has_table and bracket:
@@ -784,14 +832,32 @@ def build(tournament, context, user):
         snap_round = {'title': (sec['title'] + ' · ' if sec['title'] else '') + snap_round['title'],
                       'items': [i for i in snap_round['items'] if not i.get('tbd')]} if snap_round else None
 
+    stars, stats, stats_share = {}, None, None
+    if show['stats'] and page_phase in ('live', 'completed'):
+        from django.urls import reverse
+        from apps.common.seo import site_url
+        from apps.tournaments.services import tournament_stats
+        try:
+            stars = {'boot': tournament_stats.golden_boot(tournament),
+                     'potm': tournament_stats.latest_player_of_the_match(tournament) if show['results'] else None}
+            stats = tournament_stats.build(tournament, viewer_ids=viewer_ids)
+            if stats and not (stats['totals']['matches'] and (stats['featured'] or stats['boards'])):
+                stats = None
+            stats_share = tournament_stats.share_payload(
+                tournament, stats, url=site_url().rstrip('/') + reverse('tournaments:detail', args=[tournament.slug]))
+        except Exception:
+            logger.exception('Detail stats failed for tournament %s', tournament.id)
+
     tabs = [('overview', 'Overview', '')]
-    if matches:
+    if matches and show['results']:
         badge = f"{len(todays)} today" if (todays and page_phase == 'live') else ''
         tabs.append(('matches', terms['matches'], badge))
     if has_table:
         tabs.append(('standings', terms['table'], ''))
-    if bracket or (fmt == 'group_playoff' and context.get('detail_pre_bracket')):
+    if bracket or (fmt == 'group_playoff' and context.get('detail_pre_bracket') and show['bracket']):
         tabs.append(('bracket', 'Bracket', ''))
+    if stats:
+        tabs.append(('stats', 'Stats', ''))
     if context.get('show_participants', True):
         tabs.append(('players', terms['units'], ''))
     tabs += [('rules', 'Rules', ''), ('prizes', 'Prizes', '')]
@@ -816,7 +882,8 @@ def build(tournament, context, user):
         prizes=bool(podium or prize_rows or awards) and not (completed and (podium or champion)),
         widgets=_widgets(context.get('detail_widgets')),
         venue=str(getattr(tournament, 'mode', '') or '').lower() in ('lan', 'hybrid') and bool(getattr(tournament, 'venue_name', '')),
-        about=bool(context.get('event_description')))
+        about=bool(context.get('event_description')),
+        stars=bool(stars.get('boot') or stars.get('potm')), private=is_private and not insider)
     filled, total = context.get('slots_filled') or 0, context.get('slots_total') or 0
     rule_keys, rule_steps = _rule_keys(tournament, matches, kind)
     return {
@@ -824,7 +891,8 @@ def build(tournament, context, user):
         'poster': poster, 'thumb': thumb, 'step': step, 'layout': layout,
         'game_art': getattr(tournament.game, 'card_image', None) or getattr(tournament.game, 'banner', None) or None,
         'game_logo': getattr(tournament.game, 'logo', None) or getattr(tournament.game, 'icon', None) or None,
-        'pre_bracket': _pre_bracket(context.get('detail_pre_bracket')) if not bracket else None,
+        'pre_bracket': _pre_bracket(context.get('detail_pre_bracket')) if not bracket and show['bracket'] else None,
+        'stars': stars, 'show': show, 'stats': stats, 'stats_share': stats_share,
         'started': bool(tournament.tournament_start and tournament.tournament_start <= timezone.now()),
         'matches': matches, 'days': days, 'default_day': default_day, 'groups': groups,
         'has_groups': len(groups) > 1, 'has_table': has_table, 'bracket': bracket, 'bracket_vm': bracket_vm,

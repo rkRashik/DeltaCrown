@@ -270,8 +270,12 @@
     const el = (id, v) => { const e = $(`#standings-stat-${id}`); if (e) e.textContent = v; };
     el('groups', s.total_groups || data.groups?.length || 0);
     el('teams', s.total_teams || 0);
-    el('matches', s.total_matches || 0);
-    el('leader', s.leader || '-');
+    // Played out of all matches (the old card counted scheduled ones as played).
+    el('matches', (s.completed_matches || 0) + ' / ' + (s.total_matches || 0));
+    el('leader', s.focus_value || s.leader || '-');
+    const label = (id, v) => { const e = $(`#standings-stat-${id}`)?.nextElementSibling; if (e && v) e.textContent = v; };
+    label('teams', s.unit_label);
+    label('leader', s.focus_label);
   }
 
   function renderGroupFilter(groups) {
@@ -410,29 +414,39 @@
       (bs.is_finalized ? '<span class="text-[9px] font-bold text-dc-success bg-dc-success/15 px-2 py-0.5 rounded-full border border-dc-success/30">FINALIZED</span>' : '') +
       '</div>';
 
+    var statusWord = { done: 'Done', live: 'Live', now: 'Now', up: 'Up next' };
     bs.rounds.forEach(function(round) {
       html += '<div class="p-4 border-b border-dc-border/30">' +
-        '<h4 class="text-xs font-bold text-amber-300 uppercase tracking-widest mb-3">' +
-        esc(round.round_label || 'Round ' + round.round) + '</h4>' +
-        '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">';
+        '<h4 class="text-xs font-bold text-amber-300 uppercase tracking-widest mb-3 flex items-center gap-2">' +
+        esc(round.round_label || 'Round ' + round.round) +
+        (round.status ? '<span class="text-[9px] font-bold normal-case tracking-normal text-dc-text border border-dc-border rounded-full px-2 py-0.5">' + (statusWord[round.status] || '') + '</span>' : '') +
+        '</h4>';
+      if (round.byes && round.byes.length) {
+        // Group winners / top seeds skip this round: they are waiting, not playing a match.
+        html += '<div class="flex flex-wrap gap-2 mb-3">' + round.byes.map(function(b) {
+          return '<span class="text-[11px] text-dc-textBright bg-dc-panel border border-dc-border rounded-lg px-2.5 py-1">' +
+            esc(b.name) + ' <span class="text-dc-text">· ' + esc(b.note) + '</span></span>';
+        }).join('') + '</div>';
+      }
+      html += '<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">';
 
       (round.matches || []).forEach(function(m) {
         var p1Class = m.winner === 'p1' ? 'text-dc-success font-bold' : 'text-dc-textBright';
         var p2Class = m.winner === 'p2' ? 'text-dc-success font-bold' : 'text-dc-textBright';
-        var stateLabel = m.match_state === 'completed' ? 'Done' : m.match_state === 'live' ? 'LIVE' : m.match_state || 'Pending';
+        var stateLabel = m.match_state === 'completed' ? 'Done' : m.match_state === 'live' ? 'LIVE' : m.match_state === 'waiting' ? 'Waiting' : m.match_state || 'Pending';
         var stateCls = m.match_state === 'completed' ? 'text-dc-text' : m.match_state === 'live' ? 'text-dc-success animate-pulse' : 'text-dc-warning';
 
         html += '<div class="bg-dc-bg border border-dc-border rounded-lg p-3">' +
           '<div class="flex items-center justify-between mb-2">' +
-          '<span class="text-[9px] font-mono text-dc-text">' + esc(m.round_label || '') + '</span>' +
+          '<span class="text-[9px] font-mono text-dc-text">' + esc(m.code || m.round_label || '') + (m.when ? ' · ' + esc(m.when) : '') + '</span>' +
           '<span class="text-[8px] font-bold uppercase ' + stateCls + '">' + stateLabel + '</span>' +
           '</div>' +
           '<div class="space-y-1">' +
           '<div class="flex items-center justify-between"><span class="text-xs ' + p1Class + ' truncate">' + esc(m.participant1_name || 'TBD') + '</span>' +
-          (m.winner === 'p1' ? '<i data-lucide="trophy" class="w-3 h-3 text-dc-success ml-1"></i>' : '') + '</div>' +
+          (m.score1 != null ? '<b class="text-xs font-mono ' + p1Class + '">' + esc(String(m.score1)) + '</b>' : '') + '</div>' +
           '<div class="flex items-center justify-between"><span class="text-xs ' + p2Class + ' truncate">' + esc(m.participant2_name || 'TBD') + '</span>' +
-          (m.winner === 'p2' ? '<i data-lucide="trophy" class="w-3 h-3 text-dc-success ml-1"></i>' : '') + '</div>' +
-          '</div></div>';
+          (m.score2 != null ? '<b class="text-xs font-mono ' + p2Class + '">' + esc(String(m.score2)) + '</b>' : '') + '</div>' +
+          '</div>' + (m.next ? '<p class="text-[10px] text-dc-text mt-2">' + esc(m.next) + '</p>' : '') + '</div>';
       });
 
       html += '</div></div>';

@@ -523,6 +523,10 @@ TEMPLATES[0]["OPTIONS"]["context_processors"] += [
 # Uses a single REDIS_URL and appends /N for each subsystem.
 # -----------------------------------------------------------------------------
 from .redis_config import redis_url_with_db as _redis_url_with_db, verified_redis_url
+if os.getenv("REDIS_DISABLED", "0") == "1":
+    # Every Redis client in the app reads REDIS_URL; dropping it here runs the site on process memory
+    # (one Daphne process on Render) while the saved Redis URL stays in place for later.
+    os.environ.pop("REDIS_URL", None)
 _BASE_REDIS_URL = verified_redis_url(os.getenv("REDIS_URL", ""))
 
 # Cache: Redis in production (shared across workers), local memory for dev
@@ -536,7 +540,7 @@ if _CACHE_REDIS and not DEBUG:
     )
     CACHES = {
         "default": {
-            "BACKEND": "django.core.cache.backends.redis.RedisCache",
+            "BACKEND": "deltacrown.cache_backends.FailOpenRedisCache",
             "LOCATION": _CACHE_REDIS,
             "KEY_PREFIX": "dc",
             "OPTIONS": {
@@ -1179,11 +1183,12 @@ ASGI_APPLICATION = 'deltacrown.asgi.application'
 # -----------------------------------------------------------------------------
 # Django Channels Configuration (Phase 2: Real-Time Features)
 # -----------------------------------------------------------------------------
-# Production (DEBUG=False): Redis via REDIS_URL env var (Upstash/Render)
-# Development (DEBUG=True) : InMemoryChannelLayer (no Redis needed locally)
-# Override dev → Redis:     set USE_REDIS_CHANNELS=1 in .env
+# Default: InMemoryChannelLayer. Production runs one Daphne process, where it delivers the same
+# messages; the Redis layer polls Redis about every 5 s per process while a socket is open (about
+# 34,000 commands a day), which used up the Upstash free quota (INC-02).
+# Set USE_REDIS_CHANNELS=1 only when more than one web process must share websocket groups.
 # -----------------------------------------------------------------------------
-_USE_REDIS_CHANNELS = (not DEBUG) or os.getenv('USE_REDIS_CHANNELS', '0') == '1'
+_USE_REDIS_CHANNELS = os.getenv('USE_REDIS_CHANNELS', '0') == '1'
 _REDIS_CHANNEL_URL = _redis_url_with_db(_BASE_REDIS_URL, 3) if _BASE_REDIS_URL else 'redis://localhost:6379/3'
 
 if _USE_REDIS_CHANNELS:
@@ -1308,6 +1313,11 @@ if CELERY_LOCAL_FALLBACK_SYNC:
     # Local-only: avoid Redis dependencies entirely.
     CELERY_BROKER_URL = _normalized_env_url('CELERY_BROKER_URL_LOCAL_FALLBACK') or 'memory://'
     CELERY_RESULT_BACKEND = _normalized_env_url('CELERY_RESULT_BACKEND_LOCAL_FALLBACK') or 'cache+memory://'
+elif _celery_urls_unset:
+    # No Redis and no broker configured (production without REDIS_URL): publish in memory instead of
+    # dialling a localhost Redis that does not exist. Without a worker these tasks are not run, as before.
+    CELERY_BROKER_URL = 'memory://'
+    CELERY_RESULT_BACKEND = 'cache+memory://'
 
 # Primary toggle: can still be overridden explicitly via env var.
 CELERY_TASK_ALWAYS_EAGER = _env_bool('CELERY_TASK_ALWAYS_EAGER', CELERY_LOCAL_FALLBACK_SYNC)

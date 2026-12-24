@@ -8,5 +8,8 @@
   <button type="button" class="{% if active == 'bracket' %}is-on{% endif %}" data-click="HubEngine.switchTab" data-click-args='["bracket"]'{% if active == 'bracket' %} aria-current="page"{% endif %}>{% if tournament.format == 'swiss' %}Rounds{% elif tournament.format == 'group_playoff' %}Knockout{% else %}Bracket{% endif %}</button>
   {% endif %}
   <button type="button" class="{% if active == 'schedule' %}is-on{% endif %}" data-click="HubEngine.switchTab" data-click-args='["schedule"]'{% if active == 'schedule' %} aria-current="page"{% endif %}>{{ hub_terms.fixtures|default:"Fixtures" }}</button>
+  {% if hub_stats %}
+  <button type="button" class="{% if active == 'stats' %}is-on{% endif %}" data-click="HubEngine.switchTab" data-click-args='["stats"]'{% if active == 'stats' %} aria-current="page"{% endif %}>Stats</button>
+  {% endif %}
 </nav>
 {% endif %}

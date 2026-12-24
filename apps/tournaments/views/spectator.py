@@ -18,14 +18,18 @@ from django.http import Http404
 from django.db.models import Prefetch
 
 from apps.tournaments.models import Tournament, Match, Bracket
+from apps.tournaments.models.bracket import BracketNode
 from apps.tournaments.models.group import GroupStanding
 from apps.tournaments.views.leaderboard import TournamentLeaderboardView
+
+from apps.tournaments.services.competition_display import PublicDisplayGate
 
 _LIVE_STATES = (Match.LIVE, Match.PENDING_RESULT)
 _UPCOMING_STATES = (Match.SCHEDULED, Match.CHECK_IN, Match.READY)
 
 
-class PublicSpectatorView(TemplateView):
+class PublicSpectatorView(PublicDisplayGate, TemplateView):
+    display_key = 'results'
     """
     Public spectator view for live and completed tournaments.
 
@@ -88,7 +92,9 @@ class PublicSpectatorView(TemplateView):
             state__in=_UPCOMING_STATES, scheduled_time__isnull=False
         ).order_by('scheduled_time', 'id')[:10]
 
-        context['total_matches'] = matches.count()
+        # knockout slots waiting on earlier results have no match row yet, but they are still matches to play
+        waiting = BracketNode.objects.filter(bracket__tournament=tournament, match__isnull=True, is_bye=False).count()
+        context['total_matches'] = matches.count() + waiting
         context['completed_matches'] = matches.filter(state=Match.COMPLETED).count()
         context['live_matches'] = matches.filter(state__in=_LIVE_STATES).count()
 

@@ -106,6 +106,31 @@ def double_elim_round_label(
     return f'WB R{round_number}' if not long else f'Winners Bracket Round {round_number}'
 
 
+def double_elim_node_label(bracket_type: str, round_number: int, structure: Dict | None) -> str:
+    """Label for a double-elimination node from its own type, not its round number alone.
+
+    Generation stores upper and lower rounds both from 1 and the grand final (and reset)
+    as 'main' rounds after the upper final, so the round number by itself is ambiguous."""
+    structure = structure or {}
+    wb = int(structure.get('wb_rounds') or 0)
+    lb = int(structure.get('lb_rounds') or 0)
+    bt = (bracket_type or '').strip().lower()
+    rn = int(round_number or 0)
+    if bt not in ('lower', 'lb', 'losers', 'loser', 'losers_bracket') and wb and rn > wb:
+        bt = 'grand_final' if rn == wb + 1 else 'grand_final_reset'
+    return double_elim_round_label(bt, rn, wb, lb)
+
+
+def double_elim_lane(bracket_type: str, round_number: int, structure: Dict | None) -> str:
+    """'winners', 'losers' or 'grand_final' for a double-elimination node."""
+    label = double_elim_node_label(bracket_type, round_number, structure)
+    if label.startswith('Grand Final'):
+        return 'grand_final'
+    if (bracket_type or '').strip().lower() in ('lower', 'lb', 'losers', 'loser', 'losers_bracket'):
+        return 'losers'
+    return 'winners'
+
+
 def round_robin_round_label(round_number: int, total_rounds: int) -> str:
     """RR rounds are just numbered. Total rounds = participants - 1 (or n)."""
     if not round_number:
@@ -189,6 +214,8 @@ def get_playoff_cross_group_spec(groups=None) -> Dict:
 __all__ = [
     'knockout_round_label',
     'double_elim_round_label',
+    'double_elim_node_label',
+    'double_elim_lane',
     'round_robin_round_label',
     'swiss_round_label',
     'stage_label_for_node',

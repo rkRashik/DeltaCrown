@@ -3471,6 +3471,18 @@ class TournamentHubView(LoginRequiredMixin, View):
             is_staff_view=view_mode['is_staff_view'],
         )
         context.update(view_mode)
+        from apps.tournaments.services import tournament_stats
+        try:  # leaders for the Stats tab (TCR-18/19), Golden Boot and Player of the Match cards; None hides the tab
+            stats = tournament_stats.build(
+                tournament, viewer_ids=_resolve_hub_participant_ids(tournament, registration, request.user))
+            context['hub_stats'] = stats
+            context['hub_stats_share'] = tournament_stats.share_payload(
+                tournament, stats, url=request.build_absolute_uri(reverse('tournaments:detail', args=[tournament.slug])))
+            context['hub_golden_boot'] = tournament_stats.golden_boot(tournament)  # whatever boards are switched on
+            context['hub_potm'] = tournament_stats.latest_player_of_the_match(tournament)
+        except Exception:
+            logger.exception('Hub stats failed for tournament %s', tournament.id)
+            context['hub_stats'] = context['hub_golden_boot'] = context['hub_potm'] = None
         context['hub_view_as_staff_url'] = request.path
         context['hub_view_as_participant_url'] = f"{request.path}?view_as=participant"
         return render(request, self.template_name, context)
@@ -5497,6 +5509,63 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
 # Module 8: Matches API
 # ────────────────────────────────────────────────────────────
 
+def _apply_hub_fixture_identity(tournament, rows):
+    """Display names (not usernames) and bracket codes (P3, QF1) on Hub fixture rows."""
+    pids = {r.get(k) for r in rows for k in ('p1_id', 'p2_id') if r.get(k)}
+    try:
+        from apps.tournaments.services.bracket_view_model import match_codes
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+        idents = ParticipantIdentityService.for_match_participants(tournament, pids) if pids else {}
+        codes = match_codes(tournament) if tournament.format != Tournament.BATTLE_ROYALE else {}
+    except Exception:
+        logger.exception("hub fixture identity failed for tournament %s", tournament.pk)
+        return
+    for r in rows:
+        r['match_code'] = codes.get(r.get('id'), '')
+        for side in ('p1', 'p2'):
+            name = (idents.get(r.get(f'{side}_id')) or {}).get('name')
+            if not name:
+                continue
+            old = r.get(f'{side}_name')
+            for key in ('winner_name', 'opponent_name'):
+                if old and r.get(key) == old:
+                    r[key] = name
+            r[f'{side}_name'] = name
+
+
+def _planned_knockout_rows(tournament):
+    """Bracket slots without a match yet (it is created once both feeders finish), as fixture rows."""
+    try:
+        from apps.tournaments.services import bracket_view_model
+        vm = bracket_view_model.build(tournament)
+    except Exception:
+        logger.exception("planned knockout rows failed for tournament %s", tournament.pk)
+        return []
+    if not vm:
+        return []
+    items = [(r['name'], i) for r in vm['rounds'] for i in r['items']]
+    if vm.get('third'):
+        items.append(('Third place', vm['third']))
+    rows = []
+    for round_name, it in items:
+        if it.get('kind') != 'match' or it.get('mid'):
+            continue
+        a, b = it.get('a') or {}, it.get('b') or {}
+        rows.append({
+            'id': f"plan-{it['id']}", 'is_planned': True, 'match_code': it.get('code') or '',
+            'round_name': round_name, 'match_number': None, 'state': 'scheduled', 'state_display': 'Planned',
+            'phase': 'knockout_stage', 'stage': 'knockout', 'is_knockout': True, 'group_name': '',
+            'p1_id': a.get('id'), 'p2_id': b.get('id'),
+            'p1_name': a.get('name') or a.get('tbd') or 'TBD', 'p2_name': b.get('name') or b.get('tbd') or 'TBD',
+            'p1_logo_url': a.get('img') or '', 'p2_logo_url': b.get('img') or '',
+            'opponent_name': b.get('name') or b.get('tbd') or 'TBD',
+            'p1_score': None, 'p2_score': None, 'winner_side': None, 'is_my_match': False,
+            'scheduled_at': it.get('at'), 'best_of': int(str(it.get('bo') or 'BO1')[2:] or 1),
+            'lobby_info': {}, 'game_scores': [],
+        })
+    return rows
+
+
 class HubMatchesAPIView(LoginRequiredMixin, View):
     """
     GET: Returns matches relevant to the current user/team.
@@ -5955,6 +6024,7 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
             else:
                 active.append(match_data)
 
+        _apply_hub_fixture_identity(tournament, active + history)
         # Sort active: knockout matches first, then by state priority
         _state_priority = {'live': 0, 'in_progress': 0, 'disputed': 1, 'pending_result': 1, 'ready': 2, 'check_in': 3, 'scheduled': 4}
         active.sort(key=lambda x: (
@@ -5962,6 +6032,9 @@ class HubMatchesAPIView(LoginRequiredMixin, View):
             _state_priority.get(x.get('state', ''), 9),
             x.get('id', 0),
         ))
+
+        if show_full_matchup:  # QF/SF/Final slots that wait on earlier results, with their planned kick-off
+            active.extend(_planned_knockout_rows(tournament))
 
         return _json_response({
             'active_matches': active,

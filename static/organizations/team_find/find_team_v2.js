@@ -427,6 +427,7 @@
 
   /* ---- toast ---- */
   function toast(kind, title, sub) {
+    if (window.DCToast) { window.DCToast.show(sub || title, kind, undefined, sub ? title : ''); return; }
     const wrap = $("[data-toast-wrap]"); if (!wrap) return;
     const el = document.createElement("div");
     el.className = `toast ${kind}`;

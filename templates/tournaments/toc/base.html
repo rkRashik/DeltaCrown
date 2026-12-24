@@ -116,7 +116,9 @@
     </style>
     {% include "partials/brand_head.html" %}
     <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
-    <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-workspace.css' %}?v={{ STATIC_VERSION }}">
+    <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/css/ol-bracket.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-workspace.css' %}?v={{ STATIC_VERSION }}">
     <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-match-operations.css' %}?v={{ STATIC_VERSION }}">
 </head>
 <body class="toc-workspace" data-game="{{ game_slug }}">
@@ -1095,203 +1097,125 @@
             </div>
 
             {# Matches tab — Sprint 26: Full Control Room Rebuild #}
-            <div id="view-matches" data-tab-content="matches" class="hidden-view p-6 lg:p-8 max-w-[1800px] mx-auto space-y-4">
+            <div id="view-matches" data-tab-content="matches" class="hidden-view toc-mx">
 
-                {# S6-F7: Ghost icon — Swords #}
-                <i data-lucide="swords" class="ghost-icon w-[500px] h-[500px] fixed right-[-100px] top-[200px] opacity-[0.012] pointer-events-none"></i>
-
-                {# Page title + global stats #}
-                <div class="toc-match-heading">
-                    <div class="relative">
-                        <div class="absolute -left-4 top-1 w-1 h-8 bg-theme rounded-full"></div>
-                        <h2 class="font-display font-black text-2xl text-white tracking-tight">Match Operations</h2>
-                        <p id="matches-sync-status" class="text-[10px] font-mono text-dc-text mt-1">Not synced yet</p>
+                {# Matches workspace (TCR-15): one toolbar, a dense match list, and the selected match beside it. #}
+                <header class="toc-mx-head">
+                    <div class="toc-mx-titles">
+                        <h2>Matches</h2>
+                        <p id="matches-sync-status" class="toc-mx-sync">Not synced yet</p>
                     </div>
-                    <div class="toc-match-counts">
-                        <span>Total: <strong id="matches-stat-total" class="text-white font-bold">—</strong></span>
-                        <span>Live: <strong id="matches-stat-live" class="text-dc-success font-bold">—</strong></span>
-                        <span>Pending: <strong id="matches-stat-pending" class="text-dc-warning font-bold">—</strong></span>
-                        <span>Completed: <strong id="matches-stat-completed" class="text-dc-textBright font-bold">—</strong></span>
-                        <span>Disputed: <strong id="matches-stat-disputed" class="text-dc-danger font-bold">—</strong></span>
+                    <dl class="toc-mx-counts" aria-label="Matches in this view">
+                        <div><dt>Matches</dt><dd id="matches-stat-total">—</dd></div>
+                        <div data-tone="live"><dt>Live</dt><dd id="matches-stat-live">—</dd></div>
+                        <div data-tone="warn"><dt>Awaiting result</dt><dd id="matches-stat-pending">—</dd></div>
+                        <div><dt>Completed</dt><dd id="matches-stat-completed">—</dd></div>
+                        <div data-tone="bad"><dt>Disputed</dt><dd id="matches-stat-disputed">—</dd></div>
+                    </dl>
+                </header>
+
+                <div id="matches-error-banner" class="hidden toc-mx-error" role="alert"></div>
+
+                <div class="toc-mx-toolbar">
+                    <div id="match-stage-tabs" class="hidden" role="tablist" aria-label="Stage"></div>
+                    <div id="match-group-pills" class="toc-mx-groups" role="toolbar" aria-label="Group"></div>
+                    <div class="toc-mx-filters">
+                        <label class="toc-mx-search">
+                            <i data-lucide="search" aria-hidden="true"></i>
+                            <input id="match-search" type="search" placeholder="Search player or match" data-input="TOC.matches.debouncedRefresh" aria-label="Search matches" autocomplete="off">
+                        </label>
+                        <select id="match-filter-round" data-change="TOC.matches.refresh" aria-label="Round">
+                            <option value="">All rounds</option>
+                        </select>
+                        <select id="match-filter-state" data-change="TOC.matches.refresh" aria-label="Status">
+                            <option value="">Any status</option>
+                            <option value="scheduled">Scheduled</option>
+                            <option value="check_in">Check-in</option>
+                            <option value="ready">Ready</option>
+                            <option value="live">Live</option>
+                            <option value="pending_result">Awaiting result</option>
+                            <option value="completed">Completed</option>
+                            <option value="disputed">Disputed</option>
+                            <option value="forfeit">Forfeit</option>
+                        </select>
                     </div>
                 </div>
 
-                <div id="matches-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3 mb-3"></div>
+                <div class="toc-match-grid toc-mx-grid">
 
-                {# ━━━ Master-Detail Grid ━━━ #}
-                <div class="grid grid-cols-1 lg:grid-cols-[400px_1fr] toc-match-grid gap-4 h-[calc(100vh-240px)] min-h-[620px]">
-
-                    {# ═══ LEFT: Match List Panel ═══ #}
-                    <div class="glass-box rounded-xl flex flex-col overflow-hidden min-h-0">
-
-                        {# Filter bar #}
-                        <div class="p-3 border-b border-dc-borderLight bg-dc-panel/50 space-y-2 shrink-0">
-                            {# Stage phase tabs (group vs knockout) #}
-                            <div id="match-stage-tabs" class="hidden flex gap-1" role="tablist" aria-label="Stage filter"></div>
-                            {# Group filter pills #}
-                            <div id="match-group-pills" class="flex flex-wrap gap-1.5" role="toolbar" aria-label="Group filter"></div>
-                            {# State + Round + Search #}
-                            <div class="flex items-center gap-2">
-                                <select id="match-filter-state" data-change="TOC.matches.refresh" aria-label="Filter by state" class="flex-1 bg-dc-bg border border-dc-border text-dc-textBright text-xs rounded-lg px-2.5 py-2 focus:border-theme outline-none">
-                                    <option value="">All States</option>
-                                    <option value="scheduled">Scheduled</option>
-                                    <option value="check_in">Check-in</option>
-                                    <option value="ready">Ready</option>
-                                    <option value="live">Live</option>
-                                    <option value="pending_result">Pending Result</option>
-                                    <option value="completed">Completed</option>
-                                    <option value="disputed">Disputed</option>
-                                    <option value="forfeit">Forfeit</option>
-                                </select>
-                                <select id="match-filter-round" data-change="TOC.matches.refresh" aria-label="Filter by round" class="flex-1 bg-dc-bg border border-dc-border text-dc-textBright text-xs rounded-lg px-2.5 py-2 focus:border-theme outline-none">
-                                    <option value="">All Rounds</option>
-                                </select>
+                    <section class="toc-mx-list" aria-label="Match list">
+                        <div id="match-list" class="toc-mx-rows" role="listbox" aria-label="Matches">
+                            <div class="toc-mx-loading"><span></span></div>
+                        </div>
+                        <footer class="toc-mx-listfoot">
+                            <span id="match-list-count">0 matches</span>
+                            <div class="toc-mx-pager">
+                                <button id="match-page-prev" type="button" data-click="TOC.matches.prevPage" aria-label="Previous page"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+                                <span id="match-page-info">Page 1 / 1</span>
+                                <button id="match-page-next" type="button" data-click="TOC.matches.nextPage" aria-label="Next page"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
                             </div>
-                            <input id="match-search" type="text" placeholder="Search team or match #..." data-input="TOC.matches.debouncedRefresh" aria-label="Search matches" class="w-full bg-dc-bg border border-dc-border text-dc-textBright text-xs rounded-lg px-3 py-2 focus:border-theme outline-none">
+                        </footer>
+                    </section>
+
+                    <section class="toc-mx-detail" aria-label="Match details">
+
+                        <div id="match-detail-empty" class="toc-mx-empty">
+                            <i data-lucide="mouse-pointer-click" aria-hidden="true"></i>
+                            <p>Pick a match from the list</p>
+                            <span>Its result, evidence and actions open here.</span>
                         </div>
 
-                        {# Scrollable match list #}
-                        <div id="match-list" class="flex-1 overflow-y-auto overflow-x-hidden divide-y divide-dc-border/20 pr-1" role="listbox" aria-label="Match list">
-                            <div class="flex items-center justify-center h-40">
-                                <div class="w-5 h-5 border-2 border-theme border-t-transparent rounded-full animate-spin"></div>
-                            </div>
-                        </div>
+                        <div id="match-detail-content" class="toc-mx-body hidden">
 
-                        {# List footer #}
-                        <div class="p-2.5 border-t border-dc-borderLight bg-dc-panel/30 text-center shrink-0">
-                            <span id="match-list-count" class="text-xs font-mono text-dc-text">0 matches</span>
-                            <div class="mt-2 flex items-center justify-center gap-2">
-                                <button
-                                    id="match-page-prev"
-                                    type="button"
-                                    data-click="TOC.matches.prevPage"
-                                    class="px-2.5 py-1 rounded border border-dc-border text-[10px] font-bold uppercase tracking-widest text-dc-text hover:text-white hover:border-dc-borderLight transition-colors"
-                                >Prev</button>
-                                <span id="match-page-info" class="text-[10px] font-mono text-dc-text">Page 1 / 1</span>
-                                <button
-                                    id="match-page-next"
-                                    type="button"
-                                    data-click="TOC.matches.nextPage"
-                                    class="px-2.5 py-1 rounded border border-dc-border text-[10px] font-bold uppercase tracking-widest text-dc-text hover:text-white hover:border-dc-borderLight transition-colors"
-                                >Next</button>
-                            </div>
-                        </div>
-                    </div>
-
-                    {# ═══ RIGHT: Match Detail Panel ═══ #}
-                    <div class="glass-box rounded-xl flex flex-col overflow-hidden min-h-0 min-w-0">
-
-                        {# Empty state (no match selected) #}
-                        <div id="match-detail-empty" class="flex-1 flex items-center justify-center">
-                            <div class="text-center max-w-sm">
-                                <i data-lucide="mouse-pointer-click" class="w-14 h-14 text-dc-border mx-auto mb-4"></i>
-                                <p class="text-sm text-dc-text/60 font-mono mb-1">Select a match to view details</p>
-                                <p class="text-xs text-dc-text/40">Use keyboard ↑↓ arrows or click on the list</p>
-                            </div>
-                        </div>
-
-                        {# Match detail content (hidden until selection) #}
-                        <div id="match-detail-content" class="flex-1 flex flex-col overflow-hidden hidden">
-
-                            {# Detail header — teams + score #}
-                            <div id="match-detail-header" class="p-5 border-b border-dc-borderLight bg-dc-panel/30 shrink-0">
-                                <div class="flex items-center justify-between mb-3">
-                                    <div class="flex items-center gap-2">
-                                        <span id="detail-match-id" class="text-xs font-mono text-dc-text uppercase tracking-widest">Match #—</span>
-                                        <button id="detail-back-btn" data-click="TOC.matches.clearDetail" class="lg:hidden px-2 py-1 text-xs text-dc-text hover:text-white transition-colors" aria-label="Back to match list">
-                                            <i data-lucide="arrow-left" class="w-4 h-4 inline-block"></i> Back
-                                        </button>
-                                    </div>
-                                    <span id="detail-match-state" class="text-xs font-bold px-3 py-1 rounded-full uppercase tracking-widest">—</span>
+                            <header id="match-detail-header" class="toc-mx-dhead">
+                                <div class="toc-mx-dtop">
+                                    <button id="detail-back-btn" type="button" data-click="TOC.matches.clearDetail" class="toc-mx-back" aria-label="Back to match list"><i data-lucide="arrow-left" aria-hidden="true"></i></button>
+                                    <span id="detail-match-id" class="toc-mx-code">—</span>
+                                    <span id="detail-round" class="toc-mx-dmeta">—</span>
+                                    <span id="detail-match-state" class="toc-mx-state">—</span>
                                 </div>
-                                <div class="toc-match-scoreline">
-                                    {# Team A #}
-                                    <div class="flex-1 text-right">
-                                        <div class="flex items-center justify-end gap-3">
-                                            <div>
-                                                <p id="detail-team-a" class="text-xl font-display font-black text-white">—</p>
-                                                <p id="detail-team-a-meta" class="text-xs text-dc-text font-mono">—</p>
-                                            </div>
-                                            <div id="detail-avatar-a" class="w-11 h-11 rounded-lg bg-dc-bg border border-dc-border flex items-center justify-center overflow-hidden">
-                                                <i data-lucide="user" class="w-5 h-5 text-dc-border"></i>
-                                            </div>
+                                <div class="toc-match-scoreline toc-mx-matchup">
+                                    <div class="toc-mx-side">
+                                        <div id="detail-avatar-a" class="toc-mx-av"></div>
+                                        <div class="toc-mx-who">
+                                            <p id="detail-team-a">—</p>
+                                            <p id="detail-team-a-meta">—</p>
                                         </div>
                                     </div>
-                                    {# Score display #}
-                                    <div class="text-center px-4">
-                                        <div class="flex items-center gap-3">
-                                            <span id="detail-score-a" class="text-4xl font-display font-black text-white">—</span>
-                                            <span class="text-xl text-dc-border font-mono">:</span>
-                                            <span id="detail-score-b" class="text-4xl font-display font-black text-white">—</span>
-                                        </div>
-                                        <p id="detail-round" class="text-xs text-dc-text font-mono mt-1">—</p>
+                                    <div class="toc-mx-mid" data-played="false">
+                                        <span id="detail-score-a">—</span><span class="toc-mx-colon" aria-hidden="true">:</span><span id="detail-score-b">—</span>
+                                        <span class="toc-mx-vs" aria-hidden="true">vs</span>
                                     </div>
-                                    {# Team B #}
-                                    <div class="flex-1 text-left">
-                                        <div class="flex items-center gap-3">
-                                            <div id="detail-avatar-b" class="w-11 h-11 rounded-lg bg-dc-bg border border-dc-border flex items-center justify-center overflow-hidden">
-                                                <i data-lucide="user" class="w-5 h-5 text-dc-border"></i>
-                                            </div>
-                                            <div>
-                                                <p id="detail-team-b" class="text-xl font-display font-black text-white">—</p>
-                                                <p id="detail-team-b-meta" class="text-xs text-dc-text font-mono">—</p>
-                                            </div>
+                                    <div class="toc-mx-side is-b">
+                                        <div id="detail-avatar-b" class="toc-mx-av"></div>
+                                        <div class="toc-mx-who">
+                                            <p id="detail-team-b">—</p>
+                                            <p id="detail-team-b-meta">—</p>
                                         </div>
                                     </div>
                                 </div>
 
-                                {# Lobby info row + Check-in indicators #}
-                                <div id="detail-lobby-row" class="hidden mt-4 p-3 rounded-lg bg-dc-bg/50 border border-dc-border/50">
-                                    <div class="flex items-center justify-between flex-wrap gap-3">
-                                        <div class="flex items-center gap-4 text-xs">
-                                            <span id="detail-lobby-code" class="font-mono text-dc-textBright hidden">
-                                                <i data-lucide="key-round" class="w-3.5 h-3.5 inline-block text-theme mr-1"></i>
-                                                Code: <strong class="text-white"></strong>
-                                                <button data-click="TOC.matches.copyLobbyCode" class="ml-1 text-dc-text hover:text-theme transition-colors" title="Copy code"><i data-lucide="copy" class="w-3 h-3 inline-block"></i></button>
-                                            </span>
-                                            <span id="detail-lobby-map" class="text-dc-text hidden">
-                                                <i data-lucide="map" class="w-3.5 h-3.5 inline-block text-theme mr-1"></i>
-                                                <span class="text-dc-textBright"></span>
-                                            </span>
-                                            <span id="detail-lobby-server" class="text-dc-text hidden">
-                                                <i data-lucide="server" class="w-3.5 h-3.5 inline-block text-theme mr-1"></i>
-                                                <span class="text-dc-textBright"></span>
-                                            </span>
-                                        </div>
-                                        <div class="flex items-center gap-3 text-xs">
-                                            <span id="detail-checkin-p1" class="flex items-center gap-1 text-dc-text">
-                                                <span class="w-2 h-2 rounded-full bg-dc-border"></span> P1
-                                            </span>
-                                            <span id="detail-checkin-p2" class="flex items-center gap-1 text-dc-text">
-                                                <span class="w-2 h-2 rounded-full bg-dc-border"></span> P2
-                                            </span>
-                                            <a id="detail-room-link" href="#" target="_blank" class="hidden px-2.5 py-1 bg-theme/10 text-theme text-xs font-bold rounded-md hover:bg-theme/20 transition-colors">
-                                                <i data-lucide="external-link" class="w-3 h-3 inline-block mr-1"></i>Open Match Room
-                                            </a>
-                                            <a id="detail-room-link-admin" href="#" target="_blank" class="hidden px-2.5 py-1 bg-dc-warning/10 text-dc-warning text-xs font-bold rounded-md hover:bg-dc-warning/20 transition-colors">
-                                                <i data-lucide="shield" class="w-3 h-3 inline-block mr-1"></i>Open match monitor
-                                            </a>
-                                        </div>
-                                    </div>
+                                <div id="detail-lobby-row" class="hidden toc-mx-lobby">
+                                    <span id="detail-lobby-code" class="toc-mx-chip hidden">
+                                        <i data-lucide="key-round" aria-hidden="true"></i>Lobby <strong></strong>
+                                        <button type="button" data-click="TOC.matches.copyLobbyCode" title="Copy lobby code" aria-label="Copy lobby code"><i data-lucide="copy" aria-hidden="true"></i></button>
+                                    </span>
+                                    <span id="detail-lobby-map" class="toc-mx-chip hidden"><i data-lucide="map" aria-hidden="true"></i><span class="text-dc-textBright"></span></span>
+                                    <span id="detail-lobby-server" class="toc-mx-chip hidden"><i data-lucide="server" aria-hidden="true"></i><span class="text-dc-textBright"></span></span>
+                                    <span id="detail-checkin-p1" class="toc-mx-chip"><span class="rounded-full"></span><span class="toc-mx-ci">Player 1</span></span>
+                                    <span id="detail-checkin-p2" class="toc-mx-chip"><span class="rounded-full"></span><span class="toc-mx-ci">Player 2</span></span>
+                                    <span class="toc-mx-lobby-links">
+                                        <a id="detail-room-link" href="#" target="_blank" rel="noopener" class="hidden toc-mx-link"><i data-lucide="external-link" aria-hidden="true"></i>Match room</a>
+                                        <a id="detail-room-link-admin" href="#" target="_blank" rel="noopener" class="hidden toc-mx-link"><i data-lucide="monitor" aria-hidden="true"></i>Monitor</a>
+                                    </span>
                                 </div>
-                            </div>
+                            </header>
 
-                            {# Detail tabs — Score Editor / Evidence / Audit #}
-                            <div class="border-b border-dc-borderLight shrink-0 overflow-x-auto" role="tablist" aria-label="Match detail tabs">
-                                <div class="flex">
-                                    <button data-click="TOC.matches.switchDetailTab" data-click-args='["score"]' class="detail-tab active flex-1 px-4 py-3 text-xs font-bold uppercase tracking-widest text-center transition-colors border-b-2 border-transparent text-dc-text hover:text-white" data-detail-tab="score" role="tab" aria-selected="true" aria-controls="detail-tab-score">
-                                        <i data-lucide="edit-3" class="w-3.5 h-3.5 inline-block mr-1.5"></i>Score
-                                    </button>
-                                    <button data-click="TOC.matches.switchDetailTab" data-click-args='["evidence"]' class="detail-tab flex-1 px-4 py-3 text-xs font-bold uppercase tracking-widest text-center transition-colors border-b-2 border-transparent text-dc-text hover:text-white" data-detail-tab="evidence" role="tab" aria-selected="false" aria-controls="detail-tab-evidence">
-                                        <i data-lucide="image" class="w-3.5 h-3.5 inline-block mr-1.5"></i>Evidence
-                                    </button>
-                                    <button data-click="TOC.matches.switchDetailTab" data-click-args='["audit"]' class="detail-tab flex-1 px-4 py-3 text-xs font-bold uppercase tracking-widest text-center transition-colors border-b-2 border-transparent text-dc-text hover:text-white" data-detail-tab="audit" role="tab" aria-selected="false" aria-controls="detail-tab-audit">
-                                        <i data-lucide="scroll-text" class="w-3.5 h-3.5 inline-block mr-1.5"></i>Audit
-                                    </button>
-                                    <button data-click="TOC.matches.switchDetailTab" data-click-args='["veto"]' class="detail-tab flex-1 px-4 py-3 text-xs font-bold uppercase tracking-widest text-center transition-colors border-b-2 border-transparent text-dc-text hover:text-white" data-detail-tab="veto" role="tab" aria-selected="false" aria-controls="detail-tab-veto">
-                                        <i data-lucide="shield-ban" class="w-3.5 h-3.5 inline-block mr-1.5"></i>Veto
-                                    </button>
-                                </div>
+                            <div class="toc-mx-tabs" role="tablist" aria-label="Match detail">
+                                <button type="button" data-click="TOC.matches.switchDetailTab" data-click-args='["score"]' class="detail-tab active" data-detail-tab="score" role="tab" aria-selected="true" aria-controls="detail-tab-score">Result</button>
+                                <button type="button" data-click="TOC.matches.switchDetailTab" data-click-args='["evidence"]' class="detail-tab" data-detail-tab="evidence" role="tab" aria-selected="false" aria-controls="detail-tab-evidence">Evidence</button>
+                                <button type="button" data-click="TOC.matches.switchDetailTab" data-click-args='["audit"]' class="detail-tab" data-detail-tab="audit" role="tab" aria-selected="false" aria-controls="detail-tab-audit">History</button>
+                                <button type="button" data-click="TOC.matches.switchDetailTab" data-click-args='["veto"]' class="detail-tab" data-detail-tab="veto" role="tab" aria-selected="false" aria-controls="detail-tab-veto">Veto</button>
                             </div>
 
                             {# Detail tab content area #}
@@ -1300,7 +1224,15 @@
                                 {# Score Editor Tab #}
                                 <div id="detail-tab-score" class="detail-tab-content p-5 space-y-4" role="tabpanel">
 
-                                    {# Series format selector (BO1/BO3/BO5) #}
+                                    <section class="toc-result-card" aria-labelledby="toc-result-title">
+                                        <div id="score-locked" class="toc-result-lock" hidden>
+                                            <i data-lucide="lock" aria-hidden="true"></i>
+                                            <p><strong>Result saved</strong><span>Editing it updates the bracket, standings and stats.</span></p>
+                                            <button type="button" id="score-edit-btn" class="toc-workspace-button" data-lock-keep data-click="TOC.matches.unlockResult">Edit result</button>
+                                        </div>
+                                        <div class="toc-result-card__head">
+                                            <h4 id="toc-result-title">Result</h4>
+                                            {# Series format selector (BO1/BO3/BO5) #}
                                     <div class="flex items-center gap-3 pb-3 border-b border-dc-border/30">
                                         <span class="text-xs font-bold text-dc-text uppercase tracking-widest">Format</span>
                                         <div class="flex items-center gap-1">
@@ -1310,14 +1242,109 @@
                                         </div>
                                         <span id="series-progress-label" class="ml-auto text-xs text-dc-text/60 font-mono hidden"></span>
                                     </div>
-
-                                    {# BO3/BO5: Game-by-game scorecard #}
+                                        </div>
+                                        {# BO3/BO5: Game-by-game scorecard #}
                                     <div id="series-scorecard" class="hidden space-y-2">
                                         <div id="series-games-list" class="space-y-2"></div>
                                         <button data-click="TOC.matches.openAddGameScore" class="w-full py-2 rounded-lg border border-dashed border-dc-border text-xs text-dc-text/60 hover:border-theme/40 hover:text-theme transition-colors flex items-center justify-center gap-1.5">
                                             <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i> Add Game Score
                                         </button>
                                     </div>
+                                        {# BO1: score steppers. Ids are read by toc-matches.js (submitScore, OCR prefill). #}
+                                        <div id="bo1-score-inputs" class="toc-result-line">
+                                            <div class="toc-result-side">
+                                                <label for="score-input-a" class="toc-result-name"><span id="score-label-a">Team A</span><span class="sr-only"> score</span></label>
+                                                <div class="toc-result-stepper">
+                                                    <button type="button" data-click="TOC.matches.stepScore" data-click-args='["a",-1]' aria-label="Decrease first score">&minus;</button>
+                                                    <input id="score-input-a" type="number" min="0" inputmode="numeric" placeholder="0">
+                                                    <button type="button" data-click="TOC.matches.stepScore" data-click-args='["a",1]' aria-label="Increase first score">+</button>
+                                                </div>
+                                            </div>
+                                            <span class="toc-result-colon" aria-hidden="true">:</span>
+                                            <div class="toc-result-side">
+                                                <label for="score-input-b" class="toc-result-name"><span id="score-label-b">Team B</span><span class="sr-only"> score</span></label>
+                                                <div class="toc-result-stepper">
+                                                    <button type="button" data-click="TOC.matches.stepScore" data-click-args='["b",-1]' aria-label="Decrease second score">&minus;</button>
+                                                    <input id="score-input-b" type="number" min="0" inputmode="numeric" placeholder="0">
+                                                    <button type="button" data-click="TOC.matches.stepScore" data-click-args='["b",1]' aria-label="Increase second score">+</button>
+                                                </div>
+                                            </div>
+                                        </div>
+
+                                        {# Knockout football: full time, after extra time, or a shoot-out (the shoot-out decides the winner). #}
+                                        <div id="score-ending" class="toc-result-ending" hidden>
+                                            <span id="score-ending-label" class="toc-result-ending__label">How it ended</span>
+                                            <div class="toc-mx-seg" role="radiogroup" aria-labelledby="score-ending-label">
+                                                <button type="button" role="radio" aria-checked="true" data-end="ft" data-click="TOC.matches.setEnding" data-click-args='["ft"]'>Full time</button>
+                                                <button type="button" role="radio" aria-checked="false" data-end="aet" data-click="TOC.matches.setEnding" data-click-args='["aet"]'>Extra time</button>
+                                                <button type="button" role="radio" aria-checked="false" data-end="pens" data-click="TOC.matches.setEnding" data-click-args='["pens"]'>Penalties</button>
+                                            </div>
+                                            <div id="score-shootout" class="toc-result-shootout" hidden>
+                                                <span class="toc-result-ending__label">Shoot-out</span>
+                                                <label for="score-football-t1-pens" id="score-football-t1-label-pens">Player 1</label>
+                                                <input id="score-football-t1-pens" type="number" min="0" max="30" inputmode="numeric" placeholder="0">
+                                                <span aria-hidden="true">&ndash;</span>
+                                                <input id="score-football-t2-pens" type="number" min="0" max="30" inputmode="numeric" placeholder="0" aria-labelledby="score-football-t2-label-pens">
+                                                <span id="score-football-t2-label-pens">Player 2</span>
+                                            </div>
+                                        </div>
+                                        {# Player of the match: Auto picks the winner. Shown on the event page and hub (TCR-19). #}
+                                        <div id="score-potm" class="toc-result-ending" hidden>
+                                            <span id="score-potm-label" class="toc-result-ending__label">Player of the match</span>
+                                            <div class="toc-mx-seg" role="radiogroup" aria-labelledby="score-potm-label">
+                                                <button type="button" role="radio" aria-checked="true" data-potm="0" data-click="TOC.matches.setPotm" data-click-args='[0]'>Auto</button>
+                                                <button type="button" role="radio" aria-checked="false" data-potm="1" data-click="TOC.matches.setPotm" data-click-args='[1]'><span id="score-potm-a">Player 1</span></button>
+                                                <button type="button" role="radio" aria-checked="false" data-potm="2" data-click="TOC.matches.setPotm" data-click-args='[2]'><span id="score-potm-b">Player 2</span></button>
+                                            </div>
+                                        </div>
+                                        <p id="score-winner-preview" class="toc-result-winner" aria-live="polite"></p>
+                                        <div class="toc-result-save"><button data-click="TOC.matches.submitScore" type="button" class="toc-match-primary px-5 py-2.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Confirm match result">
+                                        <i data-lucide="check" class="w-4 h-4"></i> Save result
+                                    </button></div>
+                                        <details class="toc-result-more">
+                                            <summary>Winner override and note</summary>
+                                            <div class="toc-result-more__body space-y-3">
+                                            <div>
+                                        <label for="score-winner" class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-2">Winner (Override)</label>
+                                        <select id="score-winner" class="w-full bg-dc-bg border border-dc-border text-dc-textBright text-sm rounded-lg px-3 py-2.5 focus:border-theme outline-none">
+                                            <option value="">Auto-detect from score</option>
+                                            <option value="a" id="winner-opt-a">Team A</option>
+                                            <option value="b" id="winner-opt-b">Team B</option>
+                                        </select>
+                                    </div>
+                                    <div>
+                                        <label for="score-note" class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-2">Reason / evidence note</label>
+                                        <textarea id="score-note" rows="2" maxlength="500" class="w-full bg-dc-bg border border-dc-border text-dc-textBright text-sm rounded-lg px-3 py-2.5 focus:border-theme outline-none resize-none" placeholder="Where was the result confirmed?"></textarea>
+                                    </div>
+                                            </div>
+                                        </details>
+                                    </section>
+
+                                    <details class="toc-result-more is-card" data-wraps="ai-score-extractor">
+                                        <summary>Read the score from a screenshot</summary>
+                                        <div class="toc-result-more__body">
+                                    {% comment %}AI Score Extractor — Gemini Vision OCR for sports / 1v1 result screens. Hidden on BR lobby sessions (those use the dedicated BR endpoint).{% endcomment %}
+                                    <div id="ai-score-extractor" class="rounded-lg border border-purple-500/20 bg-purple-500/[0.04] p-3 space-y-2">
+                                        <div class="flex items-center gap-2">
+                                            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-purple-300"></i>
+                                            <span class="text-[10px] font-bold text-purple-300 uppercase tracking-widest">Scoreboard Scan</span>
+                                            <span class="text-[10px] text-dc-text/60 ml-auto">eFootball / FC 27</span>
+                                        </div>
+                                        <div class="flex items-center gap-2 flex-wrap">
+                                            <label class="flex-1 min-w-[200px] cursor-pointer flex items-center gap-2 px-3 py-2 bg-dc-bg border border-dashed border-dc-border rounded-lg hover:border-purple-500/40 transition-colors">
+                                                <i data-lucide="image" class="w-3.5 h-3.5 text-dc-text"></i>
+                                                <span id="ai-score-filename" class="text-xs text-dc-text truncate">Choose result screenshot…</span>
+                                                <input id="ai-score-file" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" data-change="TOC.matches.onSportsFilePicked">
+                                            </label>
+                                            <button id="ai-score-extract-btn" type="button" data-click="TOC.matches.extractScoreViaAI" class="px-3 py-2 bg-purple-500/15 border border-purple-500/30 text-purple-200 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-purple-500/25 transition-colors flex items-center gap-1.5">
+                                                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i><span>Extract</span>
+                                            </button>
+                                        </div>
+                                        <p class="text-[10px] text-dc-text/70">Upload an end-of-match screen. The system reads the scoreboard &amp; match stats and pre-fills the inputs below — if team names don't match OwnLobby usernames, you'll be asked to confirm which side belongs to whom.</p>
+                                        <div id="ai-score-side-picker" class="hidden rounded-lg border p-3 space-y-2.5"></div>
+                                    </div>
+                                        </div>
+                                    </details>
 
                                     {% comment %}5v5 Team KDA Grid — Gemini Vision OCR for MOBA / Tactical Shooters. Hidden by default; toc-matches.js shows it for MLBB / Valorant / CS2 / CoD.{% endcomment %}
                                     <div id="team-5v5-grid" class="hidden space-y-3 rounded-lg border border-purple-500/20 bg-purple-500/[0.03] p-3">
@@ -1360,119 +1387,18 @@
                                         </div>
                                     </div>
 
-                                    {% comment %}AI Score Extractor — Gemini Vision OCR for sports / 1v1 result screens. Hidden on BR lobby sessions (those use the dedicated BR endpoint).{% endcomment %}
-                                    <div id="ai-score-extractor" class="rounded-lg border border-purple-500/20 bg-purple-500/[0.04] p-3 space-y-2">
-                                        <div class="flex items-center gap-2">
-                                            <i data-lucide="sparkles" class="w-3.5 h-3.5 text-purple-300"></i>
-                                            <span class="text-[10px] font-bold text-purple-300 uppercase tracking-widest">Scoreboard Scan</span>
-                                            <span class="text-[10px] text-dc-text/60 ml-auto">eFootball / FC 27</span>
-                                        </div>
-                                        <div class="flex items-center gap-2 flex-wrap">
-                                            <label class="flex-1 min-w-[200px] cursor-pointer flex items-center gap-2 px-3 py-2 bg-dc-bg border border-dashed border-dc-border rounded-lg hover:border-purple-500/40 transition-colors">
-                                                <i data-lucide="image" class="w-3.5 h-3.5 text-dc-text"></i>
-                                                <span id="ai-score-filename" class="text-xs text-dc-text truncate">Choose result screenshot…</span>
-                                                <input id="ai-score-file" type="file" accept="image/png,image/jpeg,image/webp" class="hidden" data-change="TOC.matches.onSportsFilePicked">
-                                            </label>
-                                            <button id="ai-score-extract-btn" type="button" data-click="TOC.matches.extractScoreViaAI" class="px-3 py-2 bg-purple-500/15 border border-purple-500/30 text-purple-200 text-[10px] font-bold uppercase tracking-widest rounded-lg hover:bg-purple-500/25 transition-colors flex items-center gap-1.5">
-                                                <i data-lucide="wand-2" class="w-3.5 h-3.5"></i><span>Extract</span>
-                                            </button>
-                                        </div>
-                                        <p class="text-[10px] text-dc-text/70">Upload an end-of-match screen. The system reads the scoreboard &amp; match stats and pre-fills the inputs below — if team names don't match OwnLobby usernames, you'll be asked to confirm which side belongs to whom.</p>
-                                        <div id="ai-score-side-picker" class="hidden rounded-lg border p-3 space-y-2.5"></div>
-                                    </div>
-
-                                    {# BO1: standard score inputs #}
-                                    <div id="bo1-score-inputs" class="grid grid-cols-2 gap-4">
-                                        <div>
-                                            <label for="score-input-a" class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-2">
-                                                <span id="score-label-a">Team A</span> Score
-                                            </label>
-                                            <input id="score-input-a" type="number" min="0" class="w-full bg-dc-bg border border-dc-border text-white text-2xl font-mono font-black text-center rounded-lg px-3 py-3.5 focus:border-theme outline-none">
-                                        </div>
-                                        <div>
-                                            <label for="score-input-b" class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-2">
-                                                <span id="score-label-b">Team B</span> Score
-                                            </label>
-                                            <input id="score-input-b" type="number" min="0" class="w-full bg-dc-bg border border-dc-border text-white text-2xl font-mono font-black text-center rounded-lg px-3 py-3.5 focus:border-theme outline-none">
-                                        </div>
-                                    </div>
-                                    <div>
-                                        <label for="score-winner" class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-2">Winner (Override)</label>
-                                        <select id="score-winner" class="w-full bg-dc-bg border border-dc-border text-dc-textBright text-sm rounded-lg px-3 py-2.5 focus:border-theme outline-none">
-                                            <option value="">Auto-detect from score</option>
-                                            <option value="a" id="winner-opt-a">Team A</option>
-                                            <option value="b" id="winner-opt-b">Team B</option>
-                                        </select>
-                                    </div>
-                                    <div>
-                                        <label for="score-note" class="text-xs font-bold text-dc-text uppercase tracking-widest block mb-2">Reason / evidence note</label>
-                                        <textarea id="score-note" rows="2" maxlength="500" class="w-full bg-dc-bg border border-dc-border text-dc-textBright text-sm rounded-lg px-3 py-2.5 focus:border-theme outline-none resize-none" placeholder="Where was the result confirmed?"></textarea>
-                                    </div>
-
+                                    <details class="toc-result-more is-card" data-wraps="score-football-stats">
+                                        <summary>Match stats</summary>
+                                        <div class="toc-result-more__body">
                                     {# Football stats — only shown for eFootball / SPORTS games. Driven by toc-matches.js. #}
-                                    <div id="score-football-stats" class="hidden space-y-3 border-t border-dc-border pt-4">
-                                        <div class="flex items-center justify-between">
-                                            <p class="text-xs font-bold text-dc-text uppercase tracking-widest">Football Stats (Optional)</p>
-                                            <label class="flex items-center gap-2 text-[11px] text-dc-text">
-                                                <input id="score-football-has-pens" type="checkbox" class="h-3.5 w-3.5 rounded border-dc-border bg-dc-panel text-theme focus:ring-theme/30">
-                                                Penalty Shootout
-                                            </label>
-                                        </div>
-                                        <div class="grid grid-cols-2 gap-3 text-xs">
-                                            <div>
-                                                <label for="score-football-t1-pens" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t1-label-pens">Team A</span> Penalties</label>
-                                                <input id="score-football-t1-pens" type="number" min="0" max="99" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t2-pens" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t2-label-pens">Team B</span> Penalties</label>
-                                                <input id="score-football-t2-pens" type="number" min="0" max="99" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t1-poss" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t1-label-poss">Team A</span> Possession %</label>
-                                                <input id="score-football-t1-poss" type="number" min="0" max="100" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t2-poss" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t2-label-poss">Team B</span> Possession %</label>
-                                                <input id="score-football-t2-poss" type="number" min="0" max="100" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t1-shots" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t1-label-shots">Team A</span> Shots</label>
-                                                <input id="score-football-t1-shots" type="number" min="0" max="99" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t2-shots" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t2-label-shots">Team B</span> Shots</label>
-                                                <input id="score-football-t2-shots" type="number" min="0" max="99" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t1-sot" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t1-label-sot">Team A</span> Shots on Target</label>
-                                                <input id="score-football-t1-sot" type="number" min="0" max="99" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t2-sot" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t2-label-sot">Team B</span> Shots on Target</label>
-                                                <input id="score-football-t2-sot" type="number" min="0" max="99" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t1-passes" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t1-label-passes">Team A</span> Passes Completed</label>
-                                                <input id="score-football-t1-passes" type="number" min="0" max="9999" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t2-passes" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t2-label-passes">Team B</span> Passes Completed</label>
-                                                <input id="score-football-t2-passes" type="number" min="0" max="9999" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t1-pass-acc" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t1-label-pass-acc">Team A</span> Pass Accuracy %</label>
-                                                <input id="score-football-t1-pass-acc" type="number" min="0" max="100" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                            <div>
-                                                <label for="score-football-t2-pass-acc" class="text-[10px] font-bold text-dc-text uppercase tracking-widest block mb-1"><span id="score-football-t2-label-pass-acc">Team B</span> Pass Accuracy %</label>
-                                                <input id="score-football-t2-pass-acc" type="number" min="0" max="100" class="w-full bg-dc-bg border border-dc-border text-white text-sm font-mono text-center rounded px-2 py-1.5 focus:border-theme outline-none">
-                                            </div>
-                                        </div>
-                                        <p class="text-[10px] text-dc-text/60">Possession adds to ~100% across both teams. Penalties only apply when a knockout match goes to a shootout.</p>
+                                    <div id="score-football-stats" class="hidden toc-fs">
+                                        <p class="toc-fs__hint">Copy the numbers from the in-game full-time screen, row by row. Pass accuracy and the other side's possession fill in by themselves.</p>
+                                        <div id="score-football-grid" class="toc-fs__grid" role="group" aria-label="Match stats"></div>
+                                        <p id="score-football-check" class="toc-fs__check" aria-live="polite"></p>
                                     </div>
-                                    <button data-click="TOC.matches.submitScore" type="button" class="toc-match-primary px-5 py-2.5 bg-dc-success/10 border border-dc-success/20 text-dc-success text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-success/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Confirm match result">
-                                        <i data-lucide="check" class="w-4 h-4"></i> Save official result
-                                    </button>
+                                        </div>
+                                    </details>
+                                
                                 </div>
 
                                 {# Evidence Viewer Tab #}
@@ -1570,41 +1496,27 @@
                                 </div>
                             </div>
 
-                            {# Action Row — persistent bottom bar #}
-                            <div id="match-action-row" class="p-4 border-t border-dc-borderLight bg-dc-panel/50 shrink-0">
+                            {# Action bar: the match's next step first; rarer interventions folded away. #}
+                            <div id="match-action-row" class="toc-mx-actions">
                                 <div id="toc-result-guidance" class="toc-result-guidance" hidden>Played outside OwnLobby? Record the actual score without forcing the match through its phases.</div>
                                 <div class="toc-match-actions">
                                     <button type="button" id="btn-official-result" data-click="TOC.matches.openOfficialResult" class="toc-match-primary hidden"><i data-lucide="clipboard-check" aria-hidden="true"></i> Record result</button>
-                                    <button id="btn-medic-live" data-click="TOC.matches.markLive" type="button" class="toc-match-primary px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-success hover:border-dc-success/30 transition-colors hidden min-h-[36px]" title="Mark Live" aria-label="Mark match as live">
-                                        <i data-lucide="play" class="w-4 h-4"></i> Go live
-                                    </button>
-                                    <button data-click="TOC.matches.openVerifyScreen" type="button" class="toc-match-verify px-5 py-2.5 bg-theme/10 border border-theme/20 text-theme text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-theme/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Open verification screen">
-                                        <i data-lucide="shield-check" class="w-4 h-4"></i> Verify result
-                                    </button>
+                                    <button id="btn-medic-live" data-click="TOC.matches.markLive" type="button" class="toc-mx-btn hidden"><i data-lucide="play" aria-hidden="true"></i> Start match</button>
+                                    <button data-click="TOC.matches.openVerifyScreen" type="button" class="toc-mx-btn toc-match-verify" aria-label="Open verification screen"><i data-lucide="shield-check" aria-hidden="true"></i> Verify result</button>
+                                    <button id="btn-medic-pause" data-click="TOC.matches.pause" type="button" class="toc-mx-btn hidden"><i data-lucide="pause" aria-hidden="true"></i> Pause</button>
+                                    <button id="btn-medic-resume" data-click="TOC.matches.resume" type="button" class="toc-mx-btn hidden"><i data-lucide="play-circle" aria-hidden="true"></i> Resume</button>
                                     <details class="toc-match-interventions">
-                                        <summary>Interventions</summary>
-                                        <div>
-                                            <button id="btn-medic-pause" data-click="TOC.matches.pause" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-warning hover:border-dc-warning/30 transition-colors hidden min-h-[36px]" title="Pause" aria-label="Pause match">
-                                                <i data-lucide="pause" class="w-4 h-4"></i> Pause match
-                                            </button>
-                                            <button id="btn-medic-resume" data-click="TOC.matches.resume" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-success hover:border-dc-success/30 transition-colors hidden min-h-[36px]" title="Resume" aria-label="Resume match">
-                                                <i data-lucide="play-circle" class="w-4 h-4"></i> Resume match
-                                            </button>
-                                            <button id="btn-medic-force" data-click="TOC.matches.forceComplete" class="px-4 py-2.5 bg-dc-bg border border-dc-border text-dc-text text-xs font-bold rounded-lg hover:text-dc-danger hover:border-dc-danger/30 transition-colors hidden min-h-[36px]" title="Force Complete" aria-label="Force complete match">
-                                                <i data-lucide="square" class="w-4 h-4"></i> Force complete
-                                            </button>
-                                            <button data-click="TOC.matches.openDispute" class="px-5 py-2.5 bg-dc-danger/10 border border-dc-danger/20 text-dc-danger text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-danger/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Open dispute">
-                                                <i data-lucide="flag" class="w-4 h-4"></i> Dispute
-                                            </button>
-                                            <button data-click="TOC.matches.resetMatch" class="px-5 py-2.5 bg-dc-warning/10 border border-dc-warning/20 text-dc-warning text-xs font-bold uppercase tracking-widest rounded-lg hover:bg-dc-warning/20 transition-colors flex items-center gap-2 min-h-[36px]" aria-label="Reset match">
-                                                <i data-lucide="rotate-ccw" class="w-4 h-4"></i> Reset
-                                            </button>
+                                        <summary><i data-lucide="more-horizontal" aria-hidden="true"></i> More</summary>
+                                        <div class="toc-mx-menu">
+                                            <button id="btn-medic-force" data-click="TOC.matches.forceComplete" type="button" class="hidden"><i data-lucide="square" aria-hidden="true"></i> Force complete</button>
+                                            <button data-click="TOC.matches.openDispute" type="button"><i data-lucide="flag" aria-hidden="true"></i> Open a dispute</button>
+                                            <button data-click="TOC.matches.resetMatch" type="button" class="is-danger"><i data-lucide="rotate-ccw" aria-hidden="true"></i> Reset match</button>
                                         </div>
                                     </details>
                                 </div>
                             </div>
                         </div>
-                    </div>
+                    </section>
 
                 </div>
 
@@ -3360,6 +3272,12 @@
                             <i data-lucide="arrow-up-right" aria-hidden="true"></i>
                         </a>
                     </section>
+                    <section class="toc-event-settings-group toc-pd" aria-labelledby="toc-pd-title">
+                        <h3 id="toc-pd-title">What the public sees</h3>
+                        <p class="toc-set-help">Players and staff always see everything in the player hub. These switches decide what everyone else sees on the event page and shared links.</p>
+                        <div id="toc-pd-rows" class="toc-set-list" aria-busy="true"></div>
+                        <div class="toc-set-save"><button type="button" class="toc-workspace-button toc-workspace-primary" data-click="TOC.display.save" data-click-args='["public"]'>Save</button><span class="toc-set-status" role="status" data-display-status="public"></span></div>
+                    </section>
                     <section class="toc-event-settings-group" aria-labelledby="toc-event-predictions-title">
                         <h3 id="toc-event-predictions-title">Fan predictions</h3>
                         <button type="button" data-click="TOC.navigate" data-click-args='["fan-predictions"]' class="toc-event-tool">
@@ -3374,6 +3292,41 @@
                         </a>
                     </section>
                 </div>
+            </div>
+
+            {# ── Competition: Stats (TCR-19) — leader boards, match endings, player-reported stats ── #}
+            <div id="view-match-stats" data-tab-content="match-stats" class="hidden-view toc-event-settings toc-ms">
+                <header class="toc-event-settings-header">
+                    <div>
+                        <h2>Stats</h2>
+                        <p>Choose the leader boards players and fans see, how knockout matches can end, and whether players report match stats.</p>
+                    </div>
+                    <div class="toc-event-settings-actions">
+                        <a href="{{ toc_tournament_hub_url }}#stats" target="_blank" rel="noopener" class="toc-workspace-button"><i data-lucide="external-link" aria-hidden="true"></i> Open hub stats</a>
+                    </div>
+                </header>
+                <div class="toc-event-settings-grid">
+                    <section class="toc-event-settings-group" aria-labelledby="toc-ms-boards-title">
+                        <div class="toc-set-head">
+                            <h3 id="toc-ms-boards-title">Leader boards</h3>
+                            <span class="toc-set-quick"><button type="button" class="toc-text-button" data-click="TOC.display.selectBoards" data-click-args='[true]'>All</button><button type="button" class="toc-text-button" data-click="TOC.display.selectBoards" data-click-args='[false]'>None</button></span>
+                        </div>
+                        <p class="toc-set-help">Boards with no data yet stay hidden until results or stats come in.</p>
+                        <div id="toc-ms-boards" class="toc-set-list" aria-busy="true"></div>
+                    </section>
+                    <div class="toc-ms-side">
+                        <section class="toc-event-settings-group" aria-labelledby="toc-ms-end-title" id="toc-ms-endings">
+                            <h3 id="toc-ms-end-title">Knockout endings</h3>
+                            <div class="toc-set-list" id="toc-ms-end-rows"></div>
+                        </section>
+                        <section class="toc-event-settings-group" aria-labelledby="toc-ms-player-title" id="toc-ms-player">
+                            <h3 id="toc-ms-player-title">Stats from players</h3>
+                            <p class="toc-set-help">When players report a result in the match room they can also enter the full-time stats. You still confirm every result, and you can correct the stats in Matches.</p>
+                            <div class="toc-set-list" id="toc-ms-player-rows" role="radiogroup" aria-labelledby="toc-ms-player-title"></div>
+                        </section>
+                    </div>
+                </div>
+                <div class="toc-set-save toc-ms-save"><button type="button" class="toc-workspace-button toc-workspace-primary" data-click="TOC.display.save" data-click-args='["stats"]'>Save changes</button><span class="toc-set-status" role="status" data-display-status="stats"></span></div>
             </div>
 
             {# ════════════════════════════════════════════════════════════════ #}
@@ -4802,6 +4755,7 @@
     <script defer src="{% static 'tournaments/toc/js/toc-participants-advanced.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-payments.js' %}"></script>
     <script defer src="{% static 'tournaments/js/bracket-demo-engine.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/js/ol-bracket.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-brackets.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-schedule.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-matches.js' %}?v={{ STATIC_VERSION }}"></script>
@@ -4819,6 +4773,7 @@
     <script defer src="{% static 'tournaments/toc/js/toc-clips.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-analytics.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-fan-predictions.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-display.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-match-center.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-prizes.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/js/results-achievements-engine.js' %}?v={{ STATIC_VERSION }}"></script>
