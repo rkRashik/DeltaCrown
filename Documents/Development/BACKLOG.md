@@ -25,7 +25,8 @@ Owner for product/production decisions: repository owner. Implementers/reviewers
 | [OL-14](#ol-14) | Tournament experience and organizer workspace | P1 | IN PROGRESS | Complete refinement and rehearse the pilot before owner acceptance |
 | [OL-16](#ol-16) | Tournament Experience 2.0, Phases 1–5 | P1 | IN REVIEW | Consolidated owner review of entry, rewards and the player Hub |
 | [INC-02](#incident-inc-02-and-tournament-audit-ta) | Upstash Redis quota outage: site down 2026-12-23 | P0 | MITIGATED | Running on process memory since 2026-12-24 03:18 UTC; follow-ups F1 to F4 |
-| [TA](#incident-inc-02-and-tournament-audit-ta) | Tournament audit 2026-12-24: bracket, stages, names and format gaps | P2 | IN PROGRESS | TA-01 to TA-04 merged (#165); TA-01 to TA-04 merged (#165); TA-05 to TA-12 and TA-16 in PR #168; TA-14, TA-15 in the P3 PR; open: TA-13 owner pass, TA-09 owner content |
+| [TA](#incident-inc-02-and-tournament-audit-ta) | Tournament audit 2026-12-24: bracket, stages, names and format gaps | P2 | IN PROGRESS | TA-01 to TA-04 merged (#165); TA-05 to TA-12 and TA-16 in PR #168; TA-14, TA-15 in the P3 PR; open: TA-13 owner pass, TA-09 owner content |
+| [TCR](#toc-control-room-tcr) | TOC control room: knockout scheduling, stage-aware Schedule, Standings and Brackets | P1 | IN REVIEW | TCR-01 to TCR-08 on `fix/toc-control-room`; owner tests on the local replica; TCR-09, TCR-10 open |
 | [TUI](#tournament-interface-redesign-tui) | Tournament interface redesign: Hub, Detail, Match Center, Arena | P1 | IN PROGRESS | Build all work packages on `feat/tournament-ui-redesign`, test, then owner review; no deploy while a live event runs |
 | [ISO-01..SEC-06](RELIABILITY_PROGRAM.md) | Zero-cost reliability, isolation, egress, bot and security hardening program | P0 | IN REVIEW | ISO-01 database/integration isolation is the first review PR; provider evidence CHK-1..8 pending; no deploy without owner approval |
 
@@ -424,6 +425,23 @@ Tournament audit, 2026-12-24: public pages of the live Group + Playoff event (De
 | TA-16 | "Match Completed" notification told players "Winner: Participant 170" (raw id) | P2 | DONE (2026-12-24, PR #168): uses the public name from `participant_identity` |
 
 Checked and correct on 2026-12-24: live bracket model (byes A1 to D1 beside P1 to P4, Quarter-final pairings match the announcement), group tables and head-to-head tiebreaks, fixture day counts (40 group matches), bracket advancement runs synchronously on result confirmation (signal), Hub double-elimination lanes use the node's own match.
+
+## TOC control room (TCR)
+
+Owner report 2026-12-24, during the live eFootball Cup (group stage done, Playoff Round next): the TOC Schedule, Auto-schedule and Standings could not run the knockout stage. Branch `fix/toc-control-room`. Checked on a local replica of the live event at the same stage (seed script kept out of Git, it holds public player names).
+
+| ID | Finding | Priority | Status | Done when |
+|---|---|---|---|---|
+| TCR-01 | Schedule mixed all 40 group matches with the knockout: group Round 1 and the Playoff Round share round number 1, so lists and the Round filter merged them | P1 | DONE (2026-12-24, PR pending): Schedule is stage-aware. A Now / Next / Without a time strip, the finished group stage folded into one line, then one block per knockout round (Playoff Round, Quarter-finals, Semi-finals, Final) with status and "X of Y played"; the Round filter lists those stages | Group stage folds once done; knockout rounds follow the format's own names |
+| TCR-02 | No way to schedule a knockout round in one step; Auto-schedule worked on round numbers and could pick group rounds | P1 | DONE (2026-12-24, PR pending): "Schedule round" on each knockout block sets a start time, gap and parallel count for that round only (`schedule/plan-round/`); it never touches played or group matches (test) | One action schedules a whole knockout round |
+| TCR-03 | Quarter-finals, Semi-finals and Final could not be scheduled until their players were known, because those matches are only created when both feeders finish | P1 | DONE (2026-12-24, PR pending): waiting slots take a planned kick-off (`schedule/plan-slot/`, stored in `config.knockout_plan`, no migration); the match takes that time and its reminders when the bracket creates it. Round order is enforced and past times are refused | QF, SF and Final can be timed on day one |
+| TCR-04 | Standings knockout view listed byes as "Name vs TBD — Pending", counted 44 matches, and showed no rounds, codes or times | P1 | DONE (2026-12-24, PR pending): built from the bracket view model. Round status chips, byes as "Goes straight to QF1", codes, times, scores and "Winner plays …"; stat cards read "40 / 44 matches" and "Now playing: Playoff Round" | Organizer sees who plays whom, when, and what comes next |
+| TCR-05 | Brackets tab said "Status: Draft" and kept the seed editor open with empty rows while knockout matches were in play; seeding read "manual"; the last round was "Grand Final" in single elimination; waiting cards said "Pending" with no time | P2 | DONE (2026-12-24, PR pending): "In play" once matches exist, seed editor hidden then, seeding reads "group standings (cross-group playoff)", single elimination ends in "Final", cards show the kick-off or planned time, else "Waiting" | Header and cards match the real state |
+| TCR-06 | Matches tab and Overview used internal numbers ("Playoff Round · #2", "M2 · Round 1") and showed 0–0 on unplayed matches | P2 | DONE (2026-12-24, PR pending): bracket codes and round names (P3 · Playoff Round), display names on Overview, "vs" until a score exists | Same codes on TOC, bracket and Match Center |
+| TCR-07 | Overview lifecycle said "Playoffs: Completed" before any Playoff match was played (the step means the knockout draw) | P3 | DONE (2026-12-24, PR pending): step renamed "Knockout draw" | Lifecycle labels match what each step checks |
+| TCR-08 | Knockout schedule cards carried the player's group pill ("Group C") | P3 | DONE (2026-12-24, PR pending) | Group pills only on group matches |
+| TCR-09 | Matches tab and Schedule cards still show usernames for knockout matches (Overview and Standings use display names) | P3 | TODO | One name source for every TOC list |
+| TCR-10 | Format check of the new Schedule and Standings layouts on Swiss, round robin, battle royale and double elimination (they fall back to the old round layout) | P2 | TODO | Each format checked on the local preview |
 
 ## Community launch (CL)
 

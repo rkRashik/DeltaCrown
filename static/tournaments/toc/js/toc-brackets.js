@@ -870,10 +870,12 @@
       if (fmtEl)   fmtEl.textContent   = (b.format || '').replace(/[-_]/g, ' ');
       if (rndEl)   rndEl.textContent   = b.total_rounds || '\u2014';
       if (matchEl) matchEl.textContent = b.total_matches || '\u2014';
-      if (seedEl)  seedEl.textContent  = (b.seeding_method || '').replace(/[-_]/g, ' ');
+      var seedWords = { playoff_cross_group: 'group standings (cross-group playoff)', group_standings: 'group standings' };
+      if (seedEl)  seedEl.textContent  = seedWords[b.seeding_mode] || (b.seeding_method || '').replace(/[-_]/g, ' ');
       if (statEl) {
-        statEl.textContent = b.is_finalized ? 'Published' : 'Draft';
-        statEl.className = b.is_finalized ? 'font-bold text-emerald-400' : 'font-bold text-amber-400';
+        // "Draft" while matches are being played read as if nothing was live.
+        statEl.textContent = b.is_finalized ? 'Published' : b.has_matches ? 'In play' : 'Draft';
+        statEl.className = b.is_finalized || b.has_matches ? 'font-bold text-emerald-400' : 'font-bold text-amber-400';
       }
     }
 
@@ -885,7 +887,7 @@
 
     if (window.DCBracketRenderer && typeof window.DCBracketRenderer.renderToc === 'function') {
       window.DCBracketRenderer.renderToc(container, data, { prefix: 'toc-bk' });
-      if (seedEditor && !b.is_finalized && nodes.length) {
+      if (seedEditor && !b.is_finalized && !b.has_matches && nodes.length) {
         seedEditor.classList.remove('hidden');
         renderSeedList(nodes);
       } else if (seedEditor) {
@@ -1477,7 +1479,7 @@
       return '<div class="flex items-center gap-3 bg-dc-bg border border-dc-border rounded-lg px-3 py-2 hover:border-dc-borderLight transition-colors cursor-move" data-reg-id="' + p.id + '" draggable="true">'
         + '<span class="w-6 h-6 rounded bg-dc-panel border border-dc-border flex items-center justify-center text-[10px] font-mono font-bold text-theme">' + (i + 1) + '</span>'
         + logoHtml
-        + '<span class="text-xs text-white/80 font-semibold flex-1">' + esc(p.name || 'Unknown') + '</span>'
+        + '<span class="text-xs text-dc-textBright font-semibold flex-1">' + esc(p.name || 'Unknown') + '</span>'
         + '<i data-lucide="grip-vertical" class="w-3 h-3 text-dc-text/20"></i></div>';
     }).join('');
 

@@ -55,6 +55,7 @@
     },
     conflicts: [],
     conflictMatchIds: new Set(),
+    expanded: {},            // phase key (or 'group') -> true when a finished stage is opened
     sortKey: 'time',         // time | round | state | match
     sortAsc: true,
     showLocalTime: true,
@@ -253,7 +254,7 @@
     if (f.stage === 'group_stage') matches = matches.filter(m => m.stage !== 'knockout');
     if (f.stage === 'knockout') matches = matches.filter(m => m.stage === 'knockout');
     if (f.group) matches = matches.filter(m => (m.group_name || '').toLowerCase().includes(f.group.toLowerCase()));
-    if (f.round) matches = matches.filter(m => String(m.round_number) === f.round);
+    if (f.round) matches = matches.filter(m => (m.phase_key || String(m.round_number)) === f.round);
     if (f.state) matches = matches.filter(m => m.state === f.state);
     if (f.search) {
       const q = f.search.toLowerCase();
@@ -363,6 +364,16 @@
     // Populate round dropdown from data — prefer canonical round_label
     // (Quarterfinal / Semifinal / Final) emitted by the schedule API.
     const roundSelect = $('#sched-filter-round');
+    const phaseList = state.data?.phases || [];
+    if (roundSelect && roundSelect.options.length <= 1 && phaseList.length) {
+      // One entry per stage round, so group Round 1 and the Playoff Round never share a filter.
+      phaseList.forEach(p => {
+        const opt = document.createElement('option');
+        opt.value = p.key;
+        opt.textContent = p.label;
+        roundSelect.appendChild(opt);
+      });
+    }
     if (roundSelect && roundSelect.options.length <= 1) {
       const rounds = (state.data?.rounds || [])
         .slice()
@@ -437,7 +448,236 @@
    *  VIEW 1: Timeline (Round-Grouped Gantt-Style)
    * ═══════════════════════════════════════════════════════════════ */
 
+  /* Stage-aware timeline: one block per stage round; finished stages fold away so the round
+   * that needs work is on top. Knockout slots whose match does not exist yet show as waiting
+   * cards that can already get a kick-off time. */
   function renderTimelineView(container, matches) {
+    const phases = (state.data && state.data.phases) || [];
+    if (!phases.length) { renderRoundTimeline(container, matches); return; }
+    const f = state.filters;
+    const byPhase = {};
+    matches.forEach(m => { (byPhase[m.phase_key] = byPhase[m.phase_key] || []).push(m); });
+    const slotsByPhase = {};
+    const slotFilterOff = f.group || f.state || f.dateFrom || f.dateTo || f.stage === 'group_stage';
+    if (!slotFilterOff) {
+      const q = (f.search || '').toLowerCase();
+      (state.data.planned_slots || []).forEach(x => {
+        if (f.round && x.phase_key !== f.round) return;
+        if (q && !(x.side_a + ' ' + x.side_b + ' ' + x.code).toLowerCase().includes(q)) return;
+        (slotsByPhase[x.phase_key] = slotsByPhase[x.phase_key] || []).push(x);
+      });
+    }
+    const visible = phases.filter(p => (byPhase[p.key] || []).length || (slotsByPhase[p.key] || []).length);
+    if (!visible.length) { container.innerHTML = renderEmptyState(); _reinitIcons(); return; }
+
+    let html = renderStageFocus(phases);
+    const groupPhases = visible.filter(p => p.stage === 'group_stage');
+    const groupDone = groupPhases.length && groupPhases.every(p => p.status === 'done');
+    if (groupDone && !f.round && !f.search) {
+      html += renderFoldedStage(groupPhases, byPhase);
+    } else {
+      groupPhases.forEach(p => { html += renderPhaseBlock(p, byPhase[p.key] || [], []); });
+    }
+    visible.filter(p => p.stage === 'knockout').forEach(p => {
+      html += renderPhaseBlock(p, byPhase[p.key] || [], slotsByPhase[p.key] || []);
+    });
+    container.innerHTML = html;
+  }
+
+  function renderStageFocus(phases) {
+    const now = phases.find(p => p.status === 'live') || phases.find(p => p.status === 'current');
+    if (!now) return '';
+    const next = phases[phases.indexOf(now) + 1];
+    const untimed = phases.filter(p => p.status !== 'done').reduce((n, p) => n + (p.total - p.timed), 0);
+    return `
+      <div class="toc-sched-focus mb-6">
+        <div><span class="toc-sched-focus__k">Now</span><b>${_esc(now.label)}</b><span>${now.done} of ${now.total} played</span></div>
+        ${next ? `<div><span class="toc-sched-focus__k">Next</span><b>${_esc(next.label)}</b><span>${next.waiting ? next.waiting + ' waiting for winners' : next.total + ' matches'}</span></div>` : ''}
+        <div><span class="toc-sched-focus__k">Without a time</span><b>${untimed}</b><span>${untimed ? 'Use Schedule round on each round below' : 'Every remaining match has a time'}</span></div>
+      </div>`;
+  }
+
+  function renderFoldedStage(groupPhases, byPhase) {
+    const total = groupPhases.reduce((n, p) => n + p.total, 0);
+    const open = !!state.expanded.group;
+    const name = (groupPhases[0].label || 'Group stage').split(' · ')[0];
+    let html = `
+      <div class="toc-sched-fold mb-6">
+        <button type="button" class="toc-sched-fold__h" data-click="TOC.schedule.togglePhase" data-click-args="[&quot;group&quot;]" aria-expanded="${open}">
+          <i data-lucide="${open ? 'chevron-down' : 'chevron-right'}" class="w-4 h-4"></i>
+          <b>${_esc(name)}</b>
+          <span>${groupPhases.length} rounds · ${total} of ${total} played</span>
+          <span class="toc-sched-chip is-done">Done</span>
+        </button>`;
+    if (open) groupPhases.forEach(p => { html += renderPhaseBlock(p, byPhase[p.key] || [], [], true); });
+    return html + '</div>';
+  }
+
+  function renderPhaseBlock(p, ms, slots, nested) {
+    const open = p.status !== 'done' || nested || !!state.expanded[p.key];
+    const chip = { done: ['Done', 'is-done'], live: ['Live', 'is-live'], current: ['Now', 'is-now'], upcoming: ['Up next', 'is-up'] }[p.status] || ['', ''];
+    const canPlan = p.status !== 'done' && (slots.length || ms.some(m => ['scheduled', 'check_in', 'ready'].includes(m.state)));
+    const badge = p.stage === 'knockout'
+      ? (p.label === 'Final' ? 'F' : p.label.split(/[\s-]+/).map(w => w[0] || '').join('').slice(0, 3).toUpperCase())
+      : 'R' + (p.key.split(':')[1] || '');
+    const meta = [`${p.total} match${p.total !== 1 ? 'es' : ''}`, `${p.timed} with a time`];
+    if (p.waiting) meta.push(`${p.waiting} waiting for winners`);
+    return `
+      <div class="mb-8" data-phase="${_esc(p.key)}">
+        <div class="flex items-center gap-4 mb-4">
+          <div class="w-10 h-10 rounded-xl bg-theme/10 border border-theme/20 flex items-center justify-center shrink-0">
+            <span class="text-xs font-mono font-black text-theme">${_esc(badge)}</span>
+          </div>
+          <div class="flex-1 min-w-0">
+            <button type="button" class="flex items-center gap-3 text-left" ${p.status === 'done' && !nested ? `data-click="TOC.schedule.togglePhase" data-click-args="[&quot;${_esc(p.key)}&quot;]"` : 'disabled'}>
+              <h4 class="text-sm font-bold text-white tracking-wide">${_esc(p.label)}</h4>
+              <span class="toc-sched-chip ${chip[1]}">${chip[0]}</span>
+              ${p.live ? `<span class="text-[9px] font-bold text-dc-success">${p.live} live</span>` : ''}
+            </button>
+            <p class="text-[11px] text-dc-text mt-1">${p.done} of ${p.total} played · ${meta.slice(1).join(' · ')}</p>
+          </div>
+          ${canPlan ? `<button type="button" class="toc-sched-plan-btn" data-click="TOC.schedule.openPlanRound" data-click-args="[&quot;${_esc(p.key)}&quot;]"><i data-lucide="calendar-range" class="w-3.5 h-3.5"></i> Schedule round</button>` : ''}
+        </div>
+        ${open ? `<div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4 gap-3 pl-14">
+          ${ms.map(m => renderTimelineCard(m)).join('')}${slots.map(renderSlotCard).join('')}
+        </div>` : ''}
+      </div>`;
+  }
+
+  function renderSlotCard(x) {
+    const when = x.planned_time ? formatTime(x.planned_time) : 'No time yet';
+    return `
+      <div class="toc-sched-card is-slot" data-node-id="${x.node_id}">
+        <div class="toc-sched-card-top">
+          <div class="flex items-center gap-1.5 min-w-0">
+            <span class="toc-sched-mnum">${_esc(x.code)}</span>
+          </div>
+          <span class="toc-sched-status border bg-dc-text/5 text-dc-text border-dc-border">Waiting</span>
+        </div>
+        <div class="toc-sched-players">
+          <div class="toc-sched-player"><span class="toc-sched-dot"></span><span class="toc-sched-name">${_esc(x.side_a)}</span></div>
+          <div class="toc-sched-player"><span class="toc-sched-dot"></span><span class="toc-sched-name">${_esc(x.side_b)}</span></div>
+        </div>
+        <div class="toc-sched-card-foot">
+          <div class="toc-sched-time ${x.planned_time ? '' : 'is-empty'}">
+            <i data-lucide="${x.planned_time ? 'calendar-clock' : 'calendar-x'}" class="w-3 h-3 shrink-0"></i>
+            <span>${_esc(when)}</span>${x.planned_time ? '<span class="toc-sched-dur">· planned</span>' : ''}
+          </div>
+          <div class="toc-sched-btns">
+            <button type="button" class="toc-sched-btn" data-click="TOC.schedule.openPlanSlot" data-click-args="[${x.node_id}]">${x.planned_time ? 'Change' : 'Set time'}</button>
+          </div>
+        </div>
+      </div>`;
+  }
+
+  function togglePhase(key) {
+    state.expanded[key] = !state.expanded[key];
+    renderAll();
+  }
+
+  function toLocalInput(d) {
+    const pad = n => String(n).padStart(2, '0');
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function defaultKickoff(phaseKey) {
+    // After the previous round's last kick-off plus an hour, or the next full hour.
+    const phases = state.data?.phases || [];
+    const idx = phases.findIndex(p => p.key === phaseKey);
+    const earlier = new Set(phases.slice(0, Math.max(idx, 0)).map(p => p.key));
+    const times = getAllMatches().filter(m => earlier.has(m.phase_key) && m.scheduled_time).map(m => new Date(m.scheduled_time).getTime())
+      .concat((state.data.planned_slots || []).filter(x => earlier.has(x.phase_key) && x.planned_time).map(x => new Date(x.planned_time).getTime()));
+    const d = new Date(Math.max(Date.now(), times.length ? Math.max(...times) + 3600000 : 0));
+    const m = d.getMinutes();
+    d.setMinutes(m === 0 || m === 30 ? m : (m < 30 ? 30 : 60), 0, 0);  // next half hour
+    return toLocalInput(d);
+  }
+
+  function openPlanRound(phaseKey) {
+    const p = (state.data?.phases || []).find(x => x.key === phaseKey);
+    if (!p) return;
+    const open = getAllMatches().filter(m => m.phase_key === phaseKey && ['scheduled', 'check_in', 'ready'].includes(m.state));
+    const slots = (state.data.planned_slots || []).filter(x => x.phase_key === phaseKey);
+    const names = open.map(m => (m.code || 'M' + m.match_number) + ' · ' + (m.participant1_name || 'TBD') + ' vs ' + (m.participant2_name || 'TBD'))
+      .concat(slots.map(x => x.code + ' · ' + x.side_a + ' vs ' + x.side_b));
+    const html = `
+      <div class="p-6 space-y-5">
+        <div>
+          <h3 class="font-display font-black text-lg text-white">Schedule ${_esc(p.label)}</h3>
+          <p class="text-[11px] text-dc-text mt-1">Sets kick-offs in bracket order. Played and live matches never move. Slots still waiting for winners keep the time and get it as soon as their match exists.</p>
+        </div>
+        <ol class="toc-sched-plan-list">${names.map(n => `<li>${_esc(n)}</li>`).join('')}</ol>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <label class="block sm:col-span-3"><span class="text-[10px] font-bold text-dc-text block mb-1">First kick-off (your local time)</span>
+            <input id="pr-start" type="datetime-local" value="${defaultKickoff(phaseKey)}" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none"></label>
+          <label class="block"><span class="text-[10px] font-bold text-dc-text block mb-1">Minutes between kick-offs</span>
+            <input id="pr-gap" type="number" min="5" max="1440" value="30" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none"></label>
+          <label class="block"><span class="text-[10px] font-bold text-dc-text block mb-1">Matches at the same time</span>
+            <input id="pr-together" type="number" min="1" max="16" value="1" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none"></label>
+          <label class="flex items-center gap-2 text-[11px] text-dc-textBright"><input id="pr-notify" type="checkbox" checked> Notify players</label>
+        </div>
+        <div class="flex gap-3">
+          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;plan-round-overlay&quot;]" class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold rounded-lg hover:bg-white/5">Cancel</button>
+          <button data-click="TOC.schedule.confirmPlanRound" data-click-args="[&quot;${_esc(phaseKey)}&quot;]" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-black rounded-lg hover:opacity-90">Set ${names.length} kick-off${names.length !== 1 ? 's' : ''}</button>
+        </div>
+      </div>`;
+    showOverlay('plan-round-overlay', html);
+  }
+
+  async function confirmPlanRound(phaseKey) {
+    const val = $('#pr-start')?.value;
+    if (!val) { toast('Pick the first kick-off', 'error'); return; }
+    try {
+      const res = await API.post('schedule/plan-round/', {
+        phase_key: phaseKey,
+        start_time: new Date(val).toISOString(),
+        gap_minutes: parseInt($('#pr-gap')?.value, 10) || 30,
+        concurrent: parseInt($('#pr-together')?.value, 10) || 1,
+        notify_participants: !!$('#pr-notify')?.checked,
+      });
+      toast(res?.message || 'Round scheduled', 'success');
+      closeOverlay('plan-round-overlay');
+      refresh({ force: true });
+    } catch (e) {
+      toast(e.message || 'Could not schedule the round', 'error');
+    }
+  }
+
+  function openPlanSlot(nodeId) {
+    const x = (state.data?.planned_slots || []).find(s => s.node_id === nodeId);
+    if (!x) return;
+    const value = x.planned_time ? toLocalInput(new Date(x.planned_time)) : defaultKickoff(x.phase_key);
+    const html = `
+      <div class="p-6 space-y-5">
+        <div>
+          <h3 class="font-display font-black text-lg text-white">${_esc(x.code)} kick-off</h3>
+          <p class="text-[11px] text-dc-text mt-1">${_esc(x.side_a)} vs ${_esc(x.side_b)}. The match is created when both sides are known and takes this time automatically.</p>
+        </div>
+        <label class="block"><span class="text-[10px] font-bold text-dc-text block mb-1">Kick-off (your local time)</span>
+          <input id="ps-time" type="datetime-local" value="${value}" class="w-full bg-dc-bg border border-dc-border rounded-lg px-3 py-2.5 text-white text-xs focus:border-theme outline-none"></label>
+        <div class="flex gap-3">
+          ${x.planned_time ? `<button data-click="TOC.schedule.confirmPlanSlot" data-click-args="[${nodeId}, true]" class="py-2.5 px-4 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold rounded-lg hover:bg-white/5">Clear</button>` : ''}
+          <button data-click="TOC.schedule.closeOverlay" data-click-args="[&quot;plan-slot-overlay&quot;]" class="flex-1 py-2.5 bg-dc-panel border border-dc-border text-dc-textBright text-xs font-bold rounded-lg hover:bg-white/5">Cancel</button>
+          <button data-click="TOC.schedule.confirmPlanSlot" data-click-args="[${nodeId}]" class="flex-1 py-2.5 bg-theme text-dc-bg text-xs font-black rounded-lg hover:opacity-90">Save time</button>
+        </div>
+      </div>`;
+    showOverlay('plan-slot-overlay', html);
+  }
+
+  async function confirmPlanSlot(nodeId, clear) {
+    const val = $('#ps-time')?.value;
+    if (!clear && !val) { toast('Pick a kick-off time', 'error'); return; }
+    try {
+      const res = await API.post('schedule/plan-slot/', { node_id: nodeId, scheduled_time: clear ? null : new Date(val).toISOString() });
+      toast(res?.message || 'Saved', 'success');
+      closeOverlay('plan-slot-overlay');
+      refresh({ force: true });
+    } catch (e) {
+      toast(e.message || 'Could not save the time', 'error');
+    }
+  }
+
+  function renderRoundTimeline(container, matches) {
     const rounds = {};
     matches.forEach(m => {
       const rn = m.round_number || 0;
@@ -535,9 +775,9 @@
     const duration = getDuration(m);
     const p1Win = m.winner_id && m.winner_id === m.participant1_id;
     const p2Win = m.winner_id && m.winner_id === m.participant2_id;
-    const stagePill = m.stage === 'knockout' && m.bracket_round_label
+    const stagePill = m.stage === 'knockout' && m.bracket_round_label && !m.phase_key
       ? `<span class="toc-sched-pill toc-sched-pill--amber">${_esc(m.bracket_round_label)}</span>`
-      : m.group_name
+      : m.group_name && m.stage !== 'knockout'
         ? `<span class="toc-sched-pill toc-sched-pill--accent">${_esc(m.group_name)}</span>`
         : '';
 
@@ -546,7 +786,7 @@
         ${hasConflict ? '<div class="toc-sched-conflict-dot" title="Scheduling conflict"><i data-lucide="alert-triangle" class="w-3 h-3"></i></div>' : ''}
         <div class="toc-sched-card-top">
           <div class="flex items-center gap-1.5 min-w-0">
-            <span class="toc-sched-mnum">M${m.match_number || '—'}</span>
+            <span class="toc-sched-mnum">${m.code ? _esc(m.code) : 'M' + (m.match_number || '—')}</span>
             ${stagePill}
           </div>
           <span class="toc-sched-status border ${si.color}">${si.label}</span>
@@ -1856,6 +2096,11 @@
     confirmReschedule,
     openManualSchedule,
     confirmManualSchedule,
+    togglePhase,
+    openPlanRound,
+    confirmPlanRound,
+    openPlanSlot,
+    confirmPlanSlot,
     openUserGuide,
     openParticipantRescheduleSettings,
     saveParticipantRescheduleSettings,

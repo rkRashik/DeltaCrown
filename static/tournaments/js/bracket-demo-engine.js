@@ -155,7 +155,9 @@
         parent_match_number: node.parent_match_number || null,
         render_id: 't-' + rn + '-' + (node.match_number || node.match_number_in_round || idx + 1) + '-' + node.id,
         state: m.state || node.state || 'scheduled',
-        state_display: m.state_display || '',
+        state_display: m.state_display || (node.planned_time ? '' : (m.id ? '' : 'Waiting')),
+        // kick-off on the card (a waiting slot shows the time planned in Schedule)
+        scheduled_at: m.scheduled_time || node.planned_time || '',
         bracket_type: node.bracket_type || '',
         is_third_place_match: isThirdPlaceMatch(node),
         node_json: nodeJson,

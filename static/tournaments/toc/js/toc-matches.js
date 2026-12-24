@@ -750,7 +750,7 @@
 
         // Row 1: Round/match info + state badge
         '<div class="flex items-center justify-between mb-2">' +
-        '<span class="text-xs font-mono text-dc-text">' + esc(roundDisplay) + ' &middot; #' + m.match_number + phaseTag + '</span>' +
+        '<span class="text-xs font-mono text-dc-text">' + (m.match_code ? esc(m.match_code) + ' &middot; ' + esc(roundDisplay) : esc(roundDisplay) + ' &middot; #' + m.match_number + phaseTag) + '</span>' +
         '<div class="flex items-center gap-2">' + checkinHtml + liveDot +
         '<span class="text-[11px] font-bold uppercase tracking-wider px-2 py-0.5 rounded-full border ' + sc.cls + '">' + sc.label + '</span>' +
         (m.is_paused ? '<span class="text-xs font-bold text-dc-warning" title="Paused">&#x23F8;</span>' : '') +
@@ -759,7 +759,7 @@
         // Row 2: Teams + score
         '<div class="flex items-center gap-3">' +
   renderParticipantIdentity(m.participant1_name || 'TBD', p1Logo, 'left', isWinner1) +
-        '<span class="font-mono font-black text-sm text-white px-3 py-1 rounded bg-dc-bg border border-dc-border min-w-[56px] text-center">' + boLabel + scoreA + ' \u2013 ' + scoreB + '</span>' +
+        '<span class="font-mono font-black text-sm text-white px-3 py-1 rounded bg-dc-bg border border-dc-border min-w-[56px] text-center">' + boLabel + (['scheduled', 'check_in', 'ready', 'pending'].indexOf(m.state) !== -1 && !Number(m.participant1_score) && !Number(m.participant2_score) ? 'vs' : scoreA + ' \u2013 ' + scoreB) + '</span>' +
   renderParticipantIdentity(m.participant2_name || 'TBD', p2Logo, 'right', isWinner2) +
         '</div>' +
 
@@ -961,7 +961,7 @@
     var sc = stateConfig[m.state] || stateConfig.scheduled;
 
     var matchIdEl = $('#detail-match-id');
-    if (matchIdEl) matchIdEl.textContent = 'Match #' + m.match_number;
+    if (matchIdEl) matchIdEl.textContent = m.match_code ? 'Match ' + m.match_code : 'Match #' + m.match_number;
 
     var stateEl = $('#detail-match-state');
     if (stateEl) {

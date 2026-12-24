@@ -2189,6 +2189,9 @@ class BracketService:
             
             parent_node.match = parent_match
             parent_node.save(update_fields=['match'])
+            # A kick-off planned ahead in TOC Schedule applies as soon as the match exists.
+            from apps.tournaments.services.knockout_plan import apply_to_new_match
+            apply_to_new_match(parent_match, parent_node)
             
             created_matches.append({
                 'match_id': parent_match.id,

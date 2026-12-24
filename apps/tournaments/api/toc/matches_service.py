@@ -199,6 +199,14 @@ class TOCMatchesService:
             )
             for m in page_matches
         ]
+        # Same codes the bracket draws (P3, QF1, Final) so the TOC, bracket and Match Center agree.
+        try:
+            from apps.tournaments.services.bracket_view_model import match_codes
+            codes = match_codes(tournament) if any(m.bracket_id for m in page_matches) else {}
+        except Exception:
+            codes = {}
+        for row in matches:
+            row['match_code'] = codes.get(row.get('id'), '')
 
         # Determine current tournament stage
         current_stage = None

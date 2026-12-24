@@ -807,6 +807,15 @@ class TOCBracketsService:
                 gf_round = wb_rounds + 1
                 gfr_round = wb_rounds + 2
 
+        from apps.tournaments.services import knockout_plan
+        planned = knockout_plan.planned_times(tournament)
+
+        def _final_name(name):
+            # "Grand Final" belongs to double elimination; a single-elimination last round is the Final.
+            if not is_double_elim and str(name or '').strip().lower() in ('grand final', 'grand finals'):
+                return 'Final'
+            return name
+
         def _annotate(n):
             data = TOCBracketsService._serialize_node(
                 n,
@@ -814,6 +823,8 @@ class TOCBracketsService:
                 is_team=is_team,
                 identity_map=identity_map,
             )
+            if not n.match_id and n.id in planned:
+                data["planned_time"] = planned[n.id].isoformat()
             if gf_round and n.bracket_type == BracketNode.MAIN:
                 data["is_gf"] = n.round_number == gf_round
                 data["is_gf_reset"] = n.round_number == gfr_round
@@ -829,7 +840,7 @@ class TOCBracketsService:
                 code_map = {1: r1_codes, 2: r2_codes, 3: r3_codes, 4: r4_codes}.get(n.round_number, {})
                 if rn_key in code_map:
                     data["card_label"] = code_map[rn_key]
-                data["round_name"] = bracket.get_round_name(n.round_number)
+                data["round_name"] = _final_name(bracket.get_round_name(n.round_number))
                 if n.parent_node_id and getattr(n, "parent_node", None):
                     data["parent_match_number"] = n.parent_node.match_number_in_round
             return data
@@ -839,7 +850,7 @@ class TOCBracketsService:
             current_stage = tournament.get_current_stage()
 
         round_names = {
-            str(r.get("round_number")): r.get("round_name")
+            str(r.get("round_number")): _final_name(r.get("round_name"))
             for r in (bstruct.get("rounds") or [])
             if isinstance(r, dict) and r.get("round_number") and r.get("round_name")
         }
@@ -849,6 +860,8 @@ class TOCBracketsService:
             "bracket": {
                 **TOCBracketsService._serialize_bracket(bracket),
                 "seeding_mode": bstruct.get("seeding_mode", ""),
+                # Seeds are fixed once any knockout match exists; the TOC hides the seed editor.
+                "has_matches": any(n.match_id for n in nodes),
                 "round_names": round_names,
             },
             "visualization": viz,
@@ -1593,10 +1606,16 @@ class TOCBracketsService:
                 "matches": ms,
             })
 
+        phase_info = TOCBracketsService._schedule_phases(tournament, all_serialized, fmt)
+
         return {
             "total_matches": total,
             "matches": all_serialized,
             "rounds": rounds_payload,
+            # Stage-aware view (group rounds and knockout rounds never share a bucket) plus the
+            # knockout slots whose match does not exist yet, so later rounds can be planned.
+            "phases": phase_info["phases"],
+            "planned_slots": phase_info["planned_slots"],
             "summary": {
                 "total": total,
                 "total_matches": total,
@@ -1618,6 +1637,215 @@ class TOCBracketsService:
                 "has_bracket": has_bracket,
                 "has_groups": has_groups,
             },
+        }
+
+    @staticmethod
+    def _schedule_phases(tournament, rows, fmt) -> Dict[str, Any]:
+        """Tag each schedule row with its stage phase and list the bracket slots still waiting
+        for a match. Knockout phases follow the bracket (Playoff Round, Quarter-finals...)."""
+        from apps.tournaments.services import bracket_view_model, knockout_plan
+
+        try:
+            vm = bracket_view_model.build(tournament)
+        except Exception:
+            logger.exception("schedule phases: bracket model failed for tournament %s", tournament.pk)
+            vm = None
+        plan = knockout_plan.planned_times(tournament)
+
+        def side(slot):
+            if slot.get('name'):
+                return f"{slot['name']} ({slot['seed']})" if slot.get('seed') else slot['name']
+            return slot.get('tbd') or 'To be decided'
+
+        ko_by_match, slots, order = {}, [], {}
+        for rnd in (vm or {}).get('rounds') or []:
+            key = f"ko:{rnd['n']}"
+            order[key] = (2, rnd['n'], rnd['name'])
+            for it in rnd['items']:
+                if it.get('kind') != 'match':
+                    continue
+                if it.get('mid'):
+                    ko_by_match[it['mid']] = (key, rnd['name'], it.get('code') or '')
+                    continue
+                node_id = int(str(it['id']).lstrip('n'))
+                when = plan.get(node_id)
+                slots.append({
+                    "node_id": node_id, "code": it.get('code') or '', "phase_key": key,
+                    "phase_label": rnd['name'], "side_a": side(it['a']), "side_b": side(it['b']),
+                    "planned_time": when.isoformat() if when else None,
+                })
+
+        group_word = {'swiss': 'Swiss', 'round_robin': 'League', 'battle_royale': 'Lobbies'}.get(fmt, 'Group stage')
+        for row in rows:
+            rn = row.get('round_number') or 0
+            hit = ko_by_match.get(row.get('id'))
+            if hit:
+                row.update(phase_key=hit[0], phase_label=hit[1], code=hit[2], stage='knockout')
+            elif row.get('stage') == 'knockout':
+                label = row.get('bracket_round_label') or f"Round {rn}"
+                key = f"ko:{label}"  # double elimination numbers upper and lower rounds from 1
+                order.setdefault(key, (2, rn, label))
+                row.update(phase_key=key, phase_label=label, code='')
+            else:
+                key = f"grp:{rn}"
+                order.setdefault(key, (0, rn, ''))
+                row.update(phase_key=key, phase_label=f"{group_word} · Round {rn}" if rn else group_word, code='')
+
+        done_states = {'completed', 'forfeit', 'cancelled'}
+        phases, current_found = [], False
+        for key in sorted(order, key=lambda k: order[k]):
+            ms = [r for r in rows if r.get('phase_key') == key]
+            sl = [x for x in slots if x['phase_key'] == key]
+            if not ms and not sl:
+                continue
+            done = sum(1 for r in ms if r.get('state') in done_states)
+            live = sum(1 for r in ms if r.get('state') == 'live')
+            finished = not sl and done == len(ms)
+            status = 'done' if finished else 'live' if live else ('upcoming' if current_found else 'current')
+            current_found = current_found or not finished
+            label = ms[0]['phase_label'] if ms else sl[0]['phase_label']
+            phases.append({
+                "key": key, "label": label, "stage": 'knockout' if key.startswith('ko:') else 'group_stage',
+                "status": status, "total": len(ms) + len(sl), "matches": len(ms), "done": done, "live": live,
+                "timed": sum(1 for r in ms if r.get('scheduled_time')) + sum(1 for x in sl if x['planned_time']),
+                "waiting": len(sl),
+            })
+        return {"phases": phases, "planned_slots": slots}
+
+    @staticmethod
+    def _validate_planned_slots(tournament, slot_changes, match_changes=None):
+        """Planned knockout kick-offs must follow the round order: after every earlier round ends
+        and before any later round starts (60 minutes assumed for a slot with no match yet)."""
+        from datetime import timedelta
+        from apps.tournaments.models.bracket import BracketNode
+        from apps.tournaments.services import knockout_plan
+
+        if not slot_changes:
+            return
+        now = timezone.now()
+        if any(when is not None and when < now for when in slot_changes.values()):
+            raise ValueError("Pick a kick-off time in the future.")
+        plan = {**knockout_plan.planned_times(tournament), **slot_changes}
+        rounds = dict(BracketNode.objects.filter(id__in=list(plan), bracket__tournament=tournament)
+                      .values_list('id', 'round_number'))
+        if set(slot_changes) - set(rounds):
+            raise ValueError("That bracket slot was not found.")
+        entries = []
+        for match in Match.objects.filter(tournament=tournament, is_deleted=False).exclude(state=Match.CANCELLED):
+            start = (match_changes or {}).get(match.id, match.scheduled_time)
+            if start:
+                key = (2, match.round_number or 0) if match.bracket_id else (0, match.round_number or 0)
+                entries.append((key, start, start + timedelta(minutes=TOCBracketsService._schedule_duration(match)), None))
+        for node_id, when in plan.items():
+            if when is not None and node_id in rounds:
+                entries.append(((2, rounds[node_id]), when, when + timedelta(minutes=60), node_id))
+        for node_id in slot_changes:
+            mine = next((e for e in entries if e[3] == node_id), None)
+            if mine is None:
+                continue
+            for other in entries:
+                if other is mine:
+                    continue
+                if (other[0] < mine[0] and other[2] > mine[1]) or (other[0] > mine[0] and other[1] < mine[2]):
+                    raise ValueError("This time conflicts with the order of the tournament rounds: "
+                                     "each round must start after the previous round ends.")
+
+    @staticmethod
+    @transaction.atomic
+    def plan_slot(tournament, data: Dict, user) -> Dict[str, Any]:
+        """Set (or clear) the planned kick-off of one knockout slot. A slot whose match already
+        exists is scheduled directly."""
+        from django.utils.dateparse import parse_datetime
+        from apps.tournaments.models.bracket import BracketNode
+        from apps.tournaments.services import knockout_plan
+
+        tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
+        try:
+            node = BracketNode.objects.get(id=int(data.get("node_id")), bracket__tournament=tournament)
+        except (BracketNode.DoesNotExist, TypeError, ValueError):
+            raise ValueError("That bracket slot was not found.")
+        raw = data.get("scheduled_time")
+        if node.match_id:
+            if not raw:
+                raise ValueError("scheduled_time is required.")
+            return TOCBracketsService.manual_schedule_match(tournament, node.match_id, {"scheduled_time": raw}, user)
+        when = None
+        if raw:
+            when = parse_datetime(str(raw))
+            if when is None:
+                raise ValueError("Invalid datetime format.")
+            if timezone.is_naive(when):
+                when = timezone.make_aware(when)
+        TOCBracketsService._validate_planned_slots(tournament, {node.id: when})
+        knockout_plan.save_planned(tournament, {node.id: when})
+        return {"node_id": node.id, "planned_time": when.isoformat() if when else None,
+                "message": "Planned kick-off saved." if when else "Planned kick-off cleared."}
+
+    @staticmethod
+    @transaction.atomic
+    def plan_round(tournament, data: Dict, user) -> Dict[str, Any]:
+        """Give one round a timetable: first kick-off, minutes between kick-offs and how many play at
+        once. Touches only that round's matches that have not started, plus its waiting slots."""
+        import re
+        from datetime import timedelta
+        from django.utils.dateparse import parse_datetime
+        from apps.tournaments.services import knockout_plan
+
+        tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
+        key = str(data.get("phase_key") or "")
+        start = parse_datetime(str(data.get("start_time") or ""))
+        if not key or start is None:
+            raise ValueError("Choose a round and a first kick-off time.")
+        if timezone.is_naive(start):
+            from zoneinfo import ZoneInfo
+            start = start.replace(tzinfo=ZoneInfo(tournament.timezone_name or "Asia/Dhaka"))
+        try:
+            gap = int(data.get("gap_minutes") or 30)
+            together = max(1, int(data.get("concurrent") or 1))
+        except (TypeError, ValueError):
+            raise ValueError("Minutes between kick-offs must be a number.")
+        if not 5 <= gap <= 24 * 60:
+            raise ValueError("Minutes between kick-offs must be between 5 and 1440.")
+
+        sched = TOCBracketsService.get_schedule(tournament)
+        open_states = {Match.SCHEDULED, Match.CHECK_IN, Match.READY}
+        rows = [m for m in sched["matches"] if m.get("phase_key") == key and m.get("state") in open_states]
+        slots = [x for x in sched["planned_slots"] if x["phase_key"] == key]
+
+        def natural(code, fallback):
+            num = re.search(r"(\d+)$", code or "")
+            return (int(num.group(1)) if num else fallback)
+        items = sorted(
+            [("match", r["id"], natural(r.get("code"), r.get("match_number") or 0)) for r in rows]
+            + [("slot", x["node_id"], natural(x["code"], 0)) for x in slots],
+            key=lambda t: (t[2], t[1]),
+        )
+        if not items:
+            raise ValueError("Nothing in this round is waiting for a time.")
+        match_changes, slot_changes = {}, {}
+        for i, (kind, ident, _) in enumerate(items):
+            when = start + timedelta(minutes=gap * (i // together))
+            (match_changes if kind == "match" else slot_changes)[ident] = when
+        if match_changes:
+            TOCBracketsService._validate_schedule_edits(tournament, match_changes)
+        TOCBracketsService._validate_planned_slots(tournament, slot_changes, match_changes)
+
+        for match in Match.objects.select_for_update().filter(id__in=list(match_changes), tournament=tournament):
+            match.scheduled_time = match_changes[match.id]
+            match.lobby_info, _ = hydrate_match_lobby_info(match, create_if_missing=True, reset_reminder_marks=True)
+            match.save(update_fields=["scheduled_time", "lobby_info"])
+        if slot_changes:
+            knockout_plan.save_planned(tournament, slot_changes)
+        notify = bool(match_changes and data.get("notify_participants", True))
+        if notify:
+            TOCBracketsService._fire_schedule_generated_event(
+                tournament, scheduled_count=len(match_changes), round_count=1,
+                force_email=False, reason="round_plan",
+            )
+        return {
+            "phase_key": key, "matches_scheduled": len(match_changes), "slots_planned": len(slot_changes),
+            "first_kickoff": start.isoformat(), "notified_participants": notify,
+            "message": f"{len(match_changes) + len(slot_changes)} kick-offs set for this round.",
         }
 
     @staticmethod
