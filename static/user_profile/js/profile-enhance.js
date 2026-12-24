@@ -27,6 +27,30 @@
     panel.prepend(ghost);
   });
 
+  // Tabs: one gold bar glides to the active tab instead of a box around it.
+  var firstTab = root.querySelector(".tab-btn");
+  var list = firstTab && firstTab.parentElement;
+  if (list) {
+    list.classList.add("pp-tablist");
+    var ink = document.createElement("span");
+    ink.className = "pp-ink";
+    ink.setAttribute("aria-hidden", "true");
+    list.appendChild(ink);
+    var last = null;
+    var moveInk = function () {
+      var active = list.querySelector(".tab-btn.border-z-cyan");
+      if (!active) { ink.style.opacity = "0"; return; }
+      ink.style.opacity = "1";
+      ink.style.width = active.offsetWidth + "px";
+      ink.style.transform = "translateX(" + active.offsetLeft + "px)";
+      if (last && last !== active) { ink.classList.remove("is-landing"); void ink.offsetWidth; ink.classList.add("is-landing"); }
+      last = active;
+    };
+    new MutationObserver(moveInk).observe(list, { subtree: true, attributes: true, attributeFilter: ["class"] });
+    window.addEventListener("resize", moveInk);
+    moveInk();
+  }
+
   // Owner only: the template renders these controls only for the profile owner.
   // The CSRF cookie is HttpOnly in production, so read the token base.html puts in a meta tag.
   var meta = document.querySelector('meta[name="csrf-token"]');

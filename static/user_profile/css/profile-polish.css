@@ -256,3 +256,24 @@
 /* Outlines are neutral; gold only appears on hover */
 .profile-zenith-wrapper [class*="border-z-cyan"]:not(.tab-btn), .profile-zenith-wrapper [class*="border-z-gold"]:not(.pp-c--wallet) { border-color: var(--pp-line-2) !important; transition: border-color .2s ease; }
 .profile-zenith-wrapper a[class*="border-z-cyan"]:hover, .profile-zenith-wrapper a[class*="border-z-gold"]:hover { border-color: rgba(226, 183, 97, .45) !important; }
+
+/* ---------- Tabs: a gliding gold bar, no box. Focus is a rounded ring that cannot be clipped. ---------- */
+.profile-zenith-wrapper .tab-btn { outline: none !important; -webkit-tap-highlight-color: transparent; }
+.profile-zenith-wrapper .tab-btn:focus-visible { box-shadow: inset 0 0 0 2px rgba(226, 183, 97, .55) !important; border-radius: 10px !important; }
+.pp-ink { display: none; }
+@media (min-width: 768px) {
+  .profile-zenith-wrapper .pp-tablist { position: relative; }
+  .profile-zenith-wrapper .pp-tablist .tab-btn { border-radius: 10px !important; transition: color .2s ease, background-color .2s ease; }
+  .profile-zenith-wrapper .pp-tablist .tab-btn.border-z-cyan:not(:focus-visible) { box-shadow: none !important; }
+  .profile-zenith-wrapper .pp-tablist .tab-btn:not(.border-z-cyan):hover { background: rgb(255 255 255 / .04) !important; }
+  .pp-ink { display: block; position: absolute; left: 0; bottom: 0; height: 2px; width: 0; border-radius: 2px; pointer-events: none; opacity: 0;
+    background: linear-gradient(90deg, rgba(226,183,97,.35), #E2B761 30%, #F3D58A 50%, #E2B761 70%, rgba(226,183,97,.35));
+    transition: transform .5s cubic-bezier(.34, 1.36, .5, 1), width .5s cubic-bezier(.34, 1.36, .5, 1), opacity .2s ease; }
+  .pp-ink::after { content: ""; position: absolute; inset: -3px 10%; border-radius: 4px; background: rgba(226,183,97,.55); filter: blur(6px); opacity: 0; }
+  .pp-ink.is-landing::after { animation: pp-ink-land .7s ease-out .25s; }
+}
+@keyframes pp-ink-land { 0% { opacity: 0; } 30% { opacity: 1; } 100% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .pp-ink { transition: opacity .2s ease; } .pp-ink.is-landing::after { animation: none; } }
+/* The wallet's coin mark is the branded coin itself: no tinted disc behind it */
+.profile-zenith-wrapper .pp-c--wallet .rounded-full.text-z-gold { background: transparent !important; border-color: transparent !important; }
+.profile-zenith-wrapper .pp-c--wallet .rounded-full.text-z-gold .fa-coins { width: 1.6em; height: 1.6em; }

@@ -93,6 +93,7 @@
     <link rel="stylesheet" href="{% static 'dist/tailwind.css' %}?v=20261018a" />
     <style nonce="{{ request.csp_nonce }}">@media (max-width:1023px){.ol-foot-wrap[data-no-phone]{display:none}}</style>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{% static 'ownlobby/coin.css' %}?v={{ STATIC_VERSION }}">
     {% if request.user.is_authenticated %}
     <link rel="stylesheet" href="{% static 'siteui/css/notifications_v2050.css' %}?v=2.3-20260328a">
     <link rel="stylesheet" href="{% static 'css/notifications.css' %}?v=3.0">
