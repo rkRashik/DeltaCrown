@@ -64,3 +64,56 @@
   #detail-team-a, #detail-team-b { font-size: 16px; overflow-wrap: anywhere; word-break: normal; }
   #detail-score-a, #detail-score-b { font-size: 28px; }
 }
+
+/* Result card: the score comes first, with steppers, the winner in words and Save beside it (TCR-13). */
+#view-matches .toc-result-card { display: flex; flex-direction: column; gap: 14px; padding: 16px; border: 1px solid var(--ws-border); border-radius: 12px; background: var(--ws-surface); }
+#view-matches .toc-result-card__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; }
+#view-matches .toc-result-card__head h4 { font-size: 15px; font-weight: 750; color: var(--ws-ink); }
+#view-matches .toc-result-card__head > div { padding: 0; border: 0; margin: 0; flex-wrap: wrap; }
+#view-matches .toc-result-line { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); align-items: end; gap: 12px; }
+#view-matches .toc-result-side { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+#view-matches .toc-result-side:last-child { align-items: flex-end; text-align: right; }
+#view-matches .toc-result-name { font-size: 13.5px; font-weight: 700; color: var(--ws-ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+#view-matches .toc-result-stepper { display: inline-flex; align-items: stretch; border: 1px solid var(--ws-border); border-radius: 10px; overflow: hidden; background: var(--ws-canvas); }
+#view-matches .toc-result-stepper button { width: 44px; font-size: 20px; font-weight: 700; color: var(--ws-ink); background: var(--ws-raised); }
+#view-matches .toc-result-stepper button:hover { background: var(--ws-accent); color: var(--ws-on-accent); }
+#view-matches .toc-result-stepper input { width: 64px; height: 52px; border: 0; background: transparent; color: var(--ws-ink); text-align: center; font-size: 26px; font-weight: 800; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+#view-matches .toc-result-stepper input::-webkit-outer-spin-button,
+#view-matches .toc-result-stepper input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+#view-matches .toc-result-stepper :focus-visible { outline: 2px solid var(--ws-focus); outline-offset: -2px; }
+#view-matches .toc-result-colon { padding-bottom: 12px; font-size: 24px; font-weight: 800; color: var(--ws-muted); }
+#view-matches .toc-result-winner { font-size: 13px; font-weight: 650; color: var(--ws-green); }
+#view-matches .toc-result-winner[data-state="empty"] { color: var(--ws-muted); font-weight: 500; }
+#view-matches .toc-result-winner[data-state="warn"] { color: var(--ws-warning); }
+#view-matches .toc-result-save > button { width: 100%; justify-content: center; min-height: 44px; font-size: 13px; letter-spacing: .02em; text-transform: none; background: var(--ws-accent); color: var(--ws-on-accent); border-color: transparent; }
+#view-matches .toc-result-save > button:hover { background: var(--ws-primary-hover); }
+#view-matches .toc-result-more summary { cursor: pointer; padding: 6px 0; font-size: 12.5px; font-weight: 700; color: var(--ws-gold); list-style: none; }
+#view-matches .toc-result-more summary::-webkit-details-marker { display: none; }
+#view-matches .toc-result-more summary::before { content: '+ '; }
+#view-matches .toc-result-more[open] summary::before { content: '\2212  '; }
+#view-matches .toc-result-more.is-card { padding: 6px 14px; border: 1px solid var(--ws-border); border-radius: 12px; background: var(--ws-surface); }
+#view-matches .toc-result-more__body { padding: 4px 0 10px; }
+#view-matches .toc-result-more__body #score-football-stats { border-top: 0; padding-top: 0; }
+#view-matches .toc-result-more__body #ai-score-extractor { border: 0; background: transparent; padding: 0; }
+#view-matches #match-action-row { padding: 10px 16px; }
+#view-matches #match-action-row .toc-result-guidance { display: none; }
+@media (max-width: 639px) {
+  #view-matches .toc-result-line { grid-template-columns: 1fr; gap: 10px; }
+  #view-matches .toc-result-side, #view-matches .toc-result-side:last-child { flex-direction: row; align-items: center; justify-content: space-between; text-align: left; }
+  #view-matches .toc-result-colon { display: none; }
+  #view-matches .toc-result-stepper input { width: 52px; height: 46px; font-size: 22px; }
+}
+#view-matches .toc-result-side { align-items: flex-start; }
+#view-matches #bo1-score-inputs { background: transparent; padding: 0; }
+#view-matches .toc-result-stepper { flex: none; width: auto; }
+#view-matches .toc-result-stepper input::placeholder { color: var(--ws-muted); opacity: .45; }
+/* The result card is first in the Score tab, so the extra "Record result" shortcut is not needed. */
+#view-matches #btn-official-result { display: none !important; }
+@media (max-width: 639px) {
+  #view-matches #match-action-row { padding: 8px 10px; }
+  #view-matches #match-action-row .toc-match-actions { display: flex; flex-wrap: nowrap; gap: 6px; overflow-x: auto; }
+  #view-matches #match-action-row .toc-match-actions > button { flex: none; min-height: 40px; padding: 6px 12px; font-size: 12px; }
+}
+#view-matches #bo1-score-inputs .toc-result-stepper input { font: 800 26px/1 system-ui, sans-serif; min-height: 0; height: 52px; width: 64px; padding: 0; }
+#view-matches #bo1-score-inputs .toc-result-name { font-size: 13.5px; font-weight: 700; }
+@media (max-width: 639px) { #view-matches #bo1-score-inputs .toc-result-stepper input { height: 46px; width: 52px; font-size: 22px; } }

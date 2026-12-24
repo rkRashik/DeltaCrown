@@ -154,3 +154,23 @@ def test_plan_fixture_refuses_out_of_order_rounds_and_keeps_played_matches():
     res = TOCBracketsService.plan_fixture(t, {"items": [{"match_id": played.id, "scheduled_time": (kickoff + timedelta(days=3)).isoformat()}]}, org)
     played.refresh_from_db()
     assert played.scheduled_time == before and res["skipped_started"]
+
+
+@pytest.mark.django_db
+def test_plan_fixture_schedules_group_matches_before_a_bracket_exists():
+    t, org, players = _create_20_player_playoff_cg_tournament("sched-fixture-groups")
+    TOCBracketsService.configure_groups(t, {"num_groups": 4, "group_size": 5, "format": "round_robin", "advancement_count": 3}, org)
+    TOCBracketsService.draw_groups(t, {"method": "random", "notify_participants": False}, org)
+    TOCBracketsService.generate_group_matches(t, {}, org)
+    assert not Bracket.objects.filter(tournament=t).exists()
+    first, second = list(Match.objects.filter(tournament=t, round_number=1, is_deleted=False).order_by('id')[:2])
+    when = (timezone.now() + timedelta(days=2)).replace(second=0, microsecond=0)
+    res = TOCBracketsService.plan_fixture(t, {"items": [
+        {"match_id": first.id, "scheduled_time": when.isoformat()},
+        {"match_id": second.id, "scheduled_time": (when + timedelta(minutes=30)).isoformat()},
+    ], "notify_participants": False}, org)
+    assert res["matches_scheduled"] == 2
+    first.refresh_from_db(); second.refresh_from_db()
+    assert first.scheduled_time == when and second.scheduled_time == when + timedelta(minutes=30)
+    with pytest.raises(ValueError, match="knockout bracket"):
+        TOCBracketsService.plan_fixture(t, {"items": [{"node_id": "third", "scheduled_time": when.isoformat()}]}, org)

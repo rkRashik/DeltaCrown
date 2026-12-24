@@ -1181,11 +1181,13 @@
 
     syncWinnerSelectForMatch(m);
     if (inputA) {
-      inputA.oninput = function () { syncWinnerSelectForMatch(m); };
+      inputA.oninput = function () { syncWinnerSelectForMatch(m); updateWinnerPreview(); };
     }
     if (inputB) {
-      inputB.oninput = function () { syncWinnerSelectForMatch(m); };
+      inputB.oninput = function () { syncWinnerSelectForMatch(m); updateWinnerPreview(); };
     }
+    if (winSel) winSel.onchange = updateWinnerPreview;
+    updateWinnerPreview();
 
     // Football stats sub-form (eFootball / SPORTS only)
     renderFootballStatsEditor(m);
@@ -1250,6 +1252,44 @@
 
     // Render series UI
     renderSeriesPanel(m);
+    syncResultWrappers();
+  }
+
+  // Collapsible sections around optional tools hide when the tool does not apply to this match.
+  function syncResultWrappers() {
+    document.querySelectorAll('#detail-tab-score details[data-wraps]').forEach(function (d) {
+      var inner = document.getElementById(d.getAttribute('data-wraps'));
+      d.hidden = !inner || inner.classList.contains('hidden');
+    });
+  }
+
+  function stepScore(side, delta) {
+    var input = $('#score-input-' + side);
+    if (!input) return;
+    var v = parseInt(input.value, 10);
+    input.value = Math.max(0, (Number.isFinite(v) ? v : 0) + delta);
+    var other = $('#score-input-' + (side === 'a' ? 'b' : 'a'));
+    if (other && other.value === '') other.value = 0;  // one tap gives a complete scoreline
+    input.dispatchEvent(new Event('input', { bubbles: true }));
+  }
+
+  function updateWinnerPreview() {
+    var out = $('#score-winner-preview');
+    if (!out) return;
+    var a = $('#score-input-a'), b = $('#score-input-b'), sel = $('#score-winner');
+    var nameA = ($('#score-label-a') || {}).textContent || 'Side A';
+    var nameB = ($('#score-label-b') || {}).textContent || 'Side B';
+    if (!a || !b || a.value === '' || b.value === '') { out.textContent = 'Enter both scores to record the result.'; out.dataset.state = 'empty'; return; }
+    var pick = sel ? sel.value : '';
+    if (pick === 'a' || pick === 'b') {
+      out.textContent = 'Winner: ' + (pick === 'a' ? nameA : nameB) + (Number(a.value) === Number(b.value) ? ' (level score, winner chosen below)' : '');
+      out.dataset.state = 'ok';
+    } else if (pick === 'draw') {
+      out.textContent = 'Draw'; out.dataset.state = 'ok';
+    } else {
+      out.textContent = 'Level score: open "Winner override" and pick who goes through (penalties).';
+      out.dataset.state = 'warn';
+    }
   }
 
   /* ============================================================
@@ -4726,7 +4766,7 @@
     generateMatchesFromEmptyState: generateMatchesFromEmptyState,
     switchDetailTab: switchDetailTab,
     markLive: markLive, pause: pause, resume: resume, forceComplete: forceComplete,
-    submitScore: submitScore, openOfficialResult: openOfficialResult,
+    submitScore: submitScore, openOfficialResult: openOfficialResult, stepScore: stepScore,
     openDispute: openDispute, closeDisputeModal: closeDisputeModal, confirmDispute: confirmDispute,
     resetMatch: resetMatch,
     openLobbyEditor: openLobbyEditor, closeLobbyEditor: closeLobbyEditor, saveLobbyInfo: saveLobbyInfo,

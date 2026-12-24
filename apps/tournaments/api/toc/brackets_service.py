@@ -1815,9 +1815,7 @@ class TOCBracketsService:
         if tournament.status in {Tournament.COMPLETED, Tournament.ARCHIVED, Tournament.CANCELLED}:
             raise ValueError("Scheduling is closed for this tournament.")
         zone = ZoneInfo(tournament.timezone_name or "Asia/Dhaka")
-        bracket = Bracket.objects.filter(tournament=tournament).first()
-        if bracket is None:
-            raise ValueError("Generate the knockout bracket first.")
+        bracket = Bracket.objects.filter(tournament=tournament).first()  # None while only group matches exist
 
         def when_of(raw):
             if raw in (None, ""):
@@ -1828,8 +1826,8 @@ class TOCBracketsService:
             return when.replace(tzinfo=zone) if timezone.is_naive(when) else when
 
         # Third-place switch (only before its match exists).
-        third_node = BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.THIRD_PLACE).first()
-        if "third_place" in data:
+        third_node = BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.THIRD_PLACE).first() if bracket else None
+        if "third_place" in data and bracket is not None:
             want = bool(data.get("third_place"))
             from apps.tournaments.services.bracket_service import BracketService
             have = BracketService._bronze_match_enabled(tournament, bracket)
@@ -1858,19 +1856,35 @@ class TOCBracketsService:
                     BracketService._ensure_bronze_match_if_enabled(bracket)  # Semi-finals may be done already
                     third_node = BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.THIRD_PLACE).first()
 
-        nodes = {n.id: n for n in BracketNode.objects.filter(bracket=bracket).select_related("match")}
+        nodes = {n.id: n for n in BracketNode.objects.filter(bracket=bracket).select_related("match")} if bracket else {}
         open_states = {Match.SCHEDULED, Match.CHECK_IN, Match.READY}
         match_changes, slot_changes, third_change, skipped = {}, {}, "unset", []
         node_by_match = {n.match_id: n.id for n in nodes.values() if n.match_id}
         for row in data.get("items") or []:
             key = row.get("node_id")
+            when = when_of(row.get("scheduled_time"))
             if key in (None, "") and row.get("match_id") is not None:
                 try:
-                    key = node_by_match[int(row["match_id"])]
-                except (KeyError, TypeError, ValueError):
-                    raise ValueError("That match is not part of the knockout bracket.")
-            when = when_of(row.get("scheduled_time"))
+                    mid = int(row["match_id"])
+                except (TypeError, ValueError):
+                    raise ValueError("That match was not found.")
+                if mid not in node_by_match:
+                    # Group, league or Swiss match: no bracket slot, schedule it directly.
+                    match = Match.objects.filter(id=mid, tournament=tournament, is_deleted=False).first()
+                    if match is None:
+                        raise ValueError("That match was not found.")
+                    if match.state in open_states:
+                        if when is None:
+                            raise ValueError("A match that already exists needs a time; it cannot be cleared here.")
+                        if match.scheduled_time != when:
+                            match_changes[match.id] = when
+                    elif when is not None and match.scheduled_time != when:
+                        skipped.append(f"m{match.id}")
+                    continue
+                key = node_by_match[mid]
             if key == knockout_plan.THIRD:
+                if bracket is None:
+                    raise ValueError("Generate the knockout bracket first.")
                 if third_node is not None and third_node.match_id:
                     key = third_node.id
                 else:
