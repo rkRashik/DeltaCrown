@@ -266,22 +266,6 @@
 .dc-app #active-ops-container .animate-pulse { animation: none; }
 .dc-app .dc-more-trigger { background: var(--ch-surface) !important; border-color: var(--ch-line) !important; color: var(--ch-muted) !important; }
 
-/* ── TUI-46 arena stage: the hub opens on a lit stage, same language as the Competitive hub card ── */
-.dc-app .ch-stage { position: relative; isolation: isolate; overflow: hidden; margin: 8px 0 22px; padding: 30px 28px 28px; border-radius: 24px; border: 1px solid rgb(255 255 255 / .07);
-  background: radial-gradient(120% 90% at 50% 0%, rgb(10 132 255 / .14), transparent 60%), radial-gradient(70% 70% at 92% 8%, rgb(104 73 229 / .18), transparent 60%), #090A0D; }
-.dc-app .ch-stage__fx { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
-.dc-app .ch-floor { position: absolute; left: -30%; right: -30%; top: 48%; bottom: -60%; transform: perspective(520px) rotateX(70deg); transform-origin: 50% 0;
-  background-image: linear-gradient(rgb(207 167 90 / .30) 1px, transparent 1px), linear-gradient(90deg, rgb(207 167 90 / .30) 1px, transparent 1px); background-size: 64px 64px;
-  -webkit-mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 60%, transparent); mask-image: linear-gradient(to bottom, transparent, #000 25%, #000 60%, transparent); }
-.dc-app .ch-stage__fx::after { content: ""; position: absolute; left: 0; right: 0; top: 48%; height: 1px; background: linear-gradient(90deg, transparent, rgb(207 167 90 / .7) 30%, rgb(226 183 97 / .9) 50%, rgb(207 167 90 / .7) 70%, transparent); box-shadow: 0 0 24px 2px rgb(207 167 90 / .25); }
-.dc-app .ch-beam { position: absolute; top: -20%; width: 34%; height: 90%; filter: blur(28px); opacity: .55; transform-origin: 50% 0; animation: chSway 9s ease-in-out infinite alternate; }
-.dc-app .ch-beam--a { left: 12%; background: linear-gradient(to bottom, rgb(10 132 255 / .55), transparent); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); }
-.dc-app .ch-beam--b { right: 10%; background: linear-gradient(to bottom, rgb(104 73 229 / .6), transparent); clip-path: polygon(40% 0, 60% 0, 100% 100%, 0 100%); animation-delay: -4s; }
-@keyframes chSway { from { transform: rotate(-7deg); } to { transform: rotate(7deg); } }
-.dc-app .ch-stage .ch-top { padding: 0 0 26px; }
-.dc-app .ch-stage .ch-title { font-size: 42px; letter-spacing: -.025em; }
-.dc-app .ch-stage .ch-me__who, .dc-app .ch-stage .ch-me__wallet { background: rgb(14 16 21 / .72); border-color: rgb(255 255 255 / .09); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
-
 /* Team gate: how to get into showdowns and bounties, with missions to play meanwhile */
 .dc-app .ch-gate { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr); border-radius: 18px; overflow: hidden; border: 1px solid var(--ch-line); background: var(--ch-surface); }
 .dc-app .ch-gate.is-single { grid-template-columns: minmax(0, 1fr); }
@@ -299,22 +283,13 @@
 .dc-app .ch-gate__side .ch-link { justify-self: start; }
 
 @media (max-width: 1023px) {
-  .dc-app .ch-stage { margin: 4px 0 16px; padding: 20px 16px 18px; border-radius: 20px; }
-  .dc-app .ch-stage .ch-top { padding: 0; }
-  .dc-app .ch-stage .ch-title { font-size: 28px; }
-  .dc-app .ch-floor, .dc-app .ch-stage__fx::after { top: 62%; }
   .dc-app .ch-gate { grid-template-columns: minmax(0, 1fr); }
   .dc-app .ch-gate__main, .dc-app .ch-gate__side { padding: 20px; }
   .dc-app .ch-gate__side { border-left: 0; border-top: 1px solid var(--ch-line); }
 }
-@media (prefers-reduced-motion: reduce) { .dc-app .ch-beam { animation: none; } .dc-app .ch-stage .ch-mode { transition: none; } }
 /* updateMarquee() still adds the old dc-marquee-* classes to the header: keep it transparent on the stage */
 .dc-app #smart-hero { background: none !important; border: 0 !important; box-shadow: none !important; border-radius: 0 !important; overflow: visible !important; }
 .dc-app #smart-hero::before, .dc-app #smart-hero::after { display: none !important; }
-/* Soft spotlights instead of clipped shapes */
-.dc-app .ch-beam { top: -35%; width: 46%; height: 120%; clip-path: none; filter: blur(10px); opacity: .7; }
-.dc-app .ch-beam--a { left: 2%; background: radial-gradient(40% 70% at 50% 0%, rgb(10 132 255 / .32), transparent 70%); }
-.dc-app .ch-beam--b { right: 0; background: radial-gradient(40% 70% at 50% 0%, rgb(104 73 229 / .36), transparent 70%); }
 .dc-app .tab-content:has(.ch-gate) .ch-note { display: none; }
 
 /* ── TUI-46 popups, drawers, toasts and the team sheet (they sit outside .dc-app) ── */
@@ -417,7 +392,7 @@ html[data-ol-theme="light"] .modal-shell { background: rgb(18 19 20 / .42) !impo
 html[data-ol-theme="light"] .modal-card.chm-card { box-shadow: 0 30px 80px -24px rgb(18 19 20 / .35) !important; }
 html[data-ol-theme="light"] .chm-drawer { box-shadow: -20px 0 60px rgb(18 19 20 / .18); }
 html[data-ol-theme="light"] #team-switcher-sheet .dc-sheet { background: #fff !important; border-color: #E3E0D9 !important; }
-html[data-ol-theme="light"] #mobile-bottom-nav { --dc-ink-400: #6F6A62; --dc-azure: #0A6FD6; background: rgb(248 247 244 / .96); border-top-color: #E3E0D9; }
+html[data-ol-theme="light"] #mobile-bottom-nav { --dc-ink-400: #6F6A62; --dc-azure: #8A5F1E; background: rgb(248 247 244 / .96); border-top-color: #E3E0D9; }
 
 /* Play as: dropdown on desktop, bottom sheet on phones */
 #team-switcher-sheet .ch-pop-scrim { position: fixed; inset: 0; z-index: 70; background: rgb(0 0 0 / .55); -webkit-backdrop-filter: blur(4px); backdrop-filter: blur(4px); }
@@ -457,149 +432,126 @@ html[data-ol-theme="light"] #team-switcher-sheet.is-pop .ch-pop { box-shadow: 0 
 #team-switcher-sheet.is-pop .ch-pop { box-sizing: border-box; }
 @media (prefers-reduced-motion: reduce) { #team-switcher-sheet.is-pop .ch-pop { animation: none !important; } }
 
-/* ── TUI-46 stage v3: a standard-height hero, picture tiles for the four modes, and the biggest pot as a strip
-   above the feed. Uses the --ch-* tokens, so dark and light read the same way. ── */
-.dc-app { --ch-hero: #0E1014; --ch-floor-line: rgb(207 167 90 / .22); }
-html[data-ol-theme="light"] .dc-app { --ch-hero: #FFFFFF; --ch-floor-line: rgb(138 95 30 / .16); }
-.dc-app .ch-stage { margin: 8px 0 16px; padding: 26px 28px 22px; border-radius: 20px; border: 1px solid var(--ch-line);
-  background: radial-gradient(70% 140% at 100% 0%, rgb(104 73 229 / .16), transparent 60%), radial-gradient(60% 140% at 0% 0%, rgb(10 132 255 / .12), transparent 60%), var(--ch-hero); }
-html[data-ol-theme="light"] .dc-app .ch-stage { background: radial-gradient(70% 140% at 100% 0%, rgb(104 73 229 / .07), transparent 60%), radial-gradient(60% 140% at 0% 0%, rgb(10 132 255 / .06), transparent 60%), var(--ch-hero); box-shadow: 0 1px 2px rgb(18 19 20 / .04), 0 18px 40px -28px rgb(18 19 20 / .18); }
-.dc-app .ch-floor { top: 78%; opacity: .8; background-image: linear-gradient(var(--ch-floor-line) 1px, transparent 1px), linear-gradient(90deg, var(--ch-floor-line) 1px, transparent 1px); animation: chFloor 6s linear infinite; }
-@keyframes chFloor { to { background-position: 0 64px, 0 0; } }
-.dc-app .ch-stage__fx::after { display: none; }
-html[data-ol-theme="light"] .dc-app .ch-beam { opacity: .35; }
-.dc-app .ch-stage .ch-top { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: end; gap: 24px; padding: 0; }
-.dc-app .ch-stage .ch-top__text { display: grid; gap: 10px; }
-.dc-app .ch-stage .ch-title { font-size: clamp(28px, 3vw, 36px); line-height: 1.1; letter-spacing: -.02em; color: var(--ch-fg); background: none; -webkit-text-fill-color: currentColor; }
-.dc-app .ch-stage .ch-lede { max-width: 62ch; margin: 0; color: var(--ch-muted); }
-.dc-app .ch-stage .ch-top__actions { margin-top: 6px; }
-.dc-app .ch-stage .ch-me__who, .dc-app .ch-stage .ch-me__wallet { background: color-mix(in srgb, var(--ch-raised) 86%, transparent); border-color: var(--ch-line); }
-html[data-ol-theme="light"] .dc-app .ch-stage .ch-me__who, html[data-ol-theme="light"] .dc-app .ch-stage .ch-me__wallet { background: #fff; }
 
-.dc-app .ch-board { display: flex; flex-wrap: wrap; gap: 8px; margin: 20px 0 0; padding: 0; }
-.dc-app .ch-board > div { display: inline-flex; flex-direction: row-reverse; align-items: baseline; gap: 8px; padding: 7px 14px; border-radius: 999px; background: color-mix(in srgb, var(--ch-raised) 80%, transparent); border: 1px solid var(--ch-line); }
-.dc-app .ch-board dt { font-size: 13px; color: var(--ch-muted); }
-.dc-app .ch-board dd { margin: 0; font-size: 16px; font-weight: 800; color: var(--ch-fg); font-variant-numeric: tabular-nums; }
-.dc-app .ch-board > div:first-child { border-color: color-mix(in srgb, var(--ch-gold) 40%, transparent); background: color-mix(in srgb, var(--ch-gold) 10%, transparent); }
-.dc-app .ch-board > div:first-child dd { color: var(--ch-gold-text); }
+/* ── TUI-46 v4: a quiet page header, the four modes as tabs, listings as match tickets.
+   One accent (brand gold) in both themes: no blue or violet washes, no coloured side strips. ── */
+#mobile-bottom-nav { --dc-azure: #E2B761; }
+.dc-app .dc-fab { background: #CFA75A; color: #17130A; box-shadow: 0 8px 18px -10px rgb(0 0 0 / .6); }
+.dc-app .dc-game-chip.is-active { background: var(--ch-surface); border-color: var(--ch-gold); box-shadow: none; }
+.guide-tab.is-active { border-color: color-mix(in srgb, #CFA75A 50%, transparent) !important; background: color-mix(in srgb, #CFA75A 12%, transparent) !important; color: #E2B761 !important; }
+html[data-ol-theme="light"] .guide-tab.is-active { color: #8A5F1E !important; }
+.dc-app #review-alert { border-left-width: 1px !important; border-color: color-mix(in srgb, var(--ch-rose) 40%, var(--ch-line)) !important; }
+.dc-app .ch-banner { border-left: 1px solid var(--ch-line); }
+.dc-app .ch-quote { border-left: 0; background: var(--ch-raised); font-style: normal; color: var(--ch-muted); }
+.dc-app .ch-nudge, .chm-note { background: var(--ch-raised); border-color: var(--ch-line); }
+.dc-app .ch-nudge i, .chm-note i { color: var(--ch-gold-text); }
+.dc-app .ch-gate__main { background: none; }
+.dc-app .ch-gate__ic { background: color-mix(in srgb, var(--ch-gold) 14%, transparent); color: var(--ch-gold-text); }
 
-/* Mode tiles: words on the left, a small moving picture of the mode on the right */
-.dc-app .ch-modes { gap: 14px; margin: 0 0 22px; }
-.dc-app .ch-modes .ch-mode { display: grid !important; grid-template-columns: minmax(0, 1fr) 96px; align-items: center; gap: 12px !important; min-height: 138px; padding: 16px 12px 16px 18px !important; overflow: hidden; text-align: left; white-space: normal;
-  border-radius: 18px !important; border: 1px solid var(--ch-line) !important; background: linear-gradient(150deg, color-mix(in srgb, var(--m) 10%, var(--ch-surface)), var(--ch-surface) 65%) !important;
-  transition: transform .2s cubic-bezier(.22, 1, .36, 1), border-color .2s, box-shadow .2s; }
-.dc-app .ch-modes .ch-mode::before { content: "" !important; display: block !important; position: absolute; inset: 0 auto 0 0; width: 3px; height: auto; background: var(--m); opacity: .45; border: 0 !important; }
-.dc-app .ch-modes .ch-mode::after { display: none !important; }
-.dc-app .ch-modes .ch-mode:hover { transform: translateY(-2px); border-color: var(--ch-line2) !important; }
-.dc-app .ch-modes .ch-mode.is-active, .dc-app .ch-modes .ch-mode.active { border-color: color-mix(in srgb, var(--m) 60%, transparent) !important;
-  background: linear-gradient(150deg, color-mix(in srgb, var(--m) 20%, var(--ch-surface)), var(--ch-surface) 70%) !important; box-shadow: 0 18px 40px -26px color-mix(in srgb, var(--m) 80%, transparent); }
-.dc-app .ch-modes .ch-mode.is-active::before, .dc-app .ch-modes .ch-mode.active::before { opacity: 1; }
-.dc-app .ch-mode__body { display: grid; gap: 4px; min-width: 0; }
-.dc-app .ch-modes .ch-mode__who { justify-self: start; display: inline-flex; align-items: center; gap: 6px; padding: 2px 9px; border-radius: 999px; background: color-mix(in srgb, var(--m) 14%, transparent); font-size: 12px; font-weight: 700; color: var(--ch-muted); }
-.dc-app .ch-modes .ch-mode__who i { font-size: 11px; color: var(--m); }
-.dc-app .ch-modes .ch-mode__nm { font-size: 18px; font-weight: 800; color: var(--ch-fg); }
-.dc-app .ch-modes .ch-mode__ds { font-size: 13px; line-height: 1.4; color: var(--ch-muted); }
-.dc-app .ch-modes .ch-mode__stat { margin-top: 4px; font-size: 13px; color: var(--ch-muted); }
-.dc-app .ch-modes .ch-mode__stat b { color: var(--ch-fg); font-variant-numeric: tabular-nums; }
+/* Header: plain text on the page, a hairline under it */
+.dc-app .ch-top { align-items: center; padding: 6px 0 22px; margin-bottom: 20px; border-bottom: 1px solid var(--ch-line); }
+.dc-app .ch-lede { margin-bottom: 14px; }
+
+/* Modes: four tabs. The picture plays on the open tab and on hover, and rests otherwise */
+.dc-app .ch-modes { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0 0 18px; }
+.dc-app .ch-modes .ch-mode { --m: var(--ch-muted); display: grid !important; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 14px !important; min-height: 76px;
+  padding: 12px 16px 12px 12px !important; border-radius: 14px !important; border: 1px solid var(--ch-line) !important; background: transparent !important; text-align: left; white-space: normal;
+  transition: background-color .15s ease, border-color .15s ease; }
+.dc-app .ch-modes .ch-mode:hover { background: var(--ch-surface) !important; border-color: var(--ch-line2) !important; }
+.dc-app .ch-modes .ch-mode.is-active, .dc-app .ch-modes .ch-mode.active { --m: var(--ch-fg); background: var(--ch-surface) !important; border-color: var(--ch-gold) !important; }
+.dc-app .ch-modes .ch-mode__body { display: grid; gap: 2px; min-width: 0; }
+.dc-app .ch-modes .ch-mode__nm { font-size: 16px; font-weight: 700; color: var(--ch-fg); }
+.dc-app .ch-modes .ch-mode__stat { font-size: 13px; line-height: 1.35; color: var(--ch-muted); }
+.dc-app .ch-modes .ch-mode__stat b { font-weight: 700; color: var(--ch-fg); font-variant-numeric: tabular-nums; }
 .dc-app .ch-modes .ch-mode__ct { display: none !important; }
-.dc-app .ch-art { width: 96px; height: 96px; color: var(--m); }
-.dc-app .ch-art svg { width: 100%; height: 100%; overflow: visible; stroke: currentColor; stroke-width: 3; stroke-linecap: round; stroke-linejoin: round; }
-.dc-app .ch-art svg * { transform-box: fill-box; transform-origin: center; }
-.dc-app .ch-art .a-thin { stroke-width: 1.6; opacity: .6; }
+.dc-app .ch-art { order: -1; width: 52px; height: 52px; color: var(--m); }
+.dc-app .ch-art svg { width: 100%; height: 100%; overflow: visible; stroke: currentColor; stroke-width: 4; stroke-linecap: round; stroke-linejoin: round; }
+.dc-app .ch-art svg * { transform-box: fill-box; transform-origin: center; animation-play-state: paused; animation-duration: 2.8s; animation-iteration-count: infinite; }
+.dc-app .ch-mode:is(.is-active, .active, :hover) .ch-art svg * { animation-play-state: running; }
+.dc-app .ch-art .a-thin { stroke-width: 2.5; opacity: .6; }
+.ch-art--showdown .a-glow { display: none; }
+.ch-art--showdown .a-shield path:first-child { fill: var(--ch-raised); }
+.ch-art--showdown .a-line { stroke-width: 2.5; opacity: .4; }
+.ch-art--showdown .a-shield--l { animation-name: aClashL; animation-delay: -1.4s; }
+.ch-art--showdown .a-shield--r { animation-name: aClashR; animation-delay: -1.4s; }
+.ch-art--showdown .a-bolt { fill: var(--ch-gold); stroke: var(--ch-gold); stroke-width: 2; animation-name: aBolt; animation-delay: -1.4s; }
+@keyframes aClashL { 0%, 100% { transform: translateX(-5px) rotate(-6deg); } 45%, 60% { transform: translateX(2px) rotate(0); } }
+@keyframes aClashR { 0%, 100% { transform: translateX(5px) rotate(6deg); } 45%, 60% { transform: translateX(-2px) rotate(0); } }
+@keyframes aBolt { 0%, 38% { opacity: 0; transform: scale(.6); } 48%, 70% { opacity: 1; transform: scale(1); } 100% { opacity: 0; } }
+.ch-art--missions .a-track { stroke: color-mix(in srgb, currentColor 22%, transparent); stroke-width: 7; }
+.ch-art--missions .a-ring { stroke-width: 7; stroke-dasharray: 100; transform: rotate(-90deg); animation-name: aRing; animation-delay: -2.4s; }
+.ch-art--missions .a-dot { fill: var(--ch-surface); stroke-width: 3; }
+.ch-art--missions .a-check { stroke: var(--ch-gold); stroke-width: 7; stroke-dasharray: 100; animation-name: aCheck; animation-delay: -2.4s; }
+@keyframes aRing { 0% { stroke-dashoffset: 100; } 60%, 92% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+@keyframes aCheck { 0%, 60% { stroke-dashoffset: 100; } 76%, 92% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; opacity: 0; } }
+.ch-art--bounty .a-reticle { animation-name: aLock; animation-delay: -1.6s; }
+.ch-art--bounty .a-coin circle { fill: var(--ch-gold); stroke: var(--ch-gold); }
+.ch-art--bounty .a-coin path { stroke: #17130A; stroke-width: 3; }
+@keyframes aLock { 0% { transform: rotate(-50deg) scale(1.25); opacity: .35; } 45%, 100% { transform: rotate(0) scale(1); opacity: 1; } }
+.ch-art--dropzone .a-zone { stroke-width: 2.5; stroke-dasharray: 5 6; opacity: .5; }
+.ch-art--dropzone .a-zone--in { opacity: .9; animation-name: aZone; }
+.ch-art--dropzone .a-canopy { fill: var(--ch-raised); }
+.ch-art--dropzone .a-crate { fill: var(--ch-gold); stroke: var(--ch-gold); }
+.ch-art--dropzone .a-chute { animation-name: aDrop; animation-direction: alternate; animation-timing-function: ease-in-out; }
+@keyframes aDrop { from { transform: translateY(-6px) rotate(-4deg); } to { transform: translateY(4px) rotate(4deg); } }
+@keyframes aZone { 0%, 100% { transform: scale(1.2); opacity: .35; } 50% { transform: scale(.85); opacity: 1; } }
 
-/* Showdown: two shields meet, a spark jumps between them */
-.ch-art--showdown .a-glow { fill: color-mix(in srgb, var(--m) 18%, transparent); stroke: none; animation: aGlow 2.6s ease-in-out infinite; }
-.ch-art--showdown .a-shield path:first-child { fill: color-mix(in srgb, var(--m) 24%, var(--ch-surface)); }
-.ch-art--showdown .a-line { stroke-width: 2; opacity: .45; }
-.ch-art--showdown .a-shield--l { animation: aClashL 2.6s cubic-bezier(.5, 0, .2, 1) infinite; }
-.ch-art--showdown .a-shield--r { animation: aClashR 2.6s cubic-bezier(.5, 0, .2, 1) infinite; }
-.ch-art--showdown .a-bolt { fill: #F3CF85; stroke: #B8893A; stroke-width: 2; animation: aBolt 2.6s ease-out infinite; }
-@keyframes aClashL { 0%, 100% { transform: translateX(-6px) rotate(-6deg); } 45% { transform: translateX(3px) rotate(0); } 55% { transform: translateX(-1px); } }
-@keyframes aClashR { 0%, 100% { transform: translateX(6px) rotate(6deg); } 45% { transform: translateX(-3px) rotate(0); } 55% { transform: translateX(1px); } }
-@keyframes aBolt { 0%, 38% { opacity: 0; transform: scale(.5); } 48% { opacity: 1; transform: scale(1.15); } 70% { opacity: 1; transform: scale(1); } 100% { opacity: 0; transform: scale(.9); } }
-@keyframes aGlow { 0%, 38%, 100% { opacity: .4; transform: scale(.9); } 50% { opacity: 1; transform: scale(1.05); } }
+/* Listings read as match tickets: a dashed tear line separates the terms from the action */
+.dc-app .ch-card { border-radius: 14px; }
+.dc-app .ch-card .ch-card__terms { padding-bottom: 14px; border-bottom: 1px dashed var(--ch-line2); }
+.dc-app .ch-card.is-high::before { display: none; }
+.dc-app .ch-card.is-high .ch-card__id h3::after { content: "High stakes"; display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; vertical-align: 2px;
+  font-size: 11px; font-weight: 700; background: color-mix(in srgb, var(--ch-gold) 16%, transparent); color: var(--ch-gold-text); }
+@media (min-width: 900px) {
+  .dc-app :is(.ch-card--showdown, .ch-card--bounty) { --tear: calc(100% - 172px); grid-template-columns: minmax(0, 1fr) auto 140px; column-gap: 28px; row-gap: 12px; padding: 16px 18px;
+    -webkit-mask: radial-gradient(circle at var(--tear) 0, transparent 7px, #000 7.5px) top / 100% 51% no-repeat, radial-gradient(circle at var(--tear) 100%, transparent 7px, #000 7.5px) bottom / 100% 51% no-repeat;
+    mask: radial-gradient(circle at var(--tear) 0, transparent 7px, #000 7.5px) top / 100% 51% no-repeat, radial-gradient(circle at var(--tear) 100%, transparent 7px, #000 7.5px) bottom / 100% 51% no-repeat; }
+  .dc-app :is(.ch-card--showdown, .ch-card--bounty)::after { content: ""; position: absolute; top: 12px; bottom: 12px; left: var(--tear); border-left: 1px dashed var(--ch-line2); pointer-events: none; }
+  .dc-app :is(.ch-card--showdown, .ch-card--bounty) .ch-card__terms { padding-bottom: 0; border-bottom: 0; }
+  .dc-app .ch-card--showdown > .ch-btn, .dc-app .ch-card--bounty > .ch-btn { grid-column: 3; grid-row: 1 / -1; align-self: center; justify-self: stretch; min-width: 0; }
+  .dc-app .ch-card--bounty > .ch-card__who { grid-column: 1; grid-row: 1; }
+  .dc-app .ch-card--bounty > .ch-card__terms { grid-column: 2; grid-row: 1; }
+  .dc-app .ch-card--bounty > :is(.ch-quote, .ch-closed) { grid-column: 1 / 3; }
+}
 
-/* Missions: a progress ring fills, three checkpoints light up, then a tick */
-.ch-art--missions .a-track { stroke: color-mix(in srgb, var(--m) 20%, transparent); stroke-width: 8; }
-.ch-art--missions .a-ring { stroke-width: 8; stroke-dasharray: 100; stroke-dashoffset: 100; transform: rotate(-90deg); animation: aRing 3.6s ease-in-out infinite; }
-.ch-art--missions .a-dot { fill: var(--ch-surface); stroke-width: 3; animation: aDot 3.6s ease-in-out infinite; }
-.ch-art--missions .a-dot--2 { animation-delay: .5s; } .ch-art--missions .a-dot--3 { animation-delay: 1s; }
-.ch-art--missions .a-check { stroke: #3DDBB0; stroke-width: 7; stroke-dasharray: 100; stroke-dashoffset: 100; animation: aCheck 3.6s ease-in-out infinite; }
-@keyframes aRing { 0% { stroke-dashoffset: 100; } 55%, 85% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; opacity: 0; } }
-@keyframes aDot { 0%, 15% { fill: var(--ch-surface); } 30%, 85% { fill: currentColor; } 100% { fill: var(--ch-surface); } }
-@keyframes aCheck { 0%, 55% { stroke-dashoffset: 100; } 72%, 90% { stroke-dashoffset: 0; } 100% { stroke-dashoffset: 0; opacity: 0; } }
-
-/* Bounty: a crosshair swings in and locks onto the reward */
-.ch-art--bounty .a-reticle { animation: aLock 3s cubic-bezier(.3, 0, .2, 1) infinite; }
-.ch-art--bounty .a-coin circle { fill: #F3CF85; stroke: #B8893A; stroke-width: 2.5; }
-.ch-art--bounty .a-coin path { stroke: #8A5F1E; stroke-width: 2.5; }
-.ch-art--bounty .a-coin { animation: aCoin 3s ease-out infinite; }
-@keyframes aLock { 0% { transform: rotate(-60deg) scale(1.35); opacity: .3; } 45% { transform: rotate(0) scale(1); opacity: 1; } 55% { transform: scale(.94); } 65%, 100% { transform: scale(1); opacity: 1; } }
-@keyframes aCoin { 0%, 45% { transform: scale(1); } 55% { transform: scale(1.18); } 70%, 100% { transform: scale(1); } }
-
-/* Dropzone: a supply drop floats down over a shrinking zone */
-.ch-art--dropzone .a-zone { stroke-width: 2; stroke-dasharray: 5 5; opacity: .55; }
-.ch-art--dropzone .a-zone--in { opacity: .9; animation: aZone 3.2s ease-in-out infinite; }
-.ch-art--dropzone .a-canopy { fill: color-mix(in srgb, var(--m) 32%, var(--ch-surface)); }
-.ch-art--dropzone .a-crate { fill: color-mix(in srgb, var(--m) 18%, var(--ch-surface)); }
-.ch-art--dropzone .a-chute { animation: aDrop 3.2s ease-in-out infinite alternate; }
-@keyframes aDrop { from { transform: translateY(-7px) rotate(-5deg); } to { transform: translateY(5px) rotate(4deg); } }
-@keyframes aZone { 0%, 100% { transform: scale(1.25); opacity: .35; } 50% { transform: scale(.8); opacity: 1; } }
-
-/* Biggest pot: a slim strip above the feed */
-.dc-app .ch-feature { display: grid; grid-template-columns: minmax(0, 1fr) auto auto auto; align-items: center; gap: 22px; margin: 0 0 20px; padding: 16px 18px 16px 20px; border-radius: 16px;
-  border: 1px solid color-mix(in srgb, var(--ch-gold) 38%, transparent); background: linear-gradient(90deg, color-mix(in srgb, var(--ch-gold) 11%, var(--ch-surface)), var(--ch-surface) 70%); }
-.dc-app .ch-feature:empty { display: none; }
-.dc-app .ch-feature__l { display: grid; gap: 3px; min-width: 0; }
-.dc-app .ch-feature__lb { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 700; color: var(--ch-gold-text); }
-.dc-app .ch-feature__t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 800; color: var(--ch-fg); }
-.dc-app .ch-feature__t span { font-weight: 600; color: var(--ch-muted); }
-.dc-app .ch-feature__m { font-size: 13px; color: var(--ch-muted); }
-.dc-app .ch-feature__vs { display: flex; align-items: center; gap: 8px; }
-.dc-app .ch-feature .ch-crest { width: 44px; height: 44px; border-radius: 12px; }
-.dc-app .ch-crest--open { display: grid; place-items: center; border: 1px dashed var(--ch-line2); background: transparent; color: var(--ch-muted); }
-.dc-app .ch-main__x { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; font-size: 11px; font-weight: 900; color: #17130A; background: linear-gradient(180deg, #F3CF85, #C79A45); }
-.dc-app .ch-feature__pot { display: grid; grid-template-columns: auto auto; align-items: center; column-gap: 8px; text-align: right; }
-.dc-app .ch-feature__pot i { grid-row: span 2; font-size: 20px; color: var(--ch-gold-text); }
-.dc-app .ch-feature__pot b { font-size: 28px; font-weight: 900; line-height: 1; color: var(--ch-fg); font-variant-numeric: tabular-nums; }
-.dc-app .ch-feature__pot span { font-size: 12px; color: var(--ch-muted); }
-.dc-app .ch-main__dot { width: 8px; height: 8px; border-radius: 50%; background: #3DDBB0; animation: chPing 2s ease-out infinite; }
-@keyframes chPing { 0% { box-shadow: 0 0 0 0 rgb(61 219 176 / .6); } 100% { box-shadow: 0 0 0 9px rgb(61 219 176 / 0); } }
-
-@media (max-width: 1023px) {
-  .dc-app .ch-stage { padding: 18px 16px; margin-bottom: 12px; }
-  .dc-app .ch-stage .ch-top { grid-template-columns: minmax(0, 1fr); align-items: start; gap: 14px; }
-  .dc-app .ch-board { margin-top: 14px; }
-  .dc-app .ch-board > div { padding: 6px 12px; }
-  /* Phones see the tiles too, as a compact 2 x 2 picture menu */
-  .dc-app #tab-triggers.ch-modes { display: grid !important; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin-bottom: 16px; }
-  .dc-app .ch-modes .ch-mode { grid-template-columns: minmax(0, 1fr); min-height: 0; padding: 12px 12px 12px 14px !important; }
-  .dc-app .ch-modes .ch-mode__ds, .dc-app .ch-modes .ch-mode__who { display: none; }
-  .dc-app .ch-modes .ch-mode__nm { font-size: 15px; padding-right: 50px; }
+@media (max-width: 1279px) {
+  .dc-app .ch-modes { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .dc-app .ch-modes .ch-mode { grid-template-columns: 40px minmax(0, 1fr); gap: 10px !important; padding: 10px 12px 10px 10px !important; }
+  .dc-app .ch-art { width: 40px; height: 40px; }
   .dc-app .ch-modes .ch-mode__stat { font-size: 12px; }
-  .dc-app .ch-art { position: absolute; top: 8px; right: 8px; width: 46px; height: 46px; }
-  .dc-app .ch-feature { grid-template-columns: minmax(0, 1fr) auto; gap: 12px 14px; padding: 14px; }
-  .dc-app .ch-feature__vs { display: none; }
-  .dc-app .ch-feature__go { grid-column: 1 / -1; }
 }
-@media (prefers-reduced-motion: reduce) {
-  .dc-app .ch-floor, .dc-app .ch-main__dot, .dc-app .ch-art svg * { animation: none !important; }
-  .ch-art--missions .a-ring, .ch-art--missions .a-check { stroke-dashoffset: 0; }
-  .ch-art--showdown .a-bolt { opacity: 1; }
-  .dc-app .ch-modes .ch-mode { transition: none; }
-}
+/* Phones: an app title bar with the wallet, a "playing as" row, then the list. The bottom bar switches modes. */
 @media (max-width: 767px) {
-  /* Phones: the hero stays short. Team and wallet sit side by side, the scoreboard scrolls in one line */
-  .dc-app .ch-stage .ch-lede { display: none; }
-  .dc-app .ch-stage .ch-title { font-size: 26px; }
-  .dc-app .ch-me { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-  .dc-app .ch-me > * { min-width: 0; }
+  .dc-app .ch-top { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title wallet" "who who"; gap: 12px; padding: 2px 0 14px; margin-bottom: 14px; }
+  .dc-app .ch-top__text, .dc-app .ch-me { display: contents; }
+  .dc-app #hero-title { grid-area: title; margin: 0 !important; font-size: 24px !important; }
+  .dc-app #hero-desc { display: none; }
+  .dc-app .ch-me__who { grid-area: who; width: 100%; min-height: 56px; }
+  .dc-app .ch-me__who > .fa-chevron-down { margin-left: auto; }
+  .dc-app .ch-me__name { max-width: none; }
+  .dc-app .ch-me__wallet { grid-area: wallet; display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 4px 6px 4px 12px; border-radius: 999px; }
   .dc-app .ch-me__held { display: none; }
-  .dc-app .ch-stage .ch-me__wallet { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-  .dc-app .ch-me__get { white-space: nowrap; }
-  .dc-app .ch-feature__t { white-space: normal; }
-  .dc-app .ch-board { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; margin-inline: -16px; padding-inline: 16px; }
-  .dc-app .ch-board::-webkit-scrollbar { display: none; }
-  .dc-app .ch-board > div { flex: none; }
+  .dc-app .ch-me__coins { font-size: 15px; }
+  .dc-app .ch-me__get { padding: 6px 10px; border-radius: 999px; background: color-mix(in srgb, var(--ch-gold) 14%, transparent); }
+  .dc-app .ch-filter { margin-bottom: 12px; }
 }
-@media (max-width: 767px) { .dc-app .ch-stage .ch-me__who { width: 100%; } .dc-app .ch-stage .ch-me__who > :last-child { margin-left: auto; } }
+@media (prefers-reduced-motion: reduce) { .dc-app .ch-art svg * { animation: none !important; } }
+/* Your activity: type shown in words, progress in the one accent (the per-type purples and teals read as noise) */
+.dc-app #active-ops-container .status-rail { color: var(--ch-gold) !important; }
+.dc-app #active-ops-container .rounded-full.w-1\.5 { background: var(--ch-gold) !important; animation: none; }
+.dc-app #active-ops-container .mb-1 > span[class*="text-"] { color: var(--ch-muted) !important; text-transform: none; letter-spacing: 0; font-size: 12px !important; }
+@media (max-width: 767px) {
+  /* The title keeps one line: Get coins becomes a + button (its text stays for screen readers) */
+  .dc-app .ch-me__get { display: grid; place-items: center; width: 30px; height: 30px; padding: 0; font-size: 0; }
+  .dc-app .ch-me__get::before { content: "+"; font-size: 18px; font-weight: 800; line-height: 1; }
+  .dc-app .ch-me__get:hover { text-decoration: none; }
+}
+/* A closed drawer sits just off-screen: no shadow until it opens */
+.chm-drawer.translate-x-full { box-shadow: none !important; }
+@media (max-width: 767px) {
+  /* Phones: the coin icon already says coins, so the pill shows the number and + only */
+  .dc-app .ch-me__coins { font-size: 0; }
+  .dc-app .ch-me__coins i { font-size: 14px; }
+  .dc-app .ch-me__coins #wallet-balance { font-size: 15px !important; }
+}
+#mobile-bottom-nav .dc-fab { background: #CFA75A !important; color: #17130A !important; box-shadow: 0 8px 18px -10px rgb(0 0 0 / .5) !important; }

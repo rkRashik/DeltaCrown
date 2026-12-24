@@ -281,9 +281,6 @@
     renderActiveOps();
     renderAllFeeds();
     syncOpenTeamSelects();
-    if (!STATE.gameManuallySelected) {
-      setGameFilter(defaultGameForSelectedTeam(), { manual: false });
-    }
     const hint = document.getElementById('operating-team-hint');
     if (hint) hint.textContent = team ? `${team.name} scopes team-based Showdown, Bounty, and operations. Missions remain solo.` : 'Choose the team context for team-based operations. Missions remain solo.';
   }
@@ -438,25 +435,13 @@
     return gameList().find((g) => String(g.short_code || '').toUpperCase() === wanted) || null;
   }
 
-  function gameById(id) {
-    const wanted = String(id || '');
-    return gameList().find((g) => String(g.id) === wanted) || null;
-  }
-
-  function defaultGameForSelectedTeam() {
-    const team = selectedTeam();
-    const teamGame = team && team.game_id ? gameById(team.game_id) : null;
-    return teamGame ? String(teamGame.short_code || '').toUpperCase() : (gameList()[0] ? String(gameList()[0].short_code || '').toUpperCase() : 'ALL');
-  }
-
   function smartDefaultGameCode() {
     try {
       const sticky = localStorage.getItem('dc_competitive_game_filter');
       if (sticky === 'ALL' || gameByCode(sticky)) return String(sticky).toUpperCase();
     } catch {}
-    const preferred = HUB.preferred_game_id ? gameById(HUB.preferred_game_id) : null;
-    if (preferred) return String(preferred.short_code || '').toUpperCase();
-    return defaultGameForSelectedTeam();
+    // The feed opens on every game; a game filter applies only when the player picks one.
+    return 'ALL';
   }
 
   function gameIconHtml(game, fallbackCode) {
@@ -474,6 +459,9 @@
     if (icon) icon.innerHTML = gameIconHtml(game, STATE.gameFilter);
     if (name) name.textContent = game ? (game.name || game.short_code || 'Game') : 'All Games';
     if (code) code.textContent = game ? (game.short_code || 'Game') : 'Global filter';
+    document.querySelectorAll('#game-chips .dc-game-chip, #game-overflow-menu .dc-overflow-item').forEach((b) => {
+      b.classList.toggle('is-active', String(b.dataset.gameCode || 'ALL').toUpperCase() === String(STATE.gameFilter || 'ALL').toUpperCase());
+    });
     document.querySelectorAll('.game-option').forEach((b) => {
       const active = String(b.dataset.gameCode || 'ALL').toUpperCase() === String(STATE.gameFilter || 'ALL').toUpperCase();
       b.classList.toggle('bg-dc-cyan/10', active);
@@ -577,21 +565,7 @@
     return `<b class="ch-coins"><i class="fa-solid fa-coins" aria-hidden="true"></i>${Number(n || 0).toLocaleString()}</b>`;
   }
 
-  // ── Arena stage: live numbers, the main event and what each mode has open ──
-  const REDUCED_MOTION = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-  function countUp(el, to) {
-    if (!el) return;
-    to = Math.max(0, Math.round(Number(to) || 0));
-    if (REDUCED_MOTION || to === 0) { el.textContent = to.toLocaleString(); return; }
-    const t0 = performance.now(), dur = 1100;
-    const step = (now) => {
-      const k = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - k, 3);
-      el.textContent = Math.round(to * e).toLocaleString();
-      if (k < 1) requestAnimationFrame(step);
-    };
-    requestAnimationFrame(step);
-  }
+  // ── Mode tabs: what each mode has open right now ──
 
   function stageNumbers() {
     const shows = (STATE.data.showdown || []).filter((c) => c.status === 'OPEN' && !c.closure_reason && Number(c.entry_fee_dc || 0) > 0);
@@ -609,7 +583,6 @@
       topMission: missions.slice().sort((a, b) => Number(b.reward_dc || 0) - Number(a.reward_dc || 0))[0] || null,
       nextLobby: byTime[0] || null,
       pot, left,
-      stake: shows.reduce((n, c) => n + pot(c), 0) + bounties.reduce((n, b) => n + Number(b.reward_amount_dc || 0), 0),
       slots: lobbies.reduce((n, l) => n + left(l), 0),
     };
   }
@@ -623,82 +596,13 @@
 
   function renderStage() {
     const n = stageNumbers();
-    const board = document.getElementById('ch-board');
-    if (board) {
-      countUp(board.querySelector('[data-count="stake"]'), n.stake);
-      countUp(board.querySelector('[data-count="showdowns"]'), n.shows.length);
-      countUp(board.querySelector('[data-count="bounties"]'), n.bounties.length);
-      countUp(board.querySelector('[data-count="slots"]'), n.slots);
-    }
     const stat = (mode, html) => { const el = document.querySelector(`[data-mode-stat="${mode}"]`); if (el) el.innerHTML = html; };
     const c = (v) => `<b>${Number(v || 0).toLocaleString()}</b>`;
     stat('showdown', n.shows.length ? `${c(n.shows.length)} open, top pot ${c(n.pot(n.topShow))}` : 'None open yet');
     stat('missions', n.missions.length ? `${c(n.missions.length)} live, up to ${c(n.topMission.reward_dc)} coins` : 'None live yet');
     stat('bounty', n.bounties.length ? `${c(n.bounties.length)} open, top reward ${c(n.topBounty.reward_amount_dc)}` : 'None open yet');
     stat('dropzone', n.nextLobby ? `${c(n.slots)} slots left, next ${esc(whenText(n.nextLobby.scheduled_at) || 'soon')}` : 'No lobby scheduled');
-    renderMainEvent(n);
   }
-
-  function renderMainEvent(n) {
-    const box = document.getElementById('ch-main-event');
-    if (!box) return;
-    const strip = ({ kind, label, title, meta, crests, count, unit, icon, go, goText }) => {
-      box.dataset.kind = kind;
-      box.innerHTML = `
-        <div class="ch-feature__l">
-          <p class="ch-feature__lb"><span class="ch-main__dot" aria-hidden="true"></span>${label}</p>
-          <p class="ch-feature__t">${title}</p>
-          ${meta ? `<p class="ch-feature__m">${meta}</p>` : ''}
-        </div>
-        ${crests ? `<div class="ch-feature__vs">${crests}</div>` : ''}
-        ${count != null ? `<p class="ch-feature__pot"><i class="fa-solid ${icon}" aria-hidden="true"></i><b data-main-count>0</b><span>${unit}</span></p>` : ''}
-        ${go}`;
-      if (count != null) countUp(box.querySelector('[data-main-count]'), count);
-    };
-    const goBtn = (tab, text) => `<a class="ch-btn ch-btn--gold ch-feature__go" href="#${tab}" data-stage-go="${tab}">${text}</a>`;
-    if (n.topShow) {
-      const s = n.topShow, g = gameByCode(s.game_short_code);
-      const away = s.challenged_team_name ? esc(s.challenged_team_name) : 'any team';
-      strip({ kind: 'showdown', label: 'Biggest pot right now',
-        title: `${esc(s.challenger_team_name || 'Team')} <span>vs</span> ${away}`,
-        meta: `${esc((g && (g.display_name || g.name)) || s.game_short_code || '')}${s.best_of ? ` &middot; Best of ${esc(s.best_of)}` : ''} &middot; ${Number(s.entry_fee_dc || 0).toLocaleString()} coins each`,
-        crests: `${crestHtml(s.challenger_team_tag || s.challenger_team_name, s.challenger_team_logo_url)}<b class="ch-main__x" aria-hidden="true">VS</b>${s.challenged_team_name ? crestHtml(s.challenged_team_name) : '<span class="ch-crest ch-crest--open"><i class="fa-solid fa-question" aria-hidden="true"></i></span>'}`,
-        count: n.pot(s), unit: 'coins for the winner', icon: 'fa-coins', go: goBtn('showdown', 'See the showdown') });
-      return;
-    }
-    if (n.topBounty) {
-      const b = n.topBounty;
-      strip({ kind: 'bounty', label: 'Top bounty right now', title: `Beat ${esc(b.issuer_team_name || 'this team')}`,
-        meta: `${Number(b.challenger_entry_fee_dc || 0).toLocaleString()} coins to try`, crests: crestHtml(b.issuer_team_name, b.issuer_team_logo_url),
-        count: b.reward_amount_dc, unit: 'coin reward', icon: 'fa-coins', go: goBtn('bounty', 'See the bounty') });
-      return;
-    }
-    if (n.nextLobby) {
-      const l = n.nextLobby;
-      strip({ kind: 'dropzone', label: 'Next drop', title: esc(l.title || 'Dropzone lobby'),
-        meta: `${esc(whenText(l.scheduled_at))} &middot; ${Number(l.entry_fee_per_slot_dc || 0).toLocaleString()} coins a slot`,
-        count: n.left(l), unit: 'slots left', icon: 'fa-parachute-box', go: goBtn('dropzone', 'See the lobby') });
-      return;
-    }
-    if (n.topMission) {
-      const m = n.topMission;
-      strip({ kind: 'missions', label: 'Best mission reward', title: esc(m.title || 'Mission'),
-        count: m.reward_dc, unit: 'coins when you hit the goal', icon: 'fa-coins', go: goBtn('missions', 'See the mission') });
-      return;
-    }
-    strip({ kind: 'empty', label: 'The arena is quiet',
-      title: canIssueSelectedTeam() ? 'Post the first showdown and set the stakes.' : 'Showdowns, bounties and lobbies show up here as soon as they open.',
-      go: canIssueSelectedTeam() ? '<button type="button" class="ch-btn ch-btn--gold ch-feature__go" data-open-slide="create-clash">Create showdown</button>' : goBtn('missions', 'Browse missions') });
-  }
-
-  document.addEventListener('click', (e) => {
-    const go = e.target.closest('[data-stage-go]');
-    if (!go) return;
-    setTimeout(() => {
-      const col = document.getElementById('tab-content-' + go.dataset.stageGo) || document.getElementById('col-center');
-      if (col) col.scrollIntoView({ behavior: REDUCED_MOTION ? 'auto' : 'smooth', block: 'start' });
-    }, 60);
-  });
 
   function lockedLabel() {
     return HUB.primary_team ? 'Not available' : 'Team needed';

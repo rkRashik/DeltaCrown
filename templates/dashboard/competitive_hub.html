@@ -174,8 +174,6 @@
 
   {# ── HEADER: title, who you play as, wallet ─────────────────────── #}
   <div class="dc-app">
-   <section class="ch-stage">
-    <div class="ch-stage__fx" aria-hidden="true"><span class="ch-beam ch-beam--a"></span><span class="ch-beam ch-beam--b"></span><span class="ch-floor"></span></div>
     <header id="smart-hero" class="ch-top">
       <div class="ch-top__text">
         <h1 id="hero-title" class="ch-title">Competitive hub</h1>
@@ -200,22 +198,13 @@
         </div>
       </div>
     </header>
-    <dl class="ch-board" id="ch-board" aria-label="Live in the hub">
-      <div><dt>Coins at stake</dt><dd data-count="stake">0</dd></div>
-      <div><dt>Showdowns open</dt><dd data-count="showdowns">0</dd></div>
-      <div><dt>Bounties to claim</dt><dd data-count="bounties">0</dd></div>
-      <div><dt>Dropzone slots left</dt><dd data-count="slots">0</dd></div>
-    </dl>
     <div class="dc-mob" id="mobile-ops-strip" style="display:none"></div>
-   </section>
 
    {# ── MODES: what you can play here. Each tile carries a small animated picture of the mode. ── #}
    <nav class="ch-modes" id="tab-triggers" role="tablist" aria-label="Modes">
-      <button class="dc-mode-tab tab-trigger ch-mode is-active active" data-tab="showdown" role="tab" aria-selected="true" style="--m:#0A84FF">
+      <button class="dc-mode-tab tab-trigger ch-mode is-active active" data-tab="showdown" role="tab" aria-selected="true">
         <span class="ch-mode__body">
-          <span class="ch-mode__who"><i class="fa-solid fa-users" aria-hidden="true"></i>Teams</span>
           <span class="ch-mode__nm">Showdown</span>
-          <span class="ch-mode__ds">Team against team. Both lock the same entry and the winner takes the pot.</span>
           <span class="ch-mode__stat" data-mode-stat="showdown">&nbsp;</span>
         </span>
         <span class="ch-art ch-art--showdown" aria-hidden="true"><svg viewBox="0 0 120 120" fill="none">
@@ -226,11 +215,9 @@
         </svg></span>
         <span class="ch-mode__ct" id="mode-count-showdown"></span>
       </button>
-      <button class="dc-mode-tab tab-trigger ch-mode" data-tab="missions" role="tab" aria-selected="false" style="--m:#8B74F0">
+      <button class="dc-mode-tab tab-trigger ch-mode" data-tab="missions" role="tab" aria-selected="false">
         <span class="ch-mode__body">
-          <span class="ch-mode__who"><i class="fa-solid fa-user" aria-hidden="true"></i>Solo</span>
           <span class="ch-mode__nm">Missions</span>
-          <span class="ch-mode__ds">Solo goals with a deadline. Hit the goal and get paid.</span>
           <span class="ch-mode__stat" data-mode-stat="missions">&nbsp;</span>
         </span>
         <span class="ch-art ch-art--missions" aria-hidden="true"><svg viewBox="0 0 120 120" fill="none">
@@ -241,11 +228,9 @@
         </svg></span>
         <span class="ch-mode__ct" id="mode-count-missions"></span>
       </button>
-      <button class="dc-mode-tab tab-trigger ch-mode" data-tab="bounty" role="tab" aria-selected="false" style="--m:#E2557F">
+      <button class="dc-mode-tab tab-trigger ch-mode" data-tab="bounty" role="tab" aria-selected="false">
         <span class="ch-mode__body">
-          <span class="ch-mode__who"><i class="fa-solid fa-users" aria-hidden="true"></i>Teams</span>
           <span class="ch-mode__nm">Bounty</span>
-          <span class="ch-mode__ds">Beat the team that set the bounty and take its reward.</span>
           <span class="ch-mode__stat" data-mode-stat="bounty">&nbsp;</span>
         </span>
         <span class="ch-art ch-art--bounty" aria-hidden="true"><svg viewBox="0 0 120 120" fill="none">
@@ -254,11 +239,9 @@
         </svg></span>
         <span class="ch-mode__ct" id="mode-count-bounty"></span>
       </button>
-      <button class="dc-mode-tab tab-trigger ch-mode" data-tab="dropzone" role="tab" aria-selected="false" style="--m:#CFA75A">
+      <button class="dc-mode-tab tab-trigger ch-mode" data-tab="dropzone" role="tab" aria-selected="false">
         <span class="ch-mode__body">
-          <span class="ch-mode__who"><i class="fa-solid fa-user" aria-hidden="true"></i>Players</span>
           <span class="ch-mode__nm">Dropzone</span>
-          <span class="ch-mode__ds">Battle royale lobbies. Coins are paid by where you place.</span>
           <span class="ch-mode__stat" data-mode-stat="dropzone">&nbsp;</span>
         </span>
         <span class="ch-art ch-art--dropzone" aria-hidden="true"><svg viewBox="0 0 120 120" fill="none">
@@ -282,7 +265,6 @@
     {# ── FEED + RAIL ────────────────────────────────────────────────── #}
     <div class="ch-grid">
       <section id="col-center">
-        <aside class="ch-feature" id="ch-main-event" aria-live="polite"></aside>
         <div id="tab-content-showdown" class="tab-content active" role="tabpanel">
           <div class="ch-head">
             <div><h2 class="ch-h2">Open showdowns</h2>
