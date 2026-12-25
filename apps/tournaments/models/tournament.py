@@ -927,7 +927,10 @@ class Tournament(SoftDeleteModel, TimestampedModel):
                     result_with_winner = True
         except (AttributeError, TypeError):
             pass
-        if not result_with_winner:
+        if not result_with_winner and hasattr(self, 'has_winner_result'):
+            # Annotated by list querysets (the admin tournament list) to avoid one query per row.
+            result_with_winner = bool(self.has_winner_result)
+        elif not result_with_winner:
             try:
                 from apps.tournaments.models.result import TournamentResult
                 result_with_winner = TournamentResult.objects.filter(

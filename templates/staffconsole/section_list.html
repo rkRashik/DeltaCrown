@@ -1,0 +1,80 @@
+{% extends "staffconsole/base.html" %}
+{% block title %}{{ section.title }}{% endblock %}
+{% block heading %}{{ section.title }}{% endblock %}
+{% block content %}
+<header class="sc-head">
+  <div>
+    <h1>{{ section.title }}</h1>
+    <p>{{ section.blurb }}</p>
+  </div>
+  <form class="sc-search" method="get" role="search">
+    {% for g in groups %}{% if g.value %}<input type="hidden" name="{{ g.param }}" value="{{ g.value }}">{% endif %}{% endfor %}
+    <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+    <input type="search" name="q" value="{{ q }}" placeholder="Search {{ section.title|lower }}" aria-label="Search {{ section.title|lower }}">
+  </form>
+</header>
+
+{% for g in groups %}
+<nav class="sc-chips" aria-label="{{ g.label }}">
+  <span class="sc-chips__label">{{ g.label }}</span>
+  {% if g.default %}<a class="sc-chip{% if g.value == g.default %} is-on{% endif %}" href="?{{ g.param }}={{ g.default }}{% if q %}&q={{ q|urlencode }}{% endif %}">Needs action</a>{% endif %}
+  <a class="sc-chip{% if not g.value %} is-on{% endif %}" href="?{{ g.param }}=all{% if q %}&q={{ q|urlencode }}{% endif %}">All</a>
+  {% if g.options|length > 6 %}
+  <details class="sc-more">
+    <summary class="sc-chip{% if g.current %} is-on{% endif %}">{{ g.current|default:"More" }}<i class="ph ph-caret-down" aria-hidden="true"></i></summary>
+    <div class="sc-more__menu">{% for value, text in g.options %}<a href="?{{ g.param }}={{ value }}{% if q %}&q={{ q|urlencode }}{% endif %}"{% if g.value == value %} aria-current="true"{% endif %}>{{ text }}</a>{% endfor %}</div>
+  </details>
+  {% else %}
+  {% for value, text in g.options %}<a class="sc-chip{% if g.value == value %} is-on{% endif %}" href="?{{ g.param }}={{ value }}{% if q %}&q={{ q|urlencode }}{% endif %}">{{ text }}</a>{% endfor %}
+  {% endif %}
+</nav>
+{% endfor %}
+
+<form method="post" class="sc-card sc-table-card" id="sc-bulk">
+  {% csrf_token %}
+  <input type="hidden" name="next" value="{{ request.get_full_path }}">
+  {% if bulk %}
+  <div class="sc-bulk">
+    <span class="sc-bulk__hint">Tick rows, then</span>
+    {% for a in bulk %}<button class="sc-btn sc-btn--{{ a.style }} sc-btn--sm" type="submit" formaction="{% url 'control:section_action' section.key a.key %}">{{ a.label }}</button>{% endfor %}
+    {% if bulk_reason %}<input class="sc-input sc-bulk__reason" name="reason" placeholder="Reason (needed to reject or dismiss)" maxlength="500">{% endif %}
+  </div>
+  {% endif %}
+  {% if rows %}
+  <div class="sc-table-wrap">
+    <table class="sc-table">
+      <thead><tr>
+        {% if bulk %}<th class="sc-table__pick"><span class="sr">Pick</span></th>{% endif %}
+        {% for col in section.columns %}<th scope="col">{{ col.label }}</th>{% endfor %}
+        <th class="sc-table__go"><span class="sr">Open</span></th>
+      </tr></thead>
+      <tbody>
+        {% for row in rows %}
+        <tr>
+          {% if bulk %}<td class="sc-table__pick">{% if row.can_act %}<input type="checkbox" name="ids" value="{{ row.pk }}" aria-label="Pick row {{ forloop.counter }}">{% endif %}</td>{% endif %}
+          {% for c in row.cells %}
+          <td data-label="{{ c.label }}">{% include "staffconsole/_cell.html" with c=c first=forloop.first url=row.url %}</td>
+          {% endfor %}
+          <td class="sc-table__go"><a href="{{ row.url }}" aria-label="Open"><i class="ph ph-caret-right"></i></a></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="sc-empty-state">
+    <i class="ph ph-check-circle" aria-hidden="true"></i>
+    <strong>{% if q %}Nothing matches “{{ q }}”{% else %}Nothing here right now{% endif %}</strong>
+    <p>{% if q %}Try a shorter search, or choose All above.{% else %}When something needs you, it shows up here.{% endif %}</p>
+  </div>
+  {% endif %}
+</form>
+
+{% if page.paginator.num_pages > 1 %}
+<nav class="sc-pager" aria-label="Pages">
+  {% if page.has_previous %}<a class="sc-btn sc-btn--sm" href="?{{ querystring }}&page={{ page.previous_page_number }}"><i class="ph ph-caret-left"></i>Newer</a>{% endif %}
+  <span>Page {{ page.number }} of {{ page.paginator.num_pages }} · {{ page.paginator.count }} in all</span>
+  {% if page.has_next %}<a class="sc-btn sc-btn--sm" href="?{{ querystring }}&page={{ page.next_page_number }}">Older<i class="ph ph-caret-right"></i></a>{% endif %}
+</nav>
+{% elif rows %}<p class="sc-pager"><span>{{ page.paginator.count }} in all</span></p>{% endif %}
+{% endblock %}

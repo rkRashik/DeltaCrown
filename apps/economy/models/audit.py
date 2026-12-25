@@ -30,6 +30,7 @@ class FortressAuditLog(models.Model):
     class Action(models.TextChoices):
         MINT_TO_TREASURY  = "MINT_TO_TREASURY",  "Minted to Treasury"
         AIRDROP           = "AIRDROP",           "Direct Airdrop"
+        CLAWBACK          = "CLAWBACK",          "Coins Taken Back"
         BULK_AIRDROP      = "BULK_AIRDROP",      "Bulk Airdrop"
         APPROVE_TOPUP     = "APPROVE_TOPUP",     "Top-Up Approved"
         REJECT_TOPUP      = "REJECT_TOPUP",      "Top-Up Rejected"

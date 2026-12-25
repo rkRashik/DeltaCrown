@@ -432,6 +432,7 @@ INSTALLED_APPS = [
     "apps.challenges",  # Phase B: Challenge Hub (wager matches, bounties)
     "apps.contracts",   # Crown Contracts (self-challenge missions)
     "apps.royale",      # Crown Royale (paid Battle Royale lobbies)
+    "apps.staffconsole",  # Staff console at /staff/ and the real-visitor counter
     "apps.mobile_api",  # Mobile API v1 chassis (Flutter client)
     "channels",
 
@@ -1683,6 +1684,9 @@ ALLOWED_DOCUMENT_TYPES = [
 # -----------------------------------------------------------------------------
 # Master switch: enables all moderation enforcement when True
 # Default: False (no behavior change until explicitly enabled)
+# OwnLobby Control and the Database ask every staff member for an authenticator-app code once per session.
+CONTROL_REQUIRE_2FA = os.getenv("CONTROL_REQUIRE_2FA", "true").lower() != "false"
+
 MODERATION_ENFORCEMENT_ENABLED = os.getenv('MODERATION_ENFORCEMENT_ENABLED', 'False').lower() == 'true'
 
 # WebSocket enforcement: blocks CONNECT for banned/suspended users
@@ -1828,7 +1832,7 @@ from django.templatetags.static import static as static_url
 
 if _HAS_UNFOLD:
     UNFOLD = {
-    "SITE_TITLE": BRAND["name"] + " Admin",
+    "SITE_TITLE": BRAND["name"] + " Database",
     "SITE_HEADER": BRAND["name"],
     "SITE_SUBHEADER": "Staff console",
     "SITE_URL": "/",
@@ -1903,14 +1907,14 @@ if _HAS_UNFOLD:
                 "title": "Daily work",
                 "items": [
                     {
-                        "title": "Dashboard",
+                        "title": "Back to Control",
                         "icon": "dashboard",
-                        "link": reverse_lazy("admin:index"),
+                        "link": reverse_lazy("control:overview"),
                     },
                     {
-                        "title": "Competitive operations",
-                        "icon": "sports_mma",
-                        "link": reverse_lazy("competitive_operations_admin"),
+                        "title": "Database home",
+                        "icon": "database",
+                        "link": "/admin/?db=1",
                     },
                     {
                         "title": "Tournaments",
@@ -1989,11 +1993,6 @@ if _HAS_UNFOLD:
                         "title": "Registrations",
                         "icon": "how_to_reg",
                         "link": reverse_lazy("admin:tournaments_registration_changelist"),
-                    },
-                    {
-                        "title": "Add player",
-                        "icon": "person_add",
-                        "link": reverse_lazy("admin_add_player"),
                     },
                     {
                         "title": "Matches",
@@ -2537,6 +2536,5 @@ if _HAS_UNFOLD:
     # ---------------------------------------------------------------------------
     # Dashboard callback (Phase 1.5.2)
     # ---------------------------------------------------------------------------
-    "DASHBOARD_CALLBACK": "deltacrown.admin_callbacks.dashboard_callback",
     "STYLES": [lambda request: static_url("ownlobby/admin.css")],
 }

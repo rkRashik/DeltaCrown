@@ -78,3 +78,6 @@ LOGGING = {
         },
     },
 }
+
+# Staff two-step sign-in is tested on its own; other tests sign staff in directly.
+CONTROL_REQUIRE_2FA = False
