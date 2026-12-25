@@ -25,6 +25,7 @@ from apps.tournaments.services.clip_submission_service import client_ip
 from deltacrown.admin_callbacks import _needs_action
 
 from .models import DailyVisit
+from .sections import BY_KEY, SECTIONS, resolve
 
 BOT_UA = re.compile(
     r"bot|crawl|spider|slurp|preview|headless|lighthouse|python|curl|wget|httpclient|okhttp|"
@@ -98,32 +99,26 @@ def _visitors(today):
     }
 
 
-TOOLS = [
-    # (group, label, icon, url name, permission needed)
-    ("Events", "Tournaments", "trophy", "admin:tournaments_tournament_changelist", "tournaments.view_tournament"),
-    ("Events", "Registrations", "user-check", "admin:tournaments_registration_changelist", "tournaments.view_registration"),
-    ("Events", "Matches", "sword", "admin:tournaments_match_changelist", "tournaments.view_match"),
-    ("Events", "Add a player", "user-plus", "admin_add_player", "tournaments.add_registration"),
-    ("Money", "Payment checks", "receipt", "admin:tournaments_paymentverification_changelist", "tournaments.view_paymentverification"),
-    ("Money", "Withdrawals", "hand-coins", "admin:economy_withdrawalrequest_changelist", "economy.view_withdrawalrequest"),
-    ("People", "Users", "user", "admin:accounts_user_changelist", "accounts.view_user"),
-    ("People", "Teams", "users-three", "admin:organizations_team_changelist", "organizations.view_team"),
-    ("People", "Organizations", "buildings", "admin:organizations_organization_changelist", "organizations.view_organization"),
-    ("People", "Game passports", "identification-card", "game_passport_admin:dashboard", "user_profile.view_gameprofile"),
-    ("Safety", "Reports", "flag", "admin:moderation_abusereport_changelist", "moderation.view_abusereport"),
-    ("Safety", "Disputes", "gavel", "admin:tournaments_disputerecord_changelist", "tournaments.view_disputerecord"),
-    ("Safety", "Sanctions", "prohibit", "admin:moderation_moderationsanction_changelist", "moderation.view_moderationsanction"),
-]
-
-
 def nav_groups(user):
-    """Menu for this person: only the tools their role may open."""
+    """Menu for this person: only the sections their role may open."""
     groups = {}
-    for group, label, icon, name, perm in TOOLS:
-        url = _link(name) if user.has_perm(perm) else ""
-        if url:
-            groups.setdefault(group, []).append({"label": label, "icon": icon, "url": url})
-    return list(groups.items())
+    for section in SECTIONS:
+        if user.has_perm(section.perm):
+            groups.setdefault(section.group, []).append(
+                {"key": section.key, "label": section.title, "icon": section.icon, "url": reverse("control:section", args=[section.key])})
+    if user.has_perm("tournaments.add_registration") and user.has_perm("accounts.add_user"):
+        groups.setdefault("Events", []).append(
+            {"key": "add_player", "label": "Add a player", "icon": "user-plus", "url": reverse("control:add_player")})
+    if user.is_superuser:  # coin wallets and payouts live in Fortress, which is super admin only
+        groups.setdefault("Money", []).append(
+            {"key": "fortress", "label": "Wallets and payouts", "icon": "vault", "url": _link("economy:fortress_dashboard")})
+    order = ["Events", "Money", "People", "Safety"]
+    return sorted(groups.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else 99)
+
+
+def _chrome(request, active=""):
+    """What every Control page needs for its menu."""
+    return {"nav": nav_groups(request.user), "active": active, "can_open_database": request.user.is_superuser}
 
 
 def staff_required(view):
@@ -141,15 +136,17 @@ def staff_required(view):
 @staff_required
 def admin_entry(request):
     """/admin/ is the one door: Control for everyone on staff; ?db=1 opens the Database home."""
-    if request.GET.get("db") is not None:
+    if request.GET.get("db") is not None and request.user.is_superuser:
         return admin.site.admin_view(admin.site.index)(request)
     return redirect("control:overview")
 
 
 def admin_login(request):
     """Django admin sign-in goes through the site sign-in, which is rate limited."""
-    if request.user.is_authenticated and not request.user.is_staff:
-        raise Http404
+    if request.user.is_authenticated:
+        if not request.user.is_staff:
+            raise Http404
+        return redirect("control:overview")  # staff who are not super admins work in Control, not the Database
     return redirect_to_login(request.GET.get("next") or reverse("control:overview"), reverse("account:login"))
 
 
@@ -192,8 +189,243 @@ def overview(request):
         "matches": matches,
         "new_users": new_users,
         "recent_users": User.objects.order_by("-date_joined").only("username", "date_joined")[:6],
-        "nav": nav_groups(request.user),
-        "can_open_database": request.user.is_superuser or bool(admin.site.get_app_list(request)),
+        **_chrome(request, "overview"),
         "create_url": _link("tournaments:create"),
     }
     return render(request, "staffconsole/overview.html", context)
+
+
+# ── sections: list, detail, actions ──────────────────────────────────────
+
+TONES = {
+    "good": {"verified", "confirmed", "completed", "resolved_for_submitter", "resolved_for_opponent", "resolved", "active",
+             "approved", "auto_approved", "true", "registration_open", "published"},
+    "warn": {"pending", "submitted", "needs_review", "payment_submitted", "open", "under_review", "triaged", "scheduled",
+             "check_in", "ready", "pending_result", "draft", "registration_closed", "unverified", "suspend", "mute"},
+    "bad": {"rejected", "cancelled", "disputed", "flagged", "failed", "escalated", "ban", "deleted", "suspended",
+            "disbanded", "forfeit", "expired", "refunded", "false", "withdrawn", "disqualified"},
+    "live": {"live"},
+}
+
+
+def _tone(raw):
+    raw = str(raw).lower()
+    return next((tone for tone, values in TONES.items() if raw in values), "")
+
+
+def _cell(obj, col):
+    """A value ready for the template: text, kind, and for badges a tone."""
+    value = resolve(obj, col.path)
+    out = {"kind": col.kind, "text": "", "tone": ""}
+    if col.kind == "image":
+        try:
+            out["url"] = value.url if value else ""
+        except ValueError:  # a file field with no file
+            out["url"] = ""
+        return out
+    if value in (None, ""):
+        out["text"] = "—"
+        out["empty"] = True
+        return out
+    if col.kind == "badge":
+        display = getattr(obj, f"get_{col.path}_display", None) if isinstance(col.path, str) else None
+        out["text"] = display() if display else str(value).replace("_", " ").capitalize()
+        out["tone"] = _tone(value)
+    elif col.kind == "date":
+        local = timezone.localtime(value, ZoneInfo(settings.TIME_ZONE)) if hasattr(value, "tzinfo") and value.tzinfo else value
+        out["text"] = local.strftime("%d %b %Y, %I:%M %p").replace(" 0", " ") if hasattr(local, "hour") else local.strftime("%d %b %Y")
+    elif col.kind == "bool":
+        out["text"] = "Yes" if value else "No"
+        out["tone"] = "good" if value else ""
+    elif col.kind == "money":
+        out["text"] = f"{value:,.0f}" if value == int(value) else f"{value:,.2f}"
+    else:
+        out["text"] = str(value)
+    return out
+
+
+def _section(request, key):
+    section = BY_KEY.get(key)
+    if section is None or not request.user.has_perm(section.perm):
+        raise Http404
+    return section
+
+
+def _filters(request, section, Model):
+    """Filter groups for the page, and the lookups they add to the query."""
+    groups, lookups = [], {}
+    for param, label, field_name in section.filters:
+        field = Model._meta.get_field(field_name)
+        if field.choices:
+            options = [(str(value), str(text)) for value, text in field.choices]
+        else:  # booleans
+            options = [("True", "Yes"), ("False", "No")]
+        default = section.default.get(param, "")
+        value = request.GET.get(param, default)
+        if value and value != "all":
+            values = value.split(",")
+            if not field.choices:
+                values = [v == "True" for v in values]
+            lookups[f"{field_name}__in"] = values
+        groups.append({"param": param, "label": label, "value": value if value != "all" else "",
+                       "default": default, "options": options,
+                       "current": dict(options).get(value, "")})  # one chosen option, shown on the "More" menu
+    return groups, lookups
+
+
+@staff_required
+def section_list(request, key):
+    from functools import reduce
+    from operator import or_
+    from django.core.paginator import Paginator
+
+    section = _section(request, key)
+    Model = section.get_model()
+    qs = Model._default_manager.all()
+    if section.related:
+        qs = qs.select_related(*section.related)
+    groups, lookups = _filters(request, section, Model)
+    if lookups:
+        qs = qs.filter(**lookups)
+    q = request.GET.get("q", "").strip()
+    if q and section.search:
+        qs = qs.filter(reduce(or_, (Q(**{f"{f}__icontains": q}) for f in section.search)))
+    page = Paginator(qs.order_by(*section.order), 25).get_page(request.GET.get("page"))
+    bulk = [a for a in section.actions if request.user.has_perm(a.perm)]
+    rows = [{
+        "pk": obj.pk,
+        "url": reverse("control:section_detail", args=[key, obj.pk]),
+        "cells": [{"label": col.label, **_cell(obj, col)} for col in section.columns],
+        "can_act": any(a.when(obj) for a in bulk),
+    } for obj in page]
+    keep = request.GET.copy()
+    keep.pop("page", None)
+    return render(request, "staffconsole/section_list.html", {
+        **_chrome(request, key), "section": section, "rows": rows, "page": page, "groups": groups, "q": q,
+        "bulk": bulk, "bulk_reason": any(a.reason for a in bulk), "querystring": keep.urlencode(),
+    })
+
+
+@staff_required
+def section_detail(request, key, pk):
+    from django.shortcuts import get_object_or_404
+
+    section = _section(request, key)
+    Model = section.get_model()
+    qs = Model._default_manager.all()
+    if section.related:
+        qs = qs.select_related(*section.related)
+    obj = get_object_or_404(qs, pk=pk)
+    fields = [{"label": col.label, **_cell(obj, col)} for col in section.detail]
+    actions = [a for a in section.actions if request.user.has_perm(a.perm) and a.when(obj)]
+    return render(request, "staffconsole/section_detail.html", {
+        **_chrome(request, key), "section": section, "obj": obj, "title": resolve(obj, section.title_path),
+        "fields": [f for f in fields if f["kind"] != "image"],
+        "images": [f for f in fields if f["kind"] == "image" and f["url"]],
+        "actions": actions,
+        "needs_reason": " or ".join(f"“{a.label}”" for a in actions if a.reason),
+        "links": [(label, url) for label, url in section.links(obj) if url],
+        "database_url": _admin_change_url(obj) if request.user.is_superuser else "",
+    })
+
+
+def _admin_change_url(obj):
+    meta = obj._meta
+    return _link(f"admin:{meta.app_label}_{meta.model_name}_change", obj.pk) if hasattr(obj, "pk") else ""
+
+
+def _run(request, section, action, obj, reason):
+    """Run one action and record it in the admin history, so staff work stays auditable."""
+    message = action.run(request, obj, reason)
+    model_admin = admin.site._registry.get(type(obj))
+    if model_admin is not None:
+        try:
+            model_admin.log_change(request, obj, f"Control: {action.label}" + (f" ({reason})" if reason else ""))
+        except Exception:  # the history entry must never undo work that already succeeded
+            pass
+    return message
+
+
+@staff_required
+@require_POST
+def section_action(request, key, name):
+    """Run an action on one item (from its page) or on many (ticked on the list)."""
+    from django.contrib import messages
+    from django.core.exceptions import PermissionDenied, ValidationError
+    from django.db import transaction
+
+    section = _section(request, key)
+    action = next((a for a in section.actions if a.key == name), None)
+    if action is None or not request.user.has_perm(action.perm):
+        raise Http404
+    reason = request.POST.get("reason", "").strip()[:500]
+    back = request.POST.get("next") or reverse("control:section", args=[key])
+    if not back.startswith("/control/"):
+        back = reverse("control:section", args=[key])
+    if action.reason and not reason:
+        messages.error(request, f"Say why before you choose “{action.label}”. The player sees it.")
+        return redirect(back)
+    ids = [i for i in request.POST.getlist("ids") if i.isdigit()][:100]
+    if not ids:
+        messages.error(request, "Pick at least one row first.")
+        return redirect(back)
+    done, failed = 0, []
+    for obj in section.get_model()._default_manager.filter(pk__in=ids):
+        if not action.when(obj):
+            failed.append(f"{obj}: not possible in its current state")
+            continue
+        try:
+            with transaction.atomic():
+                last = _run(request, section, action, obj, reason)
+            done += 1
+        except (ValidationError, ValueError, PermissionDenied) as exc:
+            text = "; ".join(exc.messages) if isinstance(exc, ValidationError) else str(exc)
+            failed.append(f"{obj}: {text or 'not allowed'}")
+    if done:
+        messages.success(request, last if done == 1 else f"{action.label}: done for {done}.")
+    for line in failed[:5]:
+        messages.error(request, line)
+    return redirect(back)
+
+
+@staff_required
+def add_player(request):
+    """Add a player (new or existing) to a team and/or a tournament in one form."""
+    from apps.organizations.models import Team
+    from apps.tournaments.models import Tournament
+    from apps.tournaments.services import player_enrollment
+
+    if not (request.user.has_perm("tournaments.add_registration") and request.user.has_perm("accounts.add_user")):
+        raise Http404
+    closed = (Tournament.COMPLETED, Tournament.CANCELLED, Tournament.ARCHIVED)
+    ctx = {
+        **_chrome(request, "add_player"),
+        # shortcut: full lists in plain selects; switch to a search box when they pass a few hundred rows.
+        "teams": Team.objects.filter(status="ACTIVE").order_by("name").only("id", "name"),
+        "tournaments": Tournament.objects.exclude(status__in=closed).select_related("game")
+                       .order_by("-created_at").only("id", "name", "status", "participation_type", "game__display_name")[:200],
+        "form": request.POST or request.GET,
+    }
+    if request.method == "POST":
+        post = request.POST
+        team = Team.objects.filter(pk=post.get("team")).first() if post.get("team", "").isdigit() else None
+        tournament = (Tournament.objects.select_related("game").filter(pk=post.get("tournament")).first()
+                      if post.get("tournament", "").isdigit() else None)
+        try:
+            result = player_enrollment.enroll(
+                request.user, username=post.get("username", ""), email=post.get("email", ""),
+                team=team, slot=post.get("slot", "STARTER"), tournament=tournament,
+                game_id=post.get("game_id", ""), ign=post.get("ign", ""), confirm=post.get("confirm") == "on",
+            )
+        except player_enrollment.EnrollError as exc:
+            ctx["error"] = str(exc)
+            return render(request, "staffconsole/add_player.html", ctx)
+        reg = result["registration"]
+        query = f"?done={result['user'].pk}&new={int(result['created'])}"
+        query += f"&team={team.pk}&joined={int(bool(result['joined_team']))}" if team else ""
+        query += f"&tournament={tournament.pk}&reg={reg.status if reg else 'exists'}" if tournament else ""
+        return redirect(reverse("control:add_player") + query)
+    done = request.GET.get("done", "")
+    if done.isdigit():
+        ctx["done_user"] = get_user_model().objects.filter(pk=done).first()
+    return render(request, "staffconsole/add_player.html", ctx)

@@ -22,7 +22,6 @@ from apps.siteui.pwa_views import (
 )
 from apps.tournaments.views.quick_join import QuickJoinView
 from apps.tournaments.views.clips import StandaloneClipUploadView
-from apps.tournaments.views.admin_add_player import add_player_view
 from apps.support import views as support_views
 from apps.common import seo_views
 from django.views.generic import RedirectView
@@ -47,6 +46,8 @@ from apps.competition.admin import competition_admin_status
 from apps.staffconsole import views as control_views
 
 admin.site.index_title = "Database"  # the raw Django admin, opened from OwnLobby Control
+# Staff work in OwnLobby Control; the raw Database is for super admins only.
+admin.site.has_permission = lambda request: request.user.is_active and request.user.is_superuser
 
 # User preferences API (consumed by match-room-core.js)
 from apps.user_profile.views.settings_api import get_platform_preferences as _user_prefs_view
@@ -89,7 +90,7 @@ urlpatterns = [
     path("admin/competition/status/",
          staff_member_required(competition_admin_status),
          name="competition_status"),
-    path("admin/players/add/", admin.site.admin_view(add_player_view), name="admin_add_player"),
+    path("admin/players/add/", RedirectView.as_view(pattern_name="control:add_player"), name="admin_add_player"),
 
     # System maintenance panel — before admin catch-all
     path("admin/maintenance/", include(("apps.games.urls_maintenance", "maintenance"), namespace="maintenance")),

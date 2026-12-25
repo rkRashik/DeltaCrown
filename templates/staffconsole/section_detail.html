@@ -1,0 +1,50 @@
+{% extends "staffconsole/base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block heading %}{{ section.title }}{% endblock %}
+{% block content %}
+<a class="sc-back" href="{% url 'control:section' section.key %}"><i class="ph ph-arrow-left"></i>{{ section.title }}</a>
+<header class="sc-head">
+  <div>
+    <h1>{{ title }}</h1>
+  </div>
+  {% if links or database_url %}
+  <div class="sc-head__actions">
+    {% for label, url in links %}<a class="sc-btn" href="{{ url }}">{{ label }}</a>{% endfor %}
+    {% if database_url %}<a class="sc-btn sc-btn--quiet" href="{{ database_url }}"><i class="ph ph-database"></i>Open in Database</a>{% endif %}
+  </div>
+  {% endif %}
+</header>
+
+<div class="sc-detail">
+  <section class="sc-card">
+    <h2 class="sr">Details</h2>
+    <dl class="sc-fields">
+      {% for f in fields %}
+      <div class="sc-field"><dt>{{ f.label }}</dt><dd>{% include "staffconsole/_cell.html" with c=f first=False %}</dd></div>
+      {% endfor %}
+    </dl>
+    {% if images %}
+    <div class="sc-proofs">
+      {% for f in images %}<figure><a href="{{ f.url }}" target="_blank" rel="noopener"><img src="{{ f.url }}" alt="{{ f.label }}" loading="lazy"></a><figcaption>{{ f.label }}</figcaption></figure>{% endfor %}
+    </div>
+    {% endif %}
+  </section>
+
+  <aside class="sc-card sc-act">
+    <h2>What to do</h2>
+    {% if actions %}
+    <form method="post" class="sc-act__form">
+      {% csrf_token %}
+      <input type="hidden" name="ids" value="{{ obj.pk }}">
+      <input type="hidden" name="next" value="{{ request.path }}">
+      {% if needs_reason %}<label class="sc-label" for="sc-reason">Reason <small>needed for {{ needs_reason }}; the player may see it</small></label><textarea id="sc-reason" class="sc-input" name="reason" rows="3" maxlength="500"></textarea>{% endif %}
+      <div class="sc-act__buttons">
+        {% for a in actions %}<button class="sc-btn sc-btn--{{ a.style }}" type="submit" formaction="{% url 'control:section_action' section.key a.key %}">{{ a.label }}</button>{% endfor %}
+      </div>
+    </form>
+    {% else %}
+    <p class="sc-note sc-note--flush">Nothing to decide here. {% if links %}Use the buttons above for anything else.{% endif %}</p>
+    {% endif %}
+  </aside>
+</div>
+{% endblock %}

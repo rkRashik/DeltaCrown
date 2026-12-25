@@ -80,11 +80,11 @@ def test_team_tournament_needs_a_team(admin_user):
 
 
 def test_admin_page_requires_admin_and_adds_player(admin_user, solo):
-    url = reverse('admin_add_player')
+    url = reverse('control:add_player')
     plain = User.objects.create_user(username='plain', email='plain@example.com', password='x')
     client = Client()
     client.force_login(plain)
-    assert client.get(url).status_code == 302  # admin_view sends non-staff to the admin login
+    assert client.get(url).status_code == 404  # Control hides itself from people who are not staff
     client.force_login(admin_user)
     assert client.get(url).status_code == 200
     name = f'newbie{uuid.uuid4().hex[:8]}'  # unique, so rows left by an aborted earlier run cannot turn "new" into "existing"

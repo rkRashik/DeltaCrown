@@ -79,7 +79,7 @@
 
 
   <section class="sc-card" aria-labelledby="users-h">
-    <div class="sc-card__head"><h2 id="users-h">Newest players</h2><a class="sc-link" href="{% url 'admin:accounts_user_changelist' %}">All users</a></div>
+    <div class="sc-card__head"><h2 id="users-h">Newest players</h2><a class="sc-link" href="{% url 'control:section' 'users' %}">All users</a></div>
     <ul class="sc-rows sc-rows--tight">
       {% for u in recent_users %}
         <li><span class="sc-avatar">{{ u.username|first|upper }}</span><span class="sc-rows__main"><a href="{% url 'user_profile:public_profile' u.username %}">{{ u.username }}</a></span><small>{{ u.date_joined|naturaltime }}</small></li>

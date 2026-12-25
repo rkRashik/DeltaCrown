@@ -41,7 +41,7 @@ def test_superuser_sees_everything_and_the_database(client):
     client.force_login(_user("sc_root", superuser=True))
     resp = client.get(reverse("control:overview"))
     assert resp.status_code == 200
-    for text in (b"Needs you", b"Real visitors", b"Withdrawals", b"Super admin", b"?db=1"):
+    for text in (b"Needs you", b"Real visitors", b"Wallets and payouts", b"Super admin", b"?db=1"):
         assert text in resp.content
 
 
@@ -51,7 +51,10 @@ def test_menus_follow_the_role(client):
     resp = client.get(reverse("control:overview"))
     assert resp.status_code == 200
     assert b"Registrations" in resp.content
-    assert b"Withdrawals" not in resp.content and b"Payment checks" not in resp.content
+    for hidden in (b"Wallets and payouts", b"Payment checks", b"?db=1"):
+        assert hidden not in resp.content
+    # Every menu item is a Control page, never the raw Database.
+    assert b'href="/admin/' not in resp.content.split(b"<main")[0]
 
 
 @pytest.mark.django_db
@@ -94,3 +97,58 @@ def test_guest_who_signs_in_is_marked_signed_in(client):
     client.force_login(user)
     client.post(url, {"p": "/"}, HTTP_USER_AGENT=BROWSER, REMOTE_ADDR="10.0.0.9")
     assert DailyVisit.objects.get().user_id == user.pk
+
+
+@pytest.mark.django_db
+def test_sections_follow_the_role_and_database_is_super_admin_only(client):
+    client.force_login(_support_staff())
+    assert client.get(reverse("control:section", args=["registrations"])).status_code == 200
+    assert client.get(reverse("control:section", args=["payments"])).status_code == 404
+    assert client.get(reverse("control:section", args=["nope"])).status_code == 404
+    # Staff who are not super admins are sent back to Control from any Database page.
+    for url in ("/admin/?db=1", "/admin/tournaments/registration/"):
+        resp = client.get(url, follow=True)
+        assert resp.redirect_chain and resp.redirect_chain[-1][0] == reverse("control:overview")
+
+
+@pytest.mark.django_db
+def test_section_action_runs_once_logs_and_checks_permission(client):
+    from django.contrib.admin.models import LogEntry
+    from apps.organizations.models import Organization
+
+    ceo = _user("sc_ceo")
+    org = Organization.objects.create(name="Sc Club", slug="sc-club", ceo=ceo)
+    url = reverse("control:section_action", args=["organizations", "verify"])
+
+    client.force_login(_support_staff())  # may not view organizations
+    assert client.post(url, {"ids": [org.pk]}).status_code == 404
+
+    client.force_login(_user("sc_root4", superuser=True))
+    resp = client.post(url, {"ids": [org.pk], "next": "https://evil.example/"})
+    assert resp.status_code == 302 and resp["Location"] == reverse("control:section", args=["organizations"])
+    org.refresh_from_db()
+    assert org.is_verified
+    assert LogEntry.objects.filter(object_id=str(org.pk), change_message__contains="Control: Verify organization").exists()
+    # Already verified: the action is no longer offered and does nothing.
+    detail = client.get(reverse("control:section_detail", args=["organizations", org.pk]))
+    assert b"Verify organization" not in detail.content
+
+
+@pytest.mark.django_db
+def test_reject_needs_a_reason(client):
+    from apps.user_profile.models import GameProfile
+    from apps.games.models import Game
+
+    player = _user("sc_gamer")
+    game = Game.objects.create(name="Sc Game", slug="sc-game", display_name="Sc Game", short_code="SCG", is_active=True)
+    passport = GameProfile.objects.create(user=player, game=game, ign="abc#1", in_game_name="abc")
+    client.force_login(_user("sc_root5", superuser=True))
+    url = reverse("control:section_action", args=["passports", "flag"])
+
+    client.post(url, {"ids": [passport.pk]})
+    passport.refresh_from_db()
+    assert passport.verification_status != "FLAGGED"
+
+    client.post(url, {"ids": [passport.pk], "reason": "Same ID as another account"})
+    passport.refresh_from_db()
+    assert passport.verification_status == "FLAGGED" and passport.verified_by.username == "sc_root5"
