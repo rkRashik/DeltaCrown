@@ -125,7 +125,7 @@ def career_settings_save(request):
     except ValidationError as e:
         return JsonResponse({
             'success': False,
-            'error': str(e)
+            'error': ' '.join(e.messages)
         }, status=400)
     except Exception as e:
         logger.error(f"Error saving career settings for user {request.user.id}: {e}", exc_info=True)
@@ -249,7 +249,7 @@ def matchmaking_settings_save(request):
     except ValidationError as e:
         return JsonResponse({
             'success': False,
-            'error': str(e)
+            'error': ' '.join(e.messages)
         }, status=400)
     except Exception as e:
         logger.error(f"Error saving matchmaking settings for user {request.user.id}: {e}", exc_info=True)

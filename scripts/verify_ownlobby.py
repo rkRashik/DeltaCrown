@@ -287,6 +287,8 @@ def run(*, collect_static=False):
         ("querySelector('.group\\\\/avatar .cursor-pointer');", "querySelector('.group\\\\/avatar');"),
         ("if (avatarTrigger) avatarTrigger.addEventListener('click', function() {", "if (avatarTrigger) avatarTrigger.addEventListener('click', function(e) {"),
         ("            document.getElementById('avatar-upload').click();", "            if (e.target.id !== 'avatar-upload') document.getElementById('avatar-upload').click();"),
+        # Live Feed save kept only non-stream links, so saving Twitch deleted YouTube (and back).
+        ("            {% if link.platform != 'twitch' and link.platform != 'youtube' %}\n                existingLinks.push({", "            {% if link.platform %}\n                if ('{{ link.platform }}' !== platform) existingLinks.push({"),
         ("const bannerUpload = document.getElementById('banner-upload');\n", "const bannerUpload = document.getElementById('banner-upload'); document.querySelector('.dc-cover-change')?.addEventListener('click', () => bannerUpload?.click());\n"),
     ]:
         before = before.replace(old, new)

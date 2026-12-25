@@ -2327,6 +2327,11 @@
         
         <aside class="hidden lg:flex w-72 bg-z-panel/30 border-r border-white/5 flex-col overflow-y-auto no-scrollbar shrink-0 pb-10">
             <div class="p-6 space-y-8">
+                {% user_avatar_url request.user as side_avatar_url %}
+                <a href="{{ settings_tab_urls.identity }}" class="st-me">
+                    <img src="{{ side_avatar_url }}" alt="" width="44" height="44">
+                    <span><b>{{ user_profile.display_name|default:request.user.username }}</b><span>@{{ request.user.username }}</span></span>
+                </a>
                 
                 <div>
                     <div class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-3 pl-3">Account</div>
@@ -2519,6 +2524,10 @@
                                 </div>
                                 <input type="file" id="avatar-upload" class="hidden" accept="image/*">
                             </div>
+                            <div class="st-cover-meta">
+                                <b>{{ user_profile.display_name|default:request.user.username }}</b>
+                                <span>@{{ request.user.username }} · Tap your photo to change it</span>
+                            </div>
                             <button type="button" class="dc-cover-change hidden">Change cover photo</button>
                         </div>
                     </div>
@@ -2565,7 +2574,7 @@
                         <div class="md:col-span-2">
                             <label class="z-label">Bio <span id="bio-counter" class="text-xs text-gray-400 font-normal">(0 / 160)</span></label>
                             <textarea id="bio-input" name="bio" class="z-input h-24 resize-none" maxlength="160">{{ user_profile.bio|default:'' }}</textarea>
-                            <p class="text-xs text-gray-500 mt-1">Short headline for your hero section (160 characters max)</p>
+                            <p class="text-xs text-gray-500 mt-1">Shown under your name on your profile.</p>
                         </div>
 
                         <!-- KYC Verification Section -->
@@ -4319,18 +4328,18 @@
                         <label class="z-label">Platform</label>
                         <div class="flex gap-4 mt-2 mb-6">
                             <label class="flex items-center gap-3 cursor-pointer bg-white/5 border border-z-purple p-4 rounded-xl w-full hover:bg-white/10 transition">
-                                <input type="radio" name="stream_platform" value="twitch" checked class="accent-z-cyan w-4 h-4">
+                                <input type="radio" name="stream_platform" value="twitch"{% if twitch_link or not youtube_link %} checked{% endif %} class="accent-z-cyan w-4 h-4">
                                 <i class="fa-brands fa-twitch text-[#9146FF] text-xl"></i> 
                                 <span class="font-bold">Twitch</span>
                             </label>
                             <label class="flex items-center gap-3 cursor-pointer bg-white/5 border border-white/10 p-4 rounded-xl w-full opacity-60 hover:opacity-100 transition">
-                                <input type="radio" name="stream_platform" value="youtube" class="accent-z-cyan w-4 h-4">
+                                <input type="radio" name="stream_platform" value="youtube"{% if youtube_link and not twitch_link %} checked{% endif %} class="accent-z-cyan w-4 h-4">
                                 <i class="fa-brands fa-youtube text-[#FF0000] text-xl"></i> 
                                 <span class="font-bold">YouTube</span>
                             </label>
                         </div>
                         <label class="z-label">Channel URL</label>
-                        <input type="url" name="stream_url" class="z-input" placeholder="https://twitch.tv/yourchannel">
+                        <input type="url" name="stream_url" class="z-input" placeholder="https://twitch.tv/yourchannel" value="{% if twitch_link %}{{ twitch_link.url }}{% elif youtube_link %}{{ youtube_link.url }}{% endif %}">
                         <div class="mt-6">
                             <button type="submit" class="bg-z-cyan text-black px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider hover:bg-white transition flex items-center gap-2">
                                 <i class="fa-solid fa-floppy-disk"></i> Save Stream URL
@@ -6922,8 +6931,8 @@
         // Build merged links: preserve existing non-stream links from context
         const existingLinks = [];
         {% for link in social_links %}
-            {% if link.platform != 'twitch' and link.platform != 'youtube' %}
-                existingLinks.push({
+            {% if link.platform %}
+                if ('{{ link.platform }}' !== platform) existingLinks.push({
                     platform: '{{ link.platform }}',
                     url: '{{ link.url|escapejs }}'
                 });
