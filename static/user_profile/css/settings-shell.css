@@ -1,0 +1,267 @@
+/* Settings (/me/settings/): quiet product surface in both themes.
+   Loaded after the page's inline CSS. It restyles only: no ids, names, forms or scripts change.
+   One accent (gold) marks the active section, the primary button, focus and switches. */
+
+body.settings-page-body #settings-page-shell {
+  --st-bg: #0E0F11;
+  --st-side: #121316;
+  --st-surface: #17181B;
+  --st-raised: #1D1E22;
+  --st-field: #111215;
+  --st-line: rgb(255 255 255 / .07);
+  --st-line-2: rgb(255 255 255 / .11);
+  --st-hover: rgb(255 255 255 / .045);
+  --st-text: #F2EFE8;
+  --st-text-2: #B9B3A9;
+  --st-muted: #8A857C;
+  --st-accent: #E2B761;
+  --st-accent-ink: #17120A;
+  --st-accent-soft: rgb(226 183 97 / .12);
+  --st-ring: rgb(226 183 97 / .35);
+  --dc-ios-bg: var(--st-bg);
+  --dc-ios-blue: var(--st-accent);
+  --dc-ios-gold: var(--st-accent);
+  color: var(--st-text);
+}
+html[data-ol-theme="light"] body.settings-page-body #settings-page-shell {
+  --st-bg: #F2F1EE;
+  --st-side: #ECEAE5;
+  --st-surface: #FFFFFF;
+  --st-raised: #FFFFFF;
+  --st-field: #FAF9F7;
+  --st-line: rgb(18 19 20 / .09);
+  --st-line-2: rgb(18 19 20 / .15);
+  --st-hover: rgb(18 19 20 / .045);
+  --st-text: #121314;
+  --st-text-2: #4A453E;
+  --st-muted: #6B655C;
+  --st-accent: #8A5F1E;
+  --st-accent-ink: #FFFFFF;
+  --st-accent-soft: rgb(138 95 30 / .1);
+  --st-ring: rgb(138 95 30 / .28);
+  --dc-ios-surface: #FFFFFF;
+  --dc-ios-surface-raised: #FFFFFF;
+  --dc-ios-field: #FAF9F7;
+  --dc-ios-border: rgb(18 19 20 / .09);
+  --dc-ios-separator: rgb(18 19 20 / .08);
+  --dc-ios-text: #121314;
+  --dc-ios-secondary: #4A453E;
+  --dc-ios-muted: #6B655C;
+}
+
+/* Page ground: no radial glows. */
+html:has(body.settings-page-body), body.settings-page-body, body.settings-page-body #main {
+  background: #0E0F11 !important; background-image: none !important;
+}
+html[data-ol-theme="light"]:has(body.settings-page-body),
+html[data-ol-theme="light"] body.settings-page-body,
+html[data-ol-theme="light"] body.settings-page-body #main { background: #F2F1EE !important; }
+body.settings-page-body #settings-page-shell { background: var(--st-bg) !important; }
+
+/* ── Shared controls ─────────────────────────────────────────── */
+@media (min-width: 1024px) {
+  #settings-page-shell .glass-panel {
+    background: var(--st-surface); border: 1px solid var(--st-line); border-radius: 16px;
+    backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+  }
+}
+#settings-page-shell .z-input {
+  background: var(--st-field); border: 1px solid var(--st-line-2); border-radius: 10px; color: var(--st-text);
+  font-size: 15px; padding: 12px 14px;
+}
+#settings-page-shell .z-input::placeholder { color: var(--st-muted); }
+#settings-page-shell .z-input:hover { border-color: color-mix(in srgb, var(--st-text) 22%, transparent); }
+#settings-page-shell .z-input:focus { border-color: var(--st-accent) !important; box-shadow: 0 0 0 3px var(--st-ring) !important; background: var(--st-field); }
+html[data-ol-theme="light"] #settings-page-shell select.z-input { color-scheme: light; }
+html[data-ol-theme="light"] #settings-page-shell select.z-input option { background: #fff; color: #121314; }
+#settings-page-shell .z-label {
+  text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--st-text-2);
+}
+#settings-page-shell .z-toggle-slider { background-color: color-mix(in srgb, var(--st-text) 22%, transparent); }
+#settings-page-shell .z-toggle-input:checked + .z-toggle-slider { background-color: var(--st-accent) !important; box-shadow: none; }
+#settings-page-shell .z-toggle-input:focus-visible + .z-toggle-slider { box-shadow: 0 0 0 3px var(--st-ring); }
+#settings-page-shell .holo-tip-trigger { color: var(--st-accent); }
+#settings-page-shell .holo-tip-content { background: var(--st-raised); border-color: var(--st-line-2); box-shadow: 0 16px 40px -12px rgb(0 0 0 / .45); }
+#settings-page-shell .holo-tip-content h5 { color: var(--st-text); }
+#settings-page-shell .holo-tip-content p { color: var(--st-text-2); }
+
+/* Small caps labels read as plain sentence case. */
+#settings-page-shell .dc-settings-main .uppercase,
+#settings-page-shell aside .uppercase { text-transform: none !important; letter-spacing: 0 !important; }
+#settings-page-shell aside .uppercase { font-size: 12.5px !important; font-weight: 600 !important; color: var(--st-muted) !important; }
+
+/* One accent: the old cyan, purple and neon gold utilities fold into it. */
+#settings-page-shell :is(.bg-z-cyan, .bg-z-gold) { background-color: var(--st-accent) !important; color: var(--st-accent-ink) !important; box-shadow: none !important; }
+#settings-page-shell :is(.bg-z-cyan, .bg-z-gold) :is(i, span) { color: inherit !important; }
+#settings-page-shell :is(.text-z-cyan, .text-z-gold) { color: var(--st-accent) !important; }
+#settings-page-shell :is(.border-z-cyan, .border-z-gold, .border-z-purple) { border-color: color-mix(in srgb, var(--st-accent) 45%, transparent) !important; }
+#settings-page-shell :is(.bg-z-cyan\/10, .bg-z-cyan\/20, .bg-z-gold\/10, .bg-z-gold\/20, .bg-z-purple\/10, .bg-z-purple\/20) { background-color: var(--st-accent-soft) !important; }
+#settings-page-shell .text-z-purple { color: var(--st-text-2) !important; }
+#settings-page-shell .bg-z-purple { background-color: var(--st-raised) !important; color: var(--st-text) !important; }
+#settings-page-shell :is(.shadow-neon-cyan, [class*="shadow-z-"]) { box-shadow: none !important; }
+
+/* Buttons that submit or confirm */
+#settings-page-shell :is(button, a).bg-z-cyan:hover, #settings-page-shell :is(button, a).bg-z-gold:hover { filter: brightness(1.06); background-color: var(--st-accent) !important; }
+#settings-page-shell :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--st-accent); outline-offset: 2px; }
+
+/* ── Desktop shell ───────────────────────────────────────────── */
+@media (min-width: 1024px) {
+  #settings-page-shell > header { background: var(--st-bg) !important; border-bottom: 1px solid var(--st-line) !important; backdrop-filter: none; height: 60px; }
+  #settings-page-shell > header #header-tab-label { color: var(--st-text) !important; font-weight: 650; }
+  #settings-page-shell > header a[href] { background: var(--st-hover) !important; border-color: var(--st-line) !important; color: var(--st-text-2) !important; }
+  #save-all-btn {
+    background: var(--st-accent) !important; color: var(--st-accent-ink) !important; box-shadow: none !important;
+    text-transform: none !important; letter-spacing: 0 !important; font-size: 14px !important; font-weight: 650 !important;
+    padding: 9px 18px !important; border-radius: 10px !important;
+  }
+  #save-all-btn:hover { filter: brightness(1.06); }
+  #save-all-btn:disabled { opacity: .45; filter: none; cursor: not-allowed; }
+
+  #settings-page-shell aside { background: var(--st-side) !important; border-right: 1px solid var(--st-line) !important; width: 17.5rem; }
+  #settings-page-shell aside > div { padding: 22px 14px !important; }
+  #settings-page-shell .nav-btn {
+    position: relative; padding: 9px 12px; border-radius: 9px; border-left: 0; gap: 12px; min-height: 40px;
+    color: var(--st-text-2); font-size: 14px; font-weight: 500; box-shadow: none;
+  }
+  #settings-page-shell .nav-btn i { color: var(--st-muted); width: 18px; transition: color .15s; }
+  #settings-page-shell .nav-btn:hover { background: var(--st-hover); color: var(--st-text); }
+  #settings-page-shell .nav-btn:hover i { color: var(--st-text-2); }
+  #settings-page-shell .nav-btn.active { background: var(--st-hover); color: var(--st-text); font-weight: 600; box-shadow: none; }
+  #settings-page-shell .nav-btn.active::before {
+    content: ""; position: absolute; left: -14px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--st-accent);
+  }
+  #settings-page-shell .nav-btn.active i { color: var(--st-accent); filter: none; }
+
+  #settings-page-shell .dc-settings-main { background: var(--st-bg); }
+  #settings-page-shell .tab-section.active:not(#tab-passports) { max-width: 52rem; }
+  #settings-page-shell .tab-section > h1, #settings-page-shell .tab-section h2.text-3xl, #settings-page-shell .tab-section h2.text-2xl {
+    letter-spacing: -.015em; color: var(--st-text);
+  }
+  #settings-page-shell .dc-settings-main .rounded-3xl { border-radius: 16px !important; }
+  /* Section cards: flat surface, thin line, no glow. */
+  #settings-page-shell .dc-settings-main :is(.rounded-3xl, .rounded-2xl).border { border-color: var(--st-line) !important; }
+}
+
+/* ── Phone: same single accent ───────────────────────────────── */
+@media (max-width: 1023.98px) {
+  #settings-page-shell .dc-mobile-index-back,
+  #settings-page-shell .dc-mobile-settings-back,
+  #tab-identity .dc-cover-change,
+  #tab-identity [class*="group/avatar"]::after { color: var(--st-accent) !important; }
+  #settings-page-shell .dc-mobile-profile-edit,
+  #tab-identity [class*="group/avatar"]::before { background: var(--st-accent) !important; color: var(--st-accent-ink) !important; }
+  #settings-page-shell .dc-mobile-completion-fill { background: var(--st-accent) !important; }
+  #settings-page-shell .dc-mobile-settings-savebar button,
+  #identity-form .dc-mobile-identity-submit button,
+  #tab-billing #verify-pin-btn { background: var(--st-accent) !important; color: var(--st-accent-ink) !important; }
+  #settings-page-shell .dc-settings-main .z-input:focus { border-color: var(--st-accent) !important; }
+  #settings-page-shell .dc-settings-main .bg-z-cyan { background-color: var(--st-accent) !important; }
+  #settings-page-shell .dc-settings-main .text-z-cyan { color: var(--st-accent) !important; }
+  #settings-page-shell .dc-mobile-row-icon.is-blue { background: var(--st-accent) !important; color: var(--st-accent-ink) !important; }
+}
+
+/* ── Light theme, phone layout ───────────────────────────────── */
+@media (max-width: 1023.98px) {
+  html[data-ol-theme="light"] #settings-page-shell,
+  html[data-ol-theme="light"] #settings-page-shell.mobile-settings-detail-mode .dc-settings-main { background: #F2F1EE !important; color: #121314; }
+  html[data-ol-theme="light"] :is(
+    .dc-mobile-row-group, .dc-mobile-profile-card, #identity-form, #notifications-form > .glass-panel, #tab-security #session-info,
+    #tab-privacy form > .glass-panel > .flex.items-center.justify-between, #tab-security #dob-form, #tab-security #dob-form > div,
+    #career-form > .grid, .dc-settings-main .rounded-3xl, #tab-inventory > .glass-panel, #gp-add-grid,
+    #tab-billing > .glass-panel:nth-of-type(2) > .mb-6
+  ) { background: #FFFFFF !important; border-color: rgb(18 19 20 / .09) !important; box-shadow: 0 1px 2px rgb(18 19 20 / .04) !important; }
+  html[data-ol-theme="light"] :is(
+    .dc-mobile-settings-link, .dc-mobile-settings-detail-bar, .dc-mobile-settings-savebar,
+    #identity-form > div, #tab-security .glass-panel .flex.items-center.gap-4, #tab-security #dob-form > div,
+    #gp-add-grid > .gp-add-card, #activeRosterGrid .mt-auto, #notifications-form .flex.items-center.justify-between
+  ) { border-color: rgb(18 19 20 / .08) !important; }
+  html[data-ol-theme="light"] :is(
+    .dc-mobile-settings-title, .dc-mobile-profile-name, .dc-mobile-settings-link, .dc-mobile-row-label,
+    .dc-mobile-settings-current-title, .dc-mobile-row-icon, .dc-mobile-profile-card.active,
+    .dc-settings-main .z-input, #identity-form .z-input, #notifications-form .z-input, #tab-security .font-bold,
+    #tab-recruitment input.peer:checked + div, #career-form input.peer + div span, #tab-inventory #inventory-sort,
+    #outgoing-requests-list .font-bold, #tab-billing > .glass-panel:first-of-type h1, #activeRosterGrid h3, #gp-add-grid h4,
+    #outgoing-requests-content > .flex.gap-2 > button.bg-white\/10
+  ) { color: #121314 !important; }
+  html[data-ol-theme="light"] #settings-page-shell.mobile-settings-detail-mode .tab-section :is(h4, .text-slate-300) { color: #121314 !important; }
+  html[data-ol-theme="light"] #settings-page-shell.mobile-settings-detail-mode .tab-section :is(h3, p, .text-slate-500) { color: #6B655C !important; }
+  html[data-ol-theme="light"] :is(.dc-mobile-row-meta, .dc-mobile-group-label, .dc-mobile-caret, #identity-form .z-label span,
+    #notifications-form > .glass-panel > h3, #notifications-form > .glass-panel > h3 i, #notifications-form > .glass-panel > p, #notifications-form .z-label,
+    #tab-privacy form > .glass-panel > h3, #tab-security #dob-form .z-label, #tab-inventory > .glass-panel h3, #tab-inventory > .glass-panel h3 i,
+    #tab-passports .dc-mobile-passports-lede, #tab-passports section h2, #activeRosterGrid span.text-\[10px\]) { color: #6B655C !important; }
+  html[data-ol-theme="light"] .dc-settings-main .z-label { color: #4A453E !important; }
+  html[data-ol-theme="light"] :is(.dc-mobile-row-icon, .dc-mobile-badge, #notifications-form .flex.items-center.justify-between,
+    #outgoing-requests-content > .flex.gap-2 > button, #outgoing-requests-list > p, #outgoing-requests-list .grid.grid-cols-2) {
+    background: rgb(18 19 20 / .05) !important; border-color: rgb(18 19 20 / .08) !important;
+  }
+  html[data-ol-theme="light"] .dc-mobile-badge { color: #4A453E !important; }
+  html[data-ol-theme="light"] :is(.dc-settings-main .z-input, #notifications-form .z-input, #tab-security .z-input, #tab-billing #pin-setup-form .z-input, #tab-inventory #inventory-sort) {
+    background: #FAF9F7 !important; border-color: rgb(18 19 20 / .15) !important; box-shadow: none !important;
+  }
+  html[data-ol-theme="light"] .dc-mobile-settings-savebar,
+  html[data-ol-theme="light"] .dc-mobile-settings-detail-bar { background: rgb(242 241 238 / .92) !important; }
+  html[data-ol-theme="light"] .dc-mobile-completion-track { background: rgb(18 19 20 / .08) !important; box-shadow: none !important; }
+}
+
+/* ── Light theme, desktop extras the shared map does not reach ─ */
+html[data-ol-theme="light"] #settings-page-shell .nav-btn.active { background: rgb(18 19 20 / .055); }
+@media (min-width: 1024px) { html[data-ol-theme="light"] #settings-page-shell .glass-panel { box-shadow: 0 1px 2px rgb(18 19 20 / .04); } }
+html[data-ol-theme="light"] #settings-page-shell :is(.bg-z-bg\/95, .bg-z-panel\/30, .bg-z-panel) { background-color: var(--st-side) !important; }
+html[data-ol-theme="light"] #settings-page-shell .border-z-panel { border-color: var(--st-line) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  #settings-page-shell .tab-section { animation: none; }
+}
+
+/* Round 2: quieter avatar ring, neutral info notes, sentence-case phone groups, readable phone profile meta. */
+#settings-page-shell .holo-ring { background: none; filter: none; animation: none; box-shadow: 0 0 0 2px var(--st-accent); }
+#settings-page-shell .dc-settings-main .bg-blue-500\/10.border-blue-500\/30 { background: var(--st-surface) !important; border-color: var(--st-line) !important; }
+#settings-page-shell .dc-settings-main .bg-blue-500\/10.border-blue-500\/30 > i { color: var(--st-accent) !important; }
+#settings-page-shell .dc-settings-main .bg-blue-500\/10.border-blue-500\/30 a { color: var(--st-accent) !important; }
+#settings-page-shell .dc-mobile-group-label { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--st-muted); }
+html[data-ol-theme="light"] #settings-page-shell :is(.dc-mobile-profile-meta, .dc-mobile-completion-next) { color: #6B655C !important; }
+html[data-ol-theme="light"] #settings-page-shell .dc-mobile-completion-label { color: #4A453E !important; }
+
+/* Round 3 */
+#settings-page-shell .z-toggle-input:checked + .z-toggle-slider:before { background-color: #fff !important; }
+@media (max-width: 1023.98px) {
+  html body #settings-page-shell.mobile-settings-detail-mode .tab-section h3,
+  html body #settings-page-shell :is(#notifications-form > .glass-panel > h3, #tab-security > .glass-panel > h3, #tab-privacy form > .glass-panel > h3) {
+    text-transform: none !important; letter-spacing: 0 !important; font-size: 13.5px !important; font-weight: 650 !important;
+  }
+  html[data-ol-theme="light"] :is(#tab-security #change-password-form, #tab-security #change-password-form > div) {
+    background: #FFFFFF !important; border-color: rgb(18 19 20 / .08) !important; box-shadow: 0 1px 2px rgb(18 19 20 / .04) !important;
+  }
+  html[data-ol-theme="light"] #tab-security #change-password-form .z-label { color: #4A453E !important; }
+}
+html[data-ol-theme="light"] #settings-page-shell #tab-security .text-white { color: #121314 !important; }
+#settings-page-shell .dc-settings-main .bg-cyan-500\/10 { background: var(--st-accent-soft) !important; border-color: color-mix(in srgb, var(--st-accent) 25%, transparent) !important; }
+#settings-page-shell .dc-settings-main .bg-cyan-500\/10 :is(i, a) { color: var(--st-accent) !important; }
+@media (max-width: 1023.98px) {
+  /* Phone wrappers carry a dark drop shadow that reads as a grey band on paper. */
+  html[data-ol-theme="light"] #settings-page-shell .tab-section .glass-panel { box-shadow: none !important; }
+  html[data-ol-theme="light"] #tab-billing > .glass-panel:first-of-type {
+    background-image: linear-gradient(145deg, #FFFFFF, #FBF6EC) !important; border-color: rgb(138 95 30 / .18) !important;
+  }
+  html[data-ol-theme="light"] #tab-billing > .glass-panel:first-of-type :is(h1, .text-white) { color: #121314 !important; }
+  html[data-ol-theme="light"] #tab-billing > .glass-panel:first-of-type :is(.uppercase, p, .text-gray-400) { color: #6B655C !important; }
+  html[data-ol-theme="light"] #tab-billing > .glass-panel:first-of-type a:not(.bg-z-gold):not(.bg-z-cyan) { color: #121314 !important; background: rgb(18 19 20 / .05) !important; }
+}
+@media (max-width: 1023.98px) {
+  html[data-ol-theme="light"] #tab-billing > .glass-panel:first-of-type :is(.bg-z-gold, .bg-z-cyan) { color: #FFFFFF !important; }
+  #tab-billing > .glass-panel:first-of-type .uppercase { text-transform: none !important; letter-spacing: 0 !important; }
+}
+
+/* Game passports in light: the partial and its cards are dark-only, so restyle them here (partial itself is frozen). */
+html[data-ol-theme="light"] #tab-passports :is(.liquid-glass, .gp-glass-panel) {
+  background: #FFFFFF !important; border-color: rgb(18 19 20 / .09) !important; box-shadow: 0 1px 2px rgb(18 19 20 / .04) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html[data-ol-theme="light"] #tab-passports .bg-\[\#0A0F1A\] { background: #FFFFFF !important; }
+html[data-ol-theme="light"] #tab-passports .game-glow::before, html[data-ol-theme="light"] #tab-passports .game-glow::after { opacity: .18 !important; }
+html[data-ol-theme="light"] #settings-page-shell :is(.text-slate-200, .text-slate-300) { color: #4A453E !important; }
+html[data-ol-theme="light"] #settings-page-shell :is(.text-slate-400, .text-slate-500) { color: #6B655C !important; }
+html[data-ol-theme="light"] #settings-page-shell :is(.text-teal-300, .text-teal-400) { color: #0E7F62 !important; }
+html[data-ol-theme="light"] #settings-page-shell .text-red-300 { color: #B42318 !important; }
+html[data-ol-theme="light"] #tab-passports .pointer-events-none.fixed.inset-0 { display: none; }
+html[data-ol-theme="light"] #settings-page-shell #activeRosterGrid { border-color: rgb(18 19 20 / .09) !important; }

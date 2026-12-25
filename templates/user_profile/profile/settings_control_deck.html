@@ -2,7 +2,8 @@
 {% load static dc_avatar %}
 
 {% block title %}Settings | {{ brand.name }}{% endblock %}
-{% block body_class %}settings-page-body{% endblock %}
+{% block body_class %}settings-page-body ol-lightmap{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 
 {% block extra_head %}
 <!-- CSRF token for JS (works even with CSRF_COOKIE_HTTPONLY=True) -->
@@ -2290,6 +2291,8 @@
         }
     }
 </style>
+<link rel="stylesheet" href="{% static 'siteui/css/ol-light-map.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'user_profile/css/settings-shell.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block content %}
