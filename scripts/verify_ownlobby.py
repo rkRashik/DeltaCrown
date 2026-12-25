@@ -298,7 +298,11 @@ def run(*, collect_static=False):
     scripts = r"<script\b[^>]*>.*?</script\s*>"
     contracts["inline_script_behavior"] = re.findall(scripts, before, re.S) == re.findall(scripts, after, re.S)
     for name in ["apps/user_profile/urls.py", "static/user_profile/js/oauth_linked_accounts.js", "templates/user_profile/profile/settings/partials/_game_passports.html"]:
-        contracts[name] = original(name) == (ROOT / name).read_text(encoding="utf-8-sig")
+        base = original(name)
+        if name.endswith("_game_passports.html"):
+            # Owner-approved heading text only (2026-12-25): no ids, scripts or markup change.
+            base = base.replace('mb-3">PLAYER HUB <i class="fa-solid', 'mb-3">Game passports <i class="fa-solid')
+        contracts[name] = base == (ROOT / name).read_text(encoding="utf-8-sig")
     report["settings_contracts"] = contracts
     report["new_failures"] += [f"Settings contract changed: {key}" for key, ok in contracts.items() if not ok]
     migrations = [name for name in changed if "migrations" in Path(name).parts]

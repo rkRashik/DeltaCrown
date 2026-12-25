@@ -111,7 +111,7 @@ def request_delete_otp(request):
             'EMAIL_REQUIRED',
             'A verified account email is required before requesting a disconnect code.',
             status=400,
-            metadata={'support_email': 'support@deltacrown.gg'}
+            metadata={'support_email': 'support@ownlobby.com'}
         )
 
     # Check resend cooldown (60 seconds)
@@ -159,7 +159,7 @@ def request_delete_otp(request):
             'Email service is temporarily unavailable. Please try again in a minute.',
             status=503,
             metadata={
-                'support_email': 'support@deltacrown.gg',
+                'support_email': 'support@ownlobby.com',
                 'retryable': True,
             }
         )
@@ -240,6 +240,6 @@ def confirm_delete(request):
     return success_response({
         'message': f'{game_name} passport deleted successfully',
         'cooldown_days': 90,
-        'cooldown_message': f'You can re-add {game_name} after 90 days. Contact support@deltacrown.gg if you need assistance.',
+        'cooldown_message': f'You can re-add {game_name} after 90 days. Contact support@ownlobby.com if you need assistance.',
         'success': True
     })

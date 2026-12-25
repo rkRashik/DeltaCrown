@@ -12,7 +12,7 @@
   if (!shell) return;
 
   // Forms with a single Save. Privacy (instant toggles), passports, wallet and the rest keep their own flows.
-  var IDS = ['identity-form', 'connections-form', 'about-form', 'career-form', 'platform-form', 'loadout-form', 'stream-form', 'notifications-form'];
+  var IDS = ['identity-form', 'connections-form', 'about-form', 'career-form', 'platform-form', 'loadout-form', 'stream-form', 'notifications-form', 'dob-form'];
   var forms = IDS.map(function (id) { return document.getElementById(id); }).filter(Boolean);
   if (!forms.length) return;
 
@@ -87,7 +87,10 @@
   }
 
   function wire(unit, form) {
-    var head = unit.matches('.glass-panel') ? unit.querySelector(':scope > h3, :scope > div > h3, :scope > h2') : null;
+    // A form that sits alone in a card (date of birth) uses that card's title.
+    var panel = unit.matches('.glass-panel') ? unit : (unit.tagName === 'FORM' && unit.parentElement.matches('.glass-panel') ? unit.parentElement : null);
+    var head = panel ? panel.querySelector(':scope > h3, :scope > div > h3, :scope > h2') : null;
+    unit._stHead = head;
     var title = head ? head.textContent.replace(/\d+ to fill|All set/, '').trim() : 'this section';
     var edit = button('st-btn--edit', ICON_EDIT + '<span>Edit</span>', 'Edit ' + title);
     edit.dataset.stEdit = '';
@@ -132,6 +135,21 @@
     });
   }
 
+  // A short "Saved" check beside the title of the card that was just saved.
+  function flashSaved(unit) {
+    var where = unit._stHead || unit.querySelector('.st-cardbar__title');
+    if (!where) return;
+    var old = where.querySelector('.st-saved-mark');
+    if (old) old.remove();
+    var mark = document.createElement('span');
+    mark.className = 'st-saved-mark';
+    mark.setAttribute('role', 'status');
+    mark.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>Saved';
+    var edit = where.querySelector('[data-st-edit]');
+    where.insertBefore(mark, edit || null);
+    setTimeout(function () { mark.classList.add('is-out'); setTimeout(function () { mark.remove(); }, 400); }, 2400);
+  }
+
   // Locked toggles, selects and choice tiles ignore pointer and keyboard input.
   function guard(e) {
     var unit = e.target.closest('.st-locked');
@@ -162,6 +180,7 @@
         Array.prototype.forEach.call(r.addedNodes, function (n) {
           if (n.nodeType === 1 && n.classList.contains('inline-feedback') && n.className.indexOf('green') > -1) {
             mine.forEach(function (u) {
+              if (u.classList.contains('st-editing')) flashSaved(u);
               remember(u);
               setLocked(u, true);
               var s = u._stFoot && u._stFoot.querySelector('.st-btn--primary');

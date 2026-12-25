@@ -2417,7 +2417,7 @@
                         <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-briefcase"></i></span><span class="st-m-label">Career</span><span class="st-m-value">{% if career_settings and career_settings.lft_enabled %}LFT on{% endif %}</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
                     <a href="{{ settings_tab_urls.passports }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="passports" data-nav="passports">
-                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-gamepad"></i></span><span class="st-m-label">Game passports</span><span class="st-m-value">{{ game_profiles|length }} linked</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-gamepad"></i></span><span class="st-m-label">Game passports</span><span class="st-m-value st-m-games" aria-label="{{ game_profiles|length }} linked">{% for gp in game_profiles|slice:":3" %}<span class="st-m-game" data-color="{{ gp.game.primary_color }}" title="{{ gp.game.display_name }}">{{ gp.game.display_name|slice:":1" }}{% if gp.game.icon %}<img src="{{ gp.game.icon.url }}" alt="" loading="lazy">{% endif %}</span>{% empty %}None yet{% endfor %}{% if game_profiles|length > 3 %}<span class="st-m-more">+{{ game_profiles|length|add:"-3" }}</span>{% endif %}</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
                     <a href="{{ settings_tab_urls.loadout }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="loadout" data-nav="loadout">
                         <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-computer-mouse"></i></span><span class="st-m-label">Gear</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
@@ -4058,8 +4058,8 @@
                         <h3 class="text-xl font-bold text-white mb-4"><i class="fa-solid fa-gift"></i> Gift Item</h3>
                         <form id="gift-form" class="space-y-4">
                             {% csrf_token %}
-                            <div><label class="z-label">Recipient Username</label><input type="text" name="recipient_username" class="z-input" required></div>
-                            <div><label class="z-label">Item Slug</label><input type="text" name="item_slug" class="z-input" placeholder="e.g., awp-dragon-lore" required></div>
+                            <div><label class="z-label">Send to (username)</label><input type="text" name="recipient_username" class="z-input" required></div>
+                            <div><label class="z-label">Item</label><input type="text" name="item_slug" class="z-input" placeholder="Pick an item from your inventory" required></div>
                             <div><label class="z-label">Quantity</label><input type="number" name="quantity" class="z-input" value="1" min="1" required></div>
                             <div><label class="z-label">Message (Optional)</label><textarea name="message" class="z-input h-20"></textarea></div>
                             <button type="submit" class="bg-z-cyan text-black px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider hover:bg-white transition flex items-center gap-2">
@@ -4073,14 +4073,14 @@
                         <h3 class="text-xl font-bold text-white mb-4"><i class="fa-solid fa-arrows-rotate"></i> Trade Request</h3>
                         <form id="trade-form" class="space-y-4">
                             {% csrf_token %}
-                            <div><label class="z-label">Target Username</label><input type="text" name="target_username" class="z-input" required></div>
+                            <div><label class="z-label">Trade with (username)</label><input type="text" name="target_username" class="z-input" required></div>
                             <div class="grid grid-cols-2 gap-4">
-                                <div><label class="z-label">Your Item Slug</label><input type="text" name="offered_item_slug" class="z-input" required></div>
-                                <div><label class="z-label">Your Quantity</label><input type="number" name="offered_quantity" class="z-input" value="1" min="1" required></div>
+                                <div><label class="z-label">Your item</label><input type="text" name="offered_item_slug" class="z-input" placeholder="Pick from your inventory" required></div>
+                                <div><label class="z-label">How many</label><input type="number" name="offered_quantity" class="z-input" value="1" min="1" required></div>
                             </div>
                             <div class="grid grid-cols-2 gap-4">
-                                <div><label class="z-label">Requested Item Slug (Optional)</label><input type="text" name="requested_item_slug" class="z-input"></div>
-                                <div><label class="z-label">Requested Quantity</label><input type="number" name="requested_quantity" class="z-input" value="1" min="1"></div>
+                                <div><label class="z-label">Item you want (optional)</label><input type="text" name="requested_item_slug" class="z-input"></div>
+                                <div><label class="z-label">How many</label><input type="number" name="requested_quantity" class="z-input" value="1" min="1"></div>
                             </div>
                             <div><label class="z-label">Message (Optional)</label><textarea name="message" class="z-input h-20"></textarea></div>
                             <button type="submit" class="bg-z-cyan text-black px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider hover:bg-white transition flex items-center gap-2">
@@ -4999,7 +4999,7 @@
 
                     <p class="text-xs text-gray-500">
                         <i class="fa-solid fa-info-circle"></i>
-                        Need help? Contact <a href="mailto:support@deltacrown.gg" class="text-z-cyan hover:underline">support@deltacrown.gg</a> before deleting your account.
+                        Need help? Contact <a href="mailto:support@ownlobby.com" class="text-z-cyan hover:underline">support@ownlobby.com</a> before deleting your account.
                     </p>
                 </div>
 

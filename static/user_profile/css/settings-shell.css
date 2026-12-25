@@ -628,7 +628,7 @@ html[data-ol-theme="light"] #settings-page-shell .st-card-chip.is-done { color: 
   html:not([data-ol-theme="light"]) body #mobile-settings-index { background: var(--st-bg) !important; }
 
   /* Same card identity as desktop: tinted top, icon chip. */
-  html:not([data-ol-theme="light"]) body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel {
+  html:not([data-ol-theme="light"]) body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel:is(.st-unit, .st-presets, .st-has-ghost) {
     background: linear-gradient(180deg, color-mix(in srgb, var(--sec, #8E8E93) 8%, var(--st-surface)) 0, var(--st-surface) 120px) !important;
     border: 1px solid var(--st-line) !important;
   }
@@ -741,7 +741,129 @@ html body #settings-page-shell .tab-section > div:has(> i.fa-circle-info) a { co
 
 @media (max-width: 1023px) {
   html body #settings-page-shell #notifications-form > .glass-panel { padding: 16px !important; border-radius: 16px !important; }
-  html:not([data-ol-theme="light"]) body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel {
+  html:not([data-ol-theme="light"]) body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel:is(.st-unit, .st-presets, .st-has-ghost) {
     background: linear-gradient(180deg, color-mix(in srgb, var(--sec, #8E8E93) 5%, var(--st-surface)) 0, var(--st-surface) 120px) !important;
   }
+}
+
+/* ── Round 6 ─────────────────────────────────────────────────────────── */
+
+/* Search results: a floating list under the search box, like a phone's settings search. */
+#settings-page-shell aside .st-search, #mobile-settings-index .st-search { z-index: 30; }
+#settings-page-shell .st-results {
+  position: relative; z-index: 40; margin: -10px 2px 16px; padding: 6px; border-radius: 14px;
+  background: var(--st-raised); box-shadow: 0 0 0 1px var(--st-line), 0 18px 40px -18px rgba(0,0,0,.55);
+  max-height: min(60vh, 420px); overflow: auto; animation: st-pop .16s var(--st-ease, ease) both;
+}
+#settings-page-shell aside .st-results { position: absolute; left: 0; right: 0; margin-top: -14px; }
+#settings-page-shell aside > div { position: relative; }
+@keyframes st-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+#settings-page-shell .st-result {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px;
+  background: none; color: var(--st-text); text-align: left; cursor: pointer;
+}
+#settings-page-shell .st-result > i { margin-top: 4px; font-size: 11px; color: var(--st-muted); }
+#settings-page-shell .st-result span { display: grid; gap: 2px; min-width: 0; }
+#settings-page-shell .st-result b { font: 600 14px/1.3 'Inter', sans-serif; }
+#settings-page-shell .st-result small { font: 500 12px/1.3 'Inter', sans-serif; color: var(--st-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#settings-page-shell .st-result.is-active, #settings-page-shell .st-result:hover { background: var(--st-accent-soft); }
+#settings-page-shell .st-result.is-active > i { color: var(--st-accent); }
+
+/* The setting a search result points to glows briefly. */
+#settings-page-shell .st-found { animation: st-found 2.2s var(--st-ease, ease) both; border-radius: 12px; }
+@keyframes st-found {
+  0%, 30% { box-shadow: 0 0 0 3px var(--st-accent), 0 0 0 9px var(--st-accent-soft); background-color: var(--st-accent-soft); }
+  100% { box-shadow: 0 0 0 0 transparent; background-color: transparent; }
+}
+
+/* "Saved" check beside a card title after its save succeeds. */
+#settings-page-shell .st-saved-mark {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: auto; padding: 4px 10px 4px 8px; border-radius: 999px;
+  background: rgba(48, 209, 88, .14); color: #30D158; font: 600 12.5px 'Inter', sans-serif; letter-spacing: 0;
+  animation: st-saved-in .35s var(--st-spring, cubic-bezier(.34,1.56,.64,1)) both; transition: opacity .35s, transform .35s;
+}
+#settings-page-shell .st-saved-mark + [data-st-edit] { margin-left: 8px; }
+#settings-page-shell .st-saved-mark svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; animation: st-tick .4s .12s ease-out forwards; }
+#settings-page-shell .st-saved-mark.is-out { opacity: 0; transform: scale(.9); }
+@keyframes st-saved-in { from { opacity: 0; transform: scale(.7); } }
+@keyframes st-tick { to { stroke-dashoffset: 0; } }
+html[data-ol-theme="light"] #settings-page-shell .st-saved-mark { color: #1E8E3E; background: rgba(30, 142, 62, .1); }
+
+/* Profile photo card as a live preview. */
+#settings-page-shell .st-preview-tag {
+  display: inline-block; justify-self: start; margin-bottom: 4px; padding: 2px 8px; border-radius: 999px;
+  background: var(--st-fill); color: var(--st-muted) !important; font: 600 11.5px 'Inter', sans-serif !important;
+}
+#settings-page-shell .st-cover-meta { display: grid; }
+#settings-page-shell .st-cover-bio {
+  margin: 6px 0 0; max-width: 46ch; color: var(--st-text-2); font: 400 14px/1.45 'Inter', sans-serif;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+#settings-page-shell .st-cover-bio.is-empty { color: var(--st-muted); font-style: italic; }
+
+/* Privacy presets. */
+#settings-page-shell .st-presets { margin-bottom: 24px !important; }
+#settings-page-shell .st-presets > p { margin: 4px 0 16px; color: var(--st-text-2); font: 400 14px/1.5 'Inter', sans-serif; }
+#settings-page-shell .st-presets__row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#settings-page-shell .st-preset {
+  display: grid; gap: 4px; align-content: start; padding: 14px; border: 0; border-radius: 14px; text-align: left; cursor: pointer;
+  background: var(--st-fill); color: var(--st-text); box-shadow: inset 0 0 0 1px var(--st-line);
+  transition: background .2s, box-shadow .2s, transform .15s;
+}
+#settings-page-shell .st-preset:hover { background: var(--st-hover); }
+#settings-page-shell .st-preset:active { transform: scale(.98); }
+#settings-page-shell .st-preset i { width: 32px; height: 32px; display: grid; place-items: center; margin-bottom: 6px; border-radius: 9px; background: var(--st-fill-2); color: var(--sec, var(--st-accent)); font-size: 14px; }
+#settings-page-shell .st-preset b { font: 600 15px 'Inter', sans-serif; }
+#settings-page-shell .st-preset small { color: var(--st-muted); font: 400 12.5px/1.4 'Inter', sans-serif; }
+#settings-page-shell .st-preset[aria-pressed="true"] { background: var(--st-accent-soft); box-shadow: inset 0 0 0 2px var(--st-accent); }
+#settings-page-shell .st-preset[aria-pressed="true"] i { background: var(--st-accent); color: var(--st-accent-ink); }
+#settings-page-shell .st-preset:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--st-accent), 0 0 0 4px var(--st-ring); }
+@media (max-width: 720px) {
+  #settings-page-shell .st-presets__row { grid-template-columns: 1fr; }
+  #settings-page-shell .st-preset { grid-template-columns: 36px 1fr; column-gap: 12px; align-items: center; }
+  #settings-page-shell .st-preset i { grid-row: span 2; margin: 0; }
+}
+
+/* Game passports row: stacked game chips instead of a count. */
+#mobile-settings-index .st-m-games { display: inline-flex; align-items: center; }
+#mobile-settings-index .st-m-game {
+  position: relative; width: 24px; height: 24px; margin-left: -6px; display: grid; place-items: center; overflow: hidden;
+  border-radius: 7px; background: var(--g, #3A3A3C); color: #fff; font: 700 11px 'Inter', sans-serif;
+  box-shadow: 0 0 0 2px var(--st-surface);
+}
+#mobile-settings-index .st-m-game:first-child { margin-left: 0; }
+#mobile-settings-index .st-m-game img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#mobile-settings-index .st-m-more { margin-left: 6px; color: var(--st-muted); font: 600 12px 'Inter', sans-serif; }
+
+/* Gift and trade send buttons in the same capsule style as the rest. */
+html body #settings-page-shell :is(#gift-form, #trade-form) button[type="submit"] {
+  display: inline-flex !important; align-items: center; gap: 8px; height: 40px; padding: 0 18px !important; border-radius: 999px !important;
+  background: var(--st-accent) !important; color: var(--st-accent-ink) !important; font: 600 14px 'Inter', sans-serif !important;
+  text-transform: none !important; letter-spacing: 0 !important; transition: filter .15s, transform .15s;
+}
+html body #settings-page-shell :is(#gift-form, #trade-form) button[type="submit"]:hover { filter: brightness(1.06); }
+html body #settings-page-shell :is(#gift-form, #trade-form) button[type="submit"]:active { transform: scale(.98); }
+html body #settings-page-shell .st-presets > p { padding-left: 0 !important; border: 0 !important; margin: 6px 0 16px !important; }
+html body #settings-page-shell .st-presets > h3 { margin-bottom: 0 !important; }
+#settings-page-shell .st-empty-note[hidden] { display: none !important; }
+html body #settings-page-shell .tab-section .glass-panel.st-presets > h3 + p { padding-left: 0 !important; border: 0 !important; padding-bottom: 0 !important; margin: 6px 0 16px !important; }
+@media (max-width: 1023px) {
+  html body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel.st-presets { padding: 16px !important; border-radius: 16px !important; background: var(--st-surface) !important; }
+}
+/* Privacy switch labels are plain spans; keep them readable in light mode on every width. */
+html[data-ol-theme="light"] body #settings-page-shell #privacy-form .flex > span.text-sm { color: var(--st-text) !important; }
+@media (max-width: 1023px) {
+  /* Every real card on the phone: same inset and corners as the rest of the list. */
+  html body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel:is(.st-unit, .st-has-ghost, .st-presets) {
+    padding: 16px !important; border-radius: 16px !important; overflow: hidden;
+  }
+  html body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel:is(.st-unit, .st-has-ghost) > h3 { margin-bottom: 12px !important; }
+}
+/* Inventory request filters: one pill style in both themes; the page script marks the chosen one with text-white. */
+html body #settings-page-shell :is([id^="incoming-filter-"], [id^="outgoing-filter-"]) {
+  height: 32px; padding: 0 12px !important; border: 0 !important; border-radius: 999px !important;
+  background: var(--st-fill) !important; color: var(--st-text-2) !important; font: 600 13px 'Inter', sans-serif !important;
+}
+html body #settings-page-shell :is([id^="incoming-filter-"], [id^="outgoing-filter-"])[class~="text-white"] {
+  background: var(--st-accent-soft) !important; color: var(--st-accent) !important; box-shadow: inset 0 0 0 1.5px var(--st-accent);
 }
