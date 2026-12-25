@@ -43,7 +43,7 @@ except Exception:
     notifications_stream_alias = None
 
 # Import competition admin status view (safe - no model queries)
-from apps.competition.admin import competition_admin_status, competitive_operations_console
+from apps.competition.admin import competition_admin_status
 
 # User preferences API (consumed by match-room-core.js)
 from apps.user_profile.views.settings_api import get_platform_preferences as _user_prefs_view
@@ -87,9 +87,6 @@ urlpatterns = [
          staff_member_required(competition_admin_status),
          name="competition_status"),
     path("admin/players/add/", admin.site.admin_view(add_player_view), name="admin_add_player"),
-    path("admin/competition/operations/",
-         admin.site.admin_view(competitive_operations_console),
-         name="competitive_operations_admin"),
 
     # System maintenance panel — before admin catch-all
     path("admin/maintenance/", include(("apps.games.urls_maintenance", "maintenance"), namespace="maintenance")),
@@ -142,6 +139,9 @@ urlpatterns = [
     
     # Tournament Operations Center (TOC) — organizer SPA (Sprint 0)
     path("toc/", include("apps.tournaments.urls_toc")),
+
+    # Staff console: simple daily tools for staff; /admin/ stays for raw data
+    path("staff/", include("apps.staffconsole.urls")),
     
     # REMOVED: Legacy apps.teams URL patterns — apps/teams is now a frozen stub
     # Organizations app handles all /teams/ routes at root level above

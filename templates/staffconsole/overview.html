@@ -1,0 +1,91 @@
+{% extends "staffconsole/base.html" %}
+{% load humanize %}
+{% block content %}
+<header class="sc-head">
+  <div>
+    <h1>{{ greeting }}</h1>
+    <p>{{ now|date:"l, j F" }}, {{ now|date:"g:i A" }} Dhaka time</p>
+  </div>
+  <div class="sc-head__actions">
+    {% if create_url %}<a class="sc-btn sc-btn--gold" href="{{ create_url }}"><i class="ph ph-plus"></i>Create tournament</a>{% endif %}
+  </div>
+</header>
+
+<section class="sc-card sc-needs" aria-labelledby="needs-h">
+  <h2 id="needs-h">Needs you</h2>
+  {% if needs %}
+    <ul class="sc-needs__list">
+      {% for row in needs %}
+        <li><a href="{{ row.url }}"><span class="sc-needs__count">{{ row.count }}</span><span><strong>{{ row.label }}</strong><small>{{ row.detail }}</small></span><i class="ph ph-caret-right"></i></a></li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="sc-empty"><i class="ph ph-check-circle"></i>Nothing is waiting. Every review queue is empty.</p>
+  {% endif %}
+</section>
+
+<section class="sc-stats" aria-label="Today at a glance">
+  <div class="sc-stat"><span>Visitors today</span><strong>{{ visitors.today|intcomma }}</strong><small>{{ visitors.today_signed }} signed in, {{ visitors.yesterday }} yesterday</small></div>
+  <div class="sc-stat"><span>Visitors, 7 days</span><strong>{{ visitors.week|intcomma }}</strong><small>{% if visitors.week_change is None %}First week of data{% elif visitors.week_change >= 0 %}<b class="up">+{{ visitors.week_change }}%</b> on last week{% else %}<b class="down">{{ visitors.week_change }}%</b> on last week{% endif %}</small></div>
+  <div class="sc-stat"><span>New players</span><strong>{{ new_users.today }}</strong><small>{{ new_users.week }} this week, {{ new_users.total|intcomma }} active in all</small></div>
+  <div class="sc-stat"><span>Live events</span><strong>{{ live|length }}</strong><small>{{ upcoming|length }} coming up</small></div>
+  <div class="sc-stat"><span>Matches today</span><strong>{{ matches.today }}</strong><small>{% if matches.live %}<b class="live">{{ matches.live }} live now</b>{% else %}None live now{% endif %}</small></div>
+</section>
+
+<div class="sc-grid">
+ <div class="sc-col">
+  <section class="sc-card sc-visits" aria-labelledby="visits-h">
+    <div class="sc-card__head"><h2 id="visits-h">Real visitors, last 14 days</h2><span class="sc-legend"><i class="dot dot--all"></i>Guests <i class="dot dot--signed"></i>Signed in</span></div>
+    <div class="sc-bars" role="img" aria-label="Visitors per day for the last 14 days, {{ visitors.week }} in the last 7">
+      {% for d in visitors.series %}
+        <div class="sc-bar" title="{{ d.day|date:'D j M' }}: {{ d.total }} visitors, {{ d.signed }} signed in">
+          <div class="sc-bar__track"><span class="sc-bar__all" style="height:{{ d.pct }}%"></span><span class="sc-bar__signed" style="height:{{ d.signed_pct }}%"></span></div>
+          <em>{{ d.total }}</em>
+          <small>{{ d.day|date:"j" }}</small>
+        </div>
+      {% endfor %}
+    </div>
+    <p class="sc-note">Counts each browser once a day. Bots and staff accounts are left out. {{ visitors.month|intcomma }} daily visits in the last 30 days.</p>
+  </section>
+
+  <section class="sc-card" aria-labelledby="pages-h">
+    <div class="sc-card__head"><h2 id="pages-h">Where visitors land, 7 days</h2></div>
+    {% if visitors.top_pages %}
+      <ol class="sc-rank">
+        {% for p in visitors.top_pages %}<li><span>{{ p.landing }}</span><b>{{ p.c }}</b></li>{% endfor %}
+      </ol>
+    {% else %}
+      <p class="sc-empty"><i class="ph ph-chart-bar"></i>No visits recorded yet.</p>
+    {% endif %}
+  </section>
+ </div>
+ <div class="sc-col">
+  <section class="sc-card" aria-labelledby="events-h">
+    <div class="sc-card__head"><h2 id="events-h">Events</h2></div>
+    {% if live or upcoming %}
+      <ul class="sc-rows">
+        {% for t in live %}
+          <li><span class="sc-pill sc-pill--live">Live</span><span class="sc-rows__main"><strong>{{ t.name }}</strong><small>{{ t.game.display_name|default:t.game.name }}</small></span><a class="sc-link" href="{% url 'toc:hub' t.slug %}">TOC</a><a class="sc-link" href="{% url 'tournaments:detail' t.slug %}">Page</a></li>
+        {% endfor %}
+        {% for t in upcoming %}
+          <li><span class="sc-pill">{{ t.tournament_start|date:"j M" }}</span><span class="sc-rows__main"><strong>{{ t.name }}</strong><small>{{ t.get_status_display }}</small></span><a class="sc-link" href="{% url 'toc:hub' t.slug %}">TOC</a><a class="sc-link" href="{% url 'tournaments:detail' t.slug %}">Page</a></li>
+        {% endfor %}
+      </ul>
+    {% else %}
+      <p class="sc-empty"><i class="ph ph-calendar-blank"></i>No live or upcoming events.</p>
+    {% endif %}
+  </section>
+
+
+
+  <section class="sc-card" aria-labelledby="users-h">
+    <div class="sc-card__head"><h2 id="users-h">Newest players</h2><a class="sc-link" href="{% url 'admin:accounts_user_changelist' %}">All users</a></div>
+    <ul class="sc-rows sc-rows--tight">
+      {% for u in recent_users %}
+        <li><span class="sc-avatar">{{ u.username|first|upper }}</span><span class="sc-rows__main"><a href="{% url 'user_profile:public_profile' u.username %}">{{ u.username }}</a></span><small>{{ u.date_joined|naturaltime }}</small></li>
+      {% endfor %}
+    </ul>
+  </section>
+ </div>
+</div>
+{% endblock %}

@@ -1,0 +1,11 @@
+{# One beacon per browser per day (again after sign-in) so the staff console can count real visitors; staff are not counted. #}
+{% if not user.is_staff %}<script nonce="{{ request.csp_nonce }}">
+(function () {
+  try {
+    var key = new Date().toLocaleDateString('en-CA') + '{% if user.is_authenticated %}u{% else %}g{% endif %}';
+    if (localStorage.getItem('ol-seen') === key || !navigator.sendBeacon) return;
+    navigator.sendBeacon('{% url "staff:hit" %}', new URLSearchParams({ p: location.pathname }));
+    localStorage.setItem('ol-seen', key);
+  } catch (e) {}
+})();
+</script>{% endif %}

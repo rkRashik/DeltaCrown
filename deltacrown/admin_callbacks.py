@@ -18,6 +18,7 @@ from django.conf import settings
 from django.core.cache import cache
 from django.urls import reverse
 from django.utils import timezone
+from zoneinfo import ZoneInfo
 
 # Cache TTL for dashboard data (seconds)
 _DASHBOARD_CACHE_TTL = 60  # 1 minute — fresh enough for admin, avoids repeated DB hits
@@ -76,6 +77,7 @@ def dashboard_callback(request, context):
     from django.db.models.functions import TruncWeek
 
     now = timezone.now()
+    site_now = timezone.localtime(now, ZoneInfo(settings.TIME_ZONE))  # admin requests can run in UTC
 
     # ── Try serving from cache first ─────────────────────────────────────
     cache_key = 'admin_dashboard_data_v3'
@@ -84,7 +86,7 @@ def dashboard_callback(request, context):
         context.update(cached)
         # Always refresh greeting/time (cheap, user-specific)
         context["dc_greeting"] = _get_greeting(request.user)
-        context["dc_current_time"] = now.strftime("%A, %B %d · %I:%M %p")
+        context["dc_current_time"] = site_now.strftime("%A, %B %d · %I:%M %p")
         return context
 
     month_ago = now - timedelta(days=30)
@@ -565,7 +567,7 @@ def dashboard_callback(request, context):
     context.update({
         # ── Meta (user-specific, never cached) ───────────────────────────
         "dc_greeting": _get_greeting(request.user),
-        "dc_current_time": now.strftime("%A, %B %d · %I:%M %p"),
+        "dc_current_time": site_now.strftime("%A, %B %d · %I:%M %p"),
         "dc_cached_at": now.strftime("%H:%M"),
     })
     return context
@@ -573,7 +575,6 @@ def dashboard_callback(request, context):
 
 def _needs_action(pending_registrations):
     """Review queues that need a person, with counts and a link to the filtered list. Empty queues are left out."""
-    from django.db.models import Q
 
     def queue(label, detail, icon, count_fn, url_name, query=''):
         try:
@@ -620,7 +621,7 @@ def _needs_action(pending_registrations):
 
 def _get_greeting(user):
     """Return time-appropriate greeting for the admin user."""
-    hour = timezone.now().hour
+    hour = timezone.localtime(timezone.now(), ZoneInfo(settings.TIME_ZONE)).hour
     if hour < 12:
         prefix = "Good morning"
     elif hour < 17:

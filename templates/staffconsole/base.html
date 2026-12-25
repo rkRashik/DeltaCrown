@@ -1,0 +1,46 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>{% block title %}Staff console{% endblock %} | OwnLobby</title>
+  {% include "partials/ol_theme_boot.html" %}
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <link rel="stylesheet" href="{% static 'staffconsole/staff.css' %}?v={{ STATIC_VERSION }}">
+</head>
+<body class="sc">
+  <input type="checkbox" id="sc-menu" class="sc-menu-toggle" aria-label="Open menu">
+  <aside class="sc-side">
+    <a class="sc-brand" href="{% url 'staff:overview' %}">
+      {% include "partials/brand_logo.html" with surface="auto" %}
+      <span class="sc-brand__tag">Staff</span>
+    </a>
+    <nav class="sc-nav" aria-label="Staff console">
+      <a class="sc-nav__item{% if request.resolver_match.url_name == 'overview' %} is-active{% endif %}" href="{% url 'staff:overview' %}"><i class="ph ph-squares-four"></i>Overview</a>
+      {% for group, items in nav %}
+        <p class="sc-nav__group">{{ group }}</p>
+        {% for item in items %}<a class="sc-nav__item" href="{{ item.url }}"><i class="ph ph-{{ item.icon }}"></i>{{ item.label }}</a>{% endfor %}
+      {% endfor %}
+    </nav>
+    <div class="sc-side__foot">
+      <a class="sc-nav__item" href="{% url 'admin:index' %}"><i class="ph ph-database"></i>All data (Django admin)</a>
+      <a class="sc-nav__item" href="/"><i class="ph ph-arrow-square-out"></i>Open the site</a>
+      <button type="button" class="sc-nav__item sc-theme" data-click="olToggleTheme"><i class="ph ph-circle-half"></i>Light or dark</button>
+    </div>
+  </aside>
+  <label for="sc-menu" class="sc-scrim" aria-hidden="true"></label>
+  <main class="sc-main">
+    <div class="sc-topbar">
+      <label for="sc-menu" class="sc-burger" aria-label="Menu"><i class="ph ph-list"></i></label>
+      <span class="sc-topbar__title">{% block heading %}Overview{% endblock %}</span>
+      <span class="sc-user">{{ request.user.username }}</span>
+    </div>
+    {% block content %}{% endblock %}
+  </main>
+  <script src="{% static 'js/csp-delegator.js' %}?v={{ STATIC_VERSION }}"></script>
+</body>
+</html>

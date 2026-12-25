@@ -432,6 +432,7 @@ INSTALLED_APPS = [
     "apps.challenges",  # Phase B: Challenge Hub (wager matches, bounties)
     "apps.contracts",   # Crown Contracts (self-challenge missions)
     "apps.royale",      # Crown Royale (paid Battle Royale lobbies)
+    "apps.staffconsole",  # Staff console at /staff/ and the real-visitor counter
     "apps.mobile_api",  # Mobile API v1 chassis (Flutter client)
     "channels",
 
@@ -1908,9 +1909,9 @@ if _HAS_UNFOLD:
                         "link": reverse_lazy("admin:index"),
                     },
                     {
-                        "title": "Competitive operations",
-                        "icon": "sports_mma",
-                        "link": reverse_lazy("competitive_operations_admin"),
+                        "title": "Staff console",
+                        "icon": "space_dashboard",
+                        "link": reverse_lazy("staff:overview"),
                     },
                     {
                         "title": "Tournaments",
@@ -1989,11 +1990,6 @@ if _HAS_UNFOLD:
                         "title": "Registrations",
                         "icon": "how_to_reg",
                         "link": reverse_lazy("admin:tournaments_registration_changelist"),
-                    },
-                    {
-                        "title": "Add player",
-                        "icon": "person_add",
-                        "link": reverse_lazy("admin_add_player"),
                     },
                     {
                         "title": "Matches",

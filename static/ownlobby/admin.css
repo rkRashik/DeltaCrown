@@ -23,3 +23,6 @@
 .ol-needs__clear { display: flex; align-items: center; gap: 10px; padding: 16px 20px; border-top: 1px solid var(--color-base-200); color: var(--color-base-500); font-size: 14px; }
 .dark .ol-needs__clear { border-color: var(--color-base-800); }
 .ol-needs__clear .material-symbols-outlined { color: #16a34a; }
+
+/* Dark mode: antialiased smoothing makes grey text on near-black look soft; subpixel keeps it sharp. */
+.dark body { -webkit-font-smoothing: auto; -moz-osx-font-smoothing: auto; }
