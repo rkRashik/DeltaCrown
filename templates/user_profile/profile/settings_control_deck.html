@@ -2371,160 +2371,105 @@
             </div>
         </aside>
 
-        <section id="mobile-settings-index" class="dc-mobile-settings-index lg:hidden" aria-label="Settings sections">
+        <section id="mobile-settings-index" class="dc-mobile-settings-index st-m lg:hidden" aria-label="Settings sections">
             <div class="dc-mobile-index-bar">
                 <a href="{% url 'user_profile:public_profile' username=request.user.username %}" class="dc-mobile-index-back" aria-label="Back to profile">
                     <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
                     <span>Profile</span>
                 </a>
             </div>
-            <span class="dc-mobile-settings-title">Settings</span>
+            <h1 class="dc-mobile-settings-title st-m-title">Settings</h1>
 
-            <a href="{{ settings_tab_urls.identity }}" class="dc-mobile-profile-card mobile-nav-btn" data-target="identity" data-nav="identity">
+            <a href="{{ settings_tab_urls.identity }}" class="dc-mobile-profile-card mobile-nav-btn st-m-me" data-target="identity" data-nav="identity">
                 {% user_avatar_url request.user as avatar_url %}
-                <span class="dc-mobile-profile-avatar">
-                    <img src="{{ avatar_url }}" alt="">
-                    <span class="dc-mobile-profile-edit" aria-hidden="true"><i class="fa-solid fa-pencil"></i></span>
+                <img class="st-m-avatar" src="{{ avatar_url }}" alt="" width="52" height="52">
+                <span class="st-m-me-copy">
+                    <span class="st-m-me-name">{{ user_profile.display_name|default:request.user.username }}</span>
+                    <span class="st-m-me-meta">@{{ request.user.username }} · Edit profile</span>
                 </span>
-                <span class="dc-mobile-profile-body">
-                    <span class="dc-mobile-profile-mainline">
-                        <span class="dc-mobile-profile-name">{{ user_profile.display_name|default:request.user.username }}</span>
-                        <span class="dc-mobile-profile-meta">@{{ request.user.username }}</span>
-                    </span>
-                    <span class="dc-mobile-profile-meta">
-                        {% if user_profile.main_role %}{{ user_profile.main_role }}{% else %}Profile{% endif %}{% if user_profile.city %} &middot; {{ user_profile.city }}{% endif %}
-                    </span>
-                    <span class="dc-mobile-completion" aria-label="Profile completion {{ completion_percentage|default:0 }} percent">
-                        <span class="dc-mobile-completion-track"><span class="dc-mobile-completion-fill" style="width: {{ completion_percentage|default:0 }}%;"></span></span>
-                        <span class="dc-mobile-completion-label">
-                            {{ completion_percentage|default:0 }}%
-                            {% if completion_data %}({{ completion_data.completed_count }}/{{ completion_data.total_count }}){% endif %}
-                        </span>
-                        {% if completion_data and completion_data.next_action %}
-                        <span class="dc-mobile-completion-next">Next: {{ completion_data.next_action.label }}</span>
-                        {% endif %}
-                    </span>
-                </span>
-                <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                <i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
             </a>
+            {% if completion_percentage|default:0 < 100 %}
+            <a href="{{ settings_tab_urls.identity }}" class="st-m-progress">
+                <span class="st-m-progress-track" aria-hidden="true"><span style="width: {{ completion_percentage|default:0 }}%;"></span></span>
+                <span class="st-m-progress-text">Profile {{ completion_percentage|default:0 }}% complete{% if completion_data and completion_data.next_action %} · Next: {{ completion_data.next_action.label }}{% endif %}</span>
+            </a>
+            {% endif %}
 
-            <div class="dc-mobile-section-group">
-                <div class="dc-mobile-group-label">My Profile</div>
-                <div class="dc-mobile-row-group">
-                    <a href="{{ settings_tab_urls.identity }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="identity" data-nav="identity">
-                        <span class="dc-mobile-row-icon"><i class="fa-regular fa-id-card"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Identity</span><span class="dc-mobile-row-meta">Avatar, bio, and public basics</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+            <div class="st-m-group">
+                <h2 class="st-m-group-title">Profile</h2>
+                <div class="st-m-list">
+                    <a href="{{ settings_tab_urls.identity }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="identity" data-nav="identity">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-regular fa-id-card"></i></span><span class="st-m-label">Identity</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.connections }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="connections" data-nav="connections">
-                        <span class="dc-mobile-row-icon"><i class="fa-solid fa-link"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Connections</span><span class="dc-mobile-row-meta">Email, phone, socials, and Discord</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.about }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="about" data-nav="about">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-regular fa-address-card"></i></span><span class="st-m-label">About</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.about }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="about" data-nav="about">
-                        <span class="dc-mobile-row-icon"><i class="fa-regular fa-address-card"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">About</span><span class="dc-mobile-row-meta">Competitive story, role, platform, and goals</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.connections }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="connections" data-nav="connections">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-link"></i></span><span class="st-m-label">Connections</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
-
-            <div class="dc-mobile-section-group">
-                <div class="dc-mobile-group-label">Competitive Profile</div>
-                <div class="dc-mobile-row-group">
-                    <a href="{{ settings_tab_urls.recruitment }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="recruitment" data-nav="recruitment">
-                        <span class="dc-mobile-row-icon"><i class="fa-solid fa-briefcase"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Career &amp; LFT</span><span class="dc-mobile-row-meta">Recruiter visibility and availability</span></span>
-                        {% if career_settings and career_settings.lft_enabled %}<span class="dc-mobile-badge">LFT on</span>{% endif %}
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+            <div class="st-m-group">
+                <h2 class="st-m-group-title">Competitive</h2>
+                <div class="st-m-list">
+                    <a href="{{ settings_tab_urls.recruitment }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="recruitment" data-nav="recruitment">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-briefcase"></i></span><span class="st-m-label">Career &amp; LFT</span><span class="st-m-value">{% if career_settings and career_settings.lft_enabled %}LFT on{% endif %}</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.passports }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="passports" data-nav="passports">
-                        <span class="dc-mobile-row-icon is-violet"><i class="fa-solid fa-gamepad"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Game Passports</span><span class="dc-mobile-row-meta">Linked game IDs and verified profiles</span></span>
-                        <span class="dc-mobile-badge">{{ game_profiles|length }} linked</span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.passports }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="passports" data-nav="passports">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-gamepad"></i></span><span class="st-m-label">Game Passports</span><span class="st-m-value">{{ game_profiles|length }} linked</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a class="dc-mobile-settings-link" href="{% url 'dashboard:competitive_hub' %}">
-                        <span class="dc-mobile-row-icon is-gold"><i class="fa-solid fa-crown"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Competitive Hub</span><span class="dc-mobile-row-meta">Open your competition center</span></span>
-                        <i class="fa-solid fa-arrow-up-right-from-square dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.loadout }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="loadout" data-nav="loadout">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-computer-mouse"></i></span><span class="st-m-label">Pro Loadout</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.loadout }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="loadout" data-nav="loadout">
-                        <span class="dc-mobile-row-icon"><i class="fa-solid fa-computer-mouse"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Pro Loadout</span><span class="dc-mobile-row-meta">Hardware and in-game settings</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.stream }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="stream" data-nav="stream">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-tower-broadcast"></i></span><span class="st-m-label">Live Feed</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.stream }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="stream" data-nav="stream">
-                        <span class="dc-mobile-row-icon is-red"><i class="fa-brands fa-twitch"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Live Feed</span><span class="dc-mobile-row-meta">Streaming profile link</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a class="dc-mobile-settings-link st-m-row" href="{% url 'dashboard:competitive_hub' %}">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-trophy"></i></span><span class="st-m-label">Competitive Hub</span><i class="fa-solid fa-arrow-up-right-from-square st-m-caret" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
-
-            <div class="dc-mobile-section-group">
-                <div class="dc-mobile-group-label">Account &amp; Privacy</div>
-                <div class="dc-mobile-row-group">
-                    <a href="{{ settings_tab_urls.privacy }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="privacy" data-nav="privacy">
-                        <span class="dc-mobile-row-icon is-blue"><i class="fa-solid fa-user-shield"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Privacy &amp; Visibility</span><span class="dc-mobile-row-meta">Profile visibility and contact controls</span></span>
-                        {% if privacy_settings.is_private_account %}<span class="dc-mobile-badge">Private</span>{% endif %}
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+            <div class="st-m-group">
+                <h2 class="st-m-group-title">Privacy and security</h2>
+                <div class="st-m-list">
+                    <a href="{{ settings_tab_urls.privacy }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="privacy" data-nav="privacy">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-user-shield"></i></span><span class="st-m-label">Privacy &amp; Visibility</span><span class="st-m-value">{% if privacy_settings.is_private_account %}Private{% endif %}</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.security }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="security" data-nav="security">
-                        <span class="dc-mobile-row-icon is-green"><i class="fa-solid fa-shield-halved"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Security</span><span class="dc-mobile-row-meta">Password, date of birth, KYC, and sessions</span></span>
-                        {% if user_profile.is_kyc_verified %}<span class="dc-mobile-badge">KYC</span>{% endif %}
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.security }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="security" data-nav="security">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-shield-halved"></i></span><span class="st-m-label">Security</span><span class="st-m-value">{% if user_profile.is_kyc_verified %}Verified{% endif %}</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.notifications }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="notifications" data-nav="notifications">
-                        <span class="dc-mobile-row-icon is-violet"><i class="fa-regular fa-bell"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Notifications</span><span class="dc-mobile-row-meta">Delivery channels, categories, and quiet hours</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.notifications }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="notifications" data-nav="notifications">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-regular fa-bell"></i></span><span class="st-m-label">Notifications</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
-
-            <div class="dc-mobile-section-group">
-                <div class="dc-mobile-group-label">Platform</div>
-                <div class="dc-mobile-row-group">
-                    <a href="{{ settings_tab_urls.platform }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="platform" data-nav="platform">
-                        <span class="dc-mobile-row-icon"><i class="fa-solid fa-sliders"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Platform</span><span class="dc-mobile-row-meta">Timezone, language, format, and theme</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+            <div class="st-m-group">
+                <h2 class="st-m-group-title">Preferences</h2>
+                <div class="st-m-list">
+                    <a href="{{ settings_tab_urls.platform }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="platform" data-nav="platform">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-sliders"></i></span><span class="st-m-label">Platform</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.community }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="community" data-nav="community">
-                        <span class="dc-mobile-row-icon"><i class="fa-solid fa-users"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Community</span><span class="dc-mobile-row-meta">Community display preferences</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.community }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="community" data-nav="community">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-users"></i></span><span class="st-m-label">Community</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
-
-            <div class="dc-mobile-section-group">
-                <div class="dc-mobile-group-label">App</div>
-                <div class="dc-mobile-row-group">
-                    <a href="{{ settings_tab_urls.billing }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="billing" data-nav="billing">
-                        <span class="dc-mobile-row-icon is-gold"><i class="fa-solid fa-wallet"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Wallet</span><span class="dc-mobile-row-meta">Balance, withdrawals, and wallet PIN</span></span>
-                        <span class="dc-mobile-badge">{% if wallet %}{{ wallet.cached_balance|floatformat:0 }} {{ brand.features.coins }}{% else %}0 {{ brand.features.coins }}{% endif %}</span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+            <div class="st-m-group">
+                <h2 class="st-m-group-title">Wallet</h2>
+                <div class="st-m-list">
+                    <a href="{{ settings_tab_urls.billing }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="billing" data-nav="billing">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-wallet"></i></span><span class="st-m-label">Wallet</span><span class="st-m-value">{% if wallet %}{{ wallet.cached_balance|floatformat:0 }}{% else %}0{% endif %} {{ brand.features.coins }}</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.inventory }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="inventory" data-nav="inventory">
-                        <span class="dc-mobile-row-icon"><i class="fa-solid fa-box-open"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Inventory</span><span class="dc-mobile-row-meta">Items, gifts, trades, and requests</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.inventory }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="inventory" data-nav="inventory">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-box-open"></i></span><span class="st-m-label">Inventory</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
-
-            <div class="dc-mobile-section-group">
-                <div class="dc-mobile-group-label">Danger</div>
-                <div class="dc-mobile-row-group">
-                    <a href="{{ settings_tab_urls.danger }}" class="dc-mobile-settings-row mobile-nav-btn is-danger" data-target="danger" data-nav="danger">
-                        <span class="dc-mobile-row-icon is-red"><i class="fa-solid fa-triangle-exclamation"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Danger Zone</span><span class="dc-mobile-row-meta">Account deletion only</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+            <div class="st-m-group">
+                <div class="st-m-list">
+                    <a href="{{ settings_tab_urls.danger }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row is-danger" data-target="danger" data-nav="danger">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-triangle-exclamation"></i></span><span class="st-m-label">Danger Zone</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
@@ -3257,7 +3202,7 @@
                                         <span id="goal-current">{{ user_profile.competitive_goal|length|default:0 }}</span> / 160
                                     </span>
                                 </div>
-                                <textarea name="competitive_goal" id="competitive-goal-input" class="z-input h-16 resize-none" maxlength="160" placeholder="e.g., \"Reach Diamond rank this season\" or \"Win a regional tournament\"">{{ user_profile.competitive_goal|default:'' }}</textarea>
+                                <textarea name="competitive_goal" id="competitive-goal-input" class="z-input h-16 resize-none" maxlength="160" placeholder="For example: reach Diamond this season, or win a regional tournament">{{ user_profile.competitive_goal|default:'' }}</textarea>
                                 <p class="text-xs text-gray-500 mt-2">
                                     <i class="fa-solid fa-target text-orange-400"></i> 
                                     <strong>Be specific</strong> - what's your next milestone?
@@ -9548,5 +9493,6 @@
 
 <!-- Cropper.js Script -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+{% include "user_profile/profile/settings/partials/_edit_lock.html" %}
 
 {% endblock %}

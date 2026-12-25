@@ -265,3 +265,114 @@ html[data-ol-theme="light"] #settings-page-shell :is(.text-teal-300, .text-teal-
 html[data-ol-theme="light"] #settings-page-shell .text-red-300 { color: #B42318 !important; }
 html[data-ol-theme="light"] #tab-passports .pointer-events-none.fixed.inset-0 { display: none; }
 html[data-ol-theme="light"] #settings-page-shell #activeRosterGrid { border-color: rgb(18 19 20 / .09) !important; }
+
+/* ══ Round 4: read-only sections with Edit, calmer cards, new phone list ══ */
+
+/* Edit bar: first thing in every saveable section; sticks while a long form scrolls. */
+#settings-page-shell .st-editbar {
+  grid-column: 1 / -1; width: 100%; box-sizing: border-box;
+  position: sticky; top: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  margin: 0 0 18px; padding: 10px 12px 10px 14px; border: 1px solid var(--st-line); border-radius: 12px;
+  background: color-mix(in srgb, var(--st-surface) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+}
+#settings-page-shell .st-editbar__state { display: inline-flex; align-items: center; gap: 8px; font: 600 13.5px/1 'Inter', sans-serif; color: var(--st-text-2); }
+#settings-page-shell .st-editbar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+#settings-page-shell .st-editbar__state svg { color: var(--st-muted); }
+#settings-page-shell form.st-editing .st-editbar { border-color: color-mix(in srgb, var(--st-accent) 45%, transparent); }
+#settings-page-shell form.st-editing .st-editbar__state { color: var(--st-accent); }
+#settings-page-shell form.st-editing .st-editbar__state svg { display: none; }
+#settings-page-shell form.st-editing .st-editbar__state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--st-accent); }
+#settings-page-shell .st-editbar__actions { display: inline-flex; gap: 8px; }
+#settings-page-shell .st-btn {
+  display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 14px; border-radius: 9px; border: 1px solid transparent;
+  font: 600 14px/1 'Inter', sans-serif; cursor: pointer; transition: background .15s, border-color .15s, filter .15s;
+}
+#settings-page-shell .st-btn[hidden] { display: none; }
+#settings-page-shell .st-btn--edit { background: var(--st-hover); border-color: var(--st-line-2); color: var(--st-text); }
+#settings-page-shell .st-btn--edit:hover { border-color: color-mix(in srgb, var(--st-accent) 55%, transparent); }
+#settings-page-shell .st-btn--quiet { background: transparent; color: var(--st-text-2); }
+#settings-page-shell .st-btn--quiet:hover { background: var(--st-hover); color: var(--st-text); }
+#settings-page-shell .st-btn--primary { background: var(--st-accent); color: var(--st-accent-ink); }
+#settings-page-shell .st-btn--primary:hover { filter: brightness(1.06); }
+
+/* Read-only fields read as values, not boxes. */
+html body #settings-page-shell #settings-content-main form.st-locked :is(.z-input, input[type="text"], input[type="email"], input[type="tel"], input[type="url"], input[type="number"], input[type="date"], input[type="time"], select, textarea):not([type="checkbox"]):not([type="radio"]) {
+  background: transparent !important; border-color: transparent !important; box-shadow: none !important;
+  padding-left: 0 !important; padding-right: 0 !important; cursor: default; resize: none;
+  -webkit-appearance: none; appearance: none; background-image: none !important;
+}
+#settings-page-shell form.st-locked :is(input, textarea)::placeholder { color: var(--st-muted); opacity: .8; }
+#settings-page-shell form.st-locked input::-webkit-calendar-picker-indicator { display: none; }
+html body #settings-page-shell #settings-content-main form.st-locked input[type="date"].st-empty { display: none !important; }
+#settings-page-shell .st-empty-note { display: block; padding: 6px 0; color: var(--st-muted); font: 500 15px/1.5 'Inter', sans-serif; }
+@media (max-width: 1023px) {
+  html body #settings-page-shell #settings-content-main form :is(.z-input, input, select, textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px !important; font-weight: 600 !important; letter-spacing: 0 !important; }
+  /* The page's tab script scrolls the active row into view; keep the title in sight. */
+  #mobile-settings-index .st-m-me { scroll-margin-top: 240px; }
+}
+#settings-page-shell form.st-locked :is(.z-toggle-wrapper, input[type="checkbox"], input[type="radio"], label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { opacity: .62; cursor: default; }
+#settings-page-shell form.st-locked :is(.z-toggle-slider, label) { cursor: default; }
+/* One Save per section: the bar's. The in-card submit buttons stay in the page for the handlers, out of sight. */
+#settings-page-shell form:is(.st-locked, .st-editing) button[type="submit"],
+#settings-page-shell form:is(.st-locked, .st-editing) .dc-mobile-identity-submit { display: none !important; }
+#settings-page-shell[data-st] #save-all-btn { display: none !important; }
+#settings-page-shell[data-st="view"] #mobile-settings-savebar { display: none !important; }
+#save-all-btn:disabled { display: none !important; }
+@media (max-width: 1023.98px) {
+  /* Phone: the bottom bar saves, the section bar offers Edit or Cancel. */
+  #settings-page-shell .st-editbar [data-st-save] { display: none !important; }
+  #settings-page-shell .st-editbar { margin: 0 0 12px; top: 0; }
+}
+
+/* Desktop cards: muted title icons, lighter sub-copy. */
+@media (min-width: 1024px) {
+  #settings-page-shell .dc-settings-main .glass-panel :is(h2, h3) > i { color: var(--st-muted) !important; filter: none !important; }
+  #settings-page-shell .dc-settings-main .glass-panel :is(h2, h3) { font-size: 17px; font-weight: 650; letter-spacing: -.005em; }
+  #settings-page-shell .dc-settings-main .glass-panel > p:first-of-type { color: var(--st-muted) !important; font-size: 13.5px; }
+  #settings-page-shell .tab-section > :is(h1, h2):first-child, #settings-page-shell .tab-section .text-3xl { font-size: 28px !important; }
+  /* Identity cover card: no dead strip under the avatar. */
+  #tab-identity .glass-panel:has([data-preview="avatar"]) { padding-bottom: 20px !important; }
+}
+
+/* ── Phone section list (index) ───────────────────────────── */
+@media (max-width: 1023.98px) {
+  #mobile-settings-index.st-m { padding-left: 16px; padding-right: 16px; }
+  #mobile-settings-index .st-m-title { display: block; margin: 4px 2px 16px; font: 750 30px/1.1 'Inter', sans-serif; letter-spacing: -.02em; color: var(--st-text); }
+  #mobile-settings-index .st-m-me {
+    display: flex !important; align-items: center; gap: 14px; padding: 14px 14px !important; margin: 0 0 10px !important;
+    border-radius: 16px !important; border: 1px solid var(--st-line) !important; background: var(--st-surface) !important; box-shadow: none !important;
+    color: var(--st-text) !important; text-decoration: none;
+  }
+  #mobile-settings-index .st-m-avatar { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex: none; }
+  #mobile-settings-index .st-m-me-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+  #mobile-settings-index .st-m-me-name { font: 650 17px/1.2 'Inter', sans-serif; color: var(--st-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mobile-settings-index .st-m-me-meta { font: 400 13.5px/1.2 'Inter', sans-serif; color: var(--st-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mobile-settings-index .st-m-progress { display: flex; flex-direction: column; gap: 7px; margin: 0 2px 22px; text-decoration: none; }
+  #mobile-settings-index .st-m-progress-track { height: 4px; border-radius: 4px; background: var(--st-line-2); overflow: hidden; }
+  #mobile-settings-index .st-m-progress-track > span { display: block; height: 100%; border-radius: 4px; background: var(--st-accent); }
+  #mobile-settings-index .st-m-progress-text { font: 500 13px/1.3 'Inter', sans-serif; color: var(--st-muted); }
+  #mobile-settings-index .st-m-group { margin: 0 0 22px; }
+  #mobile-settings-index .st-m-group-title { margin: 0 4px 8px; font: 600 13.5px/1.2 'Inter', sans-serif; color: var(--st-muted); }
+  #mobile-settings-index .st-m-list { border: 1px solid var(--st-line); border-radius: 16px; background: var(--st-surface); overflow: hidden; }
+  #mobile-settings-index .st-m-row {
+    display: flex !important; align-items: center; gap: 14px; min-height: 54px; padding: 0 14px !important; margin: 0 !important;
+    border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important;
+    color: var(--st-text) !important; text-decoration: none; position: relative;
+  }
+  #mobile-settings-index .st-m-row + .st-m-row::before { content: ""; position: absolute; top: 0; left: 58px; right: 0; height: 1px; background: var(--st-line); }
+  #mobile-settings-index .st-m-row:active { background: var(--st-hover) !important; }
+  #mobile-settings-index .st-m-ico { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--st-hover); color: var(--st-text-2); font-size: 14px; }
+  #mobile-settings-index .st-m-label { flex: 1; min-width: 0; font: 500 16px/1.2 'Inter', sans-serif; color: var(--st-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #mobile-settings-index .st-m-value { font: 400 14.5px/1 'Inter', sans-serif; color: var(--st-muted); white-space: nowrap; }
+  #mobile-settings-index .st-m-value:empty { display: none; }
+  #mobile-settings-index .st-m-caret { color: var(--st-muted); font-size: 12px; opacity: .7; }
+  #mobile-settings-index .st-m-row.is-danger :is(.st-m-label, .st-m-ico) { color: #FF6B5F; }
+  html[data-ol-theme="light"] #mobile-settings-index .st-m-row.is-danger :is(.st-m-label, .st-m-ico) { color: #B42318; }
+  #mobile-settings-index .st-m-row.active, #mobile-settings-index .st-m-me.active { background: var(--st-hover) !important; }
+}
+#settings-page-shell #mobile-settings-save-btn { box-shadow: 0 6px 18px rgba(0, 0, 0, .22) !important; }
+@media (max-width: 1023px) {
+  /* Phone cards: a hairline, not a 52px drop shadow. Descriptions read as sentences. */
+  html body #settings-page-shell.mobile-settings-detail-mode #settings-content-main .glass-panel { box-shadow: none !important; }
+  html body #settings-page-shell #settings-content-main p { text-transform: none !important; letter-spacing: 0 !important; }
+}
