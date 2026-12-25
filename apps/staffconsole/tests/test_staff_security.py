@@ -145,3 +145,36 @@ def test_suspension_signs_the_player_out_and_refuses_sign_in_until_lifted(client
     # Super admins are protected.
     _act(client, "users", "suspend", _user("sec_root3", superuser=True).pk, value="1", reason="x")
     assert ModerationSanction.objects.count() == 1
+
+
+@pytest.mark.django_db
+@override_settings(CONTROL_REQUIRE_2FA=True, EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+def test_staff_can_use_email_codes_instead_of_an_app(client):
+    import re
+    from django.core import mail
+    cache.clear()
+    root = _user("sec_mail", superuser=True)
+    client.force_login(root)
+    url = reverse("control:two_factor")
+    page = client.get(url)
+    assert b"Use email codes instead" in page.content
+
+    client.post(url, {"send_email": "1"})
+    assert len(mail.outbox) == 1 and mail.outbox[0].to == [root.email]
+    client.post(url, {"send_email": "1"})
+    assert len(mail.outbox) == 1  # one email a minute at most
+    code = re.search(r"(\d{6})", mail.outbox[0].subject).group(1)
+    resp = client.post(url, {"code": code})
+    assert b"recovery codes" in resp.content
+    record = StaffTwoFactor.objects.get(user=root)
+    assert record.method == "email" and record.confirmed_at and not record.email_code
+    assert client.get(reverse("control:overview")).status_code == 200
+
+    # Next sign-in: the page offers the email first; the used code does not work twice.
+    client.logout(); client.force_login(root)
+    assert b"Email me a code" in client.get(url).content
+    assert client.post(url, {"code": code}).status_code == 200
+    StaffTwoFactor.objects.filter(pk=record.pk).update(email_code_expires=None)  # skip the resend wait
+    client.post(url, {"send_email": "1"})
+    code = re.search(r"(\d{6})", mail.outbox[-1].subject).group(1)
+    assert client.post(url, {"code": code}).status_code == 302

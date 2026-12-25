@@ -378,3 +378,11 @@ body.sc.sc-gate { min-height: 100dvh; display: grid; grid-template-columns: 1fr;
 }
 .sc-role__phone { display: none; }
 @media (max-width: 560px) { .sc-role__desk { display: none; } .sc-role__phone { display: inline; } }
+.sc-gate__opt { font-size: 15px; margin: 18px 0 8px; display: flex; gap: 8px; align-items: baseline; }
+.sc-gate__opt small { font-size: 12px; font-weight: 600; color: var(--gold); }
+.sc-gate__notice { display: flex; gap: 8px; align-items: flex-start; padding: 10px 12px; border-radius: 10px;
+  background: var(--gold-soft); color: var(--ink) !important; font-size: 14px; }
+.sc-gate__notice i { color: var(--gold); margin-top: 3px; }
+.sc-gate__alt { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.sc-gate__alt p { font-size: 14px; }
+.sc-gate__go i { margin-right: 6px; }

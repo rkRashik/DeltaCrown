@@ -26,6 +26,9 @@ class StaffTwoFactor(models.Model):
     confirmed_at = models.DateTimeField(null=True, blank=True)
     recovery_codes = models.JSONField(default=list, blank=True)  # sha256 hashes; a used code is removed
     last_step = models.BigIntegerField(default=0)  # newest accepted 30-second step, so a code works once
+    method = models.CharField(max_length=8, default="app", choices=[("app", "Authenticator app"), ("email", "Email code")])
+    email_code = models.CharField(max_length=64, blank=True, default="")  # sha256 of the last emailed code
+    email_code_expires = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
 
     def __str__(self):

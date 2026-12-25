@@ -21,26 +21,44 @@
     {% else %}
       {% if mode == "setup" %}
         <h1>Turn on two-step sign-in</h1>
-        <p>Staff accounts need a code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password or similar) once per sign-in.</p>
+        <p>Staff accounts need a second step at sign-in: a code from an authenticator app, or a code we email you.</p>
+        <h2 class="sc-gate__opt">With an authenticator app <small>recommended</small></h2>
         <ol class="sc-steps">
-          <li>Open your authenticator app and add an account.</li>
+          <li>Open Google Authenticator, Microsoft Authenticator, 1Password or similar, and add an account.</li>
           <li>Scan this code, or type the key below it.</li>
           <li>Enter the 6-digit code the app shows.</li>
         </ol>
         <div class="sc-qr">{{ qr|safe }}</div>
         <p class="sc-key"><span>Key</span><code>{{ secret }}</code></p>
+      {% elif email_first %}
+        <h1>Check your email</h1>
+        <p>{% if email_pending %}Enter the 6-digit code we sent to {{ email_to }}.{% else %}We email a code to {{ email_to }} each time you sign in.{% endif %} Lost access? Use one of your recovery codes.</p>
       {% else %}
         <h1>Enter your code</h1>
-        <p>Open your authenticator app and type the 6-digit code for OwnLobby Control. Lost your phone? Use one of your recovery codes.</p>
+        <p>Open your authenticator app and type the 6-digit code for OwnLobby Control. Lost your phone? Use a recovery code, or have a code emailed to you.</p>
+      {% endif %}
+      {% if notice %}<p class="sc-gate__notice" role="status"><i class="ph ph-envelope-simple" aria-hidden="true"></i>{{ notice }}</p>{% endif %}
+      {% if email_first and not email_pending %}
+        <form method="post" class="sc-gate__form">{% csrf_token %}<input type="hidden" name="next" value="{{ next }}">
+          <button class="sc-btn sc-btn--gold sc-gate__go" type="submit" name="send_email" value="1"><i class="ph ph-envelope-simple" aria-hidden="true"></i>Email me a code</button>
+        </form>
       {% endif %}
       <form method="post" class="sc-gate__form" novalidate>
         {% csrf_token %}
         <input type="hidden" name="next" value="{{ next }}">
-        <label class="sc-label" for="code">{% if mode == "setup" %}Code from the app{% else %}Code{% endif %}</label>
-        <input class="sc-input sc-gate__code" id="code" name="code" inputmode="{% if mode == 'setup' %}numeric{% else %}text{% endif %}" autocomplete="one-time-code" autofocus required maxlength="20"{% if error %} aria-invalid="true" aria-describedby="code-err"{% endif %}>
+        <label class="sc-label" for="code">{% if mode == "setup" %}Code from the app{% if email_pending %} or the email{% endif %}{% elif email_first %}Code from the email{% else %}Code{% endif %}</label>
+        <input class="sc-input sc-gate__code" id="code" name="code" inputmode="{% if mode == 'verify' %}text{% else %}numeric{% endif %}" autocomplete="one-time-code" autofocus required maxlength="20"{% if error %} aria-invalid="true" aria-describedby="code-err"{% endif %}>
         {% if error %}<p class="sc-field-error" id="code-err" role="alert">{{ error }}</p>{% endif %}
-        <button class="sc-btn sc-btn--gold sc-gate__go" type="submit">{% if mode == "setup" %}Turn on{% else %}Continue{% endif %}</button>
+        <button class="sc-btn {% if email_first and not email_pending %}sc-btn--quiet{% else %}sc-btn--gold{% endif %} sc-gate__go" type="submit">{% if mode == "setup" %}Turn on{% else %}Continue{% endif %}</button>
       </form>
+      {% if email_to and not email_first or email_pending %}
+      <form method="post" class="sc-gate__alt">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        {% if mode == "setup" and not email_pending %}<p>No authenticator app? We can email a code to {{ email_to }} instead, now and each time you sign in.</p>{% endif %}
+        <button type="submit" name="send_email" value="1" class="sc-btn sc-btn--quiet sc-gate__go"><i class="ph ph-envelope-simple" aria-hidden="true"></i>{% if email_pending %}Send a new code{% elif mode == "setup" %}Use email codes instead{% else %}Email me a code instead{% endif %}</button>
+      </form>
+      {% endif %}
     {% endif %}
     <form method="post" action="{% url 'account:logout' %}" class="sc-gate__out">{% csrf_token %}<button type="submit" class="sc-link-btn">Sign out</button></form>
   </main>

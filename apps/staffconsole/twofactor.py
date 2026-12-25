@@ -81,3 +81,49 @@ def is_passed(request) -> bool:
 def required() -> bool:
     from django.conf import settings
     return getattr(settings, "CONTROL_REQUIRE_2FA", True)
+
+
+EMAIL_MINUTES = 10
+EMAIL_RESEND_SECONDS = 60
+
+
+def masked(email: str) -> str:
+    name, _, domain = (email or "").partition("@")
+    return f"{name[:1]}{'*' * max(len(name) - 1, 2)}@{domain}" if domain else ""
+
+
+def send_email_code(record) -> str:
+    """Email a 6-digit code (valid EMAIL_MINUTES). Returns an error message, or "" when sent."""
+    from datetime import timedelta
+    from django.utils import timezone
+    from apps.accounts.emails import send_otp_email
+
+    user = record.user
+    if not user.email:
+        return "Your account has no email address. Use the authenticator app."
+    now = timezone.now()
+    if record.email_code_expires and record.email_code_expires - timedelta(minutes=EMAIL_MINUTES) + timedelta(seconds=EMAIL_RESEND_SECONDS) > now:
+        return "A code was sent less than a minute ago. Check your inbox and spam folder."
+    code = f"{secrets.randbelow(1_000_000):06d}"
+    record.email_code, record.email_code_expires = _hash(code), now + timedelta(minutes=EMAIL_MINUTES)
+    record.save(update_fields=["email_code", "email_code_expires"])
+    try:
+        if send_otp_email(user, code, expires_in_minutes=EMAIL_MINUTES) < 1:
+            raise RuntimeError("not sent")
+    except Exception:
+        record.email_code, record.email_code_expires = "", None
+        record.save(update_fields=["email_code", "email_code_expires"])
+        return "The email could not be sent. Try again in a minute, or use the authenticator app."
+    return ""
+
+
+def use_email_code(record, code: str) -> bool:
+    from django.utils import timezone
+    code = "".join(ch for ch in str(code) if ch.isdigit())
+    if not (record.email_code and record.email_code_expires and record.email_code_expires > timezone.now() and len(code) == 6):
+        return False
+    if not hmac.compare_digest(record.email_code, _hash(code)):
+        return False
+    record.email_code, record.email_code_expires = "", None
+    record.save(update_fields=["email_code", "email_code_expires"])
+    return True

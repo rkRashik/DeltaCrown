@@ -627,35 +627,41 @@ def _too_many_tries(user):
 
 @staff_only
 def two_factor(request):
-    """Set up the authenticator app the first time; afterwards, ask for a code once per session."""
+    """Set up two-step sign-in the first time (app or email); afterwards, ask for a code once per session."""
     from django.contrib import messages
+    from django.core.cache import cache
 
     nxt = _safe_next(request.GET.get("next") or request.POST.get("next"))
-    record = StaffTwoFactor.objects.filter(user=request.user).first()
+    record = StaffTwoFactor.objects.filter(user=request.user).select_related("user").first()
     if record is None:
         record = StaffTwoFactor.objects.create(user=request.user, secret=twofactor.new_secret())
     setting_up = record.confirmed_at is None
-    error = ""
+    error, notice = "", ""
 
-    if request.method == "POST":
+    if request.method == "POST" and request.POST.get("send_email"):
+        error = twofactor.send_email_code(record)
+        notice = "" if error else f"We sent a 6-digit code to {twofactor.masked(request.user.email)}. It works for {twofactor.EMAIL_MINUTES} minutes."
+    elif request.method == "POST":
         if _too_many_tries(request.user):
             error = "Too many tries. Wait five minutes, then try again."
         else:
             code = request.POST.get("code", "").strip()
             step = twofactor.matching_step(record.secret, code, after=record.last_step)
-            used_recovery = not setting_up and step is None and twofactor.use_recovery_code(record, code)
-            if step is not None or used_recovery:
-                from django.core.cache import cache
+            by_email = step is None and twofactor.use_email_code(record, code)
+            used_recovery = not setting_up and step is None and not by_email and twofactor.use_recovery_code(record, code)
+            if step is not None or by_email or used_recovery:
                 cache.delete(f"control:2fa:tries:{request.user.pk}")
+                fields, codes = [], None
                 if step is not None:
                     record.last_step = step
-                fields = ["last_step"]
-                codes = None
+                    fields.append("last_step")
                 if setting_up:
                     codes, record.recovery_codes = twofactor.new_recovery_codes()
                     record.confirmed_at = timezone.now()
-                    fields += ["recovery_codes", "confirmed_at"]
-                record.save(update_fields=fields)
+                    record.method = "email" if by_email else "app"
+                    fields += ["recovery_codes", "confirmed_at", "method"]
+                if fields:
+                    record.save(update_fields=fields)
                 request.session.cycle_key()
                 request.session[twofactor.SESSION_KEY] = request.user.pk
                 _log_user(request, request.user, "Control: two-step sign-in set up" if setting_up else "Control: signed in with two-step code")
@@ -664,9 +670,12 @@ def two_factor(request):
                 if used_recovery:
                     messages.warning(request, f"You used a recovery code. {len(record.recovery_codes)} left. Make new ones on Your security.")
                 return redirect(nxt)
-            error = "That code did not match. Use the newest code from your app." if setting_up else "That code did not match. Try the newest code, or a recovery code."
+            error = "That code did not match or has expired. Use the newest code." if not used_recovery else ""
 
-    context = {"mode": "setup" if setting_up else "verify", "next": nxt, "error": error}
+    email_first = not setting_up and record.method == "email"
+    context = {"mode": "setup" if setting_up else "verify", "next": nxt, "error": error, "notice": notice,
+               "email_first": email_first, "email_to": twofactor.masked(request.user.email),
+               "email_pending": bool(record.email_code)}
     if setting_up:
         context["qr"] = twofactor.qr_svg(twofactor.setup_uri(record.secret, request.user.username))
         context["secret"] = " ".join(record.secret[i:i + 4] for i in range(0, len(record.secret), 4))
@@ -676,21 +685,25 @@ def two_factor(request):
 @staff_required
 def security(request):
     """Your own two-step sign-in: status and new recovery codes."""
-    record = StaffTwoFactor.objects.filter(user=request.user, confirmed_at__isnull=False).first()
-    codes, error = None, ""
-    if request.method == "POST" and record:
+    record = StaffTwoFactor.objects.filter(user=request.user, confirmed_at__isnull=False).select_related("user").first()
+    codes, error, notice = None, "", ""
+    if request.method == "POST" and record and request.POST.get("send_email"):
+        error = twofactor.send_email_code(record)
+        notice = "" if error else f"We sent a code to {twofactor.masked(request.user.email)}."
+    elif request.method == "POST" and record:
         if _too_many_tries(request.user):
             error = "Too many tries. Wait five minutes, then try again."
         else:
-            step = twofactor.matching_step(record.secret, request.POST.get("code", ""), after=record.last_step)
-            if step is None:
-                error = "That code did not match. Use the newest code from your app."
+            code = request.POST.get("code", "")
+            step = twofactor.matching_step(record.secret, code, after=record.last_step)
+            if step is None and not twofactor.use_email_code(record, code):
+                error = "That code did not match or has expired. Use the newest code."
             else:
                 codes, record.recovery_codes = twofactor.new_recovery_codes()
-                record.last_step = step
+                record.last_step = step or record.last_step
                 record.save(update_fields=["recovery_codes", "last_step"])
                 _log_user(request, request.user, "Control: made new recovery codes")
     return render(request, "staffconsole/security.html", {
-        **_chrome(request, "security"), "record": record, "codes": codes, "error": error,
+        **_chrome(request, "security"), "record": record, "codes": codes, "error": error, "notice": notice,
         "required": twofactor.required(),
     })

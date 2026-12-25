@@ -5,7 +5,7 @@
 <header class="sc-head"><div><h1>Your security</h1><p>Two-step sign-in protects Control and the Database even if someone learns your password.</p></div></header>
 <section class="sc-card sc-form-wrap">
   {% if record %}
-    <p class="sc-sec-row"><i class="ph ph-shield-check sc-ok"></i><span><strong>Two-step sign-in is on</strong><br>Turned on {{ record.confirmed_at|date:"j M Y" }}. {{ record.recovery_codes|length }} recovery code{{ record.recovery_codes|length|pluralize }} left.</span></p>
+    <p class="sc-sec-row"><i class="ph ph-shield-check sc-ok"></i><span><strong>Two-step sign-in is on</strong><br>Codes come from {% if record.method == "email" %}your email{% else %}your authenticator app{% endif %}. Turned on {{ record.confirmed_at|date:"j M Y" }}. {{ record.recovery_codes|length }} recovery code{{ record.recovery_codes|length|pluralize }} left.</span></p>
     {% if codes %}
       <h2 class="sc-sub">Your new recovery codes</h2>
       <p class="sc-note">Your old codes no longer work. Save these now; they are shown only once.</p>
@@ -15,13 +15,15 @@
       <p class="sc-note">Do this if you used most of them, or think someone saw them. Your old codes stop working.</p>
       <form method="post" class="sc-inline-form" novalidate>
         {% csrf_token %}
-        <label class="sc-label" for="code">Code from your app</label>
+        <label class="sc-label" for="code">{% if record.method == "email" %}Code from the email{% else %}Code from your app{% endif %}</label>
         <div class="sc-row-form">
           <input class="sc-input" id="code" name="code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" required{% if error %} aria-invalid="true" aria-describedby="code-err"{% endif %}>
           <button class="sc-btn sc-btn--gold" type="submit">Make new codes</button>
         </div>
         {% if error %}<p class="sc-field-error" id="code-err" role="alert">{{ error }}</p>{% endif %}
       </form>
+      {% if notice %}<p class="sc-note" role="status">{{ notice }}</p>{% endif %}
+      <form method="post">{% csrf_token %}<button class="sc-btn sc-btn--quiet" type="submit" name="send_email" value="1"><i class="ph ph-envelope-simple"></i>Email me a code</button></form>
     {% endif %}
     <p class="sc-note">New phone? Ask a super admin to reset your two-step sign-in from your page under People › Users. You set it up again at your next visit.</p>
   {% else %}
