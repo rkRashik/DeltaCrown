@@ -2,6 +2,9 @@
 {% load static %}
 {% block title %}Privacy Policy - {{ brand.name }}{% endblock %}
 
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'siteui/css/info-pages.css' %}?v={{ STATIC_VERSION }}"><script defer src="{% static 'siteui/js/info-pages.js' %}?v={{ STATIC_VERSION }}"></script>{% endblock %}
+
 {% block content %}
 <div class="ol-page ol-doc">
   <section class="ol-hero">
@@ -26,29 +29,29 @@
       </nav>
     </div>
 
-    <article class="space-y-7 text-slate-300">
+    <article class="ip-body">
       <section class="ol-card ol-card--accent">
-        <h2 class="text-xl font-black text-white">Plain-language summary</h2>
-        <p class="mt-3 leading-7">{{ brand.name }} collects the data needed to run an esports platform: accounts, profiles, team membership, tournament entries, Match Room activity, wallet records, proof uploads, disputes, moderation, support messages, and technical logs. We do not claim third-party certifications or legal compliance programs that have not been verified in the codebase.</p>
+        <h2 class="ip-h3">Plain-language summary</h2>
+        <p>{{ brand.name }} collects the data needed to run an esports platform: accounts, profiles, team membership, tournament entries, Match Room activity, wallet records, proof uploads, disputes, moderation, support messages, and technical logs. We do not claim third-party certifications or legal compliance programs that have not been verified in the codebase.</p>
       </section>
 
-      <section id="collect" class="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.035] p-6">
-        <h2 class="text-2xl font-black text-white">1. Data we collect</h2>
-        <div class="mt-5 grid gap-4 md:grid-cols-2">
-          <div class="ol-subcard"><strong class="text-white">Account data</strong><p class="mt-2 text-sm leading-6 text-slate-400">Username, email, password credentials handled by authentication systems, account status, login/session records, and settings.</p></div>
-          <div class="ol-subcard"><strong class="text-white">Profile and Game Passport data</strong><p class="mt-2 text-sm leading-6 text-slate-400">Display identity, bios, avatars, linked game identities, preferred games, achievements, certificates, social links, privacy controls, and public profile content.</p></div>
-          <div class="ol-subcard"><strong class="text-white">Team and organization data</strong><p class="mt-2 text-sm leading-6 text-slate-400">Team names, tags, rosters, roles, applications, tryouts, scrims, practice sessions, VOD reviews, public team media, sponsors, and organization relationships.</p></div>
-          <div class="ol-subcard"><strong class="text-white">Tournament and competitive data</strong><p class="mt-2 text-sm leading-6 text-slate-400">Registrations, eligibility, schedules, Match Rooms, results, scores, standings, {{ brand.features.ranking_points }}, Showdown, Missions, Bounty, Dropzone entries, claims, and scoring records.</p></div>
-          <div class="ol-subcard"><strong class="text-white">Wallet and {{ brand.features.coins }} records</strong><p class="mt-2 text-sm leading-6 text-slate-400">Wallet balances, transaction history, entry fees, escrow records, rewards, refunds, top-up/withdrawal requests, payment method fields, and wallet security records.</p></div>
-          <div class="ol-subcard"><strong class="text-white">Proof, dispute, and moderation data</strong><p class="mt-2 text-sm leading-6 text-slate-400">Uploaded proof files, proof URLs, screenshots, match media, dispute evidence, dispute notes, abuse reports, moderation sanctions, and review decisions.</p></div>
-          <div class="ol-subcard"><strong class="text-white">Support data</strong><p class="mt-2 text-sm leading-6 text-slate-400">Contact form name, email, subject, message, account link if logged in, IP address, user agent, status, priority, and internal admin notes.</p></div>
-          <div class="ol-subcard"><strong class="text-white">Technical data</strong><p class="mt-2 text-sm leading-6 text-slate-400">Session cookies, CSRF tokens, device/browser information, IP address, request logs, security logs, and optional analytics where enabled in production configuration.</p></div>
+      <section id="collect" class="ip-sec">
+        <h2>1. Data we collect</h2>
+        <div class="ip-grid">
+          <div class="ol-subcard"><strong>Account data</strong><p class="ip-muted">Username, email, password credentials handled by authentication systems, account status, login/session records, and settings.</p></div>
+          <div class="ol-subcard"><strong>Profile and Game Passport data</strong><p class="ip-muted">Display identity, bios, avatars, linked game identities, preferred games, achievements, certificates, social links, privacy controls, and public profile content.</p></div>
+          <div class="ol-subcard"><strong>Team and organization data</strong><p class="ip-muted">Team names, tags, rosters, roles, applications, tryouts, scrims, practice sessions, VOD reviews, public team media, sponsors, and organization relationships.</p></div>
+          <div class="ol-subcard"><strong>Tournament and competitive data</strong><p class="ip-muted">Registrations, eligibility, schedules, Match Rooms, results, scores, standings, {{ brand.features.ranking_points }}, Showdown, Missions, Bounty, Dropzone entries, claims, and scoring records.</p></div>
+          <div class="ol-subcard"><strong>Wallet and {{ brand.features.coins }} records</strong><p class="ip-muted">Wallet balances, transaction history, entry fees, escrow records, rewards, refunds, top-up/withdrawal requests, payment method fields, and wallet security records.</p></div>
+          <div class="ol-subcard"><strong>Proof, dispute, and moderation data</strong><p class="ip-muted">Uploaded proof files, proof URLs, screenshots, match media, dispute evidence, dispute notes, abuse reports, moderation sanctions, and review decisions.</p></div>
+          <div class="ol-subcard"><strong>Support data</strong><p class="ip-muted">Contact form name, email, subject, message, account link if logged in, IP address, user agent, status, priority, and internal admin notes.</p></div>
+          <div class="ol-subcard"><strong>Technical data</strong><p class="ip-muted">Session cookies, CSRF tokens, device/browser information, IP address, request logs, security logs, and optional analytics where enabled in production configuration.</p></div>
         </div>
       </section>
 
-      <section id="use" class="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.035] p-6">
-        <h2 class="text-2xl font-black text-white">2. How we use data</h2>
-        <ul class="mt-4 space-y-3">
+      <section id="use" class="ip-sec">
+        <h2>2. How we use data</h2>
+        <ul class="ip-list">
           <li>To create accounts, authenticate users, keep sessions secure, and apply user preferences.</li>
           <li>To operate profiles, Game Passports, teams, organizations, tournaments, Match Rooms, Team HQ, and competitive modes.</li>
           <li>To calculate rankings, {{ brand.features.ranking_points }}, match records, team activity, and competitive history.</li>
@@ -59,39 +62,39 @@
         </ul>
       </section>
 
-      <section id="visibility" class="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.035] p-6">
-        <h2 class="text-2xl font-black text-white">3. Public and internal visibility</h2>
-        <p class="mt-3 leading-7">Some information is public by design, such as public profiles, team pages, rosters, tournament standings, match results, {{ brand.features.ranking_points }}, achievements, and public team media. Other information is limited to the account owner, team roles, related participants, staff, or operators depending on the feature.</p>
-        <p class="mt-3 leading-7">Proof files, dispute evidence, Match Room media, wallet records, support messages, and moderation records may be restricted and reviewed by authorized staff or related participants where the product flow allows it.</p>
+      <section id="visibility" class="ip-sec">
+        <h2>3. Public and internal visibility</h2>
+        <p>Some information is public by design, such as public profiles, team pages, rosters, tournament standings, match results, {{ brand.features.ranking_points }}, achievements, and public team media. Other information is limited to the account owner, team roles, related participants, staff, or operators depending on the feature.</p>
+        <p>Proof files, dispute evidence, Match Room media, wallet records, support messages, and moderation records may be restricted and reviewed by authorized staff or related participants where the product flow allows it.</p>
       </section>
 
-      <section id="sharing" class="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.035] p-6">
-        <h2 class="text-2xl font-black text-white">4. Sharing and service providers</h2>
-        <p class="mt-3 leading-7">{{ brand.name }} may use infrastructure, hosting, storage, database, email, analytics, payment, security, and support providers to operate the platform. We may also disclose information when required to comply with valid legal requests, enforce our rules, protect users, investigate abuse, or secure the platform.</p>
+      <section id="sharing" class="ip-sec">
+        <h2>4. Sharing and service providers</h2>
+        <p>{{ brand.name }} may use infrastructure, hosting, storage, database, email, analytics, payment, security, and support providers to operate the platform. We may also disclose information when required to comply with valid legal requests, enforce our rules, protect users, investigate abuse, or secure the platform.</p>
       </section>
 
-      <section id="retention" class="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.035] p-6">
-        <h2 class="text-2xl font-black text-white">5. Retention</h2>
-        <p class="mt-3 leading-7">We keep information for as long as needed to provide the service, preserve competitive records, maintain wallet and ledger history, resolve disputes, handle moderation, support legal or operational needs, and protect platform integrity. Some records may remain after account changes because tournaments, teams, rankings, wallet ledgers, proofs, and moderation histories can affect other users or platform integrity.</p>
+      <section id="retention" class="ip-sec">
+        <h2>5. Retention</h2>
+        <p>We keep information for as long as needed to provide the service, preserve competitive records, maintain wallet and ledger history, resolve disputes, handle moderation, support legal or operational needs, and protect platform integrity. Some records may remain after account changes because tournaments, teams, rankings, wallet ledgers, proofs, and moderation histories can affect other users or platform integrity.</p>
       </section>
 
-      <section id="security" class="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.035] p-6">
-        <h2 class="text-2xl font-black text-white">6. Security</h2>
-        <p class="mt-3 leading-7">{{ brand.name }} uses platform controls such as authentication, CSRF protection, permission checks, role checks, admin access controls, protected proof routes, and review workflows. No online service can guarantee perfect security. If you believe your account or data is at risk, contact support promptly.</p>
+      <section id="security" class="ip-sec">
+        <h2>6. Security</h2>
+        <p>{{ brand.name }} uses platform controls such as authentication, CSRF protection, permission checks, role checks, admin access controls, protected proof routes, and review workflows. No online service can guarantee perfect security. If you believe your account or data is at risk, contact support promptly.</p>
       </section>
 
-      <section id="choices" class="scroll-mt-24 rounded-3xl border border-white/10 bg-white/[0.035] p-6">
-        <h2 class="text-2xl font-black text-white">7. Your choices</h2>
-        <ul class="mt-4 space-y-3">
+      <section id="choices" class="ip-sec">
+        <h2>7. Your choices</h2>
+        <ul class="ip-list">
           <li>You can update many account, profile, Game Passport, social, and privacy settings in the product where available.</li>
           <li>You can request help with privacy, security, or account questions through support.</li>
-          <li>You can control cookies through your browser. See the <a class="font-bold text-cyan-300 hover:text-cyan-200" href="{% url 'cookies' %}">Cookie Policy</a> for more detail.</li>
+          <li>You can control cookies through your browser. See the <a class="ol-link" href="{% url 'cookies' %}">Cookie Policy</a> for more detail.</li>
         </ul>
       </section>
 
-      <section class="rounded-3xl border border-white/10 bg-white/[0.035] p-6">
-        <h2 class="text-2xl font-black text-white">8. Contact</h2>
-        <p class="mt-3 leading-7">Privacy questions can be sent through <a class="font-bold text-cyan-300 hover:text-cyan-200" href="{% url 'support:contact' %}">{{ brand.name }} Support</a> or by email at <a class="font-bold text-cyan-300 hover:text-cyan-200" href="mailto:deltacrownhq@gmail.com">deltacrownhq@gmail.com</a>.</p>
+      <section class="ip-sec">
+        <h2>8. Contact</h2>
+        <p>Privacy questions can be sent through <a class="ol-link" href="{% url 'support:contact' %}">{{ brand.name }} Support</a> or by email at <a class="ol-link" href="mailto:deltacrownhq@gmail.com">deltacrownhq@gmail.com</a>.</p>
       </section>
     </article>
   </section>
