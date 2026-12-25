@@ -47,6 +47,7 @@ from apps.tournaments.models.game_config import (
 from apps.tournaments.models.payment_config import TournamentPaymentMethod
 from apps.tournaments.services import passport_policy, quick_join_service
 from apps.tournaments.services.public_presentation import public_description
+from apps.tournaments.services.match_settings import fields_for
 from apps.tournaments.services.rich_text import RICH_TEXT_FIELDS, clean_rich_text_source, render_rich_text
 from apps.tournaments.services.lobby_policy_profile import (
     apply_lobby_policy_capabilities,
@@ -1450,7 +1451,7 @@ class TOCSettingsService:
     # ------------------------------------------------------------------
 
     @staticmethod
-    def get_game_config(tournament: Tournament) -> dict | None:
+    def get_game_config(tournament: Tournament) -> dict:
         try:
             cfg = tournament.game_match_config
         except GameMatchConfig.DoesNotExist:
@@ -1460,8 +1461,6 @@ class TOCSettingsService:
         tournament_match_settings = TOCSettingsService._safe_json_dict(getattr(tournament, "match_settings", {}))
 
         source_match_settings = cfg_match_settings or tournament_match_settings
-        if cfg is None and not source_match_settings:
-            return None
 
         ms = TOCSettingsService._normalize_match_settings_payload(tournament, source_match_settings)
 
@@ -1474,6 +1473,10 @@ class TOCSettingsService:
             "enable_veto": bool(getattr(cfg, "enable_veto", False)) if cfg else False,
             "veto_type": getattr(cfg, "veto_type", "standard") if cfg else "standard",
             "veto_sequence": ms.get("veto_sequence", []),
+            "match_fields": [
+                {"key": key, "label": label, "type": kind, "example": example}
+                for key, label, kind, example in fields_for(ms["game_key"])
+            ],
         }
 
     @staticmethod
@@ -2152,6 +2155,10 @@ class TOCSettingsService:
                 validate_image_upload(uploaded_file)
             except DjangoValidationError as exc:
                 return {"error": "Use a JPG, PNG, GIF or WebP image." if exc.code == "invalid_file_type" else " ".join(exc.messages)}
+
+        elif uploaded_file.size > 10 * 1024 * 1024 or uploaded_file.read(5) != b"%PDF-":
+            return {"error": "Use a PDF file up to 10 MB."}
+        uploaded_file.seek(0)
 
         file_field = getattr(tournament, field_name)
         file_field.save(uploaded_file.name, uploaded_file, save=False)

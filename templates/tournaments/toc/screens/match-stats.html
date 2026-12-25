@@ -1,33 +1,14 @@
-<div id="view-match-stats" data-tab-content="match-stats" class="hidden-view toc-event-settings toc-ms">
-    <header class="toc-event-settings-header">
-        <div>
-            <h2>Stats</h2>
-            <p>Choose the leader boards players and fans see, how knockout matches can end, and whether players report match stats.</p>
-        </div>
-        <div class="toc-event-settings-actions">
-            <a href="{{ toc_tournament_hub_url }}#stats" target="_blank" rel="noopener" class="toc-workspace-button"><i data-lucide="external-link" aria-hidden="true"></i> Open hub stats</a>
-        </div>
+<div id="view-match-stats" data-tab-content="match-stats" class="hidden-view">
+    <header class="tc-head">
+        <div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}. Changes are saved right away.</p></div>
+        <div class="tc-head__actions"><a class="tc-btn" href="{{ toc_tournament_hub_url }}#stats" target="_blank" rel="noopener"><i data-lucide="external-link" aria-hidden="true"></i>Open the stats page</a></div>
     </header>
-    <div class="toc-event-settings-grid">
-        <section class="toc-event-settings-group" aria-labelledby="toc-ms-boards-title">
-            <div class="toc-set-head">
-                <h3 id="toc-ms-boards-title">Leader boards</h3>
-                <span class="toc-set-quick"><button type="button" class="toc-text-button" data-click="TOC.display.selectBoards" data-click-args='[true]'>All</button><button type="button" class="toc-text-button" data-click="TOC.display.selectBoards" data-click-args='[false]'>None</button></span>
-            </div>
-            <p class="toc-set-help">Boards with no data yet stay hidden until results or stats come in.</p>
-            <div id="toc-ms-boards" class="toc-set-list" aria-busy="true"></div>
+    <div class="tc-split">
+        <section class="tc-panel">
+            <div class="tc-panel__head"><div><h2>Leader boards</h2><p class="tc-hint">An empty board stays hidden until there is something to show.</p></div>
+                <div class="tc-row__actions" data-cap-require="edit_settings"><button type="button" class="tc-btn is-sm is-quiet" data-click="TOC.display.allBoards" data-click-args="[true]">Show all</button><button type="button" class="tc-btn is-sm is-quiet" data-click="TOC.display.allBoards" data-click-args="[false]">Hide all</button></div></div>
+            <form id="stats-boards" class="tc-panel__body"><div class="tc-skel"><i></i><i></i><i></i></div></form>
         </section>
-        <div class="toc-ms-side">
-            <section class="toc-event-settings-group" aria-labelledby="toc-ms-end-title" id="toc-ms-endings">
-                <h3 id="toc-ms-end-title">Knockout endings</h3>
-                <div class="toc-set-list" id="toc-ms-end-rows"></div>
-            </section>
-            <section class="toc-event-settings-group" aria-labelledby="toc-ms-player-title" id="toc-ms-player">
-                <h3 id="toc-ms-player-title">Stats from players</h3>
-                <p class="toc-set-help">When players report a result in the match room they can also enter the full-time stats. You still confirm every result, and you can correct the stats in Matches.</p>
-                <div class="toc-set-list" id="toc-ms-player-rows" role="radiogroup" aria-labelledby="toc-ms-player-title"></div>
-            </section>
-        </div>
+        <form id="stats-football" class="tc-stack" hidden></form>
     </div>
-    <div class="toc-set-save toc-ms-save"><button type="button" class="toc-workspace-button toc-workspace-primary" data-click="TOC.display.save" data-busy-label="Saving…" data-click-args='["stats"]'>Save changes</button><span class="toc-set-status" role="status" data-display-status="stats"></span></div>
 </div>

@@ -843,8 +843,12 @@
         return TERMINAL_STATUSES.includes((CFG.status || '').toLowerCase());
     }
 
+    /** May this person do it? The server checks again; this only decides what to show. */
+    const can = (capability) => (window.TOC_USER_CAPABILITIES || []).some((item) => item === 'full_access' || item === capability);
+
     window.TOC = {
         config: CFG,
+        can,
         slug: CFG.tournamentSlug || '',
         api,
         getCsrfToken: _resolveCsrfToken,

@@ -35,6 +35,7 @@ from django.views.decorators.csrf import csrf_protect
 from django.views.generic import DetailView
 
 from apps.common.media import origin
+from apps.tournaments.services import match_settings as match_settings_fields
 from apps.tournaments.models import Match, MatchResultSubmission
 from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.services.match_lobby_service import (
@@ -124,44 +125,6 @@ TOURNAMENT_MODE_LABELS = {
     "online": "Online",
     "lan": "LAN",
     "hybrid": "Hybrid",
-}
-
-MATCH_CONFIGURATION_SCHEMAS = {
-    "efootball": [
-        ("match_type", "Match Type"),
-        ("match_time", "Match Time"),
-        ("injuries", "Injuries"),
-        ("extra_time", "Extra Time"),
-        ("penalties", "Penalties"),
-        ("substitutions", "Substitutions"),
-        ("condition_home", "Condition (Home)"),
-        ("condition_away", "Condition (Away)"),
-    ],
-    "valorant": [
-        ("mode", "Mode"),
-        ("cheats", "Cheats"),
-        ("tournament_mode", "Tournament Mode"),
-        ("overtime_win_by_two", "Overtime Win by Two"),
-        ("server_region", "Server Region"),
-    ],
-}
-
-MATCH_CONFIGURATION_SCHEMA_SIGNAL_KEYS = {
-    "efootball": {
-        "match_type",
-        "match_time",
-        "injuries",
-        "substitutions",
-        "condition_home",
-        "condition_away",
-    },
-    "valorant": {
-        "mode",
-        "cheats",
-        "tournament_mode",
-        "overtime_win_by_two",
-        "server_region",
-    },
 }
 
 MATCH_CONFIGURATION_META_KEYS = {
@@ -435,17 +398,12 @@ def _build_dynamic_match_configuration_rules(
         runtime_game_key=runtime_game_key,
         runtime_game_slug=runtime_game_slug,
     )
-    schema = MATCH_CONFIGURATION_SCHEMAS.get(schema_key, [])
-    if not schema or not values:
-        return []
-
-    signal_keys = MATCH_CONFIGURATION_SCHEMA_SIGNAL_KEYS.get(schema_key, set())
-    has_schema_signal = any(key in values for key in signal_keys)
-    if not has_schema_signal:
+    schema = match_settings_fields.fields_for(schema_key)
+    if not any(field[0] in values for field in schema if field[0] not in match_settings_fields.SHARED_KEYS):
         return []
 
     cards: List[Dict[str, str]] = []
-    for field_key, label in schema:
+    for field_key, label, *_ in schema:
         if field_key not in values:
             continue
         formatted = _format_dynamic_match_configuration_value(field_key, values.get(field_key))

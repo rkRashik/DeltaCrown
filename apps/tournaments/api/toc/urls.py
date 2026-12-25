@@ -316,14 +316,7 @@ urlpatterns = [
     path('<slug:slug>/lobby/config/', lobby.LobbyConfigView.as_view(), name='lobby-config'),
 
     # ── Rules & Info (Sprint 28) ──
-    path('<slug:slug>/rules/', rules.RulesDashboardView.as_view(), name='rules'),
-    path('<slug:slug>/rules/sections/<str:section_id>/', rules.RulesSectionView.as_view(), name='rules-section'),
-    path('<slug:slug>/rules/faq/', rules.RulesFaqView.as_view(), name='rules-faq'),
-    path('<slug:slug>/rules/faq/<str:faq_id>/', rules.RulesFaqDetailView.as_view(), name='rules-faq-detail'),
-    path('<slug:slug>/rules/publish/', rules.RulesPublishView.as_view(), name='rules-publish'),
-    path('<slug:slug>/rules/prize-info/', rules.RulesPrizeInfoView.as_view(), name='rules-prize-info'),
-    path('<slug:slug>/rules/quick-reference/', rules.RulesQuickReferenceView.as_view(), name='rules-quick-reference'),
-    path('<slug:slug>/rules/acknowledge/', rules.RulesAcknowledgeView.as_view(), name='rules-acknowledge'),
+    path('<slug:slug>/rules/', rules.RulesView.as_view(), name='rules'),
 
     # ── Team Roster Management (Sprint 28) ──
     path('<slug:slug>/rosters/', rosters.RostersDashboardView.as_view(), name='rosters'),

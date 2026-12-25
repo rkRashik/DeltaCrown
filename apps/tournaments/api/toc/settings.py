@@ -419,6 +419,15 @@ class SettingsFileUploadView(TOCConfigurationView):
             return Response(result, status=status.HTTP_400_BAD_REQUEST)
         return Response(result)
 
+    def delete(self, request, slug):
+        """Remove a rules or terms PDF, so players read the text again."""
+        field_name = request.query_params.get("field")
+        if field_name not in {"rules_pdf", "terms_pdf"}:
+            return Response({"error": "Only a rules or terms PDF can be removed."}, status=status.HTTP_400_BAD_REQUEST)
+        getattr(self.tournament, field_name).delete(save=False)
+        self.tournament.save(update_fields=[field_name, "updated_at"])
+        return Response({"field": field_name})
+
 
 # ── S28: Tournament Cloning ───────────────────────────────────────
 
