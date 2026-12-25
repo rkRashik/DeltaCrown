@@ -16,7 +16,7 @@
                 {% for event in workspace_other_events %}
                 <a class="toc-switcher-event" data-tournament-option href="{% url 'toc:hub' event.slug %}">
                     {% include "tournaments/toc/_event_icon.html" with event=event only %}
-                    <span><strong>{{ event.name }}</strong><small>{{ event.game.display_name|default:event.game.name }} ? {{ event.get_platform_display }}</small><small>{{ event.get_status_display }}</small></span>
+                    <span><strong>{{ event.name }}</strong><small>{{ event.game.display_name|default:event.game.name }} · {{ event.get_platform_display }}</small><small>{{ event.get_status_display }}</small></span>
                 </a>
                 {% empty %}<p class="toc-switcher-empty">Your current event is your only available workspace.</p>{% endfor %}
                 <p class="toc-switcher-empty" data-tournament-no-results hidden>No matching tournaments.</p>

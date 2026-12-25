@@ -42,27 +42,62 @@
   function setSyncStatus(note, isErr) {
     const el = $('#clips-sync-status');
     if (!el) return;
-    el.className = `text-[10px] font-mono mt-1 ${isErr ? 'text-dc-danger' : 'text-dc-text'}`;
+    el.style.color = isErr ? 'var(--ws-red)' : '';
     el.textContent = note;
+  }
+
+  const SOURCE = { hub: 'Tournament hub', match_room: 'Match room', guest_link: 'Upload link', organizer_import: 'Added by organizer' };
+  const KIND = { clip: 'Short clip', highlight: 'Highlight', full_match: 'Full match' };
+  const KIND_ICON = { clip: 'zap', highlight: 'sparkles', full_match: 'monitor-play' };
+
+  function fmtWhen(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    const sameYear = d.getFullYear() === new Date().getFullYear();
+    return d.toLocaleString([], { day: 'numeric', month: 'short', year: sameYear ? undefined : 'numeric', hour: 'numeric', minute: '2-digit' });
+  }
+  function fmtClock(total) {
+    const s = Math.max(0, Math.floor(total));
+    const h = Math.floor(s / 3600), m = Math.floor((s % 3600) / 60), sec = s % 60;
+    return (h ? h + ':' + String(m).padStart(2, '0') : m) + ':' + String(sec).padStart(2, '0');
+  }
+  const fmtDur = (ms) => (ms == null ? '' : fmtClock(ms / 1000));
+  /** "1:05", "65" or "1:02:03" → seconds; '' → null; anything else → NaN. */
+  function parseClock(text) {
+    const t = String(text || '').trim();
+    if (!t) return null;
+    if (!/^\d{1,5}(:\d{1,2}){0,2}$/.test(t)) return NaN;
+    return t.split(':').reduce((n, part) => n * 60 + Number(part), 0);
+  }
+
+  function setTab(name) {
+    document.querySelectorAll('[data-ms-tab]').forEach((b) => {
+      const on = b.dataset.msTab === name;
+      b.setAttribute('aria-selected', String(on));
+      b.tabIndex = on ? 0 : -1;
+      const pane = document.getElementById(b.getAttribute('aria-controls'));
+      if (pane) pane.hidden = !on;
+    });
+    try { localStorage.setItem('toc.mediaTab', name); } catch (_) {}
   }
 
   function renderSetup(drive, s, link, ready) {
     const el = $('#clips-setup');
     if (!el) return;
     const steps = [
-      [drive.connected, 'Connect Drive'],
-      [Boolean(s.drive_folder_id) && drive.connected, 'Make a folder'],
-      [Boolean(s.enabled) && ready, 'Accept uploads'],
-      [Boolean(link.active), 'Share the link'],
+      [drive.connected, 'Connect Google Drive', 'setup'],
+      [Boolean(s.drive_folder_id) && drive.connected, 'Make a folder', 'setup'],
+      [Boolean(s.enabled) && ready, 'Turn on uploads', 'setup'],
+      [Boolean(link.active), 'Share the upload link', 'link'],
     ];
     const firstOpen = steps.findIndex((x) => !x[0]);
-    el.innerHTML = steps.map(([ok, label], i) => {
-      const cls = ok
-        ? 'border-dc-success/30 text-dc-success'
-        : (i === firstOpen ? 'border-theme/50 text-white' : 'border-dc-border text-dc-text');
-      const mark = ok ? '✓' : String(i + 1);
-      return `<li class="flex items-center gap-2 rounded-lg border ${cls} px-3 py-2 text-xs font-semibold">
-        <span class="inline-flex w-5 h-5 items-center justify-center rounded-full border border-current text-[10px]">${mark}</span>${esc(label)}</li>`;
+    el.hidden = firstOpen === -1;
+    $('#ms-setup-warn').hidden = steps.slice(0, 3).every((x) => x[0]);
+    $('#ms-link-dot').hidden = !link.active;
+    el.innerHTML = steps.map(([ok, label, tab], i) => {
+      const state = ok ? 'done' : (i === firstOpen ? 'next' : 'todo');
+      const go = i === firstOpen ? `<button type="button" class="ms-btn ms-btn--quiet" data-ms-go="${tab}">Open</button>` : '';
+      return `<li data-state="${state}"><span>${ok ? '✓' : i + 1}</span>${esc(label)}${go}</li>`;
     }).join('');
   }
 
@@ -78,6 +113,19 @@
     return false;
   }
 
+  async function busy(button, work) {
+    if (!button || button.getAttribute('aria-busy') === 'true') return undefined;
+    button.setAttribute('aria-busy', 'true');
+    button.disabled = true;
+    try { return await work(); } finally { button.removeAttribute('aria-busy'); button.disabled = false; }
+  }
+
+  function badge(el, text, tone) {
+    if (!el) return;
+    el.textContent = text;
+    if (tone) el.dataset.tone = tone; else delete el.dataset.tone;
+  }
+
   function renderDashboard(data) {
     dashData = data || {};
     const stats = dashData.stats || {};
@@ -86,87 +134,57 @@
     const drive = dashData.drive_connection || {};
     const link = dashData.guest_link || {};
 
-    const setTxt = (id, val) => { const el = $(id); if (el) el.textContent = val; };
-    setTxt('#clips-stat-completed', String(stats.completed || 0));
-    setTxt('#clips-stat-unassigned', String(stats.needs_review || 0));
-    setTxt('#clips-stat-active', String(stats.active || 0));
-    setTxt('#clips-stat-failed', String(stats.failed || 0));
-    setTxt('#clips-stat-quota', `${formatBytes(quota.used_bytes || 0)} / ${s.tournament_quota_gb || 50} GB`);
+    const quotaBytes = (s.tournament_quota_gb || 50) * 1024 ** 3;
+    $('#clips-stat-quota').textContent = `${formatBytes(quota.used_bytes || 0)} of ${s.tournament_quota_gb || 50} GB`;
+    $('#clips-quota-bar').style.width = Math.min(100, ((quota.used_bytes || 0) / quotaBytes) * 100).toFixed(1) + '%';
+    $('#clips-stat-active').textContent = String(stats.active || 0);
+    const review = stats.needs_review || 0;
+    const tabCount = $('#ms-tab-review-count');
+    tabCount.hidden = !review;
+    tabCount.textContent = review;
 
     libraryPage = data.page || 1;
-    $('#clips-page').textContent = `Page ${libraryPage} of ${data.pages || 1}`;
+    $('#clips-page').textContent = (data.pages || 1) > 1 ? `Page ${libraryPage} of ${data.pages}` : '';
     $('#clips-back').disabled = libraryPage <= 1;
     $('#clips-forward').disabled = libraryPage >= (data.pages || 1);
+    $('#clips-back').hidden = $('#clips-forward').hidden = (data.pages || 1) <= 1;
     for (const button of document.querySelectorAll('[data-clip-queue]')) {
-      button.querySelector('b').textContent = stats[button.dataset.clipQueue || 'total'] || 0;
+      const b = button.querySelector('b');
+      const n = stats[button.dataset.clipQueue || 'total'] || 0;
+      b.textContent = n;
+      b.toggleAttribute('data-zero', !n);
     }
     const group = $('#clips-group');
     const previousGroup = group.value;
     group.innerHTML = opts((data.groups || []).map(({id, name}) => ({id, label: name})), 'All groups', Number(previousGroup));
-    $('#clips-group-field').hidden = !data.groups?.length;
+    group.hidden = !data.groups?.length;
     renderSetup(drive, s, link, Boolean(dashData.ready));
 
-    // Drive connection card
-    const driveBadge = $('#clips-drive-badge');
+    badge($('#clips-drive-badge'), drive.connected ? 'Connected' : 'Not connected', drive.connected ? 'ok' : 'warn');
     const driveBox = $('#clips-drive-account-box');
-    const driveActions = $('#clips-drive-actions');
-    if (driveBadge) {
-      if (drive.connected) {
-        driveBadge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-dc-successBg text-dc-success border border-dc-success/30';
-        driveBadge.textContent = 'Connected';
-      } else {
-        driveBadge.className = 'px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-dc-warningBg text-dc-warning border border-dc-warning/30';
-        driveBadge.textContent = 'Not Connected';
-      }
-    }
     if (driveBox) {
-      if (drive.connected) {
-        driveBox.innerHTML = `<div class="flex items-center justify-between gap-2 flex-wrap">
-          <span>Authorized account: <strong class="text-white">${esc(drive.google_email || 'Google Account')}</strong></span>
-          <span class="font-mono text-[10px] text-dc-success">Scope: drive.file</span>
-        </div>`;
-      } else {
-        driveBox.innerHTML = `<p class="text-dc-text">${esc(drive.last_error || 'No organizer Google Drive connected yet. Authorize Google Drive to accept video uploads.')}</p>`;
-      }
+      driveBox.innerHTML = drive.connected
+        ? `Connected as <strong>${esc(drive.google_email || 'your Google account')}</strong>. OwnLobby can only open files it saved.`
+        : esc(drive.last_error || 'No Google Drive connected yet. Connect one to start accepting videos.');
     }
+    const driveActions = $('#clips-drive-actions');
     if (driveActions) {
-      if (drive.can_authorize_oauth && drive.oauth_start_url) {
-        driveActions.innerHTML = `
-          <a href="${esc(drive.oauth_start_url)}"
-             class="px-3.5 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity inline-flex items-center gap-1.5">
-            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
-            <span>${drive.connected ? 'Reconnect Google Drive' : 'Authorize Google Drive'}</span>
-          </a>
-          ${drive.connected ? `<button type="button" data-click="TOC.clips.disconnectDrive" class="px-3 py-2 rounded-lg border border-dc-danger/40 text-dc-danger text-xs font-bold hover:bg-dc-danger/10 transition-colors">Disconnect</button>` : ''}`;
-      } else {
-        driveActions.innerHTML = '<span class="text-xs text-dc-text">Only the primary tournament organizer can authorize Google Drive OAuth.</span>';
-      }
+      driveActions.innerHTML = drive.can_authorize_oauth && drive.oauth_start_url
+        ? `<a href="${esc(drive.oauth_start_url)}" class="ms-btn ms-btn--primary"><i data-lucide="key-round" class="w-3.5 h-3.5" aria-hidden="true"></i><span>${drive.connected ? 'Reconnect Google Drive' : 'Connect Google Drive'}</span></a>
+           ${drive.connected ? '<button type="button" data-click="TOC.clips.disconnectDrive" class="ms-btn ms-btn--danger"><span>Disconnect</span></button>' : ''}`
+        : '<p class="ms-hint">Only the event organizer can connect Google Drive.</p>';
     }
 
-    // Guest link card
-    const linkBadge = $('#clips-link-badge');
+    badge($('#clips-link-badge'), link.active ? 'On' : 'Off', link.active ? 'ok' : null);
     const urlInput = $('#clips-guest-url-input');
-    const copyBtn = $('#clips-copy-link-btn');
-    const genLabel = $('#clips-generate-link-label');
-    const revokeBtn = $('#clips-revoke-link-btn');
-    const openBtn = $('#clips-open-link-btn');
-
-    if (linkBadge) {
-      linkBadge.className = link.active
-        ? 'px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-dc-successBg text-dc-success border border-dc-success/30'
-        : 'px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/5 text-dc-text border border-dc-border';
-      linkBadge.textContent = link.active ? 'Active' : 'Inactive';
-    }
     if (urlInput) urlInput.value = link.url || '';
-    if (copyBtn) copyBtn.disabled = !link.url;
-    if (genLabel) genLabel.textContent = link.active ? 'Make a new link' : 'Create link';
-    if (revokeBtn) revokeBtn.classList.toggle('hidden', !link.active);
-    if (openBtn) {
-      openBtn.classList.toggle('hidden', !link.url);
-      if (link.url) openBtn.href = link.url;
-    }
+    $('#clips-copy-link-btn').disabled = !link.url;
+    $('#clips-generate-link-label').textContent = link.active ? 'Make a new link' : 'Create link';
+    $('#clips-revoke-link-btn').classList.toggle('hidden', !link.active);
+    const openBtn = $('#clips-open-link-btn');
+    openBtn.classList.toggle('hidden', !link.url);
+    if (link.url) openBtn.href = link.url;
 
-    // Settings form
     const enabledEl = $('#clips-enabled-toggle');
     if (enabledEl) {
       enabledEl.checked = Boolean(s.enabled);
@@ -175,7 +193,7 @@
     const readyHint = $('#clips-ready-hint');
     if (readyHint) {
       readyHint.classList.toggle('hidden', Boolean(dashData.ready));
-      readyHint.textContent = dashData.ready ? '' : 'Connect Google Drive and make a folder before accepting uploads.';
+      readyHint.textContent = dashData.ready ? '' : 'Connect Google Drive and make a folder before turning on uploads.';
     }
     const accessEl = $('#clips-access-policy');
     if (accessEl) accessEl.value = s.access_policy || 'anyone_with_link';
@@ -187,12 +205,11 @@
     setVal('#clips-rate-limit', s.max_submissions_per_hour || 20);
     setVal('#clips-extensions', Array.isArray(s.allowed_extensions) ? s.allowed_extensions.join(', ') : 'mp4, mov, webm, mkv');
     setVal('#clips-notice', s.publication_notice || '');
-
     const folderHint = $('#clips-folder-name-hint');
     if (folderHint) {
       folderHint.textContent = s.drive_folder_name
-        ? `Saving to “${s.drive_folder_name}” in your Drive. It is private to you.`
-        : (s.drive_folder_id ? 'Folder saved. Press Verify to check it.' : 'No folder yet.');
+        ? `Saving to “${s.drive_folder_name}” in your Drive. Only you can see it.`
+        : (s.drive_folder_id ? 'Folder saved. Press Check to test it.' : 'No folder yet.');
     }
 
     renderSubmissions(
@@ -201,25 +218,23 @@
       Array.isArray(dashData.participants) ? dashData.participants : []
     );
     setErrorBanner('');
-    setSyncStatus(`Synced ${new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' })}`);
+    setSyncStatus(`Updated ${new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}`);
     refreshIcons();
   }
 
-  function statusPill(st) {
-    const map = {
-      completed: 'bg-dc-successBg text-dc-success border-dc-success/30',
-      uploading: 'bg-theme-surface text-theme border-theme/30',
-      verifying: 'bg-theme-surface text-theme border-theme/30',
-      initiated: 'bg-white/5 text-dc-text border-dc-border',
-      failed: 'bg-dc-dangerBg text-dc-danger border-dc-danger/30',
-      expired: 'bg-dc-warningBg text-dc-warning border-dc-warning/30',
-      cancelled: 'bg-white/5 text-dc-text border-dc-border',
-    };
-    const cls = map[st] || 'bg-white/5 text-dc-text border-dc-border';
-    return `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold uppercase border ${cls}">${esc(st)}</span>`;
+  /** Where a video stands, in the organizer's words. */
+  function stateOf(r) {
+    if (r.status === 'completed') {
+      if (r.is_published) return ['Published', 'live'];
+      if (r.reviewed_at) return ['Ready to publish', 'ready'];
+      return ['Needs review', 'review'];
+    }
+    if (['failed', 'expired', 'cancelled'].includes(r.status)) {
+      return [{ failed: 'Upload failed', expired: 'Upload expired', cancelled: 'Cancelled' }[r.status], 'bad'];
+    }
+    return [r.status === 'verifying' ? 'Checking upload' : 'Uploading', null];
   }
 
-  const KIND = { clip: 'Short clip', highlight: 'Highlight', full_match: 'Full match' };
   let rows = [];
   let matchList = [];
   let playerList = [];
@@ -231,19 +246,23 @@
     .concat(sel && !list.some((item) => item.id === sel) ? [`<option selected value="${Number(sel)}">Current selection #${Number(sel)}</option>`] : [])
     .concat(list.map((x) => `<option value="${x.id}"${x.id === sel ? ' selected' : ''}>${esc(x.label)}</option>`)).join('');
 
-  function clipTitle(row) {
-    return row.display_title || row.drive_filename || row.original_filename;
-  }
+  const fileName = (r) => r.original_filename || r.drive_filename || 'Untitled file';
+  const clipTitle = (r) => r.display_title || fileName(r);
+
+  const EMPTY = {
+    needs_review: ['Nothing to review', 'New uploads from players appear here.'],
+    ready: ['Nothing waiting', 'Videos you save without publishing wait here.'],
+    published: ['Nothing published yet', 'Publish a reviewed video and it plays on its match page.'],
+    problems: ['No problems', 'Failed or expired uploads would show here.'],
+  };
 
   function renderSubmissions(list, matches, participants) {
     rows = list; matchList = matches; playerList = participants;
     const grid = $('#clips-grid');
     if (!grid) return;
     const k = (dashData && dashData.stats && dashData.stats.kinds) || {};
-    const total = Object.values(k).reduce((n, v) => n + v, 0);
-    const setN = (id, v) => { const el = $(id); if (el) el.textContent = v; };
-    setN('#clips-kc-all', total);
-    Object.keys(KIND).forEach((key) => setN(`#clips-kc-${key}`, k[key] || 0));
+    $('#clips-kc-all').textContent = Object.values(k).reduce((n, v) => n + v, 0);
+    Object.keys(KIND).forEach((key) => { $(`#clips-kc-${key}`).textContent = k[key] || 0; });
     const mf = $('#clips-filter-match');
     if (mf) {
       const keep = mf.value;
@@ -252,61 +271,94 @@
       mf.value = [...mf.options].some((o) => o.value === keep) ? keep : 'all';
     }
     if (!list.length) {
-      grid.innerHTML = '<p class="text-xs text-dc-text py-10 col-span-full text-center">No videos here yet. Try another queue or filter.</p>';
+      const filtered = $('#clips-filter-search').value || kindFilter || mf.value !== 'all' || $('#clips-source').value;
+      const [title, body] = filtered ? ['No videos match', 'Try a different search or filter.'] : (EMPTY[libraryQueue] || ['No videos yet', 'Share the upload link to start receiving videos.']);
+      grid.innerHTML = `<p class="ms-empty"><strong>${esc(title)}</strong>${esc(body)}</p>`;
       return;
     }
     grid.innerHTML = list.map((r, i) => {
       const done = r.status === 'completed';
-      const assigned = r.match_id ? `<p class="text-[11px] font-semibold text-dc-success truncate" title="${esc(matchLabel(r.match_id) || r.match_label)}">${esc(matchLabel(r.match_id) || r.match_label)}</p>`
-        : '<p class="text-[11px] font-bold text-dc-warning">Needs a match</p>';
-      const sug = !r.match_id && done ? (r.suggested_match_ids || []).map((id) =>
-        `<button type="button" class="mlib-sug" data-act="quick" data-i="${i}" data-m="${id}" title="Link to ${esc(matchLabel(id))}">&rarr; ${esc(matchLabel(id).split(':')[0])}</button>`).join('') : '';
+      const [label, tone] = stateOf(r);
+      const dur = fmtDur(r.duration_ms);
+      const icon = done ? 'play' : (tone === 'bad' ? 'triangle-alert' : 'upload-cloud');
       const thumb = done
-        ? `<button type="button" class="mlib-thumb" data-kind="${esc(r.kind)}" data-act="open" data-i="${i}" aria-label="Play ${esc(clipTitle(r))}"><span class="mlib-tag">${esc(KIND[r.kind] || 'Clip')}${r.is_published ? ' · Published' : ''}</span><span class="mlib-play"><i data-lucide="play" class="w-5 h-5"></i></span><span class="mlib-size">${formatBytes(r.file_size_bytes)}</span></button>`
-        : `<div class="mlib-thumb" data-kind="${esc(r.kind)}" style="cursor:default"><span class="mlib-tag">${esc(r.status)}</span><i data-lucide="${r.status === 'failed' || r.status === 'expired' ? 'alert-triangle' : 'upload-cloud'}" class="w-6 h-6 opacity-60"></i></div>`;
-      return `<article class="mlib-card">${thumb}<div class="p-3 space-y-1.5">
-        <p class="text-xs font-bold text-white truncate" title="${esc(r.original_filename)}">${esc(clipTitle(r))}</p>
-        ${r.drive_filename ? `<p class="text-[11px] text-dc-text truncate" title="${esc(r.drive_filename)}">Drive: ${esc(r.drive_filename)}</p>` : ''}
-        <p class="text-[11px] text-dc-text truncate">${r.submitted_by ? '@' + esc(r.submitted_by) : 'Guest'}${r.client_note ? ' · ' + esc(r.client_note) : ''}</p>
-        ${done ? `<p class="text-[11px] text-dc-text">${r.reviewed_at ? 'Reviewed' : 'Needs Review'}</p>` : ''}
-        ${done ? `<button type="button" class="mlib-sug" data-act="open" data-i="${i}">${r.reviewed_at ? 'Edit review' : 'Review video'}</button>` : ''}${done ? assigned : ''}${sug ? `<div class="flex flex-wrap gap-1.5">${sug}</div>` : ''}</div></article>`;
+        ? `<button type="button" class="ms-thumb" data-kind="${esc(r.kind)}" data-act="open" data-i="${i}" aria-label="Review ${esc(clipTitle(r))}"><i data-lucide="${icon}" aria-hidden="true"></i>${dur ? `<small>${dur}</small>` : ''}</button>`
+        : `<div class="ms-thumb" data-kind="${esc(r.kind)}"><i data-lucide="${icon}" aria-hidden="true"></i></div>`;
+      const ml = matchLabel(r.match_id) || r.match_label;
+      const match = r.match_id
+        ? `<p title="${esc(ml)}">${esc(ml)}</p>`
+        : (done ? '<p class="is-missing">No match yet</p>' : '<p>—</p>');
+      const sug = !r.match_id && done ? (r.suggested_match_ids || []).map((id) =>
+        `<button type="button" class="ms-sug" data-act="quick" data-i="${i}" data-m="${id}" title="Link to ${esc(matchLabel(id))}">${esc(matchLabel(id).split(':')[0])}</button>`).join('') : '';
+      const who = r.submitted_by ? '@' + r.submitted_by : 'Guest';
+      const file = r.display_title ? fileName(r) : formatBytes(r.file_size_bytes);
+      const action = done
+        ? `<button type="button" class="ms-btn${tone === 'review' ? ' ms-btn--primary' : ''}" data-act="open" data-i="${i}">${tone === 'review' ? 'Review' : 'Open'}</button>`
+        : `<button type="button" class="ms-btn ms-btn--danger-quiet" data-act="drop" data-i="${i}"><span>Remove</span></button>`;
+      return `<article class="ms-row-item">
+        <div class="ms-vid">${thumb}<div class="ms-vid__text">
+          <p class="ms-vid__title" title="${esc(clipTitle(r))}">${esc(clipTitle(r))}</p>
+          <p class="ms-vid__file" title="${esc(fileName(r))}">${esc(file)}</p>
+          <p class="ms-vid__kind">${esc(KIND[r.kind] || 'Video')}${r.trim_start_s || r.trim_end_s ? ' · trimmed' : ''}${r.youtube_url ? ' · YouTube' : ''}</p>
+        </div></div>
+        <div class="ms-match">${match}${sug ? `<div class="ms-sugs" aria-label="Suggested matches">${sug}</div>` : ''}</div>
+        <div class="ms-when"><p title="${esc(new Date(r.created_at).toLocaleString())}">${esc(fmtWhen(r.completed_at || r.created_at))}</p><p title="${esc(r.client_note || '')}">${esc(who)} · ${esc(SOURCE[r.source] || r.source)}</p></div>
+        <div class="ms-status"><span class="ms-badge"${tone ? ` data-tone="${tone}"` : ''}>${esc(label)}</span></div>
+        <div class="ms-act">${action}</div>
+      </article>`;
     }).join('');
   }
 
   function showDriveDetails(r) {
-    const seconds = Math.floor(r.duration_ms / 1000);
-    const duration = r.duration_ms == null ? 'Duration unavailable' : Math.floor(seconds / 60) + ':' + String(seconds % 60).padStart(2, '0');
-    $('#clips-drive-name').textContent = 'Drive: ' + (r.drive_filename || 'Filename unavailable');
-    $('#clips-drive-meta').textContent = [duration, ({hub: 'Tournament hub', match_room: 'Match room', guest_link: 'Guest link', organizer_import: 'Organizer import'})[r.source] || r.source, new Date(r.completed_at || r.created_at).toLocaleDateString()].join(' ? ');
+    const parts = [r.duration_ms == null ? 'Length not known yet' : fmtDur(r.duration_ms), formatBytes(r.file_size_bytes)];
+    $('#clips-drive-meta').textContent = parts.join(', ');
+    $('#clips-drive-name').textContent = r.drive_filename || 'Not saved yet';
   }
 
   function fillPlayer() {
     const r = rows[cur];
     if (!r) return;
+    const done = rows.filter((x) => x.status === 'completed');
     $('#clips-pl-frame').src = r.drive_file_id ? `https://drive.google.com/file/d/${encodeURIComponent(r.drive_file_id)}/preview` : 'about:blank';
-    $('#clips-pl-name').textContent = 'Original: ' + r.original_filename;
+    $('#clips-pl-heading').textContent = clipTitle(r);
+    $('#clips-pl-meta').textContent = `${done.indexOf(r) + 1} of ${done.length} on this page · ${KIND[r.kind] || 'Video'}`;
+    $('#clips-pl-name').textContent = fileName(r);
+    $('#clips-pl-when').textContent = fmtWhen(r.completed_at || r.created_at);
+    $('#clips-pl-from').textContent = `${r.submitted_by ? '@' + r.submitted_by : 'Guest'}, via ${SOURCE[r.source] || r.source}`;
     showDriveDetails(r);
-    $('#clips-pl-meta').textContent = `${r.submitted_by ? '@' + r.submitted_by : 'Guest'} · ${formatBytes(r.file_size_bytes)} · ${cur + 1}/${rows.length}`;
     $('#clips-pl-note').textContent = r.client_note || '';
+    $('#clips-pl-note-row').hidden = !r.client_note;
     $('#clips-pl-title').value = r.display_title || '';
     $('#clips-pl-youtube').value = r.youtube_url || '';
     $('#clips-pl-youtube').readOnly = r.is_published;
-    $('#clips-pl-match').innerHTML = opts(matchList, 'No match', r.match_id);
-    syncPublic();
-    $('#clips-pl-player').innerHTML = opts(playerList, 'No player', r.registration_id);
-    $('#clips-pl-sug').innerHTML = (r.suggested_match_ids || []).map((id) =>
-      `<button type="button" class="mlib-sug" data-act="pick" data-m="${id}">Suggested: ${esc(matchLabel(id).split(':')[0])}</button>`).join('');
+    $('#clips-pl-start').value = r.trim_start_s ? fmtClock(r.trim_start_s) : '';
+    $('#clips-pl-end').value = r.trim_end_s ? fmtClock(r.trim_end_s) : '';
+    $('#clips-pl-match').innerHTML = opts(matchList, 'Choose the match', r.match_id);
+    $('#clips-pl-player').innerHTML = opts(playerList, 'Nobody in particular', r.registration_id);
+    $('#clips-pl-sug').innerHTML = !r.match_id ? (r.suggested_match_ids || []).map((id) =>
+      `<button type="button" class="ms-sug" data-act="pick" data-m="${id}" title="${esc(matchLabel(id))}">Suggested: ${esc(matchLabel(id).split(':')[0])}</button>`).join('') : '';
     document.querySelectorAll('#clips-pl-kind button').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.v === r.kind)));
     const d = $('#clips-pl-drive');
     d.href = r.drive_file_id ? `https://drive.google.com/file/d/${encodeURIComponent(r.drive_file_id)}/view` : '#';
-    d.classList.toggle('hidden', !r.drive_file_id);
+    syncActions();
   }
 
-  function syncPublic() {
-    const button = $('#clips-pl-public');
-    const row = rows[cur];
-    button.textContent = row.is_published ? 'Unpublish video' : 'Publish on match page';
-    button.disabled = !row.is_published && !row.match_id;
+  function syncActions() {
+    const r = rows[cur];
+    if (!r) return;
+    const [label, tone] = stateOf(r);
+    const state = $('#clips-pl-state');
+    state.dataset.tone = tone || '';
+    state.textContent = r.is_published
+      ? 'Published. It plays on the match page now. Unpublish before changing the match or YouTube link.'
+      : (r.reviewed_at ? `${label}. Reviewed${r.reviewed_by ? ' by @' + r.reviewed_by : ''} ${fmtWhen(r.reviewed_at)}.` : '');
+    const hasMatch = Boolean($('#clips-pl-match').value);
+    const sp = $('#clips-pl-save-publish');
+    sp.hidden = r.is_published;
+    sp.disabled = !hasMatch;
+    sp.title = hasMatch ? 'Save your changes and show it on the match page' : 'Choose the match first';
+    $('#clips-pl-save').textContent = r.is_published ? 'Save changes' : 'Save';
+    $('#clips-pl-public').hidden = !r.is_published;
   }
 
   function openPlayer(i) {
@@ -314,12 +366,13 @@
     const dlg = $('#clips-player');
     fillPlayer();
     if (!dlg.open) dlg.showModal();
+    refreshIcons();
   }
 
   function step(dir) {
     const n = rows.length;
     for (let k = 1; k <= n; k++) {
-      const j = (cur + dir * k + n * k) % n;
+      const j = ((cur + dir * k) % n + n) % n;
       if (rows[j].status === 'completed') { cur = j; fillPlayer(); return; }
     }
   }
@@ -328,50 +381,62 @@
     return API.post(`clips/submissions/${uuid}/assign/`, body);
   }
 
-  async function savePlayer() {
+  /** Sends the form; returns the saved row, or null when nothing was sent. */
+  async function saveCurrent(button) {
     const r = rows[cur];
-    if (!r) return;
+    if (!r) return null;
     const kind = document.querySelector('#clips-pl-kind [aria-pressed="true"]')?.dataset.v || r.kind;
     const match = $('#clips-pl-match').value || null;
+    const start = parseClock($('#clips-pl-start').value);
+    const end = parseClock($('#clips-pl-end').value);
+    if (Number.isNaN(start) || Number.isNaN(end)) { toast('Write times like 1:05 or 65.', 'error'); return null; }
+    if (start != null && end != null && end <= start) { toast('The end must come after the start.', 'error'); return null; }
     const changing = r.match_id && String(r.match_id) !== String(match);
-    if (changing && r.is_published) { toast('Unpublish the video before changing its match.', 'error'); return; }
-    if (changing && !window.confirm('Change the existing match assignment?')) return;
-    try {
-      await post(r.session_uuid, {
-        confirmed_previous_match: changing ? r.match_id : null,
-        display_title: $('#clips-pl-title').value,
-        youtube_url: $('#clips-pl-youtube').value,
-        confirm_review: true,
-        match_id: $('#clips-pl-match').value || null,
-        registration_id: $('#clips-pl-player').value || null,
-        kind,
-
-      });
-      toast('Saved.', 'success');
-      // go to the next video that still needs a match, else just the next one
-      const after = rows.slice(cur + 1).concat(rows.slice(0, cur));
-      const nxt = after.find((x) => x.status === 'completed' && !x.match_id) || after.find((x) => x.status === 'completed');
-      await refresh({ force: true });
-      const j = nxt ? rows.findIndex((x) => x.session_uuid === nxt.session_uuid) : -1;
-      if (j >= 0) { cur = j; fillPlayer(); } else { $('#clips-player').close(); }
-    } catch (e) {
-      toast((e && e.message) || 'Could not save.', 'error');
-    }
+    if (changing && r.is_published) { toast('Unpublish the video before changing its match.', 'error'); return null; }
+    if (changing && !confirmTap('match', button, 'Tap again to change the match')) return null;
+    const body = {
+      confirmed_previous_match: changing ? r.match_id : null,
+      display_title: $('#clips-pl-title').value,
+      confirm_review: true,
+      match_id: match,
+      registration_id: $('#clips-pl-player').value || null,
+      kind,
+      trim_start_s: start,
+      trim_end_s: end,
+    };
+    if (!r.is_published) body.youtube_url = $('#clips-pl-youtube').value;
+    const result = await post(r.session_uuid, body);
+    Object.assign(r, result.submission);
+    return r;
   }
 
-  async function removePlayer() {
+  async function afterChange(message, moveOn) {
+    toast(message, 'success');
+    const keep = rows[cur] && rows[cur].session_uuid;
+    const nextUp = moveOn ? rows.slice(cur + 1).concat(rows.slice(0, cur)).find((x) => x.status === 'completed' && !x.reviewed_at) : null;
+    await refresh({ force: true });
+    const target = nextUp ? nextUp.session_uuid : keep;
+    const j = rows.findIndex((x) => x.session_uuid === target);
+    const dlg = $('#clips-player');
+    if (!dlg.open) return;
+    if (j >= 0) { cur = j; fillPlayer(); } else if (moveOn) { dlg.close(); } else { syncActions(); }
+  }
+
+  async function removeCurrent(button) {
     const r = rows[cur];
-    if (!r || !confirmTap('rm', document.querySelector('#clips-player [data-act="remove"]'), 'Tap again to remove')) return;
-    await deleteSubmission(r.session_uuid);
+    if (!r || !confirmTap('rm', button, 'Tap again to remove')) return;
+    await busy(button, () => deleteSubmission(r.session_uuid));
     $('#clips-player').close();
   }
 
   document.addEventListener('click', async (ev) => {
-    const kc = ev.target.closest('#clips-kind-chips .mlib-chip');
+    const tab = ev.target.closest('[data-ms-tab], [data-ms-go]');
+    if (tab) { setTab(tab.dataset.msTab || tab.dataset.msGo); return; }
+    const kc = ev.target.closest('#clips-kind-chips button');
     if (kc) {
       libraryPage = 1;
       kindFilter = kc.dataset.kind;
-      document.querySelectorAll('#clips-kind-chips .mlib-chip').forEach((b) => b.setAttribute('aria-pressed', String(b === kc)));
+      document.querySelectorAll('#clips-kind-chips button').forEach((b) => b.setAttribute('aria-pressed', String(b === kc)));
       refresh({ force: true });
       return;
     }
@@ -382,46 +447,58 @@
       return;
     }
     const act = el.dataset.act;
-    if (act === 'open') openPlayer(Number(el.dataset.i));
-    else if (act === 'quick') {
-      const r = rows[Number(el.dataset.i)];
-      try { await post(r.session_uuid, { match_id: el.dataset.m }); toast('Linked to match.', 'success'); refresh({ force: true }); }
-      catch (e) { toast((e && e.message) || 'Could not link.', 'error'); }
-    } else if (act === 'pick') { $('#clips-pl-match').value = el.dataset.m; syncPublic(); }
-    else if (act === 'publish') {
-      const row = rows[cur];
-      if (!row || el.disabled) return;
-      if (!row.is_published && !row.match_id) { toast('Save the match assignment first.', 'error'); return; }
-      if (!window.confirm(row.is_published ? 'Hide this video from the public match page?' : 'Publish this video on the public match page?')) return;
-      el.disabled = true;
-      try {
-        const result = await post(row.session_uuid, {published: !row.is_published});
-        row.is_published = result.submission.is_published;
-        await refresh({ force: true });
-        if ($('#clips-player').open) $('#clips-player').close();
-        toast(row.is_published ? 'Video published.' : 'Video unpublished.', 'success');
-      } catch (error) { toast(error.message || 'Publication change failed.', 'error'); }
-      finally { if (rows[cur]) syncPublic(); }
-    }
-    else if (act === 'metadata') {
-      const row = rows[cur];
-      el.disabled = true;
-      try {
-        Object.assign(row, await API.post(`clips/submissions/${row.session_uuid}/metadata/`, {}));
+    try {
+      if (act === 'open') openPlayer(Number(el.dataset.i));
+      else if (act === 'quick') {
+        const r = rows[Number(el.dataset.i)];
+        await busy(el, () => post(r.session_uuid, { match_id: el.dataset.m }));
+        toast('Linked to the match.', 'success');
+        refresh({ force: true });
+      } else if (act === 'drop') {
+        const r = rows[Number(el.dataset.i)];
+        if (confirmTap('drop' + r.session_uuid, el, 'Tap again')) await busy(el, () => deleteSubmission(r.session_uuid));
+      } else if (act === 'pick') { $('#clips-pl-match').value = el.dataset.m; syncActions(); }
+      else if (act === 'save') {
+        const saved = await busy(el, () => saveCurrent(el));
+        if (saved) await afterChange('Saved.', false);
+      } else if (act === 'save-publish') {
+        const saved = await busy(el, async () => {
+          const row = await saveCurrent(el);
+          if (!row) return null;
+          const result = await post(row.session_uuid, { published: true });
+          Object.assign(row, result.submission);
+          return row;
+        });
+        if (saved) await afterChange('Published on the match page.', true);
+      } else if (act === 'publish') {
+        const row = rows[cur];
+        if (!row || !confirmTap('unpub', el, 'Tap again to unpublish')) return;
+        await busy(el, async () => { Object.assign(row, (await post(row.session_uuid, { published: false })).submission); });
+        await afterChange('Taken off the match page.', false);
+      } else if (act === 'metadata') {
+        const row = rows[cur];
+        await busy(el, async () => { Object.assign(row, await API.post(`clips/submissions/${row.session_uuid}/metadata/`, {})); });
         if (rows[cur] === row) showDriveDetails(row);
-      } catch (error) { toast(error.message || 'Could not refresh metadata.', 'error'); }
-      finally { el.disabled = false; }
+      }
+      else if (act === 'prev') step(-1);
+      else if (act === 'next') step(1);
+      else if (act === 'remove') await removeCurrent(el);
+      else if (act === 'close') $('#clips-player').close();
+    } catch (error) {
+      toast((error && error.message) || 'That didn’t work. Try again.', 'error');
     }
-    else if (act === 'save') savePlayer();
-    else if (act === 'prev') step(-1);
-    else if (act === 'next') step(1);
-    else if (act === 'remove') removePlayer();
-    else if (act === 'close') $('#clips-player').close();
   });
 
-  document.addEventListener('change', (ev) => { if (ev.target.id === 'clips-pl-match') syncPublic(); });
+  document.addEventListener('change', (ev) => { if (ev.target.id === 'clips-pl-match') syncActions(); });
 
   document.addEventListener('keydown', (ev) => {
+    const tabBtn = ev.target.closest && ev.target.closest('[data-ms-tab]');
+    if (tabBtn && (ev.key === 'ArrowRight' || ev.key === 'ArrowLeft')) {
+      const all = [...document.querySelectorAll('[data-ms-tab]')];
+      const next = all[(all.indexOf(tabBtn) + (ev.key === 'ArrowRight' ? 1 : all.length - 1)) % all.length];
+      setTab(next.dataset.msTab); next.focus();
+      return;
+    }
     const dlg = $('#clips-player');
     if (!dlg || !dlg.open || ev.target.closest('select,input,textarea')) return;
     if (ev.key === 'ArrowRight') step(1);
@@ -438,14 +515,12 @@
     if (!button) return;
     const ids = rows.filter((item) => item.status === 'completed' && item.drive_file_id).map((item) => item.session_uuid);
     if (!ids.length) { toast('There are no Drive videos on this page.', 'error'); return; }
-    button.disabled = true;
     try {
-      const {refreshed, failed, more} = await API.post('clips/metadata/', {clips: ids});
+      const {refreshed, failed, more} = await busy(button, () => API.post('clips/metadata/', {clips: ids}));
       await refresh({force: true});
-      const message = refreshed || failed ? `Drive details refreshed: ${refreshed}. Unavailable: ${failed}.` : 'Drive details were checked recently.';
-      toast(message + (more ? ' More videos can be checked in one minute.' : ''), failed ? 'error' : 'success');
-    } catch (error) { toast(error.message || 'Could not refresh Drive details.', 'error'); }
-    finally { button.disabled = false; }
+      const message = refreshed || failed ? `Details updated: ${refreshed}. Not available: ${failed}.` : 'Details were checked a moment ago.';
+      toast(message + (more ? ' More can be checked in a minute.' : ''), failed ? 'error' : 'success');
+    } catch (error) { toast(error.message || 'Could not update the details.', 'error'); }
   });
   let libraryPage = 1;
   let libraryQueue = 'needs_review';
@@ -454,25 +529,13 @@
   function selectQueue(value) {
     libraryQueue = value;
     libraryPage = 1;
-    const panel = $('#clips-results');
-    panel.hidden = value === null;
     for (const button of document.querySelectorAll('[data-clip-queue]')) {
       const active = button.dataset.clipQueue === value;
-      button.setAttribute('aria-expanded', String(active));
-      if (active) panel.setAttribute('aria-label', button.firstChild.textContent.trim());
+      button.setAttribute('aria-pressed', String(active));
+      if (active) $('#clips-results').setAttribute('aria-label', button.querySelector('span').textContent);
     }
-    if (value !== null) refresh({ force: true });
+    refresh({ force: true });
   }
-  function setLayout(value) {
-    $('#clips-grid').classList.toggle('compact', value === 'list');
-    $('#clips-layout').value = value;
-  }
-  try { setLayout(localStorage.getItem('toc.clipLayout') === 'list' ? 'list' : 'grid'); } catch (_) {}
-  document.addEventListener('change', (event) => {
-    if (event.target.id !== 'clips-layout') return;
-    setLayout(event.target.value);
-    try { localStorage.setItem('toc.clipLayout', event.target.value); } catch (_) {}
-  });
   document.addEventListener('change', (event) => {
     if (event.target.id === 'clips-sort') {
       libraryPage = 1;
@@ -482,7 +545,7 @@
   document.addEventListener('click', (event) => {
     const queue = event.target.closest('[data-clip-queue]');
     if (queue) {
-      selectQueue(libraryQueue === queue.dataset.clipQueue ? null : queue.dataset.clipQueue);
+      selectQueue(queue.dataset.clipQueue);
       return;
     }
     const button = event.target.closest('[data-library-step]');
@@ -491,20 +554,15 @@
     refresh({ force: true });
   });
   function buildFilterQuery() {
-    const params = new URLSearchParams({page: libraryPage, queue: libraryQueue || "", sort: $("#clips-sort").value});
-    const st = $('#clips-filter-status')?.value || 'all';
-    const asg = $('#clips-filter-assignment')?.value || 'all';
+    const params = new URLSearchParams({page: libraryPage, queue: libraryQueue || '', sort: $('#clips-sort').value});
     const q = $('#clips-filter-search')?.value.trim() || '';
-    if (st && st !== 'all') params.set('status', st);
-    if (asg && asg !== 'all') params.set('assignment', asg);
     if (q) params.set('q', q);
     const mt = $('#clips-filter-match')?.value || 'all';
     if (mt !== 'all') params.set('match', mt);
     if ($('#clips-group').value) params.set('group', $('#clips-group').value);
     if ($('#clips-source').value) params.set('source', $('#clips-source').value);
     if (kindFilter) params.set('kind', kindFilter);
-    const qs = params.toString();
-    return qs ? `clips/?${qs}` : 'clips/';
+    return `clips/?${params}`;
   }
 
   async function refresh(options) {
@@ -516,7 +574,7 @@
     }
     if (inflightPromise && !force) return inflightPromise;
 
-    setSyncStatus('Syncing Media Submissions...', false);
+    setSyncStatus('Updating…', false);
     const version = ++requestVersion;
     inflightPromise = (async () => {
       try {
@@ -527,9 +585,8 @@
         return data;
       } catch (e) {
         if (version !== requestVersion) return dashData;
-        const msg = (e && e.message) ? String(e.message) : 'Failed to load Media Submissions';
-        setErrorBanner(msg);
-        setSyncStatus('Sync failed', true);
+        setErrorBanner((e && e.message) ? String(e.message) : 'Could not load your media. Try Refresh.');
+        setSyncStatus('Not updated', true);
         return dashData;
       } finally {
         if (version === requestVersion) inflightPromise = null;
@@ -537,6 +594,8 @@
     })();
     return inflightPromise;
   }
+
+  try { setTab(['library', 'link', 'setup'].includes(localStorage.getItem('toc.mediaTab')) ? localStorage.getItem('toc.mediaTab') : 'library'); } catch (_) { setTab('library'); }
 
   async function saveSettings() {
     try {
@@ -553,7 +612,7 @@
       };
       await API.post('clips/settings/', payload);
       await refresh({ force: true });
-      toast('Media Submissions settings saved.', 'success');
+      toast('Rules saved.', 'success');
     } catch (e) {
       toast((e && e.message) || 'Failed to save Media Submissions settings.', 'error');
     }
@@ -635,10 +694,10 @@
   async function deleteSubmission(sessionUuid) {
     try {
       await API.delete(`clips/submissions/${sessionUuid}/`);
-      toast('Clip submission removed.', 'info');
+      toast('Removed.', 'info');
       refresh({ force: true });
     } catch (e) {
-      toast((e && e.message) || 'Failed to remove clip.', 'error');
+      toast((e && e.message) || 'Could not remove it.', 'error');
     }
   }
 

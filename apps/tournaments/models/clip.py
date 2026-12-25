@@ -291,6 +291,9 @@ class ClipSubmission(models.Model):
     youtube_video_id = models.CharField(max_length=11, blank=True, null=True)
     kind = models.CharField(max_length=16, choices=KIND_CHOICES, default=KIND_CLIP)
     is_published = models.BooleanField(default=False, help_text="Plays on the public match page through the OwnLobby player")
+    # Playback window on OwnLobby; the stored file is never cut.
+    trim_start_s = models.PositiveIntegerField(null=True, blank=True)
+    trim_end_s = models.PositiveIntegerField(null=True, blank=True)
     original_filename = models.CharField(max_length=255)
     sanitized_filename = models.CharField(max_length=255)
     mime_type = models.CharField(max_length=120, default="video/mp4")
