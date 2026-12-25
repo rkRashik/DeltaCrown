@@ -8,7 +8,7 @@ Sprint 1: Overview, Lifecycle, Alerts
 Sprint 2: Participants (list, detail, actions, bulk, export)
 Sprint 3: Participants Advanced (emergency subs, free agents, waitlist, guest, fee waiver)
 Sprint 4: Financial Operations (payments, revenue, prizes, bounties, KYC)
-Sprint 5: Competition Engine (brackets, groups, schedule, pipelines)
+Sprint 5: Competition Engine (brackets, groups, schedule)
 Sprint 6: Match Operations (matches, scoring, medic, reschedule, media)
 Sprint 7: Disputes (queue, resolve, escalate, assign, evidence)
 Sprint 8: Configuration & Communications (settings, game config, maps, veto, regions, rulebook, announcements, quick comms)
@@ -157,9 +157,6 @@ urlpatterns = [
     path('<slug:slug>/groups/play-in/generate/', brackets.GroupPlayInGenerateView.as_view(), name='groups-play-in-generate'),
     path('<slug:slug>/groups/play-in/reset/', brackets.GroupPlayInResetView.as_view(), name='groups-play-in-reset'),
 
-    # ── Qualifier Pipelines (S5-B11) ──
-    path('<slug:slug>/pipelines/', brackets.PipelineListCreateView.as_view(), name='pipelines'),
-    path('<slug:slug>/pipelines/<str:pipeline_id>/', brackets.PipelineDetailView.as_view(), name='pipeline-detail'),
 
     # ── Matches (S6-B1 through S6-B10) ──
     path('<slug:slug>/matches/', matches.MatchListView.as_view(), name='matches'),

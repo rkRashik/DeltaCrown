@@ -24,7 +24,7 @@ window.lucide?.createIcons();
         all('[data-workspace-section]').forEach((el) => el.toggleAttribute('data-open', el === section));
         all('[data-workspace-pills]').forEach((el) => { el.hidden = el.dataset.workspacePills !== group; });
         document.querySelector('.tc-pills:not([hidden]) [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
-        label.textContent = current ? current.firstChild.nodeType === 3 ? current.firstChild.textContent.trim() : section.textContent.trim() : 'Overview';
+        label.textContent = current ? current.firstChild.nodeType === 3 ? current.firstChild.textContent.trim() : section.querySelector('.tc-nav__item').childNodes[1].textContent.trim() : 'Overview';
         document.title = `${label.textContent} · ${window.TOC_CONFIG?.tournamentName || document.title.split(' · ').pop()}`;
         openMenu(false);
     });

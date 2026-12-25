@@ -36,10 +36,10 @@ SCREENS = {
     'rosters': ('Lineups', 'users-round', "Who plays in every team, captains and substitutes"),
     'matches': ('Matches', 'swords', "Every match: results, scores and match rooms"),
     'schedule': ('Schedule', 'calendar', "When each round and match is played"),
-    'brackets': ('Bracket', 'git-branch', "Build and run the competition structure"),
+    'brackets': ('Bracket', 'git-branch', "Choose the format, draw groups and make the bracket"),
     'standings': ('Standings', 'list-ordered', "Points and rankings"),
     'disputes': ('Disputes', 'scale', "Result disagreements waiting for your decision"),
-    'lobby': ('Lobbies', 'key-round', "Room codes for upcoming matches, and match room rules"),
+    'lobby': ('Match rooms', 'key-round', "Room codes for upcoming matches, and match room rules"),
     'match-stats': ('Stats', 'bar-chart-3', "Leader boards, match endings and player stats"),
     'announcements': ('Announcements', 'megaphone', "Post news to players and the event page"),
     'notifications': ('Automatic messages', 'bell', "What players are told without you doing anything"),
@@ -109,7 +109,7 @@ def workspace_shell(request, tournament, active=''):
     labels = {
         'round_robin': {'brackets': 'League table'},
         'swiss': {'brackets': 'Swiss rounds'},
-        'battle_royale': {'brackets': 'Lobbies and scoring'},
+        'battle_royale': {'brackets': 'Lobby scores'},
     }.get(fmt, {})
     if fmt and format_has_strategy(fmt):
         labels = {**labels, **get_strategy(fmt).get_toc_tab_labels()}

@@ -161,6 +161,7 @@ fieldset.tc-field { display: grid; gap: 8px; }
 /* Side sheet, dialogs, search */
 .tc-sheet { position: fixed; inset: 0; z-index: 100; }
 .tc-sheet__panel { position: absolute; inset: 0 0 0 auto; display: flex; flex-direction: column; width: min(520px, 100%); background: var(--ws-surface); border-left: 1px solid var(--ws-border); box-shadow: var(--ws-shadow); animation: tc-slide .22s ease-out; }
+.toc-workspace .tc-sheet__panel:focus-visible { outline: none; }
 .tc-sheet__head { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 62px; padding: 10px 12px 10px 20px; border-bottom: 1px solid var(--ws-border); }
 .tc-sheet__head h2 { font-size: 17px; font-weight: 650; }
 .tc-sheet__body { flex: 1; overflow-y: auto; padding: 20px; }

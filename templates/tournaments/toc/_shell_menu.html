@@ -1,7 +1,7 @@
 {% load static %}
 <aside id="toc-sidebar" class="tc-side" aria-label="Event workspace">
     <div class="tc-brand">
-        <a href="/" class="flex items-center gap-2"><img src="{% static brand.symbol_light %}" alt="" width="24" height="24">{{ brand.name }}</a>
+        <a href="/" class="flex items-center gap-2"><img class="tc-logo-light" src="{% static brand.symbol_light %}" alt="" width="24" height="24"><img class="tc-logo-dark" src="{% static brand.symbol_dark %}" alt="" width="24" height="24">{{ brand.name }}</a>
         <button type="button" class="tc-icon-btn tc-side__close" data-close-navigation aria-label="Close menu"><i data-lucide="x" aria-hidden="true"></i></button>
     </div>
     <details id="toc-context-card" class="toc-switcher">

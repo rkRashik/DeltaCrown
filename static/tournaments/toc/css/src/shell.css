@@ -147,3 +147,4 @@
 }
 @media (min-width: 861px) { .tc-side .tc-side__close { display: none; } }
 @media print { .tc-side, .tc-top, .tc-bottom, .tc-pills { display: none !important; } .tc-main { margin: 0; } }
+[data-workspace-theme="dark"] .tc-logo-light, [data-workspace-theme="light"] .tc-logo-dark { display: none; }
