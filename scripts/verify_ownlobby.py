@@ -336,6 +336,7 @@ def run(*, collect_static=False):
         "apps/tournaments/migrations/0073_clip_review.py",  # nullable library metadata and explicit review audit
         "apps/tournaments/migrations/0074_clip_youtube_video_id.py",  # nullable public YouTube video ID
         "apps/tournaments/migrations/0075_clip_trim_window.py",  # nullable playback start/end seconds, file untouched
+        "apps/tournaments/migrations/0076_media_editor_role.py",  # data only: adds the "Media editor" staff role if missing
         "apps/tournaments/migrations/0072_clip_is_published.py",  # Public match clips: additive ClipSubmission.is_published flag, default False
         "apps/games/migrations/0015_efootball_casual_identity_defaults.py",  # OL-15: data only, eFootball identity field defaults
         "apps/user_profile/migrations/0049_userprofile_google_avatar_url.py",  # CL-08: optional Google avatar URL

@@ -188,7 +188,7 @@ class TOCView(LoginRequiredMixin, TemplateView):
             {'id': 'results-achievements', 'label': 'Results & Achievements', 'icon': 'award', 'group': 'Rewards'},
             {'id': 'public-hub-config', 'label': 'Public page layout', 'icon': 'monitor-smartphone', 'group': 'Event page'},
             {'id': 'streams', 'label': 'Streams', 'icon': 'tv', 'group': 'Event page'},
-            {'id': 'clips', 'label': 'Media Submissions', 'icon': 'film', 'group': 'Event page'},
+            {'id': 'clips', 'label': 'Media', 'icon': 'film', 'group': 'Event page'},
             {'id': 'rules', 'label': 'Rules & Info', 'icon': 'book-open', 'group': 'Event page'},
             {'id': 'fan-predictions', 'label': 'Fan predictions', 'icon': 'pie-chart', 'group': 'Event page'},
             {'id': 'match-center', 'label': 'Match page layout', 'icon': 'monitor-play', 'group': 'Event page'},
@@ -216,19 +216,55 @@ class TOCView(LoginRequiredMixin, TemplateView):
             format_primary_surface = _strategy.get_primary_surface_name()
             format_hub_ui = _strategy.get_hub_ui()
 
+        # One plain sentence per screen, shown as the menu tooltip.
+        tab_hints = {
+            'overview': "What needs you now, and how the event is going",
+            'participants': "Everyone who signed up: approve, reject or move to the waitlist",
+            'payments': "Check entry fee payments before approving players",
+            'rosters': "Team line-ups and substitutes",
+            'checkin': "Who has checked in before matches start",
+            'brackets': "Build and run the competition structure",
+            'matches': "Every match: results, scores and match rooms",
+            'schedule': "When each round and match is played",
+            'disputes': "Result disagreements waiting for your decision",
+            'standings': "Points and rankings",
+            'match-stats': "Leader boards and player stats",
+            'lobby': "Game lobbies and server details for players",
+            'announcements': "Post news to players and the event page",
+            'notifications': "Messages sent to players",
+            'prizes': "Prize pool and how it is split",
+            'results-achievements': "Final placings, awards and badges",
+            'public-hub-config': "What visitors see on the event page",
+            'streams': "Live stream links shown on the event page",
+            'clips': "Player videos: review, link to a match and publish",
+            'rules': "Rules and info players read before joining",
+            'fan-predictions': "Let fans guess match winners",
+            'match-center': "What the public match page shows",
+            'settings': "Dates, format, entry and other event settings",
+            'analytics': "Sign-ups, views and match numbers",
+            'logs': "Who changed what, and when",
+        }
+        for tab in base_tabs:
+            tab['hint'] = tab_hints.get(tab['id'], '')
         ctx['toc_tabs'] = base_tabs
-        groups = (
-            ('workspace', 'Workspace', 'layout-dashboard'),
-            ('registration', 'Registration', 'users'),
-            ('competition', 'Competition', 'brackets'),
-            ('communication', 'Communication', 'message-square'),
-            ('rewards', 'Rewards', 'trophy'),
-            ('event-page', 'Event page', 'panels-top-left'),
-            ('settings', 'Settings and reporting', 'settings-2'),
-        )
+        groups = {
+            'workspace': ('Workspace', 'layout-dashboard', "Your event at a glance"),
+            'registration': ('Registration', 'users', "Sign-ups, payments and check-in"),
+            'competition': ('Competition', 'brackets', "Brackets, matches, schedule and results"),
+            'communication': ('Communication', 'message-square', "Announcements and messages to players"),
+            'rewards': ('Rewards', 'trophy', "Prizes, placings and awards"),
+            'event-page': ('Event page', 'panels-top-left', "What the public sees: layout, streams and videos"),
+            'settings': ('Settings and reporting', 'settings-2', "Event settings, numbers and activity"),
+        }
+        # Menu follows the event: match day puts the competition first, a finished event puts results first.
+        order = {
+            Tournament.LIVE: ('workspace', 'competition', 'communication', 'event-page', 'registration', 'rewards', 'settings'),
+            Tournament.COMPLETED: ('workspace', 'rewards', 'event-page', 'competition', 'communication', 'registration', 'settings'),
+        }.get(t.status, ('workspace', 'registration', 'competition', 'communication', 'rewards', 'event-page', 'settings'))
         ctx['workspace_groups'] = [
-            {'id': key, 'label': label, 'icon': icon, 'tabs': [tab for tab in base_tabs if tab['group'] == label]}
-            for key, label, icon in groups
+            {'id': key, 'label': groups[key][0], 'icon': groups[key][1], 'hint': groups[key][2],
+             'tabs': [tab for tab in base_tabs if tab['group'] == groups[key][0]]}
+            for key in order
         ]
         from apps.tournaments.services.staff_permission_checker import accessible_tournaments
         ctx['workspace_other_events'] = (

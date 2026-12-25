@@ -434,7 +434,7 @@ def _refresh_clip_metadata(clip, now, connection):
 
 
 class TOCClipMetadataView(TOCBaseView):
-    required_capabilities = ("edit_settings",)
+    required_capabilities = ("edit_settings", "manage_media")
 
     def post(self, request, slug, session_uuid):
         clip = get_object_or_404(ClipSubmission, tournament=self.tournament, session_uuid=session_uuid,
@@ -451,7 +451,7 @@ class TOCClipMetadataView(TOCBaseView):
 
 
 class TOCClipBulkMetadataView(TOCBaseView):
-    required_capabilities = ("edit_settings",)
+    required_capabilities = ("edit_settings", "manage_media")
 
     def post(self, request, slug):
         raw_ids = request.data.get("clips") if isinstance(request.data, dict) else None
@@ -488,7 +488,7 @@ class TOCClipBulkMetadataView(TOCBaseView):
 class TOCClipsSubmissionAssignView(TOCBaseView):
     """POST /api/toc/<slug>/clips/submissions/<uuid>/assign/ — review or assign unassigned guest clips."""
 
-    required_capabilities = ("edit_settings",)
+    required_capabilities = ("edit_settings", "manage_media")
 
     @transaction.atomic
     def post(self, request, slug, session_uuid):
@@ -601,7 +601,7 @@ class TOCClipsSubmissionAssignView(TOCBaseView):
 class TOCClipsSubmissionDeleteView(TOCBaseView):
     """DELETE /api/toc/<slug>/clips/submissions/<uuid>/ — remove submission from TOC list."""
 
-    required_capabilities = ("edit_settings",)
+    required_capabilities = ("edit_settings", "manage_media")
 
     def delete(self, request, slug, session_uuid):
         submission = get_object_or_404(ClipSubmission, tournament=self.tournament, session_uuid=session_uuid)

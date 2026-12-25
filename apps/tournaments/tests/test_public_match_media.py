@@ -242,3 +242,22 @@ def test_trim_window_is_checked_queued_and_played(playback_record):
     assert edit({"trim_start_s": None, "trim_end_s": None}).status_code == 200
     clip.refresh_from_db()
     assert clip.trim_start_s is None and clip.trim_end_s is None
+
+
+@pytest.mark.django_db
+def test_media_editor_reviews_videos_but_not_drive_rules(playback_record):
+    from apps.tournaments.api.toc.rbac_service import TOCRBACService
+    from apps.tournaments.models import StaffRole, TournamentStaffAssignment
+
+    _, tournament, match, clip = playback_record
+    editor = _make_user("media_editor_staff")
+    role = StaffRole.objects.get(code="media_editor")  # created by migration 0076
+    TournamentStaffAssignment.objects.create(tournament=tournament, user=editor, role=role)
+    client = Client()
+    client.force_login(editor)
+    assign = reverse("toc_api:clips-submission-assign", args=[tournament.slug, clip.session_uuid])
+    rules = reverse("toc_api:clips-settings", args=[tournament.slug])
+
+    assert client.post(assign, data=json.dumps({"published": False}), content_type="application/json").status_code == 200
+    assert client.post(rules, data=json.dumps({"enabled": False}), content_type="application/json").status_code == 403
+    assert "clips" in TOCRBACService(tournament).get_user_permissions(editor)["tabs"]
