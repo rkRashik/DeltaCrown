@@ -180,7 +180,7 @@ def _guard_complete(t: Tournament) -> Optional[str]:
     incomplete = Match.objects.filter(
         tournament=t, is_deleted=False,
     ).exclude(
-        state__in=['completed', 'cancelled', 'no_show', 'bye'],
+        state__in=[Match.COMPLETED, Match.FORFEIT, Match.CANCELLED],
     )
     if incomplete.exists():
         return f"{incomplete.count()} match(es) are still incomplete"

@@ -49,7 +49,7 @@
     $('results-places').innerHTML = rows.map((row, i) => {
       const name = row.placement_unresolved ? 'Not decided' : row.team_name || row.result_label;
       const [text, tone] = CLAIM[row.claim?.status] || [];
-      const choose = may.can_publish_placements && (row.placement_unresolved || [3, 4].includes(row.rank));
+      const choose = may.can_publish_placements && (row.placement_unresolved || ([3, 4].includes(row.rank) && row.source !== 'table'));
       return `<div class="tc-row"><span class="tc-rank ${row.rank === 1 ? 'is-first' : ''}">${row.rank}</span>${TOC.face(name, row.image_url)}
         <span class="tc-row__main is-text"><strong>${esc(name)}</strong><small>${esc([row.title, prizeOf(row)].filter(Boolean).join(', '))}</small></span>
         <span class="tc-row__badges">${text ? badge(text, tone) : prizeOf(row) && state.completed && !row.placement_unresolved ? badge('Prize not claimed yet') : ''}${row.certificate ? badge('Certificate') : ''}</span>

@@ -205,6 +205,9 @@ class TestOL002BattleRoyaleLobbyResults:
         assert board[901].points == (12 + 5) + (15 + 10)
         assert board[902].points == (15 + 3) + (6 + 1)
         assert board[901].rank == 1 and board[901].matches_played == 2
+        teams = dict(Registration.objects.filter(tournament=t).values_list('pk', 'team_id'))
+        assert [teams[row['registration_id']] for row in PlacementService.build_final_standings(t)] == [
+            s.team_id for s in sorted(board.values(), key=lambda s: s.rank)]
 
     def test_lobby_may_have_gaps_in_placements(self, organizer, game):
         from apps.tournaments.services.br_scoring_service import BRScoringService
@@ -459,8 +462,45 @@ def test_every_swiss_round_has_matches_to_play(organizer, game, players):
     assert _guard(t) is None
     pairs = [frozenset(pair) for pair in Match.objects.filter(tournament=t).values_list('participant1_id', 'participant2_id')]
     assert len(pairs) == len(set(pairs))            # nobody meets the same opponent twice
+    table = SwissService.get_standings(bracket)     # and the places are the table, not the last match
+    assert _placed(t) == [row['id'] for row in table]
+    keys = [(-row['wins'], -row['buchholz']) for row in table]
+    assert keys == sorted(keys)
     rests = list(bracket.nodes.filter(is_bye=True).values_list('participant1_id', flat=True))
     assert len(rests) == len(set(rests)) == (bracket.total_rounds if players % 2 else 0)
+
+
+def _placed(t):
+    """User ids in final order."""
+    users = dict(Registration.objects.filter(tournament=t).values_list('pk', 'user_id'))
+    return [users[row['registration_id']] for row in PlacementService.build_final_standings(t)]
+
+
+def test_a_league_is_won_by_the_table_not_by_the_last_match(organizer, game):
+    from apps.tournaments.services import format_strategy as fs
+    from apps.tournaments.services.match_service import MatchService
+    t = _tournament(organizer, game, 'lg-table', fmt=Tournament.ROUND_ROBIN)
+    order = [reg.user_id for reg in _solo_registrations(t, ['lga', 'lgb', 'lgc', 'lgd'])]
+    fs.RoundRobinStrategy().generate_fixtures(t, {})
+    matches = list(Match.objects.filter(tournament=t).order_by('round_number', 'match_number'))
+    for m in matches:                               # the entrant listed first in ``order`` always wins
+        assert _placed(t) == []                     # no places before the last match
+        MatchService.organizer_submit_score(m, *((2, 0) if order.index(m.participant1_id) < order.index(m.participant2_id) else (0, 2)))
+    assert _placed(t) == order
+    t.refresh_from_db()
+    t.status = Tournament.COMPLETED
+    t.save()
+    result = PlacementService.persist_standings(t)
+    assert [r.user_id for r in (result.winner, result.runner_up, result.third_place, result.fourth_place)] == order
+
+
+def test_a_walkover_does_not_stop_an_event_from_finishing(organizer, game):
+    t = _double_elimination(organizer, game, 'de-walkover')
+    while _play_pending(t, limit=9):
+        pass
+    assert _guard(t) is None
+    Match.objects.filter(tournament=t, round_number=1).update(state=Match.FORFEIT)
+    assert _guard(t) is None
 
 
 @pytest.mark.django_db

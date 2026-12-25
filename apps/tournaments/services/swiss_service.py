@@ -186,25 +186,16 @@ class SwissService:
     @staticmethod
     def get_standings(bracket: "Bracket") -> List[Dict]:
         """
-        Return participants sorted by standings: wins desc, then losses asc, then seed asc.
+        Return participants sorted by standings: wins, then their opponents' wins (buchholz), then seed.
 
         Returns:
             List of dicts: {id, name, seed, wins, losses, byes, buchholz}.
             buchholz = sum of opponents' wins (strength-of-schedule tiebreaker).
         """
         standings = SwissService._compute_standings(bracket)
-        standings_list = sorted(
-            standings.values(),
-            key=lambda p: (-p["wins"], p["losses"], p["seed"]),
-        )
-        # Compute Buchholz score
-        for p in standings_list:
-            buchholz = 0
-            for opp_id in p.get("opponent_ids", []):
-                opp = standings.get(opp_id, {})
-                buchholz += opp.get("wins", 0)
-            p["buchholz"] = buchholz
-        return standings_list
+        for p in standings.values():
+            p["buchholz"] = sum(standings.get(opp_id, {}).get("wins", 0) for opp_id in p["opponent_ids"])
+        return sorted(standings.values(), key=lambda p: (-p["wins"], p["losses"], -p["buchholz"], p["seed"]))
 
     # ----------------------------------------------------------------
     # Private helpers
