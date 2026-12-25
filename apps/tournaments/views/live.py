@@ -920,15 +920,17 @@ class MatchDetailView(PublicDisplayGate, DetailView):
                  for key, heading, _ in sections.values()}
         available = ClipSubmission.public_match_videos(slug=tournament.slug, match_id=match.pk)
         for video in available.order_by(F("completed_at").desc(nulls_last=True), "-pk").values(
-            "kind", "session_uuid", "display_title", "duration_ms", "youtube_video_id", "reviewed_at"
+            "kind", "session_uuid", "display_title", "duration_ms", "youtube_video_id", "reviewed_at",
+            "trim_start_s", "trim_end_s",
         ):
             if video["kind"] not in sections:
                 continue
             key, _, label = sections[video["kind"]]
             items = media[key]["items"]
             duration = None
-            if video["duration_ms"] is not None:
-                seconds = video["duration_ms"] // 1000
+            start, end = video["trim_start_s"] or 0, video["trim_end_s"]
+            if video["duration_ms"] is not None or end:
+                seconds = (end or video["duration_ms"] // 1000) - start
                 hours, remainder = divmod(seconds, 3600)
                 minutes, seconds = divmod(remainder, 60)
                 duration = f"{hours}:{minutes:02}:{seconds:02}" if hours else f"{minutes}:{seconds:02}"
@@ -939,6 +941,8 @@ class MatchDetailView(PublicDisplayGate, DetailView):
                 "title": video["display_title"] or f"{label} {len(items) + 1}",
                 "duration": None if youtube_id else duration,
                 "youtube_id": youtube_id,
+                "start": start or "",
+                "end": end or "",
                 "url": "" if youtube_id else reverse("tournaments:match_clip_stream", args=(tournament.slug, match.pk, video["session_uuid"])),
             })
         media["highlights"]["cover"] = static_poster(getattr(tournament.game, "slug", ""))

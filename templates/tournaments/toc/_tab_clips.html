@@ -1,342 +1,255 @@
-{# ════════════════════════════════════════════════════════════════ #}
-{# ██  MEDIA SUBMISSIONS / SHARE CLIPS TAB                       ██ #}
-{# ════════════════════════════════════════════════════════════════ #}
-<div id="view-clips" data-tab-content="clips" class="hidden-view p-3 sm:p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-            <h2 class="text-xl font-display font-bold text-white">Media submissions</h2>
-            <p id="clips-sync-status" role="status" class="text-[10px] font-mono text-dc-text mt-1">Not synced yet</p>
+{% load static %}
+{# Media: review player uploads, link them to matches, publish to the match page. #}
+<link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-media.css' %}?v={{ STATIC_VERSION }}">
+<div id="view-clips" data-tab-content="clips" class="hidden-view ms p-3 sm:p-6 lg:p-8 max-w-[1600px] mx-auto">
+    <header class="ms-head">
+        <div class="min-w-0">
+            <h2 class="ms-title">Media</h2>
+            <p class="ms-sub">Videos players send you. Check each one, pick its match, then publish it to the match page.</p>
         </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <button type="button" data-click="TOC.clips.refresh" data-click-args='[{"force":true}]'
-                    class="px-3 py-2 border border-dc-border text-dc-text text-xs rounded-lg hover:bg-dc-surface transition-all flex items-center gap-1.5">
-                <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i>
-                <span>Refresh</span>
+        <div class="ms-head__right">
+            <p id="clips-sync-status" role="status" class="ms-sync">Not synced yet</p>
+            <button type="button" data-click="TOC.clips.refresh" data-click-args='[{"force":true}]' class="ms-btn" title="Load the newest uploads">
+                <i data-lucide="refresh-cw" class="w-3.5 h-3.5" aria-hidden="true"></i><span>Refresh</span>
             </button>
         </div>
-    </div>
+    </header>
 
-    <div id="clips-error-banner" role="alert" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
+    <div id="clips-error-banner" role="alert" class="hidden ms-alert"></div>
 
-    {# Setup path: connect, folder, turn on, share #}
-    <ol id="clips-setup" class="grid grid-cols-2 md:grid-cols-4 gap-2 list-none p-0 m-0" aria-label="Setup steps"></ol>
+    <nav class="ms-tabs" role="tablist" aria-label="Media sections">
+        <button type="button" role="tab" id="ms-tab-library" aria-controls="ms-pane-library" aria-selected="true" data-ms-tab="library">
+            <i data-lucide="film" class="w-4 h-4" aria-hidden="true"></i>Library<b id="ms-tab-review-count" hidden></b>
+        </button>
+        <button type="button" role="tab" id="ms-tab-link" aria-controls="ms-pane-link" aria-selected="false" data-ms-tab="link">
+            <i data-lucide="link-2" class="w-4 h-4" aria-hidden="true"></i>Upload link<span id="ms-link-dot" class="ms-dot" hidden title="Link is on"></span>
+        </button>
+        <button type="button" role="tab" id="ms-tab-setup" aria-controls="ms-pane-setup" aria-selected="false" data-ms-tab="setup">
+            <i data-lucide="hard-drive" class="w-4 h-4" aria-hidden="true"></i>Drive and rules<span id="ms-setup-warn" class="ms-dot ms-dot--warn" hidden title="Setup isn't finished"></span>
+        </button>
+    </nav>
 
-    {# Summary stats #}
-    <div class="grid grid-cols-2 md:grid-cols-5 gap-3">
-        <div class="glass-box rounded-xl p-4">
-            <div class="text-lg font-bold text-white" id="clips-stat-completed">0</div>
-            <div class="text-[10px] text-dc-text uppercase tracking-widest">Completed Clips</div>
-        </div>
-        <div class="glass-box rounded-xl p-4">
-            <div class="text-lg font-bold text-dc-warning" id="clips-stat-unassigned">0</div>
-            <div class="text-[10px] text-dc-text uppercase tracking-widest">Needs Review</div>
-        </div>
-        <div class="glass-box rounded-xl p-4">
-            <div class="text-lg font-bold text-theme" id="clips-stat-active">0</div>
-            <div class="text-[10px] text-dc-text uppercase tracking-widest">Active Uploads</div>
-        </div>
-        <div class="glass-box rounded-xl p-4">
-            <div class="text-lg font-bold text-dc-danger" id="clips-stat-failed">0</div>
-            <div class="text-[10px] text-dc-text uppercase tracking-widest">Failed / Expired</div>
-        </div>
-        <div class="glass-box rounded-xl p-4">
-            <div class="text-sm font-bold text-white font-mono" id="clips-stat-quota">0 MB / 50 GB</div>
-            <div class="text-[10px] text-dc-text uppercase tracking-widest">Drive Quota Used</div>
-        </div>
-    </div>
+    {# ── Library ─────────────────────────────────────────────── #}
+    <section id="ms-pane-library" role="tabpanel" aria-labelledby="ms-tab-library" class="ms-pane">
+        <ol id="clips-setup" class="ms-steps" aria-label="Setup steps" hidden></ol>
 
-    {# Media library: cards, filters, player #}
-    <style>
-        .mlib-chip{padding:.4rem .8rem;border-radius:999px;border:1px solid rgba(128,128,128,.3);font-size:12px;font-weight:700;opacity:.7;display:inline-flex;gap:.4rem;align-items:center;transition:all .15s}
-        .mlib-chip:hover{opacity:1}
-        .mlib-chip[aria-pressed="true"],.mlib-chip[aria-expanded="true"]{background:rgba(128,128,128,.2);opacity:1;border-color:rgba(128,128,128,.55)}
-        .mlib-chip b{font-weight:700;opacity:.55;font-variant-numeric:tabular-nums}
-        .mlib-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:14px}
-        .mlib-card{border:1px solid rgba(128,128,128,.25);border-radius:14px;overflow:hidden;display:flex;flex-direction:column;transition:border-color .15s,transform .15s}
-        .mlib-card:hover{border-color:rgba(128,128,128,.6);transform:translateY(-1px)}
-        .mlib-thumb{position:relative;aspect-ratio:16/9;display:grid;place-items:center;color:#fff;background:linear-gradient(135deg,var(--k1,#27272a),var(--k2,#18181b));cursor:pointer;border:0;width:100%}
-        .mlib-thumb[data-kind="highlight"]{--k1:#5b3b10;--k2:#1c1407}
-        .mlib-thumb[data-kind="full_match"]{--k1:#12335c;--k2:#0a1220}
-        .mlib-thumb[data-kind="clip"]{--k1:#3a2466;--k2:#150f26}
-        .mlib-play{width:44px;height:44px;border-radius:50%;background:rgba(0,0,0,.45);backdrop-filter:blur(6px);display:grid;place-items:center;transition:transform .15s}
-        .mlib-thumb:hover .mlib-play{transform:scale(1.1)}
-        .mlib-tag{position:absolute;left:10px;top:10px;font-size:10px;font-weight:700;padding:3px 8px;border-radius:999px;background:rgba(0,0,0,.5);letter-spacing:.02em}
-        .mlib-size{position:absolute;right:10px;bottom:8px;font-size:10px;font-family:monospace;opacity:.7}
-        .mlib-sug{font-size:11px;font-weight:700;padding:3px 9px;border-radius:999px;border:1px dashed rgba(128,128,128,.6);max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-        .mlib-sug:hover{border-style:solid;background:rgba(128,128,128,.18)}
-        #clips-player{margin:auto;border:1px solid rgba(128,128,128,.3);border-radius:16px;padding:0;width:min(1100px,96vw);max-height:94vh;overflow:auto}
-        #clips-player::backdrop{background:rgba(0,0,0,.72)}
-        .mlib-seg button{flex:1;padding:.5rem .4rem;font-size:12px;font-weight:700;border:1px solid rgba(128,128,128,.35);opacity:.7}
-        .mlib-seg button:first-child{border-radius:10px 0 0 10px}.mlib-seg button:last-child{border-radius:0 10px 10px 0}
-        .mlib-seg button[aria-pressed="true"]{background:rgba(128,128,128,.25);opacity:1;border-color:rgba(128,128,128,.7)}
-        .mlib-grid.compact{display:flex;flex-direction:column}
-        .mlib-grid.compact .mlib-card{display:grid;grid-template-columns:minmax(84px,18%) minmax(0,1fr);align-items:center}
-        .mlib-grid.compact .mlib-thumb{height:78px;min-height:0}
-        .mlib-chip:disabled{cursor:not-allowed;opacity:.5}
-        #clips-pl-public{text-align:left}
-        #clips-drive-meta{overflow-wrap:anywhere}
-        @media (prefers-reduced-motion:reduce){.mlib-card,.mlib-play,.mlib-chip{transition:none}.mlib-card:hover,.mlib-thumb:hover .mlib-play{transform:none}}
-        #clips-lib :focus-visible,#clips-player :focus-visible{outline:2px solid currentColor;outline-offset:2px}
-    </style>
-    <section class="space-y-4" id="clips-lib" aria-label="Media library">
-        <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
-            <div>
-                <h3 class="font-display font-bold text-white text-base">Media library</h3>
-                <p class="text-xs text-dc-text mt-0.5">Confirm a review after checking the video and its match assignment.</p>
+        <div class="ms-lib" id="clips-lib">
+            <aside class="ms-rail" aria-label="Library filters">
+                <p class="ms-rail__label">Queue</p>
+                <div id="clips-queues" class="ms-rail__group" role="group" aria-label="Queue">
+                    <button type="button" data-clip-queue="needs_review" aria-pressed="true" title="Finished uploads nobody has checked yet"><i data-lucide="inbox" aria-hidden="true"></i><span>Needs review</span><b>0</b></button>
+                    <button type="button" data-clip-queue="ready" aria-pressed="false" title="Checked and saved, not on the match page yet"><i data-lucide="circle-check" aria-hidden="true"></i><span>Ready to publish</span><b>0</b></button>
+                    <button type="button" data-clip-queue="published" aria-pressed="false" title="Playing on the public match page"><i data-lucide="radio" aria-hidden="true"></i><span>Published</span><b>0</b></button>
+                    <button type="button" data-clip-queue="problems" aria-pressed="false" title="Uploads that failed, expired or were cancelled"><i data-lucide="triangle-alert" aria-hidden="true"></i><span>Problems</span><b>0</b></button>
+                    <button type="button" data-clip-queue="" aria-pressed="false" title="Every upload, in any state"><i data-lucide="layers" aria-hidden="true"></i><span>Everything</span><b>0</b></button>
+                </div>
+                <p class="ms-rail__label">Type</p>
+                <div id="clips-kind-chips" class="ms-rail__group" role="group" aria-label="Video type">
+                    <button type="button" data-kind="" aria-pressed="true"><i data-lucide="clapperboard" aria-hidden="true"></i><span>All types</span><b id="clips-kc-all">0</b></button>
+                    <button type="button" data-kind="clip" aria-pressed="false" title="A single moment, usually under a minute"><i data-lucide="zap" aria-hidden="true"></i><span>Short clips</span><b id="clips-kc-clip">0</b></button>
+                    <button type="button" data-kind="highlight" aria-pressed="false" title="The best moments of a match, edited together"><i data-lucide="sparkles" aria-hidden="true"></i><span>Highlights</span><b id="clips-kc-highlight">0</b></button>
+                    <button type="button" data-kind="full_match" aria-pressed="false" title="The whole match recording"><i data-lucide="monitor-play" aria-hidden="true"></i><span>Full matches</span><b id="clips-kc-full_match">0</b></button>
+                </div>
+                <div class="ms-store" title="Space used in your Google Drive folder by this event">
+                    <div class="ms-store__row"><span>Drive space</span><span id="clips-stat-quota">0 MB of 50 GB</span></div>
+                    <div class="ms-store__bar"><i id="clips-quota-bar"></i></div>
+                    <p class="ms-store__note"><span id="clips-stat-active">0</span> uploading now</p>
+                </div>
+            </aside>
+
+            <div class="ms-main">
+                <div class="ms-tools">
+                    <label class="ms-search">
+                        <i data-lucide="search" class="w-4 h-4" aria-hidden="true"></i>
+                        <input id="clips-filter-search" type="search" data-input="TOC.clips.applyFilters" maxlength="255" placeholder="Search title, file name, player or note" aria-label="Search videos">
+                    </label>
+                    <select id="clips-filter-match" data-change="TOC.clips.applyFilters" class="ms-select" aria-label="Match">
+                        <option value="all">All matches</option>
+                        <option value="none">No match yet</option>
+                    </select>
+                    <select id="clips-group" data-change="TOC.clips.applyFilters" class="ms-select" aria-label="Group" hidden><option value="">All groups</option></select>
+                    <select id="clips-source" data-change="TOC.clips.applyFilters" class="ms-select" aria-label="Where it came from">
+                        <option value="">Any source</option>
+                        <option value="guest_link">Upload link</option>
+                        <option value="hub">Tournament hub</option>
+                        <option value="match_room">Match room</option>
+                    </select>
+                    <select id="clips-sort" class="ms-select" aria-label="Sort">
+                        <option value="">Newest first</option>
+                        <option value="oldest">Oldest first</option>
+                        <option value="reviewed">Recently reviewed</option>
+                    </select>
+                    <button type="button" id="clips-refresh-metadata" class="ms-btn ms-btn--quiet" title="Ask Drive again for each video's length and name">
+                        <i data-lucide="file-search" class="w-3.5 h-3.5" aria-hidden="true"></i><span>Update details</span>
+                    </button>
+                </div>
+
+                <div id="clips-results" role="region" aria-label="Needs review" aria-live="polite">
+                    <div class="ms-list-head" aria-hidden="true">
+                        <span>Video</span><span>Match</span><span>Received</span><span>Status</span><span></span>
+                    </div>
+                    <div id="clips-grid" class="ms-list"><p class="ms-empty">Loading…</p></div>
+                </div>
+                <nav aria-label="Library pages" class="ms-pager">
+                    <button type="button" id="clips-back" data-library-step="-1" class="ms-btn ms-btn--quiet" disabled>Previous</button>
+                    <span id="clips-page"></span>
+                    <button type="button" id="clips-forward" data-library-step="1" class="ms-btn ms-btn--quiet" disabled>Next</button>
+                </nav>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <select id="clips-filter-match" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs max-w-[220px]" aria-label="Filter by match">
-                    <option value="all">All matches</option>
-                    <option value="none">No match yet</option>
-                </select>
-                <label>Source <select id="clips-source" aria-label="Source" class="toc-input" data-change="TOC.clips.applyFilters"><option value="">All sources</option><option value="hub">Tournament hub</option><option value="guest_link">Guest link</option><option value="match_room">Match room</option></select></label>
-                <label>View <select id="clips-layout" aria-label="View" class="toc-input"><option value="grid">Grid</option><option value="list">Compact list</option></select></label>
-                <select id="clips-filter-status" data-change="TOC.clips.applyFilters" class="toc-input px-3 py-1.5 text-xs" aria-label="Filter by upload state">
-                    <option value="all">All uploads</option>
-                    <option value="completed">Uploaded</option>
-                    <option value="uploading">Uploading</option>
-                    <option value="failed">Failed</option>
-                    <option value="expired">Expired</option>
-                </select>
-                <label id="clips-group-field" hidden>Group <select id="clips-group" aria-label="Group" class="toc-input" data-change="TOC.clips.applyFilters"><option value="">All groups</option></select></label>
-                <label>Sort <select id="clips-sort" aria-label="Sort" class="toc-input"><option value="">Newest first</option><option value="oldest">Oldest first</option><option value="reviewed">Recently reviewed</option></select></label>
-                <input id="clips-filter-search" type="search" data-input="TOC.clips.applyFilters"
-                       maxlength="255" placeholder="Search videos" class="toc-input px-3 py-1.5 text-xs w-36" aria-label="Search clips">
-            </div>
-        </div>
-        <button type="button" id="clips-refresh-metadata" class="mlib-chip">Refresh Drive details on this page</button>
-        <div id="clips-kind-chips" class="flex flex-wrap gap-2" role="group" aria-label="Video type">
-            <button type="button" class="mlib-chip" data-kind="" aria-pressed="true">All <b id="clips-kc-all">0</b></button>
-            <button type="button" class="mlib-chip" data-kind="clip" aria-pressed="false">Short clips <b id="clips-kc-clip">0</b></button>
-            <button type="button" class="mlib-chip" data-kind="highlight" aria-pressed="false">Highlights <b id="clips-kc-highlight">0</b></button>
-            <button type="button" class="mlib-chip" data-kind="full_match" aria-pressed="false">Full matches <b id="clips-kc-full_match">0</b></button>
-        </div>
-        <div id="clips-queues" class="flex flex-wrap gap-2" role="group" aria-label="Library queues">
-            <button type="button" class="mlib-chip" data-clip-queue="needs_review" aria-expanded="true" aria-controls="clips-results">Needs Review <b>0</b></button>
-            <button type="button" class="mlib-chip" data-clip-queue="reviewed" aria-expanded="false" aria-controls="clips-results">Reviewed <b>0</b></button>
-            <button type="button" class="mlib-chip" data-clip-queue="published" aria-expanded="false" aria-controls="clips-results">Published <b>0</b></button>
-            <button type="button" class="mlib-chip" data-clip-queue="" aria-expanded="false" aria-controls="clips-results">All submissions <b>0</b></button>
-        </div>
-        <div id="clips-results" role="region" aria-label="Needs Review" class="space-y-3">
-        <div id="clips-grid" class="mlib-grid"><p class="text-xs text-dc-text py-8">Loading...</p></div>
-            <nav aria-label="Library pages" class="flex flex-wrap items-center justify-end gap-2 text-xs">
-                <button type="button" id="clips-back" data-library-step="-1" class="mlib-chip" disabled>Previous</button>
-                <span id="clips-page" aria-live="polite"></span>
-                <button type="button" id="clips-forward" data-library-step="1" class="mlib-chip" disabled>Next</button>
-            </nav>
         </div>
     </section>
-        <dialog id="clips-player" class="bg-dc-surface text-dc-textBright" aria-label="Video player">
-        <div class="grid lg:grid-cols-[1fr_320px]">
-            <div class="bg-black lg:rounded-l-2xl overflow-hidden">
-                <div style="aspect-ratio:16/9" class="w-full">
-                    <iframe id="clips-pl-frame" class="w-full h-full border-0" allow="autoplay; fullscreen" allowfullscreen title="Video preview"></iframe>
-                </div>
-                <p class="text-[11px] text-dc-text px-4 py-2">Preview comes from your Google Drive. If it asks you to sign in, use the Google account you connected, or open it in Drive.</p>
-            </div>
-            <div class="p-5 space-y-4 text-sm">
-                <div class="flex items-start justify-between gap-2">
-                    <div class="min-w-0">
-                        <label for="clips-pl-title">Display title</label><input id="clips-pl-title" maxlength="255" class="toc-input w-full" type="text">
-                        <p id="clips-pl-name" class="font-bold truncate"></p>
-                        <p id="clips-pl-meta" class="text-[11px] text-dc-text mt-0.5"></p>
-                        <p id="clips-drive-name" class="break-words"></p><p id="clips-drive-meta" aria-live="polite"></p><button type="button" data-act="metadata">Refresh Drive details</button>
-                        <p id="clips-pl-note" class="text-[11px] text-dc-text mt-1"></p>
-                    </div>
-                    <button type="button" data-act="close" class="text-dc-text hover:text-white text-lg leading-none px-1" aria-label="Cancel editing">Cancel</button>
-                </div>
-                <div>
-                    <p class="text-[11px] font-semibold text-white mb-1.5">Type</p>
-                    <div class="mlib-seg flex" id="clips-pl-kind">
-                        <button type="button" data-v="clip" aria-pressed="false">Short clip</button>
-                        <button type="button" data-v="highlight" aria-pressed="false">Highlight</button>
-                        <button type="button" data-v="full_match" aria-pressed="false">Full match</button>
-                    </div>
-                </div>
-                <div>
-                    <label for="clips-pl-youtube" class="block text-[11px] font-semibold mb-1.5">YouTube playback (optional)</label>
-                    <input id="clips-pl-youtube" class="toc-input w-full px-3 py-2 text-xs" type="url" inputmode="url" maxlength="500" aria-describedby="clips-pl-youtube-help" placeholder="https://www.youtube.com/watch?v=…">
-                    <p id="clips-pl-youtube-help" class="text-xs text-dc-text mt-1">Use a public or unlisted video with embedding enabled. Save the review, then publish separately. Unpublish before changing the link. The Drive original stays private.</p>
-                </div>
-                <div>
-                    <label for="clips-pl-match" class="block text-[11px] font-semibold text-white mb-1.5">Match</label>
-                    <select id="clips-pl-match" class="toc-input w-full px-3 py-2 text-xs"></select>
-                    <div id="clips-pl-sug" class="flex flex-wrap gap-1.5 mt-2"></div>
-                </div>
-                <div>
-                    <label for="clips-pl-player" class="block text-[11px] font-semibold text-white mb-1.5">Player</label>
-                    <select id="clips-pl-player" class="toc-input w-full px-3 py-2 text-xs"></select>
-                </div>
-                <button type="button" id="clips-pl-public" data-act="publish" class="mlib-chip">Publish on match page</button>
-                <div class="flex gap-2 pt-1">
-                    <button type="button" data-act="prev" class="px-3 py-2 rounded-lg border border-dc-border text-xs font-bold" aria-label="Previous video">&larr;</button>
-                    <button type="button" data-act="save" class="flex-1 px-3 py-2 rounded-lg bg-theme text-black text-xs font-bold">Save &amp; Confirm Review</button>
-                    <button type="button" data-act="next" class="px-3 py-2 rounded-lg border border-dc-border text-xs font-bold" aria-label="Next video">&rarr;</button>
-                </div>
-                <div class="flex items-center justify-between text-xs">
-                    <a id="clips-pl-drive" href="#" target="_blank" rel="noopener" class="text-theme font-bold hover:underline">Open in Drive</a>
-                    <button type="button" data-act="remove" class="text-dc-danger hover:underline">Remove</button>
-                </div>
-            </div>
-        </div>
-    </dialog>
 
-    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
-        {# Organizer Google Drive OAuth Connection #}
-        <section class="glass-box rounded-xl p-5 space-y-4">
-            <div class="flex items-start justify-between gap-3">
+    {# ── Upload link ─────────────────────────────────────────── #}
+    <section id="ms-pane-link" role="tabpanel" aria-labelledby="ms-tab-link" class="ms-pane" hidden>
+        <div class="ms-card ms-card--narrow">
+            <div class="ms-card__head">
                 <div>
-                    <h3 class="font-display font-bold text-white text-sm flex items-center gap-2">
-                        <i data-lucide="hard-drive" class="w-4 h-4 text-theme"></i>
-                        Google Drive
-                    </h3>
-                    <p class="text-xs text-dc-text mt-1">
-                        Clips go to a private folder in your Drive. OwnLobby can only see files it creates, and players never get access to your Drive.
-                    </p>
+                    <h3>Player upload link</h3>
+                    <p>Post it in your Messenger or Discord group. Players open it and upload; they don't need an account or Google. New videos land in Needs review.</p>
                 </div>
-                <span id="clips-drive-badge" class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/5 text-dc-text border border-dc-border">
-                    Checking...
-                </span>
+                <span id="clips-link-badge" class="ms-badge">Off</span>
             </div>
-
-            <div id="clips-drive-account-box" class="rounded-lg bg-dc-bg border border-dc-border p-3 text-xs text-dc-text">
-                Loading Google Drive status...
-            </div>
-
-            <div id="clips-drive-actions" class="flex flex-wrap items-center gap-2"></div>
-        </section>
-
-        {# Shareable Messenger Guest Upload Link #}
-        <section class="glass-box rounded-xl p-5 space-y-4">
-            <div class="flex items-start justify-between gap-3">
-                <div>
-                    <h3 class="font-display font-bold text-white text-sm flex items-center gap-2">
-                        <i data-lucide="link-2" class="w-4 h-4 text-theme"></i>
-                        Player upload link
-                    </h3>
-                    <p class="text-xs text-dc-text mt-1">
-                        Share this in Messenger. Players open it and upload. No account, sign-in or Google needed. Their clips wait here for you to review.
-                    </p>
-                </div>
-                <span id="clips-link-badge" class="px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider bg-white/5 text-dc-text border border-dc-border">
-                    Inactive
-                </span>
-            </div>
-
-            <div class="flex flex-col sm:flex-row gap-2">
-                <input id="clips-guest-url-input" type="url" readonly value=""
-                       placeholder="Create a link to share with players"
-                       class="toc-input flex-1 px-3 py-2 font-mono text-xs"
-                       aria-label="Shareable Messenger upload link">
-                <button type="button" id="clips-copy-link-btn" data-click="TOC.clips.copyGuestLink"
-                        class="px-3 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity flex items-center justify-center gap-1.5 disabled:opacity-40">
-                    <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                    <span>Copy Link</span>
+            <div class="ms-copy">
+                <input id="clips-guest-url-input" type="url" readonly value="" placeholder="Create a link first" aria-label="Upload link">
+                <button type="button" id="clips-copy-link-btn" data-click="TOC.clips.copyGuestLink" class="ms-btn ms-btn--primary">
+                    <i data-lucide="copy" class="w-3.5 h-3.5" aria-hidden="true"></i><span>Copy link</span>
                 </button>
             </div>
-
-            <div class="flex flex-wrap items-center gap-2" data-cap-require="edit_settings">
-                <button type="button" id="clips-generate-link-btn" data-click="TOC.clips.generateGuestLink"
-                        class="px-3 py-2 rounded-lg border border-theme/40 text-theme text-xs font-bold hover:bg-theme/10 transition-colors flex items-center gap-1.5">
-                    <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
-                    <span id="clips-generate-link-label">Create link</span>
+            <div class="ms-row" data-cap-require="edit_settings">
+                <button type="button" id="clips-generate-link-btn" data-click="TOC.clips.generateGuestLink" class="ms-btn" title="A new link stops the old one from working">
+                    <i data-lucide="link" class="w-3.5 h-3.5" aria-hidden="true"></i><span id="clips-generate-link-label">Create link</span>
                 </button>
-                <button type="button" id="clips-revoke-link-btn" data-click="TOC.clips.revokeGuestLink"
-                        class="hidden px-3 py-2 rounded-lg border border-dc-danger/40 text-dc-danger text-xs font-bold hover:bg-dc-danger/10 transition-colors flex items-center gap-1.5">
-                    <i data-lucide="shield-off" class="w-3.5 h-3.5"></i>
-                    <span>Turn off link</span>
+                <button type="button" id="clips-revoke-link-btn" data-click="TOC.clips.revokeGuestLink" class="hidden ms-btn ms-btn--danger">
+                    <i data-lucide="link-2-off" class="w-3.5 h-3.5" aria-hidden="true"></i><span>Turn off link</span>
                 </button>
-                <a id="clips-open-link-btn" href="#" target="_blank" rel="noopener"
-                   class="hidden px-3 py-2 rounded-lg border border-dc-border text-dc-text text-xs font-bold hover:text-white hover:bg-dc-panel transition-colors inline-flex items-center gap-1.5">
-                    <i data-lucide="external-link" class="w-3.5 h-3.5"></i>
-                    <span>Preview</span>
+                <a id="clips-open-link-btn" href="#" target="_blank" rel="noopener" class="hidden ms-btn ms-btn--quiet">
+                    <i data-lucide="external-link" class="w-3.5 h-3.5" aria-hidden="true"></i><span>See what players see</span>
                 </a>
             </div>
-        </section>
-    </div>
-
-    {# Folder, Limits & Enablement Settings #}
-    <section class="glass-box rounded-xl p-5 space-y-5" data-cap-require="edit_settings">
-        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 border-b border-dc-border pb-4">
-            <div>
-                <h3 class="font-display font-bold text-white text-sm">Rules and folder</h3>
-                <p class="text-xs text-dc-text mt-0.5">Who can upload, where clips are saved, and how much.</p>
-            </div>
-            <div class="flex flex-wrap items-center gap-4">
-                <div>
-                    <label for="clips-access-policy" class="sr-only">Upload Access</label>
-                    <select id="clips-access-policy" class="toc-input px-3 py-2 text-xs font-semibold text-white">
-                        <option value="anyone_with_link">Anyone with the link</option>
-                        <option value="members_only">Registered players only</option>
-                    </select>
-                </div>
-                <label class="inline-flex items-center gap-2.5 cursor-pointer select-none">
-                    <input id="clips-enabled-toggle" type="checkbox" class="toc-checkbox">
-                    <span class="text-xs font-bold text-white">Accept uploads</span>
-                </label>
-            </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-            <div class="md:col-span-2">
-                <label for="clips-folder-id" class="block text-xs font-semibold text-white mb-1.5">
-                    Destination folder
-                </label>
-                <div class="flex gap-2">
-                    <input id="clips-folder-id" type="text" class="toc-input flex-1 px-3 py-2 font-mono text-xs"
-                           placeholder="Press New folder to create one">
-                    <button type="button" data-click="TOC.clips.verifyFolder"
-                            class="px-3 py-2 rounded-lg border border-dc-border text-xs font-bold text-white hover:bg-dc-panel transition-colors shrink-0">
-                        Verify
-                    </button>
-                    <button type="button" data-click="TOC.clips.createFolder"
-                            class="px-3 py-2 rounded-lg border border-theme/30 text-xs font-bold text-theme hover:bg-theme/10 transition-colors shrink-0">
-                        New folder
-                    </button>
-                </div>
-                <p id="clips-folder-name-hint" class="text-[11px] text-dc-text mt-1"></p>
-                <p id="clips-ready-hint" class="hidden text-[11px] text-dc-warning mt-1"></p>
-            </div>
-
-            <div>
-                <label for="clips-max-size-mb" class="block text-xs font-semibold text-white mb-1.5">Max video size (MB)</label>
-                <input id="clips-max-size-mb" type="number" min="10" max="5120" class="toc-input w-full px-3 py-2 text-xs">
-            </div>
-
-            <div>
-                <label for="clips-quota-gb" class="block text-xs font-semibold text-white mb-1.5">Total space (GB)</label>
-                <input id="clips-quota-gb" type="number" min="1" max="2000" class="toc-input w-full px-3 py-2 text-xs">
-            </div>
-
-            <div>
-                <label for="clips-max-files" class="block text-xs font-semibold text-white mb-1.5">Videos at a time</label>
-                <input id="clips-max-files" type="number" min="1" max="50" class="toc-input w-full px-3 py-2 text-xs">
-            </div>
-
-            <div>
-                <label for="clips-rate-limit" class="block text-xs font-semibold text-white mb-1.5">Uploads per hour (each person)</label>
-                <input id="clips-rate-limit" type="number" min="1" max="500" class="toc-input w-full px-3 py-2 text-xs">
-            </div>
-
-            <div class="md:col-span-2">
-                <label for="clips-extensions" class="block text-xs font-semibold text-white mb-1.5">Video formats</label>
-                <input id="clips-extensions" type="text" class="toc-input w-full px-3 py-2 font-mono text-xs"
-                       placeholder="mp4, mov, webm, mkv, avi, m4v, 3gp">
-            </div>
-
-            <div class="md:col-span-2 lg:col-span-4">
-                <label for="clips-notice" class="block text-xs font-semibold text-white mb-1.5">Notice shown before upload</label>
-                <textarea id="clips-notice" rows="2" class="toc-input w-full px-3 py-2 text-xs"
-                          placeholder="Submitted gameplay clips may be published in tournament highlights..."></textarea>
-            </div>
-        </div>
-
-        <div class="flex justify-end">
-            <button type="button" data-click="TOC.clips.saveSettings" data-busy-label="Saving…"
-                    class="px-4 py-2 rounded-lg bg-theme text-black text-xs font-bold hover:opacity-90 transition-opacity flex items-center gap-1.5">
-                <i data-lucide="save" class="w-3.5 h-3.5"></i>
-                <span>Save</span>
-            </button>
         </div>
     </section>
+
+    {# ── Drive and rules ─────────────────────────────────────── #}
+    <section id="ms-pane-setup" role="tabpanel" aria-labelledby="ms-tab-setup" class="ms-pane" hidden>
+        <div class="ms-setup">
+            <div class="ms-card">
+                <div class="ms-card__head">
+                    <div>
+                        <h3>Google Drive</h3>
+                        <p>Videos are saved in a private folder in your Drive. OwnLobby only sees files it creates, and players never get access to your Drive.</p>
+                    </div>
+                    <span id="clips-drive-badge" class="ms-badge">Checking…</span>
+                </div>
+                <div id="clips-drive-account-box" class="ms-note">Loading Google Drive status…</div>
+                <div id="clips-drive-actions" class="ms-row"></div>
+            </div>
+
+            <div class="ms-card" data-cap-require="edit_settings">
+                <div class="ms-card__head">
+                    <div>
+                        <h3>Rules and folder</h3>
+                        <p>Who can upload, where videos are saved, and how much.</p>
+                    </div>
+                    <label class="ms-switch" title="Turn this off to stop new uploads; videos already sent stay">
+                        <input id="clips-enabled-toggle" type="checkbox">
+                        <span>Accept uploads</span>
+                    </label>
+                </div>
+                <div class="ms-form">
+                    <label class="ms-field ms-field--wide">
+                        <span>Who can upload</span>
+                        <select id="clips-access-policy" class="ms-select">
+                            <option value="anyone_with_link">Anyone with the link</option>
+                            <option value="members_only">Registered players only</option>
+                        </select>
+                    </label>
+                    <div class="ms-field ms-field--wide">
+                        <label for="clips-folder-id">Drive folder</label>
+                        <div class="ms-copy">
+                            <input id="clips-folder-id" type="text" placeholder="Press New folder to make one">
+                            <button type="button" data-click="TOC.clips.verifyFolder" class="ms-btn" title="Check that OwnLobby can save into this folder">Check</button>
+                            <button type="button" data-click="TOC.clips.createFolder" class="ms-btn">New folder</button>
+                        </div>
+                        <p id="clips-folder-name-hint" class="ms-hint"></p>
+                        <p id="clips-ready-hint" class="hidden ms-hint ms-hint--warn"></p>
+                    </div>
+                    <label class="ms-field"><span>Largest video (MB)</span><input id="clips-max-size-mb" type="number" min="10" max="5120"></label>
+                    <label class="ms-field"><span>Space for this event (GB)</span><input id="clips-quota-gb" type="number" min="1" max="2000"></label>
+                    <label class="ms-field"><span>Videos per upload</span><input id="clips-max-files" type="number" min="1" max="50"></label>
+                    <label class="ms-field" title="Stops one person from flooding the queue"><span>Uploads per hour, each person</span><input id="clips-rate-limit" type="number" min="1" max="500"></label>
+                    <label class="ms-field ms-field--wide"><span>Video formats</span><input id="clips-extensions" type="text" placeholder="mp4, mov, webm, mkv"></label>
+                    <label class="ms-field ms-field--full"><span>Note shown before upload</span><textarea id="clips-notice" rows="2" placeholder="Videos you send may be shown on the match page and in highlights."></textarea></label>
+                </div>
+                <div class="ms-row ms-row--end">
+                    <button type="button" data-click="TOC.clips.saveSettings" data-busy-label="Saving…" class="ms-btn ms-btn--primary">
+                        <i data-lucide="save" class="w-3.5 h-3.5" aria-hidden="true"></i><span>Save rules</span>
+                    </button>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {# ── Review window ───────────────────────────────────────── #}
+    <dialog id="clips-player" class="ms-review" aria-labelledby="clips-pl-heading">
+        <header class="ms-review__bar">
+            <div class="min-w-0">
+                <h3 id="clips-pl-heading" class="truncate">Review video</h3>
+                <p id="clips-pl-meta"></p>
+            </div>
+            <div class="ms-review__nav">
+                <button type="button" data-act="prev" class="ms-icon" aria-label="Previous video" title="Previous (←)"><i data-lucide="chevron-left" aria-hidden="true"></i></button>
+                <button type="button" data-act="next" class="ms-icon" aria-label="Next video" title="Next (→)"><i data-lucide="chevron-right" aria-hidden="true"></i></button>
+                <button type="button" data-act="close" class="ms-icon" aria-label="Close" title="Close (Esc)"><i data-lucide="x" aria-hidden="true"></i></button>
+            </div>
+        </header>
+        <div class="ms-review__body">
+            <div class="ms-review__media">
+                <div class="ms-frame"><iframe id="clips-pl-frame" allow="autoplay; fullscreen" allowfullscreen title="Video preview"></iframe></div>
+                <p class="ms-hint">Preview plays from your Google Drive. If it asks you to sign in, use the Google account you connected, or <a id="clips-pl-drive" href="#" target="_blank" rel="noopener">open it in Drive</a>.</p>
+                <dl class="ms-facts">
+                    <div><dt>File</dt><dd id="clips-pl-name"></dd></div>
+                    <div><dt>Saved in Drive as</dt><dd id="clips-drive-name"></dd></div>
+                    <div><dt>Received</dt><dd id="clips-pl-when"></dd></div>
+                    <div><dt>From</dt><dd id="clips-pl-from"></dd></div>
+                    <div><dt>Length and size</dt><dd><span id="clips-drive-meta" aria-live="polite"></span> <button type="button" data-act="metadata" class="ms-link" title="Ask Drive again for the length">Check again</button></dd></div>
+                    <div id="clips-pl-note-row"><dt>Player's note</dt><dd id="clips-pl-note"></dd></div>
+                </dl>
+            </div>
+            <div class="ms-review__form">
+                <label class="ms-field"><span>Title on the match page</span><input id="clips-pl-title" maxlength="255" type="text" placeholder="For example: Imran's last-minute winner"></label>
+                <div class="ms-field">
+                    <span id="clips-pl-kind-label">Type</span>
+                    <div class="ms-seg" id="clips-pl-kind" role="group" aria-labelledby="clips-pl-kind-label">
+                        <button type="button" data-v="clip" aria-pressed="false" title="A single moment">Short clip</button>
+                        <button type="button" data-v="highlight" aria-pressed="false" title="Best moments, edited together">Highlight</button>
+                        <button type="button" data-v="full_match" aria-pressed="false" title="The whole match">Full match</button>
+                    </div>
+                </div>
+                <div class="ms-field">
+                    <label for="clips-pl-match">Match</label>
+                    <select id="clips-pl-match" class="ms-select"></select>
+                    <div id="clips-pl-sug" class="ms-sugs"></div>
+                </div>
+                <label class="ms-field"><span>Player in the video (optional)</span><select id="clips-pl-player" class="ms-select"></select></label>
+                <fieldset class="ms-field ms-trim">
+                    <legend>Play only part of it <span class="ms-tip" title="On OwnLobby the video starts and stops at these times. The file in your Drive isn't changed. Leave empty to play it all.">?</span></legend>
+                    <label><span>Start</span><input id="clips-pl-start" type="text" inputmode="numeric" placeholder="0:00" autocomplete="off"></label>
+                    <label><span>End</span><input id="clips-pl-end" type="text" inputmode="numeric" placeholder="end" autocomplete="off"></label>
+                </fieldset>
+                <div class="ms-field">
+                    <label for="clips-pl-youtube">YouTube link (optional) <span class="ms-tip" title="If you also put this video on YouTube as Unlisted, paste the link. The match page then plays it from YouTube instead of Drive. Private YouTube videos can't play for visitors.">?</span></label>
+                    <input id="clips-pl-youtube" type="url" inputmode="url" maxlength="500" placeholder="https://youtu.be/…" aria-describedby="clips-pl-youtube-help">
+                    <p id="clips-pl-youtube-help" class="ms-hint">Use Unlisted with embedding on. To change it on a published video, unpublish first.</p>
+                </div>
+                <p id="clips-pl-state" class="ms-state" role="status"></p>
+            </div>
+        </div>
+        <footer class="ms-review__foot">
+            <button type="button" data-act="remove" class="ms-btn ms-btn--danger-quiet" title="Delete this upload from the list"><i data-lucide="trash-2" class="w-3.5 h-3.5" aria-hidden="true"></i><span>Remove</span></button>
+            <span class="ms-grow"></span>
+            <button type="button" id="clips-pl-public" data-act="publish" class="ms-btn" hidden>Unpublish</button>
+            <button type="button" data-act="save" class="ms-btn" id="clips-pl-save">Save</button>
+            <button type="button" data-act="save-publish" class="ms-btn ms-btn--primary" id="clips-pl-save-publish">Save and publish</button>
+        </footer>
+    </dialog>
 </div>
