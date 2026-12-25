@@ -1,235 +1,34 @@
-<div id="view-lobby" data-tab-content="lobby" class="hidden-view p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
-    <div class="toc-tool-banner">
-        <div class="flex flex-col xl:flex-row xl:items-end xl:justify-between gap-5">
-            <div>
-                <div class="inline-flex items-center gap-2 rounded-full px-3 py-1 border border-theme/40 bg-theme-muted text-xs font-medium text-theme">
-                    <i data-lucide="radio-tower" class="w-3.5 h-3.5"></i>
-                    Live Ops
+<div id="view-lobby" data-tab-content="lobby" class="hidden-view">
+    <header class="tc-head"><div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div></header>
+    <div class="tc-split">
+        <section class="tc-panel">
+            <div class="tc-panel__head"><h2>Upcoming matches</h2></div>
+            <div class="tc-toolbar tc-panel__tools">
+                <div id="lobby-filter" class="tc-seg" role="group" aria-label="Show">
+                    <button type="button" data-filter="all" aria-pressed="true">All <small></small></button>
+                    <button type="button" data-filter="missing" aria-pressed="false">No code yet <small></small></button>
                 </div>
-                <h2 class="mt-3 text-2xl lg:text-3xl font-semibold text-dc-textBright">Lobby Control Room</h2>
-                <p class="text-[13px] text-dc-text mt-1">Centralized match-room command with server fleet awareness, rapid lobby intervention, and low-latency status sync.</p>
-                <p id="lobby-sync-status" class="text-xs tabular-nums text-dc-text mt-2">Not synced yet</p>
+                <label class="tc-find"><i data-lucide="search" aria-hidden="true"></i><input id="lobby-find" type="search" class="tc-input" placeholder="Search a player or team" aria-label="Search matches"></label>
             </div>
-            <div class="flex flex-wrap items-center gap-2">
-                <button data-click="TOC.lobby.addServer" class="tc-btn tc-btn-primary">
-                    <i data-lucide="plus" class="w-3.5 h-3.5"></i> Add Server
-                </button>
-                <button data-click="TOC.lobby.refresh" data-click-args='["{ force: true }"]' class="tc-btn">
-                    <i data-lucide="refresh-cw" class="w-3.5 h-3.5"></i> Refresh
-                </button>
-                <button data-click="TOC.navigate" data-click-args='["matches"]' class="tc-btn">
-                    <i data-lucide="crosshair" class="w-3.5 h-3.5"></i> Match Ops
-                </button>
-            </div>
-        </div>
-    </div>
-
-    <div id="lobby-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
-
-    <div class="grid grid-cols-2 lg:grid-cols-6 gap-3" id="lobby-stats-row">
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-xl font-semibold text-dc-textBright" id="lobby-stat-servers">0</div>
-            <div class="text-xs text-dc-text">Fleet Nodes</div>
-        </div>
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-xl font-semibold text-dc-success" id="lobby-stat-active">0</div>
-            <div class="text-xs text-dc-text">Active Lobbies</div>
-        </div>
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-xl font-semibold text-dc-warning" id="lobby-stat-pending">0</div>
-            <div class="text-xs text-dc-text">Awaiting Create</div>
-        </div>
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-xl font-semibold text-dc-textBright" id="lobby-stat-completed">0</div>
-            <div class="text-xs text-dc-text">Closed</div>
-        </div>
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-xl font-semibold text-theme" id="lobby-stat-online">0</div>
-            <div class="text-xs text-dc-text">Online Nodes</div>
-        </div>
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-xl font-semibold text-dc-textBright" id="lobby-stat-idle">0</div>
-            <div class="text-xs text-dc-text">Idle Nodes</div>
-        </div>
-    </div>
-
-    <div class="grid grid-cols-1 xl:grid-cols-12 gap-5">
-        <div class="xl:col-span-8 space-y-5 min-w-0">
-            <div class="tc-card rounded-xl p-4 md:p-5 flex flex-col min-h-[220px]">
-                <div class="flex items-center justify-between mb-3">
-                    <h3 class="font-semibold text-dc-textBright text-sm flex items-center gap-2">
-                        <i data-lucide="siren" class="w-4 h-4 text-dc-warning"></i> Priority Queue
-                    </h3>
-                    <span class="text-xs tabular-nums text-dc-text">Needs immediate action first</span>
+            <div id="lobby-matches" class="tc-rows tc-panel__list"><div class="tc-skel"><i></i><i></i><i></i></div></div>
+        </section>
+        <aside class="tc-panel">
+            <div class="tc-panel__head"><h2>Match room rules</h2></div>
+            <form id="lobby-rules" class="tc-panel__body tc-form" data-submit-action="TOC.lobby.saveRules">
+                <div class="tc-field"><label for="lobby-owner">Who shares the room code</label><select id="lobby-owner" name="credentials_owner" class="tc-input"><option value="host">The home side</option><option value="organizer">You</option><option value="staff">Your staff</option></select></div>
+                <label class="tc-option"><span><strong>Open match rooms automatically</strong><small>Rooms are ready as soon as the match has a time</small></span><input name="auto_create" type="checkbox" class="toc-switch" role="switch"></label>
+                <label class="tc-option"><span><strong>Screenshot with every result</strong><small>Players must add proof of the score</small></span><input name="require_match_evidence" type="checkbox" class="toc-switch" role="switch"></label>
+                <div data-only="supports_coin_toss" class="tc-form">
+                    <label class="tc-option"><span><strong>Coin toss before the match</strong></span><input name="require_coin_toss" type="checkbox" class="toc-switch" role="switch"></label>
+                    <div class="tc-field"><label for="lobby-toss">Who tosses the coin</label><select id="lobby-toss" name="coin_toss_actor" class="tc-input"><option value="host">The home side</option><option value="either">Either side</option><option value="staff">Your staff</option></select></div>
                 </div>
-                <div id="lobby-priority-queue" class="space-y-2 max-h-[280px] overflow-y-auto pr-1">
-                    <div class="flex items-center justify-center h-14"><div class="w-5 h-5 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div></div>
+                <div data-only="supports_map_veto" class="tc-form">
+                    <label class="tc-option"><span><strong>Pick and ban maps</strong></span><input name="require_map_veto" type="checkbox" class="toc-switch" role="switch"></label>
+                    <div class="tc-field"><label for="lobby-veto">Seconds for each pick or ban</label><input id="lobby-veto" name="map_veto_seconds" type="number" min="5" max="300" class="tc-input"></div>
+                    <label class="tc-option"><span><strong>Pick for a side that runs out of time</strong></span><input name="map_veto_auto_pick" type="checkbox" class="toc-switch" role="switch"></label>
                 </div>
-            </div>
-
-            <div class="tc-card rounded-xl p-4 md:p-5 flex flex-col min-h-[300px]">
-                <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-3">
-                    <h3 class="font-semibold text-dc-textBright text-sm flex items-center gap-2">
-                        <i data-lucide="gamepad-2" class="w-4 h-4 text-theme"></i> Match Rooms
-                    </h3>
-                    <span class="text-xs tabular-nums text-dc-text">Create, close, and jump to score operations directly</span>
-                </div>
-                <div id="lobby-matches-list" class="space-y-2 max-h-[360px] overflow-y-auto pr-1">
-                    <div class="flex items-center justify-center h-16"><div class="w-5 h-5 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div></div>
-                </div>
-            </div>
-        </div>
-
-        <div class="xl:col-span-4 space-y-5 min-w-0">
-            <div class="tc-card rounded-xl p-4 md:p-5 flex flex-col min-h-[250px]">
-                <div class="flex items-center justify-between mb-3">
-                    <h3 class="font-semibold text-dc-textBright text-sm flex items-center gap-2">
-                        <i data-lucide="server-cog" class="w-4 h-4 text-theme"></i> Server Fleet
-                    </h3>
-                    <span class="text-xs tabular-nums text-dc-text" id="lobby-server-utilization">0% utilization</span>
-                </div>
-                <div id="lobby-servers-list" class="space-y-2 max-h-[260px] overflow-y-auto pr-1">
-                    <div class="flex items-center justify-center h-16"><div class="w-5 h-5 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div></div>
-                </div>
-            </div>
-
-            <div class="tc-card rounded-xl p-4 md:p-5" id="lobby-config-section">
-                <div class="flex items-center justify-between mb-4">
-                    <h3 class="font-semibold text-dc-textBright text-sm flex items-center gap-2">
-                        <i data-lucide="sliders-horizontal" class="w-4 h-4 text-theme"></i> Match Flow Settings
-                    </h3>
-                    <button data-click="TOC.lobby.saveConfig" data-busy-label="Saving…" id="lobby-config-save-btn" class="tc-btn tc-btn-primary">Save</button>
-                </div>
-
-                <details class="mb-3 rounded-lg border border-dc-border bg-dc-panel" open>
-                    <summary class="px-3 py-2 cursor-pointer text-[13px] font-semibold text-dc-textBright flex items-center justify-between">
-                        <span class="flex items-center gap-2"><i data-lucide="coins" class="w-3.5 h-3.5 text-theme"></i> Coin Toss</span>
-                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-dc-text"></i>
-                    </summary>
-                    <div class="px-3 pb-3 pt-1 space-y-2.5 border-t border-dc-border">
-                        <label class="flex items-center justify-between gap-2 text-[13px] text-dc-text cursor-pointer">
-                            <span>Require coin toss</span>
-                            <input id="lobby-require-coin-toss" type="checkbox" class="tc-check">
-                        </label>
-                        <div>
-                            <label class="block text-xs text-dc-text mb-1">Who flips the coin?</label>
-                            <select id="lobby-coin-toss-actor" class="tc-input w-full">
-                                <option value="host">Host (Side 1)</option>
-                                <option value="either">Either participant</option>
-                                <option value="staff">Staff/Admin only</option>
-                            </select>
-                        </div>
-                    </div>
-                </details>
-
-                <details class="mb-3 rounded-lg border border-dc-border bg-dc-panel">
-                    <summary class="px-3 py-2 cursor-pointer text-[13px] font-semibold text-dc-textBright flex items-center justify-between">
-                        <span class="flex items-center gap-2"><i data-lucide="map" class="w-3.5 h-3.5 text-theme"></i> Map Veto</span>
-                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-dc-text"></i>
-                    </summary>
-                    <div class="px-3 pb-3 pt-1 space-y-2.5 border-t border-dc-border">
-                        <label class="flex items-center justify-between gap-2 text-[13px] text-dc-text cursor-pointer">
-                            <span>Require map veto</span>
-                            <input id="lobby-require-map-veto" type="checkbox" class="tc-check">
-                        </label>
-                        <label class="flex items-center justify-between gap-2 text-[13px] text-dc-text cursor-pointer">
-                            <span>Auto-pick on timeout</span>
-                            <input id="lobby-map-veto-auto-pick" type="checkbox" class="tc-check">
-                        </label>
-                        <div>
-                            <label class="block text-xs text-dc-text mb-1">Seconds per ban/pick</label>
-                            <input id="lobby-map-veto-seconds" type="number" min="5" max="300" value="30" class="tc-input w-full">
-                            <p class="text-xs text-dc-text mt-1">Time each side has per ban or pick. Auto-pick fires when 0.</p>
-                        </div>
-                    </div>
-                </details>
-
-                <details class="mb-3 rounded-lg border border-dc-border bg-dc-panel">
-                    <summary class="px-3 py-2 cursor-pointer text-[13px] font-semibold text-dc-textBright flex items-center justify-between">
-                        <span class="flex items-center gap-2"><i data-lucide="key-round" class="w-3.5 h-3.5 text-theme"></i> Match Room Credentials</span>
-                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-dc-text"></i>
-                    </summary>
-                    <div class="px-3 pb-3 pt-1 space-y-2.5 border-t border-dc-border">
-                        <div>
-                            <label class="block text-xs text-dc-text mb-1">Who sets lobby code/password?</label>
-                            <select id="lobby-credentials-owner" class="tc-input w-full">
-                                <option value="host">Host (Side 1 team)</option>
-                                <option value="organizer">Organizer (TOC publishes)</option>
-                                <option value="staff">Staff/Admin only</option>
-                            </select>
-                            <p class="text-xs text-dc-text mt-1">Controls who fills lobby code, password, server and map in the match room.</p>
-                        </div>
-                    </div>
-                </details>
-
-                <details class="mb-3 rounded-lg border border-dc-border bg-dc-panel">
-                    <summary class="px-3 py-2 cursor-pointer text-[13px] font-semibold text-dc-textBright flex items-center justify-between">
-                        <span class="flex items-center gap-2"><i data-lucide="trophy" class="w-3.5 h-3.5 text-theme"></i> Result Submission</span>
-                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-dc-text"></i>
-                    </summary>
-                    <div class="px-3 pb-3 pt-1 space-y-2.5 border-t border-dc-border">
-                        <label class="flex items-center justify-between gap-2 text-[13px] text-dc-text cursor-pointer">
-                            <span>Require evidence screenshot</span>
-                            <input id="lobby-require-evidence" type="checkbox" class="tc-check">
-                        </label>
-                        <div>
-                            <label class="block text-xs text-dc-text mb-1">Submission policy</label>
-                            <select id="lobby-result-submission-policy" class="tc-input w-full">
-                                <option value="any_participant">Any participant may submit</option>
-                                <option value="host_first">Host submits first, opponent confirms</option>
-                                <option value="winner_only">Only winner submits</option>
-                            </select>
-                        </div>
-                    </div>
-                </details>
-
-                <details class="mb-2 rounded-lg border border-dc-border bg-dc-panel">
-                    <summary class="px-3 py-2 cursor-pointer text-[13px] font-semibold text-dc-textBright flex items-center justify-between">
-                        <span class="flex items-center gap-2"><i data-lucide="zap" class="w-3.5 h-3.5 text-theme"></i> Automation & Defaults</span>
-                        <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-dc-text"></i>
-                    </summary>
-                    <div class="px-3 pb-3 pt-1 space-y-2.5 border-t border-dc-border">
-                        <label class="flex items-center justify-between gap-2 text-[13px] text-dc-text cursor-pointer">
-                            <span>Auto-create lobbies</span>
-                            <input id="lobby-auto-create" type="checkbox" class="tc-check">
-                        </label>
-                        <label class="flex items-center justify-between gap-2 text-[13px] text-dc-text cursor-pointer">
-                            <span>Enable lobby chat</span>
-                            <input id="lobby-chat-enabled" type="checkbox" checked class="tc-check">
-                        </label>
-                        <label class="flex items-center justify-between gap-2 text-[13px] text-dc-text cursor-pointer">
-                            <span>Anti-cheat required</span>
-                            <input id="lobby-anticheat-required" type="checkbox" class="tc-check">
-                        </label>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div>
-                                <label class="block text-xs text-dc-text mb-1">Lobby opens (min before)</label>
-                                <input id="lobby-open-before" type="number" min="0" max="240" value="30" class="tc-input w-full">
-                            </div>
-                            <div>
-                                <label class="block text-xs text-dc-text mb-1">Lobby closes (min after)</label>
-                                <input id="lobby-close-after" type="number" min="0" max="240" value="10" class="tc-input w-full">
-                            </div>
-                        </div>
-                        <div class="grid grid-cols-2 gap-2">
-                            <div>
-                                <label class="block text-xs text-dc-text mb-1">Auto-close (min)</label>
-                                <input id="lobby-auto-close" type="number" min="0" value="0" class="tc-input w-full">
-                            </div>
-                            <div>
-                                <label class="block text-xs text-dc-text mb-1">Spectator slots</label>
-                                <input id="lobby-spectator-slots" type="number" min="0" value="2" class="tc-input w-full">
-                            </div>
-                        </div>
-                        <div>
-                            <label class="block text-xs text-dc-text mb-1">Default Region</label>
-                            <input id="lobby-default-region" type="text" class="tc-input w-full" placeholder="e.g. AP-SE">
-                        </div>
-                    </div>
-                </details>
-
-                <p id="lobby-config-feedback" class="text-xs text-dc-text mt-2 hidden"></p>
-            </div>
-        </div>
+                <div><button type="submit" class="tc-btn tc-btn-primary" data-cap-require="manage_brackets">Save rules</button></div>
+            </form>
+        </aside>
     </div>
 </div>

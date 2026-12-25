@@ -92,28 +92,6 @@ class TOCAuditMiddleware:
 
     @staticmethod
     def _infer_tab(endpoint):
-        """Infer which tab an endpoint belongs to based on the URL prefix."""
-        tab_map = {
-            "overview": "overview",
-            "lifecycle": "overview",
-            "alerts": "overview",
-            "participants": "participants",
-            "payments": "payments",
-            "brackets": "brackets",
-            "schedule": "schedule",
-            "matches": "matches",
-            "disputes": "disputes",
-            "settings": "settings",
-            "announcements": "announcements",
-            "stats": "overview",
-            "certificates": "settings",
-            "trophies": "participants",
-            "trust": "participants",
-            "staff": "settings",
-            "roles": "settings",
-            "permissions": "settings",
-            "economy": "payments",
-            "audit-log": "logs",
-        }
-        prefix = endpoint.split("/")[0] if endpoint else ""
-        return tab_map.get(prefix, "unknown")
+        """The workspace screen an endpoint belongs to."""
+        from apps.tournaments.api.toc.audit_service import infer_screen
+        return infer_screen(endpoint) or "unknown"

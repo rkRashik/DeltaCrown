@@ -6,9 +6,11 @@ delivery channels, notification log, per-team messaging.
 """
 
 import logging
+import re
 import uuid
 from django.contrib.auth import get_user_model
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.tournaments.models.tournament import Tournament
 
@@ -16,58 +18,95 @@ logger = logging.getLogger("toc.notifications")
 User = get_user_model()
 
 
+# What the platform sends by itself: event, group, name, who gets it, text on the event page when there is no notification.
+AUTO_MESSAGES = [
+    ("registration_open", "Sign-ups", "Registration opens", "Your Discord channel", ""),
+    ("registrations_closed", "Sign-ups", "Registration closes", "Everyone in the event", ""),
+    ("checkin_open", "Check-in", "Check-in opens", "Everyone in the event", ""),
+    ("checkin_closed", "Check-in", "Check-in closes", "Everyone in the event", ""),
+    ("group_draw_completed", "Competition", "Groups are drawn", "Everyone in the event", ""),
+    ("matches_generated", "Competition", "Group matches are ready", "The event page", "Group stage matches generated and ready for play."),
+    ("schedule_generated", "Competition", "The schedule is ready", "Everyone in the event", ""),
+    ("group_stage_completed", "Competition", "The group stage ends", "The event page", "All group matches concluded. Final standings locked."),
+    ("bracket_generated", "Competition", "The bracket is made", "Everyone in the event", ""),
+    ("bracket_published", "Competition", "The bracket is published", "Everyone in the event", ""),
+    ("knockout_live", "Competition", "Knockouts start", "The event page", "Knockout stage is now live."),
+    ("tournament_completed", "Competition", "The event ends", "Everyone in the event", ""),
+    ("match_reminder_1h", "Matches", "1 hour before a match", "The two sides", ""),
+    ("match_reminder_20m", "Matches", "20 minutes before a match", "The two sides", ""),
+    ("match_ready", "Matches", "A match is ready to play", "The two sides", ""),
+    ("match_reschedule_proposed", "Matches", "A new match time is proposed", "The other side", ""),
+    ("match_reschedule_accepted", "Matches", "A new match time is accepted", "The two sides", ""),
+    ("match_reschedule_rejected", "Matches", "A new match time is turned down", "The side that asked", ""),
+]
+
+
 class TOCNotificationsService:
     """All read/write operations for the Notifications tab."""
 
-    @staticmethod
-    def get_notifications_dashboard(tournament: Tournament) -> dict:
-        """Full notifications center dashboard."""
+    @classmethod
+    def get_notifications_dashboard(cls, tournament: Tournament) -> dict:
+        """Every message the platform sends by itself, with its switch and text."""
         config = tournament.config or {}
         notif_config = config.get("notifications", {})
+        switches = config.get("announcement_automation", {})
+        rules = {r.get("event"): r for r in [*cls._default_auto_rules(), *(notif_config.get("auto_rules") or [])]}
+        defaults = {t["id"]: t for t in cls._default_templates()}
+        saved = {t.get("id"): t for t in notif_config.get("templates") or []}
 
-        templates = notif_config.get("templates", TOCNotificationsService._default_templates())
-        if templates:
-            template_ids = {str(t.get("id")) for t in templates}
-            templates = list(templates) + [
-                t for t in TOCNotificationsService._default_templates()
-                if str(t.get("id")) not in template_ids
-            ]
-        scheduled = notif_config.get("scheduled", [])
-        auto_rules = notif_config.get("auto_rules", TOCNotificationsService._default_auto_rules())
-        if auto_rules:
-            existing_events = {str(r.get("event")) for r in auto_rules}
-            auto_rules = list(auto_rules) + [
-                r for r in TOCNotificationsService._default_auto_rules()
-                if str(r.get("event")) not in existing_events
-            ]
-        channels = notif_config.get("channels", {"in_app": True, "email": False, "discord": False})
-        log = notif_config.get("log", [])
-
-        pending = [s for s in scheduled if s.get("status") == "pending"]
-        sent = [s for s in scheduled if s.get("status") == "sent"]
-
+        messages = []
+        for event, group, name, who, feed_text in AUTO_MESSAGES:
+            rule, switch = rules.get(event, {}), switches.get(event, {})
+            template_id = rule.get("template_id")
+            original = defaults.get(template_id) or {"subject": name, "body": feed_text}
+            text = saved.get(template_id) or {"subject": original["subject"], "body": switch.get("custom_message") or original["body"]}
+            messages.append({
+                "event": event, "group": group, "name": name, "who": who, "has_title": bool(rule),
+                "enabled": rule.get("enabled", True) and switch.get("enabled", True),
+                "title": text["subject"], "text": text["body"], "is_edited": text["body"] != original["body"] or text["subject"] != original["subject"],
+            })
         return {
-            "templates": templates,
-            "scheduled": scheduled[-20:],
-            "auto_rules": auto_rules,
-            "channels": {
-                **channels,
-                "platform": channels.get("in_app", True),  # JS alias
-            },
-            "log": log[-50:],
-            "summary": {
-                "total_templates": len(templates),
-                "template_count": len(templates),
-                "pending_scheduled": len(pending),
-                "scheduled_pending": len(pending),
-                "sent_count": len(sent),
-                "total_sent": len(sent),
-                "total_log_entries": len(log),
-                "active_channels": sum(1 for v in channels.values() if v),
-                "active_auto_rules": sum(1 for r in auto_rules if r.get("enabled", True)),
-                "auto_rules_active": sum(1 for r in auto_rules if r.get("enabled", True)),
-            },
+            "messages": messages,
+            "email": bool(notif_config.get("channels", {}).get("email", False)),
+            "discord": bool(tournament.discord_webhook_url),
+            "log": [
+                {key: entry.get(key) for key in ("subject", "recipient_count", "sent_at")}
+                for entry in reversed((notif_config.get("log") or [])[-30:])
+            ],
         }
+
+    @classmethod
+    def save_message(cls, tournament: Tournament, event: str, data: dict) -> dict:
+        """Switch an automatic message on or off, or change its text. Empty text brings the original back."""
+        meta = next((m for m in AUTO_MESSAGES if m[0] == event), None)
+        if not meta:
+            raise ValidationError({"error": "That message does not exist."})
+        config = tournament.config or {}
+        notif_config = config.setdefault("notifications", {})
+        switch = config.setdefault("announcement_automation", {}).setdefault(event, {})
+        rule = next((r for r in cls._default_auto_rules() if r["event"] == event), None)
+
+        if "enabled" in data:
+            switch["enabled"] = bool(data["enabled"])
+            for stored in notif_config.get("auto_rules") or []:
+                if stored.get("event") == event:
+                    stored["enabled"] = bool(data["enabled"])
+        if "text" in data:
+            text, title = str(data["text"] or "").strip()[:500], str(data.get("title") or "").strip()[:120]
+            original = next((t for t in cls._default_templates() if rule and t["id"] == rule["template_id"]), {"subject": meta[2], "body": meta[4]})
+            unknown = set(re.findall(r"{(\w+)}", text + title)) - {"tournament_name"}
+            if unknown:
+                raise ValidationError({"error": f"{{{unknown.pop()}}} cannot be filled in. Only {{tournament_name}} works."})
+            if rule:
+                templates = [t for t in notif_config.get("templates") or [] if t.get("id") != rule["template_id"]]
+                if text:
+                    templates.append({**original, "subject": title or original["subject"], "body": text})
+                notif_config["templates"] = templates
+            # The event page shows this text as it is, so fill the name in here.
+            switch["custom_message"] = text.replace("{tournament_name}", tournament.name) or None
+        tournament.config = config
+        tournament.save(update_fields=["config"])
+        return cls.get_notifications_dashboard(tournament)
 
     @staticmethod
     def _default_templates():
@@ -243,66 +282,10 @@ class TOCNotificationsService:
         ]
 
     @staticmethod
-    def create_template(tournament: Tournament, data: dict) -> dict:
-        """Create a new notification template."""
-        config = tournament.config or {}
-        notif_config = config.get("notifications", {})
-        templates = notif_config.get("templates", TOCNotificationsService._default_templates())
-
-        template = {
-            "id": data.get("id", f"tpl-{uuid.uuid4().hex[:8]}"),
-            "name": data.get("name", "Custom Template"),
-            "subject": data.get("subject", ""),
-            "body": data.get("body", ""),
-            "trigger": data.get("trigger", "manual"),
-            "enabled": data.get("enabled", True),
-            "created_at": timezone.now().isoformat(),
-        }
-        templates.append(template)
-        notif_config["templates"] = templates
-        config["notifications"] = notif_config
-        tournament.config = config
-        tournament.save(update_fields=["config"])
-        return template
-
-    @staticmethod
-    def update_template(tournament: Tournament, template_id: str, data: dict) -> dict:
-        """Update a notification template."""
-        config = tournament.config or {}
-        notif_config = config.get("notifications", {})
-        templates = notif_config.get("templates", [])
-
-        for t in templates:
-            if t["id"] == template_id:
-                for key in ("name", "subject", "body", "trigger", "enabled"):
-                    if key in data:
-                        t[key] = data[key]
-                t["updated_at"] = timezone.now().isoformat()
-                notif_config["templates"] = templates
-                config["notifications"] = notif_config
-                tournament.config = config
-                tournament.save(update_fields=["config"])
-                return t
-
-        return {"error": "Template not found"}
-
-    @staticmethod
-    def delete_template(tournament: Tournament, template_id: str) -> dict:
-        """Delete a notification template."""
-        config = tournament.config or {}
-        notif_config = config.get("notifications", {})
-        templates = notif_config.get("templates", [])
-        templates = [t for t in templates if t["id"] != template_id]
-        notif_config["templates"] = templates
-        config["notifications"] = notif_config
-        tournament.config = config
-        tournament.save(update_fields=["config"])
-        return {"deleted": True}
-
-    @staticmethod
     def send_notification(tournament: Tournament, data: dict) -> dict:
         """Send an immediate notification to participants."""
         from apps.tournaments.models.registration import Registration
+        from apps.tournaments.services.notification_service import TournamentNotificationService
 
         config = tournament.config or {}
         notif_config = config.get("notifications", {})
@@ -310,7 +293,7 @@ class TOCNotificationsService:
         template_id = data.get("template_id")
         subject = data.get("subject", "")
         body = data.get("body", "")
-        target = data.get("target", "all")  # all, team_id, user_ids
+        target = data.get("target", "all")  # "all" players in the event, or a list of user ids
         event_name = str(data.get("event") or "tournament_update")
         notification_url = data.get("url") or f"/tournaments/{tournament.slug}/hub/"
         force_email = bool(data.get("force_email", False))
@@ -346,27 +329,10 @@ class TOCNotificationsService:
         if target and target != "all":
             if isinstance(target, list):
                 recipient_users_qs = User.objects.filter(id__in=target)
-            elif str(target).isdigit():
-                # Treat numeric target as team_id
-                regs = Registration.objects.filter(
-                    tournament=tournament,
-                    team_id=int(target),
-                    user__isnull=False,
-                    is_deleted=False,
-                )
-                recipient_users_qs = User.objects.filter(
-                    id__in=regs.values_list('user_id', flat=True)
-                )
         else:
-            regs = Registration.objects.filter(
-                tournament=tournament,
-                status__in=["confirmed", "auto_approved"],
-                user__isnull=False,
-                is_deleted=False,
-            )
-            recipient_users_qs = User.objects.filter(
-                id__in=regs.values_list('user_id', flat=True)
-            )
+            recipient_users_qs = User.objects.filter(id__in=TournamentNotificationService.player_ids(
+                Registration.objects.filter(tournament=tournament, status__in=["confirmed", "auto_approved"], is_deleted=False)
+            ))
 
         recipient_users = list(recipient_users_qs.distinct())
         recipient_count = len(recipient_users)
@@ -445,94 +411,14 @@ class TOCNotificationsService:
 
         return entry
 
-    @staticmethod
-    def schedule_notification(tournament: Tournament, data: dict) -> dict:
-        """Schedule a future notification."""
+    @classmethod
+    def save_email(cls, tournament: Tournament, enabled: bool) -> dict:
+        """Send the automatic messages by email too."""
         config = tournament.config or {}
-        notif_config = config.get("notifications", {})
-        scheduled = notif_config.get("scheduled", [])
-
-        entry = {
-            "id": f"sched-{uuid.uuid4().hex[:8]}",
-            "template_id": data.get("template_id"),
-            "subject": data.get("subject", ""),
-            "body": data.get("body", ""),
-            "target": data.get("target", "all"),
-            "send_at": data.get("send_at") or data.get("scheduled_for"),
-            "status": "pending",
-            "created_at": timezone.now().isoformat(),
-        }
-        scheduled.append(entry)
-        notif_config["scheduled"] = scheduled
-        config["notifications"] = notif_config
+        config.setdefault("notifications", {}).setdefault("channels", {})["email"] = enabled
         tournament.config = config
         tournament.save(update_fields=["config"])
-        return entry
-
-    @staticmethod
-    def cancel_scheduled(tournament: Tournament, scheduled_id: str) -> dict:
-        """Cancel a scheduled notification."""
-        config = tournament.config or {}
-        notif_config = config.get("notifications", {})
-        scheduled = notif_config.get("scheduled", [])
-
-        for s in scheduled:
-            if s["id"] == scheduled_id:
-                s["status"] = "cancelled"
-                notif_config["scheduled"] = scheduled
-                config["notifications"] = notif_config
-                tournament.config = config
-                tournament.save(update_fields=["config"])
-                return {"cancelled": True}
-        return {"error": "Not found"}
-
-    @staticmethod
-    def update_auto_rules(tournament: Tournament, rules: list) -> dict:
-        """Update auto-notification rules."""
-        config = tournament.config or {}
-        notif_config = config.get("notifications", {})
-        notif_config["auto_rules"] = rules
-        config["notifications"] = notif_config
-        tournament.config = config
-        tournament.save(update_fields=["config"])
-        return {"rules": rules}
-
-    @staticmethod
-    def update_channels(tournament: Tournament, data: dict) -> dict:
-        """Update notification delivery channels."""
-        config = tournament.config or {}
-        notif_config = config.get("notifications", {})
-        channels = notif_config.get("channels", {"in_app": True, "email": False, "discord": False})
-
-        for key in ("in_app", "email", "discord", "webhook_url"):
-            if key in data:
-                channels[key] = data[key]
-
-        notif_config["channels"] = channels
-        config["notifications"] = notif_config
-        tournament.config = config
-        tournament.save(update_fields=["config"])
-        return channels
-
-    @staticmethod
-    def send_team_message(tournament: Tournament, team_id: int, data: dict) -> dict:
-        """Send a notification to a specific team."""
-        from apps.tournaments.models.registration import Registration
-
-        regs = Registration.objects.filter(
-            tournament=tournament, team_id=team_id,
-            status__in=["confirmed", "auto_approved"],
-        )
-        user_ids = list(regs.values_list("user_id", flat=True))
-
-        return TOCNotificationsService.send_notification(
-            tournament,
-            {
-                "subject": data.get("subject", "Team Message"),
-                "body": data.get("body", data.get("message", "")),
-                "target": user_ids,
-            },
-        )
+        return cls.get_notifications_dashboard(tournament)
 
     @classmethod
     def fire_auto_event(cls, tournament: Tournament, event: str, context: dict = None):

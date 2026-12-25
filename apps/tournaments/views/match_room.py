@@ -1610,6 +1610,12 @@ def _resolve_match_room_access(
         except Exception:
             user_side = None
 
+    # Event staff who run matches get in too. Only checked for people who are not playing this match.
+    if user_side is None and not is_official_staff:
+        from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
+
+        is_official_staff = StaffPermissionChecker(match.tournament, user).has_any(("manage_brackets", "can_referee_matches"))
+
     denied_reason = None
     lobby_opens_at = None
     lobby_closes_at = None

@@ -1,77 +1,14 @@
-<div id="view-streams" data-tab-content="streams" class="hidden-view p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
-    <div class="flex items-center gap-3 text-dc-text">
-        <i data-lucide="tv" class="w-5 h-5 opacity-20"></i>
-        <span class="text-[13px] opacity-40">Streams</span>
+<div id="view-streams" data-tab-content="streams" class="hidden-view">
+    <header class="tc-head"><div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div></header>
+    <div class="tc-split">
+        <section class="tc-panel">
+            <div class="tc-panel__head"><h2>Upcoming matches</h2></div>
+            <div class="tc-toolbar tc-panel__tools"><label class="tc-find"><i data-lucide="search" aria-hidden="true"></i><input id="streams-find" type="search" class="tc-input" placeholder="Search a player or team" aria-label="Search matches"></label></div>
+            <div id="streams-matches" class="tc-rows tc-panel__list"><div class="tc-skel"><i></i><i></i><i></i></div></div>
+        </section>
+        <aside class="tc-panel">
+            <div class="tc-panel__head"><h2>Your channels</h2><button type="button" class="tc-link" data-click="TOC.streams.editChannel"><i data-lucide="plus" aria-hidden="true"></i>Add</button></div>
+            <div id="streams-channels" class="tc-rows tc-panel__list"></div>
+        </aside>
     </div>
-
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-            <h2 class="text-xl font-semibold text-dc-textBright">Streams & Media</h2>
-            <p id="streams-sync-status" class="text-xs tabular-nums text-dc-text mt-1">Not synced yet</p>
-        </div>
-        <div class="flex items-center gap-2">
-            <button data-click="TOC.streams.addStation" class="tc-btn tc-btn-primary">
-                <i data-lucide="plus" class="w-3 h-3"></i> Add Station
-            </button>
-            <button data-click="TOC.streams.generateOverlayKey" class="tc-btn">
-                <i data-lucide="key" class="w-3 h-3"></i> Overlay Key
-            </button>
-            <button data-click="TOC.streams.refresh" class="tc-btn">
-                <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-            </button>
-        </div>
-    </div>
-
-    <div id="streams-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
-
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3" id="streams-stats-row">
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-lg font-semibold text-dc-success" id="streams-stat-live">0</div>
-            <div class="text-xs text-dc-text">Live Now</div>
-        </div>
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-lg font-semibold text-dc-textBright" id="streams-stat-stations">0</div>
-            <div class="text-xs text-dc-text">Stations</div>
-        </div>
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-lg font-semibold text-dc-textBright" id="streams-stat-upcoming">0</div>
-            <div class="text-xs text-dc-text">Upcoming</div>
-        </div>
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-lg font-semibold text-dc-textBright" id="streams-stat-vods">0</div>
-            <div class="text-xs text-dc-text">VODs</div>
-        </div>
-    </div>
-
-    <div class="tc-card rounded-xl p-5">
-        <h3 class="font-semibold text-dc-textBright text-sm mb-4">Broadcast Stations</h3>
-        <div id="streams-stations-list" class="space-y-2">
-            <div class="flex items-center justify-center h-16"><div class="w-5 h-5 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div></div>
-        </div>
-    </div>
-
-    <div class="tc-card rounded-xl p-5">
-        <h3 class="font-semibold text-dc-textBright text-sm mb-4">Stream Schedule</h3>
-        <div id="streams-schedule-list" class="space-y-2">
-            <div class="flex items-center justify-center h-16"><div class="w-5 h-5 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div></div>
-        </div>
-    </div>
-
-    <details class="tc-card rounded-xl group">
-        <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
-            <span class="font-semibold text-dc-textBright text-sm flex items-center gap-2"><i data-lucide="video" class="w-4 h-4 text-theme"></i> VOD Library</span>
-            <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-        </summary>
-        <div class="px-5 pb-5">
-            <div class="flex items-center justify-between mb-3">
-                <p class="text-[13px] text-dc-text">Recorded matches and highlights</p>
-                <button data-click="TOC.streams.addVod" class="tc-btn">
-                    <i data-lucide="plus" class="w-3 h-3"></i> Add VOD
-                </button>
-            </div>
-            <div id="streams-vods-list" class="space-y-1.5">
-                <p class="text-[13px] text-dc-text text-center py-4 opacity-50">No VODs yet</p>
-            </div>
-        </div>
-    </details>
 </div>

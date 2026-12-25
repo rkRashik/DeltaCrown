@@ -1,9 +1,4 @@
-"""
-TOC Sprint 8 — Announcements Service
-
-Wraps the existing TournamentAnnouncement model and adds
-broadcast, Quick Comms, and recipient-targeting helpers.
-"""
+"""Announcements: posts on the event page, and telling people about them."""
 
 from __future__ import annotations
 
@@ -12,6 +7,7 @@ from typing import Any
 
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.tournaments.models import Tournament, TournamentAnnouncement
 from apps.tournaments.realtime.broadcast import broadcast_event
@@ -29,14 +25,8 @@ class TOCAnnouncementsService:
     @staticmethod
     def list_announcements(
         tournament: Tournament,
-        search: str = "",
-        pinned_only: bool = False,
     ) -> list[dict]:
         qs = TournamentAnnouncement.objects.filter(tournament=tournament)
-        if pinned_only:
-            qs = qs.filter(is_pinned=True)
-        if search:
-            qs = qs.filter(title__icontains=search) | qs.filter(message__icontains=search)
         rows = qs.order_by("-is_pinned", "-created_at").values(
             "id", "title", "message", "created_by__username",
             "created_at", "updated_at", "is_pinned", "is_important",
@@ -101,138 +91,63 @@ class TOCAnnouncementsService:
         return {"deleted": True}
 
     # ------------------------------------------------------------------
-    # Broadcast / Quick Comms
+    # Notify people about it
     # ------------------------------------------------------------------
 
-    @staticmethod
-    def broadcast(tournament: Tournament, data: dict, user=None) -> dict:
+    PLAYING = ("confirmed", "auto_approved")
+    OUT = ("rejected", "cancelled", "no_show", "draft")
+
+    @classmethod
+    def publish(cls, tournament: Tournament, data: dict, user=None) -> dict:
+        """Post an announcement and, if asked, notify people about it.
+
+        ``notify``: "" | "all" | "registered" | "checked_in" | "staff". A staff message is never posted publicly.
         """
-        Create an announcement and optionally push notifications.
+        title = str(data.get("title") or "").strip()[:200]
+        target = str(data.get("notify") or "")
+        if not title:
+            raise ValidationError({"error": "Write a title first."})
+        if target not in ("", "all", "registered", "checked_in", "staff"):
+            raise ValidationError({"error": "Pick who gets this message."})
 
-        data keys:
-          - title (str, required)
-          - message (str)
-          - is_important (bool)
-          - targets (str): "all" | "registered" | "checked_in" | "staff"
-        """
-        ann = TournamentAnnouncement.objects.create(
-            tournament=tournament,
-            title=data["title"],
-            message=data.get("message", ""),
-            created_by=user,
-            is_pinned=False,
-            is_important=data.get("is_important", False),
-        )
+        data = {**data, "title": title}
+        result = {} if target == "staff" else cls.create_announcement(tournament, data, user=user)
+        if not target:
+            return result
 
-        # Best-effort notification push
-        target = data.get("targets", "all")
-        notified = 0
-        try:
-            from apps.notifications.models import Notification
+        from apps.notifications.models import Notification
 
-            recipient_ids = TOCAnnouncementsService._resolve_recipients(
-                tournament, target,
+        recipients = cls._recipients(tournament, target)
+        Notification.objects.bulk_create([
+            Notification(
+                recipient_id=uid,
+                title=f"[{tournament.name}] {title}"[:200],
+                body=str(data.get("message") or "")[:300],
+                category="tournament",
+                url=f"/toc/{tournament.slug}/" if target == "staff" else f"/tournaments/{tournament.slug}/",
             )
-            notifications = [
-                Notification(
-                    recipient_id=uid,
-                    title=f"[{tournament.name}] {ann.title}",
-                    body=ann.message[:300],
-                    category="tournament",
-                    url=f"/tournaments/{tournament.slug}/",
-                )
-                for uid in recipient_ids
-            ]
-            Notification.objects.bulk_create(notifications, ignore_conflicts=True)
-            notified = len(notifications)
-        except Exception as exc:  # noqa: BLE001
-            logger.warning("Notification push failed: %s", exc)
+            for uid in recipients
+        ], ignore_conflicts=True)
+        return {**result, "notified": len(recipients)}
 
-        TOCAnnouncementsService._emit_hub_refresh(
-            tournament=tournament,
-            action="broadcast",
-            announcement_id=ann.id,
-        )
+    @classmethod
+    def _recipients(cls, tournament: Tournament, target: str) -> list[int]:
+        from apps.tournaments.models import Registration, TournamentStaffAssignment
+        from apps.tournaments.services.notification_service import TournamentNotificationService
 
-        return {"id": ann.id, "notified": notified}
-
-    @staticmethod
-    def quick_comms(tournament: Tournament, template_key: str, user=None) -> dict:
-        """
-        Send a pre-built Quick Comms template.
-
-        Template keys: match_starting, check_in_reminder, schedule_update,
-                       bracket_published, results_finalized
-        """
-        templates = {
-            "match_starting": {
-                "title": "Matches Starting Soon",
-                "message": "Matches are about to begin. Make sure your team is ready!",
-                "is_important": True,
-            },
-            "check_in_reminder": {
-                "title": "Check-In Reminder",
-                "message": "Check-in is now open. Don't forget to check in before the deadline.",
-                "is_important": True,
-            },
-            "schedule_update": {
-                "title": "Schedule Updated",
-                "message": "The tournament schedule has been updated. Please review the latest times.",
-                "is_important": False,
-            },
-            "bracket_published": {
-                "title": "Bracket Published",
-                "message": "The tournament bracket is now live. Check your seeding and matchups!",
-                "is_important": True,
-            },
-            "results_finalized": {
-                "title": "Results Finalized",
-                "message": "Tournament results have been finalized. Thank you for participating!",
-                "is_important": True,
-            },
-        }
-        tpl = templates.get(template_key)
-        if not tpl:
-            return {"error": f"Unknown template: {template_key}"}
-
-        return TOCAnnouncementsService.broadcast(
-            tournament,
-            {**tpl, "targets": "all"},
-            user=user,
-        )
+        if target == "staff":
+            staff = TournamentStaffAssignment.objects.filter(tournament=tournament, is_active=True)
+            return list({tournament.organizer_id, *staff.values_list("user_id", flat=True)})
+        registrations = Registration.objects.filter(tournament=tournament, is_deleted=False).exclude(status__in=cls.OUT)
+        if target != "all":
+            registrations = registrations.filter(status__in=cls.PLAYING)
+        if target == "checked_in":
+            registrations = registrations.filter(checked_in=True)
+        return TournamentNotificationService.player_ids(registrations)
 
     # ------------------------------------------------------------------
     # Helpers
     # ------------------------------------------------------------------
-
-    @staticmethod
-    def _resolve_recipients(tournament: Tournament, target: str) -> list[int]:
-        """Return user IDs based on targeting string."""
-        from apps.tournaments.models import Registration
-
-        if target == "staff":
-            from apps.tournaments.models import TournamentStaffAssignment
-            return list(
-                TournamentStaffAssignment.objects.filter(tournament=tournament)
-                .values_list("user_id", flat=True)
-            )
-
-        qs = Registration.objects.filter(tournament=tournament)
-        if target == "checked_in":
-            qs = qs.filter(checked_in=True)
-        elif target == "registered":
-            qs = qs.filter(status="approved")
-
-        return list(qs.values_list("user_id", flat=True).distinct())
-
-    @staticmethod
-    def get_stats(tournament: Tournament) -> dict:
-        qs = TournamentAnnouncement.objects.filter(tournament=tournament)
-        return {
-            "total": qs.count(),
-            "pinned": qs.filter(is_pinned=True).count(),
-            "important": qs.filter(is_important=True).count(),
-        }
 
     @staticmethod
     def _emit_hub_refresh(

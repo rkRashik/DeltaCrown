@@ -1,78 +1,30 @@
-"""
-TOC Lobby / Server Management Service — Sprint 28.
+"""Lobbies: room codes for upcoming matches, and the rules every match room follows."""
 
-Server pool management, lobby lifecycle, anti-cheat status,
-region preferences, spectator slots, and match room chat.
-"""
+from django.core.cache import cache
 
-import logging
-import secrets
-from django.utils import timezone
-
-from apps.tournaments.models.tournament import Tournament
 from apps.tournaments.models.match import Match
-
-logger = logging.getLogger("toc.lobby")
+from apps.tournaments.models.tournament import Tournament
+from apps.tournaments.services.match_lobby_service import public_lobby_info
 
 
 class TOCLobbyService:
-    """All read/write operations for the Lobby / Server Management tab."""
-
     @staticmethod
     def get_lobby_dashboard(tournament: Tournament) -> dict:
-        """Full lobby management dashboard."""
+        from apps.tournaments.views.match_room import _get_credential_schema_for_game
+
         config = tournament.config or {}
         lobby_config = config.get("lobby", {})
-        servers = lobby_config.get("servers", [])
-
-        # Get matches needing lobbies
-        active_matches = Match.objects.filter(
-            tournament=tournament,
-            state__in=["scheduled", "check_in", "ready", "live"],
-        ).order_by("scheduled_time")
-
-        match_lobbies = []
-        for m in active_matches:
-            lobby_info_raw = m.lobby_info or {}
-            match_lobbies.append({
-                "match_id": m.id,
-                "match_number": m.match_number,
-                "round": m.round_number,
-                "state": m.state,
-                "p1": m.participant1_name or "TBD",
-                "p2": m.participant2_name or "TBD",
-                "participant1_name": m.participant1_name or "TBD",
-                "participant2_name": m.participant2_name or "TBD",
-                "scheduled_time": m.scheduled_time.isoformat() if m.scheduled_time else None,
-                "lobby_code": lobby_info_raw.get("code", ""),
-                "server_id": lobby_info_raw.get("server_id", ""),
-                "region": lobby_info_raw.get("region", ""),
-                "lobby_status": lobby_info_raw.get("status", "not_created"),
-                "spectator_slots": lobby_info_raw.get("spectator_slots", 0),
-                "chat": lobby_info_raw.get("chat", []),
-                # Nested lobby_info for JS compatibility
-                "lobby_info": {
-                    "lobby_code": lobby_info_raw.get("code", ""),
-                    "server_id": lobby_info_raw.get("server_id", ""),
-                    "region": lobby_info_raw.get("region", ""),
-                    "status": lobby_info_raw.get("status", "not_created"),
-                },
+        matches = []
+        for m in Match.objects.filter(
+            tournament=tournament, is_deleted=False, state__in=["scheduled", "check_in", "ready", "live"],
+        ).order_by("scheduled_time", "round_number", "match_number"):
+            info = public_lobby_info(m.lobby_info)
+            matches.append({
+                "id": m.id, "round": m.round_number, "number": m.match_number, "state": m.state,
+                "p1": m.participant1_name or "TBD", "p2": m.participant2_name or "TBD", "time": m.scheduled_time,
+                "values": {key: str(info.get(key) or "") for key in ("lobby_code", "password", "map", "server", "game_mode", "notes")},
             })
 
-        # Server pool summary
-        active_servers = [
-            s for s in servers
-            if str(s.get("status", "")).lower() in {"online", "ready", "available", "in_use", "busy", "active"}
-        ]
-        idle_servers = [
-            s for s in servers
-            if str(s.get("status", "")).lower() in {"idle", "available", "ready"}
-        ]
-
-        # ── Game-aware match-flow settings (single source of truth) ────────
-        # Merge values from `tournament.config['lobby']` (lobby section) and
-        # `tournament.config['lobby_policy']` (already used by registration).
-        # Returns a flat config dict the FE renders directly.
         lobby_policy = config.get("lobby_policy", {}) if isinstance(config.get("lobby_policy"), dict) else {}
 
         # Per-game capabilities to know what controls are even applicable.
@@ -113,180 +65,24 @@ class TOCLobbyService:
         if credentials_owner not in ("host", "organizer", "staff"):
             credentials_owner = "host"
 
-        result_submission_policy = str(lobby_config.get("result_submission_policy", "any_participant")).lower()
-        if result_submission_policy not in ("any_participant", "host_first", "winner_only"):
-            result_submission_policy = "any_participant"
-
         return {
-            "servers": servers,
-            "matches": match_lobbies,
+            "matches": matches,
+            "fields": _get_credential_schema_for_game(tournament.game.slug if tournament.game else ""),
             "config": {
-                # Existing knobs (preserved for backward-compat)
-                "auto_create": lobby_config.get("auto_create", False),
-                "default_region": lobby_config.get("default_region", ""),
-                "spectator_slots_default": lobby_config.get("spectator_slots_default", 2),
-                "anticheat_required": lobby_config.get("anticheat_required", False),
-                "chat_enabled": lobby_config.get("chat_enabled", True),
-                "auto_close_minutes": lobby_config.get("auto_close_minutes", 0),
-                # ── Coin toss ────────────────────────────────────────────
+                "auto_create": bool(lobby_config.get("auto_create", False)),
                 "require_coin_toss": bool(lobby_policy.get("require_coin_toss", capabilities.get("default_require_coin_toss", True))),
                 "coin_toss_actor": coin_toss_actor,
-                # ── Map veto ─────────────────────────────────────────────
                 "require_map_veto": bool(lobby_policy.get("require_map_veto", capabilities.get("default_require_map_veto", True))),
                 "map_veto_seconds": int(lobby_config.get("map_veto_seconds", veto_seconds_default)),
                 "map_veto_auto_pick": bool(lobby_config.get("map_veto_auto_pick", veto_auto_pick_default)),
-                # ── Credentials ──────────────────────────────────────────
                 "credentials_owner": credentials_owner,
-                # ── Result submission ────────────────────────────────────
                 "require_match_evidence": bool(lobby_policy.get("require_match_evidence", False)),
-                "result_submission_policy": result_submission_policy,
-                # ── Lobby window ─────────────────────────────────────────
-                "lobby_open_minutes_before": int(lobby_config.get("lobby_open_minutes_before", 30)),
-                "lobby_close_minutes_after": int(lobby_config.get("lobby_close_minutes_after", 10)),
             },
             "capabilities": {
                 "supports_coin_toss": bool(capabilities.get("supports_coin_toss", True)),
                 "supports_map_veto": bool(capabilities.get("supports_map_veto", True)),
-                "phase_mode": str(capabilities.get("phase_mode", "veto")),
-            },
-            "summary": {
-                "total_servers": len(servers),
-                "online_servers": len(active_servers),
-                "idle_servers": len(idle_servers),
-                "matches_needing_lobby": len([m for m in match_lobbies if m["lobby_status"] == "not_created"]),
-                "pending": len([m for m in match_lobbies if m["lobby_status"] == "not_created"]),
-                "active_lobbies": len([m for m in match_lobbies if m["lobby_status"] == "active"]),
-                "completed": len([m for m in match_lobbies if m["lobby_status"] == "completed"]),
             },
         }
-
-    @staticmethod
-    def add_server(tournament: Tournament, data: dict) -> dict:
-        """Add a server to the pool."""
-        config = tournament.config or {}
-        lobby = config.get("lobby", {})
-        servers = lobby.get("servers", [])
-
-        server = {
-            "id": f"srv-{secrets.token_hex(4)}",
-            "name": data.get("name", f"Server {len(servers) + 1}"),
-            "region": data.get("region", ""),
-            "ip": data.get("ip", ""),
-            "port": data.get("port", ""),
-            "capacity": data.get("capacity", 10),
-            "status": "idle",
-            "game_type": data.get("game_type", ""),
-            "created_at": timezone.now().isoformat(),
-        }
-        servers.append(server)
-        lobby["servers"] = servers
-        config["lobby"] = lobby
-        tournament.config = config
-        tournament.save(update_fields=["config"])
-        return server
-
-    @staticmethod
-    def update_server(tournament: Tournament, server_id: str, data: dict) -> dict:
-        """Update a server in the pool."""
-        config = tournament.config or {}
-        lobby = config.get("lobby", {})
-        servers = lobby.get("servers", [])
-
-        for s in servers:
-            if s["id"] == server_id:
-                for key in ["name", "region", "ip", "port", "capacity", "status", "game_type"]:
-                    if key in data:
-                        s[key] = data[key]
-                lobby["servers"] = servers
-                config["lobby"] = lobby
-                tournament.config = config
-                tournament.save(update_fields=["config"])
-                return s
-        return {"error": "Server not found"}
-
-    @staticmethod
-    def delete_server(tournament: Tournament, server_id: str) -> dict:
-        """Remove a server from the pool."""
-        config = tournament.config or {}
-        lobby = config.get("lobby", {})
-        servers = lobby.get("servers", [])
-        servers = [s for s in servers if s["id"] != server_id]
-        lobby["servers"] = servers
-        config["lobby"] = lobby
-        tournament.config = config
-        tournament.save(update_fields=["config"])
-        return {"deleted": True}
-
-    @staticmethod
-    def create_lobby(tournament: Tournament, match_id: int, data: dict = None) -> dict:
-        """Create a lobby for a match."""
-        try:
-            match = Match.objects.get(id=match_id, tournament=tournament)
-        except Match.DoesNotExist:
-            return {"error": "Match not found"}
-
-        data = data or {}
-        lobby_info = match.lobby_info or {}
-        lobby_info.update({
-            "code": data.get("code") or secrets.token_urlsafe(8).upper()[:8],
-            "server_id": data.get("server_id", ""),
-            "region": data.get("region", ""),
-            "status": "active",
-            "spectator_slots": data.get("spectator_slots", 2),
-            "created_at": timezone.now().isoformat(),
-            "chat": lobby_info.get("chat", []),
-        })
-        match.lobby_info = lobby_info
-        match.save(update_fields=["lobby_info"])
-        logger.info(f"Lobby created for match {match_id}: {lobby_info['code']}")
-        return lobby_info
-
-    @staticmethod
-    def close_lobby(tournament: Tournament, match_id: int) -> dict:
-        """Close a match lobby."""
-        try:
-            match = Match.objects.get(id=match_id, tournament=tournament)
-        except Match.DoesNotExist:
-            return {"error": "Match not found"}
-
-        lobby_info = match.lobby_info or {}
-        lobby_info["status"] = "closed"
-        lobby_info["closed_at"] = timezone.now().isoformat()
-        match.lobby_info = lobby_info
-        match.save(update_fields=["lobby_info"])
-        return {"status": "closed"}
-
-    @staticmethod
-    def add_chat_message(tournament: Tournament, match_id: int, user, message: str) -> dict:
-        """Add a message to match room chat."""
-        try:
-            match = Match.objects.get(id=match_id, tournament=tournament)
-        except Match.DoesNotExist:
-            return {"error": "Match not found"}
-
-        lobby_info = match.lobby_info or {}
-        chat = lobby_info.get("chat", [])
-        msg = {
-            "id": len(chat) + 1,
-            "user": user.username if user else "System",
-            "message": message[:500],
-            "timestamp": timezone.now().isoformat(),
-            "is_admin": user.is_staff if user else False,
-        }
-        chat.append(msg)
-        lobby_info["chat"] = chat[-100:]  # Keep last 100 messages
-        match.lobby_info = lobby_info
-        match.save(update_fields=["lobby_info"])
-        return msg
-
-    @staticmethod
-    def get_match_chat(tournament: Tournament, match_id: int) -> list:
-        """Get chat messages for a match."""
-        try:
-            match = Match.objects.get(id=match_id, tournament=tournament)
-        except Match.DoesNotExist:
-            return []
-        return (match.lobby_info or {}).get("chat", [])
 
     @staticmethod
     def update_lobby_config(tournament: Tournament, data: dict) -> dict:
@@ -314,16 +110,10 @@ class TOCLobbyService:
                 return default
 
         # ── Existing lobby-section keys ────────────────────────────────────
-        for key in ["auto_create", "anticheat_required", "chat_enabled"]:
-            if key in data:
-                lobby[key] = _coerce_bool(data[key])
-        if "default_region" in data:
-            lobby["default_region"] = str(data["default_region"] or "").strip()
-        for key in ["spectator_slots_default", "auto_close_minutes",
-                    "lobby_open_minutes_before", "lobby_close_minutes_after",
-                    "map_veto_seconds"]:
-            if key in data:
-                lobby[key] = _coerce_int(data[key], lobby.get(key, 0))
+        if "auto_create" in data:
+            lobby["auto_create"] = _coerce_bool(data["auto_create"])
+        if "map_veto_seconds" in data:
+            lobby["map_veto_seconds"] = min(300, max(5, _coerce_int(data["map_veto_seconds"], 30)))
 
         # ── Coin toss ──────────────────────────────────────────────────────
         if "require_coin_toss" in data:
@@ -354,22 +144,11 @@ class TOCLobbyService:
         # ── Result submission ──────────────────────────────────────────────
         if "require_match_evidence" in data:
             lobby_policy["require_match_evidence"] = _coerce_bool(data["require_match_evidence"])
-        if "result_submission_policy" in data:
-            policy = str(data["result_submission_policy"] or "any_participant").strip().lower()
-            if policy not in ("any_participant", "host_first", "winner_only"):
-                policy = "any_participant"
-            lobby["result_submission_policy"] = policy
 
         config["lobby"] = lobby
         config["lobby_policy"] = lobby_policy
         tournament.config = config
         tournament.save(update_fields=["config", "updated_at"])
 
-        # Invalidate any related caches so the FE sees fresh values on next refresh.
-        try:
-            from django.core.cache import cache
-            cache.delete(f"toc:stamp:lobby:{tournament.id}")
-        except Exception:
-            pass
-
+        cache.delete(f"toc:stamp:lobby:{tournament.id}")
         return lobby

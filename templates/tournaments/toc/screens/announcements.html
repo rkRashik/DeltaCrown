@@ -1,81 +1,13 @@
-<div id="view-announcements" data-tab-content="announcements" class="hidden-view p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
-
-    <div class="toc-section-header flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-        <div>
-            <h2 class="font-semibold text-2xl text-dc-textBright">Announcements</h2>
-            <p class="text-sm text-dc-text mt-1">Publish updates and send targeted messages.</p>
-        </div>
-        <div class="flex flex-wrap items-center gap-2">
-            <button data-click="TOC.announcements.openAutomation" data-cap-require="make_announcements" class="tc-btn">
-                <i data-lucide="settings-2" class="w-4 h-4 text-theme"></i> Automation
-            </button>
-            <button data-click="TOC.announcements.openQuickComms" data-cap-require="make_announcements" class="tc-btn">
-                <i data-lucide="zap" class="w-4 h-4 text-dc-warning"></i> Templates
-            </button>
-            <button data-click="TOC.announcements.openCompose" data-cap-require="make_announcements" class="toc-workspace-button toc-workspace-primary">
-                <i data-lucide="plus" class="w-4 h-4"></i> Compose
-            </button>
-        </div>
-    </div>
-
-    <dl class="toc-communication-metrics" aria-label="Announcement counts">
-        <div><dt>Published</dt><dd id="ann-stat-total">0</dd></div>
-        <div><dt>Pinned</dt><dd id="ann-stat-pinned">0</dd></div>
-        <div><dt>Important</dt><dd id="ann-stat-important">0</dd></div>
-    </dl>
-
-    <div class="flex flex-wrap gap-3">
-        <input id="ann-search" type="text" aria-label="Search announcements" placeholder="Search announcements..." data-input="TOC.announcements.debouncedRefresh" class="tc-input min-w-0 flex-1">
-        <label class="flex items-center gap-2 text-sm text-dc-text cursor-pointer">
-            <input id="ann-pinned-filter" type="checkbox" data-change="TOC.announcements.refresh" class="tc-check"> Pinned only
-        </label>
-    </div>
-
-    <div id="announcement-feed" class="space-y-4">
-        <div class="py-12 text-center text-dc-text text-[13px]">Loading announcements...</div>
-    </div>
-
-    <div class="tc-card rounded-xl p-6">
-        <h3 class="font-semibold text-dc-textBright text-sm mb-4 flex items-center gap-2">
-            <i data-lucide="radio" class="w-4 h-4 text-theme"></i> Broadcast to participants
-        </h3>
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <button data-click="TOC.announcements.broadcast" data-click-args='["all"]' data-cap-require="make_announcements" class="tc-btn">
-                <div class="text-sm font-semibold text-dc-textBright">All Participants</div>
-                <div class="text-[13px] text-dc-text mt-1">Send to everyone registered</div>
-            </button>
-            <button data-click="TOC.announcements.broadcast" data-click-args='["checked_in"]' data-cap-require="make_announcements" class="tc-btn">
-                <div class="text-sm font-semibold text-dc-textBright">Checked-In Only</div>
-                <div class="text-[13px] text-dc-text mt-1">Target active participants</div>
-            </button>
-            <button data-click="TOC.announcements.broadcast" data-click-args='["registered"]' data-cap-require="make_announcements" class="tc-btn">
-                <div class="text-sm font-semibold text-dc-textBright">Approved Only</div>
-                <div class="text-[13px] text-dc-text mt-1">Approved registrations</div>
-            </button>
-            <button data-click="TOC.announcements.broadcast" data-click-args='["staff"]' data-cap-require="make_announcements" class="tc-btn">
-                <div class="text-sm font-semibold text-dc-textBright">Staff Only</div>
-                <div class="text-[13px] text-dc-text mt-1">Internal staff message</div>
-            </button>
-        </div>
-
-        <div class="mt-5 pt-4 border-t border-dc-border">
-            <h4 class="text-[13px] font-medium text-dc-textBright mb-3 flex items-center gap-2">
-                <i data-lucide="sparkles" class="w-3.5 h-3.5 text-dc-warning"></i> Message templates
-            </h4>
-            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
-                <button data-click="TOC.announcements.openSmartCard" data-click-args='["live_group_draw"]' data-cap-require="make_announcements" class="tc-btn">
-                    <div class="text-sm font-semibold text-dc-textBright">Live group draw</div>
-                    <div class="text-[13px] text-dc-text mt-1">Time + link auto template</div>
-                </button>
-                <button data-click="TOC.announcements.openSmartCard" data-click-args='["stream_live"]' data-cap-require="make_announcements" class="tc-btn">
-                    <div class="text-sm font-semibold text-dc-textBright">Stream is live</div>
-                    <div class="text-[13px] text-dc-text mt-1">Instant watch link broadcast</div>
-                </button>
-                <button data-click="TOC.announcements.openSmartCard" data-click-args='["round_ready"]' data-cap-require="make_announcements" class="tc-btn">
-                    <div class="text-sm font-semibold text-dc-textBright">Round is ready</div>
-                    <div class="text-[13px] text-dc-text mt-1">Round-ready callout card</div>
-                </button>
-            </div>
-        </div>
+<div id="view-announcements" data-tab-content="announcements" class="hidden-view">
+    <header class="tc-head">
+        <div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div>
+        <div class="tc-head__actions"><button type="button" class="tc-btn tc-btn-primary" data-cap-require="make_announcements" data-click="TOC.announcements.compose"><i data-lucide="plus" aria-hidden="true"></i>New message</button></div>
+    </header>
+    <div class="tc-stack">
+        <div id="announcements-list" class="tc-card tc-rows"><div class="tc-skel"><i></i><i></i><i></i></div></div>
+        <section id="announcements-auto" class="tc-panel" hidden>
+            <div class="tc-panel__head"><h2>Posted automatically</h2><button type="button" class="tc-link" data-click="TOC.navigate" data-click-args='["notifications"]'>Change these</button></div>
+            <div id="announcements-auto-list" class="tc-rows tc-panel__list"></div>
+        </section>
     </div>
 </div>

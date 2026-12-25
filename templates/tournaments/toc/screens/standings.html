@@ -1,66 +1,16 @@
-<div id="view-standings" data-tab-content="standings" class="hidden-view p-6 lg:p-8 max-w-[1600px] mx-auto space-y-6">
-    <div class="flex items-center gap-3 text-dc-text">
-        <i data-lucide="trophy" class="w-5 h-5 opacity-20"></i>
-        <span class="text-[13px] opacity-40">Standings</span>
+<div id="view-standings" data-tab-content="standings" class="hidden-view">
+    <header class="tc-head">
+        <div><h1>{{ tab.label }}</h1><p>{{ tab.hint }}</p></div>
+        <div class="tc-head__actions">
+            <button type="button" class="tc-btn" data-click="TOC.standings.exportStandings"><i data-lucide="download" aria-hidden="true"></i>Export</button>
+        </div>
+    </header>
+    <div class="tc-toolbar">
+        <div id="standings-stage" class="tc-seg" role="group" aria-label="Stage" hidden>
+            <button type="button" data-stage="group">Groups</button>
+            <button type="button" data-stage="knockout">Knockout</button>
+        </div>
+        <select id="standings-group" class="tc-input" aria-label="Group" hidden></select>
     </div>
-
-    <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-            <h2 class="text-xl font-semibold text-dc-textBright">Standings & Leaderboards</h2>
-            <p id="standings-sync-status" class="text-xs tabular-nums text-dc-text mt-1">Not synced yet</p>
-            {% if current_stage == 'knockout_stage' %}
-            <p class="text-xs tabular-nums text-dc-success mt-1"><i data-lucide="check-circle" class="w-3 h-3 inline mr-1"></i>Group stage completed — Knockout bracket is active</p>
-            {% elif current_stage == 'group_stage' %}
-            <p class="text-xs tabular-nums text-theme mt-1"><i data-lucide="activity" class="w-3 h-3 inline mr-1"></i>Group stage in progress</p>
-            {% endif %}
-        </div>
-        <div class="flex items-center gap-2">
-            <select id="standings-group-filter" data-change="TOC.standings.refresh" class="tc-input">
-                <option value="">All Groups</option>
-            </select>
-            <button data-click="TOC.standings.exportStandings" class="tc-btn">
-                <i data-lucide="download" class="w-3 h-3"></i> Export
-            </button>
-            <button data-click="TOC.standings.refresh" class="tc-btn">
-                <i data-lucide="refresh-cw" class="w-3 h-3"></i> Refresh
-            </button>
-        </div>
-    </div>
-
-    <div id="standings-error-banner" class="hidden rounded-lg border border-dc-danger/30 bg-dc-dangerBg px-4 py-3"></div>
-
-    <div class="grid grid-cols-2 md:grid-cols-4 gap-3" id="standings-stats-row">
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-lg font-semibold text-dc-textBright" id="standings-stat-groups">-</div>
-            <div class="text-xs text-dc-text">Groups</div>
-        </div>
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-lg font-semibold text-dc-textBright" id="standings-stat-teams">-</div>
-            <div class="text-xs text-dc-text">Teams</div>
-        </div>
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-lg font-semibold text-dc-textBright" id="standings-stat-matches">-</div>
-            <div class="text-xs text-dc-text">Matches Played</div>
-        </div>
-        <div class="tc-card rounded-xl p-4 text-center">
-            <div class="text-lg font-semibold text-theme" id="standings-stat-leader">-</div>
-            <div class="text-xs text-dc-text">Current Leader</div>
-        </div>
-    </div>
-
-    <div id="standings-stage-tabs" class="hidden flex gap-1 mb-2"></div>
-
-    <div id="standings-content" class="space-y-4">
-        <div class="flex items-center justify-center h-32"><div class="w-5 h-5 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div></div>
-    </div>
-
-    <details class="tc-card rounded-xl group">
-        <summary class="p-5 cursor-pointer flex items-center justify-between select-none">
-            <span class="font-semibold text-dc-textBright text-sm flex items-center gap-2"><i data-lucide="target" class="w-4 h-4 text-theme"></i> Qualification Tracker</span>
-            <i data-lucide="chevron-down" class="w-4 h-4 text-dc-text group-open:rotate-180 transition-transform"></i>
-        </summary>
-        <div class="px-5 pb-5" id="standings-qualification">
-            <div class="flex items-center justify-center h-16"><div class="w-5 h-5 border-2 border-theme/40 border-t-transparent rounded-full animate-spin"></div></div>
-        </div>
-    </details>
+    <div id="standings-body"><div class="tc-card"><div class="tc-skel"><i></i><i></i><i></i><i></i></div></div></div>
 </div>

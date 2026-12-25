@@ -1,8 +1,7 @@
 """
 TOC Teams / Roster Management Service — Sprint 28.
 
-Roster overview, lock/unlock, lineup submissions, change log,
-eligibility verification, captain assignment.
+Roster overview, lock/unlock, change log, captain and lineup changes.
 
 Data model (team tournaments):
 - ONE Registration per registered team (registration.team_id = IntegerField → organizations.Team.id)
@@ -13,8 +12,10 @@ Data model (team tournaments):
 """
 
 import logging
-from django.utils import timezone
 from django.contrib.auth import get_user_model
+from django.db import transaction
+from django.utils import timezone
+from rest_framework.exceptions import ValidationError
 
 from apps.tournaments.models.tournament import Tournament
 from apps.tournaments.models.registration import Registration
@@ -318,7 +319,13 @@ class TOCRostersService:
                 valid_count += 1
 
         # Roster change log
-        change_log = roster_config.get("change_log", [])
+        change_log = roster_config.get("change_log", [])[-50:]
+        changed = dict(User.objects.filter(pk__in={e["user_id"] for e in change_log if e.get("user_id")}).values_list("pk", "username"))
+        change_log = [{
+            **entry,
+            "player": changed.get(entry.get("user_id"), ""),
+            "team": teams.get(entry.get("team_id"), {}).get("team_name", ""),
+        } for entry in change_log]
 
         total_players = sum(t["size"] for t in team_list) + len(solo_players)
         players_with_game_ids = sum(
@@ -338,7 +345,7 @@ class TOCRostersService:
             "form_config": form_config_data,
             "teams": team_list,
             "solo_players": solo_players,
-            "change_log": change_log[-50:],
+            "change_log": change_log,
             "summary": {
                 "total_teams": len(team_list),
                 "total_solo": len(solo_players),
@@ -391,106 +398,74 @@ class TOCRostersService:
         return {"locked": False}
 
     @staticmethod
-    def set_captain(tournament: Tournament, team_id: int, user_id: int) -> dict:
-        """Assign a player as team captain using registration_data JSON."""
-        config = tournament.config or {}
-        roster_config = config.get("rosters", {})
-        if roster_config.get("locked"):
-            return {"error": "Rosters are locked"}
+    def _change_lineup(tournament: Tournament, team_id: int, user_id: int, action: str, change) -> None:
+        """Edit one team's lineup for this event. One registration holds the whole team."""
+        with transaction.atomic():
+            tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
+            config = tournament.config or {}
+            roster_config = config.setdefault("rosters", {})
+            if roster_config.get("locked"):
+                raise ValidationError({"error": "Lineups are locked. Unlock them first."})
+            active = Registration.objects.select_for_update().filter(tournament=tournament, status__in=ACTIVE_STATUSES)
+            reg = active.filter(team_id=team_id).order_by("id").first()
+            if reg is None:
+                raise ValidationError({"error": "This team is not in the event."})
+            reg.lineup_snapshot = change([dict(entry) for entry in reg.lineup_snapshot or []], active, roster_config)
+            reg.save(update_fields=["lineup_snapshot"])
+            roster_config.setdefault("change_log", []).append({
+                "action": action, "team_id": team_id, "user_id": user_id, "timestamp": timezone.now().isoformat(),
+            })
+            tournament.config = config
+            tournament.save(update_fields=["config"])
 
-        regs = Registration.objects.filter(
-            tournament=tournament, team_id=team_id,
-            status__in=ACTIVE_STATUSES,
-        )
+    @classmethod
+    def set_captain(cls, tournament: Tournament, team_id: int, user_id: int) -> dict:
+        def change(lineup, active, roster_config):
+            if not any(entry.get("user_id") == user_id for entry in lineup):
+                raise ValidationError({"error": "This player is not in the lineup."})
+            for entry in lineup:
+                captain = entry.get("user_id") == user_id
+                entry["is_igl"] = entry["is_tournament_captain"] = captain
+                if entry.get("role") == "OWNER" and not captain:
+                    entry["role"] = "PLAYER"  # every reader treats OWNER in a lineup as the captain
+            return lineup
 
-        # Clear captain flag from all team members, set for new captain
-        for reg in regs:
-            data = reg.registration_data or {}
-            data["is_captain"] = (reg.user_id == user_id)
-            reg.registration_data = data
-            reg.save(update_fields=["registration_data"])
-
-        # Log
-        log = roster_config.get("change_log", [])
-        log.append({
-            "action": "set_captain",
-            "team_id": team_id,
-            "user_id": user_id,
-            "timestamp": timezone.now().isoformat(),
-        })
-        roster_config["change_log"] = log
-        config["rosters"] = roster_config
-        tournament.config = config
-        tournament.save(update_fields=["config"])
+        cls._change_lineup(tournament, team_id, user_id, "set_captain", change)
         return {"captain_id": user_id, "team_id": team_id}
 
-    @staticmethod
-    def remove_player(tournament: Tournament, team_id: int, user_id: int) -> dict:
-        """Remove a player from a team roster (cancel their registration)."""
-        config = tournament.config or {}
-        roster_config = config.get("rosters", {})
-        if roster_config.get("locked"):
-            return {"error": "Rosters are locked"}
+    @classmethod
+    def remove_player(cls, tournament: Tournament, team_id: int, user_id: int) -> dict:
+        def change(lineup, active, roster_config):
+            player = next((entry for entry in lineup if entry.get("user_id") == user_id), None)
+            if player is None:
+                raise ValidationError({"error": "This player is not in the lineup."})
+            if player.get("role") == "OWNER" or player.get("is_igl") or player.get("is_tournament_captain"):
+                raise ValidationError({"error": "Pick another captain before you remove this player."})
+            return [entry for entry in lineup if entry is not player]
 
-        Registration.objects.filter(
-            tournament=tournament, team_id=team_id, user_id=user_id,
-        ).update(status="cancelled")
-
-        log = roster_config.get("change_log", [])
-        log.append({
-            "action": "remove_player",
-            "team_id": team_id,
-            "user_id": user_id,
-            "timestamp": timezone.now().isoformat(),
-        })
-        roster_config["change_log"] = log
-        config["rosters"] = roster_config
-        tournament.config = config
-        tournament.save(update_fields=["config"])
+        cls._change_lineup(tournament, team_id, user_id, "remove_player", change)
         return {"removed": True}
 
-    @staticmethod
-    def add_player(tournament: Tournament, team_id: int, data: dict) -> dict:
-        """Add a player to a team roster."""
-        config = tournament.config or {}
-        roster_config = config.get("rosters", {})
-        if roster_config.get("locked"):
-            return {"error": "Rosters are locked"}
+    @classmethod
+    def add_player(cls, tournament: Tournament, team_id: int, data: dict) -> dict:
+        user = User.objects.filter(pk=data.get("user_id") or 0, is_active=True).first()
+        if user is None:
+            raise ValidationError({"error": "Pick a player to add."})
+        slot = "SUBSTITUTE" if data.get("roster_slot") == "SUBSTITUTE" else "STARTER"
 
-        max_roster = roster_config.get("max_roster_size", 10)
-        current_count = Registration.objects.filter(
-            tournament=tournament, team_id=team_id,
-            status__in=ACTIVE_STATUSES,
-        ).count()
+        def change(lineup, active, roster_config):
+            if len(lineup) >= roster_config.get("max_roster_size", 10):
+                raise ValidationError({"error": "This lineup is full."})
+            taken = {entry.get("user_id") for row in active.values_list("lineup_snapshot", flat=True) for entry in row or []}
+            if user.pk in taken:
+                raise ValidationError({"error": "This player is already in a lineup in this event."})
+            return [*lineup, {
+                "user_id": user.pk, "username": user.username, "display_name": user.get_full_name() or user.username,
+                "roster_slot": slot, "role": "PLAYER", "player_role": "",
+            }]
 
-        if current_count >= max_roster:
-            return {"error": f"Roster full ({max_roster} max)"}
-
-        user_id = data.get("user_id")
-        if not user_id:
-            return {"error": "user_id required"}
-
-        reg, created = Registration.objects.get_or_create(
-            tournament=tournament, user_id=user_id,
-            defaults={"team_id": team_id, "status": "confirmed"},
-        )
-        if not created:
-            reg.team_id = team_id
-            reg.status = "confirmed"
-            reg.save(update_fields=["team_id", "status"])
-
-        log = roster_config.get("change_log", [])
-        log.append({
-            "action": "add_player",
-            "team_id": team_id,
-            "user_id": user_id,
-            "timestamp": timezone.now().isoformat(),
-        })
-        roster_config["change_log"] = log
-        config["rosters"] = roster_config
-        tournament.config = config
-        tournament.save(update_fields=["config"])
-        return {"added": True, "user_id": user_id}
+        cls._change_lineup(tournament, team_id, user.pk, "add_player", change)
+        return {"added": True, "user_id": user.pk}
 
     @staticmethod
     def update_roster_config(tournament: Tournament, data: dict) -> dict:
@@ -506,62 +481,3 @@ class TOCRostersService:
         tournament.config = config
         tournament.save(update_fields=["config"])
         return roster_config
-
-    @staticmethod
-    def submit_lineup(tournament: Tournament, team_id: int, data: dict) -> dict:
-        """Submit a match-day lineup."""
-        config = tournament.config or {}
-        roster_config = config.get("rosters", {})
-        lineups = roster_config.get("lineups", {})
-
-        match_id = str(data.get("match_id", "current"))
-        player_ids = data.get("player_ids", [])
-
-        lineups[f"{team_id}_{match_id}"] = {
-            "team_id": team_id,
-            "match_id": match_id,
-            "player_ids": player_ids,
-            "submitted_at": timezone.now().isoformat(),
-        }
-
-        roster_config["lineups"] = lineups
-        config["rosters"] = roster_config
-        tournament.config = config
-        tournament.save(update_fields=["config"])
-        return lineups[f"{team_id}_{match_id}"]
-
-    @staticmethod
-    def check_eligibility(tournament: Tournament, team_id: int) -> dict:
-        """Verify team roster eligibility."""
-        config = tournament.config or {}
-        roster_config = config.get("rosters", {})
-        min_roster = roster_config.get("min_roster_size", 1)
-        max_roster = roster_config.get("max_roster_size", 10)
-
-        regs = Registration.objects.filter(
-            tournament=tournament, team_id=team_id,
-            status__in=ACTIVE_STATUSES,
-        ).select_related("user")
-
-        count = regs.count()
-        issues = []
-
-        if count < min_roster:
-            issues.append(f"Roster too small: {count} < {min_roster}")
-        if count > max_roster:
-            issues.append(f"Roster too large: {count} > {max_roster}")
-
-        # Check captain from registration_data
-        has_captain = any(
-            (r.registration_data or {}).get("is_captain", False)
-            for r in regs
-        )
-        if not has_captain:
-            issues.append("No captain assigned")
-
-        return {
-            "team_id": team_id,
-            "eligible": len(issues) == 0,
-            "roster_size": count,
-            "issues": issues,
-        }

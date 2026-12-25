@@ -246,6 +246,8 @@ class ConvertGuestView(TOCBaseView):
 class FeeWaiverView(TOCBaseView):
     """POST /api/toc/<slug>/participants/<pk>/fee-waiver/"""
 
+    required_capabilities = ('approve_payments',)
+
     def post(self, request, slug, pk):
         ser = FeeWaiverInputSerializer(data=request.data)
         ser.is_valid(raise_exception=True)

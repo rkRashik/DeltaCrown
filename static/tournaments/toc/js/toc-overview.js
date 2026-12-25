@@ -9,20 +9,12 @@
   const API = CFG.apiBase || '';
   const REFRESH_MS = 30000;
   const $ = (selector) => document.querySelector(selector);
+  const { esc, empty, icons, bar, when, ago } = TOC;
   let timer = null;
   let loadedAt = 0;
   let chosenStage = null;
 
-  function esc(value) {
-    const div = document.createElement('div');
-    div.textContent = value == null ? '' : value;
-    return div.innerHTML;
-  }
-  function icons() { if (typeof lucide !== 'undefined') lucide.createIcons(); }
   function setText(selector, value) { const el = $(selector); if (el) el.textContent = value; }
-  function when(value) {
-    return new Date(value).toLocaleString(undefined, { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-  }
   function until(ms) {
     const minutes = Math.max(0, Math.round(ms / 60000));
     if (minutes < 60) return `in ${minutes} min`;
@@ -30,23 +22,12 @@
     const days = Math.floor(minutes / 1440);
     return `in ${days} ${days === 1 ? 'day' : 'days'}`;
   }
-  function ago(value) {
-    const minutes = Math.floor((Date.now() - new Date(value)) / 60000);
-    if (minutes < 1) return 'just now';
-    if (minutes < 60) return `${minutes} min ago`;
-    if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
-    return `${Math.floor(minutes / 1440)} d ago`;
-  }
   /** Only link to screens this person can open. */
   function canOpen(tab) { return !!tab && !!document.querySelector(`[data-tab-content="${CSS.escape(tab)}"]`); }
   function tabName(tab) {
     const link = document.querySelector(`.tc-nav__sub [data-tab="${CSS.escape(tab)}"], .tc-nav__item[data-tab="${CSS.escape(tab)}"]`);
     return link ? link.firstChild.textContent.trim() || link.textContent.trim() : tab;
   }
-  function empty(icon, title, text) {
-    return `<div class="tc-empty"><i data-lucide="${icon}" aria-hidden="true"></i><strong>${title}</strong>${text ? `<p>${text}</p>` : ''}</div>`;
-  }
-
   async function load({ background = false } = {}) {
     if (background && Date.now() - loadedAt < REFRESH_MS) return;
     const error = $('#overview-error');
@@ -154,7 +135,6 @@
     if (!panel) return;
     panel.hidden = !progress || finished;
     if (panel.hidden) return;
-    const bar = (done, total) => `<div class="tc-bar"><i style="width:${total ? Math.round((done / total) * 100) : 0}%"></i></div>`;
     $('#group-progress').innerHTML = `<p class="tc-hint mb-2">${progress.completed_matches || 0} of ${progress.total_matches || 0} matches played</p>${bar(progress.completed_matches, progress.total_matches)}
       <ul class="tc-groups">${(progress.groups || []).map((group) => `<li><span>${esc(group.name)}</span>${bar(group.matches_completed, group.matches_total)}<small>${group.matches_total ? `${group.matches_completed}/${group.matches_total}` : `${group.teams || 0} players`}</small></li>`).join('')}</ul>`;
   }
@@ -171,8 +151,8 @@
   function renderActivity(entries) {
     const box = $('#activity-log');
     if (!box) return;
-    box.innerHTML = entries.slice(0, 6).map((entry) => `<div class="tc-row"><span class="tc-row__main"><strong>${esc(entry.detail?.description || String(entry.action || 'Change').replace(/[_.]/g, ' '))}</strong>
-      <small>${esc(entry.username || 'System')}, ${ago(entry.created_at)}</small></span></div>`).join('') || empty('activity', 'No changes yet');
+    box.innerHTML = entries.map((entry) => `<div class="tc-row"><span class="tc-row__main"><strong>${esc(entry.summary)}</strong>
+      <small>${esc(entry.username)}, ${ago(entry.created_at)}</small></span></div>`).join('') || empty('activity', 'No changes yet');
   }
 
   function renderStatus(data, status, finished) {

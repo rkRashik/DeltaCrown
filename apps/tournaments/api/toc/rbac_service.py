@@ -1,23 +1,12 @@
 """
-TOC Sprint 10 — RBAC & Economy Service
+TOC Sprint 10 — RBAC Service
 ========================================
 S10-B1  Staff role assignment (uses existing TournamentStaffAssignment)
 S10-B2  Permission checker overlay (enhances TOCBaseView)
-S10-B3  DeltaCoin balance check (reads from Economy app)
-S10-B4  DeltaCoin transaction endpoint
 """
 
-import logging
-from decimal import Decimal
-
-from django.db import transaction
-from django.utils import timezone
-
-logger = logging.getLogger(__name__)
-
-
 class TOCRBACService:
-    """RBAC & Economy integration for TOC."""
+    """Event staff and their roles."""
 
     def __init__(self, tournament):
         self.tournament = tournament
@@ -166,90 +155,3 @@ class TOCRBACService:
             "capabilities": sorted(merged_caps),
             "is_organizer": False,
         }
-
-    # ------------------------------------------------------------------
-    # S10-B3  DeltaCoin balance
-    # ------------------------------------------------------------------
-    def get_deltacoin_balance(self, user_id):
-        """Retrieve user's DeltaCoin wallet balance from Economy app."""
-        try:
-            from apps.economy.models import Wallet
-            wallet = Wallet.objects.filter(user_id=user_id).first()
-            if wallet:
-                return {
-                    "user_id": user_id,
-                    "balance": str(wallet.balance),
-                    "currency": "DeltaCoin",
-                }
-        except (ImportError, Exception) as e:
-            logger.debug("Economy wallet lookup failed: %s", e)
-
-        return {"user_id": user_id, "balance": "0.00", "currency": "DeltaCoin"}
-
-    # ------------------------------------------------------------------
-    # S10-B4  DeltaCoin transactions
-    # ------------------------------------------------------------------
-    def get_transactions(self, user_id, limit=50):
-        """List recent DeltaCoin transactions for a user."""
-        try:
-            from apps.economy.models import Transaction
-            qs = Transaction.objects.filter(
-                user_id=user_id
-            ).order_by("-created_at")[:limit]
-            return [
-                {
-                    "id": t.pk,
-                    "amount": str(t.amount),
-                    "transaction_type": getattr(t, "transaction_type", ""),
-                    "description": getattr(t, "description", ""),
-                    "created_at": str(t.created_at),
-                }
-                for t in qs
-            ]
-        except (ImportError, Exception) as e:
-            logger.debug("Economy transaction lookup failed: %s", e)
-            return []
-
-    def process_entry_fee(self, user_id, amount=None):
-        """Deduct tournament entry fee from user's DeltaCoin wallet."""
-        fee = amount or self.tournament.entry_fee_amount
-        if not fee:
-            return {"status": "no_fee", "message": "No entry fee configured"}
-
-        try:
-            from apps.economy.models import Wallet, Transaction
-            with transaction.atomic():
-                wallet = Wallet.objects.select_for_update().get(user_id=user_id)
-                if wallet.balance < fee:
-                    return {"status": "insufficient", "balance": str(wallet.balance), "required": str(fee)}
-                wallet.balance -= fee
-                wallet.save(update_fields=["balance"])
-                Transaction.objects.create(
-                    user_id=user_id,
-                    amount=-fee,
-                    transaction_type="entry_fee",
-                    description=f"Entry fee for {self.tournament.name}",
-                )
-                return {"status": "success", "deducted": str(fee), "new_balance": str(wallet.balance)}
-        except (ImportError, Exception) as e:
-            logger.warning("Entry fee processing failed: %s", e)
-            return {"status": "error", "message": str(e)}
-
-    def distribute_prize(self, user_id, amount, description=""):
-        """Credit DeltaCoin prize to user wallet."""
-        try:
-            from apps.economy.models import Wallet, Transaction
-            with transaction.atomic():
-                wallet, _ = Wallet.objects.get_or_create(user_id=user_id)
-                wallet.balance += Decimal(str(amount))
-                wallet.save(update_fields=["balance"])
-                Transaction.objects.create(
-                    user_id=user_id,
-                    amount=amount,
-                    transaction_type="prize",
-                    description=description or f"Prize from {self.tournament.name}",
-                )
-                return {"status": "success", "credited": str(amount), "new_balance": str(wallet.balance)}
-        except (ImportError, Exception) as e:
-            logger.warning("Prize distribution failed: %s", e)
-            return {"status": "error", "message": str(e)}

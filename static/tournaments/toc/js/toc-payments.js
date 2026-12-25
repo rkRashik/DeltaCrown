@@ -1,1062 +1,174 @@
 /**
- * TOC Payments Module — Sprint 5 "Rapid Verification Factory"
- * Financial Operations: Payment verification, revenue analytics,
- * prize distribution, bounty management, KYC & refund workflows.
- *
- * Sprint 5 changes:
- *  - Local currentRows state for O(1) optimistic splice
- *  - Inline proof thumbnails for submitted/pending rows
- *  - Post-verify auto-hide with slide-out animation
- *  - Auto-advance highlighting to next pending row
- *  - Custom reject modal (replaces native prompt())
- *  - Search auto-focus on tab activation
+ * TOC Payments: check entry fees one by one, and see where the prize money goes.
+ * Data: GET /api/toc/<slug>/payments/, payments/summary/, prize-pool/, bounties/
  */
 ;(function () {
   'use strict';
 
-  const API = window.TOC?.api;
-  const slug = window.TOC?.slug;
-  if (!API || !slug) return;
+  const TOC = window.TOC;
+  const { api, esc, act } = TOC;
+  const $ = (id) => document.getElementById(id);
+  if (!$('view-payments')) return;
 
-  /* ─── XSS escaping ───────────────────────────────────────── */
-  function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
+  const STATUS = { pending: ['is-warn', 'To check'], submitted: ['is-warn', 'To check'], verified: ['is-good', 'Paid'], rejected: ['is-bad', 'Rejected'], refunded: ['', 'Refunded'], waived: ['is-info', 'Free entry'], expired: ['', 'Expired'] };
+  const money = (value) => `৳${Number(value || 0).toLocaleString('en-US', { maximumFractionDigits: 2 })}`;
+  const toCheck = (row) => ['pending', 'submitted'].includes(row.status);
+  const picked = new Set();
+  let data = null;
+  let summary = {};
+  let filter = 'review';
+  let page = 1;
 
-  /* ─── state ───────────────────────────────────────────────── */
-  let currentPage = 1;
-  const pageSize = 20;
-  let selectedIds = new Set();
-  let _searchTimer = null;
-  let currentRows = [];           // S5: local shallow copy for optimistic ops
-  let _lastPaginationData = null; // S5: cache for re-rendering pagination
+  function render() {
+    $('payments-stats').innerHTML = TOC.config.hasEntryFee || summary.total_payments ? `<div class="tc-stats">
+      <div class="tc-stat"><span>Collected</span><strong>${money(summary.verified_amount)}</strong><small>of ${money(summary.expected_revenue)} expected</small></div>
+      <div class="tc-stat ${summary.pending_count ? 'is-warn' : ''}"><span>To check</span><strong>${summary.pending_count || 0}</strong><small>${money(summary.pending_amount)}</small></div>
+      <div class="tc-stat"><span>Paid</span><strong>${summary.verified_count || 0}</strong><small>${esc((summary.method_breakdown || []).map((item) => `${item.method} ${item.count}`).join(', ') || 'no payments yet')}</small></div>
+      <div class="tc-stat"><span>Refunded</span><strong>${money(summary.refunded_amount)}</strong><small>${summary.refunded_count || 0} payments</small></div></div>` : '';
+    TOC.badge('payments', summary.pending_count);
 
-  /* ─── helpers ─────────────────────────────────────────────── */
-  const $ = (sel) => document.querySelector(sel);
-  const $$ = (sel) => document.querySelectorAll(sel);
-
-  /** Disable a button, add a spinner, and restore on done. Returns a restore function. */
-  function withSpinner(btn) {
-    if (!btn) return function() {};
-    var orig = btn.innerHTML;
-    btn.disabled = true;
-    btn.classList.add('opacity-50', 'pointer-events-none');
-    btn.innerHTML = '<span class="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-1"></span>' + orig;
-    return function() {
-      btn.disabled = false;
-      btn.classList.remove('opacity-50', 'pointer-events-none');
-      btn.innerHTML = orig;
-    };
+    const searching = $('payments-find').value.trim();
+    $('payments-list').innerHTML = data.results.map((row) => {
+      const [tone, label] = STATUS[row.status] || ['', row.status_display];
+      return `<div class="tc-row is-wide">${toCheck(row) ? `<input type="checkbox" class="tc-check" data-pick="${row.id}" aria-label="Pick ${esc(row.participant_name)}" ${picked.has(row.id) ? 'checked' : ''}>` : ''}
+        <span class="tc-row__icon"><i data-lucide="${row.proof_url ? 'receipt' : 'banknote'}" aria-hidden="true"></i></span>
+        <button type="button" class="tc-row__main" data-click="TOC.payments.open" data-click-args="[${row.id}]"><strong>${esc(row.participant_name)}</strong><small>${esc([row.method_display, row.transaction_id, row.payer_account_number].filter(Boolean).join(', ') || 'No payment details')}</small></button>
+        <span class="tc-row__badges"><strong class="tc-score">${money(row.amount)}</strong><span class="tc-badge ${tone}">${esc(label)}</span></span></div>`;
+    }).join('') || (searching ? TOC.empty('search', 'No payment matches')
+      : !TOC.config.hasEntryFee ? TOC.empty('ticket', 'This event is free to join', 'Payments show up here when you set an entry fee in Settings.')
+        : filter === 'review' ? TOC.empty('circle-check', 'Nothing to check', 'New payments show up here when players send them.') : TOC.empty('banknote', 'No payments yet'));
+    $('payments-pages').innerHTML = TOC.pages(data, 'TOC.payments.goPage');
+    renderBulk();
+    TOC.icons();
+  }
+  function renderBulk() {
+    $('payments-bulk').hidden = !picked.size;
+    $('payments-bulk').querySelector('strong').textContent = `${picked.size} picked`;
   }
 
-  const statusColors = {
-    pending:   'bg-dc-warningBg text-dc-warning border-dc-warning/30',
-    submitted: 'bg-dc-infoBg text-dc-info border-dc-info/30',
-    verified:  'bg-dc-successBg text-dc-success border-dc-success/30',
-    rejected:  'bg-dc-dangerBg text-dc-danger border-dc-danger/30',
-    refunded:  'bg-theme-muted text-theme border-dc-border',
-    waived:    'bg-dc-text/10 text-dc-text border-dc-text/20',
-    expired:   'bg-dc-text/10 text-dc-text border-dc-text/20',
-  };
-
-  const bountyTypeLabels = {
-    mvp: 'MVP', stat_leader: 'Stat Leader', community_vote: 'Community Vote',
-    special_achievement: 'Special Achievement', custom: 'Custom',
-  };
-
-  function badge(status) {
-    const c = statusColors[status] || statusColors.pending;
-    return `<span class="inline-flex items-center px-2 py-0.5 rounded border text-xs font-medium ${c}">${status}</span>`;
-  }
-
-  function money(amount, currency) {
-    const c = currency || 'BDT';
-    return `<span class="tabular-nums text-dc-textBright">৳${Number(amount || 0).toLocaleString()}</span>`;
-  }
-
-  function fmtDate(iso) {
-    if (!iso) return '—';
-    const d = new Date(iso);
-    return d.toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: '2-digit' });
-  }
-
-  function toast(msg, type) {
-    if (window.TOC?.toast) window.TOC.toast(msg, type);
-  }
-
-  /* ─── S5: Inline proof thumbnail helper ────────────────────── */
-  function proofThumb(url) {
-    if (!url) return `<span class="text-xs text-dc-text">—</span>`;
-    const isPdf = url.toLowerCase().endsWith('.pdf');
-    if (isPdf) {
-      return `<button data-click="TOC.payments.viewProof" data-click-args="['${url}']" class="tc-btn" title="View PDF proof">
-        <i data-lucide="file-text" class="w-3 h-3"></i><span class="text-xs font-semibold">PDF</span>
-      </button>`;
-    }
-    return `<button data-click="TOC.payments.viewProof" data-click-args="['${url}']" class="tc-link group/proof" title="Click to enlarge">
-      <img src="${url}" alt="Proof" class="w-10 h-10 object-cover rounded border border-dc-border group-hover/proof:border-theme transition-colors" loading="lazy" data-fallback-text="err">
-    </button>`;
-  }
-
-  /* ─── S5: Custom reject modal ──────────────────────────────── */
-  function promptRejectReason() {
-    return new Promise((resolve) => {
-      const overlay = document.createElement('div');
-      overlay.className = 'fixed inset-0 z-[120] flex items-center justify-center';
-      overlay.innerHTML = `
-        <div class="absolute inset-0 bg-scrim" data-dismiss></div>
-        <div class="bg-dc-surface border border-dc-border rounded-xl w-full max-w-md relative z-10 overflow-hidden">
-          <div class="h-1 w-full bg-dc-danger"></div>
-          <div class="p-6">
-            <h3 class="font-semibold text-lg text-dc-textBright mb-1">Reject Payment</h3>
-            <p class="text-[13px] text-dc-text mb-4">Provide a reason for rejection. The participant will be notified.</p>
-            <textarea id="reject-reason-input" rows="3" class="tc-input w-full resize-none" placeholder="e.g. Blurry screenshot, wrong amount, duplicate submission…" autofocus></textarea>
-            <div class="flex items-center justify-end gap-2 mt-4">
-              <button data-dismiss class="tc-btn">Cancel</button>
-              <button id="reject-confirm-btn" class="tc-btn is-danger">Reject</button>
-            </div>
-          </div>
-        </div>`;
-
-      function cleanup(value) { overlay.remove(); resolve(value); }
-
-      overlay.querySelectorAll('[data-dismiss]').forEach(el =>
-        el.addEventListener('click', () => cleanup(null))
-      );
-      overlay.querySelector('#reject-confirm-btn').addEventListener('click', () => {
-        const val = overlay.querySelector('#reject-reason-input').value.trim();
-        cleanup(val || null);
-      });
-      // Enter submits, Escape cancels
-      overlay.querySelector('#reject-reason-input').addEventListener('keydown', (e) => {
-        if (e.key === 'Escape') cleanup(null);
-        if (e.key === 'Enter' && !e.shiftKey) {
-          e.preventDefault();
-          const val = overlay.querySelector('#reject-reason-input').value.trim();
-          cleanup(val || null);
-        }
-      });
-
-      document.body.appendChild(overlay);
-      // Auto-focus the textarea after append
-      requestAnimationFrame(() => overlay.querySelector('#reject-reason-input')?.focus());
-    });
-  }
-
-  /* ─── S5: Auto-advance — highlight next pending row ────────── */
-  function highlightNextPending(removedId) {
-    // Clear any existing highlights
-    $$('.pay-row-highlight').forEach(el => el.classList.remove('pay-row-highlight', 'ring-2', 'ring-theme/50'));
-
-    const next = currentRows.find(r =>
-      String(r.id) !== String(removedId) && (r.status === 'pending' || r.status === 'submitted')
-    );
-    if (!next) return;
-
-    const row = $(`#payments-tbody tr[data-id="${next.id}"]`);
-    if (row) {
-      row.classList.add('pay-row-highlight', 'ring-2', 'ring-theme/50');
-      row.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
-      // Auto-clear highlight after 3s
-      setTimeout(() => row.classList.remove('pay-row-highlight', 'ring-2', 'ring-theme/50'), 3000);
-    }
-  }
-
-  /* ─── Revenue summary cards (S4-F4) ──────────────────────── */
-  async function refreshRevenue() {
-    try {
-      const data = await API.get('payments/summary/');
-      renderRevenueCards(data);
-    } catch (e) {
-      console.error('[payments] revenue fetch error', e);
-    }
-  }
-
-  function renderRevenueCards(d) {
-    const container = $('#revenue-cards');
-    if (!container) return;
-
-    const cards = [
-      { label: 'Total Revenue',  value: d.total_amount,    count: d.total_count,    icon: 'wallet',       color: 'text-theme' },
-      { label: 'Verified',       value: d.verified_amount, count: d.verified_count,  icon: 'check-circle', color: 'text-dc-success' },
-      { label: 'Pending',        value: d.pending_amount,  count: d.pending_count,   icon: 'clock',        color: 'text-dc-warning' },
-      { label: 'Refunded',       value: d.refunded_amount, count: d.refunded_count,  icon: 'undo-2',       color: 'text-dc-danger' },
-    ];
-
-    container.innerHTML = cards.map(c => `
-      <div class="tc-card rounded-xl p-5 hover:border-dc-border transition-colors group">
-        <div class="flex items-start justify-between mb-4">
-          <p class="text-xs font-medium text-dc-text">${c.label}</p>
-          <div class="w-9 h-9 bg-dc-panel border border-dc-border rounded-xl flex items-center justify-center group-hover:border-dc-border transition-colors">
-            <i data-lucide="${c.icon}" class="w-4 h-4 ${c.color}"></i>
-          </div>
-        </div>
-        <p class="tabular-nums font-semibold text-2xl text-dc-textBright mb-1">৳${Number(c.value || 0).toLocaleString()}</p>
-        <p class="text-xs text-dc-text tabular-nums">${c.count || 0} payment${(c.count||0) === 1 ? '' : 's'}</p>
-      </div>
-    `).join('');
-
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-  }
-
-  /* ─── Payment list (S4-F1 / S4-F3 + S5 optimistic state) ──── */
   async function refresh() {
-    const status = $('#pay-filter-status')?.value || '';
-    const method = $('#pay-filter-method')?.value || '';
-    const search = $('#pay-filter-search')?.value || '';
-
+    const query = new URLSearchParams({ page, status: filter, search: $('payments-find').value.trim() });
     try {
-      const qs = new URLSearchParams({ page: currentPage, page_size: pageSize });
-      if (status) qs.set('status', status);
-      if (method) qs.set('method', method);
-      if (search) qs.set('search', search);
-
-      const data = await API.get(`payments/?${qs}`);
-      currentRows = data.results || [];       // S5: cache locally
-      _lastPaginationData = data;              // S5: cache pagination
-      renderPayments(data);
+      [data, summary] = await Promise.all([api.get(`payments/?${query}`), api.get('payments/summary/')]);
+      render();
     } catch (e) {
-      console.error('[payments] list fetch error', e);
+      if (!data) TOC.failed($('payments-list'), e);
     }
   }
+  function reload() { page = 1; picked.clear(); return refresh(); }
 
-  function renderPayments(data) {
-    const tbody = $('#payments-tbody');
-    if (!tbody) return;
+  /* ── One payment ── */
 
-    const rows = data.results || [];
-    if (!rows.length) {
-      tbody.innerHTML = `<tr><td colspan="9" class="px-6 py-16 text-center text-dc-text text-sm">No payments found</td></tr>`;
-      renderPagination(data);
-      return;
-    }
-
-    tbody.innerHTML = rows.map(p => {
-      const isCheckable = ['pending', 'submitted'].includes(p.status);
-      const checked = selectedIds.has(p.id) ? 'checked' : '';
-      return `
-        <tr class="border-b border-dc-border hover:bg-dc-panel transition-all group" data-id="${p.id}" data-status="${p.status}">
-          <td class="px-3 py-3">
-            ${isCheckable ? `<input type="checkbox" class="tc-check pay-row-cb" data-id="${p.id}" ${checked} data-click="TOC.payments.toggleRow" data-click-args="['${p.id}', this]">` : ''}
-          </td>
-          <td class="px-3 py-3">
-            <p class="text-dc-textBright font-semibold text-[13px] leading-tight">${esc(p.participant_name || 'Unknown')}</p>
-            <p class="text-xs text-dc-text tabular-nums mt-0.5">${esc(p.team_name || '')}</p>
-          </td>
-          <td class="px-3 py-3 text-right tabular-nums text-dc-textBright font-semibold">${money(p.amount, p.currency)}</td>
-          <td class="px-3 py-3">
-            <span class="text-xs font-medium text-dc-text">${(p.method || '—').replace('_', ' ')}</span>
-          </td>
-          <td class="px-3 py-3">
-            <span class="text-xs tabular-nums text-dc-text">${p.transaction_id || '—'}</span>
-          </td>
-          <td class="px-3 py-3">${badge(p.status)}</td>
-          <td class="px-3 py-3 text-center">${proofThumb(p.proof_url)}</td>
-          <td class="px-3 py-3 text-xs text-dc-text tabular-nums">${fmtDate(p.submitted_at)}</td>
-          <td class="px-3 py-3 text-right">
-            <div class="flex items-center justify-end gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-              ${p.status === 'submitted' || p.status === 'pending' ? `
-                <button data-click="TOC.payments.verify" data-click-args="['${p.id}']" title="Verify" data-cap-require="approve_payments" class="tc-icon-btn"><i data-lucide="check" class="w-3 h-3"></i></button>
-                <button data-click="TOC.payments.reject" data-click-args="['${p.id}']" title="Reject" data-cap-require="approve_payments" class="tc-icon-btn is-danger"><i data-lucide="x" class="w-3 h-3"></i></button>
-              ` : ''}
-              ${p.status === 'verified' ? `
-                <button data-click="TOC.payments.openRefund" data-click-args="[&quot;${p.id}&quot;,&quot;${esc((p.participant_name||'').replace(/"/g,'&quot;'))}&quot;,&quot;${p.amount}&quot;]" title="Refund" data-cap-require="approve_payments" class="tc-icon-btn"><i data-lucide="undo-2" class="w-3 h-3"></i></button>
-              ` : ''}
-            </div>
-          </td>
-        </tr>`;
-    }).join('');
-
-    renderPagination(data);
-    updateBulkBar();
-    if (typeof lucide !== 'undefined') lucide.createIcons();
+  function open(id) {
+    const row = data.results.find((item) => item.id === id);
+    const proof = TOC.safeUrl(row.proof_url);
+    const pdf = /\.pdf(\?|$)/i.test(proof);
+    const action = (name, label, tone) => `<button type="button" class="tc-btn ${tone}" data-click="TOC.payments.${name}" data-click-args="[${id}]">${label}</button>`;
+    TOC.drawer.open(row.participant_name, `<div class="tc-stack">
+      ${proof ? (pdf ? `<a class="tc-btn" href="${esc(proof)}" target="_blank" rel="noopener noreferrer"><i data-lucide="file-text" aria-hidden="true"></i>Open the proof (PDF)</a>`
+    : `<a class="tc-proof" href="${esc(proof)}" target="_blank" rel="noopener noreferrer"><img src="${esc(proof)}" alt="Payment proof. Opens full size."></a>`) : '<p class="tc-quote">No screenshot was sent with this payment.</p>'}
+      ${TOC.facts([['Amount', money(row.amount)], ['Method', row.method_display], ['Transaction ID', row.transaction_id], ['Sent from', row.payer_account_number], ['Sign-up number', row.registration_number], ['Sent', row.submitted_at && TOC.when(row.submitted_at)],
+    ['Checked by', row.verified_by], ['Checked', row.verified_at && TOC.when(row.verified_at)], ['Why it was rejected', row.reject_reason], ['Why it is free', row.waive_reason]], 'is-flush')}</div>`,
+    toCheck(row) ? `<div class="tc-row__actions">${action('reject', 'Reject', 'is-danger')}${action('verify', 'Confirm payment', 'tc-btn-primary')}</div>`
+      : row.status === 'verified' ? `<div class="tc-row__actions">${action('refund', 'Mark as refunded', 'is-danger')}</div>` : '');
   }
 
-  function renderPagination(data) {
-    const info = $('#pay-pagination-info');
-    const controls = $('#pay-pagination-controls');
-    if (!info || !controls) return;
-
-    const total = data.total || 0;
-    const pages = data.pages || Math.ceil(total / pageSize) || 1;
-    const start = (currentPage - 1) * pageSize + 1;
-    const end = Math.min(currentPage * pageSize, total);
-
-    info.textContent = total > 0 ? `${start}–${end} of ${total}` : 'No results';
-
-    let html = '';
-    if (currentPage > 1) {
-      html += `<button data-click="TOC.payments.goPage" data-click-args="[${currentPage - 1}]" class="tc-icon-btn"><i data-lucide="chevron-left" class="w-3 h-3"></i></button>`;
-    }
-    for (let i = 1; i <= pages && i <= 5; i++) {
-      const active = i === currentPage ? 'bg-theme-muted text-theme border-theme/40' : 'bg-dc-panel text-dc-text border-dc-border hover:text-dc-textBright';
-      html += `<button data-click="TOC.payments.goPage" data-click-args="[${i}]" class="tc-icon-btn ${active}">${i}</button>`;
-    }
-    if (currentPage < pages) {
-      html += `<button data-click="TOC.payments.goPage" data-click-args="[${currentPage + 1}]" class="tc-icon-btn"><i data-lucide="chevron-right" class="w-3 h-3"></i></button>`;
-    }
-    controls.innerHTML = html;
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-  }
-
-  function goPage(p) {
-    currentPage = p;
-    refresh();
-  }
-
-  /* ─── Row selection & bulk ─────────────────────────────────── */
-  function toggleRow(id, cb) {
-    if (cb.checked) selectedIds.add(id); else selectedIds.delete(id);
-    updateBulkBar();
-  }
-
-  function toggleSelectAll(cb) {
-    $$('.pay-row-cb').forEach(el => {
-      el.checked = cb.checked;
-      if (cb.checked) selectedIds.add(el.dataset.id); else selectedIds.delete(el.dataset.id);
-    });
-    updateBulkBar();
-  }
-
-  function updateBulkBar() {
-    const bar = $('#pay-bulk-bar');
-    const cnt = $('#pay-bulk-count');
-    if (!bar) return;
-    if (selectedIds.size > 0) {
-      bar.classList.remove('hidden');
-      bar.classList.add('flex');
-      if (cnt) cnt.textContent = `${selectedIds.size} selected`;
-    } else {
-      bar.classList.add('hidden');
-      bar.classList.remove('flex');
-    }
-  }
-
-  /* ─── Payment actions (S4-F3 + S5 optimistic ops) ───────────── */
-
-  /** S5: Optimistic splice-out with slide animation + auto-advance */
+  // After one payment is confirmed the next one opens, so a queue takes one click each.
   async function verify(id) {
-    // Optimistic: slide row out immediately
-    const row = $(`#payments-tbody tr[data-id="${id}"]`);
-    if (row) {
-      row.style.transition = 'opacity 0.25s ease, transform 0.25s ease, max-height 0.3s ease';
-      row.style.opacity = '0';
-      row.style.transform = 'translateX(40px)';
-      row.style.maxHeight = row.offsetHeight + 'px';
-      row.style.overflow = 'hidden';
-      setTimeout(() => { row.style.maxHeight = '0'; row.style.padding = '0'; }, 150);
-    }
-
-    try {
-      await API.post(`payments/${id}/verify/`);
-      toast('Payment verified', 'success');
-      // Splice from local state
-      selectedIds.delete(id);
-      currentRows = currentRows.filter(r => String(r.id) !== String(id));
-      // Remove DOM row after animation
-      setTimeout(() => { if (row) row.remove(); }, 350);
-      // Auto-advance to next pending
-      highlightNextPending(id);
-      refreshRevenue();
-    } catch (e) {
-      toast(e.message || 'Verify failed', 'error');
-      // Rollback: restore row visibility
-      if (row) {
-        row.style.transition = 'opacity 0.15s ease, transform 0.15s ease, max-height 0.15s ease';
-        row.style.opacity = '1';
-        row.style.transform = 'translateX(0)';
-        row.style.maxHeight = '';
-        row.style.overflow = '';
-        row.style.padding = '';
-      }
-    }
+    if (!(await act(api.post(`payments/${id}/verify/`, {}), 'Payment confirmed.'))) return;
+    picked.delete(id);
+    await refresh();
+    const next = data.results.find((row) => toCheck(row) && row.id !== id);
+    if (next) open(next.id); else TOC.drawer.close();
   }
-
-  /** S5: Custom reject modal (replaces native prompt) */
-  async function reject(id) {
-    const reason = await promptRejectReason();
-    if (!reason) return;
-
-    // Optimistic: fade row out
-    const row = $(`#payments-tbody tr[data-id="${id}"]`);
-    if (row) {
-      row.style.transition = 'opacity 0.25s ease, transform 0.25s ease, max-height 0.3s ease';
-      row.style.opacity = '0';
-      row.style.transform = 'translateX(-40px)';
-      row.style.maxHeight = row.offsetHeight + 'px';
-      row.style.overflow = 'hidden';
-      setTimeout(() => { row.style.maxHeight = '0'; row.style.padding = '0'; }, 150);
-    }
-
-    try {
-      await API.post(`payments/${id}/reject/`, { reason });
-      toast('Payment rejected', 'info');
-      selectedIds.delete(id);
-      currentRows = currentRows.filter(r => String(r.id) !== String(id));
-      setTimeout(() => { if (row) row.remove(); }, 350);
-      highlightNextPending(id);
-      refreshRevenue();
-    } catch (e) {
-      toast(e.message || 'Reject failed', 'error');
-      if (row) {
-        row.style.transition = 'opacity 0.15s ease';
-        row.style.opacity = '1';
-        row.style.transform = 'translateX(0)';
-        row.style.maxHeight = '';
-        row.style.overflow = '';
-        row.style.padding = '';
-      }
-    }
+  async function withReason(id, path, ask, done) {
+    const reason = await TOC.ask(ask);
+    if (reason === null || !(await act(api.post(`payments/${id}/${path}/`, { reason }), done))) return;
+    TOC.drawer.close();
+    await refresh();
   }
+  const reject = (id) => withReason(id, 'reject', { title: 'Reject this payment?', message: 'The player is told why and can send it again.', confirmText: 'Reject', input: { label: 'What is wrong?', multiline: true } }, 'Payment rejected.');
+  const refund = (id) => withReason(id, 'refund', { title: 'Mark as refunded?', message: 'This only updates the record. Send the money back yourself.', confirmText: 'Mark as refunded', input: { label: 'Reason', multiline: true } }, 'Marked as refunded.');
 
   async function bulkVerify() {
-    if (!selectedIds.size) return;
-    const ids = Array.from(selectedIds);
-    var btn = $('[onclick*="bulkVerify"]');
-    var restore = withSpinner(btn);
-    try {
-      await API.post('payments/bulk-verify/', { ids: ids });
-      toast(`${ids.length} payments verified`, 'success');
-      // Optimistic: remove all verified rows
-      ids.forEach(id => {
-        const row = $(`#payments-tbody tr[data-id="${id}"]`);
-        if (row) {
-          row.style.transition = 'opacity 0.2s ease';
-          row.style.opacity = '0';
-          setTimeout(() => row.remove(), 250);
-        }
-      });
-      currentRows = currentRows.filter(r => !ids.includes(String(r.id)) && !ids.includes(r.id));
-      selectedIds.clear();
-      updateBulkBar();
-      refreshRevenue();
-    } catch (e) {
-      toast(e.message || 'Bulk verify failed', 'error');
-    } finally {
-      restore();
+    const ok = await TOC.ask({ title: `Confirm ${picked.size} payments?`, message: 'Do this only when you have seen the money for each one.', confirmText: 'Confirm them', danger: false });
+    const result = ok && await act(api.post('payments/bulk-verify/', { ids: [...picked] }), (answer) => answer.processed && `${answer.processed} of ${answer.total_requested} confirmed.`);
+    if (!result) return;
+    if (result.errors.length) TOC.toast(`${result.errors.length} could not be confirmed: ${result.errors[0].error}`, 'warning');
+    await reload();
+  }
+
+  /* ── Prize money and special prizes ── */
+
+  let bounties = [];
+  async function loadPrizes() {
+    const [pool, list] = await Promise.all([api.get('prize-pool/').catch(() => null), api.get('bounties/').catch(() => ({ results: [] }))]);
+    if (pool) {
+      const cut = (value, pct) => Number(value) > 0 && `−${money(value)} (${Number(pct)}%)`;
+      $('payments-pool').innerHTML = Number(pool.gross_prize_pool) > 0
+        ? `${TOC.facts([['Total', money(pool.gross_prize_pool)], ['Platform fee', cut(pool.platform_cut, pool.platform_fee_pct)], ['Organizer fee', cut(pool.organizer_cut, pool.organizer_fee_pct)],
+          ['Special prizes', Number(pool.bounty_allocation) > 0 && `−${money(pool.bounty_allocation)}`], ['For the winners', money(pool.distributable_pool)], ...pool.placements.map((item) => [`Place ${item.place}`, `${money(item.amount)} (${Number(item.percentage)}%)`])])}`
+        : TOC.empty('trophy', 'No prize money set');
     }
+    bounties = list.results || [];
+    $('payments-bounties').innerHTML = bounties.map((item) => `<div class="tc-row"><span class="tc-row__main"><strong>${esc(item.name)}</strong><small>${esc(item.is_assigned ? `Won by ${item.assigned_to}` : [item.bounty_type_display, item.sponsor_name].filter(Boolean).join(', '))}</small></span>
+      <strong class="tc-score">${money(item.prize_amount)}</strong>${item.is_assigned ? '' : `<button type="button" class="tc-btn is-sm" data-click="TOC.payments.pickWinner" data-click-args='["${esc(item.id)}"]'>Pick winner</button>
+      <button type="button" class="tc-icon-btn is-danger" aria-label="Delete ${esc(item.name)}" data-click="TOC.payments.deleteBounty" data-click-args='["${esc(item.id)}"]'><i data-lucide="trash-2" aria-hidden="true"></i></button>`}</div>`).join('')
+      || TOC.empty('award', 'No special prizes', 'For example best player or top scorer.');
+    TOC.icons();
   }
 
-  /* ─── Refund modal (S4-F6) ─────────────────────────────────── */
-  function openRefund(id, name, amount) {
-    $('#refund-payment-id').value = id;
-    $('#refund-modal-info').textContent = `Refund ৳${Number(amount).toLocaleString()} to ${name}`;
-    $('#refund-reason').value = '';
-    $('#modal-refund').classList.remove('hidden');
+  function newBounty() {
+    const option = ([value, label]) => `<option value="${value}">${label}</option>`;
+    TOC.drawer.open('Add a special prize', `<form id="bounty-form" class="tc-form" data-submit-action="TOC.payments.saveBounty">
+      <div class="tc-field"><label for="bounty-name">Name</label><input id="bounty-name" name="name" class="tc-input" required maxlength="200" placeholder="Best player"></div>
+      <div class="tc-form-row"><div class="tc-field"><label for="bounty-amount">Amount (৳)</label><input id="bounty-amount" name="prize_amount" type="number" min="1" step="0.01" class="tc-input" required></div>
+        <div class="tc-field"><label for="bounty-type">How it is won</label><select id="bounty-type" name="bounty_type" class="tc-input">${[['mvp', 'Best player'], ['stat_leader', 'Tops a stat'], ['community_vote', 'Fans vote'], ['special_achievement', 'Special moment'], ['custom', 'Something else']].map(option).join('')}</select></div></div>
+      <div class="tc-form-row"><div class="tc-field"><label for="bounty-source">Paid from</label><select id="bounty-source" name="source" class="tc-input">${[['prize_pool', 'The prize money'], ['sponsor', 'A sponsor'], ['platform', 'OwnLobby']].map(option).join('')}</select></div>
+        <div class="tc-field"><label for="bounty-sponsor">Sponsor (optional)</label><input id="bounty-sponsor" name="sponsor_name" class="tc-input" maxlength="200"></div></div>
+      <div class="tc-field"><label for="bounty-text">Description (optional)</label><textarea id="bounty-text" name="description" class="tc-input" rows="3"></textarea></div></form>`,
+    '<div class="tc-row__actions"><button type="submit" form="bounty-form" class="tc-btn tc-btn-primary">Add prize</button></div>');
   }
-
-  async function confirmRefund() {
-    const id = $('#refund-payment-id').value;
-    const reason = $('#refund-reason').value.trim();
-    if (!reason) { toast('Reason is required', 'error'); return; }
-    try {
-      await API.post(`payments/${id}/refund/`, { reason });
-      toast('Refund processed', 'success');
-      $('#modal-refund').classList.add('hidden');
-      refresh();
-      refreshRevenue();
-    } catch (e) {
-      toast(e.message || 'Refund failed', 'error');
-    }
-  }
-
-  /* ─── Proof viewer (S4-F2) ─────────────────────────────────── */
-  function viewProof(url) {
-    // Open in a new lightbox overlay
-    const overlay = document.createElement('div');
-    overlay.className = 'fixed inset-0 z-[120] flex items-center justify-center bg-scrim cursor-pointer';
-    overlay.onclick = () => overlay.remove();
-
-    if (url.toLowerCase().endsWith('.pdf')) {
-      overlay.innerHTML = `<iframe src="${url}" class="w-[90vw] h-[90vh] rounded-xl border border-dc-border"></iframe>`;
-    } else {
-      overlay.innerHTML = `<img src="${url}" class="max-w-[90vw] max-h-[90vh] rounded-xl border border-dc-border" alt="Payment proof">`;
-    }
-    document.body.appendChild(overlay);
-  }
-
-  /* ─── CSV export ────────────────────────────────────────────── */
-  async function exportCSV() {
-    try {
-      const res = await API.getRaw('payments/export/');
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `payments_${slug}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
-      toast('Export downloaded', 'success');
-    } catch (e) {
-      // Fallback: open in new tab
-      window.open(`/api/toc/${slug}/payments/export/`, '_blank');
-    }
-  }
-
-  /* ─── Prize Distribution (S4-F5) ───────────────────────────── */
-  async function refreshPrizePool() {
-    try {
-      const data = await API.get('prize-pool/');
-      renderPrizePool(data);
-    } catch (e) {
-      console.error('[payments] prize-pool error', e);
-      $('#prize-pool-panel').innerHTML = `<p class="text-dc-text text-sm text-center py-8">Unable to load prize pool data</p>`;
-    }
-  }
-
-  function renderPrizePool(d) {
-    const container = $('#prize-pool-panel');
-    if (!container) return;
-
-    const placements = d.placement_amounts || {};
-    const placementRows = Object.entries(placements).map(([k, v]) => {
-      const ordinal = k === '1' ? '1st' : k === '2' ? '2nd' : k === '3' ? '3rd' : `${k}th`;
-      const barPct = d.net_distributable > 0 ? ((v / d.net_distributable) * 100) : 0;
-      return `
-        <div class="flex items-center gap-3 group">
-          <span class="text-xs font-medium text-dc-text w-10 shrink-0">${ordinal}</span>
-          <div class="flex-1 bg-dc-panel rounded-full h-3 overflow-hidden border border-dc-border">
-            <div class="h-full rounded-full ${k === '1' ? 'bg-dc-warning' : k === '2' ? 'bg-dc-text' : 'bg-dc-warningBg'}" style="width: ${barPct}%"></div>
-          </div>
-          <span class="text-[13px] tabular-nums font-semibold text-dc-textBright w-20 text-right">৳${Number(v).toLocaleString()}</span>
-        </div>`;
-    }).join('');
-
-    container.innerHTML = `
-      <div class="grid grid-cols-2 gap-4 mb-4">
-        <div class="bg-dc-panel border border-dc-border rounded-lg p-3 text-center">
-          <p class="text-xs font-medium text-dc-text mb-1">Gross Pool</p>
-          <p class="tabular-nums font-semibold text-lg text-dc-textBright">৳${Number(d.gross_prize_pool || 0).toLocaleString()}</p>
-        </div>
-        <div class="bg-dc-panel border border-dc-border rounded-lg p-3 text-center">
-          <p class="text-xs font-medium text-dc-text mb-1">Net Distributable</p>
-          <p class="tabular-nums font-semibold text-lg text-dc-success">৳${Number(d.net_distributable || 0).toLocaleString()}</p>
-        </div>
-      </div>
-
-      <div class="flex flex-wrap gap-3 mb-4">
-        <div class="bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-center flex-1">
-          <p class="text-xs text-dc-text font-medium">Platform Fee</p>
-          <p class="tabular-nums text-[13px] text-dc-textBright">৳${Number(d.platform_fee || 0).toLocaleString()}</p>
-        </div>
-        <div class="bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-center flex-1">
-          <p class="text-xs text-dc-text font-medium">Organizer Fee</p>
-          <p class="tabular-nums text-[13px] text-dc-textBright">৳${Number(d.organizer_fee || 0).toLocaleString()}</p>
-        </div>
-        <div class="bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-center flex-1">
-          <p class="text-xs text-dc-text font-medium">Bounties</p>
-          <p class="tabular-nums text-[13px] text-dc-warning">৳${Number(d.bounty_total || 0).toLocaleString()}</p>
-        </div>
-      </div>
-
-      ${placementRows ? `<div class="space-y-2">${placementRows}</div>` : '<p class="text-dc-text text-[13px] text-center">No prize distribution configured</p>'}
-    `;
-  }
-
-  /* ─── Bounties (S4-F7) ─────────────────────────────────────── */
-  async function refreshBounties() {
-    try {
-      const data = await API.get('bounties/');
-      renderBounties(data.results || data);
-    } catch (e) {
-      console.error('[payments] bounties error', e);
-    }
-  }
-
-  function renderBounties(list) {
-    const container = $('#bounties-panel');
-    const counter = $('#bounty-count');
-    if (!container) return;
-
-    if (counter) {
-      counter.textContent = list.length;
-      counter.classList.toggle('hidden', list.length === 0);
-    }
-
-    if (!list.length) {
-      container.innerHTML = `
-        <div class="flex flex-col items-center justify-center py-8 text-center">
-          <i data-lucide="target" class="w-10 h-10 text-dc-text mb-3"></i>
-          <p class="text-sm text-dc-text">No bounties yet</p>
-          <p class="text-xs text-dc-text mt-1">Create custom bounties to reward exceptional plays</p>
-        </div>`;
-      if (typeof lucide !== 'undefined') lucide.createIcons();
-      return;
-    }
-
-    container.innerHTML = list.map(b => `
-      <div class="bg-dc-panel border border-dc-border rounded-xl p-4 hover:border-dc-border transition-colors group">
-        <div class="flex items-start justify-between mb-2">
-          <div>
-            <h4 class="text-sm font-semibold text-dc-textBright leading-tight">${esc(b.name)}</h4>
-            <span class="text-xs font-medium text-dc-text">${esc(bountyTypeLabels[b.bounty_type] || b.bounty_type)}</span>
-          </div>
-          <div class="flex items-center gap-1 opacity-0 group-hover:opacity-100 transition-opacity">
-            ${!b.is_assigned ? `
-              <button data-click="TOC.payments.openAssignBounty" data-click-args="['${b.id}']" title="Assign winner" class="tc-icon-btn"><i data-lucide="user-check" class="w-3 h-3"></i></button>
-              <button data-click="TOC.payments.deleteBounty" data-click-args="['${b.id}']" title="Delete" class="tc-icon-btn is-danger"><i data-lucide="trash-2" class="w-3 h-3"></i></button>
-            ` : `
-              <span class="text-xs font-medium text-dc-success">Assigned</span>
-            `}
-          </div>
-        </div>
-        ${b.description ? `<p class="text-xs text-dc-text line-clamp-2 mb-2">${esc(b.description)}</p>` : ''}
-        <div class="flex items-center justify-between mt-2">
-          <span class="tabular-nums font-semibold text-theme">${money(b.prize_amount, b.prize_currency)}</span>
-          <div class="flex items-center gap-2">
-            <span class="text-xs text-dc-text">${esc(b.source || '')}</span>
-            ${b.is_assigned && b.assigned_to_name ? `<span class="text-xs text-dc-textBright font-semibold">→ ${esc(b.assigned_to_name)}</span>` : ''}
-          </div>
-        </div>
-      </div>
-    `).join('');
-
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-  }
-
-  function openCreateBountyDrawer() {
-    const html = `
-      <div class="p-6 space-y-4">
-        <h3 class="font-semibold text-lg text-dc-textBright mb-1">Create Bounty</h3>
-        <div>
-          <label class="text-xs font-medium text-dc-text block mb-1">Name</label>
-          <input id="bounty-name" class="tc-input w-full" placeholder="e.g. MVP Award">
-        </div>
-        <div>
-          <label class="text-xs font-medium text-dc-text block mb-1">Type</label>
-          <select id="bounty-type" class="tc-input w-full">
-            <option value="mvp">MVP</option>
-            <option value="stat_leader">Stat Leader</option>
-            <option value="community_vote">Community Vote</option>
-            <option value="special_achievement">Special Achievement</option>
-            <option value="custom">Custom</option>
-          </select>
-        </div>
-        <div class="grid grid-cols-2 gap-3">
-          <div>
-            <label class="text-xs font-medium text-dc-text block mb-1">Amount</label>
-            <input id="bounty-amount" type="number" class="tc-input w-full" placeholder="0">
-          </div>
-          <div>
-            <label class="text-xs font-medium text-dc-text block mb-1">Source</label>
-            <select id="bounty-source" class="tc-input w-full">
-              <option value="prize_pool">Prize Pool</option>
-              <option value="sponsor">Sponsor</option>
-              <option value="platform">Platform</option>
-            </select>
-          </div>
-        </div>
-        <div>
-          <label class="text-xs font-medium text-dc-text block mb-1">Description</label>
-          <textarea id="bounty-desc" rows="2" class="tc-input w-full resize-none" placeholder="Optional description..."></textarea>
-        </div>
-        <div>
-          <label class="text-xs font-medium text-dc-text block mb-1">Sponsor Name <span class="text-dc-text">(if applicable)</span></label>
-          <input id="bounty-sponsor" class="tc-input w-full" placeholder="Sponsor name">
-        </div>
-        <button data-click="TOC.payments.confirmCreateBounty" class="tc-btn tc-btn-primary w-full mt-2">Create Bounty</button>
-      </div>`;
-
-    if (window.TOC?.openDrawer) {
-      window.TOC.openDrawer(html);
-    } else {
-      // fallback: inline modal
-      const modal = document.createElement('div');
-      modal.id = 'bounty-create-overlay';
-      modal.className = 'fixed inset-0 z-[110] flex items-center justify-center';
-      modal.innerHTML = `
-        <div class="absolute inset-0 bg-scrim" data-click="__removeById" data-click-args="[&quot;bounty-create-overlay&quot;]"></div>
-        <div class="bg-dc-surface border border-dc-border rounded-xl w-full max-w-md relative z-10 overflow-hidden">
-          <div class="h-1 w-full bg-accent"></div>
-          ${html}
-        </div>`;
-      document.body.appendChild(modal);
-    }
-  }
-
-  async function confirmCreateBounty() {
-    const name = $('#bounty-name')?.value?.trim();
-    const bounty_type = $('#bounty-type')?.value;
-    const prize_amount = parseFloat($('#bounty-amount')?.value) || 0;
-    const source = $('#bounty-source')?.value;
-    const description = $('#bounty-desc')?.value?.trim() || '';
-    const sponsor_name = $('#bounty-sponsor')?.value?.trim() || '';
-
-    if (!name) { toast('Name is required', 'error'); return; }
-    if (prize_amount <= 0) { toast('Amount must be positive', 'error'); return; }
-
-    try {
-      await API.post('bounties/', { name, bounty_type, prize_amount, source, description, sponsor_name });
-      toast('Bounty created', 'success');
-      // Close drawer / overlay
-      if (window.TOC?.closeDrawer) window.TOC.closeDrawer();
-      const overlay = document.getElementById('bounty-create-overlay');
-      if (overlay) overlay.remove();
-      refreshBounties();
-      refreshPrizePool();
-    } catch (e) {
-      toast(e.message || 'Create failed', 'error');
-    }
-  }
-
-  function openAssignBounty(bountyId) {
-    const FIELD = 'w-full bg-dc-panel border border-dc-border rounded-lg px-3 py-2 text-dc-textBright text-[13px] outline-none';
-    const body = `<div class="space-y-4 p-5">
-      <div>
-        <label class="text-xs font-medium text-dc-text block mb-1">Registration ID *</label>
-        <input id="assign-reg-id" type="text" class="tc-input ${FIELD}" placeholder="e.g. 42"></div>
-      <div>
-        <label class="text-xs font-medium text-dc-text block mb-1">Reason <span class="text-dc-text">(optional)</span></label>
-        <input id="assign-reg-reason" type="text" class="tc-input ${FIELD}" placeholder="e.g. Tournament MVP"></div>
-    </div>`;
-    const footer = `<div class="flex gap-3 p-4 pt-0">
-      <button data-click="TOC.payments._submitAssignBounty" data-click-args="['${bountyId}']" class="tc-btn tc-btn-primary flex-1">Assign Bounty</button>
-      <button data-click="TOC.drawer.close" class="tc-btn">Cancel</button>
-    </div>`;
-    TOC.drawer.open('Assign Bounty', body, footer);
-    setTimeout(() => document.getElementById('assign-reg-id')?.focus(), 50);
-  }
-
-  function _submitAssignBounty(bountyId) {
-    const registrationId = document.getElementById('assign-reg-id')?.value.trim();
-    const reason = document.getElementById('assign-reg-reason')?.value.trim() || '';
-    if (!registrationId) { TOC.toast('Registration ID is required', 'error'); return; }
+  async function saveBounty() {
+    const saved = await act(api.post('bounties/', Object.fromEntries(new FormData($('bounty-form')))), 'Prize added.');
+    if (!saved) return;
     TOC.drawer.close();
-    assignBounty(bountyId, registrationId, reason);
+    await loadPrizes();
+  }
+  async function pickWinner(id) {
+    const { participants = [] } = await api.get('checkin/');
+    TOC.drawer.open(`Who wins ${bounties.find((item) => item.id === id).name}?`, `<div class="tc-card tc-rows">${participants.map((player) => `<button type="button" class="tc-row" data-click="TOC.payments.giveBounty" data-click-args='["${esc(id)}", ${player.id}, "${esc(player.display_name)}"]'>
+      ${TOC.face(player.display_name, player.team_logo)}<span class="tc-row__main"><strong>${esc(player.display_name)}</strong></span></button>`).join('') || TOC.empty('users', 'No players yet')}</div>`);
+  }
+  async function giveBounty(id, registrationId, name) {
+    const reason = await TOC.ask({ title: `Give this prize to ${name}?`, message: 'The winner cannot be changed here afterwards.', confirmText: 'Give the prize', danger: false, input: { label: 'Why (optional)', required: false } });
+    if (reason === null || !(await act(api.post(`bounties/${id}/assign/`, { registration_id: registrationId, reason }), `${name} wins the prize.`))) return;
+    TOC.drawer.close();
+    await loadPrizes();
+  }
+  async function deleteBounty(id) {
+    if (await TOC.ask({ title: 'Delete this prize?', confirmText: 'Delete' }) && await act(api.delete(`bounties/${id}/`), 'Prize deleted.')) await loadPrizes();
   }
 
-  async function assignBounty(bountyId, registrationId, reason) {
-    try {
-      await API.post(`bounties/${bountyId}/assign/`, {
-        registration_id: registrationId,
-        reason: reason,
-      });
-      toast('Bounty assigned', 'success');
-      refreshBounties();
-    } catch (e) {
-      toast(e.message || 'Assign failed', 'error');
-    }
-  }
-
-  async function deleteBounty(bountyId) {
-    if (!confirm('Delete this bounty?')) return;
-    try {
-      await API.delete(`bounties/${bountyId}/`);
-      toast('Bounty deleted', 'success');
-      refreshBounties();
-      refreshPrizePool();
-    } catch (e) {
-      toast(e.message || 'Delete failed', 'error');
-    }
-  }
-
-  /* ─── Search debounce ──────────────────────────────────────── */
-  function _searchDebounce() {
-    clearTimeout(_searchTimer);
-    _searchTimer = setTimeout(() => { currentPage = 1; refresh(); }, 350);
-  }
-
-  /* ─── Smart Quick Verify ──────────────────────────────────── */
-  let _qvTimer = null;
-  let _qvCurrentPayment = null;
-
-  function _qvDebounce() {
-    clearTimeout(_qvTimer);
-    _qvTimer = setTimeout(() => qvSearch(), 400);
-  }
-
-  async function qvSearch() {
-    const input = $('#qv-input');
-    const resultBox = $('#qv-result');
-    const query = (input?.value || '').trim();
-
-    if (!query || query.length < 3) {
-      if (resultBox) { resultBox.classList.add('hidden'); resultBox.innerHTML = ''; }
-      _qvCurrentPayment = null;
-      return;
-    }
-
-    try {
-      // Use the existing payments API with search — it already supports txn_id and phone lookup
-      const qs = new URLSearchParams({ search: query, page_size: 5 });
-      const data = await API.get(`payments/?${qs}`);
-      const matches = (data.results || []).filter(p =>
-        p.status === 'pending' || p.status === 'submitted'
-      );
-
-      if (!resultBox) return;
-      resultBox.classList.remove('hidden');
-
-      if (!matches.length) {
-        _qvCurrentPayment = null;
-        resultBox.innerHTML = `
-          <div class="bg-dc-panel border border-dc-border rounded-xl p-4 flex items-center gap-3">
-            <div class="w-10 h-10 rounded-full bg-dc-dangerBg border border-dc-danger/30 flex items-center justify-center shrink-0">
-              <i data-lucide="search-x" class="w-5 h-5 text-dc-danger"></i>
-            </div>
-            <div>
-              <p class="text-[13px] font-semibold text-dc-textBright">No pending payment found</p>
-              <p class="text-xs text-dc-text mt-0.5">No unverified payment matches "<span class="text-dc-textBright tabular-nums">${query}</span>". Check the ID or number and try again.</p>
-            </div>
-          </div>`;
-        if (typeof lucide !== 'undefined') lucide.createIcons();
-        return;
-      }
-
-      // If only one match, auto-select it
-      if (matches.length === 1) {
-        _qvCurrentPayment = matches[0];
-        renderQvCard(matches[0], resultBox);
-      } else {
-        // Multiple matches — show a picker
-        _qvCurrentPayment = null;
-        resultBox.innerHTML = `
-          <div class="bg-dc-panel border border-dc-border rounded-xl overflow-hidden">
-            <div class="px-4 py-2 border-b border-dc-border bg-dc-panel">
-              <p class="text-xs font-medium text-dc-text">${matches.length} pending matches found — select one</p>
-            </div>
-            <div class="divide-y divide-dc-border max-h-[200px] overflow-y-auto">
-              ${matches.map(p => `
-                <button data-click="TOC.payments._qvSelect" data-click-args="[${p.id}]" class="w-full flex items-center gap-3 px-4 py-3 hover:bg-dc-panel transition-colors text-left">
-                  <div class="flex-1 min-w-0">
-                    <p class="text-[13px] font-semibold text-dc-textBright truncate">${p.participant_name || 'Unknown'}</p>
-                    <p class="text-xs text-dc-text tabular-nums">${p.transaction_id || '—'} · ${(p.method || '—').replace('_', ' ')}</p>
-                  </div>
-                  <div class="text-right shrink-0">
-                    ${money(p.amount, p.currency)}
-                    <div class="mt-0.5">${badge(p.status)}</div>
-                  </div>
-                </button>
-              `).join('')}
-            </div>
-          </div>`;
-      }
-
-      if (typeof lucide !== 'undefined') lucide.createIcons();
-    } catch (e) {
-      console.error('[payments] quick verify search error', e);
-      toast('Lookup failed', 'error');
-    }
-  }
-
-  function _qvSelect(paymentId) {
-    // Find from last search results by re-fetching (we don't cache multi-match)
-    // Instead just call the single API with that id's search
-    const match = currentRows.find(r => r.id === paymentId || String(r.id) === String(paymentId));
-    if (match) {
-      _qvCurrentPayment = match;
-      const resultBox = $('#qv-result');
-      if (resultBox) renderQvCard(match, resultBox);
-      return;
-    }
-    // Fallback: search again by ID
-    API.get(`payments/?search=${paymentId}&page_size=1`).then(data => {
-      const p = (data.results || [])[0];
-      if (p) {
-        _qvCurrentPayment = p;
-        const resultBox = $('#qv-result');
-        if (resultBox) renderQvCard(p, resultBox);
-      }
-    });
-  }
-
-  function renderQvCard(p, container) {
-    const proofHtml = p.proof_url
-      ? (p.proof_url.toLowerCase().endsWith('.pdf')
-          ? `<div class="w-full bg-dc-panel rounded-xl border border-dc-border p-4 flex flex-col items-center gap-2">
-               <i data-lucide="file-text" class="w-8 h-8 text-dc-info"></i>
-               <a href="${p.proof_url}" target="_blank" class="text-[13px] text-dc-info underline">View PDF Proof</a>
-             </div>`
-          : `<div class="relative group/qvproof">
-               <img src="${p.proof_url}" alt="Payment proof" class="w-full max-h-[280px] object-contain rounded-xl border border-dc-border bg-dc-panel cursor-pointer"
-                    data-click="TOC.payments.viewProof" data-click-args="['${p.proof_url}']" loading="lazy"
-                    data-fallback-text="Failed to load proof image">
-               <div class="absolute top-2 right-2 opacity-0 group-hover/qvproof:opacity-100 transition-opacity">
-                 <button data-click="TOC.payments.viewProof" data-click-args="['${p.proof_url}']" class="tc-icon-btn" title="Enlarge">
-                   <i data-lucide="maximize-2" class="w-3.5 h-3.5"></i>
-                 </button>
-               </div>
-             </div>`)
-      : `<div class="w-full bg-dc-panel rounded-xl border border-dc-border p-6 flex flex-col items-center gap-2">
-           <i data-lucide="image-off" class="w-8 h-8 text-dc-text"></i>
-           <p class="text-xs text-dc-text">No proof submitted</p>
-         </div>`;
-
-    container.innerHTML = `
-      <div class="bg-dc-panel border border-dc-border rounded-xl overflow-hidden">
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-0">
-          <div class="p-5 space-y-4 border-r border-dc-border">
-            <div class="flex items-start justify-between">
-              <div>
-                <p class="text-sm font-semibold text-dc-textBright">${p.participant_name || 'Unknown'}</p>
-                <p class="text-xs text-dc-text tabular-nums mt-0.5">${p.username || ''}</p>
-              </div>
-              ${badge(p.status)}
-            </div>
-
-            <div class="grid grid-cols-2 gap-3">
-              <div class="bg-dc-panel border border-dc-border rounded-lg p-2.5">
-                <p class="text-xs font-medium text-dc-text">Amount</p>
-                <p class="tabular-nums font-semibold text-base text-dc-textBright mt-0.5">৳${Number(p.amount || 0).toLocaleString()}</p>
-              </div>
-              <div class="bg-dc-panel border border-dc-border rounded-lg p-2.5">
-                <p class="text-xs font-medium text-dc-text">Method</p>
-                <p class="text-[13px] font-medium text-dc-textBright mt-0.5">${(p.method || '—').replace('_', ' ')}</p>
-              </div>
-            </div>
-
-            <div class="space-y-2">
-              <div class="flex items-center justify-between py-1.5 border-b border-dc-border">
-                <span class="text-xs font-medium text-dc-text">TXN ID</span>
-                <span class="text-[13px] tabular-nums text-dc-textBright">${p.transaction_id || '—'}</span>
-              </div>
-              <div class="flex items-center justify-between py-1.5 border-b border-dc-border">
-                <span class="text-xs font-medium text-dc-text">Reg #</span>
-                <span class="text-[13px] tabular-nums text-dc-textBright">${p.registration_number || '—'}</span>
-              </div>
-              <div class="flex items-center justify-between py-1.5 border-b border-dc-border">
-                <span class="text-xs font-medium text-dc-text">Submitted</span>
-                <span class="text-[13px] tabular-nums text-dc-text">${fmtDate(p.submitted_at)}</span>
-              </div>
-              ${p.payer_account_number ? `
-              <div class="flex items-center justify-between py-1.5 border-b border-dc-border">
-                <span class="text-xs font-medium text-dc-text">Sender #</span>
-                <span class="text-[13px] tabular-nums text-dc-textBright">${p.payer_account_number}</span>
-              </div>` : ''}
-            </div>
-
-            <div class="flex items-center gap-2 pt-2">
-              <button data-click="TOC.payments.qvVerify" data-cap-require="approve_payments" class="tc-btn flex-1">
-                <i data-lucide="check-circle" class="w-4 h-4"></i> Verify
-              </button>
-              <button data-click="TOC.payments.qvReject" data-cap-require="approve_payments" class="tc-btn is-danger flex-1">
-                <i data-lucide="x-circle" class="w-4 h-4"></i> Reject
-              </button>
-            </div>
-          </div>
-
-          <div class="p-5 flex flex-col">
-            <p class="text-xs font-medium text-dc-text mb-3">Payment Proof</p>
-            ${proofHtml}
-          </div>
-        </div>
-      </div>`;
-
-    if (typeof lucide !== 'undefined') lucide.createIcons();
-  }
-
-  /** Quick Verify — verify the currently selected payment */
-  async function qvVerify() {
-    if (!_qvCurrentPayment) { toast('No payment selected', 'error'); return; }
-    const id = _qvCurrentPayment.id;
-
-    try {
-      await API.post(`payments/${id}/verify/`);
-      toast(`Payment #${_qvCurrentPayment.registration_number || id} verified`, 'success');
-
-      // Reset quick verify panel
-      _qvCurrentPayment = null;
-      const input = $('#qv-input');
-      const resultBox = $('#qv-result');
-      if (input) { input.value = ''; input.focus(); }
-      if (resultBox) { resultBox.classList.add('hidden'); resultBox.innerHTML = ''; }
-
-      // Splice from table if visible
-      currentRows = currentRows.filter(r => String(r.id) !== String(id));
-      const row = $(`#payments-tbody tr[data-id="${id}"]`);
-      if (row) {
-        row.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
-        row.style.opacity = '0';
-        row.style.transform = 'translateX(40px)';
-        setTimeout(() => row.remove(), 300);
-      }
-
-      refreshRevenue();
-    } catch (e) {
-      toast(e.message || 'Verify failed', 'error');
-    }
-  }
-
-  /** Quick Verify — reject the currently selected payment */
-  async function qvReject() {
-    if (!_qvCurrentPayment) { toast('No payment selected', 'error'); return; }
-    const id = _qvCurrentPayment.id;
-    const reason = await promptRejectReason();
-    if (!reason) return;
-
-    try {
-      await API.post(`payments/${id}/reject/`, { reason });
-      toast(`Payment #${_qvCurrentPayment.registration_number || id} rejected`, 'info');
-
-      // Reset quick verify panel
-      _qvCurrentPayment = null;
-      const input = $('#qv-input');
-      const resultBox = $('#qv-result');
-      if (input) { input.value = ''; input.focus(); }
-      if (resultBox) { resultBox.classList.add('hidden'); resultBox.innerHTML = ''; }
-
-      // Splice from table if visible
-      currentRows = currentRows.filter(r => String(r.id) !== String(id));
-      const row = $(`#payments-tbody tr[data-id="${id}"]`);
-      if (row) {
-        row.style.transition = 'opacity 0.25s ease, transform 0.25s ease';
-        row.style.opacity = '0';
-        row.style.transform = 'translateX(-40px)';
-        setTimeout(() => row.remove(), 300);
-      }
-
-      refreshRevenue();
-    } catch (e) {
-      toast(e.message || 'Reject failed', 'error');
-    }
-  }
-
-  /* ─── Init ─────────────────────────────────────────────────── */
-  function init() {
-    refreshRevenue();
-    refresh();
-    refreshPrizePool();
-    refreshBounties();
-    // S5: Auto-focus search field for rapid keyboard-driven workflow
-    setTimeout(() => {
-      const searchInput = $('#pay-filter-search');
-      if (searchInput) searchInput.focus();
-    }, 80);
-  }
-
-  /* ─── export ───────────────────────────────────────────────── */
-  window.TOC = window.TOC || {};
-  window.TOC.payments = {
-    init,
-    refresh,
-    refreshRevenue,
-    refreshPrizePool,
-    refreshBounties,
-    goPage,
-    verify,
-    reject,
-    openRefund,
-    confirmRefund,
-    bulkVerify,
-    exportCSV,
-    viewProof,
-    toggleRow,
-    toggleSelectAll,
-    openCreateBountyDrawer,
-    confirmCreateBounty,
-    openAssignBounty, _submitAssignBounty,
-    deleteBounty,
-    highlightNextPending,
-    _searchDebounce,
-    // Smart Quick Verify
-    qvSearch,
-    qvVerify,
-    qvReject,
-    _qvDebounce,
-    _qvSelect,
-  };
-
-  /* Auto-init when payments tab is activated */
-  document.addEventListener('toc:tab-changed', function (e) {
-    if (e.detail?.tab === 'payments') init();
+  $('payments-list').addEventListener('change', ({ target }) => {
+    if (!target.dataset.pick) return;
+    picked[target.checked ? 'add' : 'delete'](Number(target.dataset.pick));
+    renderBulk();
   });
+  $('payments-filter').addEventListener('click', (event) => {
+    const item = event.target.closest('[data-filter]');
+    if (!item) return;
+    filter = item.dataset.filter;
+    $('payments-filter').querySelectorAll('button').forEach((other) => other.setAttribute('aria-pressed', other === item));
+    reload();
+  });
+  let typing;
+  $('payments-find').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(reload, 300); });
 
+  TOC.payments = {
+    refresh, open, verify, reject, refund, bulkVerify, newBounty, saveBounty, pickWinner, giveBounty, deleteBounty,
+    clearPicked: () => { picked.clear(); render(); },
+    goPage: (to) => { page = to; window.scrollTo(0, 0); return refresh(); },
+  };
+  TOC.screen('payments', ({ background } = {}) => { refresh(); if (!background) loadPrizes(); });
 })();

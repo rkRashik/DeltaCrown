@@ -48,7 +48,6 @@ urlpatterns = [
     path('<slug:slug>/participants/', participants.ParticipantListView.as_view(), name='participants'),
     path('<slug:slug>/participants/bulk-action/', participants.BulkActionView.as_view(), name='participants-bulk-action'),
     path('<slug:slug>/participants/export/', participants.ExportCSVView.as_view(), name='participants-export'),
-    path('<slug:slug>/participants/import/', participants.ImportCSVView.as_view(), name='participants-import'),
     path('<slug:slug>/participants/system-checks/', participants.SystemChecksView.as_view(), name='participants-system-checks'),
     path('<slug:slug>/participants/verification-policy/', participants.VerificationPolicyView.as_view(), name='participants-verification-policy'),
     path('<slug:slug>/participants/<int:pk>/', participants.ParticipantDetailView.as_view(), name='participant-detail'),
@@ -243,11 +242,8 @@ urlpatterns = [
     # ── Announcements (S8-B7 comms) ──
     path('<slug:slug>/announcements/', announcements.AnnouncementListView.as_view(), name='announcements'),
     path('<slug:slug>/announcements/<int:pk>/', announcements.AnnouncementDetailView.as_view(), name='announcement-detail'),
-    path('<slug:slug>/announcements/broadcast/', announcements.AnnouncementBroadcastView.as_view(), name='announcements-broadcast'),
-    path('<slug:slug>/announcements/automation/', announcements.AnnouncementAutomationView.as_view(), name='announcements-automation'),
 
     # ── Quick Comms (S8-B8) ──
-    path('<slug:slug>/announcements/quick-comms/', announcements.QuickCommsView.as_view(), name='announcements-quick-comms'),
 
     # ── Stats Summary (S9-B1) ──
     path('<slug:slug>/stats/', stats.StatsOverviewView.as_view(), name='stats-overview'),
@@ -278,10 +274,6 @@ urlpatterns = [
     path('<slug:slug>/permissions/', rbac.PermissionsView.as_view(), name='permissions'),
 
     # ── DeltaCoin Economy (S10-B3 / B4) ──
-    path('<slug:slug>/economy/balance/<int:user_id>/', rbac.DeltaCoinBalanceView.as_view(), name='deltacoin-balance'),
-    path('<slug:slug>/economy/transactions/<int:user_id>/', rbac.DeltaCoinTransactionsView.as_view(), name='deltacoin-transactions'),
-    path('<slug:slug>/economy/entry-fee/', rbac.EntryFeeView.as_view(), name='entry-fee'),
-    path('<slug:slug>/economy/distribute-prize/', rbac.PrizeDistributeView.as_view(), name='distribute-prize'),
 
     # ── Audit Log (S11-B2) ──
     path('<slug:slug>/audit-log/', audit.AuditLogView.as_view(), name='audit-log'),
@@ -309,10 +301,6 @@ urlpatterns = [
     path('<slug:slug>/streams/stations/', streams.StreamsStationView.as_view(), name='streams-station'),
     path('<slug:slug>/streams/stations/<str:pk>/', streams.StreamsStationDetailView.as_view(), name='streams-station-detail'),
     path('<slug:slug>/streams/assign/', streams.StreamsAssignView.as_view(), name='streams-assign'),
-    path('<slug:slug>/streams/vods/', streams.StreamsVodView.as_view(), name='streams-vod'),
-    path('<slug:slug>/streams/vods/<str:pk>/', streams.StreamsVodDetailView.as_view(), name='streams-vod-detail'),
-    path('<slug:slug>/streams/overlay/<int:match_id>/', streams.StreamsOverlayView.as_view(), name='streams-overlay'),
-    path('<slug:slug>/streams/overlay-key/', streams.StreamsOverlayKeyView.as_view(), name='streams-overlay-key'),
 
     # ── Analytics & Insights (Sprint 28) ──
     path('<slug:slug>/analytics/', analytics.AnalyticsDashboardView.as_view(), name='analytics'),
@@ -328,12 +316,6 @@ urlpatterns = [
 
     # ── Lobby / Server Management (Sprint 28) ──
     path('<slug:slug>/lobby/', lobby.LobbyDashboardView.as_view(), name='lobby'),
-    path('<slug:slug>/lobby/servers/', lobby.LobbyServerView.as_view(), name='lobby-server'),
-    path('<slug:slug>/lobby/servers/<str:pk>/', lobby.LobbyServerDetailView.as_view(), name='lobby-server-detail'),
-    path('<slug:slug>/lobby/create/', lobby.LobbyCreateView.as_view(), name='lobby-create'),
-    path('<slug:slug>/lobby/close/', lobby.LobbyCloseView.as_view(), name='lobby-close'),
-    path('<slug:slug>/lobby/chat/', lobby.LobbyChatView.as_view(), name='lobby-chat'),
-    path('<slug:slug>/lobby/chat/<int:match_id>/', lobby.LobbyChatDetailView.as_view(), name='lobby-chat-detail'),
     path('<slug:slug>/lobby/config/', lobby.LobbyConfigView.as_view(), name='lobby-config'),
 
     # ── Rules & Info (Sprint 28) ──
@@ -354,19 +336,11 @@ urlpatterns = [
     path('<slug:slug>/rosters/remove-player/', rosters.RostersRemovePlayerView.as_view(), name='rosters-remove-player'),
     path('<slug:slug>/rosters/add-player/', rosters.RostersAddPlayerView.as_view(), name='rosters-add-player'),
     path('<slug:slug>/rosters/config/', rosters.RostersConfigView.as_view(), name='rosters-config'),
-    path('<slug:slug>/rosters/lineup/', rosters.RostersLineupView.as_view(), name='rosters-lineup'),
-    path('<slug:slug>/rosters/eligibility/<int:team_id>/', rosters.RostersEligibilityView.as_view(), name='rosters-eligibility'),
 
     # ── Notifications Center (Sprint 28) ──
     path('<slug:slug>/notifications/', notif_views.NotificationsDashboardView.as_view(), name='notifications'),
-    path('<slug:slug>/notifications/templates/', notif_views.NotificationsTemplateView.as_view(), name='notifications-template'),
-    path('<slug:slug>/notifications/templates/<str:template_id>/', notif_views.NotificationsTemplateDetailView.as_view(), name='notifications-template-detail'),
-    path('<slug:slug>/notifications/send/', notif_views.NotificationsSendView.as_view(), name='notifications-send'),
-    path('<slug:slug>/notifications/schedule/', notif_views.NotificationsScheduleView.as_view(), name='notifications-schedule'),
-    path('<slug:slug>/notifications/cancel/<str:scheduled_id>/', notif_views.NotificationsCancelView.as_view(), name='notifications-cancel'),
-    path('<slug:slug>/notifications/auto-rules/', notif_views.NotificationsAutoRulesView.as_view(), name='notifications-auto-rules'),
-    path('<slug:slug>/notifications/channels/', notif_views.NotificationsChannelsView.as_view(), name='notifications-channels'),
-    path('<slug:slug>/notifications/team-message/', notif_views.NotificationsTeamMessageView.as_view(), name='notifications-team-message'),
+    path('<slug:slug>/notifications/email/', notif_views.NotificationsEmailView.as_view(), name='notifications-email'),
+    path('<slug:slug>/notifications/messages/<slug:event>/', notif_views.NotificationsMessageView.as_view(), name='notifications-message'),
 
     # ── Media Submissions (Share Clips) ──
     path('<slug:slug>/clips/', clips.TOCClipsDashboardView.as_view(), name='clips'),

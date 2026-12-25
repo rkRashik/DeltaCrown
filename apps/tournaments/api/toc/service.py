@@ -28,6 +28,7 @@ from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.models.payment_verification import PaymentVerification
 from apps.tournaments.models import AuditLog
 from apps.tournaments.api.toc.announcements_service import TOCAnnouncementsService
+from apps.tournaments.api.toc.audit_service import describe_action
 from apps.tournaments.services.command_center_service import CommandCenterService
 from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
 
@@ -152,7 +153,7 @@ class TOCService:
 
         # S30: Inline quick stats + recent activity to avoid overview fan-out calls
         quick_stats = cls._build_quick_stats(tournament, reg_stats, match_stats)
-        activity_log = cls._get_recent_activity(tournament, limit=25)
+        activity_log = cls._get_recent_activity(tournament)
         tournament_feed = TOCAnnouncementsService.list_announcements(tournament=tournament)[:12]
         t_final = time.perf_counter()
 
@@ -1353,7 +1354,7 @@ class TOCService:
         }
 
     @classmethod
-    def _get_recent_activity(cls, tournament: Tournament, limit: int = 25) -> List[Dict[str, Any]]:
+    def _get_recent_activity(cls, tournament: Tournament, limit: int = 6) -> List[Dict[str, Any]]:
         """Return lightweight activity log entries for overview without extra API request."""
         rows = list(
             AuditLog.objects
@@ -1368,6 +1369,7 @@ class TOCService:
             items.append({
                 'id': row.get('id'),
                 'action': row.get('action'),
+                'summary': describe_action(row.get('action'), metadata.get('detail'))[0],
                 'username': row.get('user__username') or 'system',
                 'detail': metadata.get('detail') if isinstance(metadata.get('detail'), dict) else {},
                 'created_at': row.get('timestamp').isoformat() if row.get('timestamp') else '',

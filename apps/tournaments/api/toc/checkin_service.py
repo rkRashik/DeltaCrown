@@ -202,6 +202,7 @@ class TOCCheckinService:
             "config": {
                 "open": checkin_open,
                 "is_open": checkin_open,
+                "was_opened": bool(checkin_config.get("opened_at")),
                 "checkin_required": checkin_required,
                 "deadline": checkin_deadline,
                 "auto_dq": auto_dq_enabled,
@@ -327,7 +328,10 @@ class TOCCheckinService:
         config = tournament.config or {}
         checkin = config.get("checkin", {})
         if checkin.get("is_open"):
-            return {"error": "Check-in is still open. Close it before running auto-DQ."}
+            return {"error": "Check-in is still open. Close it first."}
+        if not checkin.get("opened_at"):
+            # Nobody could check in, so everyone would be marked as a no-show.
+            return {"error": "Check-in was never opened, so no one can be removed for missing it."}
 
         not_checked_in = Registration.objects.filter(
             tournament=tournament,

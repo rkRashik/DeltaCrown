@@ -12,6 +12,7 @@
     {% include "partials/brand_head.html" %}
     {% block styles %}{% endblock %}
     <link rel="stylesheet" href="{% static 'dist/toc.css' %}?v={{ STATIC_VERSION }}">
+    {% if 'full_access' not in user_capabilities %}<style nonce="{{ request.csp_nonce }}">[data-cap-require]{% for cap in user_capabilities %}:not([data-cap-require="{{ cap }}"]){% endfor %} { display: none !important; }</style>{% endif %}
 </head>
 <body class="toc-workspace {% block body_class %}{% endblock %}" data-game="{{ game_slug }}">
     <a class="tc-skip" href="#toc-viewport">Skip to content</a>

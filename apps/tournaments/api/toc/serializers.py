@@ -392,7 +392,7 @@ class BountyCreateInputSerializer(serializers.Serializer):
 
 class BountyAssignInputSerializer(serializers.Serializer):
     """Input for assigning a bounty."""
-    user_id = serializers.IntegerField()
+    user_id = serializers.IntegerField(required=False, allow_null=True)
     registration_id = serializers.IntegerField(required=False, allow_null=True)
     reason = serializers.CharField(required=False, default='', allow_blank=True)
 

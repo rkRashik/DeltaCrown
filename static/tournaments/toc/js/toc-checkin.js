@@ -1,505 +1,144 @@
 /**
- * TOC Check-in Module — Sprint 29 (full redesign)
- *
- * Features:
- * - Progress ring with animated percentage
- * - Live countdown timer to deadline
- * - Enriched participant cards (team logos, player counts, colors)
- * - Search + filter chips (Checked In / Pending / All)
- * - Bulk force check-in
- * - Per-round match check-in display
+ * TOC Check-in: open and close check-in, see who is ready, and check people in by hand.
+ * Data: GET /api/toc/<slug>/checkin/
  */
 ;(function () {
   'use strict';
 
-  const API = window.TOC?.api;
-  const slug = window.TOC?.slug;
-  if (!API || !slug) return;
+  const TOC = window.TOC;
+  const { api, esc, act } = TOC;
+  const $ = (id) => document.getElementById(id);
+  if (!$('view-checkin')) return;
 
-  const $ = (sel) => document.querySelector(sel);
-  function toast(msg, type) { if (window.TOC?.toast) window.TOC.toast(msg, type); }
-  function esc(s) { const d = document.createElement('div'); d.textContent = s ?? ''; return d.innerHTML; }
-  function refreshIcons() { if (typeof lucide !== 'undefined') lucide.createIcons(); }
+  let players = [];
+  let config = null;
+  let filter = 'all';
+  let secondsLeft = 0;
+  let clock = null;
 
-  /** Disable a button, add a spinner, and restore on done. Returns a restore function. */
-  function withSpinner(btn) {
-    if (!btn) return function() {};
-    const orig = btn.innerHTML;
-    btn.disabled = true;
-    btn.classList.add('opacity-50', 'pointer-events-none');
-    btn.innerHTML = '<span class="inline-block w-4 h-4 border-2 border-current border-t-transparent rounded-full animate-spin mr-1"></span>' + orig;
-    return function() {
-      btn.disabled = false;
-      btn.classList.remove('opacity-50', 'pointer-events-none');
-      btn.innerHTML = orig;
-    };
+  function render(data) {
+    const first = !config;
+    const counts = data.summary || {};
+    players = data.participants || [];
+    config = data.config || {};
+    const on = config.checkin_required !== false;
+
+    $('checkin-off').hidden = on;
+    $('checkin-state').textContent = !on ? 'Off' : config.open ? 'Open' : 'Closed';
+    $('checkin-done').textContent = counts.checked_in || 0;
+    $('checkin-total').textContent = `of ${counts.total || 0} players`;
+    $('checkin-waiting').textContent = counts.pending || 0;
+    startClock(on && config.open ? counts.time_remaining || 0 : 0, on);
+
+    const waiting = counts.pending || 0;
+    $('checkin-actions').innerHTML = !on ? '' : config.open
+      ? `${waiting ? '<button type="button" class="tc-btn" data-click="TOC.checkin.blastReminder"><i data-lucide="bell" aria-hidden="true"></i>Remind players</button>' : ''}
+         <button type="button" class="tc-btn tc-btn-primary" data-click="TOC.checkin.closeCheckin">Close check-in</button>`
+      : `${config.was_opened && waiting ? '<button type="button" class="tc-btn is-danger" data-click="TOC.checkin.autoDQ">Remove no-shows</button>' : ''}
+         <button type="button" class="tc-btn tc-btn-primary" data-click="TOC.checkin.openCheckin">Open check-in</button>`;
+
+    // Keep what the organizer is typing when the screen refreshes itself.
+    if (first || !$('checkin-rules').contains(document.activeElement)) fillRules();
+    renderRounds(data.round_checkin || []);
+    renderPlayers();
+    TOC.icons();
   }
 
-  let dashData = null;
-  let allParticipants = [];
-  let searchQuery = '';
-  let filterMode = 'all';   // 'all' | 'checked' | 'pending'
-  let countdownInterval = null;
+  function fillRules() {
+    $('checkin-required').checked = config.checkin_required !== false;
+    $('checkin-per-round').checked = !!config.per_round;
+    $('checkin-auto-dq').checked = !!config.auto_dq;
+    $('checkin-window').value = config.window_minutes || 15;
+    $('checkin-closes').value = config.check_in_closes_minutes_before || 0;
+  }
 
-  /* ─────────────────────────── Data fetch ─────────────────────────── */
+  function startClock(seconds, on) {
+    clearInterval(clock);
+    secondsLeft = seconds;
+    const show = () => {
+      const minutes = Math.floor(secondsLeft / 60);
+      $('checkin-clock').textContent = secondsLeft > 0 ? `${minutes}:${String(secondsLeft % 60).padStart(2, '0')} left`
+        : !on ? 'not used in this event' : config.open ? 'time is up' : config.was_opened ? 'finished' : 'not opened yet';
+      if (secondsLeft-- <= 0) clearInterval(clock);
+    };
+    show();
+    if (secondsLeft > 0) clock = setInterval(show, 1000);
+  }
+
+  function renderRounds(matches) {
+    $('checkin-rounds').hidden = !matches.length;
+    const side = (match, key) => match[`${key}_checked_in`]
+      ? `<span class="tc-badge is-good">${esc(match[`${key}_name`])}</span>`
+      : `<button type="button" class="tc-btn is-sm" data-click="TOC.checkin.forceMatchCheckin" data-click-args='[${match.match_id}, "${key}"]'>Check in ${esc(match[`${key}_name`])}</button>`;
+    $('checkin-rounds-list').innerHTML = matches.map((match) => `<div class="tc-row"><span class="tc-row__icon">M${esc(match.match_number)}</span>
+      <span class="tc-row__main"><strong>${esc(match.p1_name)} vs ${esc(match.p2_name)}</strong></span><span class="tc-row__actions">${side(match, 'p1')}${side(match, 'p2')}</span></div>`).join('');
+  }
+
+  function renderPlayers() {
+    const query = $('checkin-find').value.trim().toLowerCase();
+    const list = players.filter((player) => (filter === 'all' || player.checked_in === (filter === 'done'))
+      && `${player.display_name} ${player.username} ${player.team_name}`.toLowerCase().includes(query));
+    $('checkin-list').innerHTML = list.map((player) => {
+      const detail = player.team_id ? [player.team_tag, player.player_count && `${player.player_count} players`].filter(Boolean).join(', ') : `@${player.username}`;
+      return `<div class="tc-row">${TOC.face(player.display_name, player.team_logo)}<span class="tc-row__main"><strong>${esc(player.display_name)}</strong><small>${esc(detail)}</small></span>
+        ${player.checked_in ? `<span class="tc-badge is-good"><i data-lucide="check" aria-hidden="true"></i>${player.checked_in_at ? esc(TOC.time.formatTime(player.checked_in_at, { hour: 'numeric', minute: '2-digit' })) : 'Checked in'}</span>`
+    : config.checkin_required === false ? '' : `<button type="button" class="tc-btn is-sm" data-click="TOC.checkin.forceCheckin" data-click-args="[${player.id}]">Check in</button>`}</div>`;
+    }).join('') || (players.length ? TOC.empty('search', 'Nobody matches') : TOC.empty('users', 'No players yet', 'Confirmed players show up here.'));
+    TOC.icons();
+  }
 
   async function refresh() {
     try {
-      const data = await API.get('checkin/');
-      dashData = data;
-      allParticipants = data.participants || [];
-      renderAll(data);
+      render(await api.get('checkin/'));
     } catch (e) {
-      console.error('[checkin] fetch error', e);
+      if (!config) TOC.failed($('checkin-list'), e);
     }
   }
-
-  function renderAll(data) {
-    renderStats(data);
-    renderConfig(data.config || {});
-    renderProgressRing(data.summary || {});
-    renderCountdown(data.summary || {}, data.config || {});
-    renderFilterBar();
-    renderParticipants(allParticipants);
-    renderRoundCheckin(data.round_checkin || []);
-    updateStatusButtons(data.config || {});
+  async function run(request, done) {
+    const result = await act(request, done);
+    await refresh();
+    return result;
   }
 
-  /* ─────────────────────────── Stats bar ──────────────────────────── */
+  const openCheckin = () => run(api.post('checkin/open/', { window_minutes: config.window_minutes || 15 }), 'Check-in is open. Players were told.');
+  const closeCheckin = () => run(api.post('checkin/close/', {}), 'Check-in is closed.');
+  const forceCheckin = (id) => run(api.post('checkin/force/', { participant_id: id }), 'Checked in.');
+  const forceMatchCheckin = (matchId, side) => run(api.post('checkin/force-match/', { match_id: matchId, side }), 'Checked in.');
 
-  function renderStats(data) {
-    const s = data.summary || {};
-    const el = (id, v) => { const e = $(`#checkin-stat-${id}`); if (e) e.textContent = v; };
-    el('checked', s.checked_in || 0);
-    el('pending', s.pending || 0);
-    el('missing', s.not_checked_in || 0);
-    el('total', s.total || 0);
-    if (data.config?.checkin_required === false) {
-      el('status', 'Not Required');
-    } else {
-      el('status', data.config?.open ? 'Open' : 'Closed');
-    }
+  async function autoDQ() {
+    const count = players.filter((player) => !player.checked_in).length;
+    const ok = await TOC.ask({ title: `Remove ${count} no-shows?`, message: 'Everyone who did not check in loses their place in this event.', confirmText: 'Remove them' });
+    if (ok) await run(api.post('checkin/auto-dq/', {}), (result) => `${result.dq_count} players removed.`);
   }
-
-  /* ─────────────────────── Progress ring ──────────────────────────── */
-
-  function renderProgressRing(summary) {
-    const container = $('#checkin-progress-ring');
-    if (!container) return;
-
-    const pct = summary.pct || 0;
-    const radius = 44;
-    const circ = 2 * Math.PI * radius;
-    const offset = circ - (pct / 100) * circ;
-    const color = pct >= 80 ? 'var(--color-dc-success, #22c55e)' : pct >= 50 ? 'var(--color-dc-warning, #f59e0b)' : 'var(--color-dc-danger, #ef4444)';
-
-    container.innerHTML = `
-      <div class="flex items-center gap-4">
-        <svg viewBox="0 0 100 100" class="w-20 h-20 shrink-0 -rotate-90">
-          <circle cx="50" cy="50" r="${radius}" fill="none" stroke="rgba(255,255,255,0.06)" stroke-width="8"/>
-          <circle cx="50" cy="50" r="${radius}" fill="none" stroke="${color}" stroke-width="8"
-            stroke-dasharray="${circ}" stroke-dashoffset="${offset}" stroke-linecap="round"
-            class="transition-all duration-700"/>
-        </svg>
-        <div>
-          <div class="text-2xl font-semibold text-dc-textBright">${pct}%</div>
-          <div class="text-xs text-dc-text">${summary.checked_in || 0} / ${summary.total || 0} checked in</div>
-        </div>
-      </div>`;
-  }
-
-  /* ─────────────────────── Countdown timer ────────────────────────── */
-
-  function renderCountdown(summary, config) {
-    const container = $('#checkin-countdown');
-    if (!container) return;
-
-    if (countdownInterval) { clearInterval(countdownInterval); countdownInterval = null; }
-
-    const rem = summary.time_remaining;
-    if (!config.open || !rem || rem <= 0) {
-      container.innerHTML = config.open
-        ? `<div class="text-[13px] text-dc-warning">Check-in open · no deadline set</div>`
-        : `<div class="text-[13px] text-dc-text opacity-50">Check-in closed</div>`;
-      return;
-    }
-
-    let secondsLeft = rem;
-    function tick() {
-      if (secondsLeft <= 0) {
-        container.innerHTML = `<div class="text-[13px] text-dc-danger font-semibold">⏰ Deadline passed</div>`;
-        clearInterval(countdownInterval);
-        return;
-      }
-      const m = Math.floor(secondsLeft / 60);
-      const s = secondsLeft % 60;
-      container.innerHTML = `
-        <div class="flex items-center gap-2">
-          <i data-lucide="clock" class="w-4 h-4 text-dc-warning"></i>
-          <span class="text-sm font-semibold text-dc-textBright tabular-nums">${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}</span>
-          <span class="text-xs text-dc-text">remaining</span>
-        </div>`;
-      refreshIcons();
-      secondsLeft--;
-    }
-    tick();
-    countdownInterval = setInterval(tick, 1000);
-  }
-
-  /* ─────────────────────── Status buttons ─────────────────────────── */
-
-  function updateStatusButtons(config) {
-    const openBtn = $('[data-checkin-action="open"]');
-    const closeBtn = $('[data-checkin-action="close"]');
-    const required = config.checkin_required !== false;
-    if (!required) {
-      openBtn?.classList.add('opacity-50', 'pointer-events-none');
-      closeBtn?.classList.add('opacity-50', 'pointer-events-none');
-      return;
-    }
-    if (config.open) {
-      openBtn?.classList.add('opacity-50', 'pointer-events-none');
-      closeBtn?.classList.remove('opacity-50', 'pointer-events-none');
-    } else {
-      openBtn?.classList.remove('opacity-50', 'pointer-events-none');
-      closeBtn?.classList.add('opacity-50', 'pointer-events-none');
-    }
-  }
-
-  /* ─────────────────── Search + filter bar ─────────────────────────── */
-
-  function renderFilterBar() {
-    const bar = $('#checkin-filter-bar');
-    if (!bar || bar.dataset.initialized) return;
-    bar.dataset.initialized = '1';
-    bar.innerHTML = `
-      <div class="flex flex-wrap gap-2 items-center">
-        <div class="relative flex-1 min-w-[180px]">
-          <i data-lucide="search" class="absolute left-2.5 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-dc-text pointer-events-none"></i>
-          <input id="checkin-search-input" type="text" placeholder="Search team or player…"
-            class="tc-input w-full pl-8">
-        </div>
-        <div class="flex gap-1" id="checkin-filter-chips"></div>
-      </div>`;
-    refreshIcons();
-
-    const input = $('#checkin-search-input');
-    if (input) {
-      input.addEventListener('input', () => {
-        searchQuery = input.value.trim().toLowerCase();
-        renderParticipants(allParticipants);
-      });
-    }
-    renderFilterChips();
-  }
-
-  function renderFilterChips() {
-    const wrap = $('#checkin-filter-chips');
-    if (!wrap) return;
-    const chips = [
-      { key: 'all', label: 'All' },
-      { key: 'checked', label: 'Checked In' },
-      { key: 'pending', label: 'Pending' },
-    ];
-    wrap.innerHTML = chips.map(c => `
-      <button data-click="TOC.checkin._setFilter" data-click-args="['${c.key}']"
-        class="tc-btn ${filterMode === c.key
-          ? 'bg-accent text-onaccent border-theme/40 font-semibold'
-          : 'bg-transparent text-dc-text border-dc-border hover:border-theme/40'}">${esc(c.label)}</button>
-    `).join('');
-  }
-
-  /* ──────────────────── Participants list ──────────────────────────── */
-
-  function renderParticipants(participants) {
-    const container = $('#checkin-participants-list');
-    if (!container) return;
-
-    // Filter
-    let filtered = participants;
-    if (searchQuery) {
-      filtered = filtered.filter(p =>
-        (p.display_name || '').toLowerCase().includes(searchQuery)
-        || (p.username || '').toLowerCase().includes(searchQuery)
-        || (p.team_name || '').toLowerCase().includes(searchQuery)
-      );
-    }
-    if (filterMode === 'checked') filtered = filtered.filter(p => p.checked_in);
-    if (filterMode === 'pending') filtered = filtered.filter(p => !p.checked_in);
-
-    if (!filtered.length) {
-      container.innerHTML = `<p class="text-[13px] text-dc-text text-center py-8 opacity-50">${searchQuery || filterMode !== 'all' ? 'No matches' : 'No participants'}</p>`;
-      return;
-    }
-
-    container.innerHTML = filtered.map(p => buildParticipantCard(p)).join('');
-    refreshIcons();
-  }
-
-  function buildParticipantCard(p) {
-    const checked = p.checked_in;
-    const isTeam = !!p.team_id;
-    const accentColor = p.team_color || '';
-
-    // Avatar/logo
-    let avatarHtml;
-    if (isTeam && p.team_logo) {
-      avatarHtml = `<img src="${esc(p.team_logo)}" alt="" class="w-9 h-9 rounded-lg object-cover">`;
-    } else {
-      const initial = (p.display_name || p.username || '?')[0].toUpperCase();
-      const bgColor = accentColor || 'var(--color-theme, #7c3aed)';
-      avatarHtml = `<div class="w-9 h-9 rounded-lg flex items-center justify-center text-[13px] font-semibold"
-        style="background:${bgColor}20; color:${bgColor}">${esc(initial)}</div>`;
-    }
-
-    // Name with link
-    const nameText = esc(p.display_name || p.username);
-    const nameHtml = isTeam && p.team_slug
-      ? `<a href="/teams/${esc(p.team_slug)}/" class="text-sm text-dc-textBright font-medium hover:text-theme transition-colors" target="_blank">${nameText}</a>`
-      : `<span class="text-sm text-dc-textBright font-medium">${nameText}</span>`;
-
-    // Subtitle
-    let subtitle = '';
-    if (isTeam) {
-      subtitle = `<span class="text-xs text-dc-text">${p.team_tag ? `[${esc(p.team_tag)}]` : 'Team'}${p.player_count ? ` · ${p.player_count} players` : ''}</span>`;
-    } else {
-      subtitle = `<span class="text-xs text-dc-text">Solo</span>`;
-    }
-
-    // Checked-in time
-    const timeStr = checked && p.checked_in_at
-      ? `<span class="text-xs text-dc-text opacity-60">${new Date(p.checked_in_at).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'})}</span>`
-      : '';
-
-    // Status badge
-    const statusBadge = checked
-      ? `<span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-dc-successBg text-dc-success border border-dc-success/30">
-           <i data-lucide="check-circle" class="w-2.5 h-2.5"></i>Checked In</span>`
-      : `<span class="inline-flex items-center gap-1 text-xs px-2 py-0.5 rounded-full bg-dc-warningBg text-dc-warning border border-dc-warning/30">
-           <i data-lucide="clock" class="w-2.5 h-2.5"></i>Pending</span>`;
-
-    // Force button
-    const forceBtn = !checked
-      ? `<button data-click="TOC.checkin.forceCheckin" data-click-args="[${p.id}]" class="tc-btn">Force Check-in</button>`
-      : '';
-
-    return `
-      <div class="flex items-center justify-between p-3 rounded-lg border transition-colors ${checked ? 'bg-dc-successBg border-dc-success/30' : 'bg-dc-panel border-dc-border hover:border-dc-border'}"
-        ${accentColor && !checked ? `style="border-left: 3px solid ${accentColor};"` : ''}>
-        <div class="flex items-center gap-3 min-w-0">
-          ${avatarHtml}
-          <div class="min-w-0">
-            ${nameHtml}
-            <div class="flex items-center gap-2">${subtitle}${timeStr}</div>
-          </div>
-        </div>
-        <div class="flex items-center gap-2 shrink-0">
-          ${statusBadge}
-          ${forceBtn}
-        </div>
-      </div>`;
-  }
-
-  /* ─────────────────── Round check-in matches ─────────────────────── */
-
-  function renderRoundCheckin(matches) {
-    const container = $('#checkin-round-matches');
-    if (!container) return;
-    if (!matches.length) {
-      container.classList.add('hidden');
-      return;
-    }
-    container.classList.remove('hidden');
-    const matchCards = matches.map(m => {
-      const p1Ok = m.p1_checked_in;
-      const p2Ok = m.p2_checked_in;
-      return `
-        <div class="flex items-center gap-3 p-3 bg-dc-panel rounded-lg border border-dc-border">
-          <span class="text-xs text-dc-text opacity-60 w-8 shrink-0">M${m.match_number || m.match_id}</span>
-          <div class="flex-1 flex items-center gap-2 justify-between">
-            <div class="flex items-center gap-1.5">
-              <span class="w-2 h-2 rounded-full ${p1Ok ? 'bg-dc-success' : 'bg-dc-warning'}"></span>
-              <span class="text-[13px] text-dc-textBright">${esc(m.p1_name)}</span>
-              ${!p1Ok ? `<button data-click="TOC.checkin.forceMatchCheckin" data-click-args="[${m.match_id}, &quot;p1&quot;]" class="tc-link hover:underline ml-1">Force</button>` : ''}
-            </div>
-            <span class="text-xs text-dc-text">vs</span>
-            <div class="flex items-center gap-1.5">
-              ${!p2Ok ? `<button data-click="TOC.checkin.forceMatchCheckin" data-click-args="[${m.match_id}, &quot;p2&quot;]" class="tc-link hover:underline mr-1">Force</button>` : ''}
-              <span class="text-[13px] text-dc-textBright">${esc(m.p2_name)}</span>
-              <span class="w-2 h-2 rounded-full ${p2Ok ? 'bg-dc-success' : 'bg-dc-warning'}"></span>
-            </div>
-          </div>
-        </div>`;
-    }).join('');
-
-    container.innerHTML = `
-      <h4 class="text-[13px] font-medium text-dc-text mb-2">Round Check-in</h4>
-      <div class="space-y-1.5">${matchCards}</div>`;
-    refreshIcons();
-  }
-
-  /* ─────────────────────────── Config form ─────────────────────────── */
-
-  function renderConfig(config) {
-    const required = $('#checkin-required-toggle');
-    const wm = $('#checkin-window-minutes');
-    const closes = $('#checkin-closes-minutes-before');
-    const adq = $('#checkin-auto-dq');
-    const pr = $('#checkin-per-round');
-    const note = $('#checkin-required-note');
-    if (required) required.checked = config.checkin_required !== false;
-    if (wm) wm.value = config.window_minutes || 15;
-    if (closes) closes.value = config.check_in_closes_minutes_before || 0;
-    if (adq) adq.checked = !!config.auto_dq;
-    if (pr) pr.checked = !!config.per_round;
-    if (note) {
-      note.textContent = config.checkin_required === false
-        ? 'Check-in is currently disabled in tournament settings.'
-        : 'Check-in is required. Configure runtime behavior below.';
-      note.className = config.checkin_required === false
-        ? 'text-xs tabular-nums text-dc-warning mt-1'
-        : 'text-xs tabular-nums text-dc-text mt-1';
-    }
-  }
-
-  /* ─────────────────────────── Actions ────────────────────────────── */
-
-  async function openCheckin() {
-    if (dashData?.config?.checkin_required === false) {
-      toast('Enable Check-In Required first in config/settings.', 'warning');
-      return;
-    }
-    const mins = parseInt($('#checkin-window-minutes')?.value || '15');
-    const btn = document.querySelector('[onclick*="openCheckin"]');
-    const restore = withSpinner(btn);
-    try {
-      await API.post('checkin/open/', { window_minutes: mins });
-      toast('Check-in opened', 'success');
-      refresh();
-    } catch (e) {
-      toast('Failed to open check-in', 'error');
-    } finally { restore(); }
-  }
-
-  async function closeCheckin() {
-    const btn = document.querySelector('[onclick*="closeCheckin"]');
-    const restore = withSpinner(btn);
-    try {
-      await API.post('checkin/close/', {});
-      toast('Check-in closed', 'success');
-      refresh();
-    } catch (e) {
-      toast('Failed to close check-in', 'error');
-    } finally { restore(); }
-  }
-
-  async function forceCheckin(participantId) {
-    const btn = document.querySelector('[onclick*="forceCheckin(' + participantId + ')"]');
-    const restore = withSpinner(btn);
-    try {
-      await API.post('checkin/force/', { participant_id: participantId });
-      toast('Participant checked in', 'success');
-      refresh();
-    } catch (e) {
-      toast('Force check-in failed', 'error');
-    } finally { restore(); }
-  }
-
-  async function forceMatchCheckin(matchId, side) {
-    const btn = document.querySelector('[onclick*="forceMatchCheckin(' + matchId + ')"]');
-    const restore = withSpinner(btn);
-    try {
-      await API.post('checkin/force-match/', { match_id: matchId, side });
-      toast(`${side.toUpperCase()} checked in`, 'success');
-      refresh();
-    } catch (e) {
-      toast('Force check-in failed', 'error');
-    } finally { restore(); }
-  }
-
-  function autoDQ() {
-    TOC.dangerConfirm({
-      title: 'Auto-Disqualify No-Shows',
-      message: 'All participants who have not checked in will be disqualified. This action is immediate.',
-      confirmText: 'Auto-DQ Now',
-      onConfirm: async function () {
-        try {
-          const res = await API.post('checkin/auto-dq/', {});
-          toast(`${res.dq_count || 0} participants disqualified`, 'warning');
-          refresh();
-        } catch (e) {
-          toast('Auto-DQ failed', 'error');
-        }
-      },
-    });
-  }
-
-  function blastReminder() {
-    TOC.dangerConfirm({
-      title: 'Send Check-in Reminder',
-      message: 'A notification will be sent to all participants who have not yet checked in.',
-      confirmText: 'Send Reminder',
-      variant: 'warning',
-      onConfirm: async function () {
-        try {
-          const res = await API.post('checkin/blast-reminder/', {});
-          toast(res.message || `Reminder sent to ${res.sent} participants`, 'success');
-        } catch (e) {
-          toast('Blast reminder failed', 'error');
-        }
-      },
-    });
+  async function blastReminder() {
+    const count = players.filter((player) => !player.checked_in).length;
+    const ok = await TOC.ask({ title: `Remind ${count} players?`, message: 'They get a notification to check in now.', confirmText: 'Send reminder', danger: false });
+    if (ok) await act(api.post('checkin/blast-reminder/', {}), (result) => `Reminder sent to ${result.sent} players.`);
   }
 
   async function saveConfig() {
-    const data = {
-      checkin_required: $('#checkin-required-toggle')?.checked !== false,
-      window_minutes: parseInt($('#checkin-window-minutes')?.value || '15'),
-      check_in_closes_minutes_before: parseInt($('#checkin-closes-minutes-before')?.value || '0'),
-      auto_dq: $('#checkin-auto-dq')?.checked || false,
-      per_round: $('#checkin-per-round')?.checked || false,
-    };
-    const btn = document.querySelector('[onclick*="saveConfig"]');
-    const restore = withSpinner(btn);
-    try {
-      const res = await API.post('checkin/config/', data);
-      document.dispatchEvent(new CustomEvent('toc:checkin-config-updated', { detail: res?.config || data }));
-      toast('Config saved', 'success');
-      refresh();
-    } catch (e) {
-      toast('Save failed', 'error');
-    } finally { restore(); }
+    const button = $('checkin-save');
+    button.setAttribute('aria-busy', 'true');
+    const result = await run(api.post('checkin/config/', {
+      checkin_required: $('checkin-required').checked,
+      per_round: $('checkin-per-round').checked,
+      auto_dq: $('checkin-auto-dq').checked,
+      window_minutes: Number($('checkin-window').value) || 15,
+      check_in_closes_minutes_before: Number($('checkin-closes').value) || 0,
+    }), 'Check-in rules saved.');
+    button.removeAttribute('aria-busy');
+    if (result) document.dispatchEvent(new CustomEvent('toc:checkin-config-updated', { detail: result.config }));
   }
 
-  function _setFilter(key) {
-    filterMode = key;
-    renderFilterChips();
-    renderParticipants(allParticipants);
-  }
-
-  // Legacy compat — called from the old search input in HTML
-  function filterParticipants(query) {
-    searchQuery = (query || '').toLowerCase();
-    renderParticipants(allParticipants);
-  }
-
-  /* ─────────────────────────── Public API ─────────────────────────── */
-
-  window.TOC = window.TOC || {};
-  window.TOC.checkin = {
-    refresh, openCheckin, closeCheckin,
-    forceCheckin, forceMatchCheckin,
-    autoDQ, blastReminder, saveConfig, filterParticipants,
-    _setFilter,
-  };
-
-  document.addEventListener('toc:tab-changed', (e) => {
-    if (e.detail?.tab === 'checkin') refresh();
+  $('checkin-find').addEventListener('input', renderPlayers);
+  $('checkin-filter').addEventListener('click', (event) => {
+    const button = event.target.closest('[data-filter]');
+    if (!button) return;
+    filter = button.dataset.filter;
+    $('checkin-filter').querySelectorAll('button').forEach((item) => item.setAttribute('aria-pressed', item === button));
+    renderPlayers();
   });
 
-  document.addEventListener('toc:checkin-config-updated', () => {
-    if ((window.location.hash || '').replace('#', '') === 'checkin') {
-      refresh();
-    }
-  });
+  TOC.checkin = { refresh, openCheckin, closeCheckin, forceCheckin, forceMatchCheckin, autoDQ, blastReminder, saveConfig };
+  TOC.screen('checkin', refresh, 20000);
 })();

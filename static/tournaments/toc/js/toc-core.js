@@ -429,35 +429,137 @@
 
 
     /* ───────────────────────────────────────────────
-       S0-J5b: Danger Confirm Modal
+       Ask before acting
        ─────────────────────────────────────────────── */
 
     /**
-     * Show a styled danger/warning confirmation modal.
+     * One dialog for "are you sure" and "why".
+     * Resolves to true (or the typed text when `input` is given), or null when cancelled.
      *
-     * @param {object} opts
-     * @param {string} opts.title        - Bold modal heading
-     * @param {string} [opts.message]    - Explanatory sub-text
-     * @param {string} [opts.confirmText='Confirm'] - Text for the action button
-     * @param {Function} opts.onConfirm  - Called when user confirms
-     * @param {'danger'|'warning'} [opts.variant='danger'] - Colour theme
+     * @param {{title: string, message?: string, confirmText?: string, cancelText?: string, danger?: boolean,
+     *          input?: {label: string, value?: string, hint?: string, type?: string, required?: boolean, multiline?: boolean}}} opts
      */
-    function dangerConfirm({ title, message, confirmText = 'Confirm', onConfirm, variant = 'danger' }) {
-        document.getElementById('toc-danger-confirm-modal')?.remove();
-        const modal = document.createElement('dialog');
-        modal.id = 'toc-danger-confirm-modal';
-        modal.className = 'tc-dialog';
-        modal.innerHTML =
-            `<h2>${escapeHtml(title)}</h2>
-            ${message ? `<p>${escapeHtml(message)}</p>` : ''}
-            <form method="dialog" class="tc-dialog__foot">
-                <button class="tc-btn" autofocus>Cancel</button>
-                <button type="button" data-dc-confirm class="tc-btn ${variant === 'warning' ? 'tc-btn-primary' : 'is-danger'}">${escapeHtml(confirmText)}</button>
-            </form>`;
-        document.body.appendChild(modal);
-        modal.addEventListener('close', () => modal.remove());
-        modal.querySelector('[data-dc-confirm]').addEventListener('click', () => { modal.close(); onConfirm(); });
-        modal.showModal();
+    function ask({ title, message, confirmText = 'Confirm', cancelText = 'Cancel', danger = true, input = null }) {
+        return new Promise((resolve) => {
+            const modal = document.createElement('dialog');
+            modal.className = 'tc-dialog';
+            const attrs = input ? `id="tc-ask-input" class="tc-input" ${input.required === false ? '' : 'required'}` : '';
+            modal.innerHTML = `<form method="dialog"><h2>${escapeHtml(title)}</h2>
+                ${message ? `<p>${escapeHtml(message)}</p>` : ''}
+                ${input ? `<div class="tc-field mt-4"><label for="tc-ask-input">${escapeHtml(input.label)}</label>
+                    ${input.multiline ? `<textarea ${attrs} rows="3"></textarea>` : `<input ${attrs} type="${input.type || 'text'}">`}
+                    ${input.hint ? `<p class="tc-hint">${escapeHtml(input.hint)}</p>` : ''}</div>` : ''}
+                <div class="tc-dialog__foot">
+                    <button type="button" class="tc-btn" data-cancel ${input ? '' : 'autofocus'}>${escapeHtml(cancelText)}</button>
+                    <button class="tc-btn ${danger ? 'is-danger' : 'tc-btn-primary'}" value="ok">${escapeHtml(confirmText)}</button>
+                </div></form>`;
+            document.body.appendChild(modal);
+            const field = modal.querySelector('#tc-ask-input');
+            if (field) field.value = input.value || '';
+            modal.querySelector('[data-cancel]').addEventListener('click', () => modal.close(''));
+            modal.addEventListener('close', () => {
+                const ok = modal.returnValue === 'ok';
+                modal.remove();
+                resolve(!ok ? null : field ? field.value.trim() : true);
+            });
+            modal.showModal();
+            field?.focus();
+        });
+    }
+
+    function dangerConfirm({ title, message, confirmText, onConfirm, variant }) {
+        ask({ title, message, confirmText, danger: variant !== 'warning' }).then(ok => ok && onConfirm());
+    }
+
+    /** The same "nothing here" block on every screen. */
+    function empty(icon, title, text = '') {
+        return `<div class="tc-empty"><i data-lucide="${icon}" aria-hidden="true"></i><strong>${escapeHtml(title)}</strong>${text ? `<p>${escapeHtml(text)}</p>` : ''}</div>`;
+    }
+
+    /** Picture of a player or team, or their first letter. */
+    function face(name, image) {
+        return image ? `<img class="tc-face" src="${escapeHtml(image)}" alt="" loading="lazy" width="36" height="36">` : `<span class="tc-face" aria-hidden="true">${escapeHtml((name || '?').trim().charAt(0).toUpperCase())}</span>`;
+    }
+
+    /** Runs one server action: says what happened, or why it did not. Returns the answer, or null when it failed. */
+    async function act(request, done) {
+        try {
+            const result = await request;
+            const text = typeof done === 'function' ? done(result) : done;
+            if (text) toast(text, 'success');
+            return result || {};
+        } catch (e) {
+            toast(e.message, 'error');
+            return null;
+        }
+    }
+
+    /** A list of label and value. Leaves out empty values. Pass { html } for a badge or a link. */
+    function facts(rows, extra = '') {
+        const body = rows.filter(([, value]) => value !== null && value !== undefined && value !== '' && value !== false)
+            .map(([label, value]) => `<div><dt>${escapeHtml(label)}</dt><dd>${value.html ?? escapeHtml(value)}</dd></div>`).join('');
+        return body && `<dl class="tc-facts-list ${extra}">${body}</dl>`;
+    }
+
+    /** Only web addresses and site paths may become a link. */
+    function safeUrl(url) {
+        return /^(https?:\/\/|\/(?!\/))/i.test(url || '') ? url : '';
+    }
+
+    /** "1–50 of 120" with arrows. `action` gets the page number. */
+    function pages({ page, pages: last, page_size: size, total }, action) {
+        if (last <= 1) return '';
+        const arrow = (to, icon, label) => `<button type="button" class="tc-icon-btn" aria-label="${label}" ${to < 1 || to > last ? 'disabled' : ''} data-click="${action}" data-click-args="[${to}]"><i data-lucide="${icon}" aria-hidden="true"></i></button>`;
+        return `<nav class="tc-pages" aria-label="Pages"><span>${(page - 1) * size + 1}–${Math.min(page * size, total)} of ${total}</span>${arrow(page - 1, 'chevron-left', 'Previous page')}${arrow(page + 1, 'chevron-right', 'Next page')}</nav>`;
+    }
+
+    function bar(done, total) {
+        return `<div class="tc-bar"><i style="width:${total ? Math.min(100, Math.round((done / total) * 100)) : 0}%"></i></div>`;
+    }
+
+    /** Saves rows as a CSV file. Cells that look like a formula are defused, because spreadsheets run them. */
+    function download(name, rows) {
+        const cell = (value) => `"${String(value ?? '').replace(/^([=+\-@])/, "'$1").replace(/"/g, '""')}"`;
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(new Blob([rows.map((row) => row.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+        link.download = name;
+        link.click();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    }
+
+    /** Loads a screen when it opens, and again every `every` ms while it stays open. */
+    function screen(tabId, load, every = 30000) {
+        let timer;
+        document.addEventListener('toc:tab-changed', ({ detail }) => {
+            clearInterval(timer);
+            if (detail.tab !== tabId) return;
+            load();
+            if (every && !isTerminalStatus()) timer = setInterval(() => { if (!document.hidden) load({ background: true }); }, every);
+        });
+    }
+
+    /** What a screen shows when its first load fails. */
+    function failed(box, error) {
+        box.innerHTML = empty('wifi-off', 'This could not load', `${error.message} It tries again while the screen is open.`);
+        icons();
+    }
+
+    /** "Thu 24 Dec, 9:30 PM" in the organizer's own time format. */
+    function when(value) {
+        return _formatWithPrefs(value, 'datetime', { weekday: 'short', day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' }, 'en-GB').replace(/ (am|pm)$/, (m) => m.toUpperCase());
+    }
+
+    function ago(value) {
+        const minutes = Math.floor((Date.now() - new Date(value)) / 60000);
+        if (minutes < 1) return 'just now';
+        if (minutes < 60) return `${minutes} min ago`;
+        if (minutes < 1440) return `${Math.floor(minutes / 60)} h ago`;
+        const days = Math.floor(minutes / 1440);
+        return `${days} ${days === 1 ? 'day' : 'days'} ago`;
+    }
+
+    function icons() {
+        if (typeof lucide !== 'undefined') lucide.createIcons();
     }
 
 
@@ -668,8 +770,8 @@
 
     function escapeHtml(str) {
         const div = document.createElement('div');
-        div.textContent = str;
-        return div.innerHTML;
+        div.textContent = str ?? '';
+        return div.innerHTML.replace(/"/g, '&quot;');
     }
 
 
@@ -752,6 +854,21 @@
         tocFetch: tocFetch,
         drawer,
         dangerConfirm,
+        ask,
+        esc: escapeHtml,
+        empty,
+        face,
+        act,
+        bar,
+        facts,
+        safeUrl,
+        pages,
+        download,
+        screen,
+        failed,
+        icons,
+        when,
+        ago,
         toast,
         cmdk,
         badge,
