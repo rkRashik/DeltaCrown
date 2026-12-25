@@ -48,13 +48,48 @@
     });
   }
 
+
+  // "All set" / "2 to fill" chip on each card title, so people see what is left to add.
+  var CARD_FORMS = '#identity-form, #connections-form, #about-form, #career-form, #loadout-form, #stream-form';
+  var FIELD = 'input[type="text"], input[type="email"], input[type="tel"], input[type="url"], input[type="date"], input:not([type]), textarea, select';
+
+  function fieldsOf(card) {
+    return Array.prototype.filter.call(card.querySelectorAll(FIELD), function (f) {
+      return f.name && !f.disabled && f.type !== 'hidden' && f.offsetParent !== null;
+    });
+  }
+
+  function paintChip(card) {
+    var chip = card.querySelector(':scope > h3 > .st-card-chip, :scope > div > h3 > .st-card-chip');
+    if (!chip) return;
+    var empty = fieldsOf(card).filter(function (f) { return !String(f.value || '').trim(); }).length;
+    chip.textContent = empty ? empty + ' to fill' : 'All set';
+    chip.classList.toggle('is-done', !empty);
+  }
+
+  function cardChips() {
+    document.querySelectorAll(CARD_FORMS).forEach(function (form) {
+      form.querySelectorAll('.glass-panel').forEach(function (card) {
+        var h3 = card.querySelector(':scope > h3, :scope > div > h3');
+        if (!h3 || h3.querySelector('.st-card-chip') || !fieldsOf(card).length) return;
+        var chip = document.createElement('span');
+        chip.className = 'st-card-chip';
+        h3.appendChild(chip);
+        paintChip(card);
+      });
+      form.addEventListener('input', function (e) { var c = e.target.closest('.glass-panel'); if (c) paintChip(c); });
+      form.addEventListener('change', function (e) { var c = e.target.closest('.glass-panel'); if (c) paintChip(c); });
+    });
+  }
+
   function start() {
     heroIcons();
+    cardChips();
     var side = document.querySelector('#settings-page-shell aside > div');
     if (side) {
       search(side, Array.prototype.slice.call(side.querySelectorAll('.nav-btn')),
         function () { return Array.prototype.slice.call(side.children).filter(function (c) { return c.querySelector('.nav-btn'); }); },
-        function (box) { var me = side.querySelector('.st-me'); if (me) me.after(box); else side.prepend(box); });
+        function (box) { side.prepend(box); });
     }
     var idx = document.getElementById('mobile-settings-index');
     if (idx) {

@@ -1305,5 +1305,6 @@ window.closeBountyModal = function() {
 <!-- Follow System V2 JavaScript -->
 <script src="{% static 'siteui/js/follow-modal-system.js' %}"></script>
 <script src="{% static 'user_profile/js/profile-enhance.js' %}?v={{ STATIC_VERSION }}" defer></script>
+{% if show_profile_setup %}{% include "user_profile/profile/partials/_profile_setup.html" %}{% endif %}
 
 {% endblock %}

@@ -495,16 +495,6 @@ html[data-ol-theme="light"] body.settings-page-body #main { background: #F2F2F7 
 #settings-page-shell .st-search-empty { padding: 8px 10px; font: 500 13px 'Inter', sans-serif; color: var(--st-muted); }
 #settings-page-shell [data-st-hidden] { display: none !important; }
 
-/* Me card at the top of the sidebar. */
-#settings-page-shell .st-me {
-  display: flex; align-items: center; gap: 12px; padding: 10px; margin: 0 2px 14px; border-radius: 14px;
-  background: var(--st-surface); color: var(--st-text); text-decoration: none; transition: background .2s var(--st-ease);
-}
-#settings-page-shell .st-me:hover { background: var(--st-raised); }
-#settings-page-shell .st-me img { width: 44px; height: 44px; border-radius: 50%; object-fit: cover; }
-#settings-page-shell .st-me b { display: block; font: 600 15px/1.25 'Inter', sans-serif; }
-#settings-page-shell .st-me span { display: block; font: 500 12px/1.3 'Inter', sans-serif; color: var(--st-muted); }
-
 /* Section header: big tile + title, re-animated each time the section opens. */
 #settings-page-shell .st-hero-head { display: flex !important; align-items: center; gap: 14px; font: 700 30px/1.15 'Inter', sans-serif !important; letter-spacing: -.022em !important; text-transform: none !important; color: var(--st-text) !important; }
 #settings-page-shell .st-hero-ico { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 14px; font-size: 24px !important; font-weight: 400; }
@@ -596,3 +586,103 @@ html body #settings-page-shell #settings-content-main .tab-section :is(button, a
 #settings-page-shell .fa-devices::before { content: "\f109"; }
 #settings-page-shell .fa-shield-check::before { content: "\f3ed"; }
 #mobile-settings-index .st-search { margin-bottom: 14px !important; }
+
+/* ==========================================================================
+   Lighter charcoal, a colour per section, livelier cards.
+   ========================================================================== */
+body.settings-page-body #settings-page-shell {
+  --st-bg: #141519; --st-side: #18191E; --st-surface: #1F2026; --st-raised: #292A31; --st-field: #292A31;
+  --st-fill: rgb(255 255 255 / .055); --st-fill-2: rgb(255 255 255 / .09);
+  --st-line: rgb(255 255 255 / .08); --st-line-2: rgb(255 255 255 / .14);
+}
+html:has(body.settings-page-body), body.settings-page-body, body.settings-page-body #main { background: #141519 !important; }
+html[data-ol-theme="light"]:has(body.settings-page-body),
+html[data-ol-theme="light"] body.settings-page-body,
+html[data-ol-theme="light"] body.settings-page-body #main { background: #F2F2F7 !important; }
+
+/* The open section sets the page colour. */
+#settings-page-shell:has(#tab-identity.active) { --sec: #0A84FF; }
+#settings-page-shell:has(#tab-about.active) { --sec: #5E5CE6; }
+#settings-page-shell:has(#tab-connections.active) { --sec: #30B0C7; }
+#settings-page-shell:has(#tab-security.active) { --sec: #8E8E93; }
+#settings-page-shell:has(#tab-privacy.active) { --sec: #34C759; }
+#settings-page-shell:has(#tab-platform.active) { --sec: #FF9F0A; }
+#settings-page-shell:has(#tab-notifications.active) { --sec: #FF3B30; }
+#settings-page-shell:has(#tab-recruitment.active) { --sec: #A2845E; }
+#settings-page-shell:has(#tab-passports.active) { --sec: #FF2D55; }
+#settings-page-shell:has(#tab-loadout.active) { --sec: #00C7BE; }
+#settings-page-shell:has(#tab-billing.active) { --sec: #CFA75A; }
+#settings-page-shell:has(#tab-inventory.active) { --sec: #BF5AF2; }
+#settings-page-shell:has(#tab-stream.active) { --sec: #9146FF; }
+#settings-page-shell:has(#tab-community.active) { --sec: #64D2FF; }
+#settings-page-shell:has(#tab-danger.active) { --sec: #FF453A; }
+
+/* Settings is settings: the hub has its own page. */
+#settings-page-shell aside a.nav-btn:not([data-target]),
+#mobile-settings-index .dc-mobile-settings-link { display: none !important; }
+
+@media (min-width: 1024px) {
+  /* Soft wash of the section colour behind the header. */
+  html body #settings-page-shell .dc-settings-main {
+    background: radial-gradient(1100px 380px at 28% -120px, color-mix(in srgb, var(--sec, #8E8E93) 17%, transparent), transparent 72%), var(--st-bg) !important;
+    transition: background .4s var(--st-ease);
+  }
+  #settings-page-shell .tab-section > .st-hero-head + p,
+  #settings-page-shell .tab-section > div:first-child p { font: 400 15px/1.5 'Inter', sans-serif !important; color: var(--st-text-2) !important; max-width: 62ch; }
+
+  /* Cards: a faint section tint at the top, hairline edge, soft depth. */
+  html body #settings-page-shell .tab-section .glass-panel {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--sec, #8E8E93) 7%, var(--st-surface)) 0, var(--st-surface) 150px) !important;
+    border: 1px solid var(--st-line) !important; border-radius: 20px !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .04), 0 16px 36px -22px rgb(0 0 0 / .6) !important;
+  }
+  html[data-ol-theme="light"] body #settings-page-shell .tab-section .glass-panel {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--sec, #8E8E93) 5%, #fff) 0, #fff 150px) !important;
+    border-color: rgb(60 60 67 / .1) !important; box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 10px 28px -20px rgb(0 0 0 / .18) !important;
+  }
+  html body #settings-page-shell .tab-section .glass-panel h3 { display: flex !important; align-items: center; gap: 12px !important; }
+  html body #settings-page-shell .tab-section .glass-panel h3 > i:first-child {
+    display: inline-grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; font-size: 15px;
+    background: color-mix(in srgb, var(--sec, #8E8E93) 16%, transparent); color: color-mix(in srgb, var(--sec, #8E8E93) 72%, #fff) !important;
+  }
+  html[data-ol-theme="light"] body #settings-page-shell .tab-section .glass-panel h3 > i:first-child { color: color-mix(in srgb, var(--sec, #8E8E93) 85%, #000) !important; }
+  html body #settings-page-shell .tab-section .glass-panel > h3 + p { font: 400 14px/1.5 'Inter', sans-serif !important; color: var(--st-muted) !important; margin-top: -4px; }
+}
+
+/* Card chip from settings-look.js. */
+#settings-page-shell .st-card-chip {
+  margin-left: auto; padding: 3px 10px; border-radius: 999px; font: 600 12px/1.4 'Inter', sans-serif; letter-spacing: 0;
+  background: rgb(255 159 10 / .14); color: #FFB340; white-space: nowrap;
+}
+#settings-page-shell .st-card-chip.is-done { background: rgb(52 199 89 / .14); color: #4CD964; }
+html[data-ol-theme="light"] #settings-page-shell .st-card-chip { color: #A35C00; }
+html[data-ol-theme="light"] #settings-page-shell .st-card-chip.is-done { color: #1E7B34; }
+
+/* Empty fields in read-only view invite an entry instead of looking blank. */
+html body #settings-page-shell #settings-content-main form.st-locked :is(input, textarea):placeholder-shown {
+  background: transparent !important; border: 1px dashed var(--st-line-2) !important; border-radius: 10px !important; padding-left: 12px !important;
+}
+
+/* Empty-field hint needs to read as a hint, not a value. */
+html body #settings-page-shell #settings-content-main form.st-locked :is(input, textarea):placeholder-shown { border-color: rgb(255 255 255 / .2) !important; }
+html[data-ol-theme="light"] body #settings-page-shell #settings-content-main form.st-locked :is(input, textarea):placeholder-shown { border-color: rgb(60 60 67 / .24) !important; }
+
+@media (max-width: 1023px) {
+  /* Lighter charcoal on phones too. */
+  html:not([data-ol-theme="light"]) body #settings-page-shell,
+  html:not([data-ol-theme="light"]) body #settings-page-shell.mobile-settings-detail-mode .dc-settings-main,
+  html:not([data-ol-theme="light"]) body #mobile-settings-index { background: var(--st-bg) !important; }
+
+  /* Same card identity as desktop: tinted top, icon chip. */
+  html:not([data-ol-theme="light"]) body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--sec, #8E8E93) 8%, var(--st-surface)) 0, var(--st-surface) 120px) !important;
+    border: 1px solid var(--st-line) !important;
+  }
+  html body #settings-page-shell .tab-section .glass-panel h3 { display: flex !important; align-items: center; gap: 10px !important; color: var(--st-text) !important; font-size: 16px !important; }
+  html body #settings-page-shell .tab-section .glass-panel h3 > i:first-child {
+    display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; font-size: 13px;
+    background: color-mix(in srgb, var(--sec, #8E8E93) 18%, transparent); color: color-mix(in srgb, var(--sec, #8E8E93) 72%, #fff) !important;
+  }
+  html[data-ol-theme="light"] body #settings-page-shell .tab-section .glass-panel h3 > i:first-child { color: color-mix(in srgb, var(--sec, #8E8E93) 85%, #000) !important; }
+}
+html body #settings-page-shell #settings-content-main form :is(input, textarea)::placeholder { font-weight: 400 !important; font-size: 15px !important; }

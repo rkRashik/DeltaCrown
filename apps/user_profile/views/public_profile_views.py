@@ -256,6 +256,15 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     context['is_owner'] = _real_is_owner and not _spectator_mode
     context['spectator_mode'] = _spectator_mode
     context['user_profile'] = user_profile  # For level, kyc_status access
+
+    # First visit to your own profile: a short setup walkthrough, shown once.
+    _sys = user_profile.system_settings if isinstance(user_profile.system_settings, dict) else {}
+    context['show_profile_setup'] = bool(
+        context['is_owner'] and not _sys.get('profile_setup_seen')
+        and not ((user_profile.avatar or user_profile.google_avatar_url) and user_profile.bio)
+    )
+    if context['show_profile_setup']:
+        UserProfile.objects.filter(pk=user_profile.pk).update(system_settings={**_sys, 'profile_setup_seen': True})
     display_name = user_profile.display_name or profile_user.username
     profile_has_meaningful_public_copy = bool(user_profile.bio or user_profile.about_bio)
     profile_description = user_profile.bio or user_profile.about_bio or (

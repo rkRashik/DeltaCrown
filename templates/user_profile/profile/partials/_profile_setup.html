@@ -1,0 +1,75 @@
+{% load static countries %}
+{# First visit to your own profile: one thing at a time. Shown once (view sets profile_setup_seen). #}
+{% get_countries as setup_countries %}
+<dialog id="ps-dialog" class="ps" aria-labelledby="ps-title-1"
+        data-upload-url="{% url 'user_profile:upload_media' %}"
+        data-save-url="{% url 'user_profile:update_basic_info' %}">
+  <div class="ps-top">
+    <div class="ps-bar" aria-hidden="true"><span></span></div>
+    <span class="ps-count" aria-live="polite">Step 1 of 4</span>
+    <button type="button" class="ps-x" data-ps-close aria-label="Close setup"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+  </div>
+
+  <section class="ps-step is-on" data-step="1">
+    <div class="ps-art ps-art--avatar">
+      <img data-ps-avatar src="{% if profile.avatar_url %}{{ profile.avatar_url }}{% endif %}" alt=""{% if not profile.avatar_url %} hidden{% endif %}>
+      <i class="fa-solid fa-user" aria-hidden="true"{% if profile.avatar_url %} hidden{% endif %}></i>
+    </div>
+    <h2 id="ps-title-1">Add a profile photo</h2>
+    <p>Teammates and organisers recognise you faster with a face or logo.</p>
+    <input type="file" accept="image/jpeg,image/png,image/webp" data-ps-file="avatar" hidden>
+    <button type="button" class="ps-pick" data-ps-pick="avatar"><i class="fa-solid fa-camera" aria-hidden="true"></i> <span>Choose a photo</span></button>
+    <p class="ps-err" role="alert" hidden></p>
+  </section>
+
+  <section class="ps-step" data-step="2">
+    <div class="ps-art ps-art--cover">
+      <img data-ps-cover src="{% if profile.banner_url %}{{ profile.banner_url }}{% endif %}" alt=""{% if not profile.banner_url %} hidden{% endif %}>
+      <i class="fa-regular fa-image" aria-hidden="true"{% if profile.banner_url %} hidden{% endif %}></i>
+    </div>
+    <h2>Add a cover</h2>
+    <p>A wide image across the top of your profile. Your team, your game, your setup.</p>
+    <input type="file" accept="image/jpeg,image/png,image/webp" data-ps-file="banner" hidden>
+    <button type="button" class="ps-pick" data-ps-pick="banner"><i class="fa-solid fa-image" aria-hidden="true"></i> <span>Choose a cover</span></button>
+    <p class="ps-err" role="alert" hidden></p>
+  </section>
+
+  <section class="ps-step" data-step="3">
+    <h2>Your name and bio</h2>
+    <p>This sits under your photo. Keep the bio short.</p>
+    <label class="ps-label" for="ps-name">Display name</label>
+    <input id="ps-name" class="ps-input" type="text" maxlength="80" value="{{ user_profile.display_name|default:profile_user.username }}" autocomplete="nickname">
+    <label class="ps-label" for="ps-bio">Bio <span><span data-ps-left>{{ user_profile.bio|length }}</span>/160</span></label>
+    <textarea id="ps-bio" class="ps-input" rows="3" maxlength="160" placeholder="For example: eFootball player from Dhaka, looking for a weekend squad.">{{ user_profile.bio }}</textarea>
+    <p class="ps-err" role="alert" hidden></p>
+  </section>
+
+  <section class="ps-step" data-step="4">
+    <h2>Where do you play from?</h2>
+    <p>Your flag shows next to your name. You can hide it later in Privacy.</p>
+    <label class="ps-label" for="ps-country">Country</label>
+    <select id="ps-country" class="ps-input">
+      <option value="">Choose a country</option>
+      {% for c in setup_countries %}<option value="{{ c.code }}"{% if user_profile.country.code == c.code %} selected{% endif %}>{{ c.name }}</option>{% endfor %}
+    </select>
+    <p class="ps-err" role="alert" hidden></p>
+  </section>
+
+  <section class="ps-step" data-step="5">
+    <div class="ps-art ps-art--done"><i class="fa-solid fa-check" aria-hidden="true"></i></div>
+    <h2>Your profile is ready</h2>
+    <p>A few good next steps:</p>
+    <nav class="ps-next">
+      <a href="{% url 'user_profile:profile_settings_section' section='game-passports' %}"><i class="fa-solid fa-id-card" aria-hidden="true"></i><span><b>Add your game ID</b>Needed to join tournaments</span></a>
+      <a href="{% url 'organizations:team_directory' %}"><i class="fa-solid fa-users" aria-hidden="true"></i><span><b>Find a team</b>Or start your own</span></a>
+      <a href="{% url 'tournaments:list' %}"><i class="fa-solid fa-trophy" aria-hidden="true"></i><span><b>Browse tournaments</b>See what is open now</span></a>
+    </nav>
+  </section>
+
+  <footer class="ps-foot">
+    <button type="button" class="ps-skip" data-ps-skip>Skip</button>
+    <button type="button" class="ps-go" data-ps-next>Continue</button>
+  </footer>
+</dialog>
+<link rel="stylesheet" href="{% static 'user_profile/css/profile-setup.css' %}?v={{ STATIC_VERSION }}">
+<script src="{% static 'user_profile/js/profile-setup.js' %}?v={{ STATIC_VERSION }}" defer></script>
