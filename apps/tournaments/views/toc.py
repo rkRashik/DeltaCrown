@@ -134,9 +134,10 @@ def workspace_shell(request, tournament, active=''):
                 continue
             label, screen_icon, hint = SCREENS[screen]
             tab = {'id': screen, 'label': labels.get(screen, label), 'icon': screen_icon, 'hint': hint, 'group': name,
-                   'url': f'{hub}#{screen}'}
+                   'url': f'{hub}#{screen}', 'template': f'tournaments/toc/screens/{screen}.html',
+                   'allowed': permissions['tabs'] == '*' or screen in permissions['tabs']}
             tabs.append(tab)
-            if permissions['tabs'] == '*' or screen in permissions['tabs']:
+            if tab['allowed']:
                 items.append(tab)
         if items:
             groups.append({'id': key, 'label': name, 'icon': icon, 'tabs': items, 'active': any(i['id'] == active for i in items)})
@@ -145,6 +146,7 @@ def workspace_shell(request, tournament, active=''):
         'toc_tabs': tabs,
         'workspace_groups': groups,
         'workspace_active': active,
+        'workspace_title': next((i['label'] for g in groups for i in g['tabs'] if i['id'] == active), 'Overview'),
         'user_capabilities': capabilities,
         'workspace_other_events': (
             accessible_tournaments(user).exclude(pk=t.pk).select_related('game').order_by('-tournament_start', 'name')
@@ -243,7 +245,7 @@ class TOCView(LoginRequiredMixin, TemplateView):
         )
 
         user = self.request.user
-        ctx.update(workspace_shell(self.request, t))
+        ctx.update(workspace_shell(self.request, t, 'overview'), toc_is_hub=True)
 
         participation = getattr(t, 'participation_type', 'team')
         is_solo = participation == 'solo'
@@ -339,7 +341,7 @@ class TOCFormConfigurationView(TOCView):
 
     def get_context_data(self, **kwargs):
         ctx = super().get_context_data(**kwargs)
-        ctx.update(workspace_shell(self.request, self.tournament, 'registration-form'))
+        ctx.update(workspace_shell(self.request, self.tournament, 'registration-form'), toc_is_hub=False)
         return ctx
 
 

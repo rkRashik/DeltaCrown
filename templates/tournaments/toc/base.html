@@ -1,311 +1,79 @@
+{% extends "tournaments/toc/shell.html" %}
 {% load static %}
-<!DOCTYPE html>
-<html lang="en" class="overflow-hidden">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <meta name="color-scheme" content="light dark">
-    <meta name="robots" content="noindex, nofollow">
-    <title>{{ tournament.name }} — TOC | {{ brand.name }}</title>
-
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Outfit:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;500;700;800&display=swap" rel="stylesheet">
-
-    <script src="{% static 'tournaments/toc/js/toc-workspace-theme.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script src="https://unpkg.com/lucide@1.96.0/dist/umd/lucide.min.js"></script>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="{% static 'siteui/js/tailwind-config.js' %}"></script>
-
-    {# TOC-specific Tailwind overrides — exact design from demo_TOC.html #}
-    <script nonce="{{ request.csp_nonce }}">
-        tailwind.config = {
-            darkMode: 'class',
-            theme: {
-                extend: {
-                    fontFamily: {
-                        sans: ['Inter', 'sans-serif'],
-                        display: ['Outfit', 'sans-serif'],
-                        mono: ['JetBrains Mono', 'monospace'],
-                    },
-                    colors: {
-                        theme: {
-                            DEFAULT: 'rgb(from var(--ws-gold) r g b / <alpha-value>)',
-                            muted: 'rgb(from var(--ws-amber-bg) r g b / <alpha-value>)',
-                            surface: 'rgb(from var(--ws-raised) r g b / <alpha-value>)',
-                            border: 'rgb(from var(--ws-border) r g b / <alpha-value>)',
-                            dark: 'rgb(from var(--ws-gold) r g b / <alpha-value>)'
-                        },
-                        dc: {
-                            bg: 'rgb(from var(--ws-canvas) r g b / <alpha-value>)',
-                            surface: 'rgb(from var(--ws-surface) r g b / <alpha-value>)',
-                            panel: 'rgb(from var(--ws-raised) r g b / <alpha-value>)',
-                            border: 'rgb(from var(--ws-border) r g b / <alpha-value>)',
-                            borderLight: 'rgb(from var(--ws-border) r g b / <alpha-value>)',
-                            text: 'rgb(from var(--ws-muted) r g b / <alpha-value>)',
-                            textBright: 'rgb(from var(--ws-ink) r g b / <alpha-value>)',
-                            danger: 'rgb(from var(--ws-red) r g b / <alpha-value>)',
-                            dangerBg: 'rgb(from var(--ws-red-bg) r g b / <alpha-value>)',
-                            warning: 'rgb(from var(--ws-warning) r g b / <alpha-value>)',
-                            warningBg: 'rgb(from var(--ws-amber-bg) r g b / <alpha-value>)',
-                            success: 'rgb(from var(--ws-green) r g b / <alpha-value>)',
-                            successBg: 'rgb(from var(--ws-green-bg) r g b / <alpha-value>)',
-                            info: 'rgb(from var(--ws-blue) r g b / <alpha-value>)',
-                            infoBg: 'rgb(from var(--ws-blue-bg) r g b / <alpha-value>)',
-                        }
-                    },
-                    animation: {
-                        'pulse-slow': 'pulse 4s cubic-bezier(0.4, 0, 0.6, 1) infinite',
-                    }
-                }
-            }
-        };
-    </script>
-
-    <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-theme.css' %}">
+{% block title %}Workspace{% endblock %}
+{% block styles %}
     <link rel="stylesheet" href="{% static 'tournaments/css/bracket-demo.css' %}?v={{ STATIC_VERSION }}">
-
-    <style type="text/tailwindcss">
-        body {
-            @apply bg-dc-bg text-dc-textBright h-screen flex overflow-hidden text-[14px] antialiased;
-        }
-        .toc-grid-bg {
-            @apply absolute inset-0 z-0 opacity-[0.03] pointer-events-none;
-            background-image:
-                linear-gradient(to right, #ffffff 1px, transparent 1px),
-                linear-gradient(to bottom, #ffffff 1px, transparent 1px);
-            background-size: 40px 40px;
-        }
-        .tc-card {
-            @apply bg-dc-surface border border-dc-border shadow-[0_4px_20px_rgba(0,0,0,0.4)] relative overflow-hidden;
-        }
-        .tc-card {
-            @apply bg-dc-panel border border-dc-borderLight shadow-[0_10px_30px_rgba(0,0,0,0.6)];
-        }
-        .ghost-icon {
-            @apply absolute text-white opacity-[0.02] pointer-events-none z-0 -rotate-12;
-        }
-        .data-grid {
-            @apply w-full border-collapse border-spacing-0;
-        }
-        .data-grid th {
-            @apply sticky top-0 z-20 bg-dc-panel border-b border-dc-borderLight px-4 py-3 font-display text-[0.7rem] font-extrabold uppercase tracking-widest text-dc-text text-left backdrop-blur-md;
-        }
-        .data-grid td {
-            @apply px-4 py-3.5 border-b border-dc-border bg-dc-surface text-sm transition-colors relative z-10;
-        }
-        .data-grid tbody tr:hover td {
-            @apply bg-dc-panel;
-        }
-        .data-grid tbody tr.selected td {
-            @apply bg-theme-surface;
-        }
-        .toc-input {
-            @apply bg-dc-bg border border-dc-border text-white text-[0.8rem] rounded-lg transition-all focus:outline-none focus:border-theme focus:ring-1 focus:ring-theme-muted;
-        }
-        .toc-checkbox {
-            @apply appearance-none w-[1.1rem] h-[1.1rem] border border-dc-borderLight rounded bg-dc-bg cursor-pointer relative transition-all checked:bg-theme checked:border-theme;
-        }
-        .toc-checkbox:checked::after {
-            content: '';
-            @apply absolute left-[4px] top-[1px] w-[5px] h-[10px] border-solid border-black border-0 border-r-2 border-b-2 rotate-45;
-        }
-        .hidden-view { @apply hidden !important; }
-
-        /* Inline rich text editor (CSP-safe, no external scripts) */
-    </style>
-    {% include "partials/brand_head.html" %}
     <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
     <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
-<link rel="stylesheet" href="{% static 'tournaments/css/ol-bracket.css' %}?v={{ STATIC_VERSION }}">
-<link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-workspace.css' %}?v={{ STATIC_VERSION }}">
-    <link rel="stylesheet" href="{% static 'tournaments/toc/css/toc-match-operations.css' %}?v={{ STATIC_VERSION }}">
-</head>
-<body class="toc-workspace" data-game="{{ game_slug }}">
+    <link rel="stylesheet" href="{% static 'tournaments/css/ol-bracket.css' %}?v={{ STATIC_VERSION }}">
+{% endblock %}
 
-    {% include "tournaments/toc/_workspace_sidebar.html" %}
-    <main id="toc-workspace-main" class="toc-workspace-main flex flex-col h-full relative">
+{% block notices %}
+    <div id="toc-freeze-banner" class="tc-notice is-danger {% if not is_frozen %}hidden{% endif %}">
+        <i data-lucide="pause" aria-hidden="true"></i>
+        <p><strong>This event is paused</strong>Resume it when matches can go on.</p>
+        <button type="button" class="tc-btn is-sm" data-cap-require="edit_settings" data-click="TOC.overview.executeUnfreeze">Resume event</button>
+    </div>
+    {% if show_onboarding %}
+    <div id="toc-onboarding-banner" class="tc-notice">
+        <i data-lucide="circle-check" aria-hidden="true"></i>
+        <p><strong>Your draft is ready</strong>Check the event page and how players join before you publish.</p>
+        <a href="#settings" class="tc-btn is-sm">Event settings</a>
+        <button type="button" class="tc-icon-btn" data-dismiss-notice aria-label="Dismiss"><i data-lucide="x" aria-hidden="true"></i></button>
+    </div>
+    {% endif %}
+{% endblock %}
 
-        {# ── Top bar ── #}
-        <header class="toc-workspace-header">
-            <div class="toc-toolbar-location">
-                <button type="button" id="toc-mobile-navigation" class="toc-workspace-button" aria-controls="toc-sidebar" aria-expanded="false">
-                    <i data-lucide="menu" aria-hidden="true"></i><span>Sections</span>
-                </button>
-                <nav aria-label="Current location" class="toc-breadcrumb">
-                    <a href="{% url 'tournaments:list' %}">Tournaments</a><i data-lucide="chevron-right" aria-hidden="true"></i>
-                    <span id="toc-location-label">Overview</span>
-                </nav>
-            </div>
-            <div class="toc-toolbar-actions">
-                <button type="button" id="toc-search-input" class="toc-workspace-button toc-search-trigger" data-click="TOC.cmdk.open" aria-label="Search workspace">
-                <i data-lucide="search" aria-hidden="true"></i><span>Search</span><kbd><span id="toc-search-mod-key">Ctrl</span> K</kbd>
-            </button>
-                {% include "tournaments/toc/_workspace_sharing.html" %}
-                <a href="{{ toc_detail_page_url }}?view_as=spectator" class="toc-workspace-button toc-workspace-primary toc-preview-link" aria-label="Preview event page">
-                    <i data-lucide="external-link" aria-hidden="true"></i><span>Preview event</span>
-                </a>
-                <button
-                    id="toc-action-btn"
-                    data-cap-require="edit_settings"
-                    class="tc-btn is-danger {% if is_frozen %}bg-dc-successBg hover:text-white{% else %}bg-dc-dangerBg hover:text-white{% endif %}"
-                    {% if is_frozen %}data-click="TOC.overview.executeUnfreeze"{% else %}data-click="TOC.overview.openFreeze" aria-haspopup="dialog"{% endif %}
-                >
-                    <i data-lucide="{% if is_frozen %}play{% else %}pause{% endif %}" class="w-3.5 h-3.5"></i>
-                    <span>{% if is_frozen %}Resume{% else %}Freeze{% endif %}</span>
-                </button>
-            </div>
-        </header>
-        {% include "tournaments/toc/_workspace_subnav.html" %}
+{% block content %}
+    {% for tab in toc_tabs %}{% if tab.allowed %}{% include tab.template %}{% endif %}{% endfor %}
+{% endblock %}
 
-        {# ── Freeze banner (shown when tournament frozen) ── #}
-        <div id="toc-freeze-banner" class="bg-dc-dangerBg border-b border-dc-danger/30 px-6 py-2.5 flex items-center justify-between shrink-0 {% if not is_frozen %}hidden{% endif %}">
-            <div class="flex items-center gap-3">
-                <i data-lucide="snowflake" class="w-4 h-4 text-dc-danger" aria-hidden="true"></i>
-                <span class="text-[13px] font-medium text-dc-danger">Tournament Frozen</span>
-            </div>
-            <button class="tc-btn is-danger" data-cap-require="edit_settings" data-click="TOC.overview.executeUnfreeze">
-                Unfreeze
-            </button>
-        </div>
-
-        {# ── Post-create onboarding banner (shown once via ?onboarding=true) ── #}
-        {% if show_onboarding %}
-        <div id="toc-onboarding-banner" class="toc-created-notice">
-            <i data-lucide="circle-check" aria-hidden="true"></i>
-            <div><strong>Draft created</strong><p>Review the event page and registration channels before publishing.</p></div>
-            <button type="button" data-toc-tab="settings" class="toc-workspace-button">Event settings</button>
-            <button type="button" id="toc-onboarding-dismiss" class="toc-workspace-button" aria-label="Dismiss draft notice">
-                <i data-lucide="x" aria-hidden="true"></i>
-            </button>
-        </div>
-        {% endif %}
-        {# ── Tab content viewport ── #}
-        <div class="flex-1 overflow-y-auto relative" id="toc-viewport">
-
-            {# Overview tab (default visible) — S1-F1 through S1-F8 #}
-            {% include "tournaments/toc/screens/overview.html" %}
-
-            {# Participants tab — Sprint 2 #}
-            {% include "tournaments/toc/screens/participants.html" %}
-
-            {# Payments tab — Sprint 4 #}
-            {% include "tournaments/toc/screens/payments.html" %}
-
-            {# Brackets tab — Sprint 5 #}
-            {% include "tournaments/toc/screens/brackets.html" %}
-
-            {# Matches tab — Sprint 26: Full Control Room Rebuild #}
-            {% include "tournaments/toc/screens/matches.html" %}
-
-            {# Schedule tab — Sprint 27 (Complete Rebuild) #}
-            {% include "tournaments/toc/screens/schedule.html" %}
-
-            {# Disputes tab — Sprint 7 #}
-            {% include "tournaments/toc/screens/disputes.html" %}
-
-            {# Announcements tab #}
-            {% include "tournaments/toc/screens/announcements.html" %}
-
-            {# Settings tab #}
-            {% include "tournaments/toc/screens/settings.html" %}
-
-            {% include "tournaments/toc/screens/standings.html" %}
-
-            {% include "tournaments/toc/screens/checkin.html" %}
-
-            {% include "tournaments/toc/screens/streams.html" %}
-
-            {% include "tournaments/toc/_tab_clips.html" %}
-
-            {% include "tournaments/toc/screens/analytics.html" %}
-
-            {% include "tournaments/toc/screens/public-hub-config.html" %}
-
-            {# ── Competition: Stats (TCR-19) — leader boards, match endings, player-reported stats ── #}
-            {% include "tournaments/toc/screens/match-stats.html" %}
-
-            {% include "tournaments/toc/screens/fan-predictions.html" %}
-
-            {% include "tournaments/toc/screens/match-center.html" %}
-
-            {% include "tournaments/toc/screens/prizes.html" %}
-
-            {% include "tournaments/toc/screens/results-achievements.html" %}
-
-            {% include "tournaments/toc/screens/lobby.html" %}
-
-            {% include "tournaments/toc/screens/rules.html" %}
-
-            {% include "tournaments/toc/screens/rosters.html" %}
-
-            {% include "tournaments/toc/screens/notifications.html" %}
-
-            {% if can_view_logs %}
-            {% include "tournaments/toc/screens/logs.html" %}
-            {% endif %}
-
-
-    {# ── Right slide-out drawer ── #}
-    <div id="toc-drawer" class="fixed inset-0 z-[100] hidden">
+{% block overlays %}
+    <div id="toc-drawer" class="tc-sheet hidden">
         <div class="absolute inset-0 bg-scrim" data-click="TOC.drawer.close"></div>
-        <div role="dialog" aria-modal="true" aria-labelledby="toc-drawer-title" tabindex="-1" class="toc-drawer-panel absolute right-0 top-0 bottom-0 w-[500px] max-w-full bg-dc-surface border-l border-dc-border flex flex-col transform translate-x-0 transition-transform duration-300">
-            <div class="h-[64px] p-4 border-b border-dc-border bg-dc-panel flex items-center justify-between shrink-0">
-                <h2 id="toc-drawer-title" class="toc-drawer-heading font-semibold"></h2>
-                <button class="tc-icon-btn" aria-label="Close details" data-click="TOC.drawer.close">
-                    <i data-lucide="x" class="w-5 h-5"></i>
-                </button>
+        <div role="dialog" aria-modal="true" aria-labelledby="toc-drawer-title" tabindex="-1" class="tc-sheet__panel">
+            <div class="tc-sheet__head">
+                <h2 id="toc-drawer-title"></h2>
+                <button type="button" class="tc-icon-btn" aria-label="Close" data-click="TOC.drawer.close"><i data-lucide="x" aria-hidden="true"></i></button>
             </div>
-            <div id="toc-drawer-body" class="flex-1 overflow-y-auto p-6 bg-dc-panel"></div>
-            <div id="toc-drawer-footer" class="p-4 border-t border-dc-border bg-dc-panel shrink-0 hidden"></div>
+            <div id="toc-drawer-body" class="tc-sheet__body"></div>
+            <div id="toc-drawer-footer" class="tc-sheet__foot hidden"></div>
         </div>
     </div>
 
-    {# ── Command Palette (Cmd+K) ── #}
-    <div id="cmd-palette" class="fixed inset-0 z-[110] hidden flex items-start justify-center pt-[20vh]">
+    <div id="cmd-palette" class="tc-palette hidden" role="dialog" aria-modal="true" aria-label="Find a screen or tool">
         <div class="absolute inset-0 bg-scrim" data-click="TOC.cmdk.close"></div>
-        <div class="relative z-10 w-full max-w-xl bg-dc-surface border border-dc-border rounded-xl overflow-hidden">
-            <div class="flex items-center gap-3 px-5 py-4 border-b border-dc-border">
-                <i data-lucide="search" class="w-5 h-5 text-theme"></i>
-                <input
-                    id="cmdk-input"
-                    type="text"
-                    class="tc-input flex-1"
-                    placeholder="Type a command or search..."
-                    autofocus
-                >
-                <span class="px-1.5 py-0.5 rounded bg-dc-panel text-dc-text text-xs tabular-nums border border-dc-border">Esc</span>
+        <div class="tc-palette__box">
+            <div class="tc-palette__find">
+                <i data-lucide="search" aria-hidden="true"></i>
+                <input id="cmdk-input" type="text" placeholder="Find a screen or tool" aria-label="Find a screen or tool" autocomplete="off">
+                <button type="button" class="tc-kbd" data-click="TOC.cmdk.close">Close</button>
             </div>
-            <div id="cmdk-results" class="max-h-80 overflow-y-auto p-2">
-                <p class="text-xs font-medium text-dc-text px-3 py-2">Quick Navigation</p>
-                {% for tab in toc_tabs %}
-                <button class="cmdk-item w-full flex items-center gap-3 px-3 py-2.5 rounded-lg text-dc-text hover:bg-dc-panel hover:text-dc-textBright transition-colors text-left" data-action="navigate" data-target="{{ tab.id }}">
-                    <i data-lucide="{{ tab.icon }}" class="w-4 h-4"></i>
-                    <span class="text-[13px] font-medium">{{ tab.label }}</span>
-                    <span class="ml-auto text-xs text-dc-text tabular-nums">{{ tab.group }}</span>
-                </button>
-                {% endfor %}
+            <div class="tc-palette__list">
+                {% for group in workspace_groups %}{% for tab in group.tabs %}
+                <a class="cmdk-item" href="{{ tab.url }}"><i data-lucide="{{ tab.icon }}" aria-hidden="true"></i><strong>{{ tab.label }}</strong><small>{{ tab.hint }}</small></a>
+                {% endfor %}{% endfor %}
+                <p id="cmdk-none" class="toc-switcher-empty hidden">Nothing matches that. Try "payments" or "bracket".</p>
             </div>
         </div>
     </div>
 
-    {# ── Freeze Modal ── #}
     <dialog id="modal-freeze" class="toc-stage-dialog" aria-labelledby="freeze-title" aria-describedby="freeze-description">
-        <h2 id="freeze-title">Freeze tournament?</h2>
-        <p id="freeze-description">This marks the tournament as frozen and records your reason in the activity log. Coordinate any pause with players and staff separately.</p>
-        <label for="freeze-reason">Reason (required)</label>
+        <h2 id="freeze-title">Pause this event?</h2>
+        <p id="freeze-description">The event is marked as frozen and your reason goes in the activity log. Tell players and staff separately.</p>
+        <label for="freeze-reason">Reason</label>
         <input id="freeze-reason" type="text" class="tc-input" required minlength="3" autofocus>
         <p id="freeze-error" class="toc-stage-error" role="alert" hidden></p>
         <form method="dialog" class="toc-stage-actions">
-            <button type="submit" class="toc-workspace-button">Cancel</button>
-            <button type="button" id="modal-freeze-confirm" class="toc-workspace-button" data-cap-require="edit_settings" data-click="TOC.overview.executeFreeze">Freeze tournament</button>
+            <button type="submit" class="tc-btn">Cancel</button>
+            <button type="button" id="modal-freeze-confirm" class="tc-btn is-danger" data-cap-require="edit_settings" data-click="TOC.overview.executeFreeze">Pause event</button>
         </form>
     </dialog>
 
-    {# ── Toast stack ── #}
-    <div id="toc-toast-stack" class="fixed bottom-6 right-6 z-[120] flex flex-col gap-3 pointer-events-none"></div>
+    <div id="toc-toast-stack" class="tc-toasts" role="status" aria-live="polite"></div>
+{% endblock %}
 
-    {# CONFIG INJECTION + SCRIPTS                                    #}
+{% block scripts %}
     <script nonce="{{ request.csp_nonce }}">
         window.TOC_INITIAL_SETTINGS = JSON.parse('{{ toc_initial_settings_json|escapejs }}');
         window.TOC_INITIAL_DETAIL_WIDGETS = JSON.parse('{{ toc_initial_detail_widgets_json|escapejs }}');
@@ -392,6 +160,7 @@
         window.TOC_CONFIG = {
             tournamentTimezone: '{{ tournament.timezone_name|default:"Asia/Dhaka"|escapejs }}',
             tournamentSlug: '{{ tournament.slug }}',
+            tournamentName: '{{ tournament.name|escapejs }}',
             csrfToken: '{{ csrf_token }}',
             apiBase: '/api/toc/{{ tournament.slug }}',
             detailPageUrl: '{{ toc_detail_page_url }}',
@@ -428,92 +197,37 @@
         window.TOC_USER_CAPABILITIES = [{% for cap in user_capabilities %}'{{ cap }}'{% if not forloop.last %}, {% endif %}{% endfor %}];
         window.TOC_ONBOARDING = {{ toc_onboarding_bootstrap_json|safe }};
     </script>
-    <script defer src="{% static 'js/csp-delegator.js' %}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-core.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-workspace.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-polish.js' %}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-overview.js' %}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-overview.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-participants.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-participants-advanced.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-payments.js' %}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-payments.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/js/bracket-demo-engine.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/js/ol-bracket.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-brackets.js' %}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-schedule.js' %}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-brackets.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-schedule.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-matches.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-disputes.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/js/rich-text-editor.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-settings.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-announcements.js' %}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-stats.js' %}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-rbac.js' %}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-audit.js' %}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-announcements.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-stats.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-rbac.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-audit.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-logs.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-standings.js' %}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-checkin.js' %}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-streams.js' %}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-standings.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-checkin.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-streams.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-clips.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-analytics.js' %}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-analytics.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-fan-predictions.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-display.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-match-center.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-prizes.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/js/results-achievements-engine.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-lobby.js' %}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-rules.js' %}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-rosters.js' %}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-notifications.js' %}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-sync-health.js' %}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-onboarding.js' %}"></script>
-    {% if show_onboarding %}
-    <script nonce="{{ request.csp_nonce }}">
-      (function () {
-        function initOnboardingBanner() {
-          var banner = document.getElementById('toc-onboarding-banner');
-          if (!banner) return;
-
-          // Dismiss button hides the banner.
-          var dismissBtn = document.getElementById('toc-onboarding-dismiss');
-          if (dismissBtn) {
-            dismissBtn.addEventListener('click', function () {
-              banner.style.transition = 'opacity 0.3s ease';
-              banner.style.opacity = '0';
-              setTimeout(function () { banner.remove(); }, 320);
-            });
-          }
-
-          // "Upload assets" button navigates to the Settings tab.
-          var uploadBtn = banner.querySelector('[data-toc-tab="settings"]');
-          if (uploadBtn) {
-            uploadBtn.addEventListener('click', function () {
-              // Use TOC's own tab-switching mechanism if available.
-              var settingsNavBtn = document.querySelector('.toc-nav-btn[data-tab="settings"]');
-              if (settingsNavBtn) {
-                settingsNavBtn.click();
-              } else {
-                // Fallback: find any nav item whose text includes "Settings".
-                var allNavBtns = document.querySelectorAll('.toc-nav-btn');
-                for (var i = 0; i < allNavBtns.length; i++) {
-                  if (allNavBtns[i].textContent.trim().toLowerCase().indexOf('settings') !== -1) {
-                    allNavBtns[i].click();
-                    break;
-                  }
-                }
-              }
-              banner.style.transition = 'opacity 0.3s ease';
-              banner.style.opacity = '0';
-              setTimeout(function () { banner.remove(); }, 320);
-            });
-          }
-        }
-
-        if (document.readyState === 'loading') {
-          document.addEventListener('DOMContentLoaded', initOnboardingBanner);
-        } else {
-          initOnboardingBanner();
-        }
-      })();
-    </script>
-    {% endif %}
-</body>
-</html>
+    <script defer src="{% static 'tournaments/toc/js/toc-lobby.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-rules.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-rosters.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-notifications.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-onboarding.js' %}?v={{ STATIC_VERSION }}"></script>
+{% endblock %}

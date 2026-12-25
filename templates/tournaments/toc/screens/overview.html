@@ -1,105 +1,91 @@
+{% load tz %}
 <div id="view-overview" data-tab-content="overview">
-    {% include "tournaments/toc/_workspace_overview.html" %}
+    <header class="tc-event">
+        {% if workspace_art %}<img class="tc-event__art" src="{{ workspace_art }}" alt="" width="176" height="99" decoding="async">{% endif %}
+        <div class="tc-event__copy">
+            <h1>{{ tournament.name }}</h1>
+            <ul class="tc-facts">
+                <li><i data-lucide="gamepad-2" aria-hidden="true"></i>{{ game.display_name|default:game.name }}</li>
+                <li><i data-lucide="git-branch" aria-hidden="true"></i>{{ tournament.get_format_display }}</li>
+                <li><i data-lucide="user" aria-hidden="true"></i>{{ workspace_entry_type }}</li>
+                {% if tournament.tournament_start %}<li><i data-lucide="calendar" aria-hidden="true"></i><time datetime="{{ tournament.tournament_start|date:'c' }}">{{ tournament.tournament_start|timezone:tournament.timezone_name|date:"D j M, g:i A" }}</time></li>{% endif %}
+            </ul>
+        </div>
+        <div class="tc-event__actions" data-cap-require="edit_settings">
+            <button id="btn-transition" type="button" data-cap-require="edit_settings" class="tc-btn hidden">Change stage</button>
+            <button id="btn-finalize" type="button" data-cap-require="edit_settings" class="tc-btn hidden">Finish event</button>
+        </div>
+    </header>
+
+    <section class="tc-card tc-journey" aria-labelledby="journey-title">
+        <h2 id="journey-title" class="sr-only">Event progress</h2>
+        <ol id="lifecycle-stages" class="tc-track"><li class="tc-skel"><i></i></li></ol>
+        <div id="lifecycle-next-action" class="tc-next hidden"></div>
+    </section>
+
+    <p id="overview-error" class="tc-notice is-danger hidden" role="alert"></p>
+
+    <div class="tc-stats" aria-label="Event in numbers">
+        <a class="tc-stat" href="#participants"><span>Confirmed players</span><strong id="stat-confirmed">–</strong><small id="stat-confirmed-meta">of {{ tournament.max_participants }} places</small></a>
+        <a class="tc-stat" href="#participants"><span>Waiting for approval</span><strong id="stat-pending">–</strong><small>sign-ups to review</small></a>
+        <a class="tc-stat" href="#matches"><span>Matches played</span><strong id="stat-played">–</strong><small id="stat-played-meta">&nbsp;</small></a>
+        <a class="tc-stat" href="#disputes"><span>Open disputes</span><strong id="stat-disputes">–</strong><small>waiting for a decision</small></a>
+    </div>
+
+    <div class="tc-split">
+        <div class="tc-stack">
+            <section class="tc-panel" aria-labelledby="needs-title">
+                <div class="tc-panel__head"><h2 id="needs-title">Needs you</h2></div>
+                <div id="action-queue" class="tc-rows tc-panel__list"><div class="tc-skel"><i></i><i></i></div></div>
+            </section>
+            <section class="tc-panel" aria-labelledby="next-title">
+                <div class="tc-panel__head"><h2 id="next-title">Now and next</h2><a class="tc-link" href="#schedule">Open schedule</a></div>
+                <div id="upcoming-matches" class="tc-rows tc-panel__list"><div class="tc-skel"><i></i><i></i></div></div>
+            </section>
+        </div>
+        <div class="tc-stack">
+            {% if has_groups %}
+            <section class="tc-panel" id="group-progress-panel" aria-labelledby="groups-title" hidden>
+                <div class="tc-panel__head"><h2 id="groups-title">Group stage</h2><a class="tc-link" href="#standings">Standings</a></div>
+                <div id="group-progress" class="tc-panel__body"></div>
+            </section>
+            {% endif %}
+            <section class="tc-panel" aria-labelledby="dates-title">
+                <div class="tc-panel__head"><h2 id="dates-title">Key dates</h2></div>
+                <div id="overview-events" class="tc-rows tc-panel__list"></div>
+            </section>
+            {% if can_view_logs %}
+            <section class="tc-panel" aria-labelledby="recent-title">
+                <div class="tc-panel__head"><h2 id="recent-title">Recent changes</h2><a class="tc-link" href="#logs">Activity log</a></div>
+                <div id="activity-log" class="tc-rows tc-panel__list"></div>
+            </section>
+            {% endif %}
+        </div>
+    </div>
 
     <dialog id="modal-transition" class="toc-stage-dialog" aria-labelledby="toc-stage-title">
-        <h2 id="toc-stage-title">Change tournament stage</h2>
+        <h2 id="toc-stage-title">Change stage</h2>
         <fieldset id="transition-options">
-            <legend>Available stages</legend>
+            <legend>Move the event to</legend>
             <div id="transition-choices"></div>
         </fieldset>
-        <label for="transition-reason">Reason (optional)</label>
+        <label for="transition-reason">Note for the activity log (optional)</label>
         <input id="transition-reason" type="text" class="tc-input">
         <form method="dialog" class="toc-stage-actions">
-            <button type="submit" class="toc-workspace-button">Cancel</button>
-            <button type="button" id="btn-confirm-transition" class="toc-workspace-button toc-workspace-primary" disabled>Change stage</button>
+            <button type="submit" class="tc-btn">Cancel</button>
+            <button type="button" id="btn-confirm-transition" class="tc-btn tc-btn-primary" disabled>Change stage</button>
         </form>
     </dialog>
 
-    <div id="modal-finalize" class="fixed inset-0 z-[110] hidden flex items-center justify-center">
-        <div class="absolute inset-0 bg-scrim" data-click-hide="modal-finalize"></div>
-        <div class="bg-dc-surface border border-dc-border rounded-xl w-full max-w-md relative z-10 overflow-hidden">
-            <div class="h-1 w-full bg-dc-warning"></div>
-            <div class="p-6">
-                <h2 class="font-semibold text-xl text-dc-textBright mb-2">Finalize Tournament</h2>
-                <p class="text-sm text-dc-text mb-5">
-                    Mark this LIVE tournament as <span class="text-dc-warning font-semibold">COMPLETED</span>. Use this only when the final match is over and the tournament did not auto-complete (e.g. legacy data, missed signal).
-                </p>
-
-                <div class="bg-dc-panel border border-dc-border rounded-lg p-3 mb-5 text-xs text-dc-text leading-relaxed">
-                    <i data-lucide="info" class="w-3.5 h-3.5 inline-block mr-1 text-dc-info"></i>
-                    The standard guard will block this if active matches remain. Superusers may override below.
-                </div>
-
-                {% if request.user.is_superuser %}
-                <label for="finalize-force" class="flex items-center gap-2 mb-5 cursor-pointer text-[13px] text-dc-text">
-                    <input id="finalize-force" type="checkbox" class="tc-check">
-                    <span><span class="text-dc-warning font-semibold">Force finalize</span> (superuser only — bypasses the "all matches completed" guard)</span>
-                </label>
-                {% endif %}
-
-                <div class="flex gap-3">
-                    <button class="tc-btn flex-1" data-click-hide="modal-finalize">Cancel</button>
-                    <button id="btn-confirm-finalize" class="tc-btn flex-1">Confirm Finalize</button>
-                </div>
-            </div>
-        </div>
-    </div>
-        <details id="toc-health-summary" class="toc-overview-disclosure toc-diagnostics">
-<summary>Technical diagnostics</summary>
-<div class="max-w-[1600px] mx-auto flex flex-col lg:flex-row lg:items-center gap-2.5">
-    <div class="flex items-center gap-2 text-xs font-medium text-dc-text">
-        <i data-lucide="activity" class="w-3.5 h-3.5 text-theme"></i>
-        <span>TOC Health</span>
-        <span id="toc-health-last" class="text-xs tabular-nums text-dc-text normal-case">Waiting for first sync...</span>
-    </div>
-    <div class="flex items-center flex-wrap gap-2 text-xs tabular-nums">
-        <span class="px-2 py-1 rounded border border-dc-border text-dc-text">Total <strong id="toc-health-total" class="text-dc-textBright">0</strong></span>
-        <span class="px-2 py-1 rounded border border-dc-success/30 text-dc-success">Healthy <strong id="toc-health-ok" class="text-dc-textBright">0</strong></span>
-        <span class="px-2 py-1 rounded border border-dc-warning/30 text-dc-warning">Syncing <strong id="toc-health-warn" class="text-dc-textBright">0</strong></span>
-        <span class="px-2 py-1 rounded border border-dc-danger/30 text-dc-danger">Issues <strong id="toc-health-error" class="text-dc-textBright">0</strong></span>
-    </div>
-    <div id="toc-health-issues" class="text-xs text-dc-text truncate" aria-live="polite"></div>
-    <div class="flex items-center flex-wrap gap-2 lg:ml-auto">
-        <button id="toc-health-refresh-visible" type="button" class="tc-link toc-health-btn" title="Refresh current tab">
-            <i data-lucide="refresh-cw" class="w-3 h-3"></i>
-            <span>Refresh Visible</span>
-        </button>
-        <button id="toc-health-refresh-all" type="button" class="tc-link toc-health-btn" title="Refresh all TOC modules">
-            <i data-lucide="rotate-cw" class="w-3 h-3"></i>
-            <span>Refresh All</span>
-        </button>
-        <button id="toc-health-jump-issue" type="button" class="tc-link toc-health-btn" title="Jump to first issue module">
-            <i data-lucide="triangle-alert" class="w-3 h-3"></i>
-            <span>Go To Issue</span>
-        </button>
-    </div>
-</div>
-        <div class="tc-card overview-panel rounded-xl p-5 flex flex-col items-center justify-center text-center relative overflow-hidden">
-            <div class="absolute inset-0 opacity-5">
-                <div id="health-bg-glow" class="w-full h-full rounded-xl"></div>
-            </div>
-            <p class="text-xs font-medium text-dc-text mb-2 relative z-10">Tournament Health</p>
-            <div id="health-score-ring" class="relative w-24 h-24 mb-3">
-                <svg class="w-full h-full -rotate-90" viewBox="0 0 100 100">
-                    <circle cx="50" cy="50" r="42" stroke="currentColor" stroke-width="6" fill="none" class="text-dc-text"/>
-                    <circle id="health-ring-progress" cx="50" cy="50" r="42" stroke="currentColor" stroke-width="6" fill="none"
-                            stroke-dasharray="264" stroke-dashoffset="264" stroke-linecap="round"
-                            class="text-theme transition-all duration-1000"/>
-                </svg>
-                <div class="absolute inset-0 flex flex-col items-center justify-center">
-                    <span id="health-score-value" class="text-2xl font-semibold text-dc-textBright">—</span>
-                    <span id="health-grade" class="text-xs font-medium text-theme">—</span>
-                </div>
-            </div>
-            <p id="health-label" class="text-[13px] font-semibold text-dc-textBright relative z-10">Loading…</p>
-            <div id="health-breakdown" class="mt-3 grid grid-cols-5 gap-2 w-full max-w-[200px] relative z-10">
-                <div class="text-center"><p class="text-xs text-dc-text">Reg</p><p id="hb-reg" class="text-xs tabular-nums font-semibold text-dc-textBright">—</p></div>
-                <div class="text-center"><p class="text-xs text-dc-text">Pay</p><p id="hb-pay" class="text-xs tabular-nums font-semibold text-dc-textBright">—</p></div>
-                <div class="text-center"><p class="text-xs text-dc-text">Match</p><p id="hb-match" class="text-xs tabular-nums font-semibold text-dc-textBright">—</p></div>
-                <div class="text-center"><p class="text-xs text-dc-text">Disp</p><p id="hb-disp" class="text-xs tabular-nums font-semibold text-dc-textBright">—</p></div>
-                <div class="text-center"><p class="text-xs text-dc-text">Alert</p><p id="hb-alert" class="text-xs tabular-nums font-semibold text-dc-textBright">—</p></div>
-            </div>
-        </div>
-
-        </details>
+    <dialog id="modal-finalize" class="toc-stage-dialog" aria-labelledby="finalize-title">
+        <h2 id="finalize-title">Finish this event?</h2>
+        <p>The event normally finishes by itself after the final. Use this only if the final is over and the event still says live. It won't work while matches are still open.</p>
+        {% if request.user.is_superuser %}
+        <label class="toc-stage-choice mt-4"><input id="finalize-force" type="checkbox"><span><strong>Finish anyway</strong><small>Super admins only: skips the open matches check</small></span></label>
+        {% endif %}
+        <form method="dialog" class="toc-stage-actions">
+            <button type="submit" class="tc-btn">Cancel</button>
+            <button type="button" id="btn-confirm-finalize" class="tc-btn tc-btn-primary">Finish event</button>
+        </form>
+    </dialog>
 </div>

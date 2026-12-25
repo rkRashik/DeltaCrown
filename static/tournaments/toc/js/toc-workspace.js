@@ -1,52 +1,65 @@
+// Shell behaviour shared by the TOC and its tool pages.
+window.lucide?.createIcons();
 (() => {
-    const sidebar = document.getElementById('toc-sidebar');
+    const menu = document.getElementById('toc-sidebar');
     const toggle = document.getElementById('toc-mobile-navigation');
-    const workspace = document.getElementById('toc-workspace-main');
-    if (sidebar && toggle && workspace) {
-        const mobile = window.matchMedia('(max-width: 820px)');
-        const subnav = document.getElementById('toc-secondary-navigation');
-        const locationLabel = document.getElementById('toc-location-label');
-        function syncSections(tab) {
-            const selected = Array.from(subnav.querySelectorAll('[data-tab]')).find((button) => button.dataset.tab === tab);
-            const activeGroup = selected?.closest('[data-workspace-subnav]');
-            subnav.hidden = !activeGroup;
-            subnav.querySelectorAll('[data-workspace-subnav]').forEach((section) => {
-                section.hidden = section !== activeGroup;
-            });
-            sidebar.querySelectorAll('[data-workspace-group]').forEach((button) => {
-                const active = button.dataset.workspaceGroup === (activeGroup?.dataset.workspaceSubnav || 'workspace');
-                if (active) button.setAttribute('aria-current', 'true');
-                else button.removeAttribute('aria-current');
-            });
-            locationLabel.textContent = activeGroup?.getAttribute('aria-label') || 'Overview';
-        }
-        const setNavigation = (open) => {
-            sidebar.classList.toggle('toc-mobile-open', open);
-            toggle.setAttribute('aria-expanded', String(open));
-            workspace.classList.toggle('toc-navigation-open', open);
-        };
-        toggle.addEventListener('click', () => {
-            const opening = toggle.getAttribute('aria-expanded') !== 'true';
-            setNavigation(opening);
-            if (opening) sidebar.querySelector('[aria-current="true"]')?.focus();
+    const label = document.getElementById('toc-location-label');
+    const main = document.getElementById('toc-workspace-main');
+    const all = (selector) => document.querySelectorAll(selector);
+
+    function mark(links, active) {
+        links.forEach((link) => {
+            if (active(link)) link.setAttribute('aria-current', 'page');
+            else link.removeAttribute('aria-current');
         });
-        document.addEventListener('toc:tab-changed', (event) => {
-            syncSections(event.detail.tab);
-            if (mobile.matches && sidebar.classList.contains('toc-mobile-open')) {
-                setNavigation(false);
-                toggle.focus();
-            }
-        });
-        document.addEventListener('keydown', (event) => {
-            if (event.key === 'Escape' && sidebar.classList.contains('toc-mobile-open')) {
-                setNavigation(false);
-                toggle.focus();
-            }
-        });
-        mobile.addEventListener('change', () => setNavigation(false));
-        syncSections(window.location.hash.slice(1) || 'overview');
     }
 
+    document.addEventListener('toc:tab-changed', ({ detail: { tab } }) => {
+        const current = menu.querySelector(`[data-tab="${CSS.escape(tab)}"]`);
+        const section = current?.closest('[data-workspace-section]');
+        const group = section?.dataset.workspaceSection;
+        mark(menu.querySelectorAll('.toc-nav-btn'), (link) => link === current);
+        mark(all('.tc-pills a'), (link) => link.dataset.tabLink === tab);
+        mark(all('.tc-bottom a'), (link) => link.dataset.workspaceGroup === group);
+        all('[data-workspace-section]').forEach((el) => el.toggleAttribute('data-open', el === section));
+        all('[data-workspace-pills]').forEach((el) => { el.hidden = el.dataset.workspacePills !== group; });
+        document.querySelector('.tc-pills:not([hidden]) [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+        label.textContent = current ? current.firstChild.nodeType === 3 ? current.firstChild.textContent.trim() : section.textContent.trim() : 'Overview';
+        document.title = `${label.textContent} · ${window.TOC_CONFIG?.tournamentName || document.title.split(' · ').pop()}`;
+        openMenu(false);
+    });
+
+    function openMenu(open) {
+        if (toggle.getAttribute('aria-expanded') === String(open)) return;
+        menu.toggleAttribute('data-open', open);
+        toggle.setAttribute('aria-expanded', String(open));
+        main.inert = open;
+        document.documentElement.style.overflow = open ? 'hidden' : '';
+        if (open) menu.querySelector('[data-close-navigation]').focus();
+        else toggle.focus({ preventScroll: true });
+    }
+    toggle.addEventListener('click', () => openMenu(true));
+    menu.querySelector('[data-close-navigation]').addEventListener('click', () => openMenu(false));
+
+    // Pop-up menus: one open at a time, closed by a click outside, a choice or Escape.
+    const pops = Array.from(all('details[data-pop], .toc-switcher'));
+    document.addEventListener('click', (event) => {
+        pops.forEach((pop) => {
+            if (pop.open && (!pop.contains(event.target) || event.target === pop || event.target.closest('.tc-menu__item'))) pop.open = false;
+        });
+        if (event.target.closest('[data-dismiss-notice]')) event.target.closest('.tc-notice').remove();
+    });
+    document.addEventListener('keydown', (event) => {
+        if (event.key !== 'Escape') return;
+        const pop = pops.find((item) => item.open);
+        if (pop) {
+            pop.open = false;
+            pop.querySelector('summary').focus();
+        } else openMenu(false);
+    });
+})();
+
+(() => {
     const panel = document.querySelector('[data-workspace-sharing]');
     const manual = panel?.querySelector('[data-workspace-links]');
     if (!manual) return;
@@ -98,7 +111,7 @@
         share.addEventListener('click', async () => {
             try {
                 await navigator.share({
-                    title: document.getElementById('toc-event-name').textContent,
+                    title: window.TOC_CONFIG.tournamentName,
                     url: publicLink.value,
                 });
             } catch (error) {
@@ -106,14 +119,6 @@
             }
         });
     }
-    document.addEventListener('click', (event) => {
-        if (manual.open && !panel.contains(event.target)) manual.open = false;
-    });
-    manual.addEventListener('keydown', (event) => {
-        if (event.key !== 'Escape') return;
-        manual.open = false;
-        manual.querySelector('summary').focus();
-    });
 })();
 
 document.querySelector('[data-toc-payment-note]')?.addEventListener('submit', async (event) => {
@@ -155,13 +160,4 @@ document.querySelector('[data-toc-payment-note]')?.addEventListener('submit', as
         switcher.querySelector('[data-tournament-no-results]').hidden = count > 0 || !options.length;
     });
     switcher.addEventListener('toggle', () => { if (switcher.open) search.focus(); });
-    document.addEventListener('click', event => {
-        if (switcher.open && !switcher.contains(event.target)) switcher.open = false;
-    });
-    switcher.addEventListener('keydown', event => {
-        if (event.key === 'Escape') {
-            switcher.open = false;
-            switcher.querySelector('summary').focus();
-        }
-    });
 })();

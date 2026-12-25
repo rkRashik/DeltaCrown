@@ -1,1 +1,0 @@
-window.lucide?.createIcons();

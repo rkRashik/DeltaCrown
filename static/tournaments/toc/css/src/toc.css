@@ -1,0 +1,11 @@
+/* Organizer workspace. Source for static/dist/toc.css: run `npm run build-toc-css` after any change here,
+   in templates/tournaments/toc or in static/tournaments/toc/js. */
+@import 'tailwindcss/base';
+@import './tokens.css';
+@import './shell.css';
+@import './components.css';
+@import './screens.css';
+@import './tools.css';
+@import '../toc-match-operations.css';
+@import '../toc-media.css';
+@import 'tailwindcss/utilities';

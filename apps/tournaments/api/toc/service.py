@@ -18,7 +18,7 @@ from typing import Any, Dict, List, Optional
 
 from django.core.exceptions import ValidationError
 from django.db import models, transaction
-from django.db.models import Q, Prefetch
+from django.db.models import F, Q, Prefetch
 from django.utils import timezone
 
 from apps.tournaments.models.tournament import Tournament, TournamentVersion
@@ -449,17 +449,15 @@ class TOCService:
 
     @classmethod
     def _get_upcoming_matches(cls, tournament: Tournament) -> List[Dict[str, Any]]:
-        """Return next 5 upcoming scheduled matches for the overview."""
-        now = timezone.now()
+        """The next 6 matches still to finish, late ones first: a missed match is what the organizer must see."""
         upcoming = (
             Match.objects
             .filter(
                 tournament=tournament,
                 is_deleted=False,
-                state__in=[Match.SCHEDULED, 'check_in', 'ready'],
-                scheduled_time__gte=now,
+                state__in=[Match.SCHEDULED, Match.CHECK_IN, Match.READY, Match.LIVE, Match.PENDING_RESULT],
             )
-            .order_by('scheduled_time')[:5]
+            .order_by(F('scheduled_time').asc(nulls_last=True), 'round_number', 'match_number')[:6]
         )
         upcoming = list(upcoming)
         # Knockout rows use the bracket's code, round name and display names (P3 · Playoff Round).
