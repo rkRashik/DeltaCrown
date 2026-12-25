@@ -2124,5 +2124,10 @@ def dashboard_index(request: HttpRequest) -> HttpResponse:
     team_requests = sum(int(t.get("pending_jr_count") or 0) for t in my_teams)
     context["team_request_count"] = team_requests
     context["has_team_requests"] = team_requests > 0
+    # Follow requests live on the dashboard (moved out of settings): one count query.
+    from apps.user_profile.models_main import FollowRequest
+    context["follow_request_count"] = FollowRequest.objects.filter(
+        target__user=request.user, status=FollowRequest.STATUS_PENDING
+    ).count()
 
     return render(request, "dashboard/index.html", context)

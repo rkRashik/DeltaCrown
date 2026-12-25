@@ -106,7 +106,7 @@
     {% endif %}
 
     {# ───────── Needs you ───────── #}
-    {% if pending_invites or dr.today_claimable or unread_notif_count or has_team_requests or proposal or organizer_desk.total %}
+    {% if pending_invites or dr.today_claimable or unread_notif_count or has_team_requests or proposal or organizer_desk.total or follow_request_count %}
     <section class="db-needs" aria-label="Needs your attention">
       {% if dr.today_claimable %}
       <button type="button" class="db-need db-need--gold" id="dbClaim"><span class="db-need__i"><svg class="tl-i db-i ic-gift" aria-hidden="true"><use href="#hm-sparkles"/></svg></span><b>Claim today</b><small>+{{ dr.today_xp }} XP{% if dr.today_dc %} · +{{ dr.today_dc }} coins{% endif %}</small></button>
@@ -122,6 +122,9 @@
       {% endif %}
       {% if has_team_requests %}
       <a class="db-need db-need--green" href="#db-squads"><span class="db-need__i"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-users"/></svg></span><b>{{ team_request_count }} request{{ team_request_count|pluralize }}</b><small>To join your squad</small></a>
+      {% endif %}
+      {% if follow_request_count %}
+      <a class="db-need db-need--blue" href="{% url 'user_profile:follow_requests_page' request.user.username %}"><span class="db-need__i"><svg class="tl-i db-i" aria-hidden="true"><use href="#hm-user-plus"/></svg></span><b>{{ follow_request_count }} follow request{{ follow_request_count|pluralize }}</b><small>People want to follow you</small></a>
       {% endif %}
       {% if unread_notif_count %}
       <a class="db-need db-need--red" href="#db-alerts"><span class="db-need__i"><svg class="tl-i db-i ic-bell" aria-hidden="true"><use href="#hm-megaphone"/></svg></span><b>{{ unread_notif_count }} unread</b><small>Latest alerts</small></a>

@@ -32,21 +32,16 @@ def follow_requests_page(request, username=None):
         'requester__user'
     ).order_by('-created_at')
     
-    # Enrich with avatar URLs
-    enriched_requests = []
-    for req in follow_requests:
-        # Get avatar URL directly from profile
-        if hasattr(req.requester, 'avatar') and req.requester.avatar:
-            req.requester.avatar_url = req.requester.avatar.url
-        else:
-            req.requester.avatar_url = '/static/images/default-avatar.png'
+    # Same avatar resolution as the rest of the site (the old path pointed at a file that does not exist).
+    enriched_requests = list(follow_requests)
+    for req in enriched_requests:
+        req.requester.avatar_url = req.requester.get_avatar_url() or ''
         req.requester.is_verified = req.requester.kyc_status == 'verified'
-        enriched_requests.append(req)
-    
+
     context = {
         'view_user': request.user,
         'follow_requests': enriched_requests,
-        'pending_count': follow_requests.count()
+        'pending_count': len(enriched_requests),
     }
-    
+
     return render(request, 'user_profile/follow_requests.html', context)

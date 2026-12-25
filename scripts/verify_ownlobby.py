@@ -174,9 +174,15 @@ REVIEWED_URL_TAGS = {
         "{% url 'siteui:arena_data' %}",
     ],
     # Dashboard rewrite: one responsive page; the phone and desktop copies and their hard-coded team links became one set.
+    # Follow requests page redesign: a back link to the dashboard, where the requests are now announced.
+    "templates/user_profile/follow_requests.html": [
+        "{% url 'dashboard:index' %}",
+    ],
+    # Follow requests moved here from settings (owner request): one "Needs you" link to the existing requests page.
     "templates/dashboard/index.html": [
         "{% url 'user_profile:profile' username=request.user.username %}",
         "{% url 'tournaments:browse' %}",
+        "{% url 'user_profile:follow_requests_page' request.user.username %}",
         "{% url 'tournaments:browse' %}",
         "{% url 'tournaments:browse' %}",
         "{% url 'organizations:team_find' %}",

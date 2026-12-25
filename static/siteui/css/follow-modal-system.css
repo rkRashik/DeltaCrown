@@ -1,370 +1,92 @@
-/* 
- * Follow System V2 - Styles
- * Modern, clean Instagram-inspired design
- */
-
-/* ============================================
-   MODAL OVERLAY & CONTAINER
-   ============================================ */
+/* Followers / Following list: a quiet sheet in both themes (bottom sheet on phones). Class names are used by follow-modal-system.js. */
 
 .follow-modal-overlay {
-    position: fixed;
-    inset: 0;
-    z-index: 9999;
-    background-color: rgba(0, 0, 0, 0.85);
-    backdrop-filter: blur(4px);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    padding: 1rem;
-    opacity: 0;
-    transition: opacity 0.3s ease;
+    --fm-bg: #17181C; --fm-raised: #1F2026; --fm-line: rgba(255,255,255,.08); --fm-text: #F2F2F4;
+    --fm-muted: #9A9BA3; --fm-fill: rgba(255,255,255,.06); --fm-gold: #CFA75A; --fm-gold-ink: #17140D;
+    position: fixed; inset: 0; z-index: 9999;
+    display: flex; align-items: center; justify-content: center; padding: 1rem;
+    background: rgba(6,7,9,.62); backdrop-filter: blur(6px);
+    opacity: 0; transition: opacity .2s ease;
 }
-
-.follow-modal-overlay.active {
-    opacity: 1;
+html[data-ol-theme="light"] .follow-modal-overlay {
+    --fm-bg: #FFFFFF; --fm-raised: #F6F6F8; --fm-line: rgba(17,17,26,.09); --fm-text: #15161A;
+    --fm-muted: #63656D; --fm-fill: rgba(17,17,26,.05); --fm-gold: #A9802F; --fm-gold-ink: #FFFFFF;
+    background: rgba(20,21,26,.36);
 }
+.follow-modal-overlay.active { opacity: 1; }
 
 .follow-modal-container {
-    background: linear-gradient(135deg, rgba(17, 24, 39, 0.98), rgba(31, 41, 55, 0.98));
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 1rem;
-    width: 100%;
-    max-width: 500px;
-    max-height: 90vh;
-    display: flex;
-    flex-direction: column;
-    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.5);
-    transform: scale(0.9);
-    transition: transform 0.3s ease;
+    width: 100%; max-width: 440px; max-height: min(640px, 86vh);
+    display: flex; flex-direction: column; overflow: hidden;
+    background: var(--fm-bg); color: var(--fm-text);
+    border: 1px solid var(--fm-line); border-radius: 20px;
+    box-shadow: 0 24px 64px rgba(0,0,0,.35);
+    transform: translateY(8px) scale(.98); transition: transform .22s cubic-bezier(.2,.8,.2,1);
+    font-family: 'Inter', system-ui, sans-serif;
 }
+.follow-modal-overlay.active .follow-modal-container { transform: none; }
 
-.follow-modal-overlay.active .follow-modal-container {
-    transform: scale(1);
-}
-
-/* ============================================
-   MODAL HEADER
-   ============================================ */
-
-.follow-modal-header {
-    padding: 1.25rem 1.5rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-}
-
-.follow-modal-title {
-    font-size: 1.25rem;
-    font-weight: 700;
-    color: white;
-    margin: 0;
-}
-
+.follow-modal-header { display: flex; align-items: center; justify-content: space-between; padding: 18px 18px 10px 22px; }
+.follow-modal-title { margin: 0; font-size: 18px; font-weight: 700; letter-spacing: -.01em; color: var(--fm-text); }
 .follow-modal-close {
-    background: none;
-    border: none;
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 1.5rem;
-    cursor: pointer;
-    padding: 0.25rem;
-    width: 2rem;
-    height: 2rem;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    border-radius: 0.5rem;
-    transition: all 0.2s;
+    display: grid; place-items: center; width: 34px; height: 34px; border: 0; border-radius: 999px;
+    background: var(--fm-fill); color: var(--fm-muted); cursor: pointer; transition: background .15s, color .15s;
 }
+.follow-modal-close:hover { color: var(--fm-text); background: var(--fm-line); }
+.follow-modal-close:focus-visible, .follow-modal-search input:focus-visible,
+.btn-mini-follow:focus-visible, .btn-mini-following:focus-visible, .user-info:focus-visible { outline: 2px solid var(--fm-gold); outline-offset: 2px; }
 
-.follow-modal-close:hover {
-    background: rgba(255, 255, 255, 0.1);
-    color: white;
-}
-
-/* ============================================
-   SEARCH BAR
-   ============================================ */
-
-.follow-modal-search {
-    padding: 1rem 1.5rem;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
-}
-
+.follow-modal-search { padding: 4px 18px 12px; }
 .follow-modal-search input {
-    width: 100%;
-    background: rgba(255, 255, 255, 0.05);
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 0.75rem;
-    padding: 0.75rem 1rem;
-    color: white;
-    font-size: 0.875rem;
-    transition: all 0.2s;
+    width: 100%; height: 40px; padding: 0 14px; border: 1px solid transparent; border-radius: 12px;
+    background: var(--fm-fill); color: var(--fm-text); font-size: 14px; outline: none; box-shadow: none; transition: border-color .15s, background .15s;
 }
+.follow-modal-search input::placeholder { color: var(--fm-muted); }
+.follow-modal-search input:focus { border-color: var(--fm-gold); background: transparent; }
 
-.follow-modal-search input::placeholder {
-    color: rgba(255, 255, 255, 0.4);
+.follow-modal-body { flex: 1; overflow-y: auto; overscroll-behavior: contain; padding: 0 8px 10px; border-top: 1px solid var(--fm-line); }
+.follow-modal-body::-webkit-scrollbar { width: 6px; }
+.follow-modal-body::-webkit-scrollbar-thumb { background: var(--fm-line); border-radius: 6px; }
+
+.user-card { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-radius: 14px; transition: background .15s; }
+.user-card:hover { background: var(--fm-fill); }
+.user-info { display: flex; align-items: center; gap: 12px; flex: 1; min-width: 0; color: inherit; text-decoration: none; border-radius: 10px; }
+.user-avatar { width: 44px; height: 44px; flex: none; border-radius: 999px; object-fit: cover; background: var(--fm-raised); border: 1px solid var(--fm-line); }
+.user-details { min-width: 0; }
+.user-name { display: flex; align-items: center; gap: 5px; font-size: 15px; font-weight: 600; color: var(--fm-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-name .fm-verified { flex: none; color: var(--fm-gold); font-size: 13px; }
+.user-username { display: flex; align-items: center; gap: 6px; min-width: 0; margin-top: 1px; font-size: 13px; color: var(--fm-muted); white-space: nowrap; }
+.fm-handle { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.mutual-badge { flex: none; padding: 1px 7px; border-radius: 999px; background: var(--fm-fill); color: var(--fm-muted); font-size: 11px; font-weight: 600; }
+.user-bio { margin-top: 3px; font-size: 13px; line-height: 1.4; color: var(--fm-muted); display: -webkit-box; -webkit-line-clamp: 1; -webkit-box-orient: vertical; overflow: hidden; }
+.user-action { flex: none; }
+
+.btn-mini-follow, .btn-mini-following, .btn-mini-requested {
+    display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 14px; border-radius: 999px;
+    font-size: 13px; font-weight: 600; cursor: pointer; white-space: nowrap; transition: background .15s, color .15s, border-color .15s;
 }
+.btn-mini-follow { border: 0; background: var(--fm-gold); color: var(--fm-gold-ink); }
+.btn-mini-follow:hover { filter: brightness(1.06); }
+.btn-mini-following { border: 1px solid var(--fm-line); background: transparent; color: var(--fm-text); }
+.btn-mini-following:hover { border-color: rgba(239,68,68,.45); color: #EF4444; }
+.btn-mini-requested { border: 1px solid var(--fm-line); background: transparent; color: var(--fm-muted); cursor: default; }
+.btn-mini-follow i, .btn-mini-following i, .btn-mini-requested i { font-size: 12px; }
+.btn-mini-follow:disabled, .btn-mini-following:disabled { opacity: .6; cursor: wait; }
 
-.follow-modal-search input:focus {
-    outline: none;
-    border-color: #00d9ff;
-    background: rgba(255, 255, 255, 0.08);
-    box-shadow: 0 0 0 3px rgba(0, 217, 255, 0.1);
-}
+.empty-state, .error-state { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 48px 20px; text-align: center; color: var(--fm-muted); font-size: 14px; }
+.empty-state i, .error-state i { font-size: 28px; opacity: .55; }
+.error-state { color: #E5484D; }
 
-/* ============================================
-   USER LIST
-   ============================================ */
-
-.follow-modal-body {
-    flex: 1;
-    overflow-y: auto;
-    padding: 0.5rem 0;
-}
-
-.follow-modal-body::-webkit-scrollbar {
-    width: 8px;
-}
-
-.follow-modal-body::-webkit-scrollbar-track {
-    background: rgba(255, 255, 255, 0.02);
-}
-
-.follow-modal-body::-webkit-scrollbar-thumb {
-    background: rgba(255, 255, 255, 0.2);
-    border-radius: 4px;
-}
-
-.follow-modal-body::-webkit-scrollbar-thumb:hover {
-    background: rgba(255, 255, 255, 0.3);
-}
-
-/* ============================================
-   USER CARD
-   ============================================ */
-
-.user-card {
-    padding: 1rem 1.5rem;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    transition: background 0.2s;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.05);
-}
-
-.user-card:hover {
-    background: rgba(255, 255, 255, 0.03);
-}
-
-.user-card:last-child {
-    border-bottom: none;
-}
-
-.user-info {
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-    flex: 1;
-    text-decoration: none;
-    min-width: 0;
-}
-
-.user-avatar {
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    border: 2px solid rgba(255, 255, 255, 0.1);
-    object-fit: cover;
-    flex-shrink: 0;
-}
-
-.user-details {
-    flex: 1;
-    min-width: 0;
-}
-
-.user-name {
-    color: white;
-    font-weight: 600;
-    font-size: 0.9375rem;
-    display: flex;
-    align-items: center;
-    gap: 0.25rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.user-username {
-    color: rgba(255, 255, 255, 0.5);
-    font-size: 0.8125rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.user-bio {
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 0.75rem;
-    margin-top: 0.25rem;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-}
-
-.mutual-badge {
-    display: inline-block;
-    background: rgba(0, 217, 255, 0.15);
-    color: #00d9ff;
-    padding: 0.125rem 0.5rem;
-    border-radius: 0.375rem;
-    font-size: 0.625rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.05em;
-}
-
-.user-action {
-    flex-shrink: 0;
-}
-
-/* ============================================
-   MINI FOLLOW BUTTONS
-   ============================================ */
-
-.btn-mini-follow,
-.btn-mini-following,
-.btn-mini-requested {
-    padding: 0.5rem 1rem;
-    border-radius: 0.5rem;
-    font-size: 0.8125rem;
-    font-weight: 700;
-    border: none;
-    cursor: pointer;
-    transition: all 0.2s;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.375rem;
-}
-
-.btn-mini-follow {
-    background: #00d9ff;
-    color: black;
-}
-
-.btn-mini-follow:hover {
-    background: white;
-    transform: scale(1.05);
-}
-
-.btn-mini-following {
-    background: rgba(255, 255, 255, 0.1);
-    color: white;
-}
-
-.btn-mini-following:hover {
-    background: rgba(239, 68, 68, 0.2);
-    color: #ef4444;
-}
-
-.btn-mini-requested {
-    background: rgba(156, 163, 175, 0.2);
-    color: rgba(156, 163, 175, 0.8);
-    cursor: not-allowed;
-}
-
-.btn-mini-follow:disabled,
-.btn-mini-following:disabled,
-.btn-mini-requested:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    transform: none;
-}
-
-/* ============================================
-   EMPTY & ERROR STATES
-   ============================================ */
-
-.empty-state,
-.error-state {
-    padding: 3rem 1.5rem;
-    text-align: center;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-}
-
-.empty-state i,
-.error-state i {
-    margin-bottom: 1rem;
-}
-
-/* ============================================
-   LOADING SKELETON
-   ============================================ */
-
-.loading-skeleton {
-    padding: 1rem 1.5rem;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-}
-
-.loading-skeleton::before {
-    content: '';
-    width: 48px;
-    height: 48px;
-    border-radius: 50%;
-    background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.05) 75%);
-    background-size: 200% 100%;
-    animation: shimmer 1.5s infinite;
-}
-
-.loading-skeleton::after {
-    content: '';
-    flex: 1;
-    height: 40px;
-    border-radius: 0.5rem;
-    background: linear-gradient(90deg, rgba(255,255,255,0.05) 25%, rgba(255,255,255,0.1) 50%, rgba(255,255,255,0.05) 75%);
-    background-size: 200% 100%;
-    animation: shimmer 1.5s infinite;
-}
-
-@keyframes shimmer {
-    0% { background-position: 200% 0; }
-    100% { background-position: -200% 0; }
-}
-
-/* ============================================
-   RESPONSIVE
-   ============================================ */
+.loading-skeleton { height: 56px; margin: 8px 4px; border-radius: 14px; background: linear-gradient(90deg, var(--fm-fill), var(--fm-line), var(--fm-fill)); background-size: 200% 100%; animation: fm-shimmer 1.2s ease-in-out infinite; }
+@keyframes fm-shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 
 @media (max-width: 640px) {
-    .follow-modal-container {
-        max-width: 100%;
-        max-height: 100vh;
-        border-radius: 0;
-    }
-    
-    .user-card {
-        padding: 0.875rem 1rem;
-    }
-    
-    .user-avatar {
-        width: 40px;
-        height: 40px;
-    }
-    
-    .btn-mini-follow,
-    .btn-mini-following {
-        padding: 0.375rem 0.75rem;
-        font-size: 0.75rem;
-    }
+    .follow-modal-overlay { align-items: flex-end; padding: 0; }
+    .follow-modal-container { max-width: none; max-height: 88vh; border-radius: 22px 22px 0 0; border-bottom: 0; transform: translateY(24px); padding-bottom: env(safe-area-inset-bottom); }
+    .follow-modal-header::before { content: ""; position: absolute; left: 50%; top: 8px; width: 36px; height: 4px; margin-left: -18px; border-radius: 4px; background: var(--fm-line); }
+    .follow-modal-header { position: relative; padding-top: 22px; }
+}
+@media (prefers-reduced-motion: reduce) {
+    .follow-modal-overlay, .follow-modal-container { transition: none; }
+    .loading-skeleton { animation: none; }
 }

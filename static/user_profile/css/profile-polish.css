@@ -277,3 +277,17 @@
 /* The wallet's coin mark is the branded coin itself: no tinted disc behind it */
 .profile-zenith-wrapper .pp-c--wallet .rounded-full.text-z-gold { background: transparent !important; border-color: transparent !important; }
 .profile-zenith-wrapper .pp-c--wallet .rounded-full.text-z-gold .fa-coins { width: 1.6em; height: 1.6em; }
+
+/* Home team card: a soft wash that works in both themes (was a gradient from the dark page colour). */
+.up-home-team { background: linear-gradient(90deg, rgba(255,255,255,.07), rgba(255,255,255,.01)); border-color: rgba(255,255,255,.07); border-left-color: #CFA75A; }
+html[data-ol-theme="light"] .up-home-team { background: linear-gradient(90deg, rgba(17,17,26,.05), rgba(17,17,26,.01)); border-color: rgba(17,17,26,.08); border-left-color: #A9802F; }
+html[data-ol-theme="light"] .up-home-team .text-white { color: #15161A !important; }
+html[data-ol-theme="light"] .up-home-team .text-gray-400 { color: #5F6168 !important; }
+html[data-ol-theme="light"] .up-home-team > div:first-child { background: rgba(17,17,26,.06); border-color: rgba(17,17,26,.08); }
+
+/* Light theme: text that inherited dark-theme colours (white composer icons, pale gold labels). */
+html[data-ol-theme="light"] .prof-tb-btn, html[data-ol-theme="light"] .prof-tb-btn * { color: #5F6168 !important; }
+html[data-ol-theme="light"] .prof-tb-btn:hover, html[data-ol-theme="light"] .prof-tb-btn:hover * { color: #15161A !important; }
+html[data-ol-theme="light"] #tab-posts .text-dc-cyan,
+html[data-ol-theme="light"] #tab-achievements .text-z-gold\/80 { color: #8A6420 !important; }
+html[data-ol-theme="light"] .ach-filter.active { color: #7A5512 !important; }

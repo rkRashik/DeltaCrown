@@ -14,7 +14,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&family=Space+Grotesk:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
 
 <!-- Follow System V2 Styles -->
-<link rel="stylesheet" href="{% static 'siteui/css/follow-system-v2.css' %}">
+<link rel="stylesheet" href="{% static 'siteui/css/follow-modal-system.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'user_profile/css/profile-polish.css' %}?v={{ STATIC_VERSION }}">
 <link rel="stylesheet" href="{% static 'user_profile/css/profile-light.css' %}?v={{ STATIC_VERSION }}">
 
@@ -1303,7 +1303,7 @@ window.closeBountyModal = function() {
 </div>
 
 <!-- Follow System V2 JavaScript -->
-<script src="{% static 'siteui/js/follow-modal-system.js' %}"></script>
+<script src="{% static 'siteui/js/follow-modal-system.js' %}?v={{ STATIC_VERSION }}"></script>
 <script src="{% static 'user_profile/js/profile-enhance.js' %}?v={{ STATIC_VERSION }}" defer></script>
 {% if show_profile_setup %}{% include "user_profile/profile/partials/_profile_setup.html" %}{% endif %}
 

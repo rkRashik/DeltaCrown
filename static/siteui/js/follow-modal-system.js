@@ -202,8 +202,8 @@ class FollowSystemV2 {
                 if ((!users || users.length === 0) && page === 1) {
                     listEl.innerHTML = `
                         <div class="empty-state">
-                            <i class="fa-solid fa-users text-5xl opacity-30 mb-4"></i>
-                            <p class="text-gray-400">No followers yet</p>
+                            <i class="fa-solid fa-users"></i>
+                            <p>No followers yet</p>
                         </div>
                     `;
                 } else {
@@ -257,7 +257,7 @@ class FollowSystemV2 {
                     listEl.innerHTML = `
                         <div class="empty-state">
                             <i class="fa-solid fa-user-plus text-5xl opacity-30 mb-4"></i>
-                            <p class="text-gray-400">Not following anyone yet</p>
+                            <p>Not following anyone yet</p>
                         </div>
                     `;
                 } else {
@@ -317,7 +317,7 @@ class FollowSystemV2 {
                     listEl.innerHTML = `
                         <div class="empty-state">
                             <i class="fa-solid fa-search text-3xl opacity-30 mb-2"></i>
-                            <p class="text-gray-400 text-sm">No results for "${query}"</p>
+                            <p>No results for "${this.escapeHtml(query)}"</p>
                         </div>
                     `;
                 } else {
@@ -395,9 +395,7 @@ class FollowSystemV2 {
                     button.dataset.isFollowing = 'true';
                     button.disabled = false;
                     this.showToast('Following ' + username, 'success');
-                    
-                    // Update follower count live
-                    this.updateFollowerCount(1);
+
                 }
             } else {
                 throw new Error(data.error || 'Failed to follow');
@@ -444,9 +442,7 @@ class FollowSystemV2 {
                 button.className = 'btn-mini-follow';
                 button.dataset.isFollowing = 'false';
                 button.disabled = false;
-                
-                // Update follower count live
-                this.updateFollowerCount(-1);
+
                 
                 this.showToast('Unfollowed ' + username, 'info');
             } else {
@@ -478,7 +474,7 @@ class FollowSystemV2 {
                 actionButton = `
                     <button class="btn-mini-following" 
                             data-mini-follow-btn
-                            data-username="${user.username}"
+                            data-username="${this.escapeHtml(user.username)}"
                             data-is-following="true">
                         <i class="fa-solid fa-user-check"></i> Following
                     </button>
@@ -487,7 +483,7 @@ class FollowSystemV2 {
                 actionButton = `
                     <button class="btn-mini-follow" 
                             data-mini-follow-btn
-                            data-username="${user.username}"
+                            data-username="${this.escapeHtml(user.username)}"
                             data-is-following="false">
                         <i class="fa-solid fa-user-plus"></i> Follow
                     </button>
@@ -495,18 +491,17 @@ class FollowSystemV2 {
             }
         }
         
-        const mutualBadge = user.is_mutual ? '<span class="mutual-badge">Mutual</span>' : '';
-        
+        const esc = (v) => this.escapeHtml(String(v == null ? '' : v));
+        const tag = user.is_mutual ? 'Mutual' : (user.follows_you ? 'Follows you' : '');
+        const mutualBadge = tag ? `<span class="mutual-badge">${tag}</span>` : '';
+
         card.innerHTML = `
-            <a href="${user.profile_url}" class="user-info">
-                <img src="${avatarUrl}" alt="${displayName}" class="user-avatar" data-fallback-src="${fallbackAvatar}">
+            <a href="${esc(user.profile_url)}" class="user-info">
+                <img src="${esc(avatarUrl)}" alt="" class="user-avatar" loading="lazy" data-fallback-src="${esc(fallbackAvatar)}">
                 <div class="user-details">
-                    <div class="user-name">
-                        ${displayName}
-                        ${user.verified ? '<i class="fa-solid fa-badge-check text-cyan-400 ml-1"></i>' : ''}
-                    </div>
-                    <div class="user-username">@${user.username} ${mutualBadge}</div>
-                    ${user.bio ? `<div class="user-bio">${this.escapeHtml(user.bio)}</div>` : ''}
+                    <div class="user-name"><span>${esc(displayName)}</span>${user.verified ? '<i class="fa-solid fa-circle-check fm-verified" title="Verified"></i>' : ''}</div>
+                    <div class="user-username"><span class="fm-handle">@${esc(user.username)}</span>${mutualBadge}</div>
+                    ${user.bio ? `<div class="user-bio">${esc(user.bio)}</div>` : ''}
                 </div>
             </a>
             <div class="user-action">
@@ -520,8 +515,8 @@ class FollowSystemV2 {
     showError(container, message) {
         container.innerHTML = `
             <div class="error-state">
-                <i class="fa-solid fa-exclamation-circle text-3xl text-red-400 mb-2"></i>
-                <p class="text-red-400">${message}</p>
+                <i class="fa-solid fa-circle-exclamation"></i>
+                <p>${this.escapeHtml(String(message))}</p>
             </div>
         `;
     }

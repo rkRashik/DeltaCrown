@@ -794,7 +794,7 @@ html[data-ol-theme="light"] #settings-page-shell .st-saved-mark { color: #1E8E3E
   display: inline-block; justify-self: start; margin-bottom: 4px; padding: 2px 8px; border-radius: 999px;
   background: var(--st-fill); color: var(--st-muted) !important; font: 600 11.5px 'Inter', sans-serif !important;
 }
-#settings-page-shell .st-cover-meta { display: grid; }
+@media (min-width: 1024px) { #settings-page-shell .st-cover-meta { display: grid; } }
 #settings-page-shell .st-cover-bio {
   margin: 6px 0 0; max-width: 46ch; color: var(--st-text-2); font: 400 14px/1.45 'Inter', sans-serif;
   display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -867,3 +867,7 @@ html body #settings-page-shell :is([id^="incoming-filter-"], [id^="outgoing-filt
 html body #settings-page-shell :is([id^="incoming-filter-"], [id^="outgoing-filter-"])[class~="text-white"] {
   background: var(--st-accent-soft) !important; color: var(--st-accent) !important; box-shadow: inset 0 0 0 1.5px var(--st-accent);
 }
+
+/* Follow requests moved to the dashboard; the settings card and its badge stay in the markup (id contract) but are hidden. */
+#settings-page-shell .glass-panel:has(> div #follow-requests-list), #settings-page-shell .glass-panel:has(#follow-requests-list),
+#settings-page-shell #follow-requests-badge { display: none !important; }

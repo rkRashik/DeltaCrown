@@ -135,7 +135,7 @@ def build(tournament, *, viewer_ids=(), boards_filter=True):
     def row(pid, name):
         return rows.setdefault(pid, {'id': pid, 'fallback': name, 'played': 0, 'wins': 0, 'goals': 0, 'conceded': 0,
                                      'clean_sheets': 0, 'stat_matches': 0, 'possession_sum': 0,
-                                     'possession_n': 0, **{k: 0 for k in SUMMED}})
+                                     'possession_n': 0, 'acc_done': 0, 'acc_att': 0, **{k: 0 for k in SUMMED}})
 
     for m in matches:
         g1, g2 = m.participant1_score or 0, m.participant2_score or 0
@@ -162,6 +162,15 @@ def build(tournament, *, viewer_ids=(), boards_filter=True):
                 r['stat_matches'] += 1
                 for k, v in got.items():
                     r[k] += v or 0
+                # Pass accuracy only from matches that give both numbers (or the % itself), so a match
+                # with completed passes but no attempts cannot push the share past 100.
+                done, att, pct = got.get('passes_completed'), got.get('passes_attempted'), _num(team.get('pass_accuracy_pct'))
+                if done and att:
+                    r['acc_done'] += min(done, att)
+                    r['acc_att'] += att
+                elif done and pct and 0 < pct <= 100:
+                    r['acc_done'] += done
+                    r['acc_att'] += done * 100 / pct
                 poss = _num(team.get('possession_pct'))
                 if poss:
                     r['possession_sum'] += poss
@@ -178,7 +187,7 @@ def build(tournament, *, viewer_ids=(), boards_filter=True):
 
     def value(r, key):
         if key == 'pass_accuracy':
-            return round(r['passes_completed'] * 100 / r['passes_attempted']) if r['passes_attempted'] else None
+            return min(100, round(r['acc_done'] * 100 / r['acc_att'])) if r['acc_att'] else None
         if key == 'possession':
             return round(r['possession_sum'] / r['possession_n']) if r['possession_n'] else None
         if key == 'win_rate':
