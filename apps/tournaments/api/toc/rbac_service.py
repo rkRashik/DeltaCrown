@@ -104,6 +104,7 @@ class TOCRBACService:
         "manage_brackets": ["overview", "brackets", "matches", "schedule"],
         "resolve_disputes": ["disputes"],
         "make_announcements": ["announcements"],
+        "manage_media": ["overview", "clips"],
         "view_all": ["overview"],
     }
 

@@ -1125,6 +1125,11 @@
         if (gameCategory === 'BR' || ['BATTLE_ROYALE', 'FREE_FOR_ALL'].includes(gameType)) return 'br';
         return {FPS: 'valorant', MOBA: 'moba', SPORTS: 'sports'}[gameCategory];
     }
+    /** This game's own preset when there is one, else its category preset. */
+    function presetKey() {
+        const slug = CFG().gameSlug;
+        return Object.prototype.hasOwnProperty.call(GAME_PRESETS, slug) ? slug : scoringPresetForGame();
+    }
 
     function syncScoringChoices(type) {
         const key = scoringPresetForGame();
@@ -1137,6 +1142,15 @@
         document.querySelectorAll('[data-scoring-preset]').forEach(button => {
             button.hidden = button.dataset.scoringPreset !== key;
         });
+        const own = GAME_PRESETS[CFG().gameSlug];
+        const button = own && document.querySelector(`[data-scoring-preset="${key}"]`);
+        if (button) {
+            button.dataset.clickArgs = JSON.stringify([CFG().gameSlug]);
+            const [title, hint] = button.querySelectorAll('p');
+            if (title) title.textContent = own.label;
+            if (hint) hint.textContent = own.hint;
+            button.title = own.hint;
+        }
         const presets = document.getElementById('scoring-presets');
         if (presets) presets.parentElement.hidden = !key;
         for (const option of document.querySelectorAll('#scoring-type option')) {
@@ -2066,6 +2080,33 @@
         },
     };
 
+    // Per-game competitive defaults (current pro/community rules). Category presets above stay the fallback.
+    const GAME_PRESETS = {
+        valorant: { ...SCORING_PRESETS.valorant, label: 'Valorant', hint: 'First to 13 rounds, overtime win by 2',
+            rounds_to_win: 13, overtime_rounds: 2, ot_halves: 0 },
+        cs2: { ...SCORING_PRESETS.valorant, label: 'Counter-Strike 2', hint: 'MR12: first to 13, overtime MR3 (6 rounds)',
+            rounds_to_win: 13, overtime_rounds: 6, ot_halves: 0 },
+        r6siege: { ...SCORING_PRESETS.valorant, label: 'Rainbow Six Siege', hint: 'First to 7 rounds, overtime up to 3 rounds',
+            rounds_to_win: 7, overtime_rounds: 3, ot_halves: 1 },
+        ow2: { ...SCORING_PRESETS.moba, label: 'Overwatch 2', hint: 'Map wins decide the series, no draws',
+            tiebreakers: ['head_to_head', 'game_wins', 'buchholz'] },
+        codm: { ...SCORING_PRESETS.moba, label: 'Call of Duty: Mobile', hint: 'Series of modes (Hardpoint, S&D, Control); map wins count',
+            tiebreakers: ['head_to_head', 'game_wins', 'buchholz'] },
+        dota2: { ...SCORING_PRESETS.moba, label: 'Dota 2', hint: 'Series wins, no draws' },
+        lol: { ...SCORING_PRESETS.moba, label: 'League of Legends', hint: 'Series wins, no draws' },
+        mlbb: { ...SCORING_PRESETS.moba, label: 'Mobile Legends', hint: 'Series wins, no draws' },
+        pubgm: { ...SCORING_PRESETS.br, label: 'PUBG Mobile', hint: 'Placement points plus 1 per kill' },
+        freefire: { ...SCORING_PRESETS.br, label: 'Free Fire', hint: 'Placement points plus 1 per kill' },
+        apex: { ...SCORING_PRESETS.br, label: 'Apex Legends', hint: 'Placement points plus 1 per kill' },
+        efootball: { ...SCORING_PRESETS.sports, label: 'eFootball', hint: 'Goals, 3-1-0 points, knockouts go to penalties',
+            extra_time: 'penalties' },
+        'ea-fc': { ...SCORING_PRESETS.sports, label: 'EA SPORTS FC', hint: 'Goals, 3-1-0 points, extra time then penalties' },
+        rocketleague: { ...SCORING_PRESETS.sports, label: 'Rocket League', hint: '5-minute games, golden-goal overtime, no draws',
+            draw_points: 0, match_duration: 5, extra_time: 'golden_goal',
+            tiebreakers: ['head_to_head', 'game_wins', 'goal_difference', 'goals_scored'] },
+    };
+    Object.assign(SCORING_PRESETS, GAME_PRESETS);
+
     const ALL_TIEBREAKERS = [
         { key: 'head_to_head', label: 'Head-to-Head Record' },
         { key: 'round_difference', label: 'Round Difference' },
@@ -2095,7 +2136,7 @@
         try {
             const data = await (request || API('settings/game-config/'));
             const rules = data.scoring_rules || {};
-            const preset = SCORING_PRESETS[scoringPresetForGame()];
+            const preset = SCORING_PRESETS[presetKey()];
             const type = rules.scoring_type || preset?.scoring_type || 'win_loss';
             _setScoringVal('scoring-type', type);
             _setScoringVal('scoring-win-pts', rules.win_points ?? 3);
@@ -2161,7 +2202,7 @@
 
     function applyScoringPreset(presetName) {
         var preset = SCORING_PRESETS[presetName];
-        if (!preset || presetName !== scoringPresetForGame()) return;
+        if (!preset || presetName !== presetKey()) return;
 
         setVal('scoring-type', preset.scoring_type);
         if (preset.win_points != null) setVal('scoring-win-pts', preset.win_points);
@@ -2184,7 +2225,7 @@
 
         onScoringTypeChange(preset.scoring_type);
         markScoringDirty();
-        toast('Preset "' + presetName + '" applied — save to persist', 'info');
+        toast((preset.label || 'Preset') + ' rules filled in. Save to keep them.', 'info');
     }
 
     function renderTiebreakers() {
@@ -2204,7 +2245,7 @@
         }).join('');
 
         // Add button for unused tiebreakers
-        const preset = SCORING_PRESETS[scoringPresetForGame()];
+        const preset = SCORING_PRESETS[presetKey()];
         const general = ['head_to_head', 'total_points', 'buchholz', 'sonneborn_berger', 'coin_flip'];
         const unused = ALL_TIEBREAKERS.filter(t => !_currentTiebreakers.includes(t.key) &&
             (!preset || preset.tiebreakers.includes(t.key) || general.includes(t.key)));

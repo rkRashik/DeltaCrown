@@ -29,7 +29,7 @@
     </details>
     <nav id="toc-nav" aria-label="Tournament workspace" class="toc-primary-nav">
         {% for group in workspace_groups %}
-        <button type="button" class="toc-group-button" aria-label="{{ group.label }}" data-workspace-group="{{ group.id }}"
+        <button type="button" class="toc-group-button" aria-label="{{ group.label }}" title="{{ group.hint }}" data-workspace-group="{{ group.id }}"
                 data-click="TOC.navigate" data-click-args='["{{ group.tabs.0.id }}"]'
                 {% if forloop.first %}aria-current="true"{% endif %}>
             <i data-lucide="{{ group.icon }}" aria-hidden="true"></i>
