@@ -56,9 +56,9 @@ logger = logging.getLogger(__name__)
 
 _DEFAULT_PLACEMENTS = [
     {'rank': 1, 'title': 'Champion',     'percent': 50, 'fiat': 0, 'coins': 0},
-    {'rank': 2, 'title': 'Runner Up',    'percent': 30, 'fiat': 0, 'coins': 0},
-    {'rank': 3, 'title': 'Third Place',  'percent': 15, 'fiat': 0, 'coins': 0},
-    {'rank': 4, 'title': 'Semi-Finalist', 'percent': 5, 'fiat': 0, 'coins': 0},
+    {'rank': 2, 'title': 'Runner-up',    'percent': 30, 'fiat': 0, 'coins': 0},
+    {'rank': 3, 'title': 'Third place',  'percent': 15, 'fiat': 0, 'coins': 0},
+    {'rank': 4, 'title': 'Semi-finalist', 'percent': 5, 'fiat': 0, 'coins': 0},
 ]
 
 _VALID_AWARD_TYPES = frozenset({'cash', 'hardware', 'digital'})

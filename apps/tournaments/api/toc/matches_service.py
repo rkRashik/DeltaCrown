@@ -606,8 +606,12 @@ class TOCMatchesService:
             ).delete()
 
         lobby_info = dict(match.lobby_info or {})
-        for key in ('paused', 'paused_at', 'resumed_at', 'force_completed_by', 'score_override', 'forfeit'):
+        for key in ('paused', 'paused_at', 'resumed_at', 'force_completed_by', 'score_override', 'forfeit', 'forfeit_reason',
+                    'forfeited_at', 'forfeiting_participant_id', 'no_show_auto_dq', 'no_show_at', 'no_show_reason',
+                    'lobby_auto_closed', 'lobby_closed_at', 'lobby_closed_reason', 'football_stats', 'potm'):
             lobby_info.pop(key, None)
+        match.player_stats.all().delete()
+        match.map_player_stats.all().delete()
 
         workflow = lobby_info.get('match_lobby_workflow')
         if isinstance(workflow, dict):
@@ -658,6 +662,7 @@ class TOCMatchesService:
 
         match.participant1_score = 0
         match.participant2_score = 0
+        match.game_scores = []
         match.winner_id = None
         match.loser_id = None
         match.started_at = None
@@ -680,6 +685,7 @@ class TOCMatchesService:
                 'state',
                 'participant1_score',
                 'participant2_score',
+                'game_scores',
                 'winner_id',
                 'loser_id',
                 'started_at',

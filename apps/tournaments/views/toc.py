@@ -328,7 +328,8 @@ class TOCResponseImportView(TOCRegistrationMethodView):
         from django.shortcuts import render
         return render(request, self.template_name, {
             **workspace_shell(request, tournament, 'registration-method'), 'workspace_title': 'Import answers',
-            'workspace_hint': 'Add the players who answered your Google Form', **ctx})
+            'workspace_hint': 'Add the players who answered your Google Form',
+            'sign_up_closed': tournament.status != Tournament.REGISTRATION_OPEN or tournament.draw_entry_locked() or timezone.now() > tournament.registration_end, **ctx})
 
     def get(self, request, *args, **kwargs):
         tournament = self._load(request)

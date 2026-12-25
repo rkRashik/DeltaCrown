@@ -122,11 +122,10 @@
         Object.values(TOGGLES).flat().forEach(([key]) => { if (key in config) payload[key] = !!config[key]; });
         const keys = payload.communication_channels.map((q) => q.key);
         if (new Set(keys).size !== keys.length) { status('Two questions are the same. Change one of them.', true); return; }
-        const token = (document.cookie.match(/(?:^|; )csrftoken=([^;]+)/) || [])[1] || '';
         $('save').setAttribute('aria-busy', 'true');
         try {
             const data = await send({ method: 'PUT', body: JSON.stringify(payload),
-                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': decodeURIComponent(token) } });
+                headers: { 'Content-Type': 'application/json', 'X-CSRFToken': form.elements.csrfmiddlewaretoken.value } });
             apply(data.configuration);
             status('Saved');
         } catch (error) {

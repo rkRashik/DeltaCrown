@@ -549,7 +549,7 @@
 
     /** A server round name in plain words: "LB R2" is "Lower round 2", "WB Semifinal" is "Upper semifinal". */
     function round(name) {
-        return String(name || '').replace(' · ', ', ').replace(/^LB R/, 'Lower round ').replace(/^WB R/, 'Upper round ').replace(/^GF$/, 'Grand final').replace('Grand Final Reset', 'Decider')
+        return String(name || '').replace(' · ', ', ').replace(/^LB R/, 'Lower round ').replace(/^WB R/, 'Upper round ').replace(/^GF$/, 'Grand final').replace('Grand Final Reset', 'Decider').replace('Third Place Match', 'Third place')
             .replace(/^WB /, 'Upper ').replace(/^LB /, 'Lower ').replace(/^(Upper|Lower|Grand) ([A-Z])/, (_, side, letter) => `${side} ${letter.toLowerCase()}`);
     }
 

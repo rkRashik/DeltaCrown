@@ -1063,13 +1063,13 @@ class TOCService:
         # Human-readable labels
         labels = {
             'draft': 'Draft',
-            'pending_approval': 'Pending Approval',
-            'published': 'Published',
-            'registration_open': 'Open Registration',
-            'registration_closed': 'Close Registration',
-            'live': 'Go Live',
-            'completed': 'Mark Completed',
-            'cancelled': 'Cancel Tournament',
+            'pending_approval': 'Send for approval',
+            'published': 'Publish',
+            'registration_open': 'Open registration',
+            'registration_closed': 'Close registration',
+            'live': 'Go live',
+            'completed': 'Finish the event',
+            'cancelled': 'Cancel the event',
             'archived': 'Archive',
         }
 

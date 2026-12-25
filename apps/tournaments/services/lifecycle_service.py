@@ -40,6 +40,7 @@ from django.core.exceptions import ValidationError
 from django.db import transaction
 from django.utils import timezone
 
+from apps.common.display_time import format_local
 from apps.tournaments.models.tournament import Tournament, TournamentVersion
 
 logger = logging.getLogger(__name__)
@@ -65,19 +66,27 @@ class Transition:
 # Guard functions
 # ---------------------------------------------------------------------------
 
+def _when(value) -> str:
+    return format_local(value, '%a %d %b, %I:%M %p', label=False).replace(', 0', ', ')
+
+
+def _too_few(confirmed: int, t: Tournament) -> str:
+    return f"Only {confirmed} confirmed, and the event needs at least {t.min_participants}. Confirm more, or lower the minimum in Settings"
+
+
 def _guard_publish(t: Tournament) -> Optional[str]:
     """Ensure the tournament passes full_clean before publishing."""
     try:
         t.full_clean()
     except ValidationError as e:
-        return f"Tournament validation failed: {e}"
+        return f"Fix this first: {' '.join(e.messages)}"
     return None
 
 
 def _guard_open_registration(t: Tournament) -> Optional[str]:
     now = timezone.now()
     if t.registration_start and now < t.registration_start:
-        return f"Registration start ({t.registration_start}) is in the future"
+        return f"Sign-up opens on {_when(t.registration_start)}. Change the opening date in Settings to open it sooner"
     return None
 
 
@@ -90,12 +99,9 @@ def _guard_reopen_registration(t: Tournament) -> Optional[str]:
     """
     now = timezone.now()
     if t.tournament_start and now >= t.tournament_start:
-        return "Tournament has already started — cannot re-open registration"
+        return "The event has started, so sign-up cannot open again"
     if t.registration_end and now >= t.registration_end:
-        return (
-            f"registration_end ({t.registration_end}) is still in the past — "
-            "set it to a future date first"
-        )
+        return f"Sign-up closed on {_when(t.registration_end)}. Set a later closing date in Settings first"
     return None
 
 
@@ -106,10 +112,7 @@ def _guard_close_registration(t: Tournament) -> Optional[str]:
         tournament=t, status='confirmed', is_deleted=False,
     ).count()
     if count < t.min_participants:
-        return (
-            f"Only {count} confirmed participants — minimum is {t.min_participants}. "
-            "Consider cancelling instead."
-        )
+        return _too_few(count, t)
     return None
 
 
@@ -120,12 +123,10 @@ def _guard_go_live(t: Tournament) -> Optional[str]:
         tournament=t, status='confirmed', is_deleted=False,
     ).count()
     if confirmed < t.min_participants:
-        return (
-            f"Only {confirmed} confirmed participants — minimum is {t.min_participants}"
-        )
+        return _too_few(confirmed, t)
     now = timezone.now()
     if t.tournament_start and now < t.tournament_start:
-        return f"Tournament start ({t.tournament_start}) is in the future"
+        return f"The event starts on {_when(t.tournament_start)}. Change the start time in Settings to start sooner"
     from apps.tournaments.services import competition_service as cs
     if cs.is_external_competition(t) and not cs.has_bracket(t):  # it would start empty, then finish itself
         return "Draw the pools and save the in-game pairs first. That builds the matches"
@@ -142,11 +143,11 @@ def _unfinished_structure(t: Tournament) -> Optional[str]:
     played = Match.objects.filter(tournament=t, is_deleted=False).aggregate(top=Max('round_number'))['top'] or 0
     bracket = Bracket.objects.filter(tournament=t).order_by('-id').first()
     if fmt == Tournament.GROUP_PLAYOFF and bracket is None and played:
-        return "The playoff bracket has not been generated yet"
+        return "The knockout bracket is not made yet"
     if fmt in (Tournament.SWISS, Tournament.SINGLE_ELIMINATION) and bracket is not None:
         total = int(bracket.total_rounds or 0)
         if total and played < total:
-            return f"Round {played + 1} of {total} has not been played yet"
+            return f"Round {played + 1} of {total} is not played yet"
     if fmt == Tournament.DOUBLE_ELIM and bracket is not None:
         return _unfinished_double_elimination(bracket)
     return None
@@ -166,11 +167,11 @@ def _unfinished_double_elimination(bracket) -> Optional[str]:
     grand_final = (BracketNode.objects.filter(bracket=bracket, bracket_type=BracketNode.MAIN, parent_node=reset).first()
                    if reset is not None else None)
     if grand_final is None:
-        return "The grand final has not been generated yet"
+        return "The grand final is not made yet"
     if not grand_final.winner_id:
-        return "The grand final has not been played yet"
+        return "The grand final is not played yet"
     if not reset.is_bye and not reset.winner_id:
-        return "The grand final reset has not been played yet"
+        return "The deciding match after the grand final is not played yet"
     return None
 
 
@@ -182,8 +183,8 @@ def _guard_complete(t: Tournament) -> Optional[str]:
     ).exclude(
         state__in=[Match.COMPLETED, Match.FORFEIT, Match.CANCELLED],
     )
-    if incomplete.exists():
-        return f"{incomplete.count()} match(es) are still incomplete"
+    if count := incomplete.count():
+        return "1 match is not finished" if count == 1 else f"{count} matches are not finished"
     return _unfinished_structure(t) or _ambiguous_finalist(t)
 
 
@@ -206,7 +207,7 @@ def _guard_archive(t: Tournament) -> Optional[str]:
     # Completed at least 24 h ago (grace period for disputes)
     if t.tournament_end:
         if timezone.now() < t.tournament_end + timezone.timedelta(hours=24):
-            return "Cannot archive until 24 hours after tournament end"
+            return "Wait 24 hours after the event ends, so players can still open a dispute"
     return None
 
 

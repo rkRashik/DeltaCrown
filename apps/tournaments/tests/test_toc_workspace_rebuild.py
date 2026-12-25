@@ -187,12 +187,15 @@ def test_the_official_result_settles_what_the_players_sent(api, event):
 
 
 def test_a_match_that_was_started_again_still_opens(api, event):
-    match = _match(event, state="live")
+    match = _match(event, state="live", best_of=3, game_scores=[{"game": 1, "p1": 13, "p2": 7, "winner_slot": 1}],
+                   lobby_info={"potm": 1, "football_stats": {"decided_by": "ft"}, "lobby_code": "ABC"})
     _sent(match, 1, 3, 0)
     assert api.post(f"{URL}matches/{match.id}/reset/", {"confirm_reset": True, "confirmation_text": "reset"}, format="json").status_code == 200
     detail = api.get(f"{URL}matches/{match.id}/detail/")
     assert detail.status_code == 200 and not detail.json()["submissions"]
     assert [(row["score_for"], row["score_against"]) for row in detail.json()["archived_submissions"]] == [(3, 0)]
+    match.refresh_from_db()
+    assert match.game_scores == [] and not {"potm", "football_stats"} & set(match.lobby_info) and match.lobby_info["lobby_code"] == "ABC"
     # nothing was sent for this attempt, so there is nothing to dispute
     assert api.post(f"{URL}matches/{match.id}/verify/", {"action": "dispute", "notes": "x"}, format="json").status_code == 400
 

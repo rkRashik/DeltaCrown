@@ -142,7 +142,7 @@ class TestGuardRejections:
         mock_tournament.full_clean.side_effect = ValidationError("Name is required")
         ok, reason = TournamentLifecycleService.can_transition(mock_tournament, "published")
         assert ok is False
-        assert "validation failed" in reason.lower()
+        assert "fix this first" in reason.lower()
 
     def test_registration_open_rejected_when_start_future(self, mock_tournament):
         """PUBLISHED → REGISTRATION_OPEN blocked when registration hasn't started."""

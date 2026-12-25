@@ -62,7 +62,7 @@
     const round = TOC.round(match.bracket_round_label);
     return !round ? `Match ${match.match_number}` : /(?<!semi|quarter)final$|^Decider$/i.test(round) ? round : `${round}, match ${match.match_number}`;
   };
-  const roundOf = (match) => (match.group_label ? `${codeOf(match)}, ${match.bracket_round_label || ''}` : match.match_code ? [...new Set([codeOf(match), match.bracket_round_label])].filter(Boolean).join(', ') : codeOf(match)).replace(/, $/, '');
+  const roundOf = (match) => (match.group_label ? `${codeOf(match)}, ${match.bracket_round_label || ''}` : match.match_code ? [...new Set([codeOf(match), TOC.round(match.bracket_round_label)])].filter(Boolean).join(', ') : codeOf(match)).replace(/, $/, '');
   const shootout = (match) => (match.shootout ? match.shootout.join('–') : '');
   const isPlayed = (match) => PLAYED.includes(match.state);
   const canScore = () => TOC.can('manage_brackets') || TOC.can('resolve_disputes');

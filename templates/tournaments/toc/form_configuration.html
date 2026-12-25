@@ -2,7 +2,7 @@
 {% load static %}
 {% block actions %}<a class="tc-btn" href="{% url 'toc:registration_method' tournament.slug %}"><i data-lucide="link" aria-hidden="true"></i>Ways to join</a>{% endblock %}
 {% block tool %}
-<form id="reg-form" class="tc-split" data-api="/api/toc/{{ tournament.slug }}/settings/form-configuration/">
+<form id="reg-form" class="tc-split" data-api="/api/toc/{{ tournament.slug }}/settings/form-configuration/">{% csrf_token %}
     <div class="tc-stack">
         <section class="tc-card tc-form">
             <div><h2>Always asked</h2><p class="tc-hint">Players sign in with an email code or Google and agree to the rules. This cannot be turned off.</p></div>

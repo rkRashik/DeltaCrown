@@ -1,6 +1,7 @@
 {% extends "tournaments/toc/tool.html" %}
 {% block actions %}<a class="tc-btn" href="{% url 'toc:registration_method' tournament.slug %}"><i data-lucide="arrow-left" aria-hidden="true"></i>Ways to join</a>{% endblock %}
 {% block tool %}
+{% if sign_up_closed and not result %}<div class="tc-notice is-flush" role="status"><i data-lucide="door-closed" aria-hidden="true"></i><p>Sign-up is closed, so nobody can be added now. You can check a file, and import it when sign-up is open.</p></div>{% endif %}
 {% if result %}
 <section class="tc-panel">
     <div class="tc-empty"><i data-lucide="circle-check" aria-hidden="true"></i><strong>{{ result.added }} added</strong>
@@ -45,7 +46,7 @@
         </ul>
     </section>
     {% endif %}
-    {% if importable %}<div class="tc-savebar"><label class="tc-check-label"><input type="checkbox" class="tc-check" name="confirm" checked>Confirm their places now</label><button type="submit" name="step" value="import" class="tc-btn tc-btn-primary">Import {{ importable }} players</button></div>{% endif %}
+    {% if importable and not sign_up_closed %}<div class="tc-savebar"><label class="tc-check-label"><input type="checkbox" class="tc-check" name="confirm" checked>Confirm their places now</label><button type="submit" name="step" value="import" class="tc-btn tc-btn-primary">Import {{ importable }} players</button></div>{% endif %}
 </form>
 {% elif solo %}
 <div class="tc-split">

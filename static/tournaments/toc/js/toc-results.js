@@ -44,7 +44,7 @@
 
     const third = state.placement_resolution;
     $('results-notice').hidden = !third.message;
-    $('results-notice').innerHTML = !third.message ? '' : `<i data-lucide="medal" aria-hidden="true"></i><p><strong>Third place is not decided</strong>${third.third_place_match_exists ? 'The third-place match has no result yet.' : 'The two players who lost in the semi-finals did not play each other. Their prize waits until this is decided.'}</p>${third.third_place_match_exists ? '<button type="button" class="tc-btn is-sm" data-click="TOC.navigate" data-click-args=\'["matches"]\'>Open matches</button>' : third.can_create_third_place_match && may.can_publish_placements ? button('Make a third-place match', 'makeThirdPlace', []) : ''}`;
+    $('results-notice').innerHTML = !third.message ? '' : `<i data-lucide="medal" aria-hidden="true"></i><p><strong>Third place is not decided</strong>${third.third_place_match_exists ? 'The third-place match has no result yet.' : 'The two sides that lost in the semi-finals did not play each other. Their prize waits until this is decided.'}</p>${third.third_place_match_exists ? '<button type="button" class="tc-btn is-sm" data-click="TOC.navigate" data-click-args=\'["matches"]\'>Open matches</button>' : third.can_create_third_place_match && may.can_publish_placements ? button('Make a third-place match', 'makeThirdPlace', []) : ''}`;
 
     $('results-places').innerHTML = rows.map((row, i) => {
       const name = row.placement_unresolved ? 'Not decided' : row.team_name || row.result_label;
