@@ -37,10 +37,18 @@
       {% csrf_token %}
       <input type="hidden" name="ids" value="{{ obj.pk }}">
       <input type="hidden" name="next" value="{{ request.path }}">
-      {% if needs_reason %}<label class="sc-label" for="sc-reason">Reason <small>needed for {{ needs_reason }}; the player may see it</small></label><textarea id="sc-reason" class="sc-input" name="reason" rows="3" maxlength="500"></textarea>{% endif %}
-      <div class="sc-act__buttons">
-        {% for a in actions %}<button class="sc-btn sc-btn--{{ a.style }}" type="submit" formaction="{% url 'control:section_action' section.key a.key %}">{{ a.label }}</button>{% endfor %}
+      {% if quick %}<div class="sc-act__buttons">
+        {% for a in quick %}<button class="sc-btn sc-btn--{{ a.style }}" type="submit" formaction="{% url 'control:section_action' section.key a.key %}">{{ a.label }}</button>{% endfor %}
+      </div>{% endif %}
+      {% if needs_reason %}
+      <div class="sc-act__reason{% if not quick %} sc-act__reason--alone{% endif %}">
+        <label class="sc-label" for="sc-reason">Reason <small>needed for {{ needs_reason }}; the player may see it</small></label>
+        <textarea id="sc-reason" class="sc-input" name="reason" rows="3" maxlength="500"></textarea>
+        <div class="sc-act__buttons">
+          {% for a in actions %}{% if a.reason %}<button class="sc-btn sc-btn--{{ a.style }}" type="submit" formaction="{% url 'control:section_action' section.key a.key %}">{{ a.label }}</button>{% endif %}{% endfor %}
+        </div>
       </div>
+      {% endif %}
     </form>
     {% else %}
     <p class="sc-note sc-note--flush">Nothing to decide here. {% if links %}Use the buttons above for anything else.{% endif %}</p>

@@ -142,6 +142,53 @@ def _kyc_reject(request, record, reason):
     return "Identity check rejected."
 
 
+def _guard_account(request, user):
+    if user.pk == request.user.pk:
+        raise ValueError("You cannot do this to your own account.")
+    if user.is_superuser:
+        raise ValueError("Super admin accounts can only be changed in the Database.")
+
+
+def _account_off(request, user, reason):
+    _guard_account(request, user)
+    type(user).objects.filter(pk=user.pk).update(is_active=False)  # signs them out: inactive users fail session auth
+    return f"{user.username} can no longer sign in."
+
+
+def _account_on(request, user, reason):
+    _guard_account(request, user)
+    type(user).objects.filter(pk=user.pk).update(is_active=True)
+    return f"{user.username} can sign in again."
+
+
+def _send_reset(request, user, reason):
+    from apps.accounts.emails import normalize_from_email
+    from apps.accounts.forms import UnifiedPasswordResetForm
+    _guard_account(request, user)
+    form = UnifiedPasswordResetForm({"email": user.email})
+    if not form.is_valid() or not list(form.get_users(user.email)):
+        raise ValueError("This account has no usable email, so no link can be sent.")
+    form.save(request=request, use_https=request.is_secure(), from_email=normalize_from_email(None),
+              email_template_name="account/password_reset_email.txt", subject_template_name="account/password_reset_subject.txt")
+    return f"Password link sent to {user.email}."
+
+
+def _feature(on):
+    def run(request, tournament, reason):
+        type(tournament).objects.filter(pk=tournament.pk).update(is_featured=on)
+        return "Now featured on the home page." if on else "No longer featured."
+    return run
+
+
+def _revoke_sanction(request, sanction, reason):
+    from apps.moderation.services.sanctions_service import revoke_sanction
+    profile = getattr(request.user, "profile", None)
+    result = revoke_sanction(sanction.pk, revoked_by=getattr(profile, "pk", None), notes={"note": reason} if reason else None)
+    if not result.get("revoked"):
+        raise ValueError("This sanction was already lifted.")
+    return "Sanction lifted."
+
+
 PENDING_REG = {"pending", "submitted", "needs_review", "payment_submitted"}
 PENDING_PAY = {"pending", "submitted"}
 
@@ -164,6 +211,10 @@ SECTIONS = [
                 Col("Registration opens", "registration_start", "date"), Col("Registration closes", "registration_end", "date"),
                 Col("Starts", "tournament_start", "date"), Col("Slots", "max_participants"), Col("Entry fee", "entry_fee_amount", "money"),
                 Col("Prize pool", "prize_pool", "money"), Col("Official", "is_official", "bool"), Col("Featured", "is_featured", "bool")],
+        actions=[
+            Action("feature", "Feature on home page", _feature(True), "tournaments.change_tournament", lambda t: not t.is_featured, style="quiet"),
+            Action("unfeature", "Stop featuring", _feature(False), "tournaments.change_tournament", lambda t: t.is_featured, style="quiet"),
+        ],
         links=lambda t: [("Open TOC", _url("toc:hub", t.slug)), ("Public page", _url("tournaments:detail", t.slug))],
     ),
     Section(
@@ -257,6 +308,14 @@ SECTIONS = [
         detail=[Col("Username", "username"), Col("Email", "email"), Col("Email confirmed", "is_verified", "bool"),
                 Col("Joined", "date_joined", "date"), Col("Last sign-in", "last_login", "date"), Col("Active", "is_active", "bool"),
                 Col("Staff roles", lambda u: ", ".join(u.groups.values_list("name", flat=True)) or ("Super admin" if u.is_superuser else "None"))],
+        filters=(("is_active", "Can sign in", "is_active"),),
+        actions=[
+            Action("reset", "Send password link", _send_reset, "accounts.change_user",
+                   lambda u: u.is_active and not u.is_superuser and bool(u.email), style="quiet"),
+            Action("off", "Turn off account", _account_off, "accounts.change_user",
+                   lambda u: u.is_active and not u.is_superuser, style="danger", reason=True),
+            Action("on", "Turn account back on", _account_on, "accounts.change_user", lambda u: not u.is_active and not u.is_superuser),
+        ],
         links=lambda u: [("Public profile", _url("user_profile:public_profile", u.username))],
     ),
     Section(
@@ -364,6 +423,8 @@ SECTIONS = [
         title_path=lambda s: f"{s.get_type_display()} #{s.pk}",
         detail=[Col("Type", "type", "badge"), Col("Scope", "get_scope_display"), Col("Reason", "reason_code"), Col("Notes", "notes"),
                 Col("Starts", "starts_at", "date"), Col("Ends", "ends_at", "date"), Col("Revoked", "revoked_at", "date")],
+        actions=[Action("revoke", "Lift sanction", _revoke_sanction, "moderation.change_moderationsanction",
+                        lambda s: s.revoked_at is None, style="quiet", reason=True)],
     ),
 ]
 

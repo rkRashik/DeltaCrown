@@ -112,6 +112,8 @@ def nav_groups(user):
     if user.is_superuser:  # coin wallets and payouts live in Fortress, which is super admin only
         groups.setdefault("Money", []).append(
             {"key": "fortress", "label": "Wallets and payouts", "icon": "vault", "url": _link("economy:fortress_dashboard")})
+    for items in groups.values():
+        items[:] = [item for item in items if item["url"]]
     order = ["Events", "Money", "People", "Safety"]
     return sorted(groups.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else 99)
 
@@ -323,6 +325,7 @@ def section_detail(request, key, pk):
         "fields": [f for f in fields if f["kind"] != "image"],
         "images": [f for f in fields if f["kind"] == "image" and f["url"]],
         "actions": actions,
+        "quick": [a for a in actions if not a.reason],
         "needs_reason": " or ".join(f"“{a.label}”" for a in actions if a.reason),
         "links": [(label, url) for label, url in section.links(obj) if url],
         "database_url": _admin_change_url(obj) if request.user.is_superuser else "",
@@ -331,7 +334,10 @@ def section_detail(request, key, pk):
 
 def _admin_change_url(obj):
     meta = obj._meta
-    return _link(f"admin:{meta.app_label}_{meta.model_name}_change", obj.pk) if hasattr(obj, "pk") else ""
+    try:
+        return reverse(f"admin:{meta.app_label}_{meta.model_name}_change", args=[obj.pk])
+    except NoReverseMatch:  # not registered in the Database
+        return ""
 
 
 def _run(request, section, action, obj, reason):

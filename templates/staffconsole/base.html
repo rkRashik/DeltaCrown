@@ -27,7 +27,7 @@
       {% endfor %}
     </nav>
     <div class="sc-side__foot">
-      {% if can_open_database %}<a class="sc-nav__item" href="{% url 'admin_entry' %}?db=1"><i class="ph ph-database"></i>Database</a>{% endif %}
+      {% if can_open_database %}<a class="sc-nav__item" href="{% url 'admin_entry' %}?db=1"><i class="ph ph-database"></i>Super admin (Database)</a>{% endif %}
       <a class="sc-nav__item" href="/"><i class="ph ph-arrow-square-out"></i>Open the site</a>
       <button type="button" class="sc-nav__item sc-theme" data-click="olToggleTheme"><i class="ph ph-circle-half"></i>Light or dark</button>
     </div>
@@ -37,7 +37,7 @@
     <div class="sc-topbar">
       <label for="sc-menu" class="sc-burger" aria-label="Menu"><i class="ph ph-list"></i></label>
       <span class="sc-topbar__title">{% block heading %}Overview{% endblock %}</span>
-      <span class="sc-user">{{ request.user.username }}</span><span class="sc-role">{% if request.user.is_superuser %}Super admin{% else %}Staff{% endif %}</span>
+      <span class="sc-user">{{ request.user.username }}</span>{% if can_open_database %}<a class="sc-role sc-role--switch" href="{% url 'admin_entry' %}?db=1" title="Open the full Database, for super admins">Super admin<i class="ph ph-arrow-up-right" aria-hidden="true"></i></a>{% else %}<span class="sc-role">Staff</span>{% endif %}
       <form method="post" action="{% url 'account:logout' %}" class="sc-logout">{% csrf_token %}<button type="submit" class="sc-btn sc-btn--quiet"><i class="ph ph-sign-out"></i>Sign out</button></form>
     </div>
     {% if messages %}<div class="sc-toasts" role="status">{% for m in messages %}<p class="sc-toast sc-toast--{{ m.tags }}"><i class="ph ph-{% if m.level >= 40 %}warning-circle{% else %}check-circle{% endif %}"></i>{{ m }}</p>{% endfor %}</div>{% endif %}

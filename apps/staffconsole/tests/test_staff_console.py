@@ -132,6 +132,7 @@ def test_section_action_runs_once_logs_and_checks_permission(client):
     # Already verified: the action is no longer offered and does nothing.
     detail = client.get(reverse("control:section_detail", args=["organizations", org.pk]))
     assert b"Verify organization" not in detail.content
+    assert f"/admin/organizations/organization/{org.pk}/change/".encode() in detail.content  # super admins can jump to the Database
 
 
 @pytest.mark.django_db
@@ -152,3 +153,35 @@ def test_reject_needs_a_reason(client):
     client.post(url, {"ids": [passport.pk], "reason": "Same ID as another account"})
     passport.refresh_from_db()
     assert passport.verification_status == "FLAGGED" and passport.verified_by.username == "sc_root5"
+
+
+@pytest.mark.django_db
+def test_turn_off_account_signs_out_and_never_touches_super_admins(client):
+    root = _user("sc_root6", superuser=True)
+    other_root = _user("sc_root7", superuser=True)
+    player = _user("sc_target")
+    player_client = type(client)()
+    player_client.force_login(player)
+    assert player_client.get(reverse("user_profile:settings")).status_code == 200
+
+    client.force_login(root)
+    off = reverse("control:section_action", args=["users", "off"])
+    client.post(off, {"ids": [player.pk, other_root.pk, root.pk], "reason": "Cheating"})
+    player.refresh_from_db(); other_root.refresh_from_db(); root.refresh_from_db()
+    assert not player.is_active
+    assert other_root.is_active and root.is_active
+    # The player's open session no longer works.
+    assert player_client.get(reverse("user_profile:settings")).status_code == 302
+
+    client.post(reverse("control:section_action", args=["users", "on"]), {"ids": [player.pk]})
+    player.refresh_from_db()
+    assert player.is_active
+
+
+@pytest.mark.django_db
+def test_super_admin_switch_shows_only_for_super_admins(client):
+    client.force_login(_user("sc_root8", superuser=True))
+    assert b"Super admin (Database)" in client.get(reverse("control:overview")).content
+    client.force_login(_support_staff())
+    page = client.get(reverse("control:overview")).content
+    assert b"Super admin" not in page and b"?db=1" not in page
