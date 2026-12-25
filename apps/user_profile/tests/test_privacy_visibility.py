@@ -21,7 +21,8 @@ CASES = {
     "show_email": ({"secondary_email": "zq-public@example.org", "secondary_email_verified": True,
                     "preferred_contact_method": "email"}, "zq-public@example.org", {}, True),
     "show_play_style": ({"play_style": "aggressive"}, None, {}, True),
-    "show_device_platform": ({"device_platform": "pc"}, None, {}, True),
+    # a real choice with a distinctive label: "pc" matched random nonce text
+    "show_device_platform": ({"device_platform": "CONSOLE_XBOX"}, None, {}, True),
     "show_active_hours": ({"active_hours": "21:00-23:30 BDT"}, "9:00 PM", {}, True),
     "show_roles": ({"main_role": "Quollmancer"}, "Quollmancer", {}, True),
 }

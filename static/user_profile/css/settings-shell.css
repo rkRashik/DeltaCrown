@@ -268,61 +268,23 @@ html[data-ol-theme="light"] #settings-page-shell #activeRosterGrid { border-colo
 
 /* ══ Round 4: read-only sections with Edit, calmer cards, new phone list ══ */
 
-/* Edit bar: first thing in every saveable section; sticks while a long form scrolls. */
-#settings-page-shell .st-editbar {
-  grid-column: 1 / -1; width: 100%; box-sizing: border-box;
-  position: sticky; top: 0; z-index: 6; display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  margin: 0 0 18px; padding: 10px 12px 10px 14px; border: 1px solid var(--st-line); border-radius: 12px;
-  background: color-mix(in srgb, var(--st-surface) 92%, transparent); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
-}
-#settings-page-shell .st-editbar__state { display: inline-flex; align-items: center; gap: 8px; font: 600 13.5px/1 'Inter', sans-serif; color: var(--st-text-2); }
-#settings-page-shell .st-editbar svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
-#settings-page-shell .st-editbar__state svg { color: var(--st-muted); }
-#settings-page-shell form.st-editing .st-editbar { border-color: color-mix(in srgb, var(--st-accent) 45%, transparent); }
-#settings-page-shell form.st-editing .st-editbar__state { color: var(--st-accent); }
-#settings-page-shell form.st-editing .st-editbar__state svg { display: none; }
-#settings-page-shell form.st-editing .st-editbar__state::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--st-accent); }
-#settings-page-shell .st-editbar__actions { display: inline-flex; gap: 8px; }
-#settings-page-shell .st-btn {
-  display: inline-flex; align-items: center; gap: 7px; min-height: 36px; padding: 0 14px; border-radius: 9px; border: 1px solid transparent;
-  font: 600 14px/1 'Inter', sans-serif; cursor: pointer; transition: background .15s, border-color .15s, filter .15s;
-}
-#settings-page-shell .st-btn[hidden] { display: none; }
-#settings-page-shell .st-btn--edit { background: var(--st-hover); border-color: var(--st-line-2); color: var(--st-text); }
-#settings-page-shell .st-btn--edit:hover { border-color: color-mix(in srgb, var(--st-accent) 55%, transparent); }
-#settings-page-shell .st-btn--quiet { background: transparent; color: var(--st-text-2); }
-#settings-page-shell .st-btn--quiet:hover { background: var(--st-hover); color: var(--st-text); }
-#settings-page-shell .st-btn--primary { background: var(--st-accent); color: var(--st-accent-ink); }
-#settings-page-shell .st-btn--primary:hover { filter: brightness(1.06); }
-
-/* Read-only fields read as values, not boxes. */
-html body #settings-page-shell #settings-content-main form.st-locked :is(.z-input, input[type="text"], input[type="email"], input[type="tel"], input[type="url"], input[type="number"], input[type="date"], input[type="time"], select, textarea):not([type="checkbox"]):not([type="radio"]) {
-  background: transparent !important; border-color: transparent !important; box-shadow: none !important;
-  padding-left: 0 !important; padding-right: 0 !important; cursor: default; resize: none;
-  -webkit-appearance: none; appearance: none; background-image: none !important;
-}
-#settings-page-shell form.st-locked :is(input, textarea)::placeholder { color: var(--st-muted); opacity: .8; }
-#settings-page-shell form.st-locked input::-webkit-calendar-picker-indicator { display: none; }
-html body #settings-page-shell #settings-content-main form.st-locked input[type="date"].st-empty { display: none !important; }
+#settings-page-shell .st-locked :is(input, textarea)::placeholder { color: var(--st-muted); opacity: .8; }
+#settings-page-shell .st-locked input::-webkit-calendar-picker-indicator { display: none; }
+html body #settings-page-shell #settings-content-main .st-locked input[type="date"].st-empty { display: none !important; }
 #settings-page-shell .st-empty-note { display: block; padding: 6px 0; color: var(--st-muted); font: 500 15px/1.5 'Inter', sans-serif; }
 @media (max-width: 1023px) {
   html body #settings-page-shell #settings-content-main form :is(.z-input, input, select, textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px !important; font-weight: 600 !important; letter-spacing: 0 !important; }
   /* The page's tab script scrolls the active row into view; keep the title in sight. */
   #mobile-settings-index .st-m-me { scroll-margin-top: 240px; }
 }
-#settings-page-shell form.st-locked :is(.z-toggle-wrapper, input[type="checkbox"], input[type="radio"], label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { opacity: .62; cursor: default; }
-#settings-page-shell form.st-locked :is(.z-toggle-slider, label) { cursor: default; }
+#settings-page-shell .st-locked :is(.z-toggle-wrapper, input[type="checkbox"], input[type="radio"], label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { opacity: .62; cursor: default; }
+#settings-page-shell .st-locked :is(.z-toggle-slider, label) { cursor: default; }
 /* One Save per section: the bar's. The in-card submit buttons stay in the page for the handlers, out of sight. */
-#settings-page-shell form:is(.st-locked, .st-editing) button[type="submit"],
-#settings-page-shell form:is(.st-locked, .st-editing) .dc-mobile-identity-submit { display: none !important; }
+#settings-page-shell form.st-lockform button[type="submit"],
+#settings-page-shell form.st-lockform .dc-mobile-identity-submit { display: none !important; }
 #settings-page-shell[data-st] #save-all-btn { display: none !important; }
-#settings-page-shell[data-st="view"] #mobile-settings-savebar { display: none !important; }
+#settings-page-shell[data-st] #mobile-settings-savebar { display: none !important; }
 #save-all-btn:disabled { display: none !important; }
-@media (max-width: 1023.98px) {
-  /* Phone: the bottom bar saves, the section bar offers Edit or Cancel. */
-  #settings-page-shell .st-editbar [data-st-save] { display: none !important; }
-  #settings-page-shell .st-editbar { margin: 0 0 12px; top: 0; }
-}
 
 /* Desktop cards: muted title icons, lighter sub-copy. */
 @media (min-width: 1024px) {
@@ -508,7 +470,7 @@ html[data-ol-theme="light"] body.settings-page-body #main { background: #F2F2F7 
     background: var(--st-surface) !important; border: 0 !important; border-radius: 18px !important; box-shadow: none !important;
   }
   html[data-ol-theme="light"] body #settings-page-shell .tab-section .glass-panel { box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 0 0 .5px rgb(0 0 0 / .04) !important; }
-  html body #settings-page-shell .tab-section .glass-panel :is(div, label, a)[class*="rounded-"][class*="border"]:not(.z-input):not(.st-editbar) {
+  html body #settings-page-shell .tab-section .glass-panel :is(div, label, a)[class*="rounded-"][class*="border"]:not(.z-input) {
     border-color: transparent !important; background: var(--st-fill) !important; box-shadow: none !important; border-radius: 14px !important;
   }
   html body #settings-page-shell .tab-section .glass-panel :is(div, label, a)[class*="rounded-"][class*="border"]:not(.z-input):hover { background: var(--st-fill-2) !important; }
@@ -517,11 +479,11 @@ html[data-ol-theme="light"] body.settings-page-body #main { background: #F2F2F7 
   html body #settings-page-shell .tab-section .glass-panel h3 > i:first-child { color: var(--st-muted) !important; }
 }
 /* Fields in edit mode: filled, borderless, gold focus. */
-html body #settings-page-shell #settings-content-main form:not(.st-locked) .z-input:not([readonly]) {
+html body #settings-page-shell #settings-content-main .st-editing .z-input:not([readonly]) {
   background: var(--st-fill) !important; border: 1px solid transparent !important; border-radius: 10px !important; color: var(--st-text) !important;
 }
-html body #settings-page-shell #settings-content-main form:not(.st-locked) .z-input:focus { border-color: var(--st-accent) !important; box-shadow: 0 0 0 4px var(--st-ring) !important; }
-html body #settings-page-shell #settings-content-main form.st-locked textarea { field-sizing: content; min-height: 0 !important; height: auto !important; }
+html body #settings-page-shell #settings-content-main .st-editing .z-input:focus { border-color: var(--st-accent) !important; box-shadow: 0 0 0 4px var(--st-ring) !important; }
+html body #settings-page-shell #settings-content-main .st-locked textarea { field-sizing: content; min-height: 0 !important; height: auto !important; }
 #settings-page-shell .z-label { font: 500 13px/1.35 'Inter', sans-serif !important; color: var(--st-muted) !important; text-transform: none !important; letter-spacing: 0 !important; }
 
 /* Capsule buttons. */
@@ -534,7 +496,6 @@ html body #settings-page-shell #settings-content-main .tab-section a[class*="bg-
 html body #settings-page-shell #settings-content-main .tab-section :is(button, a)[class*="bg-z-"]:active { transform: scale(.97); }
 
 /* Edit bar: quiet capsule with an accent Edit. */
-#settings-page-shell .st-editbar { background: color-mix(in srgb, var(--st-surface) 82%, transparent) !important; border: 0 !important; border-radius: 14px !important; -webkit-backdrop-filter: saturate(1.6) blur(18px); backdrop-filter: saturate(1.6) blur(18px); }
 #settings-page-shell .st-btn--edit { background: var(--st-select) !important; color: var(--st-accent) !important; border: 0 !important; border-radius: 999px !important; }
 #settings-page-shell .st-btn--quiet, #settings-page-shell .st-btn--primary { border-radius: 999px !important; }
 
@@ -658,14 +619,7 @@ html[data-ol-theme="light"] body.settings-page-body #main { background: #F2F2F7 
 html[data-ol-theme="light"] #settings-page-shell .st-card-chip { color: #A35C00; }
 html[data-ol-theme="light"] #settings-page-shell .st-card-chip.is-done { color: #1E7B34; }
 
-/* Empty fields in read-only view invite an entry instead of looking blank. */
-html body #settings-page-shell #settings-content-main form.st-locked :is(input, textarea):placeholder-shown {
-  background: transparent !important; border: 1px dashed var(--st-line-2) !important; border-radius: 10px !important; padding-left: 12px !important;
-}
 
-/* Empty-field hint needs to read as a hint, not a value. */
-html body #settings-page-shell #settings-content-main form.st-locked :is(input, textarea):placeholder-shown { border-color: rgb(255 255 255 / .2) !important; }
-html[data-ol-theme="light"] body #settings-page-shell #settings-content-main form.st-locked :is(input, textarea):placeholder-shown { border-color: rgb(60 60 67 / .24) !important; }
 
 @media (max-width: 1023px) {
   /* Lighter charcoal on phones too. */
@@ -686,3 +640,108 @@ html[data-ol-theme="light"] body #settings-page-shell #settings-content-main for
   html[data-ol-theme="light"] body #settings-page-shell .tab-section .glass-panel h3 > i:first-child { color: color-mix(in srgb, var(--sec, #8E8E93) 85%, #000) !important; }
 }
 html body #settings-page-shell #settings-content-main form :is(input, textarea)::placeholder { font-weight: 400 !important; font-size: 15px !important; }
+
+/* ==========================================================================
+   Cards that read clearly: title, one muted line, a rule, then labelled boxes.
+   Each card edits and saves on its own (settings-edit-lock.js).
+   ========================================================================== */
+#settings-page-shell .st-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 0 14px;
+  border: 0; border-radius: 999px; font: 600 13.5px/1 'Inter', sans-serif; letter-spacing: 0; text-transform: none;
+  cursor: pointer; transition: background .15s, filter .15s, transform .12s; white-space: nowrap;
+}
+#settings-page-shell .st-btn[hidden] { display: none !important; }
+#settings-page-shell .st-btn:active { transform: scale(.97); }
+#settings-page-shell .st-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#settings-page-shell .st-btn--edit { background: var(--st-fill) !important; color: var(--st-text) !important; }
+#settings-page-shell .st-btn--edit:hover { background: var(--st-fill-2) !important; }
+#settings-page-shell .st-btn--quiet { background: transparent !important; color: var(--st-text-2) !important; }
+#settings-page-shell .st-btn--quiet:hover { background: var(--st-fill) !important; }
+#settings-page-shell .st-btn--primary { min-width: 96px; background: var(--st-accent) !important; color: var(--st-accent-ink) !important; }
+#settings-page-shell .st-btn--primary:disabled { opacity: .7; cursor: progress; }
+
+/* Card header: icon chip, title, fill chip, Edit on the right. */
+html body #settings-page-shell .tab-section .glass-panel > h3,
+html body #settings-page-shell .tab-section .glass-panel > div > h3 { display: flex !important; align-items: center; flex-wrap: wrap; gap: 10px 12px !important; margin-bottom: 0 !important; }
+#settings-page-shell .glass-panel h3 [data-st-edit], #settings-page-shell .glass-panel h3 .st-fold { margin-left: 8px; }
+#settings-page-shell .glass-panel h3 .st-card-chip + [data-st-edit] { margin-left: 4px; }
+#settings-page-shell .glass-panel h3 [data-st-edit]:first-of-type:not(.st-card-chip + *),
+#settings-page-shell .glass-panel h3 .st-fold { margin-left: auto; }
+/* Description: muted, lined up with the title text, then a rule before the fields. */
+html body #settings-page-shell .tab-section .glass-panel > h3 + p,
+html body #settings-page-shell .tab-section .glass-panel > .st-fold-note {
+  margin: 6px 0 0 !important; padding: 0 0 18px 46px !important; border-bottom: 1px solid var(--st-line);
+  font: 400 14px/1.5 'Inter', sans-serif !important; color: var(--st-muted) !important;
+}
+html body #settings-page-shell .tab-section .glass-panel > h3 + p + *,
+html body #settings-page-shell .tab-section .glass-panel > h3 + div { margin-top: 20px !important; }
+html body #settings-page-shell .tab-section .glass-panel > .st-fold-note { border-bottom: 0; padding-bottom: 0 !important; }
+html body #settings-page-shell .tab-section .glass-panel > .st-fold-note[hidden] { display: none !important; }
+
+/* Labels above boxes, helper text small and quiet. */
+#settings-page-shell .tab-section .z-label { display: block; margin-bottom: 8px !important; font: 600 13px/1.35 'Inter', sans-serif !important; color: var(--st-text-2) !important; }
+#settings-page-shell .tab-section .glass-panel p.text-xs { font-size: 12.5px !important; line-height: 1.45; color: var(--st-muted) !important; margin-top: 8px !important; }
+
+/* Fields are always visible boxes. Locked: soft fill, no caret. Editing: raised with an edge. */
+html body #settings-page-shell #settings-content-main .st-unit :is(.z-input, input[type="text"], input[type="email"], input[type="tel"], input[type="url"], input[type="number"], input[type="date"], input[type="time"], select, textarea):not([type="checkbox"]):not([type="radio"]) {
+  background: var(--st-fill) !important; border: 1px solid transparent !important; border-radius: 12px !important;
+  padding: 11px 14px !important; color: var(--st-text) !important; box-shadow: none !important;
+  font: 500 15px/1.4 'Inter', sans-serif !important; transition: background .15s, border-color .15s, box-shadow .15s;
+}
+html body #settings-page-shell #settings-content-main .st-unit.st-locked :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) { cursor: default; background: color-mix(in srgb, var(--st-fill) 70%, transparent) !important; }
+html body #settings-page-shell #settings-content-main .st-unit.st-editing :is(.z-input, input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([readonly]):not([disabled]) {
+  background: var(--st-raised) !important; border-color: var(--st-line-2) !important;
+}
+html[data-ol-theme="light"] body #settings-page-shell #settings-content-main .st-unit.st-editing :is(.z-input, input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([readonly]) { background: #fff !important; }
+html body #settings-page-shell #settings-content-main .st-unit.st-editing :is(.z-input, input, select, textarea):focus { border-color: var(--st-accent) !important; box-shadow: 0 0 0 4px var(--st-ring) !important; outline: none; }
+html body #settings-page-shell #settings-content-main .st-unit :is(input, textarea)::placeholder { color: var(--st-muted) !important; font-weight: 400 !important; opacity: 1; }
+#settings-page-shell .st-locked :is(.z-toggle-wrapper, input[type="checkbox"], input[type="radio"], label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { opacity: .78; }
+
+/* Card footer while editing; a loose form gets a plain bar with Edit. */
+#settings-page-shell .st-cardfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--st-line); }
+#settings-page-shell .st-cardfoot[hidden] { display: none !important; }
+#settings-page-shell .st-cardbar { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+#settings-page-shell .st-unit.st-editing { box-shadow: 0 0 0 1px color-mix(in srgb, var(--st-accent) 45%, transparent), 0 16px 36px -22px rgb(0 0 0 / .6) !important; }
+
+/* Watermark: the card's own icon, large and faint, drifting a little on hover. */
+html body #settings-page-shell .tab-section .glass-panel.st-has-ghost { position: relative; overflow: hidden; isolation: isolate; }
+#settings-page-shell .st-ghost {
+  position: absolute; top: -18px; right: -14px; z-index: -1; pointer-events: none;
+  font-size: 132px; line-height: 1; color: var(--sec, #8E8E93); opacity: .07; transform: rotate(-12deg);
+  transition: transform .6s var(--st-ease), opacity .6s var(--st-ease);
+}
+html[data-ol-theme="light"] #settings-page-shell .st-ghost { opacity: .08; }
+#settings-page-shell .glass-panel:hover > .st-ghost { transform: rotate(-4deg) translate(-6px, 6px) scale(1.04); opacity: .1; }
+#settings-page-shell .tab-section.active .st-ghost { animation: st-ghost-in .9s var(--st-ease) both; }
+@keyframes st-ghost-in { from { opacity: 0; transform: rotate(-24deg) scale(.85); } }
+
+/* Phone: no profile card above the list (the name lives in Profile). */
+#mobile-settings-index .st-m-me { display: none !important; }
+@media (max-width: 1023px) {
+  html body #settings-page-shell .tab-section .glass-panel > h3 + p,
+  html body #settings-page-shell .tab-section .glass-panel > .st-fold-note { padding-left: 40px !important; }
+  #settings-page-shell .st-ghost { font-size: 104px; }
+  #settings-page-shell .st-cardfoot .st-btn { flex: 1; min-height: 44px; }
+  html body #settings-page-shell #settings-content-main .st-unit :is(.z-input, input, select, textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px !important; font-weight: 500 !important; }
+}
+
+/* Bar for a form without cards: name on the left, Edit on the right, full width in grid forms. */
+#settings-page-shell .st-cardbar { grid-column: 1 / -1; width: 100%; align-items: center; justify-content: space-between !important; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--st-line); margin-bottom: 18px !important; }
+#settings-page-shell .st-cardbar__title { font: 600 17px/1.3 'Inter', sans-serif; letter-spacing: -.01em; color: var(--st-text); }
+#settings-page-shell .st-cardfoot { grid-column: 1 / -1; }
+
+/* Info notes: quiet fill, icon in the section colour, no heavy tinted box. */
+html body #settings-page-shell .tab-section > div:has(> i.fa-circle-info) {
+  background: var(--st-fill) !important; border: 0 !important; border-radius: 14px !important; padding: 14px 16px !important; align-items: center;
+}
+html body #settings-page-shell .tab-section > div:has(> i.fa-circle-info) > i { color: var(--sec, #8E8E93) !important; font-size: 17px !important; margin-top: 0 !important; }
+html body #settings-page-shell .tab-section > div:has(> i.fa-circle-info) :is(div, strong) { color: var(--st-text-2) !important; }
+html body #settings-page-shell .tab-section > div:has(> i.fa-circle-info) strong { color: var(--st-text) !important; }
+html body #settings-page-shell .tab-section > div:has(> i.fa-circle-info) a { color: var(--st-accent) !important; }
+
+@media (max-width: 1023px) {
+  html body #settings-page-shell #notifications-form > .glass-panel { padding: 16px !important; border-radius: 16px !important; }
+  html:not([data-ol-theme="light"]) body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--sec, #8E8E93) 5%, var(--st-surface)) 0, var(--st-surface) 120px) !important;
+  }
+}

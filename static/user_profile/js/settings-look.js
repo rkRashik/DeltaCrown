@@ -82,9 +82,70 @@
     });
   }
 
+  // Faint copy of each card's title icon in its corner.
+  function ghosts() {
+    document.querySelectorAll('#settings-content-main .tab-section .glass-panel').forEach(function (card) {
+      var icon = card.querySelector(':scope > h3 > i, :scope > div > h3 > i, :scope > h2 > i');
+      if (!icon || card.querySelector(':scope > .st-ghost')) return;
+      var g = document.createElement('span');
+      g.className = 'st-ghost';
+      g.setAttribute('aria-hidden', 'true');
+      var i = document.createElement('i');
+      i.className = icon.className.replace(/\btext-[\w\-\/]+/g, '').trim();
+      g.appendChild(i);
+      card.classList.add('st-has-ghost');
+      card.prepend(g);
+    });
+  }
+
+  // Change password opens on request instead of showing three empty boxes.
+  function passwordFold() {
+    var form = document.getElementById('change-password-form');
+    var card = form && form.closest('.glass-panel');
+    var head = card && card.querySelector(':scope > h3');
+    if (!head || head.querySelector('.st-fold')) return;
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'st-btn st-btn--edit st-fold';
+    b.setAttribute('aria-expanded', 'false');
+    b.setAttribute('aria-controls', 'change-password-form');
+    b.innerHTML = '<span>Change</span>';
+    head.appendChild(b);
+    var note = document.createElement('p');
+    note.className = 'st-fold-note';
+    note.textContent = 'Use a password you do not use anywhere else.';
+    head.after(note);
+    form.hidden = true;
+    b.addEventListener('click', function () {
+      var open = form.hidden;
+      form.hidden = !open;
+      note.hidden = open;
+      b.setAttribute('aria-expanded', String(open));
+      b.querySelector('span').textContent = open ? 'Close' : 'Change';
+      if (open) { var f = form.querySelector('input:not([type=hidden])'); if (f) f.focus(); }
+      else form.reset();
+    });
+  }
+
+  // Quiet hours times only matter while quiet hours are on.
+  function quietHours() {
+    var t = document.querySelector('#notifications-form input[name="quiet_hours_enabled"]');
+    var start = document.querySelector('#notifications-form input[name="quiet_hours_start"]');
+    var grid = start && start.closest('.grid');
+    if (!t || !grid) return;
+    var hint = grid.nextElementSibling && grid.nextElementSibling.tagName === 'P' ? grid.nextElementSibling : null;
+    // style, not hidden: Tailwind's .grid display rule beats the hidden attribute
+    function paint() { grid.style.display = t.checked ? '' : 'none'; if (hint) hint.style.display = t.checked ? '' : 'none'; }
+    t.addEventListener('change', paint);
+    paint();
+  }
+
   function start() {
     heroIcons();
     cardChips();
+    ghosts();
+    passwordFold();
+    quietHours();
     var side = document.querySelector('#settings-page-shell aside > div');
     if (side) {
       search(side, Array.prototype.slice.call(side.querySelectorAll('.nav-btn')),

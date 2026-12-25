@@ -1,6 +1,6 @@
-/* Settings: saved sections open read-only; Edit unlocks them, Cancel restores, a successful save locks again.
-   Works beside the page's inline scripts without changing them: it reads the green inline feedback each save
-   handler already adds to its form, and submits through form.requestSubmit() so the existing handlers run. */
+/* Settings: saved cards open read-only. Each card has its own Edit; Cancel restores that card, Save submits
+   the card's form through form.requestSubmit() so the page's existing handler runs, and the green inline
+   feedback each handler already adds locks the form's cards again. The page's inline scripts are unchanged. */
 (function () {
   'use strict';
   // Run after the page's own DOMContentLoaded handlers, which fill values and fix read-only fields.
@@ -11,31 +11,39 @@
   var shell = document.getElementById('settings-page-shell');
   if (!shell) return;
 
-  // Sections with a single Save. Privacy (instant toggles), passports, wallet and the rest keep their own flows.
+  // Forms with a single Save. Privacy (instant toggles), passports, wallet and the rest keep their own flows.
   var IDS = ['identity-form', 'connections-form', 'about-form', 'career-form', 'platform-form', 'loadout-form', 'stream-form', 'notifications-form'];
   var forms = IDS.map(function (id) { return document.getElementById(id); }).filter(Boolean);
   if (!forms.length) return;
 
-  var ICON_LOCK = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>';
   var ICON_EDIT = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>';
   var TOGGLES = ['checkbox', 'radio', 'range', 'color'];
+  var units = [];
+  var LOOSE_TITLES = { 'identity-form': 'Your details', 'stream-form': 'Your channel', 'loadout-form': 'Your setup', 'career-form': 'Career details', 'platform-form': 'Preferences', 'connections-form': 'Contact details' };
 
-  function fields(form) {
-    return Array.prototype.filter.call(form.querySelectorAll('input, select, textarea'), function (el) {
-      return el.type !== 'hidden' && el.type !== 'file' && !el.closest('.st-editbar');
+  function fields(root) {
+    return Array.prototype.filter.call(root.querySelectorAll('input, select, textarea'), function (el) {
+      return el.type !== 'hidden' && el.type !== 'file' && !el.closest('.st-cardbar, .st-cardfoot');
     });
   }
 
-  function remember(form) {
-    form._stSnap = fields(form).map(function (el) {
-      return [el, TOGGLES.indexOf(el.type) > -1 ? el.checked : el.value];
+  function remember(unit) {
+    unit._stSnap = fields(unit).map(function (el) { return [el, TOGGLES.indexOf(el.type) > -1 ? el.checked : el.value]; });
+  }
+
+  function restore(unit) {
+    (unit._stSnap || []).forEach(function (pair) {
+      var el = pair[0];
+      if (TOGGLES.indexOf(el.type) > -1) el.checked = pair[1]; else el.value = pair[1];
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      el.dispatchEvent(new Event('change', { bubbles: true }));
     });
   }
 
-  function setLocked(form, locked) {
-    form.classList.toggle('st-locked', locked);
-    form.classList.toggle('st-editing', !locked);
-    fields(form).forEach(function (el) {
+  function setLocked(unit, locked) {
+    unit.classList.toggle('st-locked', locked);
+    unit.classList.toggle('st-editing', !locked);
+    fields(unit).forEach(function (el) {
       if (el.dataset.stFixed === undefined) el.dataset.stFixed = (el.readOnly || el.disabled) ? '1' : '0';
       if (el.dataset.stFixed === '1') return;
       var isText = el.tagName !== 'SELECT' && TOGGLES.indexOf(el.type) === -1;
@@ -50,70 +58,84 @@
         el.classList.toggle('st-empty', locked && !el.value);
         if (note) note.hidden = !(locked && !el.value);
       }
-      else if (locked) { el.setAttribute('aria-disabled', 'true'); el.tabIndex = -1; }
-      else { el.removeAttribute('aria-disabled'); el.removeAttribute('tabindex'); }
+      else if (!isText) {
+        if (locked) { el.setAttribute('aria-disabled', 'true'); el.tabIndex = -1; }
+        else { el.removeAttribute('aria-disabled'); el.removeAttribute('tabindex'); }
+      }
     });
-    var bar = form.querySelector(':scope > .st-editbar');
-    if (bar) {
-      bar.querySelector('.st-editbar__text').textContent = locked ? 'Saved' : 'Editing';
-      bar.querySelector('[data-st-edit]').hidden = !locked;
-      bar.querySelector('[data-st-cancel]').hidden = locked;
-      bar.querySelector('[data-st-save]').hidden = locked;
-    }
+    var edit = unit.querySelector('[data-st-edit]');
+    if (edit) edit.hidden = !locked;
+    if (unit._stFoot) unit._stFoot.hidden = locked;
     sync();
   }
 
-  function restore(form) {
-    (form._stSnap || []).forEach(function (pair) {
-      var el = pair[0];
-      if (TOGGLES.indexOf(el.type) > -1) el.checked = pair[1]; else el.value = pair[1];
-      el.dispatchEvent(new Event('input', { bubbles: true }));
-      el.dispatchEvent(new Event('change', { bubbles: true }));
-    });
-  }
-
-  function anyEditing() { return forms.some(function (f) { return f.classList.contains('st-editing'); }); }
-
-  // Header Save and the phone save bar only make sense while the open section is being edited.
+  // Header Save and the phone save bar give way to the card buttons in these sections.
   function sync() {
     var active = document.querySelector('.tab-section.active');
-    var form = active && forms.filter(function (f) { return active.contains(f); })[0];
-    if (!form) shell.removeAttribute('data-st');
-    else shell.setAttribute('data-st', form.classList.contains('st-editing') ? 'edit' : 'view');
+    var mine = active && units.filter(function (u) { return active.contains(u); });
+    if (!mine || !mine.length) shell.removeAttribute('data-st');
+    else shell.setAttribute('data-st', mine.some(function (u) { return u.classList.contains('st-editing'); }) ? 'edit' : 'view');
   }
 
-  function bar(form) {
-    var el = document.createElement('div');
-    el.className = 'st-editbar';
-    el.innerHTML =
-      '<span class="st-editbar__state">' + ICON_LOCK + '<span class="st-editbar__text">Saved</span></span>' +
-      '<span class="st-editbar__actions">' +
-        '<button type="button" class="st-btn st-btn--quiet" data-st-cancel hidden>Cancel</button>' +
-        '<button type="button" class="st-btn st-btn--primary" data-st-save hidden>Save changes</button>' +
-        '<button type="button" class="st-btn st-btn--edit" data-st-edit>' + ICON_EDIT + '<span>Edit</span></button>' +
-      '</span>';
-    el.querySelector('[data-st-edit]').addEventListener('click', function () {
-      remember(form);
-      setLocked(form, false);
-      var first = fields(form).filter(function (f) { return f.dataset.stFixed !== '1'; })[0];
+  function button(cls, html, label) {
+    var b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'st-btn ' + cls;
+    b.innerHTML = html;
+    if (label) b.setAttribute('aria-label', label);
+    return b;
+  }
+
+  function wire(unit, form) {
+    var head = unit.matches('.glass-panel') ? unit.querySelector(':scope > h3, :scope > div > h3, :scope > h2') : null;
+    var title = head ? head.textContent.replace(/\d+ to fill|All set/, '').trim() : 'this section';
+    var edit = button('st-btn--edit', ICON_EDIT + '<span>Edit</span>', 'Edit ' + title);
+    edit.dataset.stEdit = '';
+    if (head) head.appendChild(edit);
+    else {
+      var bar = document.createElement('div');
+      bar.className = 'st-cardbar';
+      var name = document.createElement('span');
+      name.className = 'st-cardbar__title';
+      name.textContent = LOOSE_TITLES[form.id] || 'Details';
+      bar.appendChild(name);
+      bar.appendChild(edit);
+      edit.setAttribute('aria-label', 'Edit ' + name.textContent.toLowerCase());
+      unit.insertBefore(bar, unit.firstChild);
+    }
+    var foot = document.createElement('div');
+    foot.className = 'st-cardfoot';
+    var cancel = button('st-btn--quiet', 'Cancel');
+    var save = button('st-btn--primary', 'Save');
+    foot.appendChild(cancel);
+    foot.appendChild(save);
+    unit.appendChild(foot);
+    unit._stFoot = foot;
+
+    edit.addEventListener('click', function () {
+      remember(unit);
+      setLocked(unit, false);
+      var first = fields(unit).filter(function (f) { return f.dataset.stFixed !== '1'; })[0];
       if (first) first.focus({ preventScroll: true });
     });
-    el.querySelector('[data-st-cancel]').addEventListener('click', function () {
-      restore(form);
-      setLocked(form, true);
-      if (!anyEditing() && typeof window.markSaved === 'function') window.markSaved();
+    cancel.addEventListener('click', function () {
+      restore(unit);
+      setLocked(unit, true);
+      if (!units.some(function (u) { return u.classList.contains('st-editing'); }) && typeof window.markSaved === 'function') window.markSaved();
     });
-    el.querySelector('[data-st-save]').addEventListener('click', function () {
+    save.addEventListener('click', function () {
+      save.disabled = true;
+      save.textContent = 'Saving…';
+      setTimeout(function () { save.disabled = false; save.textContent = 'Save'; }, 5000);
       if (typeof form.requestSubmit === 'function') form.requestSubmit();
       else form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
     });
-    return el;
   }
 
   // Locked toggles, selects and choice tiles ignore pointer and keyboard input.
   function guard(e) {
-    var form = e.currentTarget;
-    if (!form.classList.contains('st-locked') || e.target.closest('.st-editbar')) return;
+    var unit = e.target.closest('.st-locked');
+    if (!unit || e.target.closest('.st-cardbar, .st-cardfoot, [data-st-edit]')) return;
     var t = e.target.closest('input, select, textarea, label');
     if (!t) return;
     if (t.tagName === 'INPUT' && TOGGLES.indexOf(t.type) === -1) return; // read-only text stays selectable
@@ -124,26 +146,36 @@
   }
 
   forms.forEach(function (form) {
-    form.insertBefore(bar(form), form.firstChild);
+    form.classList.add('st-lockform');
+    // A card is the outermost .glass-panel in the form that holds editable fields; loose fields make the form one card.
+    var cards = Array.prototype.filter.call(form.querySelectorAll('.glass-panel'), function (p) {
+      var outer = p.parentElement.closest('.glass-panel');
+      return fields(p).length && !(outer && form.contains(outer));
+    });
+    var loose = fields(form).some(function (f) { return !cards.some(function (c) { return c.contains(f); }); });
+    var mine = loose ? [form] : cards;
+    mine.forEach(function (u) { u.classList.add('st-unit'); wire(u, form); units.push(u); });
     ['click', 'mousedown', 'keydown'].forEach(function (type) { form.addEventListener(type, guard, true); });
-    // Every save handler appends a green .inline-feedback on success: lock again then.
+    // Every save handler appends a green .inline-feedback on success: lock the form's cards again then.
     new MutationObserver(function (records) {
       records.forEach(function (r) {
         Array.prototype.forEach.call(r.addedNodes, function (n) {
           if (n.nodeType === 1 && n.classList.contains('inline-feedback') && n.className.indexOf('green') > -1) {
-            remember(form);
-            setLocked(form, true);
+            mine.forEach(function (u) {
+              remember(u);
+              setLocked(u, true);
+              var s = u._stFoot && u._stFoot.querySelector('.st-btn--primary');
+              if (s) { s.disabled = false; s.textContent = 'Save'; }
+            });
           }
         });
       });
     }).observe(form, { childList: true });
-    setLocked(form, true);
+    mine.forEach(function (u) { setLocked(u, true); });
   });
 
-  // Keep the header and phone save bar in step with the open section.
-  var tabs = document.querySelectorAll('.tab-section');
   var watch = new MutationObserver(sync);
-  Array.prototype.forEach.call(tabs, function (t) { watch.observe(t, { attributes: true, attributeFilter: ['class'] }); });
+  Array.prototype.forEach.call(document.querySelectorAll('.tab-section'), function (t) { watch.observe(t, { attributes: true, attributeFilter: ['class'] }); });
   sync();
   }
 })();
