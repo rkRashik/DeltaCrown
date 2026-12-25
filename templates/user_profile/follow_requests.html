@@ -1,397 +1,106 @@
 {% extends "base.html" %}
 {% load static %}
-{% load user_avatar_tags %}
 
-{% block title %}Follow Requests - {{ view_user.username }} | {{ brand.name }}{% endblock %}
+{% block title %}Follow requests | {{ brand.name }}{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 
 {% block extra_css %}
 <style>
-/* Modern Follow Requests Page */
-.follow-requests-page {
-    min-height: 100vh;
-    background: linear-gradient(180deg, rgba(5, 10, 20, 1) 0%, rgba(10, 20, 40, 1) 100%);
-    padding: 2rem 1rem;
-}
-
-.follow-requests-container {
-    max-width: 800px;
-    margin: 0 auto;
-}
-
-.follow-requests-header {
-    background: linear-gradient(135deg, rgba(17, 24, 39, 0.95), rgba(31, 41, 55, 0.95));
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 1rem;
-    padding: 2rem;
-    margin-bottom: 2rem;
-    box-shadow: 0 10px 40px rgba(0, 0, 0, 0.5);
-}
-
-.follow-requests-title {
-    font-size: 2rem;
-    font-weight: 800;
-    color: white;
-    margin: 0 0 0.5rem 0;
-    display: flex;
-    align-items: center;
-    gap: 0.75rem;
-}
-
-.follow-requests-title i {
-    color: #00d9ff;
-}
-
-.follow-requests-subtitle {
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 0.875rem;
-}
-
-.follow-requests-list {
-    display: flex;
-    flex-direction: column;
-    gap: 1rem;
-}
-
-.follow-request-card {
-    background: linear-gradient(135deg, rgba(17, 24, 39, 0.95), rgba(31, 41, 55, 0.95));
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 1rem;
-    padding: 1.5rem;
-    display: flex;
-    align-items: center;
-    gap: 1.5rem;
-    transition: all 0.3s ease;
-    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.3);
-}
-
-.follow-request-card:hover {
-    transform: translateY(-2px);
-    box-shadow: 0 8px 24px rgba(0, 217, 255, 0.2);
-    border-color: rgba(0, 217, 255, 0.3);
-}
-
-.follow-request-avatar {
-    width: 64px;
-    height: 64px;
-    border-radius: 50%;
-    border: 2px solid rgba(0, 217, 255, 0.5);
-    object-fit: cover;
-    flex-shrink: 0;
-}
-
-.follow-request-info {
-    flex: 1;
-    min-width: 0;
-}
-
-.follow-request-name {
-    font-size: 1.125rem;
-    font-weight: 700;
-    color: white;
-    margin-bottom: 0.25rem;
-    display: flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.follow-request-username {
-    font-size: 0.875rem;
-    color: rgba(255, 255, 255, 0.6);
-    margin-bottom: 0.5rem;
-}
-
-.follow-request-time {
-    font-size: 0.75rem;
-    color: rgba(255, 255, 255, 0.4);
-}
-
-.follow-request-actions {
-    display: flex;
-    gap: 0.75rem;
-    flex-shrink: 0;
-}
-
-.btn-approve,
-.btn-reject {
-    padding: 0.75rem 1.5rem;
-    border-radius: 0.75rem;
-    font-weight: 700;
-    font-size: 0.875rem;
-    border: none;
-    cursor: pointer;
-    transition: all 0.2s ease;
-    display: inline-flex;
-    align-items: center;
-    gap: 0.5rem;
-}
-
-.btn-approve {
-    background: #00d9ff;
-    color: black;
-}
-
-.btn-approve:hover {
-    background: white;
-    transform: scale(1.05);
-}
-
-.btn-reject {
-    background: rgba(239, 68, 68, 0.2);
-    color: #ef4444;
-    border: 1px solid rgba(239, 68, 68, 0.3);
-}
-
-.btn-reject:hover {
-    background: rgba(239, 68, 68, 0.3);
-}
-
-.btn-approve:disabled,
-.btn-reject:disabled {
-    opacity: 0.5;
-    cursor: not-allowed;
-    transform: none;
-}
-
-.empty-state {
-    text-align: center;
-    padding: 4rem 2rem;
-    background: linear-gradient(135deg, rgba(17, 24, 39, 0.95), rgba(31, 41, 55, 0.95));
-    border: 1px solid rgba(255, 255, 255, 0.1);
-    border-radius: 1rem;
-}
-
-.empty-state-icon {
-    font-size: 4rem;
-    color: rgba(255, 255, 255, 0.2);
-    margin-bottom: 1rem;
-}
-
-.empty-state-title {
-    font-size: 1.5rem;
-    font-weight: 700;
-    color: white;
-    margin-bottom: 0.5rem;
-}
-
-.empty-state-text {
-    color: rgba(255, 255, 255, 0.6);
-    font-size: 0.875rem;
-}
-
-@media (max-width: 640px) {
-    .follow-request-card {
-        flex-direction: column;
-        text-align: center;
-    }
-    
-    .follow-request-actions {
-        width: 100%;
-        flex-direction: column;
-    }
-    
-    .btn-approve,
-    .btn-reject {
-        width: 100%;
-    }
+.fr-page { --fr-bg:#111215; --fr-card:#191A1F; --fr-line:rgba(255,255,255,.08); --fr-text:#F2F2F4; --fr-muted:#9A9BA3; --fr-fill:rgba(255,255,255,.06); --fr-gold:#CFA75A; --fr-gold-ink:#17140D;
+  min-height: calc(100vh - 64px); background: var(--fr-bg); color: var(--fr-text); padding: 40px 16px 80px; font-family: 'Inter', system-ui, sans-serif; }
+html[data-ol-theme="light"] .fr-page { --fr-bg:#F4F4F6; --fr-card:#FFFFFF; --fr-line:rgba(17,17,26,.09); --fr-text:#15161A; --fr-muted:#63656D; --fr-fill:rgba(17,17,26,.05); --fr-gold:#A9802F; --fr-gold-ink:#FFFFFF; }
+.fr-wrap { max-width: 640px; margin: 0 auto; }
+.fr-back { display: inline-flex; align-items: center; gap: 6px; color: var(--fr-muted); font-size: 14px; text-decoration: none; margin-bottom: 18px; }
+.fr-back:hover { color: var(--fr-text); }
+.fr-head h1 { margin: 0; font-size: 26px; font-weight: 700; letter-spacing: -.02em; }
+.fr-head p { margin: 6px 0 22px; color: var(--fr-muted); font-size: 15px; }
+.fr-list { background: var(--fr-card); border: 1px solid var(--fr-line); border-radius: 18px; overflow: hidden; }
+.fr-row { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-top: 1px solid var(--fr-line); transition: opacity .3s, background .2s; }
+.fr-row:first-child { border-top: 0; }
+.fr-row.is-done { opacity: .45; }
+.fr-avatar { position: relative; width: 48px; height: 48px; flex: none; border-radius: 999px; overflow: hidden; display: grid; place-items: center; background: var(--fr-fill); color: var(--fr-muted); font-weight: 700; font-size: 17px; text-decoration: none; }
+.fr-avatar img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.fr-info { flex: 1; min-width: 0; }
+.fr-name { display: flex; align-items: center; gap: 6px; font-weight: 600; font-size: 15px; color: var(--fr-text); text-decoration: none; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-name i { color: var(--fr-gold); font-size: 13px; }
+.fr-meta { margin-top: 2px; color: var(--fr-muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fr-actions { display: flex; gap: 8px; flex: none; }
+.fr-btn { height: 34px; padding: 0 16px; border-radius: 999px; font-size: 13px; font-weight: 600; cursor: pointer; display: inline-flex; align-items: center; gap: 6px; transition: filter .15s, border-color .15s, color .15s; }
+.fr-btn--ok { border: 0; background: var(--fr-gold); color: var(--fr-gold-ink); }
+.fr-btn--ok:hover { filter: brightness(1.06); }
+.fr-btn--no { border: 1px solid var(--fr-line); background: transparent; color: var(--fr-text); }
+.fr-btn--no:hover { border-color: rgba(239,68,68,.45); color: #E5484D; }
+.fr-btn:disabled { opacity: .55; cursor: wait; }
+.fr-btn:focus-visible, .fr-back:focus-visible, .fr-name:focus-visible { outline: 2px solid var(--fr-gold); outline-offset: 2px; }
+.fr-status { flex: none; font-size: 13px; font-weight: 600; color: var(--fr-muted); }
+.fr-empty { padding: 48px 24px; text-align: center; color: var(--fr-muted); }
+.fr-empty i { font-size: 30px; opacity: .5; margin-bottom: 12px; display: block; }
+.fr-empty b { display: block; color: var(--fr-text); font-size: 16px; margin-bottom: 4px; }
+@media (max-width: 520px) {
+  .fr-row { flex-wrap: wrap; }
+  .fr-actions { width: 100%; padding-left: 62px; }
+  .fr-btn { flex: 1; justify-content: center; }
 }
 </style>
 {% endblock %}
 
 {% block content %}
-<div class="follow-requests-page">
-    <div class="follow-requests-container">
-        <div class="follow-requests-header">
-            <h1 class="follow-requests-title">
-                <i class="fa-solid fa-user-plus"></i>
-                Follow Requests
-            </h1>
-            <p class="follow-requests-subtitle">
-                {% if pending_count > 0 %}
-                    You have {{ pending_count }} pending follow request{{ pending_count|pluralize }}
-                {% else %}
-                    No pending follow requests
-                {% endif %}
-            </p>
-        </div>
+<main class="fr-page">
+  <div class="fr-wrap">
+    <a class="fr-back" href="{% url 'dashboard:index' %}"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i> Dashboard</a>
+    <header class="fr-head">
+      <h1>Follow requests</h1>
+      <p>{% if pending_count %}{{ pending_count }} {{ pending_count|pluralize:"person wants,people want" }} to follow you. Approved people can see your private profile.{% else %}Nobody is waiting right now.{% endif %}</p>
+    </header>
 
-        {% if follow_requests %}
-            <div class="follow-requests-list">
-                {% for request in follow_requests %}
-                    <div class="follow-request-card" data-request-id="{{ request.id }}">
-                        <img src="{{ request.requester.avatar_url }}" 
-                             alt="{{ request.requester.display_name }}" 
-                             class="follow-request-avatar">
-                        
-                        <div class="follow-request-info">
-                            <div class="follow-request-name">
-                                {{ request.requester.display_name }}
-                                {% if request.requester.is_verified %}
-                                    <i class="fa-solid fa-badge-check" style="color: #00d9ff;"></i>
-                                {% endif %}
-                            </div>
-                            <div class="follow-request-username">@{{ request.requester.user.username }}</div>
-                            <div class="follow-request-time">{{ request.created_at|timesince }} ago</div>
-                        </div>
-                        
-                        <div class="follow-request-actions">
-                            <button class="btn-approve" 
-                                    data-click="approveRequest" data-click-args='[{{ request.id }}, this]'
-                                    data-username="{{ request.requester.user.username }}">
-                                <i class="fa-solid fa-check"></i>
-                                Approve
-                            </button>
-                            <button class="btn-reject" 
-                                    data-click="rejectRequest" data-click-args='[{{ request.id }}, this]'
-                                    data-username="{{ request.requester.user.username }}">
-                                <i class="fa-solid fa-times"></i>
-                                Reject
-                            </button>
-                        </div>
-                    </div>
-                {% endfor %}
-            </div>
-        {% else %}
-            <div class="empty-state">
-                <div class="empty-state-icon">
-                    <i class="fa-solid fa-inbox"></i>
-                </div>
-                <div class="empty-state-title">No Follow Requests</div>
-                <div class="empty-state-text">You don't have any pending follow requests at the moment.</div>
-            </div>
-        {% endif %}
+    <div class="fr-list">
+      {% for fr in follow_requests %}
+      <div class="fr-row" data-request-id="{{ fr.id }}">
+        <a class="fr-avatar" href="/@{{ fr.requester.user.username }}/" aria-hidden="true" tabindex="-1">{{ fr.requester.user.username|slice:":1"|upper }}{% if fr.requester.avatar_url %}<img src="{{ fr.requester.avatar_url }}" alt="" loading="lazy" data-fallback="hide">{% endif %}</a>
+        <div class="fr-info">
+          <a class="fr-name" href="/@{{ fr.requester.user.username }}/">{{ fr.requester.display_name|default:fr.requester.user.username }}{% if fr.requester.is_verified %}<i class="fa-solid fa-circle-check" title="Verified"></i>{% endif %}</a>
+          <div class="fr-meta">@{{ fr.requester.user.username }} · {{ fr.created_at|timesince }} ago</div>
+        </div>
+        <div class="fr-actions">
+          <button type="button" class="fr-btn fr-btn--ok" data-click="approveRequest" data-click-args='[{{ fr.id }}]' data-click-pass-el data-username="{{ fr.requester.user.username }}"><i class="fa-solid fa-check" aria-hidden="true"></i> Approve</button>
+          <button type="button" class="fr-btn fr-btn--no" data-click="rejectRequest" data-click-args='[{{ fr.id }}]' data-click-pass-el data-username="{{ fr.requester.user.username }}">Decline</button>
+        </div>
+      </div>
+      {% empty %}
+      <div class="fr-empty"><i class="fa-solid fa-user-check" aria-hidden="true"></i><b>You're all caught up</b>New follow requests will show up here and on your dashboard.</div>
+      {% endfor %}
     </div>
-</div>
+  </div>
+</main>
 
 <script nonce="{{ request.csp_nonce }}">
-function getCookie(name) {
-    if (name === 'csrftoken') {
-        const meta = document.querySelector('meta[name="csrf-token"]');
-        if (meta && meta.content) return meta.content;
-        const el = document.querySelector('[name=csrfmiddlewaretoken]');
-        if (el && el.value) return el.value;
-    }
-    let cookieValue = null;
-    if (document.cookie && document.cookie !== '') {
-        const cookies = document.cookie.split(';');
-        for (let i = 0; i < cookies.length; i++) {
-            const cookie = cookies[i].trim();
-            if (cookie.substring(0, name.length + 1) === (name + '=')) {
-                cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
-                break;
-            }
-        }
-    }
-    return cookieValue;
+function frCsrf() {
+  const meta = document.querySelector('meta[name="csrf-token"]');
+  if (meta && meta.content) return meta.content;
+  const m = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+  return m ? decodeURIComponent(m[1]) : '';
 }
-
-async function approveRequest(requestId, button) {
-    const card = button.closest('.follow-request-card');
-    const username = button.dataset.username;
-    
-    // Disable buttons
-    const buttons = card.querySelectorAll('button');
-    buttons.forEach(btn => btn.disabled = true);
-    button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Approving...';
-    
-    try {
-        const response = await fetch(`/api/follow-requests/${requestId}/approve/`, {
-            method: 'POST',
-            headers: {
-                'X-CSRFToken': getCookie('csrftoken'),
-                'Content-Type': 'application/json'
-            },
-            credentials: 'same-origin'
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            // Show success
-            card.style.background = 'linear-gradient(135deg, rgba(16, 185, 129, 0.2), rgba(5, 150, 105, 0.2))';
-            card.style.borderColor = 'rgba(16, 185, 129, 0.5)';
-            button.innerHTML = '<i class="fa-solid fa-check"></i> Approved!';
-            
-            // Remove after animation
-            setTimeout(() => {
-                card.style.transition = 'all 0.5s ease';
-                card.style.opacity = '0';
-                card.style.transform = 'translateX(100px)';
-                setTimeout(() => card.remove(), 500);
-                
-                // Reload if no more requests
-                if (document.querySelectorAll('.follow-request-card').length === 1) {
-                    setTimeout(() => location.reload(), 1000);
-                }
-            }, 1500);
-            
-            // Show toast if available
-            if (window.DCToast) {
-                window.DCToast.success(`Approved follow request from @${username}`);
-            }
-        } else {
-            throw new Error(data.error || 'Failed to approve request');
-        }
-    } catch (error) {
-        console.error('Error approving request:', error);
-        button.innerHTML = '<i class="fa-solid fa-check"></i> Approve';
-        buttons.forEach(btn => btn.disabled = false);
-        alert(error.message || 'Failed to approve request');
-    }
+async function frDecide(requestId, button, action) {
+  const row = button.closest('.fr-row');
+  const buttons = row.querySelectorAll('button');
+  buttons.forEach(b => b.disabled = true);
+  try {
+    const res = await fetch(`/api/follow-requests/${requestId}/${action}/`, {
+      method: 'POST', credentials: 'same-origin',
+      headers: { 'X-CSRFToken': frCsrf(), 'Content-Type': 'application/json' },
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok || !data.success) throw new Error(data.error || 'Could not update this request. Try again.');
+    const done = action === 'approve' ? 'Approved' : 'Declined';
+    row.querySelector('.fr-actions').outerHTML = `<span class="fr-status">${done}</span>`;
+    row.classList.add('is-done');
+    if (window.DCToast) window.DCToast[action === 'approve' ? 'success' : 'info'](`${done} @${button.dataset.username}`);
+  } catch (err) {
+    buttons.forEach(b => b.disabled = false);
+    if (window.DCToast) window.DCToast.error(err.message); else console.error(err);
+  }
 }
-
-async function rejectRequest(requestId, button) {
-    const card = button.closest('.follow-request-card');
-    const username = button.dataset.username;
-    
-    // Disable buttons
-    const buttons = card.querySelectorAll('button');
-    buttons.forEach(btn => btn.disabled = true);
-    button.innerHTML = '<i class="fa-solid fa-spinner fa-spin"></i> Rejecting...';
-    
-    try {
-        const response = await fetch(`/api/follow-requests/${requestId}/reject/`, {
-            method: 'POST',
-            headers: {
-                'X-CSRFToken': getCookie('csrftoken'),
-                'Content-Type': 'application/json'
-            },
-            credentials: 'same-origin'
-        });
-        
-        const data = await response.json();
-        
-        if (data.success) {
-            // Show rejection
-            card.style.background = 'linear-gradient(135deg, rgba(239, 68, 68, 0.2), rgba(220, 38, 38, 0.2))';
-            card.style.borderColor = 'rgba(239, 68, 68, 0.5)';
-            button.innerHTML = '<i class="fa-solid fa-times"></i> Rejected';
-            
-            // Remove after animation
-            setTimeout(() => {
-                card.style.transition = 'all 0.5s ease';
-                card.style.opacity = '0';
-                card.style.transform = 'translateX(-100px)';
-                setTimeout(() => card.remove(), 500);
-                
-                // Reload if no more requests
-                if (document.querySelectorAll('.follow-request-card').length === 1) {
-                    setTimeout(() => location.reload(), 1000);
-                }
-            }, 1500);
-            
-            // Show toast if available
-            if (window.DCToast) {
-                window.DCToast.info(`Rejected follow request from @${username}`);
-            }
-        } else {
-            throw new Error(data.error || 'Failed to reject request');
-        }
-    } catch (error) {
-        console.error('Error rejecting request:', error);
-        button.innerHTML = '<i class="fa-solid fa-times"></i> Reject';
-        buttons.forEach(btn => btn.disabled = false);
-        alert(error.message || 'Failed to reject request');
-    }
-}
+function approveRequest(id, button) { return frDecide(id, button, 'approve'); }
+function rejectRequest(id, button) { return frDecide(id, button, 'reject'); }
 </script>
 {% endblock %}

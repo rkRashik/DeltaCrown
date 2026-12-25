@@ -66,6 +66,23 @@ def test_hub_stats_rank_leaders_and_ignore_shootout_goals():
 
 
 @pytest.mark.django_db
+def test_pass_accuracy_never_passes_100_when_some_matches_lack_attempts():
+    t, _, p = _create_20_player_playoff_cg_tournament('fs-acc')
+    a, b = p[0], p[1]
+    # Live bug: completed passes from every match but attempts from one gave 756%.
+    _match(t, a, b, 2, 1, 1, {'team1': _side(2, passes_attempted=100, passes_completed=80),
+                              'team2': _side(1, passes_completed=50)})
+    _match(t, a, b, 1, 0, 2, {'team1': _side(1, passes_completed=90),
+                              'team2': _side(0, passes_completed=60, pass_accuracy_pct=75)})
+    _match(t, a, b, 0, 0, 3, {'team1': _side(0, passes_completed=70, pass_accuracy_pct=70),
+                              'team2': _side(0, passes_attempted=90, passes_completed=99)})  # typo: more done than tried
+    rows = {r['name']: r['value'] for r in {x['key']: x for x in tournament_stats.build(t)['boards']}['pass_accuracy']['rows']}
+    assert all(0 <= v <= 100 for v in rows.values())
+    assert rows[a.username] == 75  # (80 + 70) of (100 + 100); the match without attempts or % is left out
+    assert rows[b.username] == 88  # (60 + 90) of (80 + 90)
+
+
+@pytest.mark.django_db
 def test_other_games_get_result_boards_and_battle_royale_gets_none():
     t, _, p = _create_20_player_playoff_cg_tournament('fs-other')
     t.game.slug = 'valorant'
