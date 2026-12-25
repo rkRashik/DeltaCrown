@@ -14,6 +14,7 @@ from __future__ import annotations
 import logging
 
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
@@ -47,7 +48,7 @@ def _registration_label(registration):
         return str(team.name)
     user = getattr(registration, 'user', None)
     if user:
-        return getattr(user, 'username', '') or getattr(user, 'email', '') or f'User #{user.pk}'
+        return getattr(user, 'username', '') or f'User #{user.pk}'
     return f'Registration #{registration.pk}'
 
 
@@ -56,12 +57,9 @@ def _registration_subtitle(registration):
     if getattr(registration, 'status', None):
         parts.append(str(registration.status).replace('_', ' ').title())
     team = getattr(registration, '_resolved_team', None) or getattr(registration, 'team', None)
-    user = getattr(registration, 'user', None)
     if team and getattr(team, 'tag', None):
         parts.append(str(team.tag))
-    if user and getattr(user, 'email', None):
-        parts.append(str(user.email))
-    return ' · '.join(parts)
+    return ', '.join(parts)
 
 
 class PrizeConfigView(TOCBaseView):
@@ -94,6 +92,8 @@ class PrizeConfigSaveView(TOCBaseView):
                 request.data or {},
                 actor=request.user,
             )
+        except ValidationError as e:
+            return Response({'error': ' '.join(e.messages)}, status=status.HTTP_400_BAD_REQUEST)
         except (TypeError, ValueError) as e:
             return Response({'error': str(e)}, status=status.HTTP_400_BAD_REQUEST)
 

@@ -139,3 +139,35 @@ button.tc-tie:hover { border-color: var(--ws-accent); }
 #stats-boards { display: grid; gap: 18px; }
 .tc-panel__head:has(> div > p) { padding-block: 14px; }
 .tc-panel__head > div > p { margin-top: 2px; }
+
+/* Prizes and results */
+.tc-prize-pool { grid-template-columns: 110px 1fr 1fr; }
+.tc-tiers { display: grid; gap: 10px; }
+.tc-tier { display: grid; grid-template-columns: 28px minmax(130px, 1fr) 84px 118px 104px; align-items: end; gap: 10px; }
+.tc-tier > .tc-rank { align-self: center; }
+.tc-tier > label { min-width: 0; }
+.tc-tier .tc-input { width: 100%; }
+.tc-rank.is-first { background: var(--ws-amber-bg); color: var(--ws-gold); }
+.tc-tier label > span { display: block; margin-bottom: 4px; font-size: 13px; color: var(--ws-muted); }
+.tc-tier:not(:first-child) label > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.tc-input.is-auto { width: auto; }
+.tc-hint.is-warn { color: var(--ws-warning); font-weight: 550; }
+.tc-prize-sum { padding: 4px 18px 14px; font-size: 22px; font-weight: 650; letter-spacing: -.01em; }
+.tc-fold > summary > svg:first-child { flex: none; width: 18px; height: 18px; color: var(--ws-accent); }
+.tc-fold > summary > span { flex: 1; min-width: 0; }
+.tc-fold > summary small { display: block; font-size: 13px; font-weight: 400; color: var(--ws-muted); }
+button.tc-row { width: 100%; text-align: left; }
+@media (max-width: 860px) {
+    .tc-tier { grid-template-columns: 28px repeat(3, minmax(0, 1fr)); padding-bottom: 14px; border-bottom: 1px solid var(--ws-border); }
+    .tc-tier > .tc-input { grid-column: 2 / -1; }
+    .tc-tier > label:nth-of-type(1) { grid-column: 2; }
+    .tc-tier:not(:first-child) label > span { position: static; width: auto; height: auto; clip-path: none; }
+}
+@media (max-width: 480px) { .tc-prize-pool { grid-template-columns: 1fr 1fr; } .tc-prize-pool > :first-child { grid-column: 1 / -1; } }
+
+/* Fan votes */
+.tc-answer { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: center; gap: 8px; }
+.tc-answer > span { min-width: 42px; text-align: right; font-variant-numeric: tabular-nums; color: var(--ws-muted); }
+.tc-fold > .tc-form { padding: 4px 18px 18px; }
+.tc-sheet .tc-find { width: 100%; max-width: none; margin-bottom: 10px; }
+.tc-stack:has(> .tc-savebar) :is(input, select, textarea) { scroll-margin-block: 100px; }

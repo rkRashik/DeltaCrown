@@ -166,8 +166,6 @@
             detailPageUrl: '{{ toc_detail_page_url }}',
             tournamentHubUrl: '{{ toc_tournament_hub_url }}',
             detailWidgetsSaveUrl: '{{ toc_detail_widgets_save_url }}',
-            matchCenterApiUrl: '{{ toc_match_center_api_url }}',
-            matchCenterPublicUrlTemplate: '{{ toc_match_center_public_url_template }}',
             status: '{{ status }}',
             tournamentFormat: '{{ tournament.format }}',
             playoffCrossGroup: {{ playoff_cross_group|yesno:"true,false" }},
@@ -220,9 +218,8 @@
     <script defer src="{% static 'tournaments/toc/js/toc-analytics.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-fan-predictions.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-display.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script defer src="{% static 'tournaments/toc/js/toc-match-center.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-prizes.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script defer src="{% static 'tournaments/js/results-achievements-engine.js' %}?v={{ STATIC_VERSION }}"></script>
+    <script defer src="{% static 'tournaments/toc/js/toc-results.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-lobby.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-rules.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-rosters.js' %}?v={{ STATIC_VERSION }}"></script>

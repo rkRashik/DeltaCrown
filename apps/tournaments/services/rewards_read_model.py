@@ -543,14 +543,15 @@ class TournamentRewardsReadModel:
         ctx: Dict[str, Any],
         permissions: Dict[str, bool],
     ) -> Dict[str, Any]:
+        private = bool(permissions.get('can_manage_payouts'))  # payout numbers and addresses
         placements = []
         for row in ctx['standings_rows']:
             participant_id = row.get('registration_id')
             transaction = cls._transaction_for_rank(ctx, participant_id, row.get('rank'))
             claim = getattr(transaction, 'claim', None) if transaction else None
             merged = dict(row)
-            merged['claim'] = cls._claim_payload(claim, include_private=True)
-            merged['payout'] = cls._payout_payload(transaction, claim, include_private=True)
+            merged['claim'] = cls._claim_payload(claim, include_private=private)
+            merged['payout'] = cls._payout_payload(transaction, claim, include_private=private)
             merged['certificate'] = cls._certificate_payload(
                 ctx['certificates_by_participant'].get(participant_id),
                 include_private=True,

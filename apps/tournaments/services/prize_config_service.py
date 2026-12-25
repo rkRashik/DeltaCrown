@@ -191,8 +191,10 @@ class PrizeConfigService:
             tournament.prize_deltacoin = _to_int(normalized.get('coin_pool'))
             currency = (normalized.get('currency') or 'BDT')[:10].upper()
             tournament.prize_currency = currency
+            # Certificates need both; one switch in the organizer screen sets both.
+            tournament.enable_certificates = normalized['certificates_enabled']
             tournament.save(update_fields=[
-                'config', 'prize_pool', 'prize_deltacoin', 'prize_currency',
+                'config', 'prize_pool', 'prize_deltacoin', 'prize_currency', 'enable_certificates',
             ])
         except Exception:
             tournament.save(update_fields=['config'])
@@ -388,7 +390,7 @@ class PrizeConfigService:
                 'awaiting_recipient': not bool(recipient_id or recipient_name),
             })
         out['special_awards'] = awards
-        out['certificates_enabled'] = bool(out.get('certificates_enabled', True))
+        out['certificates_enabled'] = bool(out.get('certificates_enabled', True) and getattr(tournament, 'enable_certificates', True))
         return out
 
 

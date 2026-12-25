@@ -47,8 +47,7 @@ SCREENS = {
     'rules': ('Rules', 'book-open', "Rules and info players read before joining"),
     'streams': ('Live streams', 'tv', "Your channels, and which match is on which stream"),
     'clips': ('Media', 'film', "Player videos: review, link to a match and publish"),
-    'fan-predictions': ('Fan predictions', 'pie-chart', "Let fans guess match winners"),
-    'match-center': ('Match page', 'monitor-play', "What the public match page shows"),
+    'fan-predictions': ('Fan votes', 'vote', "Questions fans answer on the event page and on match pages"),
     'prizes': ('Prizes', 'trophy', "Prize pool and how it is split"),
     'results-achievements': ('Results and awards', 'award', "Final placings, awards and payouts"),
     'settings': ('Settings', 'settings', "Dates, format, entry and other event settings"),
@@ -66,7 +65,7 @@ MENU = {
     'registration': ('Players', 'users', ('participants', 'payments', 'checkin', 'rosters', 'registration-method', 'registration-form')),
     'competition': ('Competition', 'swords', ('matches', 'schedule', 'brackets', 'standings', 'disputes', 'lobby', 'match-stats', 'in-game')),
     'communication': ('Messages', 'message-square', ('announcements', 'notifications')),
-    'event-page': ('Event page', 'panels-top-left', ('public-hub-config', 'rules', 'streams', 'clips', 'fan-predictions', 'match-center')),
+    'event-page': ('Event page', 'panels-top-left', ('public-hub-config', 'rules', 'streams', 'clips', 'fan-predictions')),
     'rewards': ('Prizes', 'trophy', ('prizes', 'results-achievements')),
     'settings': ('Settings', 'settings-2', ('settings', 'analytics', 'logs')),
 }
@@ -325,11 +324,6 @@ class TOCView(LoginRequiredMixin, TemplateView):
                     ctx['workspace_invitation'] = f"Join {t.name} on OwnLobby.\n{public_url}"
         ctx['toc_tournament_hub_url'] = reverse('tournaments:tournament_hub', kwargs={'slug': t.slug})
         ctx['toc_detail_widgets_save_url'] = reverse('tournaments:detail_widgets_save', kwargs={'slug': t.slug})
-        ctx['toc_match_center_api_url'] = reverse('toc_api:match-center-config', kwargs={'slug': t.slug})
-        ctx['toc_match_center_public_url_template'] = reverse(
-            'tournaments:match_detail',
-            kwargs={'slug': t.slug, 'match_id': 0},
-        ).replace('/0/', '/__MATCH_ID__/')
 
         return ctx
 

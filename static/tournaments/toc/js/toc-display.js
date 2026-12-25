@@ -1,6 +1,6 @@
 /**
- * TOC Stats and Page layout: which leader boards and parts of the event page people see.
- * Data: display-settings/. Every switch saves on its own.
+ * TOC Stats and Page layout: which leader boards and parts of the event and match pages people see.
+ * Data: display-settings/ and match-center/config/. Every switch saves on its own.
  */
 ;(function () {
   'use strict';
@@ -24,7 +24,12 @@
     ['optional', 'They can add stats', 'Shots, possession and more, if they want'],
     ['required', 'They must add stats', 'A result without stats is not accepted'],
   ];
+  const MATCH_PARTS = [
+    ['show_stats', 'Match stats', 'Shots, possession and other numbers'],
+    ['show_media', 'Videos and pictures', 'Highlights and other media of the match'],
+  ];
   let data = null;
+  let matchPage = null;
 
   const option = (name, title, text, on, off) => `<label class="tc-option"><span><strong>${title}</strong><small>${text}</small></span><input type="checkbox" class="toc-switch" role="switch" name="${name}" ${on ? 'checked' : ''} ${off ? 'disabled' : ''}></label>`;
   const locked = () => !TOC.can('edit_settings');
@@ -63,6 +68,18 @@
     return saveStats();
   }
 
+  function renderMatchPage() {
+    const own = Object.values(matchPage.match_overrides).filter((item) => MATCH_PARTS.some(([key]) => key in item)).length;
+    $('match-display').innerHTML = MATCH_PARTS.map(([key, title, text]) => option(key, title, text, matchPage[key], locked())).join('')
+      + (own ? `<p class="tc-hint tc-option">${own} ${own === 1 ? 'match has its' : 'matches have their'} own choice from before. <button type="button" class="tc-link" data-click="TOC.display.sameForAll">Use these for all</button></p>` : '');
+  }
+  async function saveMatchPage(next) {
+    matchPage = (await act(api.post('match-center/config/', { ...matchPage, ...next }), 'Saved.'))?.config || matchPage;
+    renderMatchPage();
+  }
+  const sameForAll = () => saveMatchPage({ match_overrides: Object.fromEntries(Object.entries(matchPage.match_overrides).map(([id, { show_stats, show_media, ...rest }]) => [id, rest])) });
+
+  $('match-display')?.addEventListener('change', ({ target }) => saveMatchPage({ [target.name]: target.checked }));
   visible?.addEventListener('change', (event) => save({ public_display: { ...data.public_display, [event.target.name]: event.target.checked } }));
   boards?.addEventListener('change', saveStats);
   football?.addEventListener('change', saveStats);
@@ -76,7 +93,17 @@
     }
   }
 
-  TOC.display = { load: refresh, allBoards, settings: () => data };
+  async function refreshPages() {
+    refresh();
+    try {
+      matchPage = (await api.get('match-center/config/')).config;
+      renderMatchPage();
+    } catch (e) {
+      if (!matchPage) TOC.failed($('match-display'), e);
+    }
+  }
+
+  TOC.display = { load: refresh, allBoards, sameForAll, settings: () => data };
   TOC.screen('match-stats', refresh, 0);
-  TOC.screen('public-hub-config', refresh, 0);
+  TOC.screen('public-hub-config', refreshPages, 0);
 })();

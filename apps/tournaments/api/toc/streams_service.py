@@ -7,6 +7,7 @@ from django.core.validators import URLValidator
 from django.shortcuts import get_object_or_404
 from rest_framework.exceptions import ValidationError
 
+from apps.tournaments.models import MatchCenterConfig
 from apps.tournaments.models.match import Match
 from apps.tournaments.models.tournament import Tournament
 
@@ -73,4 +74,9 @@ class TOCStreamsService:
         match = get_object_or_404(Match, id=match_id, tournament=tournament)
         match.stream_url = _clean_url(stream_url) if stream_url else ""
         match.save(update_fields=["stream_url"])
+        # A link saved in the old "Match page" screen wins on the match page, so the new choice replaces it.
+        page = MatchCenterConfig.objects.filter(tournament=tournament).first()
+        old = page and page.match_overrides.get(str(match.id))
+        if old and old.pop("stream_url", None):
+            page.save(update_fields=["match_overrides"])
         return {"match_id": match.id, "stream_url": match.stream_url}
