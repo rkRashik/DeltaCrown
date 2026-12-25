@@ -379,7 +379,7 @@ def _format_dynamic_match_configuration_value(field_key: str, value: Any) -> str
     if not text:
         return ""
 
-    if field_key == "match_time":
+    if field_key in ("match_time", "pause_limit"):
         minutes = _coerce_positive_int(text)
         if minutes:
             return f"{minutes} min"
@@ -409,7 +409,7 @@ def _build_dynamic_match_configuration_rules(
         formatted = _format_dynamic_match_configuration_value(field_key, values.get(field_key))
         if not formatted:
             continue
-        cards.append({"title": label, "value": formatted})
+        cards.append({"title": label.removesuffix(" in minutes"), "value": formatted})
 
     return cards
 

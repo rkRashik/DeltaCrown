@@ -280,6 +280,7 @@ class InvalidLifecycleTransitionTests(TestCase):
         tournament = MagicMock()
         tournament.status = "completed"
         tournament.updated_at = None
+        tournament.timezone_name = "Asia/Dhaka"
 
         with patch("apps.tournaments.services.lifecycle_service."
                    "TournamentLifecycleService") as mock_lc:

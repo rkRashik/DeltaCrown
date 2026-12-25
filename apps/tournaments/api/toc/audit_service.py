@@ -129,7 +129,7 @@ ACTIVITY_TEXT = {
     "rosters-unlock": "Unlocked the rosters",
     "clips-settings": "Changed the upload rules",
     "clips-folder": "Set the Drive folder",
-    "clips-metadata": "Edited a video",
+    "clips-metadata": "Checked the length of a video",
     "clips-submission-assign": "Reviewed a video",
     "clips-submission-delete": "Deleted a video",
     "audit-log-repair-capacity-overflow": "Fixed players over the limit",

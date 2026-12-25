@@ -587,6 +587,12 @@
             <button type="button" class="tc-icon-btn" data-toast-dismiss aria-label="Dismiss"><i data-lucide="x" aria-hidden="true"></i></button>
         `;
         stack.appendChild(el);
+        // The top layer is the only place above an open dialog.
+        if (stack.showPopover) {
+            stack.popover = 'manual';
+            if (stack.matches(':popover-open')) stack.hidePopover();
+            stack.showPopover();
+        }
         if (typeof lucide !== 'undefined') lucide.createIcons();
 
         // Dismiss handler

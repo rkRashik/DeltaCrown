@@ -548,10 +548,10 @@ def test_build_room_payload_uses_dynamic_match_configuration_schema(monkeypatch)
     rules = payload["game"]["match_rules"]
     rule_map = {row["title"]: row["value"] for row in rules}
 
-    assert rule_map["Match Type"] == "Exhibition"
-    assert rule_map["Match Time"] == "10 min"
+    assert rule_map["Match type"] == "Exhibition"
+    assert rule_map["Match time"] == "10 min"
     assert rule_map["Injuries"] == "Disabled"
-    assert rule_map["Extra Time"] == "Enabled"
+    assert rule_map["Extra time"] == "Enabled"
     assert rule_map["Penalties"] == "Enabled"
     assert rule_map["Substitutions"] == "5"
     assert rule_map["Condition (Home)"] == "Excellent"

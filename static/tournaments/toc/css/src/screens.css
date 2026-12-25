@@ -304,3 +304,20 @@ button.tc-row { width: 100%; text-align: left; }
   .tc-pick label { flex: 1 1 auto; }
   .tc-pick span { width: 100%; justify-content: center; min-height: 44px; }
 }
+
+/* Media: one video and what to say about it */
+.toc-workspace dialog.tc-review { width: min(1120px, calc(100% - 28px)); max-height: 94dvh; padding: 0; overflow: hidden; }
+.tc-review[open] { display: flex; flex-direction: column; }
+.tc-review .tc-sheet__head h2:focus { outline: none; }
+.tc-review .tc-sheet__head h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tc-review__body { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1.45fr) minmax(320px, 1fr); overflow-y: auto; }
+.tc-review__video { display: grid; gap: 12px; align-content: start; min-width: 0; padding: 20px; }
+.tc-review__video iframe { width: 100%; aspect-ratio: 16 / 9; border: 0; border-radius: 12px; background: #000; }
+.tc-review form { padding: 20px; border-left: 1px solid var(--ws-border); }
+.tc-review .tc-facts-list dd { min-width: 0; overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .toc-workspace dialog.tc-review { width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; border-radius: 0; }
+  .tc-review__body { display: block; }
+  .tc-review__video, .tc-review form { padding: 16px; }
+  .tc-review form { border-left: 0; border-top: 1px solid var(--ws-border); }
+}

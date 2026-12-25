@@ -90,6 +90,7 @@ button.tc-stat:hover, a.tc-stat:hover { background: var(--ws-raised); }
 
 /* Toolbar: search first, then filters, then actions */
 .tc-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 12px; }
+.tc-toolbar > select { min-width: 0; max-width: 240px; }
 .tc-toolbar__grow { flex: 1 1 220px; min-width: 0; }
 .tc-find { position: relative; flex: 1 1 240px; min-width: 0; max-width: 420px; }
 .tc-find > svg, .tc-find > i { position: absolute; left: 11px; top: 11px; width: 16px; height: 16px; color: var(--ws-muted); pointer-events: none; }
@@ -204,7 +205,7 @@ fieldset.tc-field { display: grid; gap: 8px; }
 .cmdk-item strong { font-weight: 550; }
 .cmdk-item small { margin-left: auto; font-size: 13px; color: var(--ws-muted); text-align: right; }
 .cmdk-item:hover, .cmdk-item[data-on] { background: var(--ws-raised); }
-.tc-toasts { position: fixed; right: 24px; top: 76px; z-index: 220; display: grid; gap: 10px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
+.tc-toasts { position: fixed; inset: 76px 24px auto auto; margin: 0; padding: 0; border: 0; background: none; overflow: visible; z-index: 220; display: grid; gap: 10px; width: min(380px, calc(100vw - 32px)); pointer-events: none; }
 .tc-toast { display: flex; align-items: flex-start; gap: 11px; padding: 12px 8px 12px 14px; border: 1px solid var(--ws-border); border-radius: 12px; background: var(--ws-surface); box-shadow: var(--ws-shadow); pointer-events: auto; animation: tc-rise .18s ease-out; }
 .tc-toast > svg { width: 18px; height: 18px; margin-top: 2px; }
 .tc-toast > span { flex: 1; min-width: 0; padding-top: 1px; overflow-wrap: anywhere; }
@@ -222,6 +223,7 @@ fieldset.tc-field { display: grid; gap: 8px; }
   .tc-input { min-height: 44px; font-size: 16px; } /* 16px stops iOS zooming into the field */
   .tc-find > svg, .tc-find > i { top: 14px; }
   .tc-find { max-width: none; flex-basis: 100%; }
+  .tc-toolbar > select { flex: 1 1 40%; max-width: none; }
   .tc-seg > :is(button, a) { min-height: 36px; }
   .tc-row { padding-inline: 14px; }
   .tc-panel__head { padding-inline: 14px; }
@@ -271,6 +273,7 @@ button.tc-row__main:hover strong { text-decoration: underline; text-underline-of
 @media (max-width: 860px) {
   .tc-row.is-wide { flex-wrap: wrap; }
   .tc-row.is-wide > .tc-row__field { flex: 1 1 100%; }
+  .tc-row.is-wide > svg:last-child { display: none; }
   .tc-row.is-wide > .tc-row__badges { flex-basis: 100%; justify-content: flex-start; padding-left: 48px; }
   .tc-row.is-wide:has(> .tc-check) > .tc-row__badges { padding-left: 77px; }
 }

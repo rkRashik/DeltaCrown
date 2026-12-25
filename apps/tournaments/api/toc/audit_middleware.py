@@ -30,7 +30,8 @@ class TOCAuditMiddleware:
     def __call__(self, request):
         # Only intercept TOC API write operations
         is_toc = request.path.startswith(self.TOC_PREFIX)
-        is_write = request.method in self.WRITE_METHODS
+        # .../metadata/ only asks Drive how long a video is; nobody changed anything.
+        is_write = request.method in self.WRITE_METHODS and not request.path.endswith('/metadata/')
 
         response = self.get_response(request)
 
