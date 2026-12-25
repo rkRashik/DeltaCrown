@@ -290,22 +290,25 @@
           <img src="{{ avatar_url }}" data-fallback-src="{{ avatar_fallback }}" width="32" height="32" decoding="async" alt="{{ request.user.username }}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;">
           <svg id="dc-profile-chevron" width="10" height="10" viewBox="0 0 10 10" fill="none" stroke="#8E8E93" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" style="transition:transform .2s;"><polyline points="2,3.5 5,6.5 8,3.5"></polyline></svg>
         </button>
-        <div id="dc-profile-menu" class="dcv4-menu" style="right:0;min-width:224px;">
-          <div style="display:flex;align-items:center;gap:10px;padding:10px 12px 12px;">
-            <img src="{{ avatar_url }}" data-fallback-src="{{ avatar_fallback }}" width="34" height="34" loading="lazy" decoding="async" alt="" style="width:34px;height:34px;border-radius:50%;object-fit:cover;flex-shrink:0;">
-            <div style="min-width:0;">
-              <div style="font:600 14px/1.3 'Inter',sans-serif;color:#F4F6FA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ request.user.get_full_name|default:request.user.username }}</div>
-              <div style="font:400 12px/1.2 'Inter',sans-serif;color:#A7A198;">@{{ request.user.username }}</div>
-            </div>
+        <div id="dc-profile-menu" class="dcv4-menu pm" style="right:0;" role="menu" aria-label="Your account">
+          <a href="{% url 'user_profile:public_profile' request.user.username %}" class="pm-head" role="menuitem">
+            <img src="{{ avatar_url }}" data-fallback-src="{{ avatar_fallback }}" width="40" height="40" loading="lazy" decoding="async" alt="">
+            <span class="pm-who"><b>{{ request.user.get_full_name|default:request.user.username }}</b><span>@{{ request.user.username }} · View profile</span></span>
+            <svg class="pm-ico" aria-hidden="true"><use href="#pm-i-chev"/></svg>
+          </a>
+          <div class="pm-group">
+            <a href="/dashboard/" class="pm-item" role="menuitem"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-dash"/></svg><span>Dashboard</span></a>
+            <a href="/teams/" class="pm-item" role="menuitem"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-team"/></svg><span>My teams</span>{% if pending_invites_count > 0 %}<em class="pm-badge" title="Team invites">{{ pending_invites_count }}</em>{% endif %}</a>
+            <a href="{% url 'economy:wallet_hub' %}" class="pm-item" role="menuitem"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-wallet"/></svg><span>Wallet</span></a>
           </div>
-          <div class="dcv4-menu-sep"></div>
-          <a href="{% url 'user_profile:public_profile' request.user.username %}" class="dcv4-menu-item dcv4-mi-flat">My Profile</a>
-          <a href="/dashboard/" class="dcv4-menu-item dcv4-mi-flat">Dashboard</a>
-          <a href="/teams/" class="dcv4-menu-item dcv4-mi-flat">Teams</a>
-          <div class="dcv4-menu-sep"></div>
-          <a href="{% url 'user_profile:settings' %}" class="dcv4-menu-item dcv4-mi-flat">Settings</a>
-          <div class="dcv4-menu-sep"></div>
-          <a href="/accounts/logout/" class="dcv4-menu-item dcv4-mi-flat dcv4-mi-danger">Sign Out</a>
+          <div class="pm-group">
+            <a href="{% url 'user_profile:settings' %}" class="pm-item" role="menuitem"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-gear"/></svg><span>Settings</span></a>
+            <button type="button" class="pm-item pm-theme ol-theme-toggle" data-click="olToggleTheme" role="menuitem"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-moon"/></svg><span>Dark mode</span><i class="pm-switch" aria-hidden="true"></i></button>
+            <a href="/faq/" class="pm-item" role="menuitem"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-help"/></svg><span>Help and support</span></a>
+          </div>
+          <div class="pm-group">
+            <a href="/accounts/logout/" class="pm-item is-danger" role="menuitem"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-out"/></svg><span>Sign out</span></a>
+          </div>
         </div>
       </div>
       {% else %}
@@ -395,57 +398,53 @@
   {% endif %}
 </nav>
 
+<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs>
+  <symbol id="pm-i-user" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4.5"/><path d="M20 21a8 8 0 0 0-16 0"/></symbol>
+  <symbol id="pm-i-dash" viewBox="0 0 24 24"><rect x="3" y="3" width="7.5" height="9" rx="1.5"/><rect x="13.5" y="3" width="7.5" height="5" rx="1.5"/><rect x="13.5" y="11" width="7.5" height="10" rx="1.5"/><rect x="3" y="15" width="7.5" height="6" rx="1.5"/></symbol>
+  <symbol id="pm-i-team" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></symbol>
+  <symbol id="pm-i-wallet" viewBox="0 0 24 24"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></symbol>
+  <symbol id="pm-i-bell" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+  <symbol id="pm-i-mail" viewBox="0 0 24 24"><rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/></symbol>
+  <symbol id="pm-i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="pm-i-moon" viewBox="0 0 24 24"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></symbol>
+  <symbol id="pm-i-help" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M9.09 9a3 3 0 0 1 5.83 1c0 2-3 3-3 3M12 17h.01"/></symbol>
+  <symbol id="pm-i-out" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="m16 17 5-5-5-5M21 12H9"/></symbol>
+  <symbol id="pm-i-chev" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
+</defs></svg>
 <!-- Mobile Drawer -->
 <div id="dc-mobile-drawer" role="dialog" aria-modal="true" aria-label="Menu" aria-hidden="true" inert
   style="position:fixed;top:0;right:0;width:82%;max-width:340px;height:100%;z-index:160;transform:translateX(100%);transition:transform .3s cubic-bezier(.16,1,.3,1),box-shadow .3s;overflow-y:auto;background:#161618;border-left:1px solid rgba(255,255,255,.08);display:flex;flex-direction:column;">
   {% if request.user.is_authenticated %}
   {% user_avatar_url request.user as drawer_avatar %}
   {% user_default_avatar_url request.user as drawer_avatar_fallback %}
-  <!-- User header -->
-  <div style="padding:20px 20px 16px;border-bottom:1px solid rgba(255,255,255,0.06);display:flex;align-items:center;gap:12px;">
-    <div style="flex:1;display:flex;align-items:center;gap:12px;min-width:0;">
-      <img src="{{ drawer_avatar }}" data-fallback-src="{{ drawer_avatar_fallback }}" width="44" height="44" loading="lazy" decoding="async" alt="" style="width:44px;height:44px;border-radius:50%;object-fit:cover;flex-shrink:0;">
-      <div style="min-width:0;">
-        <div style="font:600 15px/1.2 'Inter',sans-serif;color:#F4F6FA;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">{{ request.user.get_full_name|default:request.user.username }}</div>
-        <div style="font:400 13px/1.2 'Inter',sans-serif;color:#A7A198;">@{{ request.user.username }}</div>
-      </div>
-    </div>
+  <div class="dm-top">
+    <a href="{% url 'user_profile:public_profile' request.user.username %}" class="dm-me">
+      <img src="{{ drawer_avatar }}" data-fallback-src="{{ drawer_avatar_fallback }}" width="48" height="48" loading="lazy" decoding="async" alt="">
+      <span class="pm-who"><b>{{ request.user.get_full_name|default:request.user.username }}</b><span>@{{ request.user.username }} · View profile</span></span>
+    </a>
     <button id="dc-drawer-close" aria-label="Close menu" class="dcv4-drawer-close">
       <svg width="14" height="14" viewBox="0 0 14 14" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M3 3l8 8M11 3L3 11"></path></svg>
     </button>
   </div>
-  <!-- Nav items -->
-  <div style="padding:8px;flex:1;">
-    <a href="/dashboard/" class="dcv4-drawer-item">
-      <span class="dcv4-drawer-ico"><svg width="16" height="16" viewBox="0 0 22 22" fill="none" stroke="#8E8E93" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2.75" y="2.75" width="7.33" height="7.33" rx="1.83"></rect><rect x="11.92" y="2.75" width="7.33" height="7.33" rx="1.83"></rect><rect x="2.75" y="11.92" width="7.33" height="7.33" rx="1.83"></rect><rect x="11.92" y="11.92" width="7.33" height="7.33" rx="1.83"></rect></svg></span>
-      <span style="font:500 15px/1 'Inter',sans-serif;color:#F4F6FA;flex:1;">Dashboard</span>
-    </a>
-    <a href="{% url 'user_profile:public_profile' request.user.username %}" class="dcv4-drawer-item">
-      <span class="dcv4-drawer-ico"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#8E8E93" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="5" r="3"></circle><path d="M2 14c0-3.31 2.69-6 6-6s6 2.69 6 6"></path></svg></span>
-      <span style="font:500 15px/1 'Inter',sans-serif;color:#F4F6FA;flex:1;">My Profile</span>
-    </a>
-    <a href="{% url 'organizations:team_invites' %}" class="dcv4-drawer-item">
-      <span class="dcv4-drawer-ico"><svg width="16" height="16" viewBox="0 0 22 22" fill="none" stroke="#8E8E93" stroke-width="1.5" stroke-linecap="round"><circle cx="8.25" cy="7.33" r="3.67"></circle><path d="M1.83 19.25c0-3.54 2.87-6.42 6.42-6.42"></path><circle cx="15.58" cy="7.33" r="2.75"></circle><path d="M13.75 13.75c3.54 0 5.5 2 5.5 4.58"></path></svg></span>
-      <span style="font:500 15px/1 'Inter',sans-serif;color:#F4F6FA;flex:1;">Team Invites</span>
-      {% if pending_invites_count > 0 %}<span style="background:#E2B761;border-radius:999px;padding:2px 8px;font:700 11px/1.5 'Inter',sans-serif;color:#0B0C0C;">{{ pending_invites_count }}</span>{% endif %}
-    </a>
-    <a href="/notifications/" class="dcv4-drawer-item">
-      <span class="dcv4-drawer-ico"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#8E8E93" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11S3 8.5 3 6c0-2.76 2.24-5 5-5s5 2.24 5 5c0 2.5 1 5 1 5H2z"></path><path d="M6.5 14c0 .83.67 1.5 1.5 1.5s1.5-.67 1.5-1.5"></path></svg></span>
-      <span style="font:500 15px/1 'Inter',sans-serif;color:#F4F6FA;flex:1;">Notifications</span>
-      {% if nav_unread_count > 0 %}<span style="background:#FF453A;border-radius:999px;padding:2px 8px;font:700 11px/1.5 'Inter',sans-serif;color:#fff;">{{ nav_unread_count }}</span>{% endif %}
-    </a>
-    <a href="{% url 'user_profile:settings' %}" class="dcv4-drawer-item">
-      <span class="dcv4-drawer-ico"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="#8E8E93" stroke-width="1.5" stroke-linecap="round"><circle cx="8" cy="8" r="2.5"></circle><path d="M8 1.5v1.25M8 13.25V14.5M1.5 8h1.25M13.25 8H14.5M3.7 3.7l.88.88M11.42 11.42l.88.88M3.7 12.3l.88-.88M11.42 4.58l.88-.88"></path></svg></span>
-      <span style="font:500 15px/1 'Inter',sans-serif;color:#F4F6FA;flex:1;">Settings</span>
-    </a>
+  <div class="dm-tiles">
+    <a href="/dashboard/" class="dm-tile"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-dash"/></svg><span>Dashboard</span></a>
+    <a href="/teams/" class="dm-tile"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-team"/></svg><span>My teams</span></a>
+    <a href="{% url 'economy:wallet_hub' %}" class="dm-tile"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-wallet"/></svg><span>Wallet</span></a>
+  </div>
+  <div class="pm dm-list">
+    <div class="pm-group">
+      <a href="/notifications/" class="pm-item"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-bell"/></svg><span>Notifications</span>{% if nav_unread_count > 0 %}<em class="pm-badge is-red">{{ nav_unread_count }}</em>{% endif %}</a>
+      <a href="{% url 'organizations:team_invites' %}" class="pm-item"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-mail"/></svg><span>Team invites</span>{% if pending_invites_count > 0 %}<em class="pm-badge">{{ pending_invites_count }}</em>{% endif %}</a>
+      <a href="{% url 'user_profile:settings' %}" class="pm-item"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-gear"/></svg><span>Settings</span></a>
+      <button type="button" class="pm-item pm-theme ol-theme-toggle" data-click="olToggleTheme"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-moon"/></svg><span>Dark mode</span><i class="pm-switch" aria-hidden="true"></i></button>
+      <a href="/faq/" class="pm-item"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-help"/></svg><span>Help and support</span></a>
+    </div>
+  </div>
+  <div style="padding:0 8px;flex:1;">
     {% include "partials/nav_browse_links.html" %}
   </div>
-  <!-- Sign Out -->
-  <div style="padding:8px;border-top:1px solid rgba(255,255,255,0.06);">
-    <a href="/accounts/logout/" class="dcv4-drawer-item dcv4-drawer-danger">
-      <span class="dcv4-drawer-ico" style="background:rgba(255,69,58,0.1);"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="#FF453A" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M6 14H3a1 1 0 01-1-1V3a1 1 0 011-1h3M10 11l3-3-3-3M13 8H6"></path></svg></span>
-      <span style="font:500 15px/1 'Inter',sans-serif;color:#FF453A;flex:1;">Sign Out</span>
-    </a>
+  <div class="pm dm-foot">
+    <a href="/accounts/logout/" class="pm-item is-danger"><svg class="pm-ico" aria-hidden="true"><use href="#pm-i-out"/></svg><span>Sign out</span></a>
   </div>
   {% else %}
   <div style="padding:20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid rgba(255,255,255,0.06);">
@@ -559,6 +558,55 @@
 .dcv4-mi-danger { color:#FF453A; }
 .dcv4-mi-danger:hover { background:rgba(255,69,58,0.07); }
 .dcv4-menu-sep { height:1px; background:rgba(255,255,255,0.06); margin:4px 2px; }
+
+/* ── Account menu (desktop) and signed-in drawer (phone): one look, both themes ── */
+.pm, .dm-top, .dm-tiles { --pm-text:#F4F1EA; --pm-muted:#A7A198; --pm-line:rgba(255,255,255,.07); --pm-hover:rgba(255,255,255,.055); --pm-ico:#A7A198; --pm-gold:#E2B761; --pm-red:#FF6B5F; }
+html[data-ol-theme="light"] :is(.pm, .dm-top, .dm-tiles) { --pm-text:#121314; --pm-muted:#635d54; --pm-line:rgba(18,19,20,.08); --pm-hover:rgba(18,19,20,.045); --pm-ico:#6b655c; --pm-gold:#8a5f1e; --pm-red:#b42318; }
+#dc-profile-menu.pm { min-width:272px; padding:6px; border-radius:14px; }
+.pm-head { display:flex; align-items:center; gap:12px; padding:10px 10px 12px; margin-bottom:2px; border-radius:10px; text-decoration:none; transition:background .15s; }
+.pm-head:hover { background:var(--pm-hover); }
+.pm-head img, .dm-me img { width:40px; height:40px; border-radius:50%; object-fit:cover; flex:none; box-shadow:0 0 0 2px var(--pm-line); }
+.pm-who { display:flex; flex-direction:column; gap:3px; min-width:0; flex:1; }
+.pm-who b { font:650 14.5px/1.25 'Inter',sans-serif; color:var(--pm-text); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pm-who span { font:400 12.5px/1.2 'Inter',sans-serif; color:var(--pm-muted); white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+.pm-head > .pm-ico { width:16px; height:16px; color:var(--pm-muted); }
+.pm-group { padding:4px 0; border-top:1px solid var(--pm-line); }
+.pm-item { display:flex; align-items:center; gap:12px; width:100%; min-height:40px; padding:0 10px; border:0; border-radius:9px; background:none; text-align:left;
+  font:500 14px/1 'Inter',sans-serif; color:var(--pm-text); text-decoration:none; cursor:pointer; transition:background .15s, color .15s; }
+.pm-item:hover, .pm-item:focus-visible { background:var(--pm-hover); outline:none; }
+.pm-item:focus-visible { box-shadow:inset 0 0 0 2px var(--pm-gold); }
+.pm-item > span { flex:1; }
+.pm-ico { width:18px; height:18px; flex:none; fill:none; stroke:currentColor; stroke-width:1.75; stroke-linecap:round; stroke-linejoin:round; color:var(--pm-ico); transition:color .15s; }
+.pm-item:hover .pm-ico { color:var(--pm-text); }
+.pm-item.is-danger { color:var(--pm-red); }
+.pm-item.is-danger .pm-ico { color:var(--pm-red); }
+.pm-badge { min-width:20px; height:20px; padding:0 6px; border-radius:999px; display:grid; place-items:center; font:700 11px/1 'Inter',sans-serif; font-style:normal; color:#17120a; background:var(--pm-gold); }
+html[data-ol-theme="light"] .pm-badge { color:#fff; }
+.pm-badge.is-red { background:#FF453A; color:#fff; }
+.pm-theme.ol-theme-toggle { display:none; }
+html[data-ol-theme] .pm-theme.ol-theme-toggle { display:flex; }
+.pm-theme .pm-ico { transition:transform .5s cubic-bezier(.2,.8,.2,1), color .15s; }
+.pm-switch { position:relative; width:34px; height:20px; border-radius:999px; background:var(--pm-gold); flex:none; transition:background .2s; }
+.pm-switch::after { content:""; position:absolute; top:2px; left:16px; width:16px; height:16px; border-radius:50%; background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:left .22s cubic-bezier(.2,.8,.2,1); }
+html[data-ol-theme="light"] .pm-switch { background:rgba(18,19,20,.18); }
+html[data-ol-theme="light"] .pm-switch::after { left:2px; }
+html[data-ol-theme="light"] .pm-theme .pm-ico { transform:rotate(-30deg); }
+
+/* Phone drawer */
+.dm-top { display:flex; align-items:center; gap:10px; padding:18px 16px 14px; }
+.dm-me { display:flex; align-items:center; gap:12px; flex:1; min-width:0; padding:6px; margin:-6px; border-radius:12px; text-decoration:none; }
+.dm-me:active { background:var(--pm-hover); }
+.dm-me img { width:48px; height:48px; }
+.dm-me .pm-who b { font-size:16px; }
+.dm-tiles { display:grid; grid-template-columns:repeat(3, 1fr); gap:8px; padding:0 16px 14px; }
+.dm-tile { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:7px; min-height:68px; border-radius:12px; border:1px solid var(--pm-line); background:var(--pm-hover);
+  font:600 12.5px/1 'Inter',sans-serif; color:var(--pm-text); text-decoration:none; transition:transform .12s, border-color .15s; }
+.dm-tile .pm-ico { width:20px; height:20px; color:var(--pm-gold); }
+.dm-tile:active { transform:scale(.97); }
+.dm-list { padding:0 8px; }
+.dm-list .pm-item, .dm-foot .pm-item { min-height:48px; font-size:15px; padding:0 12px; }
+.dm-foot { padding:8px; border-top:1px solid var(--pm-line); }
+@media (prefers-reduced-motion: reduce) { .pm-switch::after, .pm-theme .pm-ico, .dm-tile { transition:none; } }
 
 /* ── v4 mobile header icons ── */
 .dcv4-micon { width:44px; height:44px; display:flex; align-items:center; justify-content:center; border-radius:8px; color:#AEB6C7; background:transparent; cursor:pointer; transition:all .15s; }

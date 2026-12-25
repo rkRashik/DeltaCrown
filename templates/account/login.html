@@ -6,11 +6,13 @@
 <link rel="stylesheet" href="{% static 'siteui/css/auth.css' %}?v={{ STATIC_VERSION|default:'ownlobby-2' }}" />
 {% endblock %}
 
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
+
 {% block content %}
 <div class="auth-container has-aura">
     {% include "account/_auth_float.html" %}
     <div class="auth-card">
-        <img class="auth-mark" src="{% static 'ownlobby/logos/primary-horizontal-dark.svg' %}" alt="{{ brand.name }}" width="150" height="34">
+        <img class="auth-mark auth-mark--light" src="{% static 'ownlobby/logos/primary-horizontal-light.svg' %}" alt="" aria-hidden="true" width="150" height="34"><img class="auth-mark auth-mark--dark" src="{% static 'ownlobby/logos/primary-horizontal-dark.svg' %}" alt="{{ brand.name }}" width="150" height="34">
         <div class="auth-header">
             <h1 class="auth-title">{% if is_hub_destination %}Sign in to Tournament Hub{% else %}Sign in{% endif %}</h1>
             <p class="auth-subtitle">

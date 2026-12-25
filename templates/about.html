@@ -4,6 +4,9 @@
 {% block title %}About {{ brand.name }} | Competitive Gaming Platform{% endblock %}
 {% block og_title %}About {{ brand.name }} | Competitive Gaming Platform{% endblock %}
 
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'siteui/css/info-pages.css' %}?v={{ STATIC_VERSION }}"><script defer src="{% static 'siteui/js/info-pages.js' %}?v={{ STATIC_VERSION }}"></script>{% endblock %}
+
 {% block content %}
 <div class="ol-page ol-doc">
   <header class="ol-hero">

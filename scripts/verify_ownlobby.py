@@ -26,6 +26,17 @@ BASELINE = "8270018c536df41dcd869c3f4412c3c62a1d685b"
 # signed-in user); the reset pages now use named routes instead of a hard-coded path.
 URL_TAG_PATTERN = r"{%\s*url\b.*?%}"
 REVIEWED_URL_TAGS = {
+    # Account menu and drawer rebuilt: wallet link added, items regrouped.
+    "templates/partials/primary_navigation.html": [
+        "{% url 'user_profile:public_profile' request.user.username %}",
+        "{% url 'economy:wallet_hub' %}",
+        "{% url 'user_profile:settings' %}",
+        "{% url 'siteui:community' %}",
+        "{% url 'user_profile:public_profile' request.user.username %}",
+        "{% url 'economy:wallet_hub' %}",
+        "{% url 'organizations:team_invites' %}",
+        "{% url 'user_profile:settings' %}",
+    ],
     # Organization page rebuilt: manage link (header and Leadership) and new-team links (header and empty state).
     "templates/organizations/org/org_detail.html": [
         "{% url 'organizations:org_control_plane' org_slug=organization.slug %}",

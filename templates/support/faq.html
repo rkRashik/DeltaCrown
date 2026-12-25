@@ -2,6 +2,9 @@
 {% load static %}
 {% block title %}FAQ - {{ brand.name }} Support{% endblock %}
 
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
+{% block extra_css %}<link rel="stylesheet" href="{% static 'siteui/css/info-pages.css' %}?v={{ STATIC_VERSION }}"><script defer src="{% static 'siteui/js/info-pages.js' %}?v={{ STATIC_VERSION }}"></script>{% endblock %}
+
 {% block content %}
 <div class="ol-page ol-doc">
   <section class="ol-hero">
@@ -19,8 +22,8 @@
             <button class="ol-btn ol-btn--primary" type="submit">Search</button>
           </div>
           {% if search_query %}
-            <div class="mt-3 flex items-center justify-between gap-3 px-1 text-sm text-slate-400">
-              <span>Showing results for <strong class="text-white">{{ search_query }}</strong></span>
+            <div class="ip-faq-meta">
+              <span>Showing results for <strong>{{ search_query }}</strong></span>
               <a href="{% url 'support:faq' %}" class="ol-link">Clear</a>
             </div>
           {% endif %}
@@ -42,17 +45,17 @@
       </nav>
       {% endif %}
 
-      <div class="space-y-10">
+      <div class="ip-body">
         {% for category_name, faqs in faqs_by_category.items %}
-        <section id="{{ category_name|slugify }}" class="scroll-mt-24">
-          <div class="mb-4 flex items-end justify-between gap-4 border-b border-white/10 pb-4">
+        <section id="{{ category_name|slugify }}" class="ip-anchor">
+          <div class="ip-faq-head">
             <div>
               <p class="ol-eyebrow">Category</p>
-              <h2 class="mt-1 text-2xl font-black text-white">{{ category_name }}</h2>
+              <h2>{{ category_name }}</h2>
             </div>
-            <span class="text-sm text-slate-500">{{ faqs|length }} question{{ faqs|length|pluralize }}</span>
+            <span class="ip-muted">{{ faqs|length }} question{{ faqs|length|pluralize }}</span>
           </div>
-          <div class="space-y-3">
+          <div class="ip-list">
             {% for faq in faqs %}
             <details class="ol-disclosure">
               <summary>{{ faq.question }}</summary>
@@ -67,13 +70,13 @@
       </div>
     {% else %}
       {% if search_query %}
-      <div class="rounded-3xl border border-white/10 bg-white/[0.035] p-8 text-center">
-        <h2 class="text-2xl font-black text-white">No matching FAQ entries found.</h2>
-        <p class="mx-auto mt-2 max-w-xl text-slate-400">Try a broader search, browse the support topics below, or contact support with your match ID, team name, wallet transaction, or proof reference.</p>
+      <div class="ip-sec is-center">
+        <h2>No matching FAQ entries found.</h2>
+        <p class="ip-muted">Try a broader search, browse the support topics below, or contact support with your match ID, team name, wallet transaction, or proof reference.</p>
       </div>
       {% endif %}
 
-      <div class="grid gap-4 lg:grid-cols-[280px_1fr]">
+      <div class="ip-split">
         <div>
           <nav class="ol-sidenav" aria-label="Support topics">
             <a href="#getting-started">Getting Started</a>
@@ -87,52 +90,52 @@
             <a href="#safety">Support & Safety</a>
           </nav>
         </div>
-        <div class="space-y-8">
-          <section id="getting-started" class="scroll-mt-24">
-            <h2 class="mb-3 text-2xl font-black text-white">Getting Started</h2>
-            <div class="space-y-3">
+        <div class="ip-body">
+          <section id="getting-started" class="ip-anchor">
+            <h2>Getting Started</h2>
+            <div class="ip-list">
               <details class="ol-disclosure" open><summary>What is {{ brand.name }}?</summary><div><p>{{ brand.name }} is a connected competitive gaming platform for tournaments, teams, player identity, rankings, wallet records, competitive modes, Team HQ workflows, proof review, and structured operations.</p></div></details>
               <details class="ol-disclosure"><summary>Do I need an account?</summary><div><p>You can browse some public pages without an account. Joining tournaments, managing teams, using the wallet, submitting proofs, and entering competitive modes require a {{ brand.name }} account.</p></div></details>
             </div>
           </section>
-          <section id="tournaments" class="scroll-mt-24">
-            <h2 class="mb-3 text-2xl font-black text-white">Tournaments</h2>
-            <div class="space-y-3">
+          <section id="tournaments" class="ip-anchor">
+            <h2>Tournaments</h2>
+            <div class="ip-list">
               <details class="ol-disclosure"><summary>How do tournaments work?</summary><div><p>Tournament pages handle discovery, registration, eligibility, schedules, Match Rooms, check-in, result submission, standings, rules, and disputes where enabled.</p></div></details>
               <details class="ol-disclosure"><summary>What should I include when reporting a tournament issue?</summary><div><p>Include the tournament name, Match Room link or match ID, team/player names, screenshots or proof links, and a short timeline of what happened.</p></div></details>
             </div>
           </section>
-          <section id="teams" class="scroll-mt-24">
-            <h2 class="mb-3 text-2xl font-black text-white">Teams & Organizations</h2>
+          <section id="teams" class="ip-anchor">
+            <h2>Teams & Organizations</h2>
             <details class="ol-disclosure"><summary>What can teams manage?</summary><div><p>Teams can manage public identity, rosters, roles, recruitment, join requests, tryouts, scrims, practice, VOD review, social links, milestones, sponsors, media, and competitive settings where available.</p></div></details>
           </section>
-          <section id="wallet" class="scroll-mt-24">
-            <h2 class="mb-3 text-2xl font-black text-white">Wallet & {{ brand.features.coins }}</h2>
+          <section id="wallet" class="ip-anchor">
+            <h2>Wallet & {{ brand.features.coins }}</h2>
             <details class="ol-disclosure"><summary>What is {{ brand.features.coins }}?</summary><div><p>{{ brand.features.coins }} is a closed-loop platform utility and reward currency used inside {{ brand.name }} for eligible entries, rewards, wallet records, and platform services. It is not described as an investment or external financial asset.</p></div></details>
           </section>
-          <section id="rankings" class="scroll-mt-24">
-            <h2 class="mb-3 text-2xl font-black text-white">{{ brand.features.ranking_points }} & Rankings</h2>
+          <section id="rankings" class="ip-anchor">
+            <h2>{{ brand.features.ranking_points }} & Rankings</h2>
             <details class="ol-disclosure"><summary>What are {{ brand.features.ranking_points }}?</summary><div><p>{{ brand.features.ranking_points }} are {{ brand.name }}'s public progression language for teams and competitive history. Ranking systems are tied to verified competitive activity and continue to evolve across games and seasons.</p></div></details>
           </section>
-          <section id="competitive" class="scroll-mt-24">
-            <h2 class="mb-3 text-2xl font-black text-white">Competitive Modes and Missions</h2>
-            <div class="ol-grid ol-grid--2" style="gap:.5rem;align-items:start;">
+          <section id="competitive" class="ip-anchor">
+            <h2>Competitive Modes and Missions</h2>
+            <div class="ip-list">
               <details class="ol-disclosure"><summary>What is Showdown?</summary><div><p>Showdown is the public name for head-to-head competitive reward matches with team authority, result handling, proof, and operator review paths.</p></div></details>
               <details class="ol-disclosure"><summary>What are Missions?</summary><div><p>Missions are solo skill goals or reward tasks. Some require URL or image proof and manual review before any operator-controlled completion or reward action.</p></div></details>
               <details class="ol-disclosure"><summary>What is Bounty?</summary><div><p>Bounty is an open skill-based challenge format with claim submission and review workflows.</p></div></details>
               <details class="ol-disclosure"><summary>What is Dropzone?</summary><div><p>Dropzone supports battle royale lobby entries, room credential timing, scoring, and operator settlement/review flows.</p></div></details>
             </div>
           </section>
-          <section id="proofs" class="scroll-mt-24">
-            <h2 class="mb-3 text-2xl font-black text-white">Proofs, Reviews, and Disputes</h2>
+          <section id="proofs" class="ip-anchor">
+            <h2>Proofs, Reviews, and Disputes</h2>
             <details class="ol-disclosure"><summary>How should I submit proof?</summary><div><p>Use the proof or result flow shown in the relevant Match Room, Mission, or competitive detail page. Clear screenshots, video links, match IDs, and timestamps help operators review faster.</p></div></details>
           </section>
-          <section id="team-hq" class="scroll-mt-24">
-            <h2 class="mb-3 text-2xl font-black text-white">Team HQ, Tryouts, and Scrims</h2>
+          <section id="team-hq" class="ip-anchor">
+            <h2>Team HQ, Tryouts, and Scrims</h2>
             <details class="ol-disclosure"><summary>Are scrims and practice reward modes?</summary><div><p>No. Scrims, tryouts, practice, and VOD review are Team HQ operating workflows by default. They help teams schedule, evaluate, and improve.</p></div></details>
           </section>
-          <section id="safety" class="scroll-mt-24">
-            <h2 class="mb-3 text-2xl font-black text-white">Support & Safety</h2>
+          <section id="safety" class="ip-anchor">
+            <h2>Support & Safety</h2>
             <details class="ol-disclosure"><summary>How do I report abuse or a dispute?</summary><div><p>Use the contact page or the relevant in-product dispute/report flow. Include usernames, team names, match or proof references, screenshots, and a concise description.</p></div></details>
           </section>
         </div>
@@ -140,13 +143,13 @@
     {% endif %}
   </section>
 
-  <section class="border-t border-white/10 bg-white/[0.025]">
-    <div class="mx-auto flex max-w-7xl flex-col gap-4 px-4 py-10 sm:px-6 md:flex-row md:items-center md:justify-between lg:px-8">
+  <section>
+    <div class="ol-container ip-cta">
       <div>
-        <h2 class="text-xl font-black text-white">Need human support?</h2>
-        <p class="mt-1 text-sm text-slate-400">Send the relevant tournament, team, wallet, proof, or account details so the team can route it correctly.</p>
+        <h2 class="ip-h3">Need human support?</h2>
+        <p class="ip-muted">Send the relevant tournament, team, wallet, proof, or account details so the team can route it correctly.</p>
       </div>
-      <div class="flex flex-col gap-3 sm:flex-row">
+      <div class="ip-cta__btns">
         <a href="{% url 'support:contact' %}" class="ol-btn ol-btn--primary">Contact support</a>
         <a href="{% url 'support:moderation' %}" class="ol-btn ol-btn--secondary">Report an issue</a>
       </div>
