@@ -78,7 +78,7 @@ def dashboard_callback(request, context):
     now = timezone.now()
 
     # ── Try serving from cache first ─────────────────────────────────────
-    cache_key = 'admin_dashboard_data_v2'
+    cache_key = 'admin_dashboard_data_v3'
     cached = cache.get(cache_key)
     if cached:
         context.update(cached)
@@ -171,10 +171,13 @@ def dashboard_callback(request, context):
         from apps.organizations.models import Organization, Team
         from django.db.models import Q as _Q
 
+        from apps.organizations.choices import TeamStatus
+
         total_orgs = Organization.objects.count()
+        # Team.is_active is a property; filtering on it raised and zeroed both counts.
         _team_agg = Team.objects.aggregate(
             total=Count('id'),
-            active=Count('id', filter=_Q(is_active=True)),
+            active=Count('id', filter=_Q(status=TeamStatus.ACTIVE)),
         )
         total_teams = _team_agg['total']
         active_teams = _team_agg['active']
@@ -429,41 +432,26 @@ def dashboard_callback(request, context):
     except Exception:
         open_abuse_reports = 0
 
+    needs_action = _needs_action(pending_registrations)
+
     # ══════════════════════════════════════════════════════════════════════
     # QUICK ACTIONS
     # ══════════════════════════════════════════════════════════════════════
+    # Review queues live in "Needs your attention"; the header keeps the two everyday shortcuts.
     try:
         quick_actions = [
             {
-                "title": "Create Tournament",
+                "title": "Create tournament",
                 "icon": "add_circle",
                 "href": reverse("admin:tournaments_tournament_add"),
                 "variant": "primary",
-                "description": "Launch a new tournament",
             },
             {
-                "title": "Pending Reviews",
-                "icon": "pending_actions",
-                "href": reverse("admin:tournaments_registration_changelist") + "?status__exact=pending",
-                "variant": "secondary",
-                "description": f"{pending_registrations} awaiting review",
-                "badge": pending_registrations,
-            },
-            {
-                "title": "Live Now",
+                "title": "Live now",
                 "icon": "live_tv",
                 "href": reverse("admin:tournaments_tournament_changelist") + "?status__exact=live",
                 "variant": "secondary",
-                "description": f"{live_tournaments} tournaments live",
                 "badge": live_tournaments,
-            },
-            {
-                "title": "Disputes",
-                "icon": "gavel",
-                "href": reverse("admin:tournaments_match_changelist") + "?state__exact=disputed",
-                "variant": "danger" if disputed_matches > 0 else "secondary",
-                "description": f"{disputed_matches} need resolution",
-                "badge": disputed_matches,
             },
         ]
     except Exception:
@@ -561,6 +549,7 @@ def dashboard_callback(request, context):
         "dc_live_tourn_table": live_tourn_table,
         "dc_recent_txn_table": recent_txn_table,
         "dc_open_abuse_reports": open_abuse_reports,
+        "dc_needs_action": needs_action,
         # ── Season ──────────────────────────────────────────────────────
         "dc_season_name": season_name,
         "dc_season_progress": season_progress,
@@ -580,6 +569,53 @@ def dashboard_callback(request, context):
         "dc_cached_at": now.strftime("%H:%M"),
     })
     return context
+
+
+def _needs_action(pending_registrations):
+    """Review queues that need a person, with counts and a link to the filtered list. Empty queues are left out."""
+    from django.db.models import Q
+
+    def queue(label, detail, icon, count_fn, url_name, query=''):
+        try:
+            count = count_fn()
+            if not count:
+                return None
+            return {"label": label, "detail": detail, "icon": icon, "count": count, "url": reverse(url_name) + query}
+        except Exception:  # an app or table missing in this environment must not break the dashboard
+            return None
+
+    def model(path):
+        from django.apps import apps as django_apps
+        return django_apps.get_model(path)
+
+    rows = [
+        queue("Registrations to review", "Signed up and waiting for a decision", "how_to_reg",
+              lambda: pending_registrations, "admin:tournaments_registration_changelist",
+              "?status__in=pending,submitted,needs_review,payment_submitted"),
+        queue("Payments to verify", "Entry fees sent by bKash, Nagad or bank", "payments",
+              lambda: model("tournaments.PaymentVerification").objects.filter(status="pending").count(),
+              "admin:tournaments_paymentverification_changelist", "?status__exact=pending"),
+        queue("Open disputes", "Players disagree on a match result", "gavel",
+              lambda: model("tournaments.DisputeRecord").objects.filter(status__in=["open", "under_review", "escalated"]).count(),
+              "admin:tournaments_disputerecord_changelist", "?status__in=open,under_review,escalated"),
+        queue("Withdrawals to approve", "Coins players want paid out", "account_balance_wallet",
+              lambda: model("economy.WithdrawalRequest").objects.filter(status="pending").count(),
+              "admin:economy_withdrawalrequest_changelist", "?status__exact=pending"),
+        queue("Reports to review", "Players reported for abuse or cheating", "flag",
+              lambda: model("moderation.AbuseReport").objects.filter(state="open").count(),
+              "admin:moderation_abusereport_changelist", "?state__exact=open"),
+        queue("Organizations asking for verification", "Waiting for the verified badge", "verified",
+              lambda: model("organizations.Organization").objects.filter(
+                  is_verified=False, profile__verification_requested_at__isnull=False).count(),
+              "admin:organizations_organization_changelist", "?is_verified__exact=0&profile__verification_requested_at__isempty=0"),
+        queue("Identity checks", "Players who sent ID for verification", "badge",
+              lambda: model("user_profile.UserProfile").objects.filter(kyc_status="pending").count(),
+              "admin:user_profile_userprofile_changelist", "?kyc_status__exact=pending"),
+        queue("Accounts scheduled for deletion", "Deleted automatically after 14 days unless cancelled", "person_remove",
+              lambda: model("accounts.AccountDeletionRequest").objects.filter(status="SCHEDULED").count(),
+              "admin:accounts_accountdeletionrequest_changelist", "?status__exact=SCHEDULED"),
+    ]
+    return [row for row in rows if row]
 
 
 def _get_greeting(user):
