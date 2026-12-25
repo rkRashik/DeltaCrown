@@ -213,7 +213,7 @@ function initializeDossierUpdates() {
     const orgSlug = document.getElementById('orgSlug');
     if (orgSlug) {
         orgSlug.addEventListener('input', function() {
-            updateDossierField('dossierUrl', `deltacrown.gg/org/${this.value || '---'}`);
+            updateDossierField('dossierUrl', `ownlobby.com/orgs/${this.value || '---'}`);
             debouncedValidate('slug', this.value);
         });
     }

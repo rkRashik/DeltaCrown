@@ -11,6 +11,9 @@ class UserProfileConfig(AppConfig):
 
     def ready(self):
         from . import checks  # noqa: F401  (registers system checks)
+        from django.contrib.auth.signals import user_logged_in
+        from .session_registry import remember_session
+        user_logged_in.connect(remember_session, dispatch_uid="user_profile_remember_session")
 
         if os.environ.get("DELTA_MINIMAL_TEST_APPS") == "1":
             return

@@ -256,6 +256,15 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     context['is_owner'] = _real_is_owner and not _spectator_mode
     context['spectator_mode'] = _spectator_mode
     context['user_profile'] = user_profile  # For level, kyc_status access
+
+    # First visit to your own profile: a short setup walkthrough, shown once.
+    _sys = user_profile.system_settings if isinstance(user_profile.system_settings, dict) else {}
+    context['show_profile_setup'] = bool(
+        context['is_owner'] and not _sys.get('profile_setup_seen')
+        and not ((user_profile.avatar or user_profile.google_avatar_url) and user_profile.bio)
+    )
+    if context['show_profile_setup']:
+        UserProfile.objects.filter(pk=user_profile.pk).update(system_settings={**_sys, 'profile_setup_seen': True})
     display_name = user_profile.display_name or profile_user.username
     profile_has_meaningful_public_copy = bool(user_profile.bio or user_profile.about_bio)
     profile_description = user_profile.bio or user_profile.about_bio or (
@@ -419,10 +428,13 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
             or PrivacySettings(user_profile=user_profile)
         )
     
+    # Contact details need their own switch as well as "show preferred contact".
+    _owner_view = context['is_owner']
+    _show_phone = _owner_view or (privacy_settings.show_preferred_contact and privacy_settings.show_phone)
     connections = {
-        'public_email': user_profile.secondary_email if user_profile.secondary_email_verified else '',
-        'phone': user_profile.phone if (context['is_owner'] or privacy_settings.show_preferred_contact) else '',
-        'whatsapp': user_profile.whatsapp if (context['is_owner'] or privacy_settings.show_preferred_contact) else '',
+        'public_email': user_profile.secondary_email if user_profile.secondary_email_verified and (_owner_view or privacy_settings.show_email) else '',
+        'phone': user_profile.phone if _show_phone else '',
+        'whatsapp': user_profile.whatsapp if _show_phone else '',
         'preferred_method': user_profile.preferred_contact_method,
         'social': {}  # Will be populated from SocialLink
     }
@@ -592,7 +604,7 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     context['nav_sections'] = nav_sections
     
     # UP-TEAM-DISPLAY-01: Served from Phase 12.5 extended cache.
-    context['user_teams'] = _extended['user_teams']
+    context['user_teams'] = _extended['user_teams'] if permissions.get('can_view_teams', True) else []
     
     # PHASE-4D: Career Context Service - Modern portfolio view
     from apps.user_profile.services.career_context import build_career_context, get_game_passports_for_career
@@ -1134,9 +1146,13 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
         identity_ctx['country'] = None
         identity_ctx['nationality'] = None
     
-    # Gender (check privacy - no specific show_gender privacy setting exists, assume public if set)
-    identity_ctx['gender'] = user_profile.gender or None
-    identity_ctx['gender_display'] = user_profile.get_gender_display() if user_profile.gender else None
+    # Gender (check privacy)
+    if is_owner or privacy_settings.show_gender:
+        identity_ctx['gender'] = user_profile.gender or None
+        identity_ctx['gender_display'] = user_profile.get_gender_display() if user_profile.gender else None
+    else:
+        identity_ctx['gender'] = None
+        identity_ctx['gender_display'] = None
     
     # Pronouns (display if set, respect privacy in future if needed)
     identity_ctx['pronouns'] = user_profile.get_pronouns_display() if user_profile.pronouns else None
@@ -1170,8 +1186,9 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     identity_ctx['profile_story'] = user_profile.profile_story or None
     
     # UP.4 TACTICAL ABOUT v4.0: Add new required fields
-    # Country metadata for flag rendering
-    if user_profile.country:
+    # Country metadata for flag rendering (hidden from others when "Show country" is off)
+    _show_country = is_owner or privacy_settings.show_country
+    if user_profile.country and _show_country:
         identity_ctx['country_name'] = user_profile.country.name
         identity_ctx['country_iso'] = str(user_profile.country.code)
         identity_ctx['country_flag_url'] = f"https://flagcdn.com/{str(user_profile.country.code).lower()}.svg"
@@ -1283,23 +1300,24 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     competitive_ctx['is_signed'] = False  # Could check team membership or org affiliation
     
     # UP.3 EXTENSION: Add primary_team and primary_game
-    competitive_ctx['primary_team'] = user_profile.primary_team
+    _team = user_profile.primary_team if (is_owner or privacy_settings.show_teams) else None  # "Show teams" off hides it
+    competitive_ctx['primary_team'] = _team
     competitive_ctx['primary_game'] = user_profile.primary_game
     
     # UP.3 HOTFIX #3: Safe team URL generation (avoid NoReverseMatch)
     competitive_ctx['primary_team_url'] = None
-    if user_profile.primary_team:
+    if _team:
         try:
             from django.urls import reverse
-            competitive_ctx['primary_team_url'] = reverse('organizations:team_detail', kwargs={'team_slug': user_profile.primary_team.slug})
+            competitive_ctx['primary_team_url'] = reverse('organizations:team_detail', kwargs={'team_slug': _team.slug})
         except Exception:
             pass  # URL pattern doesn't exist, keep None
     
     # UP.4 TACTICAL ABOUT v4.0: Add home team context (aliases for clarity)
-    competitive_ctx['home_team'] = user_profile.primary_team
-    if user_profile.primary_team:
-        competitive_ctx['home_team_name'] = user_profile.primary_team.name
-        competitive_ctx['home_team_tag'] = getattr(user_profile.primary_team, 'tag', None) or getattr(user_profile.primary_team, 'short_name', None)
+    competitive_ctx['home_team'] = _team
+    if competitive_ctx['home_team']:
+        competitive_ctx['home_team_name'] = _team.name
+        competitive_ctx['home_team_tag'] = getattr(_team, 'tag', None) or getattr(_team, 'short_name', None)
     else:
         competitive_ctx['home_team_name'] = None
         competitive_ctx['home_team_tag'] = None
@@ -1321,7 +1339,7 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     # UP.3 ABOUT REDESIGN: Add visual context (flag, team logo, game logo)
     # 1. Country flag with CDN fallback
     country_flag_url = None
-    if user_profile.country:
+    if user_profile.country and (is_owner or privacy_settings.show_country):
         iso_code = str(user_profile.country.code).lower()
         # Try emoji first (django-countries provides .flag property)
         # Fallback: use flagcdn.com for reliable flag images
@@ -1330,9 +1348,9 @@ def public_profile_view(request: HttpRequest, username: str) -> HttpResponse:
     
     # 2. Primary team logo
     primary_team_logo_url = None
-    if user_profile.primary_team:
+    if _team:
         # Check if team has logo field (could be logo, logo_url, image, etc.)
-        team = user_profile.primary_team
+        team = _team
         if hasattr(team, 'logo') and team.logo:
             primary_team_logo_url = team.logo.url if hasattr(team.logo, 'url') else str(team.logo)
         elif hasattr(team, 'logo_url') and team.logo_url:

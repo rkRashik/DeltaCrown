@@ -2,7 +2,8 @@
 {% load static dc_avatar %}
 
 {% block title %}Settings | {{ brand.name }}{% endblock %}
-{% block body_class %}settings-page-body{% endblock %}
+{% block body_class %}settings-page-body ol-lightmap{% endblock %}
+{% block ol_theme %}{% include "partials/ol_theme_boot.html" %}{% endblock %}
 
 {% block extra_head %}
 <!-- CSRF token for JS (works even with CSRF_COOKIE_HTTPONLY=True) -->
@@ -2290,6 +2291,8 @@
         }
     }
 </style>
+<link rel="stylesheet" href="{% static 'siteui/css/ol-light-map.css' %}?v={{ STATIC_VERSION }}">
+<link rel="stylesheet" href="{% static 'user_profile/css/settings-shell.css' %}?v={{ STATIC_VERSION }}">
 {% endblock %}
 
 {% block content %}
@@ -2328,12 +2331,12 @@
                 <div>
                     <div class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-3 pl-3">Account</div>
                     <div class="space-y-1">
-                        <a href="{{ settings_tab_urls.identity }}" class="nav-btn{% if settings_initial_tab == 'identity' %} active{% endif %}" data-target="identity" data-nav="identity"><i class="fa-regular fa-id-card w-5 text-center"></i> Identity</a>
-                        <a href="{{ settings_tab_urls.about }}" class="nav-btn{% if settings_initial_tab == 'about' %} active{% endif %}" data-target="about" data-nav="about"><i class="fa-solid fa-address-card w-5 text-center"></i> About</a>
-                        <a href="{{ settings_tab_urls.connections }}" class="nav-btn{% if settings_initial_tab == 'connections' %} active{% endif %}" data-target="connections" data-nav="connections"><i class="fa-solid fa-address-book w-5 text-center"></i> Connections</a>
+                        <a href="{{ settings_tab_urls.identity }}" class="nav-btn{% if settings_initial_tab == 'identity' %} active{% endif %}" data-target="identity" data-nav="identity"><i class="fa-regular fa-id-card w-5 text-center"></i> Profile</a>
+                        <a href="{{ settings_tab_urls.about }}" class="nav-btn{% if settings_initial_tab == 'about' %} active{% endif %}" data-target="about" data-nav="about"><i class="fa-solid fa-address-card w-5 text-center"></i> About you</a>
+                        <a href="{{ settings_tab_urls.connections }}" class="nav-btn{% if settings_initial_tab == 'connections' %} active{% endif %}" data-target="connections" data-nav="connections"><i class="fa-solid fa-address-book w-5 text-center"></i> Contact and links</a>
                         <a href="{{ settings_tab_urls.security }}" class="nav-btn{% if settings_initial_tab == 'security' %} active{% endif %}" data-target="security" data-nav="security"><i class="fa-solid fa-shield-halved w-5 text-center"></i> Security</a>
                         <a href="{{ settings_tab_urls.privacy }}" class="nav-btn{% if settings_initial_tab == 'privacy' %} active{% endif %}" data-target="privacy" data-nav="privacy"><i class="fa-solid fa-user-shield w-5 text-center"></i> Privacy</a>
-                        <a href="{{ settings_tab_urls.platform }}" class="nav-btn{% if settings_initial_tab == 'platform' %} active{% endif %}" data-target="platform" data-nav="platform"><i class="fa-solid fa-globe w-5 text-center"></i> Platform</a>
+                        <a href="{{ settings_tab_urls.platform }}" class="nav-btn{% if settings_initial_tab == 'platform' %} active{% endif %}" data-target="platform" data-nav="platform"><i class="fa-solid fa-globe w-5 text-center"></i> Language and region</a>
                         <a href="{{ settings_tab_urls.notifications }}" class="nav-btn relative{% if settings_initial_tab == 'notifications' %} active{% endif %}" data-target="notifications" data-nav="notifications">
                             <i class="fa-regular fa-bell w-5 text-center"></i> Notifications
                             <!-- UP PHASE 8: Follow Requests Badge -->
@@ -2345,183 +2348,128 @@
                 <div>
                     <div class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-3 pl-3">Esports</div>
                     <div class="space-y-1">
-                        <a href="{{ settings_tab_urls.recruitment }}" class="nav-btn{% if settings_initial_tab == 'recruitment' %} active{% endif %}" data-target="recruitment" data-nav="recruitment"><i class="fa-solid fa-briefcase w-5 text-center"></i> Career & LFT</a>
-                        <a href="{{ settings_tab_urls.passports }}" class="nav-btn{% if settings_initial_tab == 'passports' %} active{% endif %}" data-target="passports" data-nav="passports"><i class="fa-solid fa-gamepad w-5 text-center"></i> Game Passports</a>
+                        <a href="{{ settings_tab_urls.recruitment }}" class="nav-btn{% if settings_initial_tab == 'recruitment' %} active{% endif %}" data-target="recruitment" data-nav="recruitment"><i class="fa-solid fa-briefcase w-5 text-center"></i> Career</a>
+                        <a href="{{ settings_tab_urls.passports }}" class="nav-btn{% if settings_initial_tab == 'passports' %} active{% endif %}" data-target="passports" data-nav="passports"><i class="fa-solid fa-gamepad w-5 text-center"></i> Game passports</a>
                         <a class="nav-btn" href="{% url 'dashboard:competitive_hub' %}" style="text-decoration: none; display: flex; align-items: center;"><i class="fa-solid fa-crown w-5 text-center"></i> Competitive Hub</a>
-                        <a href="{{ settings_tab_urls.loadout }}" class="nav-btn{% if settings_initial_tab == 'loadout' %} active{% endif %}" data-target="loadout" data-nav="loadout"><i class="fa-solid fa-computer-mouse w-5 text-center"></i> Pro Loadout</a>
+                        <a href="{{ settings_tab_urls.loadout }}" class="nav-btn{% if settings_initial_tab == 'loadout' %} active{% endif %}" data-target="loadout" data-nav="loadout"><i class="fa-solid fa-computer-mouse w-5 text-center"></i> Gear</a>
                     </div>
                 </div>
 
                 <div>
                     <div class="text-[10px] font-bold text-gray-500 uppercase tracking-widest mb-3 pl-3">Assets</div>
                     <div class="space-y-1">
-                        <a href="{{ settings_tab_urls.billing }}" class="nav-btn{% if settings_initial_tab == 'billing' %} active{% endif %}" data-target="billing" data-nav="billing"><i class="fa-solid fa-wallet w-5 text-center"></i> Assets & Wallet</a>
+                        <a href="{{ settings_tab_urls.billing }}" class="nav-btn{% if settings_initial_tab == 'billing' %} active{% endif %}" data-target="billing" data-nav="billing"><i class="fa-solid fa-wallet w-5 text-center"></i> Wallet</a>
                         <a href="{{ settings_tab_urls.inventory }}" class="nav-btn{% if settings_initial_tab == 'inventory' %} active{% endif %}" data-target="inventory" data-nav="inventory"><i class="fa-solid fa-box-open w-5 text-center"></i> Inventory</a>
-                        <a href="{{ settings_tab_urls.stream }}" class="nav-btn{% if settings_initial_tab == 'stream' %} active{% endif %}" data-target="stream" data-nav="stream"><i class="fa-brands fa-twitch w-5 text-center"></i> Live Feed</a>
+                        <a href="{{ settings_tab_urls.stream }}" class="nav-btn{% if settings_initial_tab == 'stream' %} active{% endif %}" data-target="stream" data-nav="stream"><i class="fa-brands fa-twitch w-5 text-center"></i> Streaming</a>
                         <a href="{{ settings_tab_urls.community }}" class="nav-btn{% if settings_initial_tab == 'community' %} active{% endif %}" data-target="community" data-nav="community"><i class="fa-solid fa-users w-5 text-center"></i> Community</a>
                     </div>
                 </div>
 
                 <div class="pt-4 border-t border-white/5">
-                    <a href="{{ settings_tab_urls.danger }}" class="nav-btn text-red-400 hover:text-red-300 hover:bg-red-500/10{% if settings_initial_tab == 'danger' %} active{% endif %}" data-target="danger" data-nav="danger"><i class="fa-solid fa-power-off w-5 text-center"></i> Danger Zone</a>
+                    <a href="{{ settings_tab_urls.danger }}" class="nav-btn text-red-400 hover:text-red-300 hover:bg-red-500/10{% if settings_initial_tab == 'danger' %} active{% endif %}" data-target="danger" data-nav="danger"><i class="fa-solid fa-power-off w-5 text-center"></i> Danger zone</a>
                 </div>
             </div>
         </aside>
 
-        <section id="mobile-settings-index" class="dc-mobile-settings-index lg:hidden" aria-label="Settings sections">
+        <section id="mobile-settings-index" class="dc-mobile-settings-index st-m lg:hidden" aria-label="Settings sections">
             <div class="dc-mobile-index-bar">
                 <a href="{% url 'user_profile:public_profile' username=request.user.username %}" class="dc-mobile-index-back" aria-label="Back to profile">
                     <i class="fa-solid fa-chevron-left" aria-hidden="true"></i>
                     <span>Profile</span>
                 </a>
             </div>
-            <span class="dc-mobile-settings-title">Settings</span>
+            <h1 class="dc-mobile-settings-title st-m-title">Settings</h1>
 
-            <a href="{{ settings_tab_urls.identity }}" class="dc-mobile-profile-card mobile-nav-btn" data-target="identity" data-nav="identity">
+            <a href="{{ settings_tab_urls.identity }}" class="dc-mobile-profile-card mobile-nav-btn st-m-me" data-target="identity" data-nav="identity">
                 {% user_avatar_url request.user as avatar_url %}
-                <span class="dc-mobile-profile-avatar">
-                    <img src="{{ avatar_url }}" alt="">
-                    <span class="dc-mobile-profile-edit" aria-hidden="true"><i class="fa-solid fa-pencil"></i></span>
+                <img class="st-m-avatar" src="{{ avatar_url }}" alt="" width="52" height="52">
+                <span class="st-m-me-copy">
+                    <span class="st-m-me-name">{{ user_profile.display_name|default:request.user.username }}</span>
+                    <span class="st-m-me-meta">@{{ request.user.username }} · Edit profile</span>
                 </span>
-                <span class="dc-mobile-profile-body">
-                    <span class="dc-mobile-profile-mainline">
-                        <span class="dc-mobile-profile-name">{{ user_profile.display_name|default:request.user.username }}</span>
-                        <span class="dc-mobile-profile-meta">@{{ request.user.username }}</span>
-                    </span>
-                    <span class="dc-mobile-profile-meta">
-                        {% if user_profile.main_role %}{{ user_profile.main_role }}{% else %}Profile{% endif %}{% if user_profile.city %} &middot; {{ user_profile.city }}{% endif %}
-                    </span>
-                    <span class="dc-mobile-completion" aria-label="Profile completion {{ completion_percentage|default:0 }} percent">
-                        <span class="dc-mobile-completion-track"><span class="dc-mobile-completion-fill" style="width: {{ completion_percentage|default:0 }}%;"></span></span>
-                        <span class="dc-mobile-completion-label">
-                            {{ completion_percentage|default:0 }}%
-                            {% if completion_data %}({{ completion_data.completed_count }}/{{ completion_data.total_count }}){% endif %}
-                        </span>
-                        {% if completion_data and completion_data.next_action %}
-                        <span class="dc-mobile-completion-next">Next: {{ completion_data.next_action.label }}</span>
-                        {% endif %}
-                    </span>
-                </span>
-                <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                <i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
             </a>
+            {% if completion_percentage|default:0 < 100 %}
+            <a href="{{ settings_tab_urls.identity }}" class="st-m-progress">
+                <span class="st-m-progress-track" aria-hidden="true"><span style="width: {{ completion_percentage|default:0 }}%;"></span></span>
+                <span class="st-m-progress-text">Profile {{ completion_percentage|default:0 }}% complete{% if completion_data and completion_data.next_action %} · Next: {{ completion_data.next_action.label }}{% endif %}</span>
+            </a>
+            {% endif %}
 
-            <div class="dc-mobile-section-group">
-                <div class="dc-mobile-group-label">My Profile</div>
-                <div class="dc-mobile-row-group">
-                    <a href="{{ settings_tab_urls.identity }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="identity" data-nav="identity">
-                        <span class="dc-mobile-row-icon"><i class="fa-regular fa-id-card"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Identity</span><span class="dc-mobile-row-meta">Avatar, bio, and public basics</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+            <div class="st-m-group">
+                <h2 class="st-m-group-title">Profile</h2>
+                <div class="st-m-list">
+                    <a href="{{ settings_tab_urls.identity }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="identity" data-nav="identity">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-regular fa-id-card"></i></span><span class="st-m-label">Profile</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.connections }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="connections" data-nav="connections">
-                        <span class="dc-mobile-row-icon"><i class="fa-solid fa-link"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Connections</span><span class="dc-mobile-row-meta">Email, phone, socials, and Discord</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.about }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="about" data-nav="about">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-regular fa-address-card"></i></span><span class="st-m-label">About you</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.about }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="about" data-nav="about">
-                        <span class="dc-mobile-row-icon"><i class="fa-regular fa-address-card"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">About</span><span class="dc-mobile-row-meta">Competitive story, role, platform, and goals</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.connections }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="connections" data-nav="connections">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-link"></i></span><span class="st-m-label">Contact and links</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
-
-            <div class="dc-mobile-section-group">
-                <div class="dc-mobile-group-label">Competitive Profile</div>
-                <div class="dc-mobile-row-group">
-                    <a href="{{ settings_tab_urls.recruitment }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="recruitment" data-nav="recruitment">
-                        <span class="dc-mobile-row-icon"><i class="fa-solid fa-briefcase"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Career &amp; LFT</span><span class="dc-mobile-row-meta">Recruiter visibility and availability</span></span>
-                        {% if career_settings and career_settings.lft_enabled %}<span class="dc-mobile-badge">LFT on</span>{% endif %}
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+            <div class="st-m-group">
+                <h2 class="st-m-group-title">Competitive</h2>
+                <div class="st-m-list">
+                    <a href="{{ settings_tab_urls.recruitment }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="recruitment" data-nav="recruitment">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-briefcase"></i></span><span class="st-m-label">Career</span><span class="st-m-value">{% if career_settings and career_settings.lft_enabled %}LFT on{% endif %}</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.passports }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="passports" data-nav="passports">
-                        <span class="dc-mobile-row-icon is-violet"><i class="fa-solid fa-gamepad"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Game Passports</span><span class="dc-mobile-row-meta">Linked game IDs and verified profiles</span></span>
-                        <span class="dc-mobile-badge">{{ game_profiles|length }} linked</span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.passports }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="passports" data-nav="passports">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-gamepad"></i></span><span class="st-m-label">Game passports</span><span class="st-m-value st-m-games" aria-label="{{ game_profiles|length }} linked">{% for gp in game_profiles|slice:":3" %}<span class="st-m-game" data-color="{{ gp.game.primary_color }}" title="{{ gp.game.display_name }}">{{ gp.game.display_name|slice:":1" }}{% if gp.game.icon %}<img src="{{ gp.game.icon.url }}" alt="" loading="lazy">{% endif %}</span>{% empty %}None yet{% endfor %}{% if game_profiles|length > 3 %}<span class="st-m-more">+{{ game_profiles|length|add:"-3" }}</span>{% endif %}</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a class="dc-mobile-settings-link" href="{% url 'dashboard:competitive_hub' %}">
-                        <span class="dc-mobile-row-icon is-gold"><i class="fa-solid fa-crown"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Competitive Hub</span><span class="dc-mobile-row-meta">Open your competition center</span></span>
-                        <i class="fa-solid fa-arrow-up-right-from-square dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.loadout }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="loadout" data-nav="loadout">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-computer-mouse"></i></span><span class="st-m-label">Gear</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.loadout }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="loadout" data-nav="loadout">
-                        <span class="dc-mobile-row-icon"><i class="fa-solid fa-computer-mouse"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Pro Loadout</span><span class="dc-mobile-row-meta">Hardware and in-game settings</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.stream }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="stream" data-nav="stream">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-tower-broadcast"></i></span><span class="st-m-label">Streaming</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.stream }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="stream" data-nav="stream">
-                        <span class="dc-mobile-row-icon is-red"><i class="fa-brands fa-twitch"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Live Feed</span><span class="dc-mobile-row-meta">Streaming profile link</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a class="dc-mobile-settings-link st-m-row" href="{% url 'dashboard:competitive_hub' %}">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-trophy"></i></span><span class="st-m-label">Competitive Hub</span><i class="fa-solid fa-arrow-up-right-from-square st-m-caret" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
-
-            <div class="dc-mobile-section-group">
-                <div class="dc-mobile-group-label">Account &amp; Privacy</div>
-                <div class="dc-mobile-row-group">
-                    <a href="{{ settings_tab_urls.privacy }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="privacy" data-nav="privacy">
-                        <span class="dc-mobile-row-icon is-blue"><i class="fa-solid fa-user-shield"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Privacy &amp; Visibility</span><span class="dc-mobile-row-meta">Profile visibility and contact controls</span></span>
-                        {% if privacy_settings.is_private_account %}<span class="dc-mobile-badge">Private</span>{% endif %}
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+            <div class="st-m-group">
+                <h2 class="st-m-group-title">Privacy and security</h2>
+                <div class="st-m-list">
+                    <a href="{{ settings_tab_urls.privacy }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="privacy" data-nav="privacy">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-user-shield"></i></span><span class="st-m-label">Privacy</span><span class="st-m-value">{% if privacy_settings.is_private_account %}Private{% endif %}</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.security }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="security" data-nav="security">
-                        <span class="dc-mobile-row-icon is-green"><i class="fa-solid fa-shield-halved"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Security</span><span class="dc-mobile-row-meta">Password, date of birth, KYC, and sessions</span></span>
-                        {% if user_profile.is_kyc_verified %}<span class="dc-mobile-badge">KYC</span>{% endif %}
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.security }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="security" data-nav="security">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-shield-halved"></i></span><span class="st-m-label">Security</span><span class="st-m-value">{% if user_profile.is_kyc_verified %}Verified{% endif %}</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.notifications }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="notifications" data-nav="notifications">
-                        <span class="dc-mobile-row-icon is-violet"><i class="fa-regular fa-bell"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Notifications</span><span class="dc-mobile-row-meta">Delivery channels, categories, and quiet hours</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.notifications }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="notifications" data-nav="notifications">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-regular fa-bell"></i></span><span class="st-m-label">Notifications</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
-
-            <div class="dc-mobile-section-group">
-                <div class="dc-mobile-group-label">Platform</div>
-                <div class="dc-mobile-row-group">
-                    <a href="{{ settings_tab_urls.platform }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="platform" data-nav="platform">
-                        <span class="dc-mobile-row-icon"><i class="fa-solid fa-sliders"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Platform</span><span class="dc-mobile-row-meta">Timezone, language, format, and theme</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+            <div class="st-m-group">
+                <h2 class="st-m-group-title">Preferences</h2>
+                <div class="st-m-list">
+                    <a href="{{ settings_tab_urls.platform }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="platform" data-nav="platform">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-sliders"></i></span><span class="st-m-label">Language and region</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.community }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="community" data-nav="community">
-                        <span class="dc-mobile-row-icon"><i class="fa-solid fa-users"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Community</span><span class="dc-mobile-row-meta">Community display preferences</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.community }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="community" data-nav="community">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-users"></i></span><span class="st-m-label">Community</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
-
-            <div class="dc-mobile-section-group">
-                <div class="dc-mobile-group-label">App</div>
-                <div class="dc-mobile-row-group">
-                    <a href="{{ settings_tab_urls.billing }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="billing" data-nav="billing">
-                        <span class="dc-mobile-row-icon is-gold"><i class="fa-solid fa-wallet"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Wallet</span><span class="dc-mobile-row-meta">Balance, withdrawals, and wallet PIN</span></span>
-                        <span class="dc-mobile-badge">{% if wallet %}{{ wallet.cached_balance|floatformat:0 }} {{ brand.features.coins }}{% else %}0 {{ brand.features.coins }}{% endif %}</span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+            <div class="st-m-group">
+                <h2 class="st-m-group-title">Wallet</h2>
+                <div class="st-m-list">
+                    <a href="{{ settings_tab_urls.billing }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="billing" data-nav="billing">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-wallet"></i></span><span class="st-m-label">Wallet</span><span class="st-m-value">{% if wallet %}{{ wallet.cached_balance|floatformat:0 }}{% else %}0{% endif %} {{ brand.features.coins }}</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
-                    <a href="{{ settings_tab_urls.inventory }}" class="dc-mobile-settings-row mobile-nav-btn" data-target="inventory" data-nav="inventory">
-                        <span class="dc-mobile-row-icon"><i class="fa-solid fa-box-open"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Inventory</span><span class="dc-mobile-row-meta">Items, gifts, trades, and requests</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+                    <a href="{{ settings_tab_urls.inventory }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row" data-target="inventory" data-nav="inventory">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-box-open"></i></span><span class="st-m-label">Inventory</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
-
-            <div class="dc-mobile-section-group">
-                <div class="dc-mobile-group-label">Danger</div>
-                <div class="dc-mobile-row-group">
-                    <a href="{{ settings_tab_urls.danger }}" class="dc-mobile-settings-row mobile-nav-btn is-danger" data-target="danger" data-nav="danger">
-                        <span class="dc-mobile-row-icon is-red"><i class="fa-solid fa-triangle-exclamation"></i></span>
-                        <span class="dc-mobile-row-copy"><span class="dc-mobile-row-label">Danger Zone</span><span class="dc-mobile-row-meta">Account deletion only</span></span>
-                        <i class="fa-solid fa-chevron-right dc-mobile-caret" aria-hidden="true"></i>
+            <div class="st-m-group">
+                <div class="st-m-list">
+                    <a href="{{ settings_tab_urls.danger }}" class="dc-mobile-settings-row mobile-nav-btn st-m-row is-danger" data-target="danger" data-nav="danger">
+                        <span class="st-m-ico" aria-hidden="true"><i class="fa-solid fa-triangle-exclamation"></i></span><span class="st-m-label">Danger zone</span><i class="fa-solid fa-chevron-right st-m-caret" aria-hidden="true"></i>
                     </a>
                 </div>
             </div>
@@ -2540,14 +2488,14 @@
 
                 <!-- IDENTITY TAB (READY) -->
                 <div id="tab-identity" class="tab-section{% if settings_initial_tab == 'identity' %} active{% endif %}">
-                    <h2 class="text-3xl font-display font-bold text-white mb-2">Your profile</h2>
-                    <p class="text-gray-400 mb-4">Manage how you appear to the world and team scouts.</p>
+                    <h2 class="text-3xl font-display font-bold text-white mb-2">Profile</h2>
+                    <p class="text-gray-400 mb-4">Your photo, cover, name and bio. It is the first thing people see on your profile.</p>
                     
                     <!-- Info Card -->
                     <div class="bg-blue-500/10 border border-blue-500/30 rounded-xl p-4 mb-8 flex gap-3">
                         <i class="fa-solid fa-circle-info text-blue-400 text-xl flex-shrink-0 mt-1"></i>
                         <div class="text-sm text-gray-300">
-                            <strong class="text-white">Privacy Control:</strong> Use the <a href="#" class="text-blue-400 hover:text-blue-300 underline">Privacy tab</a> to control which information is visible on your public profile. All fields are optional except Display Name.
+                            <strong class="text-white">Who sees this:</strong> choose what is public in <a href="{{ settings_tab_urls.privacy }}" class="text-blue-400 hover:text-blue-300 underline">Privacy and visibility</a>. Only your display name is required.
                         </div>
                     </div>
 
@@ -2570,6 +2518,10 @@
                                     <i class="fa-solid fa-camera text-white text-xl"></i>
                                 </div>
                                 <input type="file" id="avatar-upload" class="hidden" accept="image/*">
+                            </div>
+                            <div class="st-cover-meta">
+                                <b>{{ user_profile.display_name|default:request.user.username }}</b>
+                                <span>@{{ request.user.username }} · Tap your photo to change it</span>
                             </div>
                             <button type="button" class="dc-cover-change hidden">Change cover photo</button>
                         </div>
@@ -2617,7 +2569,7 @@
                         <div class="md:col-span-2">
                             <label class="z-label">Bio <span id="bio-counter" class="text-xs text-gray-400 font-normal">(0 / 160)</span></label>
                             <textarea id="bio-input" name="bio" class="z-input h-24 resize-none" maxlength="160">{{ user_profile.bio|default:'' }}</textarea>
-                            <p class="text-xs text-gray-500 mt-1">Short headline for your hero section (160 characters max)</p>
+                            <p class="text-xs text-gray-500 mt-1">Shown under your name on your profile.</p>
                         </div>
 
                         <!-- KYC Verification Section -->
@@ -2651,8 +2603,8 @@
 
                 <!-- CONNECTIONS TAB (Contact & Social) -->
                 <div id="tab-connections" class="tab-section space-y-6{% if settings_initial_tab == 'connections' %} active{% endif %}">
-                    <h2 class="text-3xl font-display font-bold text-white mb-2">Connections Hub</h2>
-                    <p class="text-gray-400 mb-4">Manage how people can reach you and connect with your social presence.</p>
+                    <h2 class="text-3xl font-display font-bold text-white mb-2">Contact and links</h2>
+                    <p class="text-gray-400 mb-4">How teammates and organisers reach you, and the social accounts you show.</p>
                     
                     <!-- Info Card -->
                     <div class="bg-purple-500/10 border border-purple-500/30 rounded-xl p-4 mb-8 flex gap-3">
@@ -3203,14 +3155,14 @@
 
                 <!-- ABOUT TAB (Phase 4C.1) -->
                 <div id="tab-about" class="tab-section space-y-6{% if settings_initial_tab == 'about' %} active{% endif %}">
-                    <h2 class="text-3xl font-display font-bold text-white mb-2">About / Competitive DNA</h2>
-                    <p class="text-gray-400 mb-4">Build your esports CV - visible on your public profile to recruiters and teammates.</p>
+                    <h2 class="text-3xl font-display font-bold text-white mb-2">About you</h2>
+                    <p class="text-gray-400 mb-4">Your story as a player: a short summary, your goal, your main team and how you play. Shown on your profile.</p>
                     
                     <!-- Info Card -->
                     <div class="bg-cyan-500/10 border border-cyan-500/30 rounded-xl p-4 mb-8 flex gap-3">
                         <i class="fa-solid fa-circle-info text-cyan-400 text-xl flex-shrink-0 mt-1"></i>
                         <div class="text-sm text-gray-300">
-                            <strong class="text-white">Privacy Control:</strong> Use the <a href="#" class="text-cyan-400 hover:text-cyan-300 underline">Privacy tab</a> to control which About fields are visible on your public profile. Unchecked fields stay completely private.
+                            <strong class="text-white">Who sees this:</strong> choose which of these details are public in <a href="{{ settings_tab_urls.privacy }}" class="text-cyan-400 hover:text-cyan-300 underline">Privacy and visibility</a>.
                         </div>
                     </div>
 
@@ -3223,11 +3175,11 @@
                             <h3 class="text-xl font-bold text-white flex items-center gap-2">
                                 <i class="fa-solid fa-user-astronaut text-yellow-400"></i> Player Summary
                             </h3>
-                            <p class="text-sm text-gray-400">A brief competitive bio shown in your About section (separate from hero headline)</p>
+                            <p class="text-sm text-gray-400">A few lines about you as a player. Shown in the About part of your profile.</p>
                             
                             <div>
                                 <div class="flex justify-between items-center mb-2">
-                                    <label class="z-label mb-0">Your Competitive Journey</label>
+                                    <label class="z-label mb-0">Summary</label>
                                     <span id="summary-char-count" class="text-xs text-gray-500">
                                         <span id="summary-current">{{ user_profile.profile_story|length|default:0 }}</span> / 320
                                     </span>
@@ -3245,16 +3197,16 @@
                             <h3 class="text-xl font-bold text-white flex items-center gap-2">
                                 <i class="fa-solid fa-bullseye text-orange-400"></i> Competitive Goal
                             </h3>
-                            <p class="text-sm text-gray-400">Your short-term competitive aspiration or objective</p>
+                            <p class="text-sm text-gray-400">What you are working towards right now.</p>
                             
                             <div>
                                 <div class="flex justify-between items-center mb-2">
-                                    <label class="z-label mb-0">Current Goal</label>
+                                    <label class="z-label mb-0">Goal</label>
                                     <span id="goal-char-count" class="text-xs text-gray-500">
                                         <span id="goal-current">{{ user_profile.competitive_goal|length|default:0 }}</span> / 160
                                     </span>
                                 </div>
-                                <textarea name="competitive_goal" id="competitive-goal-input" class="z-input h-16 resize-none" maxlength="160" placeholder="e.g., \"Reach Diamond rank this season\" or \"Win a regional tournament\"">{{ user_profile.competitive_goal|default:'' }}</textarea>
+                                <textarea name="competitive_goal" id="competitive-goal-input" class="z-input h-16 resize-none" maxlength="160" placeholder="For example: reach Diamond this season, or win a regional tournament">{{ user_profile.competitive_goal|default:'' }}</textarea>
                                 <p class="text-xs text-gray-500 mt-2">
                                     <i class="fa-solid fa-target text-orange-400"></i> 
                                     <strong>Be specific</strong> - what's your next milestone?
@@ -3267,7 +3219,7 @@
                             <h3 class="text-xl font-bold text-white flex items-center gap-2">
                                 <i class="fa-solid fa-trophy text-amber-400"></i> Primary Team & Signature Game
                             </h3>
-                            <p class="text-sm text-gray-400">Set your main team and signature game - displayed prominently on your profile</p>
+                            <p class="text-sm text-gray-400">The team and game you are known for. Shown at the top of your About section.</p>
                             
                             <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
                                 <div>
@@ -3519,10 +3471,10 @@
                 <!-- RECRUITMENT TAB (Career & LFT) -->
                 <div id="tab-recruitment" class="tab-section space-y-6{% if settings_initial_tab == 'recruitment' %} active{% endif %}">
                     <div class="flex justify-between items-center">
-                        <h2 class="text-3xl font-display font-bold text-white">Career & LFT</h2>
+                        <h2 class="text-3xl font-display font-bold text-white">Career and team search</h2>
                         <span class="bg-z-purple/10 text-z-purple border border-z-purple/20 px-4 py-1.5 rounded-full text-xs font-bold uppercase tracking-wider">Visible to Recruiters</span>
                     </div>
-                    <p class="text-gray-400">Signal your availability to team managers and scouts.</p>
+                    <p class="text-gray-400">Tell team managers you are looking for a team, and show the experience you bring.</p>
 
                     <form id="career-form" class="glass-panel p-8 space-y-8">
                         {% csrf_token %}
@@ -3682,6 +3634,7 @@
                 <!-- PRIVACY TAB (PHASE 7C-P0: FULL MATRIX) -->
                 <div id="tab-privacy" class="tab-section space-y-6{% if settings_initial_tab == 'privacy' %} active{% endif %}">
                     <h2 class="text-3xl font-display font-bold text-white">Privacy and visibility</h2>
+                    <p class="text-gray-400 mb-4">Choose what other people can see on your profile. You always see everything on your own profile.</p>
                     
                     <form id="privacy-form">
                         {% csrf_token %}
@@ -3689,10 +3642,10 @@
                         
                         <!-- Private Account -->
                         <div class="glass-panel p-6 space-y-4 mb-6">
-                            <h3 class="font-bold text-white text-lg mb-2">Account Privacy</h3>
+                            <h3 class="font-bold text-white text-lg mb-2">Account</h3>
                             <div class="flex items-center justify-between">
                                 <div>
-                                    <h4 class="font-bold text-white text-sm">Private Account</h4>
+                                    <h4 class="font-bold text-white text-sm">Private account</h4>
                                     <!-- REMOVED 2026-01-22: Follower approval setting removed -->
                                 </div>
                                 <label class="z-toggle-wrapper">
@@ -3704,45 +3657,45 @@
 
                         <!-- Profile Visibility -->
                         <div class="glass-panel p-6 space-y-4 mb-6">
-                            <h3 class="font-bold text-white text-lg mb-4">Profile Visibility</h3>
+                            <h3 class="font-bold text-white text-lg mb-4">Personal details</h3>
                             <div class="space-y-3">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Real Name</span>
+                                    <span class="text-sm text-gray-300">Show real name</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_real_name" class="z-toggle-input" {% if privacy_settings.show_real_name %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Email</span>
+                                    <span class="text-sm text-gray-300">Show email</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_email" class="z-toggle-input" {% if privacy_settings.show_email %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Phone</span>
+                                    <span class="text-sm text-gray-300">Show phone</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_phone" class="z-toggle-input" {% if privacy_settings.show_phone %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Age</span>
+                                    <span class="text-sm text-gray-300">Show age</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_age" class="z-toggle-input" {% if privacy_settings.show_age %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Gender</span>
+                                    <span class="text-sm text-gray-300">Show gender</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_gender" class="z-toggle-input" {% if privacy_settings.show_gender %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Country</span>
+                                    <span class="text-sm text-gray-300">Show country</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_country" class="z-toggle-input" {% if privacy_settings.show_country %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
@@ -3753,7 +3706,7 @@
 
                         <!-- About Section Privacy (Phase 4C.1) -->
                         <div class="glass-panel p-6 space-y-4 mb-6">
-                            <h3 class="font-bold text-white text-lg mb-4">About Section (Competitive DNA)</h3>
+                            <h3 class="font-bold text-white text-lg mb-4">About section</h3>
                             <div class="bg-cyan-500/10 border border-cyan-500/20 rounded-lg p-3 mb-3">
                                 <p class="text-xs text-gray-300">
                                     <i class="fa-solid fa-info-circle text-cyan-400"></i> These toggles control visibility of fields in your About section. Edit values in the <a href="#" class="text-cyan-400 hover:text-cyan-300 underline">About tab</a>.
@@ -3761,42 +3714,42 @@
                             </div>
                             <div class="space-y-3">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Nationality</span>
+                                    <span class="text-sm text-gray-300">Show nationality</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_nationality" class="z-toggle-input" {% if privacy_settings.show_nationality %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Device/Platform</span>
+                                    <span class="text-sm text-gray-300">Show device and platform</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_device_platform" class="z-toggle-input" {% if privacy_settings.show_device_platform %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Play Style</span>
+                                    <span class="text-sm text-gray-300">Show play style</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_play_style" class="z-toggle-input" {% if privacy_settings.show_play_style %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Roles (Main/Secondary)</span>
+                                    <span class="text-sm text-gray-300">Show roles</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_roles" class="z-toggle-input" {% if privacy_settings.show_roles %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Active Hours & LAN Availability</span>
+                                    <span class="text-sm text-gray-300">Show active hours and LAN availability</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_active_hours" class="z-toggle-input" {% if privacy_settings.show_active_hours %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Preferred Contact Method</span>
+                                    <span class="text-sm text-gray-300">Show preferred contact method</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_preferred_contact" class="z-toggle-input" {% if privacy_settings.show_preferred_contact %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
@@ -3807,31 +3760,31 @@
 
                         <!-- Gaming & Activity -->
                         <div class="glass-panel p-6 space-y-4 mb-6">
-                            <h3 class="font-bold text-white text-lg mb-4">Gaming & Activity</h3>
+                            <h3 class="font-bold text-white text-lg mb-4">Games and activity</h3>
                             <div class="space-y-3">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Game IDs</span>
+                                    <span class="text-sm text-gray-300">Show game IDs</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_game_ids" class="z-toggle-input" {% if privacy_settings.show_game_ids %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Match History</span>
+                                    <span class="text-sm text-gray-300">Show match history</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_match_history" class="z-toggle-input" {% if privacy_settings.show_match_history %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Teams</span>
+                                    <span class="text-sm text-gray-300">Show teams</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_teams" class="z-toggle-input" {% if privacy_settings.show_teams %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Achievements</span>
+                                    <span class="text-sm text-gray-300">Show achievements</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_achievements" class="z-toggle-input" {% if privacy_settings.show_achievements %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
@@ -3842,7 +3795,7 @@
 
                         <!-- Economy & Inventory -->
                         <div class="glass-panel p-6 space-y-4 mb-6">
-                            <h3 class="font-bold text-white text-lg mb-4">Economy & Inventory</h3>
+                            <h3 class="font-bold text-white text-lg mb-4">Inventory and level</h3>
                             <div class="space-y-3">
                                 <div>
                                     <label class="text-sm text-gray-300 block mb-2">Inventory Visibility</label>
@@ -3853,14 +3806,14 @@
                                     </select>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Inventory Value</span>
+                                    <span class="text-sm text-gray-300">Show inventory value</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_inventory_value" class="z-toggle-input" {% if privacy_settings.show_inventory_value %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Level & XP</span>
+                                    <span class="text-sm text-gray-300">Show level & XP</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_level_xp" class="z-toggle-input" {% if privacy_settings.show_level_xp %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
@@ -3874,7 +3827,7 @@
                             <h3 class="font-bold text-white text-lg mb-4">Social</h3>
                             <div class="space-y-3">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Show Social Links</span>
+                                    <span class="text-sm text-gray-300">Show social links</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="show_social_links" class="z-toggle-input" {% if privacy_settings.show_social_links %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
@@ -3886,24 +3839,24 @@
 
                         <!-- Interaction Permissions -->
                         <div class="glass-panel p-6 space-y-4 mb-6">
-                            <h3 class="font-bold text-white text-lg mb-4">Interaction Permissions</h3>
+                            <h3 class="font-bold text-white text-lg mb-4">Who can contact you</h3>
                             <div class="space-y-3">
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Allow Team Invites</span>
+                                    <span class="text-sm text-gray-300">Allow team invites</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="allow_team_invites" class="z-toggle-input" {% if privacy_settings.allow_team_invites %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Allow Friend Requests</span>
+                                    <span class="text-sm text-gray-300">Allow friend requests</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="allow_friend_requests" class="z-toggle-input" {% if privacy_settings.allow_friend_requests %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
                                     </label>
                                 </div>
                                 <div class="flex items-center justify-between">
-                                    <span class="text-sm text-gray-300">Allow Direct Messages</span>
+                                    <span class="text-sm text-gray-300">Allow direct messages</span>
                                     <label class="z-toggle-wrapper">
                                         <input type="checkbox" name="allow_direct_messages" class="z-toggle-input" {% if privacy_settings.allow_direct_messages %}checked{% endif %}>
                                         <span class="z-toggle-slider"></span>
@@ -3916,8 +3869,8 @@
 
                 <!-- PLATFORM TAB (PHASE 5A - GLOBAL WIRING) -->
                 <div id="tab-platform" class="tab-section space-y-6{% if settings_initial_tab == 'platform' %} active{% endif %}">
-                    <h2 class="text-3xl font-display font-bold text-white mb-2">Platform Preferences</h2>
-                    <p class="text-gray-400 mb-8">Global settings for timezone, language, time format, and currency display.</p>
+                    <h2 class="text-3xl font-display font-bold text-white mb-2">Language and region</h2>
+                    <p class="text-gray-400 mb-8">Time zone, language and time format used across OwnLobby, and how amounts are shown.</p>
 
                     <form id="platform-form">
                         {% csrf_token %}
@@ -4105,8 +4058,8 @@
                         <h3 class="text-xl font-bold text-white mb-4"><i class="fa-solid fa-gift"></i> Gift Item</h3>
                         <form id="gift-form" class="space-y-4">
                             {% csrf_token %}
-                            <div><label class="z-label">Recipient Username</label><input type="text" name="recipient_username" class="z-input" required></div>
-                            <div><label class="z-label">Item Slug</label><input type="text" name="item_slug" class="z-input" placeholder="e.g., awp-dragon-lore" required></div>
+                            <div><label class="z-label">Send to (username)</label><input type="text" name="recipient_username" class="z-input" required></div>
+                            <div><label class="z-label">Item</label><input type="text" name="item_slug" class="z-input" placeholder="Pick an item from your inventory" required></div>
                             <div><label class="z-label">Quantity</label><input type="number" name="quantity" class="z-input" value="1" min="1" required></div>
                             <div><label class="z-label">Message (Optional)</label><textarea name="message" class="z-input h-20"></textarea></div>
                             <button type="submit" class="bg-z-cyan text-black px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider hover:bg-white transition flex items-center gap-2">
@@ -4120,14 +4073,14 @@
                         <h3 class="text-xl font-bold text-white mb-4"><i class="fa-solid fa-arrows-rotate"></i> Trade Request</h3>
                         <form id="trade-form" class="space-y-4">
                             {% csrf_token %}
-                            <div><label class="z-label">Target Username</label><input type="text" name="target_username" class="z-input" required></div>
+                            <div><label class="z-label">Trade with (username)</label><input type="text" name="target_username" class="z-input" required></div>
                             <div class="grid grid-cols-2 gap-4">
-                                <div><label class="z-label">Your Item Slug</label><input type="text" name="offered_item_slug" class="z-input" required></div>
-                                <div><label class="z-label">Your Quantity</label><input type="number" name="offered_quantity" class="z-input" value="1" min="1" required></div>
+                                <div><label class="z-label">Your item</label><input type="text" name="offered_item_slug" class="z-input" placeholder="Pick from your inventory" required></div>
+                                <div><label class="z-label">How many</label><input type="number" name="offered_quantity" class="z-input" value="1" min="1" required></div>
                             </div>
                             <div class="grid grid-cols-2 gap-4">
-                                <div><label class="z-label">Requested Item Slug (Optional)</label><input type="text" name="requested_item_slug" class="z-input"></div>
-                                <div><label class="z-label">Requested Quantity</label><input type="number" name="requested_quantity" class="z-input" value="1" min="1"></div>
+                                <div><label class="z-label">Item you want (optional)</label><input type="text" name="requested_item_slug" class="z-input"></div>
+                                <div><label class="z-label">How many</label><input type="number" name="requested_quantity" class="z-input" value="1" min="1"></div>
                             </div>
                             <div><label class="z-label">Message (Optional)</label><textarea name="message" class="z-input h-20"></textarea></div>
                             <button type="submit" class="bg-z-cyan text-black px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider hover:bg-white transition flex items-center gap-2">
@@ -4146,8 +4099,8 @@
                     {# Header #}
                     <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                         <div>
-                            <h2 class="text-3xl font-display font-bold text-white">Pro Loadout</h2>
-                            <p class="text-sm text-gray-400 mt-1">Hardware, platform, and in-game settings shown on your public Gear tab.</p>
+                            <h2 class="text-3xl font-display font-bold text-white">Gear and setup</h2>
+                            <p class="text-sm text-gray-400 mt-1">Your mouse, keyboard, headset and in-game settings. Shown on the Gear tab of your profile.</p>
                         </div>
                         <div class="flex items-center gap-2">
                             <a href="{% url 'user_profile:public_profile' request.user.username %}#gear" target="_blank"
@@ -4363,26 +4316,26 @@
 
                 <!-- STREAM TAB (READY) -->
                 <div id="tab-stream" class="tab-section space-y-6{% if settings_initial_tab == 'stream' %} active{% endif %}">
-                    <h2 class="text-3xl font-display font-bold text-white">Stream Settings</h2>
-                    <p class="text-gray-400">Link your streaming channel so fans can watch you live.</p>
+                    <h2 class="text-3xl font-display font-bold text-white">Live streaming</h2>
+                    <p class="text-gray-400">Link your Twitch or YouTube channel so people can watch you from your profile.</p>
                     
                     <form id="stream-form" class="glass-panel p-6 md:p-8">
                         {% csrf_token %}
                         <label class="z-label">Platform</label>
                         <div class="flex gap-4 mt-2 mb-6">
                             <label class="flex items-center gap-3 cursor-pointer bg-white/5 border border-z-purple p-4 rounded-xl w-full hover:bg-white/10 transition">
-                                <input type="radio" name="stream_platform" value="twitch" checked class="accent-z-cyan w-4 h-4">
+                                <input type="radio" name="stream_platform" value="twitch"{% if twitch_link or not youtube_link %} checked{% endif %} class="accent-z-cyan w-4 h-4">
                                 <i class="fa-brands fa-twitch text-[#9146FF] text-xl"></i> 
                                 <span class="font-bold">Twitch</span>
                             </label>
                             <label class="flex items-center gap-3 cursor-pointer bg-white/5 border border-white/10 p-4 rounded-xl w-full opacity-60 hover:opacity-100 transition">
-                                <input type="radio" name="stream_platform" value="youtube" class="accent-z-cyan w-4 h-4">
+                                <input type="radio" name="stream_platform" value="youtube"{% if youtube_link and not twitch_link %} checked{% endif %} class="accent-z-cyan w-4 h-4">
                                 <i class="fa-brands fa-youtube text-[#FF0000] text-xl"></i> 
                                 <span class="font-bold">YouTube</span>
                             </label>
                         </div>
                         <label class="z-label">Channel URL</label>
-                        <input type="url" name="stream_url" class="z-input" placeholder="https://twitch.tv/yourchannel">
+                        <input type="url" name="stream_url" class="z-input" placeholder="https://twitch.tv/yourchannel" value="{% if twitch_link %}{{ twitch_link.url }}{% elif youtube_link %}{{ youtube_link.url }}{% endif %}">
                         <div class="mt-6">
                             <button type="submit" class="bg-z-cyan text-black px-6 py-2.5 rounded-xl text-xs font-black uppercase tracking-wider hover:bg-white transition flex items-center gap-2">
                                 <i class="fa-solid fa-floppy-disk"></i> Save Stream URL
@@ -4394,7 +4347,7 @@
                 <!-- SECURITY TAB (PHASE 4C.3 - PRODUCTION READY) -->
                 <div id="tab-security" class="tab-section space-y-6{% if settings_initial_tab == 'security' %} active{% endif %}">
                     <h2 class="text-3xl font-display font-bold text-white">Security</h2>
-                    <p class="text-gray-400 mb-6">Manage your account security, password, and active sessions</p>
+                    <p class="text-gray-400 mb-6">Your password, date of birth and the devices signed in to your account.</p>
                     
                     <!-- Change Password -->
                     <div class="glass-panel p-8">
@@ -4563,7 +4516,7 @@
 
                 <div id="tab-notifications" class="tab-section space-y-6{% if settings_initial_tab == 'notifications' %} active{% endif %}">
                     <h2 class="text-3xl font-display font-bold text-white">Notifications</h2>
-                    <p class="text-gray-400 mb-4">Control how and when you receive notifications</p>
+                    <p class="text-gray-400 mb-4">Choose what OwnLobby tells you about, and where you get it.</p>
                     
                     <form id="notifications-form" class="space-y-6">
                         {% csrf_token %}
@@ -5046,7 +4999,7 @@
 
                     <p class="text-xs text-gray-500">
                         <i class="fa-solid fa-info-circle"></i>
-                        Need help? Contact <a href="mailto:support@deltacrown.gg" class="text-z-cyan hover:underline">support@deltacrown.gg</a> before deleting your account.
+                        Need help? Contact <a href="mailto:support@ownlobby.com" class="text-z-cyan hover:underline">support@ownlobby.com</a> before deleting your account.
                     </p>
                 </div>
 
@@ -5418,12 +5371,12 @@
 
         // Update breadcrumb label in header
         const tabLabelMap = {
-            identity: 'Identity', about: 'About', connections: 'Connections',
-            security: 'Security', privacy: 'Privacy & Visibility', platform: 'Platform',
-            notifications: 'Notifications', recruitment: 'Career & LFT',
-            passports: 'Game Passports', matchmaking: 'Competitive Hub',
-            loadout: 'Pro Loadout', inventory: 'Inventory', stream: 'Live Feed',
-            community: 'Community', billing: 'Wallet', danger: 'Danger Zone'
+            identity: 'Profile', about: 'About you', connections: 'Contact and links',
+            security: 'Security', privacy: 'Privacy', platform: 'Language and region',
+            notifications: 'Notifications', recruitment: 'Career',
+            passports: 'Game passports', matchmaking: 'Competitive Hub',
+            loadout: 'Gear', inventory: 'Inventory', stream: 'Streaming',
+            community: 'Community', billing: 'Wallet', danger: 'Danger zone'
         };
         const headerLabel = document.getElementById('header-tab-label');
         if (headerLabel) headerLabel.textContent = tabLabelMap[targetId] || targetId;
@@ -6974,8 +6927,8 @@
         // Build merged links: preserve existing non-stream links from context
         const existingLinks = [];
         {% for link in social_links %}
-            {% if link.platform != 'twitch' and link.platform != 'youtube' %}
-                existingLinks.push({
+            {% if link.platform %}
+                if ('{{ link.platform }}' !== platform) existingLinks.push({
                     platform: '{{ link.platform }}',
                     url: '{{ link.url|escapejs }}'
                 });
@@ -9023,21 +8976,21 @@
         const MOBILE_QUERY = '(max-width: 1023.98px)';
         const mobileMedia = window.matchMedia ? window.matchMedia(MOBILE_QUERY) : null;
         const mobileTabLabelMap = {
-            identity: 'Identity',
-            connections: 'Connections',
-            about: 'About',
-            recruitment: 'Career & LFT',
-            passports: 'Game Passports',
-            loadout: 'Pro Loadout',
-            stream: 'Live Feed',
-            privacy: 'Privacy & Visibility',
+            identity: 'Profile',
+            connections: 'Contact and links',
+            about: 'About you',
+            recruitment: 'Career',
+            passports: 'Game passports',
+            loadout: 'Gear',
+            stream: 'Streaming',
+            privacy: 'Privacy',
             security: 'Security',
             notifications: 'Notifications',
-            platform: 'Platform',
+            platform: 'Language and region',
             community: 'Community',
             billing: 'Wallet',
             inventory: 'Inventory',
-            danger: 'Danger Zone'
+            danger: 'Danger zone'
         };
 
         function mobileShell() {
@@ -9545,5 +9498,6 @@
 
 <!-- Cropper.js Script -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.6.1/cropper.min.js"></script>
+{% include "user_profile/profile/settings/partials/_edit_lock.html" %}
 
 {% endblock %}

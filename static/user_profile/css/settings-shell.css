@@ -1,0 +1,869 @@
+/* Settings (/me/settings/): quiet product surface in both themes.
+   Loaded after the page's inline CSS. It restyles only: no ids, names, forms or scripts change.
+   One accent (gold) marks the active section, the primary button, focus and switches. */
+
+body.settings-page-body #settings-page-shell {
+  --st-bg: #0E0F11;
+  --st-side: #121316;
+  --st-surface: #17181B;
+  --st-raised: #1D1E22;
+  --st-field: #111215;
+  --st-line: rgb(255 255 255 / .07);
+  --st-line-2: rgb(255 255 255 / .11);
+  --st-hover: rgb(255 255 255 / .045);
+  --st-text: #F2EFE8;
+  --st-text-2: #B9B3A9;
+  --st-muted: #8A857C;
+  --st-accent: #E2B761;
+  --st-accent-ink: #17120A;
+  --st-accent-soft: rgb(226 183 97 / .12);
+  --st-ring: rgb(226 183 97 / .35);
+  --dc-ios-bg: var(--st-bg);
+  --dc-ios-blue: var(--st-accent);
+  --dc-ios-gold: var(--st-accent);
+  color: var(--st-text);
+}
+html[data-ol-theme="light"] body.settings-page-body #settings-page-shell {
+  --st-bg: #F2F1EE;
+  --st-side: #ECEAE5;
+  --st-surface: #FFFFFF;
+  --st-raised: #FFFFFF;
+  --st-field: #FAF9F7;
+  --st-line: rgb(18 19 20 / .09);
+  --st-line-2: rgb(18 19 20 / .15);
+  --st-hover: rgb(18 19 20 / .045);
+  --st-text: #121314;
+  --st-text-2: #4A453E;
+  --st-muted: #6B655C;
+  --st-accent: #8A5F1E;
+  --st-accent-ink: #FFFFFF;
+  --st-accent-soft: rgb(138 95 30 / .1);
+  --st-ring: rgb(138 95 30 / .28);
+  --dc-ios-surface: #FFFFFF;
+  --dc-ios-surface-raised: #FFFFFF;
+  --dc-ios-field: #FAF9F7;
+  --dc-ios-border: rgb(18 19 20 / .09);
+  --dc-ios-separator: rgb(18 19 20 / .08);
+  --dc-ios-text: #121314;
+  --dc-ios-secondary: #4A453E;
+  --dc-ios-muted: #6B655C;
+}
+
+/* Page ground: no radial glows. */
+html:has(body.settings-page-body), body.settings-page-body, body.settings-page-body #main {
+  background: #0E0F11 !important; background-image: none !important;
+}
+html[data-ol-theme="light"]:has(body.settings-page-body),
+html[data-ol-theme="light"] body.settings-page-body,
+html[data-ol-theme="light"] body.settings-page-body #main { background: #F2F1EE !important; }
+body.settings-page-body #settings-page-shell { background: var(--st-bg) !important; }
+
+/* ── Shared controls ─────────────────────────────────────────── */
+@media (min-width: 1024px) {
+  #settings-page-shell .glass-panel {
+    background: var(--st-surface); border: 1px solid var(--st-line); border-radius: 16px;
+    backdrop-filter: none; -webkit-backdrop-filter: none; box-shadow: none;
+  }
+}
+#settings-page-shell .z-input {
+  background: var(--st-field); border: 1px solid var(--st-line-2); border-radius: 10px; color: var(--st-text);
+  font-size: 15px; padding: 12px 14px;
+}
+#settings-page-shell .z-input::placeholder { color: var(--st-muted); }
+#settings-page-shell .z-input:hover { border-color: color-mix(in srgb, var(--st-text) 22%, transparent); }
+#settings-page-shell .z-input:focus { border-color: var(--st-accent) !important; box-shadow: 0 0 0 3px var(--st-ring) !important; background: var(--st-field); }
+html[data-ol-theme="light"] #settings-page-shell select.z-input { color-scheme: light; }
+html[data-ol-theme="light"] #settings-page-shell select.z-input option { background: #fff; color: #121314; }
+#settings-page-shell .z-label {
+  text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--st-text-2);
+}
+#settings-page-shell .z-toggle-slider { background-color: color-mix(in srgb, var(--st-text) 22%, transparent); }
+#settings-page-shell .z-toggle-input:checked + .z-toggle-slider { background-color: var(--st-accent) !important; box-shadow: none; }
+#settings-page-shell .z-toggle-input:focus-visible + .z-toggle-slider { box-shadow: 0 0 0 3px var(--st-ring); }
+#settings-page-shell .holo-tip-trigger { color: var(--st-accent); }
+#settings-page-shell .holo-tip-content { background: var(--st-raised); border-color: var(--st-line-2); box-shadow: 0 16px 40px -12px rgb(0 0 0 / .45); }
+#settings-page-shell .holo-tip-content h5 { color: var(--st-text); }
+#settings-page-shell .holo-tip-content p { color: var(--st-text-2); }
+
+/* Small caps labels read as plain sentence case. */
+#settings-page-shell .dc-settings-main .uppercase,
+#settings-page-shell aside .uppercase { text-transform: none !important; letter-spacing: 0 !important; }
+#settings-page-shell aside .uppercase { font-size: 12.5px !important; font-weight: 600 !important; color: var(--st-muted) !important; }
+
+/* One accent: the old cyan, purple and neon gold utilities fold into it. */
+#settings-page-shell :is(.bg-z-cyan, .bg-z-gold) { background-color: var(--st-accent) !important; color: var(--st-accent-ink) !important; box-shadow: none !important; }
+#settings-page-shell :is(.bg-z-cyan, .bg-z-gold) :is(i, span) { color: inherit !important; }
+#settings-page-shell :is(.text-z-cyan, .text-z-gold) { color: var(--st-accent) !important; }
+#settings-page-shell :is(.border-z-cyan, .border-z-gold, .border-z-purple) { border-color: color-mix(in srgb, var(--st-accent) 45%, transparent) !important; }
+#settings-page-shell :is(.bg-z-cyan\/10, .bg-z-cyan\/20, .bg-z-gold\/10, .bg-z-gold\/20, .bg-z-purple\/10, .bg-z-purple\/20) { background-color: var(--st-accent-soft) !important; }
+#settings-page-shell .text-z-purple { color: var(--st-text-2) !important; }
+#settings-page-shell .bg-z-purple { background-color: var(--st-raised) !important; color: var(--st-text) !important; }
+#settings-page-shell :is(.shadow-neon-cyan, [class*="shadow-z-"]) { box-shadow: none !important; }
+
+/* Buttons that submit or confirm */
+#settings-page-shell :is(button, a).bg-z-cyan:hover, #settings-page-shell :is(button, a).bg-z-gold:hover { filter: brightness(1.06); background-color: var(--st-accent) !important; }
+#settings-page-shell :is(button, a, input, select, textarea):focus-visible { outline: 2px solid var(--st-accent); outline-offset: 2px; }
+
+/* ── Desktop shell ───────────────────────────────────────────── */
+@media (min-width: 1024px) {
+  #settings-page-shell > header { background: var(--st-bg) !important; border-bottom: 1px solid var(--st-line) !important; backdrop-filter: none; height: 60px; }
+  #settings-page-shell > header #header-tab-label { color: var(--st-text) !important; font-weight: 650; }
+  #settings-page-shell > header a[href] { background: var(--st-hover) !important; border-color: var(--st-line) !important; color: var(--st-text-2) !important; }
+  #save-all-btn {
+    background: var(--st-accent) !important; color: var(--st-accent-ink) !important; box-shadow: none !important;
+    text-transform: none !important; letter-spacing: 0 !important; font-size: 14px !important; font-weight: 650 !important;
+    padding: 9px 18px !important; border-radius: 10px !important;
+  }
+  #save-all-btn:hover { filter: brightness(1.06); }
+  #save-all-btn:disabled { opacity: .45; filter: none; cursor: not-allowed; }
+
+  #settings-page-shell aside { background: var(--st-side) !important; border-right: 1px solid var(--st-line) !important; width: 17.5rem; }
+  #settings-page-shell aside > div { padding: 22px 14px !important; }
+  #settings-page-shell .nav-btn {
+    position: relative; padding: 9px 12px; border-radius: 9px; border-left: 0; gap: 12px; min-height: 40px;
+    color: var(--st-text-2); font-size: 14px; font-weight: 500; box-shadow: none;
+  }
+  #settings-page-shell .nav-btn i { color: var(--st-muted); width: 18px; transition: color .15s; }
+  #settings-page-shell .nav-btn:hover { background: var(--st-hover); color: var(--st-text); }
+  #settings-page-shell .nav-btn:hover i { color: var(--st-text-2); }
+  #settings-page-shell .nav-btn.active { background: var(--st-hover); color: var(--st-text); font-weight: 600; box-shadow: none; }
+  #settings-page-shell .nav-btn.active::before {
+    content: ""; position: absolute; left: -14px; top: 9px; bottom: 9px; width: 3px; border-radius: 0 3px 3px 0; background: var(--st-accent);
+  }
+  #settings-page-shell .nav-btn.active i { color: var(--st-accent); filter: none; }
+
+  #settings-page-shell .dc-settings-main { background: var(--st-bg); }
+  #settings-page-shell .tab-section.active:not(#tab-passports) { max-width: 52rem; }
+  #settings-page-shell .tab-section > h1, #settings-page-shell .tab-section h2.text-3xl, #settings-page-shell .tab-section h2.text-2xl {
+    letter-spacing: -.015em; color: var(--st-text);
+  }
+  #settings-page-shell .dc-settings-main .rounded-3xl { border-radius: 16px !important; }
+  /* Section cards: flat surface, thin line, no glow. */
+  #settings-page-shell .dc-settings-main :is(.rounded-3xl, .rounded-2xl).border { border-color: var(--st-line) !important; }
+}
+
+/* ── Phone: same single accent ───────────────────────────────── */
+@media (max-width: 1023.98px) {
+  #settings-page-shell .dc-mobile-index-back,
+  #settings-page-shell .dc-mobile-settings-back,
+  #tab-identity .dc-cover-change,
+  #tab-identity [class*="group/avatar"]::after { color: var(--st-accent) !important; }
+  #settings-page-shell .dc-mobile-profile-edit,
+  #tab-identity [class*="group/avatar"]::before { background: var(--st-accent) !important; color: var(--st-accent-ink) !important; }
+  #settings-page-shell .dc-mobile-completion-fill { background: var(--st-accent) !important; }
+  #settings-page-shell .dc-mobile-settings-savebar button,
+  #identity-form .dc-mobile-identity-submit button,
+  #tab-billing #verify-pin-btn { background: var(--st-accent) !important; color: var(--st-accent-ink) !important; }
+  #settings-page-shell .dc-settings-main .z-input:focus { border-color: var(--st-accent) !important; }
+  #settings-page-shell .dc-settings-main .bg-z-cyan { background-color: var(--st-accent) !important; }
+  #settings-page-shell .dc-settings-main .text-z-cyan { color: var(--st-accent) !important; }
+  #settings-page-shell .dc-mobile-row-icon.is-blue { background: var(--st-accent) !important; color: var(--st-accent-ink) !important; }
+}
+
+/* ── Light theme, phone layout ───────────────────────────────── */
+@media (max-width: 1023.98px) {
+  html[data-ol-theme="light"] #settings-page-shell,
+  html[data-ol-theme="light"] #settings-page-shell.mobile-settings-detail-mode .dc-settings-main { background: #F2F1EE !important; color: #121314; }
+  html[data-ol-theme="light"] :is(
+    .dc-mobile-row-group, .dc-mobile-profile-card, #identity-form, #notifications-form > .glass-panel, #tab-security #session-info,
+    #tab-privacy form > .glass-panel > .flex.items-center.justify-between, #tab-security #dob-form, #tab-security #dob-form > div,
+    #career-form > .grid, .dc-settings-main .rounded-3xl, #tab-inventory > .glass-panel, #gp-add-grid,
+    #tab-billing > .glass-panel:nth-of-type(2) > .mb-6
+  ) { background: #FFFFFF !important; border-color: rgb(18 19 20 / .09) !important; box-shadow: 0 1px 2px rgb(18 19 20 / .04) !important; }
+  html[data-ol-theme="light"] :is(
+    .dc-mobile-settings-link, .dc-mobile-settings-detail-bar, .dc-mobile-settings-savebar,
+    #identity-form > div, #tab-security .glass-panel .flex.items-center.gap-4, #tab-security #dob-form > div,
+    #gp-add-grid > .gp-add-card, #activeRosterGrid .mt-auto, #notifications-form .flex.items-center.justify-between
+  ) { border-color: rgb(18 19 20 / .08) !important; }
+  html[data-ol-theme="light"] :is(
+    .dc-mobile-settings-title, .dc-mobile-profile-name, .dc-mobile-settings-link, .dc-mobile-row-label,
+    .dc-mobile-settings-current-title, .dc-mobile-row-icon, .dc-mobile-profile-card.active,
+    .dc-settings-main .z-input, #identity-form .z-input, #notifications-form .z-input, #tab-security .font-bold,
+    #tab-recruitment input.peer:checked + div, #career-form input.peer + div span, #tab-inventory #inventory-sort,
+    #outgoing-requests-list .font-bold, #tab-billing > .glass-panel:first-of-type h1, #activeRosterGrid h3, #gp-add-grid h4,
+    #outgoing-requests-content > .flex.gap-2 > button.bg-white\/10
+  ) { color: #121314 !important; }
+  html[data-ol-theme="light"] #settings-page-shell.mobile-settings-detail-mode .tab-section :is(h4, .text-slate-300) { color: #121314 !important; }
+  html[data-ol-theme="light"] #settings-page-shell.mobile-settings-detail-mode .tab-section :is(h3, p, .text-slate-500) { color: #6B655C !important; }
+  html[data-ol-theme="light"] :is(.dc-mobile-row-meta, .dc-mobile-group-label, .dc-mobile-caret, #identity-form .z-label span,
+    #notifications-form > .glass-panel > h3, #notifications-form > .glass-panel > h3 i, #notifications-form > .glass-panel > p, #notifications-form .z-label,
+    #tab-privacy form > .glass-panel > h3, #tab-security #dob-form .z-label, #tab-inventory > .glass-panel h3, #tab-inventory > .glass-panel h3 i,
+    #tab-passports .dc-mobile-passports-lede, #tab-passports section h2, #activeRosterGrid span.text-\[10px\]) { color: #6B655C !important; }
+  html[data-ol-theme="light"] .dc-settings-main .z-label { color: #4A453E !important; }
+  html[data-ol-theme="light"] :is(.dc-mobile-row-icon, .dc-mobile-badge, #notifications-form .flex.items-center.justify-between,
+    #outgoing-requests-content > .flex.gap-2 > button, #outgoing-requests-list > p, #outgoing-requests-list .grid.grid-cols-2) {
+    background: rgb(18 19 20 / .05) !important; border-color: rgb(18 19 20 / .08) !important;
+  }
+  html[data-ol-theme="light"] .dc-mobile-badge { color: #4A453E !important; }
+  html[data-ol-theme="light"] :is(.dc-settings-main .z-input, #notifications-form .z-input, #tab-security .z-input, #tab-billing #pin-setup-form .z-input, #tab-inventory #inventory-sort) {
+    background: #FAF9F7 !important; border-color: rgb(18 19 20 / .15) !important; box-shadow: none !important;
+  }
+  html[data-ol-theme="light"] .dc-mobile-settings-savebar,
+  html[data-ol-theme="light"] .dc-mobile-settings-detail-bar { background: rgb(242 241 238 / .92) !important; }
+  html[data-ol-theme="light"] .dc-mobile-completion-track { background: rgb(18 19 20 / .08) !important; box-shadow: none !important; }
+}
+
+/* ── Light theme, desktop extras the shared map does not reach ─ */
+html[data-ol-theme="light"] #settings-page-shell .nav-btn.active { background: rgb(18 19 20 / .055); }
+@media (min-width: 1024px) { html[data-ol-theme="light"] #settings-page-shell .glass-panel { box-shadow: 0 1px 2px rgb(18 19 20 / .04); } }
+html[data-ol-theme="light"] #settings-page-shell :is(.bg-z-bg\/95, .bg-z-panel\/30, .bg-z-panel) { background-color: var(--st-side) !important; }
+html[data-ol-theme="light"] #settings-page-shell .border-z-panel { border-color: var(--st-line) !important; }
+
+@media (prefers-reduced-motion: reduce) {
+  #settings-page-shell .tab-section { animation: none; }
+}
+
+/* Round 2: quieter avatar ring, neutral info notes, sentence-case phone groups, readable phone profile meta. */
+#settings-page-shell .holo-ring { background: none; filter: none; animation: none; box-shadow: 0 0 0 2px var(--st-accent); }
+#settings-page-shell .dc-settings-main .bg-blue-500\/10.border-blue-500\/30 { background: var(--st-surface) !important; border-color: var(--st-line) !important; }
+#settings-page-shell .dc-settings-main .bg-blue-500\/10.border-blue-500\/30 > i { color: var(--st-accent) !important; }
+#settings-page-shell .dc-settings-main .bg-blue-500\/10.border-blue-500\/30 a { color: var(--st-accent) !important; }
+#settings-page-shell .dc-mobile-group-label { text-transform: none; letter-spacing: 0; font-size: 13px; font-weight: 600; color: var(--st-muted); }
+html[data-ol-theme="light"] #settings-page-shell :is(.dc-mobile-profile-meta, .dc-mobile-completion-next) { color: #6B655C !important; }
+html[data-ol-theme="light"] #settings-page-shell .dc-mobile-completion-label { color: #4A453E !important; }
+
+/* Round 3 */
+#settings-page-shell .z-toggle-input:checked + .z-toggle-slider:before { background-color: #fff !important; }
+@media (max-width: 1023.98px) {
+  html body #settings-page-shell.mobile-settings-detail-mode .tab-section h3,
+  html body #settings-page-shell :is(#notifications-form > .glass-panel > h3, #tab-security > .glass-panel > h3, #tab-privacy form > .glass-panel > h3) {
+    text-transform: none !important; letter-spacing: 0 !important; font-size: 13.5px !important; font-weight: 650 !important;
+  }
+  html[data-ol-theme="light"] :is(#tab-security #change-password-form, #tab-security #change-password-form > div) {
+    background: #FFFFFF !important; border-color: rgb(18 19 20 / .08) !important; box-shadow: 0 1px 2px rgb(18 19 20 / .04) !important;
+  }
+  html[data-ol-theme="light"] #tab-security #change-password-form .z-label { color: #4A453E !important; }
+}
+html[data-ol-theme="light"] #settings-page-shell #tab-security .text-white { color: #121314 !important; }
+#settings-page-shell .dc-settings-main .bg-cyan-500\/10 { background: var(--st-accent-soft) !important; border-color: color-mix(in srgb, var(--st-accent) 25%, transparent) !important; }
+#settings-page-shell .dc-settings-main .bg-cyan-500\/10 :is(i, a) { color: var(--st-accent) !important; }
+@media (max-width: 1023.98px) {
+  /* Phone wrappers carry a dark drop shadow that reads as a grey band on paper. */
+  html[data-ol-theme="light"] #settings-page-shell .tab-section .glass-panel { box-shadow: none !important; }
+  html[data-ol-theme="light"] #tab-billing > .glass-panel:first-of-type {
+    background-image: linear-gradient(145deg, #FFFFFF, #FBF6EC) !important; border-color: rgb(138 95 30 / .18) !important;
+  }
+  html[data-ol-theme="light"] #tab-billing > .glass-panel:first-of-type :is(h1, .text-white) { color: #121314 !important; }
+  html[data-ol-theme="light"] #tab-billing > .glass-panel:first-of-type :is(.uppercase, p, .text-gray-400) { color: #6B655C !important; }
+  html[data-ol-theme="light"] #tab-billing > .glass-panel:first-of-type a:not(.bg-z-gold):not(.bg-z-cyan) { color: #121314 !important; background: rgb(18 19 20 / .05) !important; }
+}
+@media (max-width: 1023.98px) {
+  html[data-ol-theme="light"] #tab-billing > .glass-panel:first-of-type :is(.bg-z-gold, .bg-z-cyan) { color: #FFFFFF !important; }
+  #tab-billing > .glass-panel:first-of-type .uppercase { text-transform: none !important; letter-spacing: 0 !important; }
+}
+
+/* Game passports in light: the partial and its cards are dark-only, so restyle them here (partial itself is frozen). */
+html[data-ol-theme="light"] #tab-passports :is(.liquid-glass, .gp-glass-panel) {
+  background: #FFFFFF !important; border-color: rgb(18 19 20 / .09) !important; box-shadow: 0 1px 2px rgb(18 19 20 / .04) !important;
+  backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+}
+html[data-ol-theme="light"] #tab-passports .bg-\[\#0A0F1A\] { background: #FFFFFF !important; }
+html[data-ol-theme="light"] #tab-passports .game-glow::before, html[data-ol-theme="light"] #tab-passports .game-glow::after { opacity: .18 !important; }
+html[data-ol-theme="light"] #settings-page-shell :is(.text-slate-200, .text-slate-300) { color: #4A453E !important; }
+html[data-ol-theme="light"] #settings-page-shell :is(.text-slate-400, .text-slate-500) { color: #6B655C !important; }
+html[data-ol-theme="light"] #settings-page-shell :is(.text-teal-300, .text-teal-400) { color: #0E7F62 !important; }
+html[data-ol-theme="light"] #settings-page-shell .text-red-300 { color: #B42318 !important; }
+html[data-ol-theme="light"] #tab-passports .pointer-events-none.fixed.inset-0 { display: none; }
+html[data-ol-theme="light"] #settings-page-shell #activeRosterGrid { border-color: rgb(18 19 20 / .09) !important; }
+
+/* ══ Round 4: read-only sections with Edit, calmer cards, new phone list ══ */
+
+#settings-page-shell .st-locked :is(input, textarea)::placeholder { color: var(--st-muted); opacity: .8; }
+#settings-page-shell .st-locked input::-webkit-calendar-picker-indicator { display: none; }
+html body #settings-page-shell #settings-content-main .st-locked input[type="date"].st-empty { display: none !important; }
+#settings-page-shell .st-empty-note { display: block; padding: 6px 0; color: var(--st-muted); font: 500 15px/1.5 'Inter', sans-serif; }
+@media (max-width: 1023px) {
+  html body #settings-page-shell #settings-content-main form :is(.z-input, input, select, textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px !important; font-weight: 600 !important; letter-spacing: 0 !important; }
+  /* The page's tab script scrolls the active row into view; keep the title in sight. */
+  #mobile-settings-index .st-m-me { scroll-margin-top: 240px; }
+}
+#settings-page-shell .st-locked :is(.z-toggle-wrapper, input[type="checkbox"], input[type="radio"], label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { opacity: .62; cursor: default; }
+#settings-page-shell .st-locked :is(.z-toggle-slider, label) { cursor: default; }
+/* One Save per section: the bar's. The in-card submit buttons stay in the page for the handlers, out of sight. */
+#settings-page-shell form.st-lockform button[type="submit"],
+#settings-page-shell form.st-lockform .dc-mobile-identity-submit { display: none !important; }
+#settings-page-shell[data-st] #save-all-btn { display: none !important; }
+#settings-page-shell[data-st] #mobile-settings-savebar { display: none !important; }
+#save-all-btn:disabled { display: none !important; }
+
+/* Desktop cards: muted title icons, lighter sub-copy. */
+@media (min-width: 1024px) {
+  #settings-page-shell .dc-settings-main .glass-panel :is(h2, h3) > i { color: var(--st-muted) !important; filter: none !important; }
+  #settings-page-shell .dc-settings-main .glass-panel :is(h2, h3) { font-size: 17px; font-weight: 650; letter-spacing: -.005em; }
+  #settings-page-shell .dc-settings-main .glass-panel > p:first-of-type { color: var(--st-muted) !important; font-size: 13.5px; }
+  #settings-page-shell .tab-section > :is(h1, h2):first-child, #settings-page-shell .tab-section .text-3xl { font-size: 28px !important; }
+  /* Identity cover card: no dead strip under the avatar. */
+  #tab-identity .glass-panel:has([data-preview="avatar"]) { padding-bottom: 20px !important; }
+}
+
+/* ── Phone section list (index) ───────────────────────────── */
+@media (max-width: 1023.98px) {
+  #mobile-settings-index.st-m { padding-left: 16px; padding-right: 16px; }
+  #mobile-settings-index .st-m-title { display: block; margin: 4px 2px 16px; font: 750 30px/1.1 'Inter', sans-serif; letter-spacing: -.02em; color: var(--st-text); }
+  #mobile-settings-index .st-m-me {
+    display: flex !important; align-items: center; gap: 14px; padding: 14px 14px !important; margin: 0 0 10px !important;
+    border-radius: 16px !important; border: 1px solid var(--st-line) !important; background: var(--st-surface) !important; box-shadow: none !important;
+    color: var(--st-text) !important; text-decoration: none;
+  }
+  #mobile-settings-index .st-m-avatar { width: 52px; height: 52px; border-radius: 50%; object-fit: cover; flex: none; }
+  #mobile-settings-index .st-m-me-copy { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+  #mobile-settings-index .st-m-me-name { font: 650 17px/1.2 'Inter', sans-serif; color: var(--st-text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mobile-settings-index .st-m-me-meta { font: 400 13.5px/1.2 'Inter', sans-serif; color: var(--st-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #mobile-settings-index .st-m-progress { display: flex; flex-direction: column; gap: 7px; margin: 0 2px 22px; text-decoration: none; }
+  #mobile-settings-index .st-m-progress-track { height: 4px; border-radius: 4px; background: var(--st-line-2); overflow: hidden; }
+  #mobile-settings-index .st-m-progress-track > span { display: block; height: 100%; border-radius: 4px; background: var(--st-accent); }
+  #mobile-settings-index .st-m-progress-text { font: 500 13px/1.3 'Inter', sans-serif; color: var(--st-muted); }
+  #mobile-settings-index .st-m-group { margin: 0 0 22px; }
+  #mobile-settings-index .st-m-group-title { margin: 0 4px 8px; font: 600 13.5px/1.2 'Inter', sans-serif; color: var(--st-muted); }
+  #mobile-settings-index .st-m-list { border: 1px solid var(--st-line); border-radius: 16px; background: var(--st-surface); overflow: hidden; }
+  #mobile-settings-index .st-m-row {
+    display: flex !important; align-items: center; gap: 14px; min-height: 54px; padding: 0 14px !important; margin: 0 !important;
+    border: 0 !important; border-radius: 0 !important; background: transparent !important; box-shadow: none !important;
+    color: var(--st-text) !important; text-decoration: none; position: relative;
+  }
+  #mobile-settings-index .st-m-row + .st-m-row::before { content: ""; position: absolute; top: 0; left: 58px; right: 0; height: 1px; background: var(--st-line); }
+  #mobile-settings-index .st-m-row:active { background: var(--st-hover) !important; }
+  #mobile-settings-index .st-m-ico { width: 30px; height: 30px; flex: none; display: grid; place-items: center; border-radius: 8px; background: var(--st-hover); color: var(--st-text-2); font-size: 14px; }
+  #mobile-settings-index .st-m-label { flex: 1; min-width: 0; font: 500 16px/1.2 'Inter', sans-serif; color: var(--st-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #mobile-settings-index .st-m-value { font: 400 14.5px/1 'Inter', sans-serif; color: var(--st-muted); white-space: nowrap; }
+  #mobile-settings-index .st-m-value:empty { display: none; }
+  #mobile-settings-index .st-m-caret { color: var(--st-muted); font-size: 12px; opacity: .7; }
+  #mobile-settings-index .st-m-row.is-danger :is(.st-m-label, .st-m-ico) { color: #FF6B5F; }
+  html[data-ol-theme="light"] #mobile-settings-index .st-m-row.is-danger :is(.st-m-label, .st-m-ico) { color: #B42318; }
+  #mobile-settings-index .st-m-row.active, #mobile-settings-index .st-m-me.active { background: var(--st-hover) !important; }
+}
+#settings-page-shell #mobile-settings-save-btn { box-shadow: 0 6px 18px rgba(0, 0, 0, .22) !important; }
+@media (max-width: 1023px) {
+  /* Phone cards: a hairline, not a 52px drop shadow. Descriptions read as sentences. */
+  html body #settings-page-shell.mobile-settings-detail-mode #settings-content-main .glass-panel { box-shadow: none !important; }
+  html body #settings-page-shell #settings-content-main p { text-transform: none !important; letter-spacing: 0 !important; }
+}
+
+/* ==========================================================================
+   Apple-style layer: neutral grouped surfaces, coloured section icons,
+   one gold accent, soft motion. Restyles only.
+   ========================================================================== */
+body.settings-page-body #settings-page-shell {
+  --st-bg: #000000;
+  --st-side: #0B0B0C;
+  --st-surface: #1C1C1E;
+  --st-raised: #2C2C2E;
+  --st-field: #2C2C2E;
+  --st-fill: rgb(118 118 128 / .18);
+  --st-fill-2: rgb(118 118 128 / .26);
+  --st-line: rgb(84 84 88 / .55);
+  --st-line-2: rgb(84 84 88 / .8);
+  --st-hover: rgb(255 255 255 / .06);
+  --st-text: #F5F5F7;
+  --st-text-2: rgb(235 235 245 / .72);
+  --st-muted: rgb(235 235 245 / .55);
+  --st-select: rgb(226 183 97 / .16);
+  --st-ease: cubic-bezier(.2, .8, .2, 1);
+  --st-spring: cubic-bezier(.34, 1.56, .64, 1);
+}
+html[data-ol-theme="light"] body.settings-page-body #settings-page-shell {
+  --st-bg: #F2F2F7;
+  --st-side: #F7F7FA;
+  --st-surface: #FFFFFF;
+  --st-raised: #FFFFFF;
+  --st-field: #FFFFFF;
+  --st-fill: rgb(118 118 128 / .1);
+  --st-fill-2: rgb(118 118 128 / .16);
+  --st-line: rgb(60 60 67 / .16);
+  --st-line-2: rgb(60 60 67 / .26);
+  --st-hover: rgb(0 0 0 / .04);
+  --st-text: #1C1C1E;
+  --st-text-2: rgb(60 60 67 / .85);
+  --st-muted: rgb(60 60 67 / .64);
+  --st-select: rgb(138 95 30 / .12);
+}
+html:has(body.settings-page-body), body.settings-page-body, body.settings-page-body #main { background: #000 !important; }
+html[data-ol-theme="light"]:has(body.settings-page-body),
+html[data-ol-theme="light"] body.settings-page-body,
+html[data-ol-theme="light"] body.settings-page-body #main { background: #F2F2F7 !important; }
+
+/* Section colours (Apple-like tiles). Shared by sidebar, phone list and section header. */
+#settings-page-shell [data-target="identity"], #settings-page-shell [data-k="identity"] { --ico: #0A84FF; --ico-anim: st-pop; }
+#settings-page-shell [data-target="about"], #settings-page-shell [data-k="about"] { --ico: #5E5CE6; --ico-anim: st-pop; }
+#settings-page-shell [data-target="connections"], #settings-page-shell [data-k="connections"] { --ico: #30B0C7; --ico-anim: st-tilt; }
+#settings-page-shell [data-target="security"], #settings-page-shell [data-k="security"] { --ico: #8E8E93; --ico-anim: st-pop; }
+#settings-page-shell [data-target="privacy"], #settings-page-shell [data-k="privacy"] { --ico: #34C759; --ico-anim: st-pop; }
+#settings-page-shell [data-target="platform"], #settings-page-shell [data-k="platform"] { --ico: #FF9F0A; --ico-anim: st-spin; }
+#settings-page-shell [data-target="notifications"], #settings-page-shell [data-k="notifications"] { --ico: #FF3B30; --ico-anim: st-swing; }
+#settings-page-shell [data-target="recruitment"], #settings-page-shell [data-k="recruitment"] { --ico: #A2845E; --ico-anim: st-bob; }
+#settings-page-shell [data-target="passports"], #settings-page-shell [data-k="passports"] { --ico: #FF2D55; --ico-anim: st-tilt; }
+#settings-page-shell [data-k="hub"], #settings-page-shell a.nav-btn:not([data-target]), #settings-page-shell .dc-mobile-settings-link { --ico: #FFB800; --ico-anim: st-tilt; }
+#settings-page-shell [data-target="loadout"], #settings-page-shell [data-k="loadout"] { --ico: #00C7BE; --ico-anim: st-bob; }
+#settings-page-shell [data-target="billing"], #settings-page-shell [data-k="billing"] { --ico: #CFA75A; --ico-anim: st-bob; }
+#settings-page-shell [data-target="inventory"], #settings-page-shell [data-k="inventory"] { --ico: #BF5AF2; --ico-anim: st-bob; }
+#settings-page-shell [data-target="stream"], #settings-page-shell [data-k="stream"] { --ico: #9146FF; --ico-anim: st-pop; }
+#settings-page-shell [data-target="community"], #settings-page-shell [data-k="community"] { --ico: #64D2FF; --ico-anim: st-pop; }
+#settings-page-shell [data-target="danger"], #settings-page-shell [data-k="danger"] { --ico: #FF453A; --ico-anim: st-swing; }
+
+@keyframes st-pop { 0%, 100% { transform: scale(1); } 45% { transform: scale(1.22); } }
+@keyframes st-swing { 0%, 100% { transform: rotate(0); } 20% { transform: rotate(16deg); } 40% { transform: rotate(-12deg); } 60% { transform: rotate(7deg); } 80% { transform: rotate(-3deg); } }
+@keyframes st-tilt { 0%, 100% { transform: rotate(0) scale(1); } 45% { transform: rotate(-14deg) scale(1.12); } }
+@keyframes st-bob { 0%, 100% { transform: translateY(0); } 40% { transform: translateY(-3px); } 70% { transform: translateY(1px); } }
+@keyframes st-spin { from { transform: rotate(0); } to { transform: rotate(360deg); } }
+@keyframes st-in { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@keyframes st-tile-in { 0% { opacity: 0; transform: scale(.6) rotate(-8deg); } 100% { opacity: 1; transform: none; } }
+
+/* Icon tile: the glyph sits on a lit, rounded square. */
+#settings-page-shell aside .nav-btn > i:first-child,
+#mobile-settings-index .st-m-ico,
+#settings-page-shell .st-hero-ico {
+  display: grid !important; place-items: center; color: #fff !important;
+  background: linear-gradient(180deg, color-mix(in srgb, var(--ico, #8E8E93) 78%, #fff) 0%, var(--ico, #8E8E93) 62%) !important;
+  box-shadow: inset 0 0 0 .5px rgb(255 255 255 / .22), 0 1px 2px rgb(0 0 0 / .22);
+  transition: transform .35s var(--st-spring);
+}
+#settings-page-shell aside .nav-btn > i:first-child::before,
+#mobile-settings-index .st-m-ico i::before,
+#mobile-settings-index .st-m-ico::before,
+#settings-page-shell .st-hero-ico i::before { display: inline-block; }
+#settings-page-shell [data-target="hub"] .st-m-ico, #settings-page-shell .dc-mobile-settings-link .st-m-ico, #settings-page-shell a.nav-btn:not([data-target]) > i:first-child, #settings-page-shell [data-k="billing"].st-hero-ico { color: #2A1D05 !important; }
+
+@media (min-width: 1024px) {
+  #settings-page-shell aside { background: var(--st-side) !important; border-right: 1px solid var(--st-line) !important; }
+  #settings-page-shell aside > div { padding: 18px 14px !important; }
+  #settings-page-shell aside > div > div > div:first-child[class*="uppercase"] {
+    font: 600 12px/1.3 'Inter', sans-serif !important; text-transform: none !important; letter-spacing: 0 !important;
+    color: var(--st-muted) !important; margin-bottom: 6px !important; padding-left: 10px !important;
+  }
+  #settings-page-shell aside .space-y-1 > * + * { margin-top: 2px !important; }
+  #settings-page-shell aside .nav-btn {
+    display: flex !important; align-items: center; gap: 12px; padding: 6px 10px !important; border-radius: 10px !important;
+    font: 500 14px/1.3 'Inter', sans-serif !important; color: var(--st-text) !important; background: transparent !important;
+    transition: background .2s var(--st-ease);
+  }
+  #settings-page-shell aside .nav-btn > i:first-child { width: 28px !important; height: 28px; flex: 0 0 28px; border-radius: 8px; font-size: 13px; }
+  #settings-page-shell aside .nav-btn:hover { background: var(--st-hover) !important; }
+  #settings-page-shell aside .nav-btn:hover > i:first-child { transform: scale(1.08); }
+  #settings-page-shell aside .nav-btn:hover > i:first-child::before { animation: var(--ico-anim) .7s var(--st-ease); }
+  #settings-page-shell aside .nav-btn.active { background: var(--st-select) !important; font-weight: 600 !important; }
+  #settings-page-shell aside .nav-btn.active::before { display: none !important; }
+  #settings-page-shell aside .nav-btn.text-red-400 { color: #FF453A !important; }
+}
+
+/* Search (added by settings-look.js). */
+#settings-page-shell .st-search { position: relative; margin: 0 2px 18px; }
+#settings-page-shell .st-search input {
+  width: 100%; height: 36px; padding: 0 12px 0 34px; border: 0; border-radius: 10px;
+  background: var(--st-fill) !important; color: var(--st-text) !important; font: 500 14px 'Inter', sans-serif; outline: none;
+}
+#settings-page-shell .st-search input::placeholder { color: var(--st-muted); }
+#settings-page-shell .st-search input:focus { box-shadow: 0 0 0 3px var(--st-ring); }
+#settings-page-shell .st-search i { position: absolute; left: 12px; top: 50%; transform: translateY(-50%); font-size: 13px; color: var(--st-muted); pointer-events: none; }
+#settings-page-shell .st-search-empty { padding: 8px 10px; font: 500 13px 'Inter', sans-serif; color: var(--st-muted); }
+#settings-page-shell [data-st-hidden] { display: none !important; }
+
+/* Section header: big tile + title, re-animated each time the section opens. */
+#settings-page-shell .st-hero-head { display: flex !important; align-items: center; gap: 14px; font: 700 30px/1.15 'Inter', sans-serif !important; letter-spacing: -.022em !important; text-transform: none !important; color: var(--st-text) !important; }
+#settings-page-shell .st-hero-ico { width: 52px; height: 52px; flex: 0 0 52px; border-radius: 14px; font-size: 24px !important; font-weight: 400; }
+#settings-page-shell .tab-section.active .st-hero-ico { animation: st-tile-in .55s var(--st-spring) both; }
+#settings-page-shell .tab-section.active .st-hero-ico i::before { animation: var(--ico-anim) .8s var(--st-ease) .35s both; }
+#settings-page-shell .tab-section.active { animation: st-in .32s var(--st-ease) both; }
+
+/* Grouped cards: one surface, no borders, nested blocks become soft fills. */
+@media (min-width: 1024px) {
+  html body #settings-page-shell .tab-section .glass-panel {
+    background: var(--st-surface) !important; border: 0 !important; border-radius: 18px !important; box-shadow: none !important;
+  }
+  html[data-ol-theme="light"] body #settings-page-shell .tab-section .glass-panel { box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 0 0 .5px rgb(0 0 0 / .04) !important; }
+  html body #settings-page-shell .tab-section .glass-panel :is(div, label, a)[class*="rounded-"][class*="border"]:not(.z-input) {
+    border-color: transparent !important; background: var(--st-fill) !important; box-shadow: none !important; border-radius: 14px !important;
+  }
+  html body #settings-page-shell .tab-section .glass-panel :is(div, label, a)[class*="rounded-"][class*="border"]:not(.z-input):hover { background: var(--st-fill-2) !important; }
+  html body #settings-page-shell .tab-section .glass-panel [class*="border-l-"] { border-left-width: 0 !important; }
+  html body #settings-page-shell .tab-section .glass-panel h3 { font: 600 17px/1.3 'Inter', sans-serif !important; letter-spacing: -.01em !important; text-transform: none !important; color: var(--st-text) !important; }
+  html body #settings-page-shell .tab-section .glass-panel h3 > i:first-child { color: var(--st-muted) !important; }
+}
+/* Fields in edit mode: filled, borderless, gold focus. */
+html body #settings-page-shell #settings-content-main .st-editing .z-input:not([readonly]) {
+  background: var(--st-fill) !important; border: 1px solid transparent !important; border-radius: 10px !important; color: var(--st-text) !important;
+}
+html body #settings-page-shell #settings-content-main .st-editing .z-input:focus { border-color: var(--st-accent) !important; box-shadow: 0 0 0 4px var(--st-ring) !important; }
+html body #settings-page-shell #settings-content-main .st-locked textarea { field-sizing: content; min-height: 0 !important; height: auto !important; }
+#settings-page-shell .z-label { font: 500 13px/1.35 'Inter', sans-serif !important; color: var(--st-muted) !important; text-transform: none !important; letter-spacing: 0 !important; }
+
+/* Capsule buttons. */
+html body #settings-page-shell #settings-content-main button[type="submit"],
+html body #settings-page-shell #settings-content-main .tab-section button[class*="bg-z-"],
+html body #settings-page-shell #settings-content-main .tab-section a[class*="bg-z-"] {
+  border-radius: 999px !important; text-transform: none !important; letter-spacing: 0 !important; font-weight: 600 !important;
+  transition: transform .15s var(--st-ease), filter .2s;
+}
+html body #settings-page-shell #settings-content-main .tab-section :is(button, a)[class*="bg-z-"]:active { transform: scale(.97); }
+
+/* Edit bar: quiet capsule with an accent Edit. */
+#settings-page-shell .st-btn--edit { background: var(--st-select) !important; color: var(--st-accent) !important; border: 0 !important; border-radius: 999px !important; }
+#settings-page-shell .st-btn--quiet, #settings-page-shell .st-btn--primary { border-radius: 999px !important; }
+
+/* Phone list: same tiles, Apple inset group. */
+@media (max-width: 1023px) {
+  #mobile-settings-index .st-m-ico { width: 30px !important; height: 30px !important; border-radius: 8px !important; font-size: 14px; }
+  #mobile-settings-index .st-m-list { background: var(--st-surface) !important; border: 0 !important; border-radius: 12px !important; }
+  #mobile-settings-index .st-m-row:active .st-m-ico { transform: scale(.9); }
+  #mobile-settings-index .st-m-row:active .st-m-ico i::before, #mobile-settings-index .st-m-row:active .st-m-ico::before { animation: var(--ico-anim) .6s var(--st-ease); }
+  #mobile-settings-index .st-search { margin: 0 0 16px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #settings-page-shell *, #settings-page-shell *::before { animation: none !important; transition: none !important; }
+}
+#settings-page-shell aside > div > .st-search, #settings-page-shell aside > div > .st-search-empty { margin-top: 0 !important; }
+#settings-page-shell aside > div > .st-search + * , #settings-page-shell aside > div > .st-search-empty + * { margin-top: 4px !important; }
+#settings-page-shell aside > div > div + div { margin-top: 22px !important; }
+@media (max-width: 1023px) {
+  /* The detail bar already names the section on phones. */
+  #settings-page-shell .st-hero-head { display: none !important; }
+  /* Phone grouped lists in light mode (inline CSS paints them iOS-dark). */
+  html[data-ol-theme="light"] body #settings-page-shell :is(.dc-mobile-row-group, #identity-form, #tab-privacy form > .glass-panel > .space-y-3, #notifications-form > .glass-panel > .space-y-4, #notifications-form > .glass-panel > .grid, #tab-security .space-y-4, #tab-security #session-info, #tab-privacy form > .glass-panel > .flex.items-center.justify-between, #tab-security #change-password-form, #tab-security #dob-form) {
+    background: #FFFFFF !important; border-color: rgb(60 60 67 / .12) !important; box-shadow: none !important;
+  }
+  html[data-ol-theme="light"] body #settings-page-shell :is(#notifications-form, #tab-privacy, #tab-security) :is(.text-white, h4, .font-bold) { color: #1C1C1E !important; }
+}
+@media (max-width: 1023px) {
+  html[data-ol-theme="light"] body #settings-page-shell #notifications-form > .glass-panel { background: transparent !important; }
+  html[data-ol-theme="light"] body #settings-page-shell #notifications-form > .glass-panel > :is(.space-y-4, .grid) > * { background: transparent !important; }
+}
+/* Identity header: photo, name and cover button on one line. */
+#settings-page-shell .st-cover-meta { display: none; }
+@media (min-width: 1024px) {
+  html body #settings-page-shell #tab-identity .glass-panel.group { padding: 0 !important; }
+  html body #settings-page-shell #tab-identity .glass-panel.group > .relative:first-child { border-radius: 18px 18px 0 0 !important; }
+  html body #settings-page-shell #tab-identity .glass-panel.group > .px-8 { display: flex; align-items: flex-end; gap: 20px; padding: 0 28px 22px !important; }
+  #settings-page-shell .st-cover-meta { display: block; flex: 1; min-width: 0; padding-bottom: 6px; }
+  #settings-page-shell .st-cover-meta b { display: block; font: 700 22px/1.2 'Inter', sans-serif; letter-spacing: -.015em; color: var(--st-text); }
+  #settings-page-shell .st-cover-meta span { display: block; margin-top: 3px; font: 500 13px/1.4 'Inter', sans-serif; color: var(--st-muted); }
+  html body #settings-page-shell #tab-identity .dc-cover-change {
+    display: inline-flex !important; align-items: center; height: 34px; padding: 0 16px; margin-bottom: 8px; border: 0; border-radius: 999px;
+    background: var(--st-fill); color: var(--st-text); font: 600 13px 'Inter', sans-serif; cursor: pointer; transition: background .2s;
+  }
+  html body #settings-page-shell #tab-identity .dc-cover-change:hover { background: var(--st-fill-2); }
+  html body #settings-page-shell #tab-identity .group\/avatar img { border-color: var(--st-surface) !important; }
+}
+/* Pro-only Font Awesome names used by the sessions card, mapped to free glyphs. */
+#settings-page-shell .fa-devices::before { content: "\f109"; }
+#settings-page-shell .fa-shield-check::before { content: "\f3ed"; }
+#mobile-settings-index .st-search { margin-bottom: 14px !important; }
+
+/* ==========================================================================
+   Lighter charcoal, a colour per section, livelier cards.
+   ========================================================================== */
+body.settings-page-body #settings-page-shell {
+  --st-bg: #141519; --st-side: #18191E; --st-surface: #1F2026; --st-raised: #292A31; --st-field: #292A31;
+  --st-fill: rgb(255 255 255 / .055); --st-fill-2: rgb(255 255 255 / .09);
+  --st-line: rgb(255 255 255 / .08); --st-line-2: rgb(255 255 255 / .14);
+}
+html:has(body.settings-page-body), body.settings-page-body, body.settings-page-body #main { background: #141519 !important; }
+html[data-ol-theme="light"]:has(body.settings-page-body),
+html[data-ol-theme="light"] body.settings-page-body,
+html[data-ol-theme="light"] body.settings-page-body #main { background: #F2F2F7 !important; }
+
+/* The open section sets the page colour. */
+#settings-page-shell:has(#tab-identity.active) { --sec: #0A84FF; }
+#settings-page-shell:has(#tab-about.active) { --sec: #5E5CE6; }
+#settings-page-shell:has(#tab-connections.active) { --sec: #30B0C7; }
+#settings-page-shell:has(#tab-security.active) { --sec: #8E8E93; }
+#settings-page-shell:has(#tab-privacy.active) { --sec: #34C759; }
+#settings-page-shell:has(#tab-platform.active) { --sec: #FF9F0A; }
+#settings-page-shell:has(#tab-notifications.active) { --sec: #FF3B30; }
+#settings-page-shell:has(#tab-recruitment.active) { --sec: #A2845E; }
+#settings-page-shell:has(#tab-passports.active) { --sec: #FF2D55; }
+#settings-page-shell:has(#tab-loadout.active) { --sec: #00C7BE; }
+#settings-page-shell:has(#tab-billing.active) { --sec: #CFA75A; }
+#settings-page-shell:has(#tab-inventory.active) { --sec: #BF5AF2; }
+#settings-page-shell:has(#tab-stream.active) { --sec: #9146FF; }
+#settings-page-shell:has(#tab-community.active) { --sec: #64D2FF; }
+#settings-page-shell:has(#tab-danger.active) { --sec: #FF453A; }
+
+/* Settings is settings: the hub has its own page. */
+#settings-page-shell aside a.nav-btn:not([data-target]),
+#mobile-settings-index .dc-mobile-settings-link { display: none !important; }
+
+@media (min-width: 1024px) {
+  /* Soft wash of the section colour behind the header. */
+  html body #settings-page-shell .dc-settings-main {
+    background: radial-gradient(1100px 380px at 28% -120px, color-mix(in srgb, var(--sec, #8E8E93) 17%, transparent), transparent 72%), var(--st-bg) !important;
+    transition: background .4s var(--st-ease);
+  }
+  #settings-page-shell .tab-section > .st-hero-head + p,
+  #settings-page-shell .tab-section > div:first-child p { font: 400 15px/1.5 'Inter', sans-serif !important; color: var(--st-text-2) !important; max-width: 62ch; }
+
+  /* Cards: a faint section tint at the top, hairline edge, soft depth. */
+  html body #settings-page-shell .tab-section .glass-panel {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--sec, #8E8E93) 7%, var(--st-surface)) 0, var(--st-surface) 150px) !important;
+    border: 1px solid var(--st-line) !important; border-radius: 20px !important;
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / .04), 0 16px 36px -22px rgb(0 0 0 / .6) !important;
+  }
+  html[data-ol-theme="light"] body #settings-page-shell .tab-section .glass-panel {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--sec, #8E8E93) 5%, #fff) 0, #fff 150px) !important;
+    border-color: rgb(60 60 67 / .1) !important; box-shadow: 0 1px 2px rgb(0 0 0 / .04), 0 10px 28px -20px rgb(0 0 0 / .18) !important;
+  }
+  html body #settings-page-shell .tab-section .glass-panel h3 { display: flex !important; align-items: center; gap: 12px !important; }
+  html body #settings-page-shell .tab-section .glass-panel h3 > i:first-child {
+    display: inline-grid; place-items: center; width: 34px; height: 34px; flex: 0 0 34px; border-radius: 10px; font-size: 15px;
+    background: color-mix(in srgb, var(--sec, #8E8E93) 16%, transparent); color: color-mix(in srgb, var(--sec, #8E8E93) 72%, #fff) !important;
+  }
+  html[data-ol-theme="light"] body #settings-page-shell .tab-section .glass-panel h3 > i:first-child { color: color-mix(in srgb, var(--sec, #8E8E93) 85%, #000) !important; }
+  html body #settings-page-shell .tab-section .glass-panel > h3 + p { font: 400 14px/1.5 'Inter', sans-serif !important; color: var(--st-muted) !important; margin-top: -4px; }
+}
+
+/* Card chip from settings-look.js. */
+#settings-page-shell .st-card-chip {
+  margin-left: auto; padding: 3px 10px; border-radius: 999px; font: 600 12px/1.4 'Inter', sans-serif; letter-spacing: 0;
+  background: rgb(255 159 10 / .14); color: #FFB340; white-space: nowrap;
+}
+#settings-page-shell .st-card-chip.is-done { background: rgb(52 199 89 / .14); color: #4CD964; }
+html[data-ol-theme="light"] #settings-page-shell .st-card-chip { color: #A35C00; }
+html[data-ol-theme="light"] #settings-page-shell .st-card-chip.is-done { color: #1E7B34; }
+
+
+
+@media (max-width: 1023px) {
+  /* Lighter charcoal on phones too. */
+  html:not([data-ol-theme="light"]) body #settings-page-shell,
+  html:not([data-ol-theme="light"]) body #settings-page-shell.mobile-settings-detail-mode .dc-settings-main,
+  html:not([data-ol-theme="light"]) body #mobile-settings-index { background: var(--st-bg) !important; }
+
+  /* Same card identity as desktop: tinted top, icon chip. */
+  html:not([data-ol-theme="light"]) body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel:is(.st-unit, .st-presets, .st-has-ghost) {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--sec, #8E8E93) 8%, var(--st-surface)) 0, var(--st-surface) 120px) !important;
+    border: 1px solid var(--st-line) !important;
+  }
+  html body #settings-page-shell .tab-section .glass-panel h3 { display: flex !important; align-items: center; gap: 10px !important; color: var(--st-text) !important; font-size: 16px !important; }
+  html body #settings-page-shell .tab-section .glass-panel h3 > i:first-child {
+    display: inline-grid; place-items: center; width: 30px; height: 30px; flex: 0 0 30px; border-radius: 9px; font-size: 13px;
+    background: color-mix(in srgb, var(--sec, #8E8E93) 18%, transparent); color: color-mix(in srgb, var(--sec, #8E8E93) 72%, #fff) !important;
+  }
+  html[data-ol-theme="light"] body #settings-page-shell .tab-section .glass-panel h3 > i:first-child { color: color-mix(in srgb, var(--sec, #8E8E93) 85%, #000) !important; }
+}
+html body #settings-page-shell #settings-content-main form :is(input, textarea)::placeholder { font-weight: 400 !important; font-size: 15px !important; }
+
+/* ==========================================================================
+   Cards that read clearly: title, one muted line, a rule, then labelled boxes.
+   Each card edits and saves on its own (settings-edit-lock.js).
+   ========================================================================== */
+#settings-page-shell .st-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 7px; min-height: 34px; padding: 0 14px;
+  border: 0; border-radius: 999px; font: 600 13.5px/1 'Inter', sans-serif; letter-spacing: 0; text-transform: none;
+  cursor: pointer; transition: background .15s, filter .15s, transform .12s; white-space: nowrap;
+}
+#settings-page-shell .st-btn[hidden] { display: none !important; }
+#settings-page-shell .st-btn:active { transform: scale(.97); }
+#settings-page-shell .st-btn svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 1.9; stroke-linecap: round; stroke-linejoin: round; }
+#settings-page-shell .st-btn--edit { background: var(--st-fill) !important; color: var(--st-text) !important; }
+#settings-page-shell .st-btn--edit:hover { background: var(--st-fill-2) !important; }
+#settings-page-shell .st-btn--quiet { background: transparent !important; color: var(--st-text-2) !important; }
+#settings-page-shell .st-btn--quiet:hover { background: var(--st-fill) !important; }
+#settings-page-shell .st-btn--primary { min-width: 96px; background: var(--st-accent) !important; color: var(--st-accent-ink) !important; }
+#settings-page-shell .st-btn--primary:disabled { opacity: .7; cursor: progress; }
+
+/* Card header: icon chip, title, fill chip, Edit on the right. */
+html body #settings-page-shell .tab-section .glass-panel > h3,
+html body #settings-page-shell .tab-section .glass-panel > div > h3 { display: flex !important; align-items: center; flex-wrap: wrap; gap: 10px 12px !important; margin-bottom: 0 !important; }
+#settings-page-shell .glass-panel h3 [data-st-edit], #settings-page-shell .glass-panel h3 .st-fold { margin-left: 8px; }
+#settings-page-shell .glass-panel h3 .st-card-chip + [data-st-edit] { margin-left: 4px; }
+#settings-page-shell .glass-panel h3 [data-st-edit]:first-of-type:not(.st-card-chip + *),
+#settings-page-shell .glass-panel h3 .st-fold { margin-left: auto; }
+/* Description: muted, lined up with the title text, then a rule before the fields. */
+html body #settings-page-shell .tab-section .glass-panel > h3 + p,
+html body #settings-page-shell .tab-section .glass-panel > .st-fold-note {
+  margin: 6px 0 0 !important; padding: 0 0 18px 46px !important; border-bottom: 1px solid var(--st-line);
+  font: 400 14px/1.5 'Inter', sans-serif !important; color: var(--st-muted) !important;
+}
+html body #settings-page-shell .tab-section .glass-panel > h3 + p + *,
+html body #settings-page-shell .tab-section .glass-panel > h3 + div { margin-top: 20px !important; }
+html body #settings-page-shell .tab-section .glass-panel > .st-fold-note { border-bottom: 0; padding-bottom: 0 !important; }
+html body #settings-page-shell .tab-section .glass-panel > .st-fold-note[hidden] { display: none !important; }
+
+/* Labels above boxes, helper text small and quiet. */
+#settings-page-shell .tab-section .z-label { display: block; margin-bottom: 8px !important; font: 600 13px/1.35 'Inter', sans-serif !important; color: var(--st-text-2) !important; }
+#settings-page-shell .tab-section .glass-panel p.text-xs { font-size: 12.5px !important; line-height: 1.45; color: var(--st-muted) !important; margin-top: 8px !important; }
+
+/* Fields are always visible boxes. Locked: soft fill, no caret. Editing: raised with an edge. */
+html body #settings-page-shell #settings-content-main .st-unit :is(.z-input, input[type="text"], input[type="email"], input[type="tel"], input[type="url"], input[type="number"], input[type="date"], input[type="time"], select, textarea):not([type="checkbox"]):not([type="radio"]) {
+  background: var(--st-fill) !important; border: 1px solid transparent !important; border-radius: 12px !important;
+  padding: 11px 14px !important; color: var(--st-text) !important; box-shadow: none !important;
+  font: 500 15px/1.4 'Inter', sans-serif !important; transition: background .15s, border-color .15s, box-shadow .15s;
+}
+html body #settings-page-shell #settings-content-main .st-unit.st-locked :is(input, select, textarea):not([type="checkbox"]):not([type="radio"]) { cursor: default; background: color-mix(in srgb, var(--st-fill) 70%, transparent) !important; }
+html body #settings-page-shell #settings-content-main .st-unit.st-editing :is(.z-input, input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([readonly]):not([disabled]) {
+  background: var(--st-raised) !important; border-color: var(--st-line-2) !important;
+}
+html[data-ol-theme="light"] body #settings-page-shell #settings-content-main .st-unit.st-editing :is(.z-input, input, select, textarea):not([type="checkbox"]):not([type="radio"]):not([readonly]) { background: #fff !important; }
+html body #settings-page-shell #settings-content-main .st-unit.st-editing :is(.z-input, input, select, textarea):focus { border-color: var(--st-accent) !important; box-shadow: 0 0 0 4px var(--st-ring) !important; outline: none; }
+html body #settings-page-shell #settings-content-main .st-unit :is(input, textarea)::placeholder { color: var(--st-muted) !important; font-weight: 400 !important; opacity: 1; }
+#settings-page-shell .st-locked :is(.z-toggle-wrapper, input[type="checkbox"], input[type="radio"], label:has(> input[type="checkbox"]), label:has(> input[type="radio"])) { opacity: .78; }
+
+/* Card footer while editing; a loose form gets a plain bar with Edit. */
+#settings-page-shell .st-cardfoot { display: flex; justify-content: flex-end; gap: 8px; margin-top: 22px; padding-top: 16px; border-top: 1px solid var(--st-line); }
+#settings-page-shell .st-cardfoot[hidden] { display: none !important; }
+#settings-page-shell .st-cardbar { display: flex; justify-content: flex-end; margin-bottom: 14px; }
+#settings-page-shell .st-unit.st-editing { box-shadow: 0 0 0 1px color-mix(in srgb, var(--st-accent) 45%, transparent), 0 16px 36px -22px rgb(0 0 0 / .6) !important; }
+
+/* Watermark: the card's own icon, large and faint, drifting a little on hover. */
+html body #settings-page-shell .tab-section .glass-panel.st-has-ghost { position: relative; overflow: hidden; isolation: isolate; }
+#settings-page-shell .st-ghost {
+  position: absolute; top: -18px; right: -14px; z-index: -1; pointer-events: none;
+  font-size: 132px; line-height: 1; color: var(--sec, #8E8E93); opacity: .07; transform: rotate(-12deg);
+  transition: transform .6s var(--st-ease), opacity .6s var(--st-ease);
+}
+html[data-ol-theme="light"] #settings-page-shell .st-ghost { opacity: .08; }
+#settings-page-shell .glass-panel:hover > .st-ghost { transform: rotate(-4deg) translate(-6px, 6px) scale(1.04); opacity: .1; }
+#settings-page-shell .tab-section.active .st-ghost { animation: st-ghost-in .9s var(--st-ease) both; }
+@keyframes st-ghost-in { from { opacity: 0; transform: rotate(-24deg) scale(.85); } }
+
+/* Phone: no profile card above the list (the name lives in Profile). */
+#mobile-settings-index .st-m-me { display: none !important; }
+@media (max-width: 1023px) {
+  html body #settings-page-shell .tab-section .glass-panel > h3 + p,
+  html body #settings-page-shell .tab-section .glass-panel > .st-fold-note { padding-left: 40px !important; }
+  #settings-page-shell .st-ghost { font-size: 104px; }
+  #settings-page-shell .st-cardfoot .st-btn { flex: 1; min-height: 44px; }
+  html body #settings-page-shell #settings-content-main .st-unit :is(.z-input, input, select, textarea):not([type="checkbox"]):not([type="radio"]) { font-size: 16px !important; font-weight: 500 !important; }
+}
+
+/* Bar for a form without cards: name on the left, Edit on the right, full width in grid forms. */
+#settings-page-shell .st-cardbar { grid-column: 1 / -1; width: 100%; align-items: center; justify-content: space-between !important; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid var(--st-line); margin-bottom: 18px !important; }
+#settings-page-shell .st-cardbar__title { font: 600 17px/1.3 'Inter', sans-serif; letter-spacing: -.01em; color: var(--st-text); }
+#settings-page-shell .st-cardfoot { grid-column: 1 / -1; }
+
+/* Info notes: quiet fill, icon in the section colour, no heavy tinted box. */
+html body #settings-page-shell .tab-section > div:has(> i.fa-circle-info) {
+  background: var(--st-fill) !important; border: 0 !important; border-radius: 14px !important; padding: 14px 16px !important; align-items: center;
+}
+html body #settings-page-shell .tab-section > div:has(> i.fa-circle-info) > i { color: var(--sec, #8E8E93) !important; font-size: 17px !important; margin-top: 0 !important; }
+html body #settings-page-shell .tab-section > div:has(> i.fa-circle-info) :is(div, strong) { color: var(--st-text-2) !important; }
+html body #settings-page-shell .tab-section > div:has(> i.fa-circle-info) strong { color: var(--st-text) !important; }
+html body #settings-page-shell .tab-section > div:has(> i.fa-circle-info) a { color: var(--st-accent) !important; }
+
+@media (max-width: 1023px) {
+  html body #settings-page-shell #notifications-form > .glass-panel { padding: 16px !important; border-radius: 16px !important; }
+  html:not([data-ol-theme="light"]) body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel:is(.st-unit, .st-presets, .st-has-ghost) {
+    background: linear-gradient(180deg, color-mix(in srgb, var(--sec, #8E8E93) 5%, var(--st-surface)) 0, var(--st-surface) 120px) !important;
+  }
+}
+
+/* ── Round 6 ─────────────────────────────────────────────────────────── */
+
+/* Search results: a floating list under the search box, like a phone's settings search. */
+#settings-page-shell aside .st-search, #mobile-settings-index .st-search { z-index: 30; }
+#settings-page-shell .st-results {
+  position: relative; z-index: 40; margin: -10px 2px 16px; padding: 6px; border-radius: 14px;
+  background: var(--st-raised); box-shadow: 0 0 0 1px var(--st-line), 0 18px 40px -18px rgba(0,0,0,.55);
+  max-height: min(60vh, 420px); overflow: auto; animation: st-pop .16s var(--st-ease, ease) both;
+}
+#settings-page-shell aside .st-results { position: absolute; left: 0; right: 0; margin-top: -14px; }
+#settings-page-shell aside > div { position: relative; }
+@keyframes st-pop { from { opacity: 0; transform: translateY(-4px) scale(.98); } }
+#settings-page-shell .st-result {
+  display: flex; align-items: flex-start; gap: 10px; width: 100%; padding: 9px 10px; border: 0; border-radius: 10px;
+  background: none; color: var(--st-text); text-align: left; cursor: pointer;
+}
+#settings-page-shell .st-result > i { margin-top: 4px; font-size: 11px; color: var(--st-muted); }
+#settings-page-shell .st-result span { display: grid; gap: 2px; min-width: 0; }
+#settings-page-shell .st-result b { font: 600 14px/1.3 'Inter', sans-serif; }
+#settings-page-shell .st-result small { font: 500 12px/1.3 'Inter', sans-serif; color: var(--st-muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#settings-page-shell .st-result.is-active, #settings-page-shell .st-result:hover { background: var(--st-accent-soft); }
+#settings-page-shell .st-result.is-active > i { color: var(--st-accent); }
+
+/* The setting a search result points to glows briefly. */
+#settings-page-shell .st-found { animation: st-found 2.2s var(--st-ease, ease) both; border-radius: 12px; }
+@keyframes st-found {
+  0%, 30% { box-shadow: 0 0 0 3px var(--st-accent), 0 0 0 9px var(--st-accent-soft); background-color: var(--st-accent-soft); }
+  100% { box-shadow: 0 0 0 0 transparent; background-color: transparent; }
+}
+
+/* "Saved" check beside a card title after its save succeeds. */
+#settings-page-shell .st-saved-mark {
+  display: inline-flex; align-items: center; gap: 5px; margin-left: auto; padding: 4px 10px 4px 8px; border-radius: 999px;
+  background: rgba(48, 209, 88, .14); color: #30D158; font: 600 12.5px 'Inter', sans-serif; letter-spacing: 0;
+  animation: st-saved-in .35s var(--st-spring, cubic-bezier(.34,1.56,.64,1)) both; transition: opacity .35s, transform .35s;
+}
+#settings-page-shell .st-saved-mark + [data-st-edit] { margin-left: 8px; }
+#settings-page-shell .st-saved-mark svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.6; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 24; stroke-dashoffset: 24; animation: st-tick .4s .12s ease-out forwards; }
+#settings-page-shell .st-saved-mark.is-out { opacity: 0; transform: scale(.9); }
+@keyframes st-saved-in { from { opacity: 0; transform: scale(.7); } }
+@keyframes st-tick { to { stroke-dashoffset: 0; } }
+html[data-ol-theme="light"] #settings-page-shell .st-saved-mark { color: #1E8E3E; background: rgba(30, 142, 62, .1); }
+
+/* Profile photo card as a live preview. */
+#settings-page-shell .st-preview-tag {
+  display: inline-block; justify-self: start; margin-bottom: 4px; padding: 2px 8px; border-radius: 999px;
+  background: var(--st-fill); color: var(--st-muted) !important; font: 600 11.5px 'Inter', sans-serif !important;
+}
+#settings-page-shell .st-cover-meta { display: grid; }
+#settings-page-shell .st-cover-bio {
+  margin: 6px 0 0; max-width: 46ch; color: var(--st-text-2); font: 400 14px/1.45 'Inter', sans-serif;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+}
+#settings-page-shell .st-cover-bio.is-empty { color: var(--st-muted); font-style: italic; }
+
+/* Privacy presets. */
+#settings-page-shell .st-presets { margin-bottom: 24px !important; }
+#settings-page-shell .st-presets > p { margin: 4px 0 16px; color: var(--st-text-2); font: 400 14px/1.5 'Inter', sans-serif; }
+#settings-page-shell .st-presets__row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+#settings-page-shell .st-preset {
+  display: grid; gap: 4px; align-content: start; padding: 14px; border: 0; border-radius: 14px; text-align: left; cursor: pointer;
+  background: var(--st-fill); color: var(--st-text); box-shadow: inset 0 0 0 1px var(--st-line);
+  transition: background .2s, box-shadow .2s, transform .15s;
+}
+#settings-page-shell .st-preset:hover { background: var(--st-hover); }
+#settings-page-shell .st-preset:active { transform: scale(.98); }
+#settings-page-shell .st-preset i { width: 32px; height: 32px; display: grid; place-items: center; margin-bottom: 6px; border-radius: 9px; background: var(--st-fill-2); color: var(--sec, var(--st-accent)); font-size: 14px; }
+#settings-page-shell .st-preset b { font: 600 15px 'Inter', sans-serif; }
+#settings-page-shell .st-preset small { color: var(--st-muted); font: 400 12.5px/1.4 'Inter', sans-serif; }
+#settings-page-shell .st-preset[aria-pressed="true"] { background: var(--st-accent-soft); box-shadow: inset 0 0 0 2px var(--st-accent); }
+#settings-page-shell .st-preset[aria-pressed="true"] i { background: var(--st-accent); color: var(--st-accent-ink); }
+#settings-page-shell .st-preset:focus-visible { outline: none; box-shadow: inset 0 0 0 2px var(--st-accent), 0 0 0 4px var(--st-ring); }
+@media (max-width: 720px) {
+  #settings-page-shell .st-presets__row { grid-template-columns: 1fr; }
+  #settings-page-shell .st-preset { grid-template-columns: 36px 1fr; column-gap: 12px; align-items: center; }
+  #settings-page-shell .st-preset i { grid-row: span 2; margin: 0; }
+}
+
+/* Game passports row: stacked game chips instead of a count. */
+#mobile-settings-index .st-m-games { display: inline-flex; align-items: center; }
+#mobile-settings-index .st-m-game {
+  position: relative; width: 24px; height: 24px; margin-left: -6px; display: grid; place-items: center; overflow: hidden;
+  border-radius: 7px; background: var(--g, #3A3A3C); color: #fff; font: 700 11px 'Inter', sans-serif;
+  box-shadow: 0 0 0 2px var(--st-surface);
+}
+#mobile-settings-index .st-m-game:first-child { margin-left: 0; }
+#mobile-settings-index .st-m-game img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#mobile-settings-index .st-m-more { margin-left: 6px; color: var(--st-muted); font: 600 12px 'Inter', sans-serif; }
+
+/* Gift and trade send buttons in the same capsule style as the rest. */
+html body #settings-page-shell :is(#gift-form, #trade-form) button[type="submit"] {
+  display: inline-flex !important; align-items: center; gap: 8px; height: 40px; padding: 0 18px !important; border-radius: 999px !important;
+  background: var(--st-accent) !important; color: var(--st-accent-ink) !important; font: 600 14px 'Inter', sans-serif !important;
+  text-transform: none !important; letter-spacing: 0 !important; transition: filter .15s, transform .15s;
+}
+html body #settings-page-shell :is(#gift-form, #trade-form) button[type="submit"]:hover { filter: brightness(1.06); }
+html body #settings-page-shell :is(#gift-form, #trade-form) button[type="submit"]:active { transform: scale(.98); }
+html body #settings-page-shell .st-presets > p { padding-left: 0 !important; border: 0 !important; margin: 6px 0 16px !important; }
+html body #settings-page-shell .st-presets > h3 { margin-bottom: 0 !important; }
+#settings-page-shell .st-empty-note[hidden] { display: none !important; }
+html body #settings-page-shell .tab-section .glass-panel.st-presets > h3 + p { padding-left: 0 !important; border: 0 !important; padding-bottom: 0 !important; margin: 6px 0 16px !important; }
+@media (max-width: 1023px) {
+  html body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel.st-presets { padding: 16px !important; border-radius: 16px !important; background: var(--st-surface) !important; }
+}
+/* Privacy switch labels are plain spans; keep them readable in light mode on every width. */
+html[data-ol-theme="light"] body #settings-page-shell #privacy-form .flex > span.text-sm { color: var(--st-text) !important; }
+@media (max-width: 1023px) {
+  /* Every real card on the phone: same inset and corners as the rest of the list. */
+  html body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel:is(.st-unit, .st-has-ghost, .st-presets) {
+    padding: 16px !important; border-radius: 16px !important; overflow: hidden;
+  }
+  html body #settings-page-shell.mobile-settings-detail-mode .tab-section .glass-panel:is(.st-unit, .st-has-ghost) > h3 { margin-bottom: 12px !important; }
+}
+/* Inventory request filters: one pill style in both themes; the page script marks the chosen one with text-white. */
+html body #settings-page-shell :is([id^="incoming-filter-"], [id^="outgoing-filter-"]) {
+  height: 32px; padding: 0 12px !important; border: 0 !important; border-radius: 999px !important;
+  background: var(--st-fill) !important; color: var(--st-text-2) !important; font: 600 13px 'Inter', sans-serif !important;
+}
+html body #settings-page-shell :is([id^="incoming-filter-"], [id^="outgoing-filter-"])[class~="text-white"] {
+  background: var(--st-accent-soft) !important; color: var(--st-accent) !important; box-shadow: inset 0 0 0 1.5px var(--st-accent);
+}

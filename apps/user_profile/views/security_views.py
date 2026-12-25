@@ -313,22 +313,15 @@ def logout_other_sessions(request):
         - 200: {success: true, message: "...", sessions_deleted: N}
     """
     try:
-        from django.contrib.sessions.models import Session
-        from django.utils import timezone
-        
         current_session_key = request.session.session_key
-        user_id = request.user.id
         
-        # Find all active sessions for this user
-        active_sessions = Session.objects.filter(expire_date__gte=timezone.now())
-        
+        from apps.user_profile.session_registry import user_sessions
+
         deleted_count = 0
-        for session in active_sessions:
-            session_data = session.get_decoded()
-            if session_data.get('_auth_user_id') == str(user_id):
-                if session.session_key != current_session_key:
-                    session.delete()
-                    deleted_count += 1
+        for session in user_sessions(request.user):
+            if session.session_key != current_session_key:
+                session.delete()
+                deleted_count += 1
         
         logger.info(f"Logged out {deleted_count} other sessions for user {request.user.username}")
         
@@ -362,20 +355,11 @@ def session_info(request):
         }
     """
     try:
-        from django.contrib.sessions.models import Session
-        from django.utils import timezone
-        
         current_session_key = request.session.session_key
-        user_id = request.user.id
         
-        # Count active sessions
-        active_sessions = Session.objects.filter(expire_date__gte=timezone.now())
-        
-        user_session_count = 0
-        for session in active_sessions:
-            session_data = session.get_decoded()
-            if session_data.get('_auth_user_id') == str(user_id):
-                user_session_count += 1
+        from apps.user_profile.session_registry import user_sessions
+
+        user_session_count = len(user_sessions(request.user))
         
         return JsonResponse({
             'success': True,

@@ -298,13 +298,22 @@ def run(*, collect_static=False):
         ("querySelector('.group\\\\/avatar .cursor-pointer');", "querySelector('.group\\\\/avatar');"),
         ("if (avatarTrigger) avatarTrigger.addEventListener('click', function() {", "if (avatarTrigger) avatarTrigger.addEventListener('click', function(e) {"),
         ("            document.getElementById('avatar-upload').click();", "            if (e.target.id !== 'avatar-upload') document.getElementById('avatar-upload').click();"),
+        # Plain section names in the header and phone detail bar (labels only).
+        ("            identity: 'Identity', about: 'About', connections: 'Connections',\n            security: 'Security', privacy: 'Privacy & Visibility', platform: 'Platform',\n            notifications: 'Notifications', recruitment: 'Career & LFT',\n            passports: 'Game Passports', matchmaking: 'Competitive Hub',\n            loadout: 'Pro Loadout', inventory: 'Inventory', stream: 'Live Feed',\n            community: 'Community', billing: 'Wallet', danger: 'Danger Zone'", "            identity: 'Profile', about: 'About you', connections: 'Contact and links',\n            security: 'Security', privacy: 'Privacy', platform: 'Language and region',\n            notifications: 'Notifications', recruitment: 'Career',\n            passports: 'Game passports', matchmaking: 'Competitive Hub',\n            loadout: 'Gear', inventory: 'Inventory', stream: 'Streaming',\n            community: 'Community', billing: 'Wallet', danger: 'Danger zone'"),
+        ("            identity: 'Identity',\n            connections: 'Connections',\n            about: 'About',\n            recruitment: 'Career & LFT',\n            passports: 'Game Passports',\n            loadout: 'Pro Loadout',\n            stream: 'Live Feed',\n            privacy: 'Privacy & Visibility',\n            security: 'Security',\n            notifications: 'Notifications',\n            platform: 'Platform',\n            community: 'Community',\n            billing: 'Wallet',\n            inventory: 'Inventory',\n            danger: 'Danger Zone'", "            identity: 'Profile',\n            connections: 'Contact and links',\n            about: 'About you',\n            recruitment: 'Career',\n            passports: 'Game passports',\n            loadout: 'Gear',\n            stream: 'Streaming',\n            privacy: 'Privacy',\n            security: 'Security',\n            notifications: 'Notifications',\n            platform: 'Language and region',\n            community: 'Community',\n            billing: 'Wallet',\n            inventory: 'Inventory',\n            danger: 'Danger zone'"),
+        # Live Feed save kept only non-stream links, so saving Twitch deleted YouTube (and back).
+        ("            {% if link.platform != 'twitch' and link.platform != 'youtube' %}\n                existingLinks.push({", "            {% if link.platform %}\n                if ('{{ link.platform }}' !== platform) existingLinks.push({"),
         ("const bannerUpload = document.getElementById('banner-upload');\n", "const bannerUpload = document.getElementById('banner-upload'); document.querySelector('.dc-cover-change')?.addEventListener('click', () => bannerUpload?.click());\n"),
     ]:
         before = before.replace(old, new)
     scripts = r"<script\b[^>]*>.*?</script\s*>"
     contracts["inline_script_behavior"] = re.findall(scripts, before, re.S) == re.findall(scripts, after, re.S)
     for name in ["apps/user_profile/urls.py", "static/user_profile/js/oauth_linked_accounts.js", "templates/user_profile/profile/settings/partials/_game_passports.html"]:
-        contracts[name] = original(name) == (ROOT / name).read_text(encoding="utf-8-sig")
+        base = original(name)
+        if name.endswith("_game_passports.html"):
+            # Owner-approved heading text only (2026-12-25): no ids, scripts or markup change.
+            base = base.replace('mb-3">PLAYER HUB <i class="fa-solid', 'mb-3">Game passports <i class="fa-solid')
+        contracts[name] = base == (ROOT / name).read_text(encoding="utf-8-sig")
     report["settings_contracts"] = contracts
     report["new_failures"] += [f"Settings contract changed: {key}" for key, ok in contracts.items() if not ok]
     migrations = [name for name in changed if "migrations" in Path(name).parts]
