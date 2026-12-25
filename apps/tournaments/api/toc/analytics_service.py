@@ -195,29 +195,18 @@ class TOCAnalyticsService:
 
         # Closest matches (smallest score difference)
         closest = []
-        rows = list(completed.filter(participant1_id__isnull=False).order_by("id").values(  # a lobby has no two sides
-            "id",
-            "match_number",
-            "participant1_id",
-            "participant2_id",
-            "participant1_name",
-            "participant2_name",
-            "participant1_score",
-            "participant2_score",
-        )[:40])
-        names = ParticipantIdentityService.names(tournament, [m[side] for m in rows for side in ("participant1_id", "participant2_id")])
+        rows = list(completed.filter(participant1_id__isnull=False).order_by("id")[:40])  # a lobby has no two sides
+        names = ParticipantIdentityService.names(tournament, [pid for m in rows for pid in (m.participant1_id, m.participant2_id)])
         for m in rows:
-            p1_score = m.get("participant1_score")
-            p2_score = m.get("participant2_score")
-            if p1_score is not None and p2_score is not None:
-                diff = abs(p1_score - p2_score)
+            if m.participant1_score is not None and m.participant2_score is not None:
+                p1, p2 = ParticipantIdentityService.sides(m, names)
                 closest.append({
-                    "match_id": m["id"],
-                    "match_number": m.get("match_number"),
-                    "p1": names.get(m["participant1_id"]) or m["participant1_name"] or "TBD",
-                    "p2": names.get(m["participant2_id"]) or m["participant2_name"] or "TBD",
-                    "score": f"{p1_score}-{p2_score}",
-                    "diff": diff,
+                    "match_id": m.id,
+                    "match_number": m.match_number,
+                    "p1": p1,
+                    "p2": p2,
+                    "score": f"{m.participant1_score}-{m.participant2_score}",
+                    "diff": abs(m.participant1_score - m.participant2_score),
                 })
         closest.sort(key=lambda x: x["diff"])
 
@@ -322,36 +311,19 @@ class TOCAnalyticsService:
         activities = []
 
         # Recent matches
-        recent_matches = Match.objects.filter(
-            tournament=tournament,
-            state="completed",
-        ).order_by("-completed_at").values(
-            "match_number",
-            "participant1_id",
-            "participant2_id",
-            "participant1_name",
-            "participant2_name",
-            "participant1_score",
-            "participant2_score",
-            "completed_at",
-        )[:10]
-
-        names = ParticipantIdentityService.names(tournament, [m[side] for m in recent_matches for side in ("participant1_id", "participant2_id")])
+        recent_matches = list(Match.objects.filter(tournament=tournament, state="completed").order_by("-completed_at")[:10])
+        names = ParticipantIdentityService.names(tournament, [pid for m in recent_matches for pid in (m.participant1_id, m.participant2_id)])
         for m in recent_matches:
-            p1_name = names.get(m["participant1_id"]) or m["participant1_name"] or "TBD"
-            p2_name = names.get(m["participant2_id"]) or m["participant2_name"] or "TBD"
-            p1_score = m.get("participant1_score") or 0
-            p2_score = m.get("participant2_score") or 0
-            match_number = m.get("match_number")
-            completed_at = m.get("completed_at")
-            desc = f"Match #{match_number}: {p1_name} vs {p2_name} — Score: {p1_score}-{p2_score}"
+            p1, p2 = ParticipantIdentityService.sides(m, names)
+            title = f"{p1} vs {p2}" if p2 else p1
+            detail = f"{m.participant1_score or 0}-{m.participant2_score or 0}" if p2 else ""
             activities.append({
                 "type": "match",
                 "icon": "check-circle",
-                "title": f"Match #{match_number}: {p1_name} vs {p2_name}",
-                "detail": f"Score: {p1_score}-{p2_score}",
-                "description": desc,
-                "timestamp": completed_at.isoformat() if completed_at else None,
+                "title": title,
+                "detail": detail,
+                "description": f"{title}, {detail}" if detail else title,
+                "timestamp": m.completed_at.isoformat() if m.completed_at else None,
             })
 
         # Recent registrations

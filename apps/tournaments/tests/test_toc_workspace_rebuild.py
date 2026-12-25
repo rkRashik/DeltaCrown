@@ -9,11 +9,12 @@ from rest_framework.test import APIClient
 
 from apps.games.models import Game
 from apps.tournaments.models import (
-    Group, GroupStage, GroupStanding, Match, Registration, StaffRole, Tournament, TournamentStaffAssignment,
+    Group, GroupStage, GroupStanding, Match, MatchCenterConfig, Registration, StaffRole, Tournament, TournamentStaffAssignment,
 )
 from apps.tournaments.models.dispute import DisputeRecord
 from apps.tournaments.models.result_submission import MatchResultSubmission
 from apps.tournaments.services.evidence_flagging import _extracted_p1_p2
+from apps.tournaments.services.participant_identity import ParticipantIdentityService
 
 pytestmark = pytest.mark.django_db
 User = get_user_model()
@@ -212,3 +213,57 @@ def test_a_zero_read_from_a_screenshot_is_a_score():
     assert _extracted_p1_p2({"participant1_score": 0, "participant2_score": 3}) == (0, 3)
     assert _extracted_p1_p2({"home_score": 2, "away_score": 0}) == (2, 0)
     assert _extracted_p1_p2({}) == (None, None)
+
+
+# ── Roles ───────────────────────────────────────────────────────────────
+
+
+@pytest.mark.parametrize("path, capability", [
+    ("announcements/", "make_announcements"), ("streams/assign/", "manage_media"), ("staff/", "manage_staff"),
+    ("settings/map-pool/", "edit_settings"), ("rosters/config/", "manage_registrations"), ("prizes/save/", "edit_settings"),
+])
+def test_the_server_refuses_what_a_role_may_not_change(event, organizer, path, capability):
+    assert _helper(event, organizer, "rebuild_viewer").post(URL + path, {}, format="json").status_code == 403
+    assert _helper(event, organizer, "rebuild_allowed", **{capability: True}).post(URL + path, {}, format="json").status_code != 403
+
+
+def test_a_helper_only_gets_links_to_screens_the_role_can_open(event, organizer):
+    page = _helper(event, organizer, "rebuild_scorer", manage_brackets=True).get("/toc/rebuild-cup/").content.decode()
+    style = next(part.split("</style>", 1)[0] for part in page.split("<style") if "[data-cap-require" in part)
+    assert '[href="#payments"]' in style and '[href="#matches"]' not in style
+
+
+def test_match_staff_can_open_the_match_room(event, organizer):
+    from apps.tournaments.views.match_room import _resolve_match_room_access
+
+    match = _match(event, state="live")
+    _helper(event, organizer, "rebuild_ref", can_referee_matches=True)
+    _helper(event, organizer, "rebuild_look")
+    access = {name: _resolve_match_room_access(User.objects.get(username=name), match) for name in ("rebuild_ref", "rebuild_look")}
+    assert access["rebuild_ref"]["is_staff"] and not access["rebuild_look"]["allowed"]
+
+
+# ── Names, streams and pages ────────────────────────────────────────────
+
+
+def test_a_battle_royale_lobby_has_a_name_instead_of_two_sides(api, event):
+    lobby = Match.objects.create(tournament=event, round_number=1, match_number=1, state="scheduled", scheduled_time=timezone.now(),
+                                 lobby_info={"br_session": True, "session_number": 2})
+    assert ParticipantIdentityService.sides(lobby, {}) == ("Lobby 2", "")
+    calendar = api.get(f"{URL}schedule/export.ics").content.decode()
+    assert "SUMMARY:Lobby 2" in calendar and " vs " not in calendar
+
+
+def test_a_new_stream_replaces_the_old_link_of_that_match(api, event):
+    match = _match(event)
+    page = MatchCenterConfig.objects.create(tournament=event, match_overrides={str(match.id): {"stream_url": "https://youtu.be/old", "theme": "x"}})
+    body = {"match_id": match.id, "stream_url": "https://youtu.be/new"}
+    assert api.post(f"{URL}streams/assign/", body, format="json").status_code == 200
+    page.refresh_from_db()
+    assert page.match_overrides == {str(match.id): {"theme": "x"}}
+
+
+def test_the_registration_form_carries_its_own_token(api, event):
+    """The cookie cannot be read by scripts in production, so the page must not depend on it."""
+    form = api.get("/toc/rebuild-cup/form-configuration/").content.decode().split('id="reg-form"', 1)[1].split("</form>", 1)[0]
+    assert 'name="csrfmiddlewaretoken"' in form

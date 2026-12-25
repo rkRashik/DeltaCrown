@@ -42,6 +42,7 @@ from abc import ABC, abstractmethod
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from django.core.exceptions import ValidationError
+from django.utils import timezone
 from django.db import transaction
 
 if TYPE_CHECKING:  # pragma: no cover

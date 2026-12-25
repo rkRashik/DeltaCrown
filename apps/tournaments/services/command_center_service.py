@@ -144,7 +144,7 @@ class CommandCenterService:
                         'severity': cls.INFO,
                         'icon': 'scan',
                         'title': 'Check-in opens soon',
-                        'description': f'At {format_local(checkin_opens, "%I:%M %p")}, {checkin_minutes} minutes before the start.',
+                        'description': f'At {format_local(checkin_opens, "%I:%M %p", label=False).lstrip("0")}, {checkin_minutes} minutes before the start.',
                         'count': None,
                         'link_tab': 'checkin',
                         'link_label': 'Open check-in',

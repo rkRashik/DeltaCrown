@@ -148,17 +148,9 @@ REVIEWED_URL_TAGS = {
         "{% url 'tournaments:group_draw_live' tournament.slug %}",
         "{% url 'tournaments:group_draw_live' tournament.slug %}",
     ],
-    # CL-02: the Registration Command Center links the new "How players join" page.
-    # CL-03: the brackets view links the in-game pools (competition) page.
-    "templates/tournaments/toc/base.html": [
-        "{% url 'tournaments:list' %}",
-        "{% url 'toc:quick' tournament.slug %}",  # CL-05: Quick Ops card
-        "{% url 'toc:competition' tournament.slug %}",
-        "{% url 'tournaments:group_draw_director' slug=tournament.slug %}",
-        "{% url 'toc:registration_method' tournament.slug %}",
-        "{% url 'toc:form_configuration' tournament.slug %}",
-        "{% url 'tournaments:smart_registration' tournament.slug %}",
-    ],
+    # TOC rebuild: the menu and the tool pages get their addresses from apps/tournaments/views/toc.py.
+    "templates/tournaments/toc/base.html": [],
+    "templates/tournaments/toc/form_configuration.html": ["{% url 'toc:registration_method' tournament.slug %}"],
     # Public tournament page rebuild: detail.html is now a shell; its links (Match Center, withdraw, notify captain)
     # live in the detailPages partials, which are new files. The one-file mobile template was removed.
     "templates/tournaments/detailPages/detail.html": [],

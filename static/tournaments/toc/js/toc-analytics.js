@@ -30,7 +30,7 @@
     const cash = data.revenue || {};
     const crowd = data.engagement || {};
     const stages = matches.stage_breakdown || {};
-    const finished = data.timeline || [];
+    const finished = (data.timeline || []).filter((item) => item.type === 'match');
     const views = (crowd.page_views || 0) + (crowd.bracket_views || 0) + (crowd.unique_visitors || 0);
 
     const stageRows = Object.entries({ 'Group stage': stages.group_stage, Knockout: stages.knockout }).filter(([, stage]) => stage?.total);

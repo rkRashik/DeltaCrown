@@ -916,8 +916,8 @@ class ScheduleExportICSView(TOCBaseView):
                 continue  # Skip unscheduled matches
 
             any_event = True
-            p1 = match.get('participant1_name') or 'TBD'
-            p2 = match.get('participant2_name') or 'TBD'
+            title = match.get('lobby') or f"{match['participant1_name']} vs {match['participant2_name']}"
+            stage = match.get('group_name') or match.get('phase_label') or ''
             rn = match.get('round_number') or 0
             mn = match.get('match_number') or 0
             state = match.get('state', 'scheduled')
@@ -938,9 +938,7 @@ class ScheduleExportICSView(TOCBaseView):
             except Exception:
                 continue
 
-            round_label = f'R{rn}' if rn else 'Round'
-            group_tag = f' [{_ics_escape(group_name)}]' if group_name else ''
-            summary = f'{round_label} M{mn}{group_tag}: {_ics_escape(p1)} vs {_ics_escape(p2)}'
+            summary = _ics_escape(f'{title} ({stage})' if stage else title)
 
             desc_parts = [
                 f'Tournament: {_ics_escape(t_name)}',

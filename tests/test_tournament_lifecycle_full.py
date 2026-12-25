@@ -107,13 +107,14 @@ class TestHappyPathLifecycle:
         ok, reason = TournamentLifecycleService.can_transition(mock_tournament, "registration_closed")
         assert ok is True
 
+    @patch("apps.tournaments.services.lifecycle_service._unfinished_structure", return_value=None)
     @patch("apps.tournaments.models.match.Match.objects")
-    def test_can_transition_live_to_completed(self, mock_match_qs, mock_tournament):
+    def test_can_transition_live_to_completed(self, mock_match_qs, _structure, mock_tournament):
         """LIVE → COMPLETED requires all matches to be completed."""
         from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
 
         mock_tournament.status = "live"
-        mock_match_qs.filter.return_value.exclude.return_value.exists.return_value = False
+        mock_match_qs.filter.return_value.exclude.return_value.count.return_value = 0
         ok, reason = TournamentLifecycleService.can_transition(mock_tournament, "completed")
         assert ok is True
 
@@ -152,7 +153,7 @@ class TestGuardRejections:
         mock_tournament.registration_start = timezone.now() + timedelta(hours=24)
         ok, reason = TournamentLifecycleService.can_transition(mock_tournament, "registration_open")
         assert ok is False
-        assert "future" in reason.lower()
+        assert "sign-up opens on" in reason.lower()
 
     @patch("apps.tournaments.models.registration.Registration.objects")
     def test_close_registration_rejected_insufficient_participants(self, mock_reg_qs, mock_tournament):
