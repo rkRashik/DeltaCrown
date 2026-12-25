@@ -74,9 +74,12 @@ class SettingsView(TOCConfigurationView):
         return Response(data)
 
     def put(self, request, slug):
+        data = request.data
+        if not request.user.is_staff:  # the official badge and the home page are OwnLobby's to give
+            data = {key: value for key, value in data.items() if key not in {"is_official", "is_featured"}}
         result = TOCSettingsService.update_settings(
             self.tournament,
-            request.data,
+            data,
             expected_settings_version=request.data.get("settings_version"),
         )
         if isinstance(result, dict) and isinstance(result.get("error"), dict):
@@ -512,6 +515,8 @@ class DangerZoneDeleteView(TOCConfigurationView):
     """
 
     def post(self, request, slug):
+        if not (request.user.is_superuser or request.user == self.tournament.organizer):
+            raise PermissionDenied('Only the organizer can delete an event.')
         confirm = request.data.get('confirm_slug', '')
         if confirm != self.tournament.slug:
             return Response(

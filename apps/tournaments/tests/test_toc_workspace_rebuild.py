@@ -1,0 +1,126 @@
+"""The rebuilt organizer workspace: what each role may open and change, and the settings that must really work."""
+
+from datetime import timedelta
+
+import pytest
+from django.contrib.auth import get_user_model
+from django.utils import timezone
+from rest_framework.test import APIClient
+
+from apps.games.models import Game
+from apps.tournaments.models import (
+    Group, GroupStage, GroupStanding, Match, Registration, StaffRole, Tournament, TournamentStaffAssignment,
+)
+
+pytestmark = pytest.mark.django_db
+User = get_user_model()
+
+
+def _user(name, **extra):
+    return User.objects.create_user(username=name, email=f"{name}@example.com", password=None, **extra)
+
+
+@pytest.fixture
+def organizer():
+    return _user("rebuild_org")
+
+
+@pytest.fixture
+def event(organizer):
+    game, _ = Game.objects.get_or_create(
+        slug="efootball", defaults={"name": "eFootball", "display_name": "eFootball", "short_code": "EFB", "category": "SPORTS"},
+    )
+    now = timezone.now()
+    return Tournament.objects.create(
+        name="Rebuild Cup", slug="rebuild-cup", organizer=organizer, game=game, format="group_playoff",
+        participation_type="solo", status="live", max_participants=8, min_participants=2,
+        registration_start=now - timedelta(days=9), registration_end=now - timedelta(days=2),
+        tournament_start=now - timedelta(days=1),
+    )
+
+
+def _client(user):
+    client = APIClient()
+    client.force_authenticate(user)
+    client.force_login(user)
+    return client
+
+
+@pytest.fixture
+def api(organizer):
+    return _client(organizer)
+
+
+def _helper(event, organizer, name, **capabilities):
+    role = StaffRole.objects.create(name=name, code=name, capabilities={"view_all": True, **capabilities})
+    user = _user(name)
+    TournamentStaffAssignment.objects.create(tournament=event, user=user, role=role, assigned_by=organizer)
+    return _client(user)
+
+
+URL = "/api/toc/rebuild-cup/"
+
+
+# ── Settings ────────────────────────────────────────────────────────────
+
+
+def _group_with_one_result(event):
+    one, two = _user("rebuild_p1"), _user("rebuild_p2")
+    stage = GroupStage.objects.create(tournament=event, name="Groups", num_groups=1, group_size=2, advancement_count_per_group=1)
+    group = Group.objects.create(tournament=event, name="Group A", display_order=1, max_participants=2, advancement_count=1)
+    for user in (one, two):
+        GroupStanding.objects.create(group=group, user=user, rank=0)
+        Registration.objects.create(tournament=event, user=user, status="confirmed")
+    Match.objects.create(
+        tournament=event, round_number=1, match_number=1, state="completed", participant1_id=one.id, participant2_id=two.id,
+        participant1_score=2, participant2_score=1, winner_id=one.id, loser_id=two.id,
+        lobby_info={"group_id": group.id, "stage_id": stage.id},
+    )
+    return one
+
+
+def test_table_points_are_the_ones_the_organizer_chose(api, event):
+    winner = _group_with_one_result(event)
+    points = lambda: float(GroupStanding.objects.get(user=winner).points)
+
+    assert api.get(URL + "settings/").json()["play"]["points_win"] == 3
+    assert api.put(URL + "settings/", {"points_win": 5}, format="json").status_code == 200
+    assert points() == 5  # counted again at once
+    assert api.get(URL + "settings/").json()["play"]["points_win"] == 5
+
+    wrong = api.put(URL + "settings/", {"points_win": 0, "points_loss": 1}, format="json")
+    assert wrong.status_code == 400 and "points_win" in wrong.json()["error"]["fields"]
+    assert points() == 5
+
+
+def test_format_and_sign_up_type_are_fixed_once_they_are_in_use(api, event):
+    assert api.put(URL + "settings/", {"participation_type": "team"}, format="json").status_code == 200
+    assert api.put(URL + "settings/", {"participation_type": "solo", "format": "round_robin"}, format="json").status_code == 200
+    _group_with_one_result(event)
+
+    answer = api.put(URL + "settings/", {"participation_type": "team", "format": "swiss"}, format="json")
+    assert answer.status_code == 400 and set(answer.json()["error"]["fields"]) == {"format", "participation_type"}
+
+
+def test_a_wrong_value_names_its_field_and_saves_nothing(api, event):
+    answer = api.put(URL + "settings/", {"name": "New name", "platform": "toaster", "entry_fee_deltacoin": "abc"}, format="json")
+    assert answer.status_code == 400 and set(answer.json()["error"]["fields"]) == {"platform", "entry_fee_deltacoin"}
+    event.refresh_from_db()
+    assert event.name == "Rebuild Cup"
+    assert api.put(URL + "settings/", {"tournament_end": ""}, format="json").status_code == 200
+
+
+def test_only_ownlobby_staff_can_make_an_event_official(api, event):
+    api.put(URL + "settings/", {"is_official": True, "is_featured": True}, format="json")
+    event.refresh_from_db()
+    assert not event.is_official and not event.is_featured
+    _client(_user("rebuild_admin", is_staff=True, is_superuser=True)).put(URL + "settings/", {"is_official": True}, format="json")
+    event.refresh_from_db()
+    assert event.is_official
+
+
+def test_a_head_admin_cannot_delete_the_event(event, organizer):
+    head = _helper(event, organizer, "rebuild_head", full_access=True)
+    assert head.get(URL + "settings/").status_code == 200
+    assert head.post(URL + "settings/danger/delete/", {"confirm_slug": event.slug}, format="json").status_code == 403
+    assert Tournament.objects.filter(pk=event.pk).exists()

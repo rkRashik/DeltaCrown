@@ -88,6 +88,7 @@ class TOCStandingsService:
     def get_standings(tournament: Tournament, group_id: str = "", stage: str = "") -> dict:
         """Return full standings data for the tournament."""
         from apps.tournaments.models.group import Group, GroupStanding, GroupStage
+        from apps.tournaments.services.group_stage_service import GroupStageService
 
         groups = Group.objects.filter(tournament=tournament, is_deleted=False).order_by("display_order", "name")
         if group_id:
@@ -242,7 +243,7 @@ class TOCStandingsService:
                 "group_name": g.name,
                 "stage_role": "play_in" if g_is_play_in else "primary",
                 "qualify_count": qualify_count,
-                "points_system": config.get("points_system", {"win": 3, "draw": 1, "loss": 0}),
+                "points_system": GroupStageService.points_system(tournament, config),
                 "tiebreaker_rules": config.get("tiebreaker_rules", ["goal_difference", "goals_for", "head_to_head"]),
                 "match_format": config.get("match_format", "bo1"),
                 "standings": rows,
