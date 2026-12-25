@@ -1684,6 +1684,9 @@ ALLOWED_DOCUMENT_TYPES = [
 # -----------------------------------------------------------------------------
 # Master switch: enables all moderation enforcement when True
 # Default: False (no behavior change until explicitly enabled)
+# OwnLobby Control and the Database ask every staff member for an authenticator-app code once per session.
+CONTROL_REQUIRE_2FA = os.getenv("CONTROL_REQUIRE_2FA", "true").lower() != "false"
+
 MODERATION_ENFORCEMENT_ENABLED = os.getenv('MODERATION_ENFORCEMENT_ENABLED', 'False').lower() == 'true'
 
 # WebSocket enforcement: blocks CONNECT for banned/suspended users

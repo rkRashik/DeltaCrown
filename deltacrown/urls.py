@@ -47,7 +47,13 @@ from apps.staffconsole import views as control_views
 
 admin.site.index_title = "Database"  # the raw Django admin, opened from OwnLobby Control
 # Staff work in OwnLobby Control; the raw Database is for super admins only.
-admin.site.has_permission = lambda request: request.user.is_active and request.user.is_superuser
+def _database_allowed(request):
+    from apps.staffconsole import twofactor
+    return (request.user.is_active and request.user.is_superuser
+            and (not twofactor.required() or twofactor.is_passed(request)))
+
+
+admin.site.has_permission = _database_allowed
 
 # User preferences API (consumed by match-room-core.js)
 from apps.user_profile.views.settings_api import get_platform_preferences as _user_prefs_view

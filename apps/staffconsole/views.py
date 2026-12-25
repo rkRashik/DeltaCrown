@@ -24,7 +24,10 @@ from django.views.decorators.http import require_POST
 from apps.tournaments.services.clip_submission_service import client_ip
 from deltacrown.admin_callbacks import _needs_action
 
-from .models import DailyVisit
+from urllib.parse import quote
+
+from . import twofactor
+from .models import DailyVisit, StaffTwoFactor
 from .sections import BY_KEY, SECTIONS, resolve
 
 BOT_UA = re.compile(
@@ -122,12 +125,31 @@ def nav_groups(user):
     return sorted(groups.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else 99)
 
 
+def _queue_counts(user):
+    """{menu url: waiting count} for the review queues this person may work. Cached a minute per person."""
+    from django.core.cache import cache
+    from apps.tournaments.models import Registration
+
+    key = f"control:queues:{user.pk}"
+    counts = cache.get(key)
+    if counts is None:
+        pending = Registration.objects.filter(status__in=PENDING_REGISTRATION).count() if user.has_perm(BY_KEY["registrations"].perm) else 0
+        counts = {row["url"].split("?")[0]: row["count"] for row in _needs_action(pending, user)}
+        cache.set(key, counts, 60)
+    return counts
+
+
 def _chrome(request, active=""):
     """What every Control page needs for its menu."""
-    return {"nav": nav_groups(request.user), "active": active, "can_open_database": request.user.is_superuser}
+    nav = nav_groups(request.user)
+    counts = _queue_counts(request.user)
+    for _, items in nav:
+        for item in items:
+            item["count"] = counts.get(item["url"], 0)
+    return {"nav": nav, "active": active, "can_open_database": request.user.is_superuser}
 
 
-def staff_required(view):
+def staff_only(view):
     """Signed-out people go to the site sign-in; signed-in people who are not staff get a plain 404."""
     @wraps(view)
     def wrapped(request, *args, **kwargs):
@@ -135,6 +157,17 @@ def staff_required(view):
             return redirect_to_login(request.get_full_path(), reverse("account:login"))
         if not (request.user.is_active and request.user.is_staff):
             raise Http404
+        return view(request, *args, **kwargs)
+    return wrapped
+
+
+def staff_required(view):
+    """Staff only, and the authenticator-app step must be done in this session."""
+    @staff_only
+    @wraps(view)
+    def wrapped(request, *args, **kwargs):
+        if twofactor.required() and not twofactor.is_passed(request):
+            return redirect(f"{reverse('control:two_factor')}?next={quote(request.get_full_path())}")
         return view(request, *args, **kwargs)
     return wrapped
 
@@ -297,7 +330,7 @@ def section_list(request, key):
     if q and section.search:
         qs = qs.filter(reduce(or_, (Q(**{f"{f}__icontains": q}) for f in section.search)))
     page = Paginator(qs.order_by(*section.order), 25).get_page(request.GET.get("page"))
-    bulk = [a for a in section.actions if request.user.has_perm(a.perm)]
+    bulk = [a for a in section.actions if request.user.has_perm(a.perm) and not a.ask]
     rows = [{
         "pk": obj.pk,
         "url": reverse("control:section_detail", args=[key, obj.pk]),
@@ -329,8 +362,9 @@ def section_detail(request, key, pk):
         "fields": [f for f in fields if f["kind"] != "image"],
         "images": [f for f in fields if f["kind"] == "image" and f["url"]],
         "actions": actions,
-        "quick": [a for a in actions if not a.reason],
-        "needs_reason": " or ".join(f"“{a.label}”" for a in actions if a.reason),
+        "quick": [a for a in actions if not a.reason and not a.ask],
+        "needs_reason": " or ".join(f"“{a.label}”" for a in actions if a.reason and not a.ask),
+        "asks": [a for a in actions if a.ask],
         "links": [(label, url) for label, url in section.links(obj) if url],
         "database_url": _admin_change_url(obj) if request.user.is_superuser else "",
         "can_edit": bool(section.edit) and request.user.has_perm(section.perm.replace(".view_", ".change_")),
@@ -574,3 +608,89 @@ def search(request):
                     {"url": reverse("control:section_detail", args=[section.key, o.pk]),
                      "cells": [{"label": c.label, **_cell(o, c)} for c in section.columns[:3]]} for o in hits]})
     return render(request, "staffconsole/search.html", {**_chrome(request, "search"), "q": q, "groups": groups})
+
+
+
+# ── two-step sign-in ─────────────────────────────────────────────────────
+
+def _safe_next(value):
+    return value if value and (value.startswith("/control/") or value.startswith("/admin/")) and "//" not in value[1:] else reverse("control:overview")
+
+
+def _too_many_tries(user):
+    from django.core.cache import cache
+    key = f"control:2fa:tries:{user.pk}"
+    tries = cache.get(key, 0) + 1
+    cache.set(key, tries, 300)
+    return tries > 5
+
+
+@staff_only
+def two_factor(request):
+    """Set up the authenticator app the first time; afterwards, ask for a code once per session."""
+    from django.contrib import messages
+
+    nxt = _safe_next(request.GET.get("next") or request.POST.get("next"))
+    record = StaffTwoFactor.objects.filter(user=request.user).first()
+    if record is None:
+        record = StaffTwoFactor.objects.create(user=request.user, secret=twofactor.new_secret())
+    setting_up = record.confirmed_at is None
+    error = ""
+
+    if request.method == "POST":
+        if _too_many_tries(request.user):
+            error = "Too many tries. Wait five minutes, then try again."
+        else:
+            code = request.POST.get("code", "").strip()
+            step = twofactor.matching_step(record.secret, code, after=record.last_step)
+            used_recovery = not setting_up and step is None and twofactor.use_recovery_code(record, code)
+            if step is not None or used_recovery:
+                from django.core.cache import cache
+                cache.delete(f"control:2fa:tries:{request.user.pk}")
+                if step is not None:
+                    record.last_step = step
+                fields = ["last_step"]
+                codes = None
+                if setting_up:
+                    codes, record.recovery_codes = twofactor.new_recovery_codes()
+                    record.confirmed_at = timezone.now()
+                    fields += ["recovery_codes", "confirmed_at"]
+                record.save(update_fields=fields)
+                request.session.cycle_key()
+                request.session[twofactor.SESSION_KEY] = request.user.pk
+                _log_user(request, request.user, "Control: two-step sign-in set up" if setting_up else "Control: signed in with two-step code")
+                if codes:
+                    return render(request, "staffconsole/two_factor.html", {"mode": "codes", "codes": codes, "next": nxt})
+                if used_recovery:
+                    messages.warning(request, f"You used a recovery code. {len(record.recovery_codes)} left. Make new ones on Your security.")
+                return redirect(nxt)
+            error = "That code did not match. Use the newest code from your app." if setting_up else "That code did not match. Try the newest code, or a recovery code."
+
+    context = {"mode": "setup" if setting_up else "verify", "next": nxt, "error": error}
+    if setting_up:
+        context["qr"] = twofactor.qr_svg(twofactor.setup_uri(record.secret, request.user.username))
+        context["secret"] = " ".join(record.secret[i:i + 4] for i in range(0, len(record.secret), 4))
+    return render(request, "staffconsole/two_factor.html", context)
+
+
+@staff_required
+def security(request):
+    """Your own two-step sign-in: status and new recovery codes."""
+    record = StaffTwoFactor.objects.filter(user=request.user, confirmed_at__isnull=False).first()
+    codes, error = None, ""
+    if request.method == "POST" and record:
+        if _too_many_tries(request.user):
+            error = "Too many tries. Wait five minutes, then try again."
+        else:
+            step = twofactor.matching_step(record.secret, request.POST.get("code", ""), after=record.last_step)
+            if step is None:
+                error = "That code did not match. Use the newest code from your app."
+            else:
+                codes, record.recovery_codes = twofactor.new_recovery_codes()
+                record.last_step = step
+                record.save(update_fields=["recovery_codes", "last_step"])
+                _log_user(request, request.user, "Control: made new recovery codes")
+    return render(request, "staffconsole/security.html", {
+        **_chrome(request, "security"), "record": record, "codes": codes, "error": error,
+        "required": twofactor.required(),
+    })

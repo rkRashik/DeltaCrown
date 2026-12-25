@@ -24,10 +24,11 @@
       <a class="sc-nav__item sc-nav__search{% if active == 'search' %} is-active{% endif %}" href="{% url 'control:search' %}"><i class="ph ph-magnifying-glass"></i>Search</a>
       {% for group, items in nav %}
         <p class="sc-nav__group">{{ group }}</p>
-        {% for item in items %}<a class="sc-nav__item{% if active == item.key %} is-active{% endif %}" href="{{ item.url }}"{% if active == item.key %} aria-current="page"{% endif %}><i class="ph ph-{{ item.icon }}"></i>{{ item.label }}</a>{% endfor %}
+        {% for item in items %}<a class="sc-nav__item{% if active == item.key %} is-active{% endif %}" href="{{ item.url }}"{% if active == item.key %} aria-current="page"{% endif %}><i class="ph ph-{{ item.icon }}"></i>{{ item.label }}{% if item.count %}<span class="sc-nav__count" aria-label="{{ item.count }} waiting">{{ item.count }}</span>{% endif %}</a>{% endfor %}
       {% endfor %}
     </nav>
     <div class="sc-side__foot">
+      <a class="sc-nav__item{% if active == 'security' %} is-active{% endif %}" href="{% url 'control:security' %}"><i class="ph ph-lock-key"></i>Your security</a>
       {% if can_open_database %}<a class="sc-nav__item" href="{% url 'admin_entry' %}?db=1"><i class="ph ph-database"></i>Super admin (Database)</a>{% endif %}
       <a class="sc-nav__item" href="/"><i class="ph ph-arrow-square-out"></i>Open the site</a>
       <button type="button" class="sc-nav__item sc-theme" data-click="olToggleTheme"><i class="ph ph-circle-half"></i>Light or dark</button>
@@ -42,8 +43,8 @@
         <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
         <input type="search" name="q" value="{% if active == 'search' %}{{ q }}{% endif %}" placeholder="Search players, teams, payments" aria-label="Search everything">
       </form>
-      <span class="sc-user">{{ request.user.username }}</span>{% if can_open_database %}<a class="sc-role sc-role--switch" href="{% url 'admin_entry' %}?db=1" title="Open the full Database, for super admins">Super admin<i class="ph ph-arrow-up-right" aria-hidden="true"></i></a>{% else %}<span class="sc-role">Staff</span>{% endif %}
-      <form method="post" action="{% url 'account:logout' %}" class="sc-logout">{% csrf_token %}<button type="submit" class="sc-btn sc-btn--quiet"><i class="ph ph-sign-out"></i>Sign out</button></form>
+      <span class="sc-user">{{ request.user.username }}</span>{% if can_open_database %}<a class="sc-role sc-role--switch" href="{% url 'admin_entry' %}?db=1" title="Open the full Database, for super admins" aria-label="Super admin: open the Database"><span class="sc-role__text">Super admin</span><i class="ph ph-arrow-up-right sc-role__desk" aria-hidden="true"></i><i class="ph ph-database sc-role__phone" aria-hidden="true"></i></a>{% else %}<span class="sc-role">Staff</span>{% endif %}
+      <form method="post" action="{% url 'account:logout' %}" class="sc-logout">{% csrf_token %}<button type="submit" class="sc-btn sc-btn--quiet" aria-label="Sign out"><i class="ph ph-sign-out"></i><span class="sc-logout__text">Sign out</span></button></form>
     </div>
     {% if messages %}<div class="sc-toasts" role="status">{% for m in messages %}<p class="sc-toast sc-toast--{{ m.tags }}"><i class="ph ph-{% if m.level >= 40 %}warning-circle{% else %}check-circle{% endif %}"></i>{{ m }}</p>{% endfor %}</div>{% endif %}
     {% block content %}{% endblock %}

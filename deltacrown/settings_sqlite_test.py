@@ -118,3 +118,6 @@ TEAM_LEGACY_WRITE_BYPASS_ENABLED = True
 print(f"\n{'=' * 70}")
 print("TEST DATABASE: SQLite :memory:")
 print(f"{'=' * 70}\n")
+
+# Staff two-step sign-in is tested on its own; other tests sign staff in directly.
+CONTROL_REQUIRE_2FA = False

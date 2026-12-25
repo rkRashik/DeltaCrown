@@ -34,7 +34,7 @@
   {% if actions %}
   <aside class="sc-card sc-act">
     <h2>What to do</h2>
-    {% if actions %}
+    {% if quick or needs_reason %}
     <form method="post" class="sc-act__form">
       {% csrf_token %}
       <input type="hidden" name="ids" value="{{ obj.pk }}">
@@ -47,12 +47,28 @@
         <label class="sc-label" for="sc-reason">Reason <small>needed for {{ needs_reason }}; the player may see it</small></label>
         <textarea id="sc-reason" class="sc-input" name="reason" rows="3" maxlength="500"></textarea>
         <div class="sc-act__buttons">
-          {% for a in actions %}{% if a.reason %}<button class="sc-btn sc-btn--{{ a.style }}" type="submit" formaction="{% url 'control:section_action' section.key a.key %}">{{ a.label }}</button>{% endif %}{% endfor %}
+          {% for a in actions %}{% if a.reason and not a.ask %}<button class="sc-btn sc-btn--{{ a.style }}" type="submit" formaction="{% url 'control:section_action' section.key a.key %}">{{ a.label }}</button>{% endif %}{% endfor %}
         </div>
       </div>
       {% endif %}
     </form>
     {% endif %}
+    {% for a in asks %}
+    <details class="sc-act__ask">
+    <summary><span>{{ a.label }}</span><i class="ph ph-caret-down" aria-hidden="true"></i></summary>
+    <form method="post" action="{% url 'control:section_action' section.key a.key %}" class="sc-act__askform">
+      {% csrf_token %}
+      <input type="hidden" name="ids" value="{{ obj.pk }}">
+      <input type="hidden" name="next" value="{{ request.path }}">
+      <label class="sc-label" for="ask-{{ a.key }}">{{ a.ask.0 }}</label>
+      <input class="sc-input" id="ask-{{ a.key }}" name="value" inputmode="numeric" autocomplete="off" aria-describedby="ask-{{ a.key }}-hint">
+      <p class="sc-note sc-note--flush" id="ask-{{ a.key }}-hint">{{ a.ask.1 }}</p>
+      {% if a.reason %}<label class="sc-label" for="ask-{{ a.key }}-why">Reason <small>kept in the history</small></label>
+      <textarea class="sc-input" id="ask-{{ a.key }}-why" name="reason" rows="2" maxlength="500"></textarea>{% endif %}
+      <button class="sc-btn sc-btn--{{ a.style }}" type="submit">{{ a.label }}</button>
+    </form>
+    </details>
+    {% endfor %}
   </aside>
   {% endif %}
 </div>

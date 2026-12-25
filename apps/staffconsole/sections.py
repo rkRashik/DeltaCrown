@@ -8,6 +8,9 @@ from __future__ import annotations
 from dataclasses import dataclass, field
 from typing import Callable
 
+from datetime import timedelta
+
+from django.apps import apps
 from django.urls import NoReverseMatch, reverse
 from django.utils import timezone
 
@@ -28,6 +31,7 @@ class Action:
     when: Callable = lambda obj: True
     style: str = "gold"    # gold | quiet | danger
     reason: bool = False   # ask for a reason first
+    ask: tuple = ()        # (label, hint): one extra input, read from POST "value"; gets its own form on the record page
 
 
 @dataclass
@@ -182,6 +186,86 @@ def _feature(on):
     return run
 
 
+# Only super admins pass this check: nobody can be granted a permission that does not exist.
+SUPER_ADMIN = "control.super_admin"
+
+
+def _whole_number(request, *, allow_empty=False):
+    raw = request.POST.get("value", "").strip().replace(",", "")
+    if not raw and allow_empty:
+        return None
+    try:
+        return int(raw)
+    except ValueError:
+        raise ValueError("Type a whole number.")
+
+
+def _adjust_coins(request, user, reason):
+    from apps.economy.fortress_services import FortressError, fortress_airdrop, fortress_clawback
+    from apps.economy.services import wallet_for
+
+    amount = _whole_number(request)
+    if not amount or abs(amount) > 1_000_000:
+        raise ValueError("Type how many coins, from -1,000,000 to 1,000,000 (not 0). Use a minus sign to take coins away.")
+    wallet_for(user.profile)  # a player who never opened their wallet has none yet
+    try:
+        if amount > 0:
+            result = fortress_airdrop(user.username, amount, reason[:150], request.user)
+        else:
+            result = fortress_clawback(user.username, -amount, reason[:150], request.user)
+    except FortressError as exc:
+        raise ValueError(str(exc))
+    verb = f"Added {amount:,} coins to" if amount > 0 else f"Took {-amount:,} coins from"
+    return f"{verb} {user.username}. New balance: {result['new_user_balance']:,}."
+
+
+def _suspend(request, user, reason):
+    from apps.moderation.blocking import end_sessions
+    from apps.moderation.services.sanctions_service import create_sanction
+
+    _guard_account(request, user)
+    if user.is_staff and not request.user.is_superuser:
+        raise ValueError("Only a super admin can suspend a staff member.")
+    days = _whole_number(request, allow_empty=True)
+    if days is not None and not 1 <= days <= 3650:
+        raise ValueError("Days must be from 1 to 3650, or empty for a ban with no end date.")
+    ends_at = timezone.now() + timedelta(days=days) if days else None
+    create_sanction(user.profile.pk, type="suspend" if days else "ban", scope="global", reason_code="control",
+                    ends_at=ends_at, notes={"reason": reason, "by": request.user.username},
+                    issued_by=getattr(getattr(request.user, "profile", None), "pk", None))
+    end_sessions(user)  # signed out everywhere now; sign-in is refused until the end date
+    return f"{user.username} is suspended for {days} day{'s' if days != 1 else ''}." if days else f"{user.username} is banned until a moderator lifts it."
+
+
+def _reset_two_factor(request, user, reason):
+    from .models import StaffTwoFactor
+    if user.pk == request.user.pk:
+        raise ValueError("Make new recovery codes on Your security instead.")
+    if not StaffTwoFactor.objects.filter(user=user).delete()[0]:
+        raise ValueError(f"{user.username} has not set up two-step sign-in.")
+    return f"{user.username} sets up two-step sign-in again at their next visit."
+
+
+def _coins(user):
+    wallet = getattr(getattr(user, "profile", None), "dc_wallet", None)
+    return f"{int(wallet.cached_balance):,}" if wallet else "0"
+
+
+def _blocked(user):
+    from apps.moderation.blocking import active_block
+    block = active_block(user.pk)
+    if not block:
+        return "No"
+    kind, ends_at = block
+    return f"{'Suspended until ' + timezone.localtime(ends_at).strftime('%d %b %Y') if ends_at else 'Banned'}"
+
+
+def _sanction_user(sanction):
+    from apps.user_profile.models import UserProfile
+    profile = UserProfile.objects.filter(pk=sanction.subject_profile_id).select_related("user").first()
+    return profile.user if profile else None
+
+
 def _revoke_sanction(request, sanction, reason):
     from apps.moderation.services.sanctions_service import revoke_sanction
     profile = getattr(request.user, "profile", None)
@@ -332,7 +416,8 @@ SECTIONS = [
         title_path="username",
         detail=[Col("Username", "username"), Col("Email", "email"), Col("Email confirmed", "is_verified", "bool"),
                 Col("Joined", "date_joined", "date"), Col("Last sign-in", "last_login", "date"), Col("Active", "is_active", "bool"),
-                Col("Staff roles", lambda u: ", ".join(u.groups.values_list("name", flat=True)) or ("Super admin" if u.is_superuser else "None"))],
+                Col("Staff roles", lambda u: ", ".join(u.groups.values_list("name", flat=True)) or ("Super admin" if u.is_superuser else "None")),
+                Col("Coins", _coins, "mono"), Col("Suspended or banned", _blocked)],
         filters=(("is_active", "Can sign in", "is_active"),),
         actions=[
             Action("reset", "Send password link", _send_reset, "accounts.change_user",
@@ -340,6 +425,12 @@ SECTIONS = [
             Action("off", "Turn off account", _account_off, "accounts.change_user",
                    lambda u: u.is_active and not u.is_superuser, style="danger", reason=True),
             Action("on", "Turn account back on", _account_on, "accounts.change_user", lambda u: not u.is_active and not u.is_superuser),
+            Action("2fa", "Reset two-step sign-in", _reset_two_factor, SUPER_ADMIN, lambda u: u.is_staff, style="quiet"),
+            Action("coins", "Change coins", _adjust_coins, SUPER_ADMIN, lambda u: u.is_active, reason=True,
+                   ask=("Coins", "Positive adds coins from the treasury; a minus sign takes them back, e.g. -50.")),
+            Action("suspend", "Suspend or ban", _suspend, "moderation.change_moderationsanction",
+                   lambda u: u.is_active and not u.is_superuser, style="danger", reason=True,
+                   ask=("Days", "How many days. Leave empty to ban until a moderator lifts it.")),
         ],
         links=lambda u: [("Public profile", _url("user_profile:public_profile", u.username))],
         edit=("first_name", "last_name", "email", "is_verified"),
@@ -347,6 +438,9 @@ SECTIONS = [
             ("Sign-ups", "registrations", _qs("tournaments.Registration", user=lambda u: u)),
             ("Teams", "teams", _user_teams),
             ("Game passports", "passports", _qs("user_profile.GameProfile", user=lambda u: u)),
+            ("Coin history", "coins", _qs("economy.DeltaCrownTransaction", wallet__profile__user=lambda u: u)),
+            ("Sanctions", "sanctions", lambda u: apps.get_model("moderation", "ModerationSanction").objects.filter(
+                subject_profile_id__in=apps.get_model("user_profile", "UserProfile").objects.filter(user=u).values("pk"))),
         ],
     ),
     Section(
@@ -461,6 +555,20 @@ SECTIONS = [
                 Col("Starts", "starts_at", "date"), Col("Ends", "ends_at", "date"), Col("Revoked", "revoked_at", "date")],
         actions=[Action("revoke", "Lift sanction", _revoke_sanction, "moderation.change_moderationsanction",
                         lambda s: s.revoked_at is None, style="quiet", reason=True)],
+        links=lambda s: [(f"Player: {u.username}", reverse("control:section_detail", args=["users", u.pk]))] if (u := _sanction_user(s)) else [],
+    ),
+    Section(
+        key="coins", title="Coin ledger", group="Money", icon="coins",
+        model="economy.DeltaCrownTransaction", perm="economy.view_deltacrowntransaction",
+        blurb="Every coin that moved, newest first. Change a player's coins from their page under People › Users.",
+        related=("wallet__profile__user", "created_by"), order=("-created_at",),
+        search=("wallet__profile__user__username", "note"), filters=(("reason", "Kind", "reason"),),
+        columns=[Col("Player", "wallet.profile.user.username", "strong"), Col("Coins", "amount", "mono"),
+                 Col("Kind", "reason", "badge"), Col("Note", "note"), Col("When", "created_at", "date")],
+        title_path=lambda t: f"{t.amount:+,} coins #{t.pk}",
+        detail=[Col("Player", "wallet.profile.user.username"), Col("Coins", "amount", "mono"), Col("Balance after", "cached_balance_after", "mono"),
+                Col("Kind", "get_reason_display"), Col("Note", "note"), Col("By", "created_by.username"), Col("When", "created_at", "date")],
+        links=lambda t: [("Player", reverse("control:section_detail", args=["users", t.wallet.profile.user_id]))],
     ),
 ]
 

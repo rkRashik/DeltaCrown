@@ -342,6 +342,8 @@ def run(*, collect_static=False):
         "apps/organizations/migrations/0051_org_activity_and_address.py",  # Org audit log table + previous_slug/slug_changed_at (nullable/blank), additive
         "apps/staffconsole/migrations/__init__.py",  # New staff console app package
         "apps/staffconsole/migrations/0001_daily_visit.py",  # New table for the real-visitor counter: day + hashed visitor, additive
+        "apps/staffconsole/migrations/0002_staff_two_factor.py",  # New table for staff two-step sign-in secrets and hashed recovery codes, additive
+        "apps/economy/migrations/0016_fortress_clawback_action.py",  # Adds the CLAWBACK choice to the Fortress audit log; choices only, no SQL change
     }
     report["new_failures"] += [f"Unexpected migration: {name}" for name in migrations if name not in approved]
     if collect_static:

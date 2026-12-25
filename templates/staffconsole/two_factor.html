@@ -1,0 +1,48 @@
+{% load static %}<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Two-step sign-in | OwnLobby Control</title>
+  {% include "partials/ol_theme_boot.html" %}
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <script src="https://unpkg.com/@phosphor-icons/web"></script>
+  <link rel="stylesheet" href="{% static 'staffconsole/staff.css' %}?v={{ STATIC_VERSION }}">
+</head>
+<body class="sc sc-gate">
+  <main class="sc-gate__card sc-card">
+    <a class="sc-brand sc-gate__brand" href="/">{% include "partials/brand_logo.html" with surface="auto" %}<span class="sc-brand__tag">Control</span></a>
+    {% if mode == "codes" %}
+      <h1>Save your recovery codes</h1>
+      <p>If you lose your phone, each code below lets you in once. Keep them somewhere safe, like a password manager. They are shown only now.</p>
+      <ol class="sc-codes">{% for c in codes %}<li><code>{{ c }}</code></li>{% endfor %}</ol>
+      <a class="sc-btn sc-btn--gold sc-gate__go" href="{{ next }}">I saved them, continue</a>
+    {% else %}
+      {% if mode == "setup" %}
+        <h1>Turn on two-step sign-in</h1>
+        <p>Staff accounts need a code from an authenticator app (Google Authenticator, Microsoft Authenticator, 1Password or similar) once per sign-in.</p>
+        <ol class="sc-steps">
+          <li>Open your authenticator app and add an account.</li>
+          <li>Scan this code, or type the key below it.</li>
+          <li>Enter the 6-digit code the app shows.</li>
+        </ol>
+        <div class="sc-qr">{{ qr|safe }}</div>
+        <p class="sc-key"><span>Key</span><code>{{ secret }}</code></p>
+      {% else %}
+        <h1>Enter your code</h1>
+        <p>Open your authenticator app and type the 6-digit code for OwnLobby Control. Lost your phone? Use one of your recovery codes.</p>
+      {% endif %}
+      <form method="post" class="sc-gate__form" novalidate>
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ next }}">
+        <label class="sc-label" for="code">{% if mode == "setup" %}Code from the app{% else %}Code{% endif %}</label>
+        <input class="sc-input sc-gate__code" id="code" name="code" inputmode="{% if mode == 'setup' %}numeric{% else %}text{% endif %}" autocomplete="one-time-code" autofocus required maxlength="20"{% if error %} aria-invalid="true" aria-describedby="code-err"{% endif %}>
+        {% if error %}<p class="sc-field-error" id="code-err" role="alert">{{ error }}</p>{% endif %}
+        <button class="sc-btn sc-btn--gold sc-gate__go" type="submit">{% if mode == "setup" %}Turn on{% else %}Continue{% endif %}</button>
+      </form>
+    {% endif %}
+    <form method="post" action="{% url 'account:logout' %}" class="sc-gate__out">{% csrf_token %}<button type="submit" class="sc-link-btn">Sign out</button></form>
+  </main>
+</body>
+</html>
