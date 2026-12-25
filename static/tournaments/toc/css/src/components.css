@@ -134,6 +134,7 @@ button.tc-stat:hover, a.tc-stat:hover { background: var(--ws-raised); }
 fieldset.tc-field { display: grid; gap: 8px; }
 .tc-field > legend { margin-bottom: 8px; font-size: 13px; font-weight: 600; color: var(--ws-ink); }
 .tc-row__actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 6px; }
+.tc-row__actions > .tc-link + .tc-btn { margin-left: 8px; }
 .tc-table-wrap { overflow-x: auto; border: 1px solid var(--ws-border); border-radius: var(--tc-radius); background: var(--ws-surface); }
 .tc-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .tc-table th { padding: 10px 14px; border-bottom: 1px solid var(--ws-border); font-size: 13px; font-weight: 550; color: var(--ws-muted); text-align: left; white-space: nowrap; }

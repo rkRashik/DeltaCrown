@@ -47,7 +47,7 @@
   }
 
   function render() {
-    $('votes-ideas').innerHTML = [...ideas.map(([text], i) => [text, i]), ['Your own question', -1]].map(([text, i]) => `<button type="button" class="tc-btn is-sm is-quiet" data-click="TOC.votes.add" data-click-args="[${i}]" ${questions.length >= MAX.questions ? 'disabled' : ''}><i data-lucide="plus" aria-hidden="true"></i>${text}</button>`).join('');
+    $('votes-ideas').innerHTML = [...ideas.map(([text], i) => [text, i]), ['Your own question', -1]].map(([text, i]) => `<button type="button" class="tc-btn is-sm" data-click="TOC.votes.add" data-click-args="[${i}]" ${questions.length >= MAX.questions ? 'disabled' : ''}><i data-lucide="plus" aria-hidden="true"></i>${text}</button>`).join('');
     $('votes-questions').innerHTML = questions.map((question, i) => {
       const votes = question.total_votes || 0;
       return `<section class="tc-card tc-form" data-question="${i}">

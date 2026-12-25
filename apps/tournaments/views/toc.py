@@ -255,6 +255,8 @@ class TOCView(LoginRequiredMixin, TemplateView):
                         pass
                     else:
                         links.append({'label': 'Google Form', 'url': form_url})
+                        if is_solo and ctx['status'] == Tournament.REGISTRATION_OPEN:
+                            ctx['workspace_import_url'] = reverse('toc:response_import', kwargs={'slug': t.slug})
                 ctx['workspace_registration_links'] = links
                 if ctx['status'] == Tournament.REGISTRATION_OPEN:
                     ctx['workspace_invitation'] = f"Join {t.name} on OwnLobby.\n{public_url}"

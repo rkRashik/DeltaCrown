@@ -46,7 +46,7 @@
         </ul>
     </section>
     {% endif %}
-    {% if importable and not sign_up_closed %}<div class="tc-savebar"><label class="tc-check-label"><input type="checkbox" class="tc-check" name="confirm" checked>Confirm their places now</label><button type="submit" name="step" value="import" class="tc-btn tc-btn-primary">Import {{ importable }} players</button></div>{% endif %}
+    {% if importable and not sign_up_closed %}<div class="tc-savebar"><label class="tc-check-label"><input type="checkbox" class="tc-check" name="confirm" checked>Confirm their places now</label><button type="submit" name="step" value="import" class="tc-btn tc-btn-primary">Import {{ importable }} player{{ importable|pluralize }}</button></div>{% endif %}
 </form>
 {% elif solo %}
 <div class="tc-split">

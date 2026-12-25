@@ -134,6 +134,7 @@ button.tc-tie:hover { border-color: var(--ws-accent); }
 .tc-options .tc-option { padding: 13px 18px; border-top: 1px solid var(--ws-border); }
 .tc-option:has(input:disabled) { cursor: default; opacity: .6; }
 .tc-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.tc-hint + .tc-chips { margin-top: 8px; }
 .tc-chips label { position: relative; }
 .tc-chips input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: pointer; }
 .tc-chips span { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 6px 14px; border: 1px solid var(--ws-border); border-radius: 999px; font-size: 14px; color: var(--ws-muted); }
