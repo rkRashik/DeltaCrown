@@ -37,7 +37,7 @@
     const tag = m.href ? 'a' : 'div';
     const label = `${m.code}: ${(m.a && (m.a.name || m.a.tbd)) || ''} against ${(m.b && (m.b.name || m.b.tbd)) || ''}`;
     return `<${tag} class="olb-m${opts.final ? ' is-fin' : ''}${mine ? ' is-mine' : ''}"${m.href ? ` href="${esc(m.href)}"` : ''}${opts.id ? ` id="${opts.id}"` : ''} data-names="${esc(names)}" aria-label="${esc(label)}">
-      <div class="olb-mh"><b>${opts.final ? I.cup(15) : ''}${esc(m.code)} · ${esc(m.bo)}</b>${st}</div>
+      <div class="olb-mh"><b>${opts.final ? I.cup(15) : ''}${esc(m.code)}${m.bo && m.bo !== 'BO1' ? ' · ' + esc(m.bo) : ''}</b>${st}</div>
       ${row(m.a, show ? m.sa : null, cls(1))}${row(m.b, show ? m.sb : null, cls(2))}
       ${opts.next && m.next ? `<div class="olb-nx">${I.arrow}<span>${esc(m.next)}</span></div>` : ''}</${tag}>`;
   }

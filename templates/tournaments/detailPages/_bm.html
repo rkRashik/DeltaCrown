@@ -3,7 +3,7 @@
   {% if m.slots %}{% for sl in m.slots %}<span class="dx-bm__r">{% dx_av sl.name sl.image 20 %}<span class="nm">{{ sl.name|default:'TBD' }}</span></span>{% endfor %}{% else %}<span class="dx-bm__r">{% dx_av '' '' 20 %}<span class="nm">TBD</span></span><span class="dx-bm__r">{% dx_av '' '' 20 %}<span class="nm">TBD</span></span>{% endif %}</div>
 {% else %}{% with d=m.dx %}
 <a class="dx-bm t-{{ d.tone }}{% if d.mine %} is-mine{% endif %}" href="{{ d.href }}">
-  <span class="dx-bm__h"><span>{{ d.stage }} · {{ d.bo }}</span><span class="t">{% if d.tone == 'live' %}<span class="dx-dot is-pulse t-live" aria-hidden="true"></span>{% endif %}{{ d.short }}</span></span>
+  <span class="dx-bm__h"><span>{{ d.stage }}{% if d.bo %} · {{ d.bo }}{% endif %}</span><span class="t">{% if d.tone == 'live' %}<span class="dx-dot is-pulse t-live" aria-hidden="true"></span>{% endif %}{{ d.short }}</span></span>
   <span class="dx-bm__r{% if d.winner == 2 %} is-lose{% endif %}">{% dx_av m.team1_name m.team1_logo_url 20 %}<span class="nm">{{ m.team1_name|default:'TBD' }}</span>{% if d.me1 %}<span class="dx-you">You</span>{% endif %}<b class="num">{% if d.scores %}{{ d.scores.0 }}{% endif %}</b></span>
   <span class="dx-bm__r{% if d.winner == 1 %} is-lose{% endif %}">{% dx_av m.team2_name m.team2_logo_url 20 %}<span class="nm">{{ m.team2_name|default:'TBD' }}</span>{% if d.me2 %}<span class="dx-you">You</span>{% endif %}<b class="num">{% if d.scores %}{{ d.scores.1 }}{% endif %}</b></span>
 </a>
