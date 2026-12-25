@@ -192,7 +192,7 @@
     return `<${match ? `button type="button" data-click="TOC.brackets.openMatch" data-click-args="[${match.id}]"` : 'div'} class="tc-tie">${side(1)}${side(2)}${label}</${match ? 'button' : 'div'}>`;
   }
 
-  const openMatch = (id) => { TOC.navigate('matches'); setTimeout(() => TOC.matches?.selectMatch(id), 300); };
+  const openMatch = (id) => { TOC.navigate('matches'); setTimeout(() => TOC.matches?.open(id), 300); };
 
   function swissView() {
     return `<div class="tc-split"><div class="tc-stack">${byRound(bracket.nodes || []).reverse().map(([round, items]) => `<section class="tc-panel"><div class="tc-panel__head"><h2>Round ${round}</h2></div><div class="tc-ties">${items.map(tie).join('')}</div></section>`).join('')}</div>

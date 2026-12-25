@@ -4556,9 +4556,9 @@ const HubEngine = (() => {
     let mapsHtml = '';
     if (gs.length > 0) {
       gs.forEach((g, i) => {
-        const mapName = g.map_name || `Map ${i + 1}`;
-        const p1r = g.p1_score ?? g.team1_rounds ?? 0;
-        const p2r = g.p2_score ?? g.team2_rounds ?? 0;
+        const mapName = g.map_name || g.map || `Map ${i + 1}`;
+        const p1r = g.p1_score ?? g.team1_rounds ?? g.p1 ?? 0;
+        const p2r = g.p2_score ?? g.team2_rounds ?? g.p2 ?? 0;
         const p1Win = p1r > p2r;
         mapsHtml += `
           <div class="flex items-center justify-between px-5 py-3 ${i % 2 === 0 ? 'bg-white/[0.02]' : ''}">

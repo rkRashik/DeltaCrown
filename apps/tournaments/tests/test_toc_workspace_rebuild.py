@@ -11,6 +11,9 @@ from apps.games.models import Game
 from apps.tournaments.models import (
     Group, GroupStage, GroupStanding, Match, Registration, StaffRole, Tournament, TournamentStaffAssignment,
 )
+from apps.tournaments.models.dispute import DisputeRecord
+from apps.tournaments.models.result_submission import MatchResultSubmission
+from apps.tournaments.services.evidence_flagging import _extracted_p1_p2
 
 pytestmark = pytest.mark.django_db
 User = get_user_model()
@@ -124,3 +127,85 @@ def test_a_head_admin_cannot_delete_the_event(event, organizer):
     assert head.get(URL + "settings/").status_code == 200
     assert head.post(URL + "settings/danger/delete/", {"confirm_slug": event.slug}, format="json").status_code == 403
     assert Tournament.objects.filter(pk=event.pk).exists()
+
+
+# ── Matches ─────────────────────────────────────────────────────────────
+
+
+def _match(event, number=1, **fields):
+    one, two = _user(f"rebuild_m{number}a"), _user(f"rebuild_m{number}b")
+    return Match.objects.create(**{
+        "tournament": event, "round_number": 1, "match_number": number, "state": "scheduled", "participant1_id": one.id,
+        "participant2_id": two.id, "participant1_name": one.username, "participant2_name": two.username, **fields,
+    })
+
+
+def _sent(match, side, score_for, score_against):
+    user_id = match.participant1_id if side == 1 else match.participant2_id
+    return MatchResultSubmission.objects.create(
+        match=match, submitted_by_user_id=user_id, submitted_by_team_id=user_id, proof_screenshot_url="https://example.com/shot.png",
+        raw_result_payload={"side": side, "score_for": score_for, "score_against": score_against},
+    )
+
+
+def _score(api, match, **body):
+    return api.post(f"{URL}matches/{match.id}/score/", body, format="json")
+
+
+def test_the_organizer_can_start_a_match_nobody_checked_in_for(api, event):
+    match = _match(event)
+    assert api.post(f"{URL}matches/{match.id}/mark-live/").json()["state"] == "live"
+    empty = Match.objects.create(tournament=event, round_number=1, match_number=2, state="scheduled")
+    assert api.post(f"{URL}matches/{empty.id}/mark-live/").status_code == 400
+
+
+def test_a_series_is_saved_game_by_game_and_ends_with_the_deciding_one(api, event):
+    match = _match(event, best_of=3)
+    assert _score(api, match, games=[{"p1": 13, "p2": 7, "map": "Ascent"}]).status_code == 200
+    match.refresh_from_db()
+    assert (match.state, match.participant1_score, match.participant2_score, match.winner_id) == ("live", 1, 0, None)
+    assert match.game_scores == [{"game": 1, "p1": 13, "p2": 7, "winner_slot": 1, "map": "Ascent"}]
+
+    assert _score(api, match, games=[{"p1": 13, "p2": 13}]).status_code == 400
+    assert _score(api, match, games=[{"p1": 1, "p2": 0}] * 3).status_code == 400  # decided after two
+    assert _score(api, match, games=[{"p1": 13, "p2": 7}, {"p1": 4, "p2": 13}, {"p1": 9, "p2": 13}]).status_code == 200
+    match.refresh_from_db()
+    assert (match.state, match.participant1_score, match.participant2_score, match.winner_id) == ("completed", 1, 2, match.participant2_id)
+    assert _score(api, match, games=[{"p1": 13, "p2": 7}]).status_code == 400  # would leave a finished match undecided
+
+
+def test_the_official_result_settles_what_the_players_sent(api, event):
+    match = _match(event, state="disputed")
+    first, second = _sent(match, 1, 3, 1), _sent(match, 2, 2, 1)
+    complaint = DisputeRecord.objects.create(submission=second, opened_by_user_id=match.participant2_id, reason_code="score_mismatch", status="open")
+    assert _score(api, match, participant1_score=3, participant2_score=1, potm=2).status_code == 200
+    for row in (first, second, complaint):
+        row.refresh_from_db()
+    assert first.status == second.status == "finalized" and complaint.status not in ("open", "under_review")
+    # the pick travels back to the page, so saving again does not lose it
+    assert api.get(f"{URL}matches/{match.id}/detail/").json()["match"]["lobby_info"]["potm"] == 2
+
+
+def test_a_match_that_was_started_again_still_opens(api, event):
+    match = _match(event, state="live")
+    _sent(match, 1, 3, 0)
+    assert api.post(f"{URL}matches/{match.id}/reset/", {"confirm_reset": True, "confirmation_text": "reset"}, format="json").status_code == 200
+    detail = api.get(f"{URL}matches/{match.id}/detail/")
+    assert detail.status_code == 200 and not detail.json()["submissions"]
+    assert [(row["score_for"], row["score_against"]) for row in detail.json()["archived_submissions"]] == [(3, 0)]
+    # nothing was sent for this attempt, so there is nothing to dispute
+    assert api.post(f"{URL}matches/{match.id}/verify/", {"action": "dispute", "notes": "x"}, format="json").status_code == 400
+
+
+def test_match_filters_keep_their_real_numbers(api, event):
+    for number, state in enumerate(("scheduled", "scheduled", "live", "disputed", "pending_result"), 1):
+        _match(event, number, state=state)
+    answer = api.get(URL + "matches/?state=disputed,pending_result").json()
+    assert answer["state_counts"] == {"scheduled": 2, "live": 1, "disputed": 1, "pending_result": 1}
+    assert {row["state"] for row in answer["matches"]} == {"disputed", "pending_result"}
+
+
+def test_a_zero_read_from_a_screenshot_is_a_score():
+    assert _extracted_p1_p2({"participant1_score": 0, "participant2_score": 3}) == (0, 3)
+    assert _extracted_p1_p2({"home_score": 2, "away_score": 0}) == (2, 0)
+    assert _extracted_p1_p2({}) == (None, None)

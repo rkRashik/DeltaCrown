@@ -107,10 +107,16 @@
       <div class="tc-field"><label for="schedule-when">Starts at</label><input id="schedule-when" name="when" type="datetime-local" class="tc-input" required value="${item.time}"><p class="tc-hint">${esc(ZONE)} time</p></div>${tell}</form>`,
     '<div class="tc-row__actions"><button type="submit" form="schedule-one" class="tc-btn tc-btn-primary">Save time</button></div>');
   }
+  /** The same sheet, opened from the Matches screen. */
+  async function openFor(matchId) {
+    await refresh();
+    const item = data && items().find((one) => one.id === matchId);
+    if (item?.open) openTime(item.ref); else TOC.toast('Only a match that has not started can get a new time.', 'warning');
+  }
   async function saveTime(ref) {
     const form = new FormData($('schedule-one'));
     const item = items().find((one) => one.ref === ref);
-    if (await act(api.post('schedule/plan-fixture/', { items: [{ ...item.send, scheduled_time: form.get('when') }], notify_participants: !!form.get('tell') }), 'Time saved.')) { TOC.drawer.close(); return refresh(); }
+    if (await act(api.post('schedule/plan-fixture/', { items: [{ ...item.send, scheduled_time: form.get('when') }], notify_participants: !!form.get('tell') }), 'Time saved.')) { TOC.drawer.close(); TOC.matches?.refresh(); return refresh(); }
   }
 
   /* ── Move many at once ────────────────────────────────────── */
@@ -283,6 +289,6 @@
   $('schedule-find').addEventListener('input', () => data && renderDays(items()));
   plan.addEventListener('input', () => count());
 
-  TOC.schedule = { refresh, openTime, saveTime, openMove, move, openPlan, closePlan, fillTimes, savePlan, remind, saveRequests };
+  TOC.schedule = { refresh, openTime, openFor, saveTime, openMove, move, openPlan, closePlan, fillTimes, savePlan, remind, saveRequests };
   TOC.screen('schedule', refresh);
 })();

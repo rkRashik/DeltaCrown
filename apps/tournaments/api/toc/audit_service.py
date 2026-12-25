@@ -93,7 +93,6 @@ ACTIVITY_TEXT = {
     "match-forfeit": "Gave a walkover",
     "match-add-note": "Added a match note",
     "match-media": "Added match evidence",
-    "match-series-game": "Saved a game in a series",
     "match-evidence-action": "Reviewed match evidence",
     "match-submission-scan": "Read a score from a screenshot",
     "dispute-resolve": "Settled a dispute",

@@ -297,55 +297,6 @@ class InvalidLifecycleTransitionTests(TestCase):
         self.assertEqual(err["current_status"], "completed")
 
 
-class StagedOverrideLifecycleTests(TestCase):
-    """Staged override → verify_result pipeline."""
-
-    def test_staged_override_sets_result_status(self):
-        from django.test import RequestFactory
-        from apps.tournaments.api.toc.matches import MatchEvidenceActionView
-
-        factory = RequestFactory()
-        request = factory.post("/")
-        request.data = {
-            "action": "override_score",
-            "participant1_score": 2,
-            "participant2_score": 1,
-            "note": "Admin override",
-        }
-        request.user = MagicMock(id=1, username="admin", is_staff=True)
-
-        view = MatchEvidenceActionView()
-        view.tournament = MagicMock()
-        view.kwargs = {}
-
-        # We only test the action routing — mock the match + workflow save.
-        lobby_info = {}
-        match = MagicMock()
-        match.id = 1
-        match.participant1_id = 10
-        match.participant2_id = 20
-        match.lobby_info = lobby_info
-
-        with patch("apps.tournaments.models.match.Match.objects.get", return_value=match):
-            from apps.tournaments.api.toc.matches import MatchEvidenceActionView as V
-            # Stub internal helpers
-            with patch.object(V, "post", side_effect=None):
-                pass  # skip actual POST — too many deps to mock cleanly
-
-        # Direct service call to verify staged override writing.
-        # The full pipeline is covered by integration tests in test_post_finalization.py.
-        staged = {
-            "participant1_score": 2,
-            "participant2_score": 1,
-            "note": "test",
-            "by_user_id": 1,
-            "by_username": "admin",
-            "staged_at": timezone.now().isoformat(),
-        }
-        self.assertIn("participant1_score", staged)
-        self.assertIn("staged_at", staged)
-
-
 class EvidenceSummaryScoreFieldTests(TestCase):
     """Regression: _sub_summary reads scores from raw_result_payload, not model attrs."""
 

@@ -5464,8 +5464,8 @@ class HubStandingsAPIView(LoginRequiredMixin, View):
                     raw_gs = []
                 for g in raw_gs:
                     is_p1 = (pid == m.participant1_id)
-                    rw = g.get('team1_rounds', 0) if is_p1 else g.get('team2_rounds', 0)
-                    rl = g.get('team2_rounds', 0) if is_p1 else g.get('team1_rounds', 0)
+                    r1, r2 = g.get('team1_rounds', g.get('p1', 0)), g.get('team2_rounds', g.get('p2', 0))
+                    rw, rl = (r1, r2) if is_p1 else (r2, r1)
                     entry['round_wins'] += rw or 0
                     entry['round_losses'] += rl or 0
 

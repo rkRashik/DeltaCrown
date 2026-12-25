@@ -102,7 +102,6 @@ class TOCMatchesService:
         from apps.tournaments.services.match_read_model import MatchReadModel
         read_model = MatchReadModel.for_tournament(tournament)
         canonical_views = read_model.filter(
-            state=state if state else None,
             stage=stage if stage else None,
             round_number=int(round_number) if round_number else None,
             search=search if search else None,
@@ -122,9 +121,11 @@ class TOCMatchesService:
 
         state_counts = {
             str(row.get('state') or ''): int(row.get('count') or 0)
-            for row in qs.values('state').annotate(count=Count('id'))
+            for row in qs.order_by().values('state').annotate(count=Count('id'))
             if row.get('state')
         }
+        if state:  # after the counts, so every filter button keeps its number
+            qs = qs.filter(state__in=state.split(','))
 
         qs = qs.only(
             'id',
@@ -328,12 +329,24 @@ class TOCMatchesService:
         football_stats: Optional[Dict[str, Any]] = None,
         admin_note: str = "",
         potm: Optional[int] = None,
+        games: Optional[list] = None,
     ) -> Dict[str, Any]:
         # Lock the feeder row so two concurrent corrections serialize (the second sees the first's winner).
         match = Match.objects.select_for_update().get(pk=match_id, tournament=tournament)
         previous_state = match.state
         previous_winner_id = match.winner_id
         normalized_winner_side = cls._normalize_winner_side(winner_side)
+        if games is not None:
+            match.game_scores, (p1_score, p2_score) = cls._clean_games(match, games)
+            if max(p1_score, p2_score) <= match.best_of // 2:
+                if previous_state in (Match.COMPLETED, Match.FORFEIT):
+                    raise ValueError('These games leave the series undecided. Add the deciding game.')
+                if match.state in (Match.SCHEDULED, Match.CHECK_IN, Match.READY):
+                    cls._start(match)
+                match.participant1_score, match.participant2_score = p1_score, p2_score
+                match.save()
+                cls._record_organizer_action(match, 'organizer_games', f'Series score {p1_score}-{p2_score} saved.', user_id)
+                return cls._serialize_match(match)
         try:
             actor_username = cls._resolve_username(user_id)
             updated = MatchService.organizer_override_score(
@@ -394,11 +407,38 @@ class TOCMatchesService:
                 info.pop('potm', None)
             updated.lobby_info = info
             updated.save(update_fields=['lobby_info'])
+        submissions = list(MatchResultSubmission.objects.filter(match=updated, is_archived=False))
+        cls._settle_submissions(updated, submissions, user_id, admin_note)
         detail = f'Result {p1_score}-{p2_score} recorded.'
         if admin_note:
             detail += ' Reason: ' + str(admin_note).strip()[:500]
         cls._record_organizer_action(updated, 'organizer_result', detail, user_id)
         return cls._serialize_match(updated)
+
+    @staticmethod
+    def _clean_games(match: Match, games: Any):
+        """Per-game scores in the shape ``Match.game_scores`` documents, and the games each side won."""
+        if match.best_of < 2:
+            raise ValueError('This match is a single game.')
+        if not isinstance(games, list) or not 1 <= len(games) <= match.best_of:
+            raise ValueError(f'Enter 1 to {match.best_of} games.')
+        rows, wins = [], [0, 0]
+        for number, game in enumerate(games, 1):
+            try:
+                p1, p2 = int(game['p1']), int(game['p2'])
+            except (KeyError, TypeError, ValueError):
+                raise ValueError(f'Enter both scores for game {number}.')
+            if not (0 <= p1 <= 999 and 0 <= p2 <= 999):
+                raise ValueError(f'The score of game {number} must be between 0 and 999.')
+            if p1 == p2:
+                raise ValueError(f'Game {number} cannot end level.')
+            if max(wins) > match.best_of // 2:
+                raise ValueError(f'The series was already decided before game {number}.')
+            slot = 1 if p1 > p2 else 2
+            wins[slot - 1] += 1
+            rows.append({'game': number, 'p1': p1, 'p2': p2, 'winner_slot': slot,
+                         'map': str(game.get('map') or '').strip()[:60]})
+        return rows, wins
 
     @staticmethod
     def _persist_football_stats(match: Match, payload: Any, *, user_id: int) -> None:
@@ -463,15 +503,19 @@ class TOCMatchesService:
     @classmethod
     def mark_live(cls, match_id: int, tournament: Tournament) -> Dict[str, Any]:
         match = Match.objects.get(pk=match_id, tournament=tournament)
+        return cls._serialize_match(cls._start(match))
+
+    @staticmethod
+    def _start(match: Match) -> Match:
+        """The organizer may start a match without waiting for check-in."""
+        if not (match.participant1_id and match.participant2_id):
+            raise ValueError('Both sides must be known before the match can start.')
+        if match.state in (Match.SCHEDULED, Match.CHECK_IN):
+            match.state = Match.READY
         try:
-            updated = MatchService.transition_to_live(match)
-        except (AttributeError, TypeError) as exc:
-            logger.warning('transition_to_live unavailable (%s), using fallback', exc)
-            match.state = Match.LIVE
-            match.started_at = timezone.now()
-            match.save(update_fields=['state', 'started_at'])
-            updated = match
-        return cls._serialize_match(updated)
+            return MatchService.transition_to_live(match)
+        except ValidationError as exc:
+            raise ValueError('This match cannot be started now.') from exc
 
     # ── S6-B4/B5: Pause / Resume (Match Medic) ───────────────
 
@@ -925,6 +969,7 @@ class TOCMatchesService:
                 ),
                 'submitted_by_team_id': s.submitted_by_team_id,
                 'side': side,
+                'game_number': s.game_number,
                 'score_for': score_for,
                 'score_against': score_against,
                 'raw_result_payload': payload,
@@ -1050,8 +1095,8 @@ class TOCMatchesService:
                 'submitted_by_team_id': s.submitted_by_team_id,
                 'side': (1 if s.submitted_by_team_id == match.participant1_id
                          else (2 if s.submitted_by_team_id == match.participant2_id else None)),
-                'score_for': int(s.score_for) if s.score_for is not None else None,
-                'score_against': int(s.score_against) if s.score_against is not None else None,
+                'score_for': (s.raw_result_payload or {}).get('score_for'),
+                'score_against': (s.raw_result_payload or {}).get('score_against'),
                 'screenshot_url': primary_url,
                 'status': s.status,
                 'submitted_at': s.submitted_at.isoformat() if s.submitted_at else None,
@@ -1084,34 +1129,11 @@ class TOCMatchesService:
         except Exception:
             pass
 
-        # B3 — Expose workflow result_status so FE can gate Verify Result.
-        workflow_result_status = ""
-        try:
-            from apps.tournaments.views.match_room import WORKFLOW_KEY
-            wf_li = match.lobby_info if isinstance(match.lobby_info, dict) else {}
-            wf_dict = wf_li.get(WORKFLOW_KEY) or {}
-            workflow_result_status = str(wf_dict.get("result_status") or "")
-        except Exception:
-            pass
-
-        # Staged override info (so FE can show "staged score" UI).
-        staged_override: dict = {}
-        try:
-            from apps.tournaments.views.match_room import WORKFLOW_KEY as _WK
-            _wf = (match.lobby_info or {}).get(_WK) or {}
-            _so = _wf.get("staged_override")
-            if isinstance(_so, dict):
-                staged_override = {
-                    "participant1_score": _so.get("participant1_score"),
-                    "participant2_score": _so.get("participant2_score"),
-                    "staged_at": _so.get("staged_at"),
-                    "by_username": _so.get("by_username"),
-                }
-        except Exception:
-            pass
-
         match_row = cls._serialize_match(match, canonical_view=_detail_canonical_view, tournament=tournament)
         cls._add_display_identities(tournament, [match_row])
+        if match.bracket_id:
+            from apps.tournaments.services.bracket_view_model import match_codes
+            match_row['match_code'] = match_codes(tournament).get(match.id, '')
         return {
             'match': match_row,
             'submissions': subs_data,
@@ -1126,9 +1148,6 @@ class TOCMatchesService:
             'evidence_timeline': evidence_timeline,
             # P3 — Archived submissions (previous match attempts after reset).
             'archived_submissions': archived_subs_data,
-            # B3 — Workflow state for FE gating of Verify Result button.
-            'workflow_result_status': workflow_result_status,
-            'staged_override': staged_override,
         }
 
     @classmethod
@@ -1284,35 +1303,35 @@ class TOCMatchesService:
             previous_winner_id=previous_winner_id,
         )
 
-        # Mark submissions finalized
+        cls._settle_submissions(match, submissions, user_id, notes)
+
+        return {
+            'status': 'confirmed',
+            'match': cls._serialize_match(match),
+        }
+
+    @staticmethod
+    def _settle_submissions(match, submissions, user_id, notes):
+        """An official score closes what the players sent and any open score mismatch."""
+        from apps.tournaments.services.dispute_service import DisputeService
+
         for s in submissions:
             if s.status not in ('rejected', 'finalized'):
                 s.status = MatchResultSubmission.STATUS_FINALIZED
                 s.finalized_at = timezone.now()
                 s.organizer_notes = notes or s.organizer_notes
                 s.save(update_fields=['status', 'finalized_at', 'organizer_notes'])
-
-        from apps.tournaments.services.dispute_service import DisputeService
-
-        DisputeService.close_score_mismatch(match, user_id, notes or "Organizer verified the official score.")
-
-        # Audit log
-        for s in submissions:
             ResultVerificationLog.objects.create(
                 submission=s,
                 step=ResultVerificationLog.STEP_FINALIZATION,
                 status=ResultVerificationLog.STATUS_SUCCESS,
                 details={
-                    'final_score': f'{p1_score}–{p2_score}',
+                    'final_score': f'{match.participant1_score}–{match.participant2_score}',
                     'notes': notes,
                 },
                 performed_by_id=user_id,
             )
-
-        return {
-            'status': 'confirmed',
-            'match': cls._serialize_match(match),
-        }
+        DisputeService.close_score_mismatch(match, user_id, notes or "Organizer verified the official score.")
 
     @classmethod
     def _sync_bracket_progression_if_needed(
@@ -1350,6 +1369,8 @@ class TOCMatchesService:
     @classmethod
     def _action_dispute(cls, match, submissions, user_id, notes, reason_code):
         """Open a dispute against the latest submission."""
+        if not submissions:
+            raise ValueError('No player has sent a result for this match, so there is nothing to dispute.')
         match.state = Match.DISPUTED if hasattr(Match, 'DISPUTED') else 'disputed'
         match.save(update_fields=['state'])
 
@@ -1586,36 +1607,16 @@ class TOCMatchesService:
 
     @staticmethod
     def _safe_game_scores(m):
-        """
-        Always return a normalised list of game-score dicts for the frontend.
-        Handles dict-with-maps format, list format, string, or None.
-        """
-        import json as _json
-        raw = getattr(m, 'game_scores', None)
-        if raw is None:
-            return []
-        if isinstance(raw, str):
-            try:
-                raw = _json.loads(raw)
-            except (ValueError, TypeError):
-                return []
+        """Per-game scores as ``[{game, p1, p2, map}]``, also for results imported as ``{"maps": [...]}``."""
+        raw = m.game_scores
         if isinstance(raw, dict):
-            maps = raw.get('maps', [])
-            if not isinstance(maps, list):
-                return []
-            result = []
-            for i, mp in enumerate(maps):
-                result.append({
-                    'game': i + 1,
-                    'map_name': mp.get('map_name', ''),
-                    'p1_score': mp.get('team1_rounds', 0),
-                    'p2_score': mp.get('team2_rounds', 0),
-                    'winner_side': mp.get('winner_side', 0),
-                })
-            return result
-        if isinstance(raw, list):
-            return raw
-        return []
+            raw = raw.get('maps')
+        return [{
+            'game': number,
+            'p1': game.get('p1', game.get('team1_rounds', 0)),
+            'p2': game.get('p2', game.get('team2_rounds', 0)),
+            'map': game.get('map') or game.get('map_name') or '',
+        } for number, game in enumerate(raw, 1) if isinstance(game, dict)] if isinstance(raw, list) else []
 
     @staticmethod
     def _resolve_username(user_id: int) -> str:
@@ -1829,6 +1830,7 @@ class TOCMatchesService:
                     if isinstance(lobby.get('football_stats'), dict)
                     else None
                 ),
+                'potm': lobby.get('potm'),
                 # Battle Royale lobby session metadata — needed by the TOC
                 # BR score-entry grid to identify, label, and group sessions.
                 'br_session': bool(lobby.get('br_session')),
