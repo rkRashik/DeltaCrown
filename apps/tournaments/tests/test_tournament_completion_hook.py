@@ -141,7 +141,7 @@ class TestMaybeFinalizeTournament:
         t.refresh_from_db()
         assert finalized is False
         assert t.status == Tournament.LIVE
-        assert reason and 'incomplete' in reason.lower()
+        assert reason and 'not finished' in reason.lower()
 
     def test_idempotent_when_already_completed(self, organizer, game):
         t = _make_live_tournament(organizer, game, slug='finalize-svc-3')

@@ -317,7 +317,7 @@ class TestOL005NoEarlyFinalization:
         Match.objects.create(tournament=t, round_number=1, match_number=1, state=Match.COMPLETED, participant1_id=1, participant2_id=2,
                              participant1_score=2, participant2_score=0, winner_id=1, loser_id=2, lobby_info={'group_id': 1})
         ok, reason = TournamentLifecycleService.can_transition(t, Tournament.COMPLETED)
-        assert not ok and 'playoff' in reason.lower()
+        assert not ok and 'knockout bracket' in reason.lower()
 
 
 @pytest.mark.django_db
