@@ -24,14 +24,6 @@
         </div>
         <aside class="tc-stack">
             <section class="tc-panel">
-                <div class="tc-panel__head"><h2>Prize money</h2></div>
-                <div id="payments-pool"><div class="tc-skel"><i></i><i></i></div></div>
-            </section>
-            <section class="tc-panel">
-                <div class="tc-panel__head"><h2>Special prizes</h2><button type="button" class="tc-link" data-click="TOC.payments.newBounty"><i data-lucide="plus" aria-hidden="true"></i>Add</button></div>
-                <div id="payments-bounties" class="tc-rows tc-panel__list"><div class="tc-skel"><i></i><i></i></div></div>
-            </section>
-            <section class="tc-panel">
                 <div class="tc-panel__head"><h2>Note for reviewers</h2><p>Only staff see this. Players see the steps you set in Settings.</p></div>
                 {% if 'full_access' in user_capabilities or 'edit_settings' in user_capabilities %}
                 <form class="tc-panel__body tc-form" data-toc-payment-note>

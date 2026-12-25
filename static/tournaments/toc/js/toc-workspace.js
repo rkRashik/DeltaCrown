@@ -21,6 +21,7 @@ window.lucide?.createIcons();
         mark(menu.querySelectorAll('.toc-nav-btn'), (link) => link === current);
         mark(all('.tc-pills a'), (link) => link.dataset.tabLink === tab);
         mark(all('.tc-bottom a'), (link) => link.dataset.workspaceGroup === group);
+        mark([toggle], () => !document.querySelector('.tc-bottom a[aria-current]'));
         all('[data-workspace-section]').forEach((el) => el.toggleAttribute('data-open', el === section));
         all('[data-workspace-pills]').forEach((el) => { el.hidden = el.dataset.workspacePills !== group; });
         document.querySelector('.tc-pills:not([hidden]) [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });

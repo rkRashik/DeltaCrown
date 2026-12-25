@@ -1213,6 +1213,20 @@ class BracketService:
         return participants
     
     @staticmethod
+    def _advance_free_rounds(first_round) -> None:
+        """A bye has no match to complete, so its player moves into round 2 when the bracket is made."""
+        for node in first_round:
+            if not (node.is_bye and node.parent_node_id):
+                continue
+            player = node.participant1_id or node.participant2_id
+            node.winner_id = player
+            node.save(update_fields=['winner_id'])
+            slot = node.parent_slot
+            setattr(node.parent_node, f'participant{slot}_id', player)
+            setattr(node.parent_node, f'participant{slot}_name', node.participant1_name or node.participant2_name)
+            node.parent_node.save(update_fields=[f'participant{slot}_id', f'participant{slot}_name'])
+
+    @staticmethod
     def _bracket_order(size: int) -> List[int]:
         """Seeds in slot order (1, 8, 4, 5, 2, 7, 3, 6 for 8): seeds 1 and 2 can only meet in the final."""
         order = [1]
@@ -1376,16 +1390,7 @@ class BracketService:
         # Link parent/child relationships
         BracketService._link_single_elimination_nodes(nodes_by_position, bracket_size, total_rounds)
 
-        # A bye has no match to complete, so move that player into round 2 now.
-        for node in [n for n in nodes_by_position.values() if n.is_bye and n.parent_node_id]:
-            player = node.participant1_id or node.participant2_id
-            node.winner_id = player
-            node.save(update_fields=['winner_id'])
-            slot = node.parent_slot
-            setattr(node.parent_node, f'participant{slot}_id', player)
-            setattr(node.parent_node, f'participant{slot}_name',
-                    node.participant1_name or node.participant2_name)
-            node.parent_node.save(update_fields=[f'participant{slot}_id', f'participant{slot}_name'])
+        BracketService._advance_free_rounds(nodes_by_position.values())
 
         return bracket
     
@@ -1468,8 +1473,8 @@ class BracketService:
         import math
 
         n = len(participants)
-        if n < 2:
-            raise ValidationError("Double elimination requires at least 2 participants.")
+        if n < 3:
+            raise ValidationError("Double elimination needs at least 3 confirmed players or teams.")
 
         # WB structure (same as single elimination)
         wb_rounds = math.ceil(math.log2(n)) if n > 1 else 1
@@ -1569,9 +1574,8 @@ class BracketService:
         wb_r1_matches = wb_size // 2
 
         # Create WB round 1 nodes
-        seeded_slots = []
-        for i in range(wb_r1_matches):
-            seeded_slots.append((participants_with_byes[i], participants_with_byes[wb_size - 1 - i]))
+        order = [participants_with_byes[seed - 1] for seed in BracketService._bracket_order(wb_size)]
+        seeded_slots = list(zip(order[::2], order[1::2]))
 
         for match_num, (p1, p2) in enumerate(seeded_slots, start=1):
             is_bye = p1 is None or p2 is None
@@ -1634,6 +1638,13 @@ class BracketService:
                 )
                 lb_nodes[f"lb_R{r}_M{m}"] = node
                 position += 1
+
+        # A free round has no loser, so lower-bracket round 1 can be short of players. With one or none it is a free
+        # round too; with none, round 2 waits only for the loser coming down from the upper bracket.
+        for m in range(1, lb_r1_matches + 1):
+            losers = sum(not wb_nodes[f"wb_R1_M{k}"].is_bye for k in (2 * m - 1, 2 * m))
+            lb_nodes[f"lb_R1_M{m}"].is_bye = losers < 2
+            lb_nodes[f"lb_R2_M{m}"].is_bye = losers == 0
 
         # ── Grand Finals & Reset ──────────────────────────────────────
         gf_node = BracketNode.objects.create(
@@ -1702,6 +1713,8 @@ class BracketService:
                         else:
                             parent_lb.child2_node = curr_lb
                         parent_lb.save()
+
+        BracketService._advance_free_rounds([wb_nodes[f"wb_R1_M{m}"] for m in range(1, wb_r1_matches + 1)])
 
         return bracket
 
@@ -1873,6 +1886,63 @@ class BracketService:
         
         return created_matches
     
+    @staticmethod
+    def loser_path(node: BracketNode) -> List[Tuple[BracketNode, int]]:
+        """(place, slot) pairs the loser of this double-elimination match goes through; free rounds first, last where they play.
+
+        Empty when a loss ends their event. The rows are locked: two upper-bracket matches can feed one place."""
+        drops = (node.bracket.bracket_structure or {}).get('loser_drops') or {}
+        drop = drops.get(f'main_R{node.round_number}_M{node.match_number_in_round}')
+        if not drop or node.bracket_type != BracketNode.MAIN or node.is_bye:
+            return []
+        rows = BracketNode.objects.select_for_update(of=('self',)).select_related('bracket')
+        place = rows.filter(bracket=node.bracket, bracket_type=BracketNode.LOSERS, round_number=drop['lb_round'],
+                            match_number_in_round=drop['lb_match']).first()
+        path, slot = [], drop['lb_slot']
+        while place:
+            path.append((place, slot))
+            slot, place = place.parent_slot, rows.get(pk=place.parent_node_id) if place.is_bye else None
+        return path
+
+    @staticmethod
+    def _follow_players(node: BracketNode, best_of: Optional[int]) -> List[Dict]:
+        """The match of a place follows its players: made when both are known, updated when a corrected result changes one.
+
+        Returns the new match for the live broadcast, or nothing."""
+        sides = {f'participant{n}_{part}': getattr(node, f'participant{n}_{part}') or empty
+                 for n in (1, 2) for part, empty in (('id', None), ('name', ''))}
+        if node.match_id:
+            changed = [key for key, value in sides.items() if (getattr(node.match, key) or None) != (value or None)]
+            for key in changed:
+                setattr(node.match, key, sides[key])
+            if changed:
+                node.match.save(update_fields=changed + ['updated_at'])
+            return []
+        if not node.has_both_participants:
+            return []
+        # The bracket FK and the names match round one: without the FK the match is invisible to bracket-scoped queries.
+        match = Match.objects.create(
+            tournament=node.bracket.tournament,
+            bracket=node.bracket,
+            round_number=node.round_number,
+            match_number=node.match_number_in_round,
+            best_of=best_of or 1,  # the next round keeps the series length of the round that fed it
+            state=Match.SCHEDULED,
+            **sides,
+        )
+        node.match = match
+        node.save(update_fields=['match'])
+        # A kick-off planned ahead in TOC Schedule applies as soon as the match exists.
+        from apps.tournaments.services.knockout_plan import apply_to_new_match
+        apply_to_new_match(match, node)
+        return [{
+            'match_id': match.id,
+            'round': match.round_number,
+            'match_number': match.match_number,
+            'participant1_id': match.participant1_id,
+            'participant2_id': match.participant2_id,
+        }]
+
     @staticmethod
     @transaction.atomic
     def update_bracket_after_match(match: Match) -> Optional[BracketNode]:
@@ -2072,138 +2142,21 @@ class BracketService:
         parent_node.save(update_fields=save_fields)
         updated_node_ids.append(parent_node.id)
 
-        # If a parent match already exists (placeholder/precreated), sync it so
-        # all match-row driven bracket surfaces reflect the newly advanced slot.
-        if parent_node.match_id:
-            parent_match = parent_node.match
-            parent_match_updates = []
+        # Double elimination: the loser of an upper-bracket match goes to the lower bracket.
+        drop = BracketService.loser_path(node)
+        if drop:
+            lost = 2 if match.winner_id == node.participant1_id else 1
+            loser_id, loser_name = getattr(node, f'participant{lost}_id'), getattr(node, f'participant{lost}_name') or ''
+            for place, slot in drop:
+                setattr(place, f'participant{slot}_id', loser_id)
+                setattr(place, f'participant{slot}_name', loser_name)
+                if place.is_bye:
+                    place.winner_id = loser_id
+                place.save(update_fields=[f'participant{slot}_id', f'participant{slot}_name', 'winner_id'])
+                updated_node_ids.append(place.id)
+            created_matches += BracketService._follow_players(drop[-1][0], match.best_of)
 
-            if parent_match.participant1_id != parent_node.participant1_id:
-                parent_match.participant1_id = parent_node.participant1_id
-                parent_match_updates.append('participant1_id')
-            if (parent_match.participant1_name or "") != (parent_node.participant1_name or ""):
-                parent_match.participant1_name = parent_node.participant1_name or ""
-                parent_match_updates.append('participant1_name')
-
-            if parent_match.participant2_id != parent_node.participant2_id:
-                parent_match.participant2_id = parent_node.participant2_id
-                parent_match_updates.append('participant2_id')
-            if (parent_match.participant2_name or "") != (parent_node.participant2_name or ""):
-                parent_match.participant2_name = parent_node.participant2_name or ""
-                parent_match_updates.append('participant2_name')
-
-            if parent_match_updates:
-                parent_match.save(update_fields=parent_match_updates + ['updated_at'])
-
-        # ── WB Loser Drop (Double Elimination) ───────────────────────
-        # When a WB (bracket_type=MAIN) match completes and the bracket is DE,
-        # route the loser to the appropriate LB node as stored in loser_drops.
-        # Skip byes (no real loser) and skip GF/GFR nodes (handled separately).
-        if (
-            not gfr_activated
-            and node.bracket_type == BracketNode.MAIN
-            and node.bracket.format == Bracket.DOUBLE_ELIMINATION
-            and not node.is_bye
-        ):
-            bstruct = node.bracket.bracket_structure or {}
-            loser_drops = bstruct.get("loser_drops", {})
-            drop_key = f"main_R{node.round_number}_M{node.match_number_in_round}"
-            drop_info = loser_drops.get(drop_key)
-            if drop_info:
-                loser_id = (
-                    node.participant2_id
-                    if match.winner_id == node.participant1_id
-                    else node.participant1_id
-                )
-                loser_name = (
-                    (node.participant2_name if match.winner_id == node.participant1_id
-                     else node.participant1_name) or ""
-                )
-                try:
-                    # Two WB matches can drop into the same LB node: lock it (after child/parent) so the
-                    # "both ready -> create match" check sees the sibling's committed slot.
-                    lb_node = BracketNode.objects.select_for_update(of=('self',)).select_related('bracket').get(
-                        bracket=node.bracket,
-                        bracket_type=BracketNode.LOSERS,
-                        round_number=drop_info["lb_round"],
-                        match_number_in_round=drop_info["lb_match"],
-                    )
-                    lb_slot = drop_info["lb_slot"]
-                    lb_save = []
-                    if lb_slot == 1:
-                        lb_node.participant1_id = loser_id
-                        lb_node.participant1_name = loser_name
-                        lb_save = ['participant1_id', 'participant1_name']
-                    else:
-                        lb_node.participant2_id = loser_id
-                        lb_node.participant2_name = loser_name
-                        lb_save = ['participant2_id', 'participant2_name']
-                    lb_node.save(update_fields=lb_save)
-                    updated_node_ids.append(lb_node.id)
-                    logger.info(
-                        "DE loser drop: match %s loser %s → LB-R%s-M%s slot %s",
-                        match.id, loser_id,
-                        drop_info["lb_round"], drop_info["lb_match"], lb_slot,
-                    )
-                    # Create LB match if both participants are now ready
-                    if lb_node.has_both_participants and not lb_node.match_id:
-                        lb_match = Match.objects.create(
-                            tournament=lb_node.bracket.tournament,
-                            bracket=lb_node.bracket,
-                            round_number=lb_node.round_number,
-                            match_number=lb_node.match_number_in_round,
-                            participant1_id=lb_node.participant1_id,
-                            participant1_name=lb_node.participant1_name or '',
-                            participant2_id=lb_node.participant2_id,
-                            participant2_name=lb_node.participant2_name or '',
-                            state=Match.SCHEDULED,
-                        )
-                        lb_node.match = lb_match
-                        lb_node.save(update_fields=['match'])
-                        created_matches.append({
-                            'match_id': lb_match.id,
-                            'round': lb_match.round_number,
-                            'match_number': lb_match.match_number,
-                            'participant1_id': lb_match.participant1_id,
-                            'participant2_id': lb_match.participant2_id,
-                        })
-                except BracketNode.DoesNotExist:
-                    logger.warning(
-                        "DE loser drop: LB node not found for drop_key=%s (bracket %s)",
-                        drop_key, node.bracket_id,
-                    )
-
-        # Check if parent node is ready for match creation
-        if parent_node.has_both_participants and not parent_node.match:
-            # Create match for parent node
-            # bracket FK + names match round-one creation; without the FK the match is invisible
-            # to bracket-scoped queries (e.g. final/runner-up derivation picks the wrong match).
-            parent_match = Match.objects.create(
-                tournament=parent_node.bracket.tournament,
-                bracket=parent_node.bracket,
-                round_number=parent_node.round_number,
-                match_number=parent_node.match_number_in_round,
-                participant1_id=parent_node.participant1_id,
-                participant1_name=parent_node.participant1_name or '',
-                participant2_id=parent_node.participant2_id,
-                participant2_name=parent_node.participant2_name or '',
-                best_of=match.best_of or 1,  # the next round keeps the series length of the round that fed it
-                state=Match.SCHEDULED,
-            )
-            
-            parent_node.match = parent_match
-            parent_node.save(update_fields=['match'])
-            # A kick-off planned ahead in TOC Schedule applies as soon as the match exists.
-            from apps.tournaments.services.knockout_plan import apply_to_new_match
-            apply_to_new_match(parent_match, parent_node)
-            
-            created_matches.append({
-                'match_id': parent_match.id,
-                'round': parent_match.round_number,
-                'match_number': parent_match.match_number,
-                'participant1_id': parent_match.participant1_id,
-                'participant2_id': parent_match.participant2_id,
-            })
+        created_matches += BracketService._follow_players(parent_node, match.best_of)
 
         bronze_match = BracketService._ensure_bronze_match_if_enabled(node.bracket)
         if bronze_match:

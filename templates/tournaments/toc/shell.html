@@ -31,7 +31,7 @@
         {% for group in workspace_groups|slice:":4" %}
         <a href="{{ group.tabs.0.url }}" data-workspace-group="{{ group.id }}" {% if group.active %}aria-current="true"{% endif %}><i data-lucide="{{ group.icon }}" aria-hidden="true"></i><span>{{ group.short|default:group.label }}</span><span class="tc-count hidden" data-group-badge="{{ group.id }}"></span></a>
         {% endfor %}
-        <button type="button" id="toc-mobile-navigation" aria-controls="toc-sidebar" aria-expanded="false"><i data-lucide="menu" aria-hidden="true"></i><span>More</span></button>
+        <button type="button" id="toc-mobile-navigation" aria-controls="toc-sidebar" aria-expanded="false"{% for group in workspace_groups|slice:"4:" %}{% if group.active %} aria-current="true"{% endif %}{% endfor %}><i data-lucide="menu" aria-hidden="true"></i><span>More</span></button>
     </nav>
     {% block overlays %}{% endblock %}
     <script defer src="https://unpkg.com/lucide@1.96.0/dist/umd/lucide.min.js"></script>

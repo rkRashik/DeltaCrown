@@ -1,6 +1,6 @@
 /**
- * TOC Payments: check entry fees one by one, and see where the prize money goes.
- * Data: GET /api/toc/<slug>/payments/, payments/summary/, prize-pool/, bounties/
+ * TOC Payments: check entry fees one by one.
+ * Data: GET /api/toc/<slug>/payments/, payments/summary/
  */
 ;(function () {
   'use strict';
@@ -98,58 +98,6 @@
     await reload();
   }
 
-  /* ── Prize money and special prizes ── */
-
-  let bounties = [];
-  async function loadPrizes() {
-    const [pool, list] = await Promise.all([api.get('prize-pool/').catch(() => null), api.get('bounties/').catch(() => ({ results: [] }))]);
-    if (pool) {
-      const cut = (value, pct) => Number(value) > 0 && `−${money(value)} (${Number(pct)}%)`;
-      $('payments-pool').innerHTML = Number(pool.gross_prize_pool) > 0
-        ? `${TOC.facts([['Total', money(pool.gross_prize_pool)], ['Platform fee', cut(pool.platform_cut, pool.platform_fee_pct)], ['Organizer fee', cut(pool.organizer_cut, pool.organizer_fee_pct)],
-          ['Special prizes', Number(pool.bounty_allocation) > 0 && `−${money(pool.bounty_allocation)}`], ['For the winners', money(pool.distributable_pool)], ...pool.placements.map((item) => [`Place ${item.place}`, `${money(item.amount)} (${Number(item.percentage)}%)`])])}`
-        : TOC.empty('trophy', 'No prize money set');
-    }
-    bounties = list.results || [];
-    $('payments-bounties').innerHTML = bounties.map((item) => `<div class="tc-row"><span class="tc-row__main"><strong>${esc(item.name)}</strong><small>${esc(item.is_assigned ? `Won by ${item.assigned_to}` : [item.bounty_type_display, item.sponsor_name].filter(Boolean).join(', '))}</small></span>
-      <strong class="tc-score">${money(item.prize_amount)}</strong>${item.is_assigned ? '' : `<button type="button" class="tc-btn is-sm" data-click="TOC.payments.pickWinner" data-click-args='["${esc(item.id)}"]'>Pick winner</button>
-      <button type="button" class="tc-icon-btn is-danger" aria-label="Delete ${esc(item.name)}" data-click="TOC.payments.deleteBounty" data-click-args='["${esc(item.id)}"]'><i data-lucide="trash-2" aria-hidden="true"></i></button>`}</div>`).join('')
-      || TOC.empty('award', 'No special prizes', 'For example best player or top scorer.');
-    TOC.icons();
-  }
-
-  function newBounty() {
-    const option = ([value, label]) => `<option value="${value}">${label}</option>`;
-    TOC.drawer.open('Add a special prize', `<form id="bounty-form" class="tc-form" data-submit-action="TOC.payments.saveBounty">
-      <div class="tc-field"><label for="bounty-name">Name</label><input id="bounty-name" name="name" class="tc-input" required maxlength="200" placeholder="Best player"></div>
-      <div class="tc-form-row"><div class="tc-field"><label for="bounty-amount">Amount (৳)</label><input id="bounty-amount" name="prize_amount" type="number" min="1" step="0.01" class="tc-input" required></div>
-        <div class="tc-field"><label for="bounty-type">How it is won</label><select id="bounty-type" name="bounty_type" class="tc-input">${[['mvp', 'Best player'], ['stat_leader', 'Tops a stat'], ['community_vote', 'Fans vote'], ['special_achievement', 'Special moment'], ['custom', 'Something else']].map(option).join('')}</select></div></div>
-      <div class="tc-form-row"><div class="tc-field"><label for="bounty-source">Paid from</label><select id="bounty-source" name="source" class="tc-input">${[['prize_pool', 'The prize money'], ['sponsor', 'A sponsor'], ['platform', 'OwnLobby']].map(option).join('')}</select></div>
-        <div class="tc-field"><label for="bounty-sponsor">Sponsor (optional)</label><input id="bounty-sponsor" name="sponsor_name" class="tc-input" maxlength="200"></div></div>
-      <div class="tc-field"><label for="bounty-text">Description (optional)</label><textarea id="bounty-text" name="description" class="tc-input" rows="3"></textarea></div></form>`,
-    '<div class="tc-row__actions"><button type="submit" form="bounty-form" class="tc-btn tc-btn-primary">Add prize</button></div>');
-  }
-  async function saveBounty() {
-    const saved = await act(api.post('bounties/', Object.fromEntries(new FormData($('bounty-form')))), 'Prize added.');
-    if (!saved) return;
-    TOC.drawer.close();
-    await loadPrizes();
-  }
-  async function pickWinner(id) {
-    const { participants = [] } = await api.get('checkin/');
-    TOC.drawer.open(`Who wins ${bounties.find((item) => item.id === id).name}?`, `<div class="tc-card tc-rows">${participants.map((player) => `<button type="button" class="tc-row" data-click="TOC.payments.giveBounty" data-click-args='["${esc(id)}", ${player.id}, "${esc(player.display_name)}"]'>
-      ${TOC.face(player.display_name, player.team_logo)}<span class="tc-row__main"><strong>${esc(player.display_name)}</strong></span></button>`).join('') || TOC.empty('users', 'No players yet')}</div>`);
-  }
-  async function giveBounty(id, registrationId, name) {
-    const reason = await TOC.ask({ title: `Give this prize to ${name}?`, message: 'The winner cannot be changed here afterwards.', confirmText: 'Give the prize', danger: false, input: { label: 'Why (optional)', required: false } });
-    if (reason === null || !(await act(api.post(`bounties/${id}/assign/`, { registration_id: registrationId, reason }), `${name} wins the prize.`))) return;
-    TOC.drawer.close();
-    await loadPrizes();
-  }
-  async function deleteBounty(id) {
-    if (await TOC.ask({ title: 'Delete this prize?', confirmText: 'Delete' }) && await act(api.delete(`bounties/${id}/`), 'Prize deleted.')) await loadPrizes();
-  }
-
   $('payments-list').addEventListener('change', ({ target }) => {
     if (!target.dataset.pick) return;
     picked[target.checked ? 'add' : 'delete'](Number(target.dataset.pick));
@@ -166,9 +114,9 @@
   $('payments-find').addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(reload, 300); });
 
   TOC.payments = {
-    refresh, open, verify, reject, refund, bulkVerify, newBounty, saveBounty, pickWinner, giveBounty, deleteBounty,
+    refresh, open, verify, reject, refund, bulkVerify,
     clearPicked: () => { picked.clear(); render(); },
     goPage: (to) => { page = to; window.scrollTo(0, 0); return refresh(); },
   };
-  TOC.screen('payments', ({ background } = {}) => { refresh(); if (!background) loadPrizes(); });
+  TOC.screen('payments', refresh);
 })();

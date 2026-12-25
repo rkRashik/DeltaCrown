@@ -15,7 +15,7 @@
   const STANDARD = 'Who takes the series?';  // the server's default; the match page words it to fit
   const widgets = window.TOC_INITIAL_DETAIL_WIDGETS || {};
   const IDEAS = {
-    SPORTS: [['Will the final go to penalties?', ['Yes', 'No']], ['How many goals in the final?', ['0 to 2', '3 or 4', '5 or more']]],
+    SPORTS: [[`Will the final go to ${TOC.config.gameSlug === 'rocketleague' ? 'overtime' : 'penalties'}?`, ['Yes', 'No']], ['How many goals in the final?', ['0 to 2', '3 or 4', '5 or more']]],
     FPS: [['Will the final go to overtime?', ['Yes', 'No']], ['How close will the final be?', ['One side wins every map', 'It goes to the last map', 'Something in between']]],
     MOBA: [['How long will the last game take?', ['Under 30 minutes', '30 to 40 minutes', 'More than 40 minutes']], ['How close will the final be?', ['One side wins every game', 'It goes to the last game']]],
     BR: [['How many eliminations does the next winner get?', ['0 to 5', '6 to 10', '11 or more']], ['Who wins the last lobby?', ['The leader of the table', 'Someone else']]],

@@ -33,15 +33,23 @@
   const played = (list) => list.reduce((sum, group) => [sum[0] + group.matches_completed, sum[1] + group.matches_total], [0, 0]);
   const finished = (list) => { const [done, total] = played(list); return total > 0 && done >= total; };
   const hasGroupsDrawn = () => main().some((group) => group.standings.length);
-  const champion = () => bracket.view_model?.champion;
-  const ready = () => config.confirmed_count >= 2;
+  const champion = () => bracket.view_model?.champion || lastWinner();
+  /** Double elimination: whoever won the grand final, or the decider when it was needed. */
+  function lastWinner() {
+    const [final, decider] = ['is_gf', 'is_gf_reset'].map((key) => (bracket.nodes || []).find((node) => node[key]));
+    const last = decider && !decider.is_bye ? decider : final;
+    return last?.winner_id ? { name: last.winner_id === last.participant1_id ? last.participant1_name : last.participant2_name } : null;
+  }
+  const over = (text) => [text, '<a class="tc-btn tc-btn-primary" href="#results-achievements">Open results and awards</a>'];
+  const least = () => (config.tournament_format === 'double_elimination' ? 3 : 2);
+  const ready = () => config.confirmed_count >= least();
 
   /** Steps for the line on top, and the one thing to do next. */
   function progress() {
     const made = !!bracket.exists;
     const step = (label, done, detail = '') => ({ label, done, detail });
     const kind = config.tournament_format;
-    const waiting = `You need at least 2 confirmed ${solo() ? 'players' : 'teams'} first.`;
+    const waiting = `You need at least ${least()} confirmed ${solo() ? 'players' : 'teams'} first.`;
     let steps;
     let next = null;
 
@@ -72,6 +80,7 @@
       steps = [step(royale ? 'Make the lobbies' : 'Make the matches', made), step(royale ? 'Enter the scores' : 'Play', total > 0 && done >= total, total ? `${done} of ${total}` : '')];
       if (!made) next = ready() ? [royale ? 'Every team plays in every lobby.' : 'Everyone plays everyone.', button(steps[0].label, 'makeLeague', undefined, 'tc-btn-primary')] : [waiting, ''];
       else if (done < total) next = royale ? [`${total - done} ${total - done === 1 ? 'lobby has' : 'lobbies have'} no scores yet.`, ''] : [`${done} of ${total} matches are finished.`, '<a class="tc-btn" href="#matches">Open matches</a>'];
+      else next = over(`${royale ? 'Every lobby is scored' : 'Every match is played'}. Check the table, then publish the results.`);
     } else if (kind === 'swiss') {
       const now = swiss?.current_round || 0;
       const total = swiss?.total_rounds || 0;
@@ -80,6 +89,7 @@
       if (!made) next = ready() ? ['Round 1 pairs everyone. Later rounds pair equal records.', button('Make round 1', 'openMake', undefined, 'tc-btn-primary')] : [waiting, ''];
       else if (open) next = [`${matchesText(open)} left in round ${now}.`, '<a class="tc-btn" href="#matches">Open matches</a>'];
       else if (now < total) next = [`Round ${now} is finished.`, button(`Make round ${now + 1}`, 'nextRound', undefined, 'tc-btn-primary')];
+      else next = over('The last round is finished. Check the table, then publish the results.');
     } else {
       steps = [step('Make the bracket', made), step('Publish', !!bracket.bracket?.is_finalized), step('Play', !!champion())];
       if (!made) next = ready() ? [`${people(config.confirmed_count)} are confirmed.`, button('Make the bracket', 'openMake', undefined, 'tc-btn-primary')] : [waiting, ''];
@@ -89,7 +99,7 @@
   }
 
   function publishStep() {
-    if (champion()) return null;
+    if (champion()) return over(`${champion().name} wins the event. Check the places, then publish the results.`);
     if (!bracket.bracket?.is_finalized) return ['Publish the bracket to notify every player. It cannot be changed after that.', button('Publish the bracket', 'publish', undefined, 'tc-btn-primary')];
     return ['The bracket is published. Winners move on by themselves.', '<a class="tc-btn" href="#matches">Open matches</a>'];
   }
@@ -166,11 +176,12 @@
     const lower = nodes.filter((node) => node.bracket_type === 'losers');
     const upper = nodes.filter((node) => node.bracket_type !== 'losers' && !node.is_gf && !node.is_gf_reset);
     const last = nodes.filter((node) => node.is_gf || node.is_gf_reset);
-    const NAMES = { 1: 'final', 2: 'semi-finals', 4: 'quarter-finals' };
-    const tree = (title, hint, list, name) => (list.length ? `<section class="tc-panel"><div class="tc-panel__head"><h2>${title}</h2><span class="tc-hint">${hint}</span></div><div class="tc-tree">${byRound(list).map(([round, items]) => `<div><h3>${name(round, items)}</h3>${items.map(tie).join('')}</div>`).join('')}</div></section>` : '');
+    const NAMES = ['final', 'semi-finals', 'quarter-finals'];
+    const fromEnd = (list, round) => Math.max(...list.map((node) => node.round_number)) - round;
+    const tree = (title, hint, list, name) => (list.length ? `<section class="tc-panel"><div class="tc-panel__head"><h2>${title}</h2><span class="tc-hint">${hint}</span></div><div class="tc-tree">${byRound(list).map(([round, items], index) => `<div><h3>${name(round, items, index)}</h3>${items.map(tie).join('')}</div>`).join('')}</div></section>` : '');
     body.innerHTML = `<div class="tc-stack">
-      ${tree('Upper bracket', 'Nobody here has lost yet', upper, (round, items) => (NAMES[items.length] ? `Upper ${NAMES[items.length]}` : `Upper round ${round}`))}
-      ${tree('Lower bracket', 'One more loss and they are out', lower, (round) => `Lower round ${round}`)}
+      ${tree('Upper bracket', 'Nobody here has lost yet', upper, (round) => `Upper ${NAMES[fromEnd(upper, round)] || `round ${round}`}`)}
+      ${tree('Lower bracket', 'One more loss and they are out', lower, (round, _, index) => (fromEnd(lower, round) ? `Lower round ${index + 1}` : 'Lower final'))}
       ${tree('Grand final', 'The second match is played only if the lower side wins the first', last, (_, items) => (items[0].is_gf_reset ? 'Decider' : 'Grand final'))}</div>`;
   }
 
@@ -253,6 +264,7 @@
     if (twice) return TOC.toast(`Two rows have place ${twice.placement}.`, 'error');
     if (!(await act(api.post('brackets/br-score-entry/', { match_id: id, results, map_name: data.get('map').trim() }), 'Scores saved.'))) return;
     TOC.drawer.close();
+    document.activeElement?.blur();  // or render() keeps the old list
     return refresh();
   }
 

@@ -40,6 +40,8 @@
         </div>
     </div>
 
+    {% include "tournaments/toc/_guide.html" %}
+
     <div id="cmd-palette" class="tc-palette hidden" role="dialog" aria-modal="true" aria-label="Find a screen or tool">
         <div class="absolute inset-0 bg-scrim" data-click="TOC.cmdk.close"></div>
         <div class="tc-palette__box">
@@ -91,7 +93,6 @@
             verificationPolicy: {{ toc_verification_policy_json|safe }},
         };
         window.TOC_USER_CAPABILITIES = [{% for cap in user_capabilities %}'{{ cap }}'{% if not forloop.last %}, {% endif %}{% endfor %}];
-        window.TOC_ONBOARDING = {{ toc_onboarding_bootstrap_json|safe }};
     </script>
     <script defer src="{% static 'tournaments/toc/js/toc-core.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-overview.js' %}?v={{ STATIC_VERSION }}"></script>

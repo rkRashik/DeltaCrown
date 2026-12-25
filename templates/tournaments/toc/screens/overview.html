@@ -26,7 +26,7 @@
     <p id="overview-error" class="tc-notice is-danger hidden" role="alert"></p>
 
     <div class="tc-stats" aria-label="Event in numbers">
-        <a class="tc-stat" href="#participants"><span>Confirmed players</span><strong id="stat-confirmed">–</strong><small id="stat-confirmed-meta">of {{ tournament.max_participants }} places</small></a>
+        <a class="tc-stat" href="#participants"><span>Confirmed {% if is_solo %}players{% else %}teams{% endif %}</span><strong id="stat-confirmed">–</strong><small id="stat-confirmed-meta">of {{ tournament.max_participants }} places</small></a>
         <a class="tc-stat" href="#participants"><span>Waiting for approval</span><strong id="stat-pending">–</strong><small>sign-ups to review</small></a>
         <a class="tc-stat" href="#matches"><span>Matches played</span><strong id="stat-played">–</strong><small id="stat-played-meta">&nbsp;</small></a>
         <a class="tc-stat" href="#disputes"><span>Open disputes</span><strong id="stat-disputes">–</strong><small>waiting for a decision</small></a>

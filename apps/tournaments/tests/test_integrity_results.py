@@ -409,6 +409,60 @@ def test_double_elimination_needs_the_reset_when_the_lower_bracket_finalist_wins
     assert _guard(t) is None
 
 
+@pytest.mark.parametrize('players', range(3, 12))
+def test_double_elimination_with_free_rounds_plays_to_the_end(organizer, game, players):
+    """Any number of players: everyone but the champion goes out after exactly two losses."""
+    from collections import Counter
+    t = _double_elimination(organizer, game, f'de-free-{players}', n=players)
+    while _play_pending(t, limit=1):
+        pass
+    assert _guard(t) is None
+    losses = Counter(Match.objects.filter(tournament=t).values_list('loser_id', flat=True))
+    assert len(losses) == players - 1 and set(losses.values()) == {2}
+
+
+def test_double_elimination_needs_three_players(organizer, game):
+    from django.core.exceptions import ValidationError
+    with pytest.raises(ValidationError):
+        _double_elimination(organizer, game, 'de-two', n=2)
+
+
+def test_a_corrected_upper_bracket_result_changes_the_lower_bracket_until_it_is_played(organizer, game):
+    from apps.tournaments.services.match_service import MatchService
+    t = _double_elimination(organizer, game, 'de-correct')
+    assert _play_pending(t, limit=2) == 2
+    first = Match.objects.filter(tournament=t, state='completed').order_by('match_number').first()
+    lower = Match.objects.get(tournament=t, bracket__isnull=False, state='scheduled', participant1_id=first.loser_id)
+    winner, loser = first.winner_id, first.loser_id
+    MatchService.organizer_override_score(first, 0, 1, 'typed the wrong way round', 'org')
+    BracketService.update_bracket_after_match(first)
+    lower.refresh_from_db()
+    assert first.winner_id == loser and lower.participant1_id == winner
+    MatchService.organizer_submit_score(lower, 1, 0)
+    assert MatchService.winner_correction_block_reason(first, first.winner_id, winner)
+
+
+@pytest.mark.parametrize('players', [5, 7, 8, 11])
+def test_every_swiss_round_has_matches_to_play(organizer, game, players):
+    from apps.brackets.models import Bracket
+    from apps.tournaments.services import format_strategy as fs
+    from apps.tournaments.services.swiss_service import SwissService
+    t = _tournament(organizer, game, f'sw-{players}', fmt=Tournament.SWISS)
+    list(_solo_registrations(t, [f'sw{players}{i}' for i in range(players)]))
+    fs.SwissStrategy().generate_fixtures(t, {})
+    bracket = Bracket.objects.get(tournament=t)
+    for number in range(1, bracket.total_rounds + 1):
+        assert _play_pending(t, limit=99) == players // 2
+        if number < bracket.total_rounds:
+            bracket = SwissService.generate_next_round(bracket)
+            assert _guard(t)                        # a new round is waiting, so the event is not over
+    assert _guard(t) is None
+    pairs = [frozenset(pair) for pair in Match.objects.filter(tournament=t).values_list('participant1_id', 'participant2_id')]
+    assert len(pairs) == len(set(pairs))            # nobody meets the same opponent twice
+    rests = list(bracket.nodes.filter(is_bye=True).values_list('participant1_id', flat=True))
+    assert len(rests) == len(set(rests)) == (bracket.total_rounds if players % 2 else 0)
+
+
 @pytest.mark.django_db
 def test_an_id_that_fits_two_entrants_is_refused_for_finalization_not_guessed(organizer, game):
     """Registration ids and user ids that mirror each other, with a stored label naming neither: nothing says who won."""

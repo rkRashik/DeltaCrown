@@ -52,7 +52,7 @@
     if (filter === 'inactive') return row.out_reason || 'No reason was written';
     const who = row.team_id ? row.coordinator && `Captain ${row.coordinator}` : row.game_id && `${TOC.config.gameIdLabel}: ${row.game_id}`;
     const at = !row.team_id && row.username && row.username !== row.participant_name && `@${row.username}`;
-    return [at, who, row.seed && `Seed ${row.seed}`, `signed up ${TOC.ago(row.registered_at)}`].filter(Boolean).join(', ');
+    return [at, who, row.seed && `Seed ${row.seed}`, `${row.seed || who || at ? 'signed' : 'Signed'} up ${TOC.ago(row.registered_at)}`].filter(Boolean).join(', ');
   }
 
   function render() {

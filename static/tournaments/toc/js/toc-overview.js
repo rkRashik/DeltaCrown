@@ -58,7 +58,7 @@
   }
 
   /* Stage track: the current stage carries the "what next" line. */
-  const STAGE_NAMES = { 'Generate Bracket': 'Bracket', Scheduling: 'Schedule', Completed: 'Results' };
+  const STAGE_NAMES = { 'Generate bracket': 'Bracket', 'Generate matches': 'Matches', 'Generate fixtures': 'Matches', 'Finalize table': 'Final table', Scheduling: 'Schedule', Completed: 'Results' };
   const STAGE_ICONS = { done: 'check', skipped: 'minus', blocked: 'lock' };
 
   function renderStages(stepper, lifecycle, transitions, finished) {
@@ -112,7 +112,7 @@
       const [tone, icon] = TONES[alert.severity] || TONES.info;
       return `<a class="tc-row" href="#${esc(alert.link_tab)}"><span class="tc-row__icon ${tone}"><i data-lucide="${icon}" aria-hidden="true"></i></span>
         <span class="tc-row__main"><strong>${esc(alert.title)}</strong><small>${esc(alert.description || '')}</small></span><i data-lucide="chevron-right" aria-hidden="true"></i></a>`;
-    }).join('') || empty('circle-check', 'Nothing is waiting for you', 'New sign-ups, payments and disputes show up here.');
+    }).join('') || empty('circle-check', 'Nothing is waiting for you', 'New sign-ups, payments, results and disputes show up here.');
   }
 
   function renderMatches(matches, finished) {
@@ -272,6 +272,15 @@
     timer = setInterval(() => { if (!document.hidden) load({ background: true }); }, REFRESH_MS);
   }
   function stop() { clearInterval(timer); timer = null; }
+
+  /* The guide opens by itself once, on the visit right after the event was made. */
+  function openGuide() { TOC.drawer.open('From draft to results', $('#toc-guide').innerHTML); }
+  document.querySelectorAll('[data-open-onboarding]').forEach((button) => button.addEventListener('click', openGuide));
+  $('#toc-drawer-body').addEventListener('click', ({ target }) => { if (target.closest('.tc-guide a')) TOC.drawer.close(); });
+  if ($('#toc-onboarding-banner')) {
+    history.replaceState(history.state, '', location.pathname + location.hash);
+    openGuide();
+  }
 
   document.addEventListener('toc:tab-changed', (event) => (event.detail.tab === 'overview' ? start() : stop()));
   window.TOC.overview = { load, openFreeze, executeFreeze, executeUnfreeze };

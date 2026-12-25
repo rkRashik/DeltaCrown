@@ -227,12 +227,6 @@ class TOCView(LoginRequiredMixin, TemplateView):
         ctx['toc_initial_detail_widgets_json'] = json.dumps(detail_widgets, cls=DjangoJSONEncoder)
         ctx['toc_verification_policy_json'] = json.dumps(verification_policy, cls=DjangoJSONEncoder)
         ctx['show_onboarding'] = t.status == Tournament.DRAFT and getattr(self, 'show_onboarding', False)
-        ctx['toc_onboarding_bootstrap_json'] = json.dumps({
-            "slug": t.slug,
-            "enabled": ctx['show_onboarding'],
-            "forceOpen": ctx['show_onboarding'],
-            "isDraft": (t.status == 'draft'),
-        }, cls=DjangoJSONEncoder)
         ctx['toc_detail_page_url'] = reverse('tournaments:detail', kwargs={'slug': t.slug})
         ctx['workspace_art'] = t.banner_image.url if t.banner_image else (
             fast_game_card(game) or static_poster(game.slug) if game else ''

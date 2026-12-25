@@ -367,3 +367,12 @@ button.tc-row { width: 100%; text-align: left; }
   .tc-pairing { grid-template-columns: auto minmax(0, 1fr); }
   .tc-pairing > .tc-vs { justify-self: center; }
 }
+
+/* Organizer guide */
+.tc-guide__lead { padding: 4px 2px 14px; color: var(--ws-muted); }
+.tc-guide { counter-reset: step; border: 1px solid var(--ws-border); border-radius: 14px; overflow: hidden; }
+.tc-guide .tc-row { counter-increment: step; }
+.tc-guide .tc-row:first-child { border-top: 0; }
+.tc-guide .tc-row::before { content: counter(step); display: grid; place-items: center; flex: none; width: 30px; height: 30px; border-radius: 50%; background: var(--ws-raised); font-size: 13px; font-weight: 650; color: var(--ws-gold); }
+
+#votes-ideas .tc-btn { height: auto; white-space: normal; text-align: left; }
