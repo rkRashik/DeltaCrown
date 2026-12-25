@@ -624,10 +624,10 @@ class TOCBracketsService:
         into structured 409/403 responses with ``code`` and ``details`` so
         the frontend can show the right confirmation flow.
         """
-        if tournament.format == Tournament.ROUND_ROBIN:
-            # Round Robin uses Group/GroupStage data, not Bracket rows.
+        if tournament.format in (Tournament.ROUND_ROBIN, Tournament.BATTLE_ROYALE):
+            # Leagues and lobbies use Group/GroupStage data, not Bracket rows.
             from apps.tournaments.services.format_strategy import get_strategy
-            get_strategy(Tournament.ROUND_ROBIN).reset_fixtures(
+            get_strategy(tournament.format).reset_fixtures(
                 tournament, force=force, actor=user
             )
             return {"status": "reset", "message": "Fixtures reset. Generate new ones."}

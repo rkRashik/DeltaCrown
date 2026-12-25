@@ -57,3 +57,14 @@ def test_double_elimination_schedule_lists_upper_before_lower_and_next_is_unplay
     assert phases[0]['status'] == 'done' and not labels[0].lower().startswith('lb')
     assert all(not l.lower().startswith('lb') for l in labels[:first_lower])
     assert phases[first_lower]['status'] == 'current'
+
+
+@pytest.mark.django_db
+def test_deleting_all_battle_royale_matches_deletes_the_lobbies():
+    t = _event('battle_royale', 'fmt-br')
+    lobbies = Match.objects.filter(tournament=t, is_deleted=False)
+    assert lobbies.count() == 4
+    TOCBracketsService.reset_bracket(t, t.organizer)
+    assert not lobbies.exists()
+    get_strategy('battle_royale').generate_fixtures(t, {})  # and they can be made again
+    assert lobbies.count() == 4
