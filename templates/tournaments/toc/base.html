@@ -2,7 +2,6 @@
 {% load static %}
 {% block title %}Workspace{% endblock %}
 {% block styles %}
-    <link rel="stylesheet" href="{% static 'tournaments/css/bracket-demo.css' %}?v={{ STATIC_VERSION }}">
     <link rel="stylesheet" href="{% static 'tournaments/css/tournament-rich-text.css' %}?v={{ STATIC_VERSION }}">
     <link rel="stylesheet" href="{% static 'tournaments/css/competition-tokens.css' %}?v={{ STATIC_VERSION }}">
     <link rel="stylesheet" href="{% static 'tournaments/css/ol-bracket.css' %}?v={{ STATIC_VERSION }}">
@@ -75,122 +74,21 @@
 
 {% block scripts %}
     <script nonce="{{ request.csp_nonce }}">
-        window.TOC_INITIAL_SETTINGS = JSON.parse('{{ toc_initial_settings_json|escapejs }}');
         window.TOC_INITIAL_DETAIL_WIDGETS = JSON.parse('{{ toc_initial_detail_widgets_json|escapejs }}');
-        (function () {
-            function setField(sectionId, field, value) {
-                var section = document.getElementById(sectionId);
-                if (!section) return;
-                var el = section.querySelector('[data-field="' + field + '"]');
-                if (!el || value === undefined || value === null) return;
-                if (el.type === 'checkbox') {
-                    el.checked = !!value;
-                    return;
-                }
-                if (el.type === 'datetime-local' && typeof value === 'string') {
-                    el.value = value.slice(0, 16);
-                    return;
-                }
-                if (typeof value === 'object') {
-                    try {
-                        el.value = JSON.stringify(value, null, 2);
-                    } catch (_err) {
-                        el.value = '';
-                    }
-                    return;
-                }
-                el.value = value;
-            }
-
-            function hydrateSettingsFallback() {
-                var s = window.TOC_INITIAL_SETTINGS || {};
-                if (!s.basic || !s.format) return;
-
-                var sectionMap = {
-                    basic: 'settings-basic',
-                    media: 'settings-media',
-                    format: 'settings-format',
-                    dates: 'settings-dates',
-                    venue: 'settings-venue',
-                    fees: 'settings-fees',
-                    prizes: 'settings-prizes',
-                    rules: 'settings-rules',
-                    features: 'settings-features',
-                    social: 'settings-social',
-                    waitlist: 'settings-waitlist',
-                    seo: 'settings-seo',
-                };
-
-                Object.keys(sectionMap).forEach(function (group) {
-                    var payload = s[group] || {};
-                    var sectionId = sectionMap[group];
-                    Object.keys(payload).forEach(function (field) {
-                        var value = payload[field];
-                        if (group === 'seo' && field === 'meta_keywords' && Array.isArray(value)) {
-                            value = value.join(', ');
-                        }
-                        setField(sectionId, field, value);
-                    });
-                });
-
-                if (s.media && s.media.banner_image) {
-                    var bStat = document.getElementById('banner-status');
-                    if (bStat) bStat.textContent = String(s.media.banner_image).split('/').pop();
-                }
-                if (s.media && s.media.thumbnail_image) {
-                    var tStat = document.getElementById('thumbnail-status');
-                    if (tStat) tStat.textContent = String(s.media.thumbnail_image).split('/').pop();
-                }
-                if (s.rules && s.rules.rules_pdf) {
-                    var rulesPdf = document.getElementById('rules-pdf-status');
-                    if (rulesPdf) rulesPdf.textContent = String(s.rules.rules_pdf).split('/').pop();
-                }
-                if (s.rules && s.rules.terms_pdf) {
-                    var termsPdf = document.getElementById('terms-pdf-status');
-                    if (termsPdf) termsPdf.textContent = String(s.rules.terms_pdf).split('/').pop();
-                }
-            }
-
-            if (document.readyState === 'loading') {
-                document.addEventListener('DOMContentLoaded', hydrateSettingsFallback);
-            } else {
-                hydrateSettingsFallback();
-            }
-        })();
         window.TOC_CONFIG = {
             tournamentTimezone: '{{ tournament.timezone_name|default:"Asia/Dhaka"|escapejs }}',
             tournamentSlug: '{{ tournament.slug }}',
             tournamentName: '{{ tournament.name|escapejs }}',
             csrfToken: '{{ csrf_token }}',
             apiBase: '/api/toc/{{ tournament.slug }}',
-            detailPageUrl: '{{ toc_detail_page_url }}',
-            tournamentHubUrl: '{{ toc_tournament_hub_url }}',
             detailWidgetsSaveUrl: '{{ toc_detail_widgets_save_url }}',
             status: '{{ status }}',
-            tournamentFormat: '{{ tournament.format }}',
-            playoffCrossGroup: {{ playoff_cross_group|yesno:"true,false" }},
-            playInEnabled: {{ play_in_enabled|yesno:"true,false" }},
-            confirmedCount: {{ confirmed_count|default:0 }},
-            gameName: '{{ game_name|default:""|escapejs }}',
             gameSlug: '{{ game_slug }}',
             gameCategory: '{{ game_category }}',
-            gameType: '{{ game_type }}',
-            tournamentMode: '{{ tournament_mode }}',
             hasEntryFee: {{ tournament.has_entry_fee|yesno:"true,false" }},
-            participationType: '{{ participation_type }}',
             isSolo: {{ is_solo|yesno:"true,false" }},
             gameIdLabel: '{{ game_id_label|default:"Game ID" }}',
-            isOrganizer: {{ is_organizer|yesno:"true,false" }},
-            canViewLogs: {{ can_view_logs|yesno:"true,false" }},
-            isOfficial: {{ is_official|yesno:"true,false" }},
-            currentStage: '{{ current_stage }}',
             verificationPolicy: {{ toc_verification_policy_json|safe }},
-            gameColors: {
-                primary: '{{ game_colors.primary }}',
-                secondary: '{{ game_colors.secondary }}',
-                accent: '{{ game_colors.accent }}',
-                primaryRgb: '{{ game_colors.primary_rgb }}',
-            },
         };
         window.TOC_USER_CAPABILITIES = [{% for cap in user_capabilities %}'{{ cap }}'{% if not forloop.last %}, {% endif %}{% endfor %}];
         window.TOC_ONBOARDING = {{ toc_onboarding_bootstrap_json|safe }};
@@ -199,7 +97,6 @@
     <script defer src="{% static 'tournaments/toc/js/toc-overview.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-participants.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-payments.js' %}?v={{ STATIC_VERSION }}"></script>
-    <script defer src="{% static 'tournaments/js/bracket-demo-engine.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/js/ol-bracket.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-brackets.js' %}?v={{ STATIC_VERSION }}"></script>
     <script defer src="{% static 'tournaments/toc/js/toc-schedule.js' %}?v={{ STATIC_VERSION }}"></script>

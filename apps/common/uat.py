@@ -86,7 +86,7 @@ def console(request):
         link = TournamentJoinLink.objects.filter(tournament=t, revoked_at__isnull=True).order_by('-created_at').first()
         join = f'<a class="btn" href="{reverse("quick_join", kwargs={"token": link.token})}">Quick Join link</a>' if link else ''
         rows += (f'<div class="card"><strong>{escape(t.name)}</strong> <small>({t.get_status_display()})</small><div class="row" style="margin-top:.5rem">'
-                 f'{join}<a class="btn" href="{reverse("toc:quick", kwargs={"slug": t.slug})}">Quick Ops</a>'
+                 f'{join}<a class="btn" href="{reverse("toc:quick", kwargs={"slug": t.slug})}">Posts to share</a>'
                  f'<a class="btn" href="{reverse("toc:competition", kwargs={"slug": t.slug})}">Draw &amp; results</a>'
                  f'<a class="btn" href="{reverse("tournaments:detail", kwargs={"slug": t.slug})}">Public page</a></div></div>')
     people = ''.join(

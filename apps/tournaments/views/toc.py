@@ -18,9 +18,8 @@ from django.urls import reverse
 from django.views.generic import TemplateView
 
 from apps.common.game_poster_preview import fast_game_card, static_poster
-from apps.tournaments.api.toc.settings_service import TOCSettingsService
 from apps.tournaments.models.tournament import Tournament
-from apps.tournaments.services import duo_service, registration_method
+from apps.tournaments.services import competition_service, duo_service, registration_method
 from apps.tournaments.services.lifecycle_service import TournamentLifecycleService
 from apps.tournaments.services.staff_permission_checker import StaffPermissionChecker
 
@@ -59,12 +58,13 @@ TOOL_PAGES = {
     'registration-method': ('Ways to join', 'link', "Quick Join, the registration form and Google Forms", 'toc:registration_method'),
     'registration-form': ('Registration form', 'clipboard-list', "Questions players answer when they join", 'toc:form_configuration'),
     'in-game': ('In-game pools', 'gamepad-2', "Draw, rooms and results for games played outside OwnLobby", 'toc:competition'),
+    'posts': ('Posts to share', 'clipboard-copy', "Ready messages for your Messenger or WhatsApp group", 'toc:quick'),
 }
 MENU = {
     'workspace': ('Overview', 'layout-dashboard', ('overview',)),
     'registration': ('Players', 'users', ('participants', 'payments', 'checkin', 'rosters', 'registration-method', 'registration-form')),
     'competition': ('Competition', 'swords', ('matches', 'schedule', 'brackets', 'standings', 'disputes', 'lobby', 'match-stats', 'in-game')),
-    'communication': ('Messages', 'message-square', ('announcements', 'notifications')),
+    'communication': ('Messages', 'message-square', ('announcements', 'notifications', 'posts')),
     'event-page': ('Event page', 'panels-top-left', ('public-hub-config', 'rules', 'streams', 'clips', 'fan-predictions')),
     'rewards': ('Prizes', 'trophy', ('prizes', 'results-achievements')),
     'settings': ('Settings', 'settings-2', ('settings', 'analytics', 'logs')),
@@ -87,8 +87,9 @@ def workspace_shell(request, tournament, active=''):
     hidden = set()
     if is_solo:
         hidden.add('rosters')
-    else:
-        hidden.add('in-game')
+    if not is_solo or (t.status in (Tournament.LIVE, Tournament.COMPLETED, Tournament.ARCHIVED)
+                       and not competition_service.is_external_competition(t)):
+        hidden.add('in-game')  # too late to switch a running event to in-game pools
     if not fmt:
         hidden.add('brackets')
     if fmt not in STANDINGS_FORMATS:
@@ -103,6 +104,8 @@ def workspace_shell(request, tournament, active=''):
         hidden |= {'registration-method', 'registration-form'}
     if not (full or {'manage_brackets', 'edit_settings'} & set(capabilities)):
         hidden.add('in-game')
+    if not (full or {'make_announcements', 'manage_registrations', 'edit_settings'} & set(capabilities)):
+        hidden.add('posts')
 
     # Every format gets a competition-structure screen; its name follows the format.
     labels = {
@@ -140,12 +143,15 @@ def workspace_shell(request, tournament, active=''):
                 items.append(tab)
         if items:
             groups.append({'id': key, 'label': name, 'icon': icon, 'tabs': items, 'active': any(i['id'] == active for i in items)})
+    current = next((i for g in groups for i in g['tabs'] if i['id'] == active), {'label': 'Overview', 'hint': ''})
     return {
         'tournament': t,
+        'game_slug': game.slug if game else 'default',
         'toc_tabs': tabs,
         'workspace_groups': groups,
         'workspace_active': active,
-        'workspace_title': next((i['label'] for g in groups for i in g['tabs'] if i['id'] == active), 'Overview'),
+        'workspace_title': current['label'],
+        'workspace_hint': current['hint'],
         'user_capabilities': capabilities,
         'workspace_other_events': (
             accessible_tournaments(user).exclude(pk=t.pk).select_related('game').order_by('-tournament_start', 'name')
@@ -159,17 +165,7 @@ class TOCView(LoginRequiredMixin, TemplateView):
 
     Permissions:
     - User must be authenticated (LoginRequiredMixin)
-    - User must be the tournament organizer OR a staff/superuser
-    - Future sprints add granular RBAC (S10)
-
-    Context:
-    - tournament: The Tournament object
-    - game: The Game object (for theming)
-    - game_slug: Game slug for [data-game] attribute
-    - game_colors: Dict of primary/secondary/accent colors
-    - status: Tournament status string
-    - is_organizer: True if current user owns the tournament
-    - toc_tabs: Ordered list of tab definitions for sidebar
+    - User must run the event or be on its staff; the menu and screens follow their role
     """
 
     template_name = 'tournaments/toc/base.html'
@@ -210,71 +206,20 @@ class TOCView(LoginRequiredMixin, TemplateView):
 
         ctx['tournament'] = t
         ctx['game'] = game
-        ctx['game_name'] = getattr(game, 'name', '') if game else ''
-        ctx['game_slug'] = game.slug if game else 'default'
         ctx['game_category'] = getattr(game, 'category', 'OTHER') if game else 'OTHER'
-        ctx['game_type'] = getattr(game, 'game_type', 'TEAM_VS_TEAM') if game else 'TEAM_VS_TEAM'
         ctx['game_id_label'] = getattr(game, 'game_id_label', 'Game ID') if game else 'Game ID'
-        ctx['tournament_mode'] = getattr(t, 'mode', 'online')
-        from apps.tournaments.models.registration import Registration
-        from apps.tournaments.services.round_naming import is_playoff_cross_group_mode
-        cfg_dict = t.config if isinstance(t.config, dict) else {}
-        play_in_cfg = cfg_dict.get('play_in_stage') if isinstance(cfg_dict.get('play_in_stage'), dict) else {}
-        ctx['playoff_cross_group'] = is_playoff_cross_group_mode(t)
-        ctx['play_in_enabled'] = bool(play_in_cfg.get('enabled'))
-        ctx['confirmed_count'] = Registration.objects.filter(
-            tournament=t, status=Registration.CONFIRMED, is_deleted=False,
-        ).count()
-        ctx['game_colors'] = {
-            'primary': getattr(game, 'primary_color', '#3B82F6') or '#3B82F6',
-            'secondary': getattr(game, 'secondary_color', '#8B5CF6') or '#8B5CF6',
-            'accent': getattr(game, 'accent_color', '#06B6D4') or '#06B6D4',
-            'primary_rgb': getattr(game, 'primary_color_rgb', '59, 130, 246') if game else '59, 130, 246',
-        }
         ctx['status'] = getattr(t, 'get_effective_status', lambda: t.status)()
         ctx['effective_status_display'] = dict(Tournament.STATUS_CHOICES).get(
             ctx['status'], t.get_status_display()
         )
-        ctx['is_organizer'] = (t.organizer_id == self.request.user.id)
         ctx['is_frozen'] = bool((t.config or {}).get('frozen'))
-        ctx['is_official'] = getattr(t, 'is_official', False)
         ctx['can_view_logs'] = bool(
             self.request.user.is_superuser
             or t.organizer_id == self.request.user.id
         )
 
-        user = self.request.user
         ctx.update(workspace_shell(self.request, t, 'overview'), toc_is_hub=True)
-
-        participation = getattr(t, 'participation_type', 'team')
-        is_solo = participation == 'solo'
-        fmt = getattr(t, 'format', '')
-        # Tree-style knockout brackets (for legacy template/JS that check has_brackets).
-        has_brackets = fmt in ('single_elimination', 'double_elimination', 'group_playoff')
-        # Backwards compatibility for templates/JS that still read has_groups.
-        has_standings = has_groups = fmt in STANDINGS_FORMATS
-        from apps.tournaments.services.format_strategy import format_has_strategy, get_strategy
-        strategy = get_strategy(fmt) if fmt and format_has_strategy(fmt) else None
-        format_primary_surface = strategy.get_primary_surface_name() if strategy else 'Bracket'
-        format_hub_ui = strategy.get_hub_ui() if strategy else {}
-        ctx['participation_type'] = participation
-        ctx['is_solo'] = is_solo
-        ctx['has_brackets'] = has_brackets
-        ctx['has_groups'] = has_groups
-        ctx['has_standings'] = has_standings
-        ctx['tournament_format'] = fmt
-        ctx['format_primary_surface'] = format_primary_surface
-        ctx['format_hub_ui'] = format_hub_ui
-        ctx['current_stage'] = t.get_current_stage() if hasattr(t, 'get_current_stage') else ''
-
-        # Match the settings API boundary when embedding a fallback payload.
-        initial_settings = {}
-        if StaffPermissionChecker(t, user).can_edit_settings():
-            try:
-                initial_settings = TOCSettingsService.get_settings(t)
-            except Exception:
-                pass
-        ctx['toc_initial_settings_json'] = json.dumps(initial_settings, cls=DjangoJSONEncoder)
+        ctx['is_solo'] = is_solo = getattr(t, 'participation_type', 'team') == 'solo'
 
         config = t.config if isinstance(t.config, dict) else {}
         detail_widgets = config.get('detail_widgets') if isinstance(config.get('detail_widgets'), dict) else {}
@@ -295,9 +240,6 @@ class TOCView(LoginRequiredMixin, TemplateView):
         ctx['workspace_entry_type'] = 'Duo' if duo_service.is_duo(t) else ('Solo' if is_solo else 'Team')
         if 'full_access' in ctx['user_capabilities'] or 'edit_settings' in ctx['user_capabilities']:
             ctx['workspace_registration_url'] = reverse('toc:registration_method', kwargs={'slug': t.slug})
-        if 'full_access' in ctx['user_capabilities'] and is_solo:
-            ctx['workspace_quick_ops_url'] = reverse('toc:quick', kwargs={'slug': t.slug})
-            ctx['workspace_competition_url'] = reverse('toc:competition', kwargs={'slug': t.slug})
         if ctx['status'] not in (Tournament.DRAFT, Tournament.PENDING_APPROVAL):
             public_url = self.request.build_absolute_uri(ctx['toc_detail_page_url'])
             ctx['workspace_public_url'] = public_url
@@ -307,8 +249,7 @@ class TOCView(LoginRequiredMixin, TemplateView):
                 if method[registration_method.QUICK]:
                     quick_url = registration_method.quick_url(t)
                     if quick_url:
-                        ctx['workspace_quick_url'] = self.request.build_absolute_uri(quick_url)
-                        links.append({'label': 'Quick Join', 'url': ctx['workspace_quick_url']})
+                        links.append({'label': 'Quick Join', 'url': self.request.build_absolute_uri(quick_url)})
                 if method[registration_method.FORM]:
                     form_url = self.request.build_absolute_uri(registration_method.form_url(t))
                     links.append({'label': 'OwnLobby registration form', 'url': form_url})
@@ -328,17 +269,6 @@ class TOCView(LoginRequiredMixin, TemplateView):
         return ctx
 
 
-class TOCFormConfigurationView(TOCView):
-    """Dedicated modern page for organizer form configuration management."""
-
-    template_name = 'tournaments/toc/form_configuration.html'
-
-    def get_context_data(self, **kwargs):
-        ctx = super().get_context_data(**kwargs)
-        ctx.update(workspace_shell(self.request, self.tournament, 'registration-form'), toc_is_hub=False)
-        return ctx
-
-
 class TOCRegistrationMethodView(TOCView):
     """Organizer turns on any mix of Quick Join, the OwnLobby form and a Google Form (CL-02)."""
 
@@ -353,12 +283,11 @@ class TOCRegistrationMethodView(TOCView):
         ctx = {
             'tournament': tournament,
             'method': method,
-            'link': link,
             'quick_url': request.build_absolute_uri(rm.quick_url(tournament)) if link else '',
             'form_url': request.build_absolute_uri(rm.form_url(tournament)),
             'public_url': request.build_absolute_uri(reverse('tournaments:detail', kwargs={'slug': tournament.slug})),
             'needs_full_form': quick_mode(tournament) == 'full_form',
-            'saved': request.GET.get('saved') == '1',
+            'note': 'Saved.' if request.GET.get('saved') == '1' else '',
             **workspace_shell(request, tournament, 'registration-method'),
         }
         ctx.update(extra)
@@ -382,6 +311,17 @@ class TOCRegistrationMethodView(TOCView):
         return redirect(reverse('toc:registration_method', kwargs={'slug': tournament.slug}) + '?saved=1')
 
 
+class TOCFormConfigurationView(TOCRegistrationMethodView):
+    """Which questions players answer when they join. The page loads and saves through the settings API."""
+
+    template_name = 'tournaments/toc/form_configuration.html'
+    http_method_names = ['get', 'head', 'options']
+
+    def _page(self, request, tournament, **extra):
+        from django.shortcuts import render
+        return render(request, self.template_name, workspace_shell(request, tournament, 'registration-form'))
+
+
 class TOCResponseImportView(TOCRegistrationMethodView):
     """Upload a Google Form CSV export, preview what would happen per row, then import on confirm."""
 
@@ -392,7 +332,9 @@ class TOCResponseImportView(TOCRegistrationMethodView):
 
     def _render(self, request, tournament, **ctx):
         from django.shortcuts import render
-        return render(request, self.template_name, {**workspace_shell(request, tournament, 'registration-method'), **ctx})
+        return render(request, self.template_name, {
+            **workspace_shell(request, tournament, 'registration-method'), 'workspace_title': 'Import answers',
+            'workspace_hint': 'Add the players who answered your Google Form', **ctx})
 
     def get(self, request, *args, **kwargs):
         tournament = self._load(request)

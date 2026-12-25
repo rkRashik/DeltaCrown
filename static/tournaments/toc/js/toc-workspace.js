@@ -29,6 +29,8 @@ window.lucide?.createIcons();
         openMenu(false);
     });
 
+    document.querySelector('.tc-pills:not([hidden]) [aria-current]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
+
     function openMenu(open) {
         if (toggle.getAttribute('aria-expanded') === String(open)) return;
         menu.toggleAttribute('data-open', open);

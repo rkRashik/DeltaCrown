@@ -1,0 +1,21 @@
+{% extends "tournaments/toc/tool.html" %}
+{% block tool %}
+<div class="tc-split">
+    <div class="tc-stack">
+        {% for post in posts %}
+        <section class="tc-card tc-form">
+            <div class="tc-form-head"><h2>{{ post.title }}</h2><button type="button" class="tc-btn is-sm" data-copy="{{ post.text }}"><i data-lucide="copy" aria-hidden="true"></i><span>Copy</span></button></div>
+            <p class="tc-quote">{{ post.text }}</p>
+        </section>
+        {% empty %}
+        <section class="tc-panel"><div class="tc-empty"><i data-lucide="message-square-text" aria-hidden="true"></i><strong>Nothing to post right now</strong><p>Posts appear when sign-ups open, when matches are ready to play and when there is a champion.</p></div></section>
+        {% endfor %}
+    </div>
+    <aside class="tc-card tc-form">
+        <h2>Links</h2>
+        {% if join_url %}<div class="tc-field"><label for="post-join">Join link</label><div class="tc-copy"><input id="post-join" class="tc-input" value="{{ join_url }}" readonly><button type="button" class="tc-btn" data-copy="{{ join_url }}"><span>Copy</span></button></div></div>{% endif %}
+        <div class="tc-field"><label for="post-page">Event page</label><div class="tc-copy"><input id="post-page" class="tc-input" value="{{ page_url }}" readonly><button type="button" class="tc-btn" data-copy="{{ page_url }}"><span>Copy</span></button></div></div>
+        <p class="tc-hint">Posts never include room codes or passwords.</p>
+    </aside>
+</div>
+{% endblock %}

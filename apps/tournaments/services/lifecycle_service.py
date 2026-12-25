@@ -126,6 +126,9 @@ def _guard_go_live(t: Tournament) -> Optional[str]:
     now = timezone.now()
     if t.tournament_start and now < t.tournament_start:
         return f"Tournament start ({t.tournament_start}) is in the future"
+    from apps.tournaments.services import competition_service as cs
+    if cs.is_external_competition(t) and not cs.has_bracket(t):  # it would start empty, then finish itself
+        return "Draw the pools and save the in-game pairs first. That builds the matches"
     return None
 
 

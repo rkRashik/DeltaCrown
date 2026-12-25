@@ -64,7 +64,7 @@ def set_config(tournament: Tournament, *, pool_size: int, final_ops: str, lobby:
         raise CompetitionError('The draw is made. Reset it before changing pools or the final stage.')
     config = dict(tournament.config or {})
     config['competition'] = {'pool_size': pool_size, 'final_ops': final_ops, 'lobby': bool(lobby), 'evidence': evidence}
-    if not _has_bracket(tournament):  # the existing bronze match setting, read when the bracket is built
+    if not has_bracket(tournament):  # the existing bronze match setting, read when the bracket is built
         config['third_place_match_enabled'] = bool(third_place)
     tournament.config = config
     tournament.save(update_fields=['config'])
@@ -128,7 +128,7 @@ def allocate(roster: list[dict], seed: str, size: int) -> dict:
     return {label: ids[i * size:(i + 1) * size] for i, label in enumerate(pool_labels(len(ids) // size))}
 
 
-def _has_bracket(tournament: Tournament) -> bool:
+def has_bracket(tournament: Tournament) -> bool:
     from apps.brackets.models import Bracket
     return Bracket.objects.filter(tournament=tournament).exists()
 
@@ -138,7 +138,7 @@ def make_draw(tournament: Tournament, actor, seed: str = '') -> PoolDraw:
     tournament = Tournament.objects.select_for_update().get(pk=tournament.pk)
     if active_draw(tournament):
         raise CompetitionError('The draw is already made.')
-    if _has_bracket(tournament):
+    if has_bracket(tournament):
         raise CompetitionError('This tournament already has a bracket.')
     roster = confirmed_roster(tournament)
     plan = layout(tournament, len(roster))
@@ -155,7 +155,7 @@ def reset_draw(tournament: Tournament, actor, reason: str) -> None:
     draw = active_draw(tournament)
     if not draw:
         raise CompetitionError('There is no draw to reset.')
-    if _has_bracket(tournament):
+    if has_bracket(tournament):
         raise CompetitionError('The bracket is built. A draw can only be reset before that.')
     if not (reason or '').strip():
         raise CompetitionError('Say why the draw is reset (kept in the audit record).')
@@ -256,7 +256,7 @@ def import_pairs(tournament: Tournament, actor, block: str, pairs) -> PoolDraw:
         if block not in draw.pools:
             raise CompetitionError('Unknown pool.')
         pairs = _clean_pairs(draw.pools[block], pairs)
-        if _has_bracket(tournament):
+        if has_bracket(tournament):
             nodes = list(block_nodes(tournament, draw, block, 1).select_for_update(of=('self',)))
             if any(n.match and n.match.state != Match.SCHEDULED for n in nodes):
                 raise CompetitionError('A match in this pool has started; its pairs can no longer change.')
@@ -264,7 +264,7 @@ def import_pairs(tournament: Tournament, actor, block: str, pairs) -> PoolDraw:
     pairings[block] = pairs
     draw.pairings = pairings
     draw.save(update_fields=['pairings'])
-    if block != FINAL and not _has_bracket(tournament) and all(b in pairings for b in draw.pools):
+    if block != FINAL and not has_bracket(tournament) and all(b in pairings for b in draw.pools):
         build_bracket(tournament, draw)
     return draw
 
@@ -436,7 +436,7 @@ def board(tournament: Tournament) -> dict:
     """Everything the organizer and player pages show, in one pass."""
     draw = active_draw(tournament)
     config = get_config(tournament)
-    out = {'config': config, 'draw': draw, 'blocks': [], 'bracket': _has_bracket(tournament)}
+    out = {'config': config, 'draw': draw, 'blocks': [], 'bracket': has_bracket(tournament)}
     if not draw:
         return out
     from apps.brackets.models import BracketNode
@@ -486,7 +486,3 @@ def _rounds(matches: list, total_rounds: int, bronze=None, pool_final: int | Non
     if bronze:
         out.append({'label': 'Third place', 'matches': [bronze]})
     return out
-
-
-def room_lifetime_hours() -> int:
-    return int(ROOM_LIFETIME.total_seconds() // 3600)

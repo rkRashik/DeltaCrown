@@ -5,14 +5,13 @@
         <i data-lucide="search" aria-hidden="true"></i><span>Find a screen or tool</span><span class="tc-kbd"><span id="toc-search-mod-key">Ctrl</span> K</span>
     </button>
     {% else %}<span class="mr-auto"></span>{% endif %}
-    <span id="toc-status-pill" class="tc-status" data-status="{{ status|default:tournament.status }}"><span id="toc-status-label">{{ effective_status_display|default:tournament.get_status_display }}</span></span>
+    <span id="toc-status-pill" class="tc-status" data-status="{{ status|default:tournament.status }}"><span id="toc-status-label">{{ effective_status_display|default:tournament.get_status_display|lower|capfirst }}</span></span>
     {% if toc_is_hub %}{% include "tournaments/toc/_workspace_sharing.html" %}{% endif %}
     <a href="{% url 'tournaments:detail' tournament.slug %}?view_as=spectator" class="tc-btn" title="See the event page as a visitor"><i data-lucide="external-link" aria-hidden="true"></i><span>View event page</span></a>
     {% if toc_is_hub %}
     <details class="tc-pop" data-pop>
         <summary class="tc-btn" aria-label="More event actions" title="More event actions"><i data-lucide="ellipsis" aria-hidden="true"></i></summary>
         <div class="tc-pop__panel">
-            {% if workspace_quick_ops_url %}<a class="tc-menu__item" href="{{ workspace_quick_ops_url }}"><i data-lucide="zap" aria-hidden="true"></i><span>Quick operations<small>One phone-sized page for match day</small></span></a>{% endif %}
             <button type="button" class="tc-menu__item" data-open-onboarding><i data-lucide="circle-help" aria-hidden="true"></i><span>Organizer guide<small>Every step from draft to results</small></span></button>
             <button type="button" class="tc-menu__item" data-theme-toggle><i data-lucide="sun-moon" aria-hidden="true"></i><span>Switch light or dark</span></button>
             <div class="tc-menu__line" data-cap-require="edit_settings"></div>

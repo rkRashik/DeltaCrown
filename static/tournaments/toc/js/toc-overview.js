@@ -156,7 +156,7 @@
   }
 
   function renderStatus(data, status, finished) {
-    setText('#toc-status-label', data.status_display);
+    setText('#toc-status-label', data.status_display.charAt(0) + data.status_display.slice(1).toLowerCase());
     $('#toc-status-pill').dataset.status = data.status;
     $('#toc-freeze-banner').classList.toggle('hidden', !data.is_frozen);
     $('#toc-action-btn').hidden = !!data.is_frozen || finished;

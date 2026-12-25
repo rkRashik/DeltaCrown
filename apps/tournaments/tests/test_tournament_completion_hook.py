@@ -283,7 +283,7 @@ class TestFinalizeAPIEndpoint:
 
 
 # ---------------------------------------------------------------------------
-# TOC tab classification: Swiss must NOT show Brackets, must show Standings.
+# TOC menu: every format has a structure screen, named after the format; tables only where there are points.
 # ---------------------------------------------------------------------------
 
 @pytest.mark.django_db
@@ -299,32 +299,28 @@ class TestSwissTOCClassification:
         view.kwargs = {'slug': tournament.slug}
         return view.get_context_data()
 
-    def test_swiss_has_no_brackets_tab(self, organizer, game):
+    def test_swiss_has_rounds_and_standings(self, organizer, game):
         t = _make_live_tournament(organizer, game, slug='swiss-tabs-1', fmt='swiss')
         ctx = self._ctx_for(t, organizer)
 
-        tab_ids = {tab['id'] for tab in ctx['toc_tabs']}
-        assert 'brackets' not in tab_ids
-        assert 'standings' in tab_ids
-        assert ctx['has_brackets'] is False
-        assert ctx['has_standings'] is True
+        tabs = {tab['id']: tab['label'] for tab in ctx['toc_tabs']}
+        assert tabs['brackets'] == 'Swiss rounds'
+        assert 'standings' in tabs
 
-    def test_single_elim_keeps_brackets_tab(self, organizer, game):
+    def test_single_elimination_has_a_bracket_and_no_standings(self, organizer, game):
         t = _make_live_tournament(organizer, game, slug='se-tabs-1')
         ctx = self._ctx_for(t, organizer)
 
-        tab_ids = {tab['id'] for tab in ctx['toc_tabs']}
-        assert 'brackets' in tab_ids
-        assert ctx['has_brackets'] is True
-        assert ctx['has_standings'] is False
+        tabs = {tab['id']: tab['label'] for tab in ctx['toc_tabs']}
+        assert 'brackets' in tabs and 'standings' not in tabs
 
-    def test_round_robin_has_standings_no_brackets(self, organizer, game):
+    def test_round_robin_has_a_table_and_standings(self, organizer, game):
         t = _make_live_tournament(organizer, game, slug='rr-tabs-1', fmt=Tournament.ROUND_ROBIN)
         ctx = self._ctx_for(t, organizer)
 
-        tab_ids = {tab['id'] for tab in ctx['toc_tabs']}
-        assert 'brackets' not in tab_ids
-        assert 'standings' in tab_ids
+        tabs = {tab['id']: tab['label'] for tab in ctx['toc_tabs']}
+        assert tabs['brackets'] == 'League table'
+        assert 'standings' in tabs
 
 
 # ---------------------------------------------------------------------------

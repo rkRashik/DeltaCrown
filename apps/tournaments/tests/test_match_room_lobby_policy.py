@@ -554,8 +554,8 @@ def test_build_room_payload_uses_dynamic_match_configuration_schema(monkeypatch)
     assert rule_map["Extra time"] == "Enabled"
     assert rule_map["Penalties"] == "Enabled"
     assert rule_map["Substitutions"] == "5"
-    assert rule_map["Condition (Home)"] == "Excellent"
-    assert rule_map["Condition (Away)"] == "Normal"
+    assert rule_map["Player condition, home"] == "Excellent"
+    assert rule_map["Player condition, away"] == "Normal"
     assert "Pipeline" not in rule_map
 
 

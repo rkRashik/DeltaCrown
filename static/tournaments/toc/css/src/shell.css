@@ -17,7 +17,6 @@
 .tc-nav__sub .tc-nav__item:hover { color: var(--ws-ink); }
 .tc-nav .tc-nav__item[aria-current] { background: var(--ws-amber-bg); color: var(--ws-gold); font-weight: 600; }
 .tc-nav .tc-nav__item[aria-current] svg { color: var(--ws-gold); }
-.tc-nav__out { margin-left: auto; width: 13px !important; height: 13px !important; opacity: .7; }
 .tc-count { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 99px; background: var(--ws-accent); color: var(--ws-on-accent); font-size: 12px; font-weight: 650; line-height: 18px; text-align: center; font-variant-numeric: tabular-nums; }
 .tc-nav__group[data-open] > .tc-nav__item > .tc-count { display: none; }
 .tc-side__foot { display: flex; align-items: center; gap: 2px; padding-top: 10px; border-top: 1px solid var(--ws-border); }
