@@ -185,3 +185,62 @@ def test_super_admin_switch_shows_only_for_super_admins(client):
     client.force_login(_support_staff())
     page = client.get(reverse("control:overview")).content
     assert b"Super admin" not in page and b"?db=1" not in page
+
+
+@pytest.mark.django_db
+def test_super_admin_gives_and_removes_a_role(client):
+    from apps.accounts.roles import ensure_staff_roles
+
+    person = _user("sc_helper")
+    client.force_login(_user("sc_root9", superuser=True))
+    resp = client.post(reverse("control:staff"), {"username": "sc_helper", "role": "Support"})
+    assert resp.status_code == 302
+    person.refresh_from_db()
+    assert person.is_staff and person.has_perm("tournaments.change_payment")
+    assert not person.has_perm("accounts.change_user")  # Support may look accounts up but not turn them off
+
+    helper = type(client)()
+    helper.force_login(person)
+    menu = helper.get(reverse("control:overview")).content
+    assert b"Payment checks" in menu and b"Sanctions" not in menu and b"Staff and roles" not in menu
+    assert helper.get(reverse("control:staff")).status_code == 404  # only super admins manage roles
+
+    client.post(reverse("control:staff"), {"username": "sc_helper", "role": "Support", "do": "remove"})
+    person.refresh_from_db()
+    assert not person.is_staff
+    assert ensure_staff_roles()["Moderator"].permissions.filter(codename="change_abusereport").exists()
+
+
+@pytest.mark.django_db
+def test_edit_saves_only_allowed_fields_and_logs_it(client):
+    from django.contrib.admin.models import LogEntry
+    from apps.organizations.models import Organization
+
+    org = Organization.objects.create(name="Edit Club", slug="edit-club", ceo=_user("sc_ceo2"))
+    client.force_login(_user("sc_root10", superuser=True))
+    url = reverse("control:section_edit", args=["organizations", org.pk])
+    assert client.get(url).status_code == 200
+    resp = client.post(url, {"name": "Edit Club FC", "website": "https://club.example", "twitter": "", "description": "", "is_verified": "on"})
+    assert resp.status_code == 302
+    org.refresh_from_db()
+    assert org.name == "Edit Club FC" and not org.is_verified  # not an editable field here
+    assert LogEntry.objects.filter(object_id=str(org.pk), change_message__startswith="Control: changed").exists()
+    activity = client.get(reverse("control:section", args=["activity"]))
+    assert b"Edit Club FC" in activity.content
+
+    client.force_login(_support_staff())  # no change permission on organizations
+    assert client.get(url).status_code == 404
+
+
+@pytest.mark.django_db
+def test_search_only_covers_sections_you_may_open(client):
+    from apps.organizations.models import Organization
+
+    Organization.objects.create(name="Findme Org", slug="findme-org", ceo=_user("findme_ceo"))
+    client.force_login(_user("sc_root11", superuser=True))
+    page = client.get(reverse("control:search"), {"q": "findme"}).content
+    assert b"Findme Org" in page and b"findme_ceo" in page
+
+    client.force_login(_support_staff())  # may view registrations only
+    page = client.get(reverse("control:search"), {"q": "findme"}).content
+    assert b"Findme Org" not in page and b"findme_ceo" not in page

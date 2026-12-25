@@ -15,8 +15,8 @@ logger = logging.getLogger(__name__)
 
 User = get_user_model()
 
-# Staff group names that automatically grant is_staff flag
-STAFF_GROUP_NAMES = ["Admin", "Moderator", "Staff", "Tournament Manager"]
+# One list of staff roles for the whole site (see apps/accounts/roles.py)
+from .roles import STAFF_GROUP_NAMES  # noqa: E402
 
 
 def _auth_table_exists() -> bool:

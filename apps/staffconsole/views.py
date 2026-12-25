@@ -109,12 +109,16 @@ def nav_groups(user):
     if user.has_perm("tournaments.add_registration") and user.has_perm("accounts.add_user"):
         groups.setdefault("Events", []).append(
             {"key": "add_player", "label": "Add a player", "icon": "user-plus", "url": reverse("control:add_player")})
-    if user.is_superuser:  # coin wallets and payouts live in Fortress, which is super admin only
+    if user.is_superuser:  # coin wallets and payouts live in Fortress; roles and system pages are super admin only
         groups.setdefault("Money", []).append(
             {"key": "fortress", "label": "Wallets and payouts", "icon": "vault", "url": _link("economy:fortress_dashboard")})
+        groups.setdefault("System", []).insert(0, {"key": "staff", "label": "Staff and roles", "icon": "shield-check", "url": reverse("control:staff")})
+        groups["System"] += [
+            {"key": "maintenance", "label": "Maintenance", "icon": "wrench", "url": _link("maintenance:panel")},
+        ]
     for items in groups.values():
         items[:] = [item for item in items if item["url"]]
-    order = ["Events", "Money", "People", "Safety"]
+    order = ["Events", "Money", "People", "Safety", "System"]
     return sorted(groups.items(), key=lambda kv: order.index(kv[0]) if kv[0] in order else 99)
 
 
@@ -329,7 +333,26 @@ def section_detail(request, key, pk):
         "needs_reason": " or ".join(f"“{a.label}”" for a in actions if a.reason),
         "links": [(label, url) for label, url in section.links(obj) if url],
         "database_url": _admin_change_url(obj) if request.user.is_superuser else "",
+        "can_edit": bool(section.edit) and request.user.has_perm(section.perm.replace(".view_", ".change_")),
+        "related": _related(request, section, obj),
     })
+
+
+def _related(request, section, obj):
+    """Small lists under a record, e.g. a player's sign-ups and teams."""
+    out = []
+    for title, key, get_qs in section.related_lists:
+        target = BY_KEY[key]
+        if not request.user.has_perm(target.perm):
+            continue
+        qs = get_qs(obj)
+        if target.related:
+            qs = qs.select_related(*target.related)
+        rows = list(qs.order_by(*target.order)[:8])
+        out.append({"title": title, "count": qs.count() if len(rows) == 8 else len(rows), "rows": [
+            {"url": reverse("control:section_detail", args=[key, o.pk]),
+             "cells": [{"label": c.label, **_cell(o, c)} for c in target.columns[:3]]} for o in rows]})
+    return out
 
 
 def _admin_change_url(obj):
@@ -435,3 +458,119 @@ def add_player(request):
     if done.isdigit():
         ctx["done_user"] = get_user_model().objects.filter(pk=done).first()
     return render(request, "staffconsole/add_player.html", ctx)
+
+
+# ── staff and roles (super admins only) ──────────────────────────────────
+
+def _section_names_for(perms):
+    """Which Control sections a set of permission strings opens."""
+    return [s.title for s in SECTIONS if s.perm in perms]
+
+
+@staff_required
+def staff(request):
+    from django.contrib import messages
+    from django.contrib.auth.models import Group
+    from apps.accounts.roles import LEGACY_GROUP_NAMES, ROLE_SUMMARIES, ensure_staff_roles
+
+    if not request.user.is_superuser:
+        raise Http404
+    User = get_user_model()
+    roles = ensure_staff_roles()
+
+    if request.method == "POST":
+        name = request.POST.get("role", "")
+        group = roles.get(name) or (Group.objects.filter(name=name).first() if name in LEGACY_GROUP_NAMES else None)
+        username = request.POST.get("username", "").strip().lstrip("@")
+        person = User.objects.filter(username__iexact=username).first()
+        if group is None or person is None:
+            messages.error(request, f"No account called “{username}”." if group else "Pick a role first.")
+        elif request.POST.get("do") == "remove":
+            person.groups.remove(group)  # the accounts signal turns staff access off when no role is left
+            _log_user(request, person, f"Control: removed role {group.name}")
+            messages.success(request, f"{person.username} is no longer {group.name}.")
+        elif not person.is_active:
+            messages.error(request, f"{person.username}'s account is turned off. Turn it back on first.")
+        else:
+            person.groups.add(group)
+            _log_user(request, person, f"Control: added role {group.name}")
+            messages.success(request, f"{person.username} is now {group.name}. They see Control the next time they open /admin/.")
+        return redirect("control:staff")
+
+    perms_of = {}
+    for group in Group.objects.filter(name__in=list(roles) + sorted(LEGACY_GROUP_NAMES)).prefetch_related("permissions__content_type"):
+        perms_of[group.name] = {f"{p.content_type.app_label}.{p.codename}" for p in group.permissions.all()}
+    members = {}
+    for user in User.objects.filter(groups__name__in=perms_of.keys(), is_active=True).distinct().prefetch_related("groups"):
+        for g in user.groups.all():
+            members.setdefault(g.name, []).append(user)
+    role_rows = [{"name": name, "summary": ROLE_SUMMARIES.get(name, ""), "opens": _section_names_for(perms_of.get(name, set())),
+                  "members": members.get(name, [])} for name in roles]
+    legacy_rows = [{"name": name, "members": members[name]} for name in sorted(LEGACY_GROUP_NAMES) if members.get(name)]
+    return render(request, "staffconsole/staff.html", {
+        **_chrome(request, "staff"), "roles": role_rows, "legacy": legacy_rows,
+        "superusers": User.objects.filter(is_superuser=True, is_active=True).order_by("username").only("username", "last_login"),
+    })
+
+
+def _log_user(request, person, message):
+    model_admin = admin.site._registry.get(type(person))
+    if model_admin is not None:
+        try:
+            model_admin.log_change(request, person, message)
+        except Exception:  # the history entry must never undo work that already succeeded
+            pass
+
+
+# ── edit ────────────────────────────────────────────────────────────────
+
+@staff_required
+def section_edit(request, key, pk):
+    from django.contrib import messages
+    from django.forms import modelform_factory
+    from django.shortcuts import get_object_or_404
+
+    section = _section(request, key)
+    Model = section.get_model()
+    change_perm = section.perm.replace(".view_", ".change_")
+    if not section.edit or not request.user.has_perm(change_perm):
+        raise Http404
+    obj = get_object_or_404(Model._default_manager.all(), pk=pk)
+    Form = modelform_factory(Model, fields=section.edit)
+    form = Form(request.POST or None, instance=obj)
+    if request.method == "POST" and form.is_valid():
+        if form.has_changed():
+            form.save()
+            _log_user(request, obj, "Control: changed " + ", ".join(form.fields[f].label for f in form.changed_data))
+            messages.success(request, "Saved.")
+        return redirect("control:section_detail", key, pk)
+    for field in form.fields.values():
+        is_box = getattr(field.widget, "input_type", "") == "checkbox"
+        field.widget.attrs.setdefault("class", "sc-check-input" if is_box else "sc-input")
+    return render(request, "staffconsole/section_edit.html", {
+        **_chrome(request, key), "section": section, "obj": obj, "title": resolve(obj, section.title_path), "form": form,
+    })
+
+
+# ── search everything ───────────────────────────────────────────────────
+
+@staff_required
+def search(request):
+    from functools import reduce
+    from operator import or_
+
+    q = request.GET.get("q", "").strip()[:80]
+    groups = []
+    if len(q) >= 2:
+        for section in SECTIONS:
+            if not section.search or not request.user.has_perm(section.perm):
+                continue
+            qs = section.get_model()._default_manager.all()
+            if section.related:
+                qs = qs.select_related(*section.related)
+            hits = list(qs.filter(reduce(or_, (Q(**{f"{f}__icontains": q}) for f in section.search))).order_by(*section.order)[:5])
+            if hits:
+                groups.append({"section": section, "rows": [
+                    {"url": reverse("control:section_detail", args=[section.key, o.pk]),
+                     "cells": [{"label": c.label, **_cell(o, c)} for c in section.columns[:3]]} for o in hits]})
+    return render(request, "staffconsole/search.html", {**_chrome(request, "search"), "q": q, "groups": groups})

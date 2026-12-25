@@ -7,15 +7,16 @@
   <div>
     <h1>{{ title }}</h1>
   </div>
-  {% if links or database_url %}
+  {% if links or database_url or can_edit %}
   <div class="sc-head__actions">
+    {% if can_edit %}<a class="sc-btn" href="{% url 'control:section_edit' section.key obj.pk %}"><i class="ph ph-pencil-simple"></i>Edit</a>{% endif %}
     {% for label, url in links %}<a class="sc-btn" href="{{ url }}">{{ label }}</a>{% endfor %}
     {% if database_url %}<a class="sc-btn sc-btn--quiet" href="{{ database_url }}"><i class="ph ph-database"></i>Open in Database</a>{% endif %}
   </div>
   {% endif %}
 </header>
 
-<div class="sc-detail">
+<div class="sc-detail{% if not actions %} sc-detail--solo{% endif %}">
   <section class="sc-card">
     <h2 class="sr">Details</h2>
     <dl class="sc-fields">
@@ -30,6 +31,7 @@
     {% endif %}
   </section>
 
+  {% if actions %}
   <aside class="sc-card sc-act">
     <h2>What to do</h2>
     {% if actions %}
@@ -50,9 +52,23 @@
       </div>
       {% endif %}
     </form>
-    {% else %}
-    <p class="sc-note sc-note--flush">Nothing to decide here. {% if links %}Use the buttons above for anything else.{% endif %}</p>
     {% endif %}
   </aside>
+  {% endif %}
 </div>
+{% if related %}
+<div class="sc-related">
+  {% for r in related %}
+  <section class="sc-card">
+    <div class="sc-card__head"><h2>{{ r.title }}</h2><span class="sc-pill">{{ r.count }}</span></div>
+    {% if r.rows %}
+    <ul class="sc-rows sc-rows--tight">
+      {% for row in r.rows %}<li><a class="sc-rows__main" href="{{ row.url }}"><strong>{{ row.cells.0.text }}</strong><small>{% for c in row.cells|slice:"1:" %}{{ c.text }}{% if not forloop.last %}, {% endif %}{% endfor %}</small></a><i class="ph ph-caret-right sc-muted"></i></li>{% endfor %}
+    </ul>
+    {% if r.count > r.rows|length %}<p class="sc-note">Showing the latest {{ r.rows|length }}.</p>{% endif %}
+    {% else %}<p class="sc-empty">None yet.</p>{% endif %}
+  </section>
+  {% endfor %}
+</div>
+{% endif %}
 {% endblock %}

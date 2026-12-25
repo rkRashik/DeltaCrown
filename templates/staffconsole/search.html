@@ -1,0 +1,24 @@
+{% extends "staffconsole/base.html" %}
+{% block title %}Search{% endblock %}
+{% block heading %}Search{% endblock %}
+{% block content %}
+<header class="sc-head"><div><h1>{% if q %}Results for “{{ q }}”{% else %}Search everything{% endif %}</h1><p>Players, teams, tournaments, payments and more, in one place.</p></div>
+  <form class="sc-search" method="get" role="search"><i class="ph ph-magnifying-glass" aria-hidden="true"></i><input type="search" name="q" value="{{ q }}" placeholder="Name, username, transaction ID" aria-label="Search everything" autofocus></form>
+</header>
+{% if q|length < 2 %}
+<p class="sc-note">Type at least two letters.</p>
+{% elif not groups %}
+<div class="sc-card sc-empty-state"><i class="ph ph-magnifying-glass"></i><strong>Nothing matches “{{ q }}”</strong><p>Check the spelling, or try part of a username or transaction ID.</p></div>
+{% else %}
+<div class="sc-results">
+  {% for g in groups %}
+  <section class="sc-card">
+    <div class="sc-card__head"><h2><i class="ph ph-{{ g.section.icon }}"></i> {{ g.section.title }}</h2><a class="sc-link" href="{% url 'control:section' g.section.key %}?q={{ q|urlencode }}{% for f in g.section.filters %}&{{ f.0 }}=all{% endfor %}">See all</a></div>
+    <ul class="sc-rows sc-rows--tight">
+      {% for row in g.rows %}<li><a class="sc-rows__main" href="{{ row.url }}"><strong>{{ row.cells.0.text }}</strong><small>{% for c in row.cells|slice:"1:" %}{{ c.text }}{% if not forloop.last %}, {% endif %}{% endfor %}</small></a><i class="ph ph-caret-right sc-muted"></i></li>{% endfor %}
+    </ul>
+  </section>
+  {% endfor %}
+</div>
+{% endif %}
+{% endblock %}

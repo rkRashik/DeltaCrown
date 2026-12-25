@@ -49,6 +49,8 @@ class Section:
     actions: list = field(default_factory=list)
     links: Callable = lambda obj: []
     blurb: str = ""
+    edit: tuple = ()          # fields staff with the change permission may edit in Control
+    related_lists: list = field(default_factory=list)  # (title, section key, obj -> queryset)
 
     def get_model(self):
         from django.apps import apps
@@ -189,6 +191,24 @@ def _revoke_sanction(request, sanction, reason):
     return "Sanction lifted."
 
 
+def _qs(label, **lookups):
+    def get(obj):
+        from django.apps import apps
+        return apps.get_model(label)._default_manager.filter(**{k: (v(obj) if callable(v) else v) for k, v in lookups.items()})
+    return get
+
+
+def _user_teams(user):
+    from apps.organizations.models import Team, TeamMembership
+    return Team.objects.filter(pk__in=TeamMembership.objects.filter(user=user, status="ACTIVE").values("team_id"))
+
+
+def _team_players(team):
+    from django.contrib.auth import get_user_model
+    from apps.organizations.models import TeamMembership
+    return get_user_model().objects.filter(pk__in=TeamMembership.objects.filter(team=team, status="ACTIVE").values("user_id"))
+
+
 PENDING_REG = {"pending", "submitted", "needs_review", "payment_submitted"}
 PENDING_PAY = {"pending", "submitted"}
 
@@ -216,6 +236,9 @@ SECTIONS = [
             Action("unfeature", "Stop featuring", _feature(False), "tournaments.change_tournament", lambda t: t.is_featured, style="quiet"),
         ],
         links=lambda t: [("Open TOC", _url("toc:hub", t.slug)), ("Public page", _url("tournaments:detail", t.slug))],
+        edit=("name", "is_official", "is_featured", "stream_youtube_url", "stream_twitch_url", "contact_email"),
+        related_lists=[("Latest sign-ups", "registrations", _qs("tournaments.Registration", tournament=lambda t: t)),
+                       ("Matches", "matches", _qs("tournaments.Match", tournament=lambda t: t))],
     ),
     Section(
         key="registrations", title="Registrations", group="Events", icon="user-check",
@@ -237,6 +260,7 @@ SECTIONS = [
                    lambda r: r.status in PENDING_REG, style="danger", reason=True),
         ],
         links=lambda r: [("Open in TOC", _url("toc:hub", r.tournament.slug))],
+        related_lists=[("Payments", "payments", _qs("tournaments.Payment", registration=lambda r: r))],
     ),
     Section(
         key="payments", title="Payment checks", group="Events", icon="receipt",
@@ -280,6 +304,7 @@ SECTIONS = [
                 Col("Best of", "best_of"), Col("Scheduled", "scheduled_time", "date"), Col("Started", "started_at", "date"),
                 Col("Finished", "completed_at", "date")],
         links=lambda m: [("Open in TOC", _url("toc:hub", m.tournament.slug))],
+        edit=("stream_url",),
     ),
     Section(
         key="disputes", title="Disputes", group="Safety", icon="gavel",
@@ -317,6 +342,12 @@ SECTIONS = [
             Action("on", "Turn account back on", _account_on, "accounts.change_user", lambda u: not u.is_active and not u.is_superuser),
         ],
         links=lambda u: [("Public profile", _url("user_profile:public_profile", u.username))],
+        edit=("first_name", "last_name", "email", "is_verified"),
+        related_lists=[
+            ("Sign-ups", "registrations", _qs("tournaments.Registration", user=lambda u: u)),
+            ("Teams", "teams", _user_teams),
+            ("Game passports", "passports", _qs("user_profile.GameProfile", user=lambda u: u)),
+        ],
     ),
     Section(
         key="teams", title="Teams", group="People", icon="users-three",
@@ -331,6 +362,8 @@ SECTIONS = [
                 Col("Region", "region"), Col("Status", "status", "badge"), Col("Recruiting", "is_recruiting", "bool"),
                 Col("Roster locked", "roster_locked", "bool"), Col("Created", "created_at", "date")],
         links=lambda t: [("Team page", t.get_absolute_url())],
+        edit=("name", "tag", "region", "status", "is_recruiting", "roster_locked", "is_featured"),
+        related_lists=[("Players", "users", _team_players)],
     ),
     Section(
         key="organizations", title="Organizations", group="People", icon="buildings",
@@ -345,6 +378,8 @@ SECTIONS = [
                 Col("Website", "website"), Col("Created", "created_at", "date")],
         actions=[Action("verify", "Verify organization", _verify_org, "organizations.change_organization", lambda o: not o.is_verified)],
         links=lambda o: [("Organization page", o.get_absolute_url())],
+        edit=("name", "website", "twitter", "description"),
+        related_lists=[("Teams", "teams", _qs("organizations.Team", organization=lambda o: o))],
     ),
     Section(
         key="passports", title="Game passports", group="People", icon="identification-card",
@@ -358,6 +393,7 @@ SECTIONS = [
         detail=[Col("Player", "user.username"), Col("Game", "game.display_name"), Col("In-game name", "in_game_name"),
                 Col("ID", "ign", "mono"), Col("Rank", "rank_name"), Col("Check", "verification_status", "badge"),
                 Col("Notes", "verification_notes"), Col("Checked on", "verified_at", "date")],
+        edit=("in_game_name", "ign", "rank_name", "verification_notes"),
         actions=[
             Action("verify", "Verify", _passport("VERIFIED"), "user_profile.change_gameprofile", lambda g: g.verification_status != "VERIFIED"),
             Action("flag", "Flag as fake", _passport("FLAGGED"), "user_profile.change_gameprofile",
@@ -427,5 +463,22 @@ SECTIONS = [
                         lambda s: s.revoked_at is None, style="quiet", reason=True)],
     ),
 ]
+
+def _change_text(entry):
+    return entry.get_change_message() or {1: "Added", 2: "Changed", 3: "Deleted"}.get(entry.action_flag, "")
+
+
+SECTIONS.append(Section(
+    key="activity", title="Activity", group="System", icon="clock-counter-clockwise",
+    model="admin.LogEntry", perm="admin.view_logentry",
+    blurb="Every change staff made, in Control or the Database, newest first.",
+    related=("user", "content_type"), order=("-action_time",), search=("object_repr", "user__username", "change_message"),
+    filters=(("action_flag", "Type", "action_flag"),),
+    columns=[Col("Who", "user.username", "strong"), Col("What", "object_repr"), Col("Change", _change_text),
+             Col("When", "action_time", "date")],
+    title_path=lambda e: f"{e.user.username}: {e.object_repr}",
+    detail=[Col("Who", "user.username"), Col("Item", "object_repr"), Col("Kind", lambda e: e.content_type.name.capitalize() if e.content_type else ""),
+            Col("Change", _change_text), Col("When", "action_time", "date")],
+))
 
 BY_KEY = {s.key: s for s in SECTIONS}

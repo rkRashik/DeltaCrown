@@ -21,6 +21,7 @@
     </a>
     <nav class="sc-nav" aria-label="OwnLobby Control">
       <a class="sc-nav__item{% if active == 'overview' %} is-active{% endif %}" href="{% url 'control:overview' %}"{% if active == 'overview' %} aria-current="page"{% endif %}><i class="ph ph-squares-four"></i>Overview</a>
+      <a class="sc-nav__item sc-nav__search{% if active == 'search' %} is-active{% endif %}" href="{% url 'control:search' %}"><i class="ph ph-magnifying-glass"></i>Search</a>
       {% for group, items in nav %}
         <p class="sc-nav__group">{{ group }}</p>
         {% for item in items %}<a class="sc-nav__item{% if active == item.key %} is-active{% endif %}" href="{{ item.url }}"{% if active == item.key %} aria-current="page"{% endif %}><i class="ph ph-{{ item.icon }}"></i>{{ item.label }}</a>{% endfor %}
@@ -37,6 +38,10 @@
     <div class="sc-topbar">
       <label for="sc-menu" class="sc-burger" aria-label="Menu"><i class="ph ph-list"></i></label>
       <span class="sc-topbar__title">{% block heading %}Overview{% endblock %}</span>
+      <form class="sc-search sc-search--top" method="get" action="{% url 'control:search' %}" role="search">
+        <i class="ph ph-magnifying-glass" aria-hidden="true"></i>
+        <input type="search" name="q" value="{% if active == 'search' %}{{ q }}{% endif %}" placeholder="Search players, teams, payments" aria-label="Search everything">
+      </form>
       <span class="sc-user">{{ request.user.username }}</span>{% if can_open_database %}<a class="sc-role sc-role--switch" href="{% url 'admin_entry' %}?db=1" title="Open the full Database, for super admins">Super admin<i class="ph ph-arrow-up-right" aria-hidden="true"></i></a>{% else %}<span class="sc-role">Staff</span>{% endif %}
       <form method="post" action="{% url 'account:logout' %}" class="sc-logout">{% csrf_token %}<button type="submit" class="sc-btn sc-btn--quiet"><i class="ph ph-sign-out"></i>Sign out</button></form>
     </div>
