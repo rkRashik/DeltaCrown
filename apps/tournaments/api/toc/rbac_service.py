@@ -87,13 +87,15 @@ class TOCRBACService:
     # Maps capability flags -> which TOC tabs they unlock
     CAPABILITY_TAB_MAP = {
         "full_access": "*",
-        "edit_settings": ["settings"],
-        "manage_registrations": ["overview", "participants"],
-        "approve_payments": ["overview", "payments"],
-        "manage_brackets": ["overview", "brackets", "matches", "schedule"],
-        "resolve_disputes": ["disputes"],
-        "make_announcements": ["announcements"],
-        "manage_media": ["overview", "clips"],
+        "edit_settings": ["settings", "public-hub-config", "rules", "streams", "clips", "fan-predictions",
+                          "prizes", "results-achievements", "match-stats", "analytics"],
+        "manage_registrations": ["participants", "checkin", "rosters"],
+        "approve_payments": ["payments"],
+        "manage_brackets": ["brackets", "matches", "schedule", "standings", "lobby", "checkin"],
+        "can_referee_matches": ["matches"],
+        "resolve_disputes": ["disputes", "matches"],
+        "make_announcements": ["announcements", "notifications", "streams"],
+        "manage_media": ["clips", "streams"],
         "view_all": ["overview"],
     }
 

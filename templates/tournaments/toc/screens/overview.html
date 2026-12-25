@@ -6,7 +6,7 @@
             <h1>{{ tournament.name }}</h1>
             <ul class="tc-facts">
                 <li><i data-lucide="gamepad-2" aria-hidden="true"></i>{{ game.display_name|default:game.name }}</li>
-                <li><i data-lucide="git-branch" aria-hidden="true"></i>{{ tournament.get_format_display }}</li>
+                <li><i data-lucide="git-branch" aria-hidden="true"></i>{{ tournament.get_format_display|lower|capfirst }}</li>
                 <li><i data-lucide="user" aria-hidden="true"></i>{{ workspace_entry_type }}</li>
                 {% if tournament.tournament_start %}<li><i data-lucide="calendar" aria-hidden="true"></i><time datetime="{{ tournament.tournament_start|date:'c' }}">{{ tournament.tournament_start|timezone:tournament.timezone_name|date:"D j M, g:i A" }}</time></li>{% endif %}
             </ul>

@@ -15,6 +15,7 @@
   let chosenStage = null;
 
   function setText(selector, value) { const el = $(selector); if (el) el.textContent = value; }
+  function sentence(text) { return String(text || '').charAt(0) + String(text || '').slice(1).toLowerCase(); }
   function until(ms) {
     const minutes = Math.max(0, Math.round(ms / 60000));
     if (minutes < 60) return `in ${minutes} min`;
@@ -63,7 +64,7 @@
   function renderStages(stepper, lifecycle, transitions, finished) {
     const steps = stepper?.steps || lifecycle?.stages || [];
     $('#lifecycle-stages').innerHTML = steps.map((step) => {
-      const name = step.label || step.name || step.key;
+      const name = sentence(step.label || step.name || step.key);
       const label = esc(STAGE_NAMES[name] || name);
       const state = step.status === 'active' ? 'now' : step.status;
       return `<li data-state="${esc(state)}" ${state === 'now' ? 'aria-current="step"' : ''} title="${esc(step.detail || '')}">
@@ -156,7 +157,7 @@
   }
 
   function renderStatus(data, status, finished) {
-    setText('#toc-status-label', data.status_display.charAt(0) + data.status_display.slice(1).toLowerCase());
+    setText('#toc-status-label', sentence(data.status_display));
     $('#toc-status-pill').dataset.status = data.status;
     $('#toc-freeze-banner').classList.toggle('hidden', !data.is_frozen);
     $('#toc-action-btn').hidden = !!data.is_frozen || finished;

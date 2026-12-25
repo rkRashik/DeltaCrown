@@ -156,7 +156,7 @@
 
   function drawKnockout() {
     if (bracket.view_model && window.OLBracket) {
-      body.innerHTML = '<div class="tc-card tc-tree-card"><div></div></div>';
+      body.innerHTML = '<div class="tc-card tc-tree-card toc-olb"><div></div></div>';
       window.OLBracket.mount(body.querySelector('.tc-tree-card > div'), bracket.view_model);
       return;
     }

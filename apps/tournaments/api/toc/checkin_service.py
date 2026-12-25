@@ -13,6 +13,7 @@ from datetime import timedelta
 from django.db.models import Q, Count, Case, When, BooleanField, Value
 from django.utils import timezone
 
+from apps.tournaments.services.participant_identity import ParticipantIdentityService, _registration_name
 from apps.tournaments.models.tournament import Tournament
 from apps.tournaments.models.match import Match
 
@@ -53,7 +54,7 @@ class TOCCheckinService:
                 tournament=tournament,
                 status__in=["confirmed", "auto_approved", "pending"],
             )
-            .select_related("user")
+            .select_related("user", "user__profile")
             .order_by("-checked_in", "-updated_at")
         )
 
@@ -132,17 +133,18 @@ class TOCCheckinService:
         # ── Per-round check-in ──
         round_checkin = {}
         if per_round_checkin and round_number > 0:
-            matches = Match.objects.filter(
+            matches = list(Match.objects.filter(
                 tournament=tournament,
                 round_number=round_number,
-            ).exclude(state__in=["completed", "cancelled", "forfeit"])
+            ).exclude(state__in=["completed", "cancelled", "forfeit"]))
+            names = ParticipantIdentityService.names(tournament, [i for m in matches for i in (m.participant1_id, m.participant2_id)])
             for m in matches:
                 round_checkin[m.id] = {
                     "match_id": m.id,
                     "match_number": getattr(m, "match_number", m.id),
                     "round": m.round_number,
-                    "p1_name": getattr(m, "participant1_name", "") or "TBD",
-                    "p2_name": getattr(m, "participant2_name", "") or "TBD",
+                    "p1_name": names.get(m.participant1_id) or m.participant1_name or "TBD",
+                    "p2_name": names.get(m.participant2_id) or m.participant2_name or "TBD",
                     "p1_checked_in": getattr(m, "participant1_checked_in", False),
                     "p2_checked_in": getattr(m, "participant2_checked_in", False),
                     "scheduled_time": m.scheduled_time.isoformat()
@@ -163,7 +165,7 @@ class TOCCheckinService:
 
             if reg.user:
                 username = reg.user.username
-                display_name = getattr(reg.user, "display_name", "") or username
+                display_name = _registration_name(reg)
 
             if reg.team_id:
                 meta = team_meta.get(reg.team_id, {})
@@ -399,7 +401,7 @@ class TOCCheckinService:
             tournament=tournament,
             checked_in=False,
             status__in=["confirmed", "auto_approved", "pending"],
-        ).select_related("user")
+        ).select_related("user", "user__profile")
 
         count = pending_regs.count()
         if count == 0:

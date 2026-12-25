@@ -10,18 +10,21 @@ from apps.tournaments.services.match_lobby_service import public_lobby_info
 class TOCLobbyService:
     @staticmethod
     def get_lobby_dashboard(tournament: Tournament) -> dict:
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
         from apps.tournaments.views.match_room import _get_credential_schema_for_game
 
         config = tournament.config or {}
         lobby_config = config.get("lobby", {})
-        matches = []
-        for m in Match.objects.filter(
+        upcoming = list(Match.objects.filter(
             tournament=tournament, is_deleted=False, state__in=["scheduled", "check_in", "ready", "live"],
-        ).order_by("scheduled_time", "round_number", "match_number"):
+        ).order_by("scheduled_time", "round_number", "match_number"))
+        names = ParticipantIdentityService.names(tournament, [i for m in upcoming for i in (m.participant1_id, m.participant2_id)])
+        matches = []
+        for m in upcoming:
             info = public_lobby_info(m.lobby_info)
             matches.append({
                 "id": m.id, "round": m.round_number, "number": m.match_number, "state": m.state,
-                "p1": m.participant1_name or "TBD", "p2": m.participant2_name or "TBD", "time": m.scheduled_time,
+                "p1": names.get(m.participant1_id) or m.participant1_name or "TBD", "p2": names.get(m.participant2_id) or m.participant2_name or "TBD", "time": m.scheduled_time,
                 "values": {key: str(info.get(key) or "") for key in ("lobby_code", "password", "map", "server", "game_mode", "notes")},
             })
 

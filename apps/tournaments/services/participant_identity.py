@@ -120,6 +120,11 @@ class ParticipantIdentityService:
         return {pid: dict(identity) for pid, identity in hit[1].items()}
 
     @classmethod
+    def names(cls, tournament, participant_ids) -> Dict[int, str]:
+        """Names as the bracket and the event page show them, by the ID stored on the match."""
+        return {pid: who['name'] for pid, who in cls.for_match_participants(tournament, participant_ids).items() if who.get('name')}
+
+    @classmethod
     def _resolve_match_participants(cls, tournament, ids) -> Dict[int, Dict[str, Any]]:
         is_team = str(getattr(tournament, 'participation_type', '') or '').lower() == 'team'
         out: Dict[int, Dict[str, Any]] = {}

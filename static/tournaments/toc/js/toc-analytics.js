@@ -34,7 +34,7 @@
     const views = (crowd.page_views || 0) + (crowd.bracket_views || 0) + (crowd.unique_visitors || 0);
 
     const stageRows = Object.entries({ 'Group stage': stages.group_stage, Knockout: stages.knockout }).filter(([, stage]) => stage?.total);
-    const roundRows = (matches.rounds || []).map((round) => [`Round ${round.round}`, round]);
+    const roundRows = stageRows.length ? [] : (matches.rounds || []).map((round) => [`Round ${round.round}`, round]);
 
     box.innerHTML = `
       <div class="tc-stats">

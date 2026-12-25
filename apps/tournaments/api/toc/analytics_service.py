@@ -13,6 +13,8 @@ from django.db.models import Q, Count, Sum, Avg, F
 from django.db.models.functions import TruncDate
 from django.utils import timezone
 
+from apps.tournaments.services.participant_identity import ParticipantIdentityService
+from apps.tournaments.services.prize_config_service import PrizeConfigService
 from apps.tournaments.models.tournament import Tournament
 from apps.tournaments.models.match import Match
 
@@ -193,14 +195,18 @@ class TOCAnalyticsService:
 
         # Closest matches (smallest score difference)
         closest = []
-        for m in completed.order_by("id").values(
+        rows = list(completed.order_by("id").values(
             "id",
             "match_number",
+            "participant1_id",
+            "participant2_id",
             "participant1_name",
             "participant2_name",
             "participant1_score",
             "participant2_score",
-        )[:40]:
+        )[:40])
+        names = ParticipantIdentityService.names(tournament, [m[side] for m in rows for side in ("participant1_id", "participant2_id")])
+        for m in rows:
             p1_score = m.get("participant1_score")
             p2_score = m.get("participant2_score")
             if p1_score is not None and p2_score is not None:
@@ -208,8 +214,8 @@ class TOCAnalyticsService:
                 closest.append({
                     "match_id": m["id"],
                     "match_number": m.get("match_number"),
-                    "p1": m.get("participant1_name") or "TBD",
-                    "p2": m.get("participant2_name") or "TBD",
+                    "p1": names.get(m["participant1_id"]) or m["participant1_name"] or "TBD",
+                    "p2": names.get(m["participant2_id"]) or m["participant2_name"] or "TBD",
                     "score": f"{p1_score}-{p2_score}",
                     "diff": diff,
                 })
@@ -259,7 +265,7 @@ class TOCAnalyticsService:
         config = tournament.config or {}
         entry_fee = tournament.entry_fee_amount or 0
         currency = tournament.entry_fee_currency or "USD"
-        prize_pool = tournament.prize_pool or 0
+        prize_pool = PrizeConfigService.placement_pool(tournament)['fiat']
 
         from apps.tournaments.models.registration import Registration
         agg = Registration.objects.filter(tournament=tournament).aggregate(
@@ -321,6 +327,8 @@ class TOCAnalyticsService:
             state="completed",
         ).order_by("-completed_at").values(
             "match_number",
+            "participant1_id",
+            "participant2_id",
             "participant1_name",
             "participant2_name",
             "participant1_score",
@@ -328,9 +336,10 @@ class TOCAnalyticsService:
             "completed_at",
         )[:10]
 
+        names = ParticipantIdentityService.names(tournament, [m[side] for m in recent_matches for side in ("participant1_id", "participant2_id")])
         for m in recent_matches:
-            p1_name = m.get("participant1_name") or "TBD"
-            p2_name = m.get("participant2_name") or "TBD"
+            p1_name = names.get(m["participant1_id"]) or m["participant1_name"] or "TBD"
+            p2_name = names.get(m["participant2_id"]) or m["participant2_name"] or "TBD"
             p1_score = m.get("participant1_score") or 0
             p2_score = m.get("participant2_score") or 0
             match_number = m.get("match_number")

@@ -60,6 +60,7 @@ input[type="color"].tc-input { width: 48px; padding: 4px; }
 .tc-panel { min-width: 0; border: 1px solid var(--ws-border); border-radius: var(--tc-radius); background: var(--ws-surface); }
 .tc-panel__head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; padding: 15px 18px 0; }
 .tc-panel__head h2, .tc-panel__head h3 { font-size: 15.5px; font-weight: 650; line-height: 1.35; }
+.tc-panel__head:has(+ .tc-options) { padding-bottom: 12px; }
 .tc-panel__head p { flex-basis: 100%; margin-top: -5px; font-size: 13px; color: var(--ws-muted); }
 .tc-panel__body { padding: 14px 18px 18px; }
 .tc-stack { display: grid; gap: 16px; align-content: start; min-width: 0; }

@@ -37,7 +37,7 @@
     ].map(([label, value, hint, tone = '']) => `<div class="tc-stat ${tone}"><span>${label}</span><strong>${esc(value)}</strong><small>${hint}</small></div>`).join('');
 
     const publish = $('results-publish');
-    publish.hidden = !state.results_available || !may.can_publish_placements;
+    publish.hidden = !state.results_available || !rows.length || !may.can_publish_placements;
     publish.textContent = state.placements_published ? 'Publish again' : 'Publish results';
     publish.classList.toggle('tc-btn-primary', !state.placements_published);
     $('results-state').textContent = state.placements_published ? 'Published. Everyone can see them.' : state.completed ? 'Not published yet.' : 'The event is still running. Places can change.';

@@ -51,7 +51,8 @@
   function rowDetail(row) {
     if (filter === 'inactive') return row.out_reason || 'No reason was written';
     const who = row.team_id ? row.coordinator && `Captain ${row.coordinator}` : row.game_id && `${TOC.config.gameIdLabel}: ${row.game_id}`;
-    return [who, row.seed && `Seed ${row.seed}`, `signed up ${TOC.ago(row.registered_at)}`].filter(Boolean).join(', ');
+    const at = !row.team_id && row.username && row.username !== row.participant_name && `@${row.username}`;
+    return [at, who, row.seed && `Seed ${row.seed}`, `signed up ${TOC.ago(row.registered_at)}`].filter(Boolean).join(', ');
   }
 
   function render() {

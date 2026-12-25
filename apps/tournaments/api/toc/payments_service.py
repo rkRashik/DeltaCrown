@@ -87,7 +87,7 @@ class TOCPaymentsService:
         ).exclude(
             registration__status__in=cls.INACTIVE_REGISTRATION_STATUSES,
         ).select_related(
-            "registration__user",
+            "registration__user__profile",
             "registration__payment_verification",
             "verified_by",
         ).only(
@@ -110,6 +110,7 @@ class TOCPaymentsService:
             "registration__team_id",
             "registration__registration_data",
             "registration__user__username",
+            "registration__user__profile__display_name",
             "registration__payment_verification__proof_image",
             "verified_by__username",
         ).order_by(safe_ordering)

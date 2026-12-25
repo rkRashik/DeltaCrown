@@ -26,6 +26,7 @@ from apps.tournaments.models.registration import Registration, Payment
 from apps.tournaments.models.payment_verification import PaymentVerification
 from apps.tournaments.models.tournament import Tournament
 from apps.tournaments.api.toc.notifications_service import TOCNotificationsService
+from apps.tournaments.services.participant_identity import _registration_name
 from apps.tournaments.services.registration_service import RegistrationService
 from apps.tournaments.services.checkin_service import CheckinService
 from apps.tournaments.services.registration_verification import RegistrationVerificationService
@@ -128,6 +129,7 @@ class TOCParticipantService:
             'user__id',
             'user__username',
             'user__profile__avatar',
+            'user__profile__display_name',
             'payment_verification__id',
             'payment_verification__status',
             'payment_verification__transaction_id',
@@ -191,6 +193,7 @@ class TOCParticipantService:
             search = search.strip()
             qs = qs.filter(
                 Q(user__username__icontains=search)
+                | Q(user__profile__display_name__icontains=search)
                 | Q(registration_number__icontains=search)
                 | Q(registration_data__team_name__icontains=search)
                 | Q(registration_data__guest_team__team_name__icontains=search)
@@ -1200,9 +1203,8 @@ class TOCParticipantService:
                     return obj['name']
             except Exception:
                 pass
-        # Fall back to username
         if reg.user:
-            return reg.user.username
+            return _registration_name(reg)
         return f"Registration #{reg.id}"
 
     @classmethod

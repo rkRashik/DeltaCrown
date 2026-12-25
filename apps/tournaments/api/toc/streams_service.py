@@ -26,16 +26,21 @@ def _clean_url(value) -> str:
 class TOCStreamsService:
     @staticmethod
     def get_streams_dashboard(tournament: Tournament) -> dict:
-        matches = Match.objects.filter(tournament=tournament, is_deleted=False).exclude(state__in=FINISHED)
+        from apps.tournaments.services.participant_identity import ParticipantIdentityService
+
+        matches = list(Match.objects.filter(tournament=tournament, is_deleted=False).exclude(state__in=FINISHED)
+                       .order_by("scheduled_time", "round_number", "match_number"))
+        names = ParticipantIdentityService.names(tournament, [i for m in matches for i in (m.participant1_id, m.participant2_id)])
         return {
             "stations": (tournament.config or {}).get("streams", {}).get("stations", []),
             "matches": [
                 {
                     "id": m.id, "round": m.round_number, "number": m.match_number, "state": m.state,
-                    "p1": m.participant1_name or "TBD", "p2": m.participant2_name or "TBD",
+                    "p1": names.get(m.participant1_id) or m.participant1_name or "TBD",
+                    "p2": names.get(m.participant2_id) or m.participant2_name or "TBD",
                     "time": m.scheduled_time, "stream_url": m.stream_url or "",
                 }
-                for m in matches.order_by("scheduled_time", "round_number", "match_number")
+                for m in matches
             ],
         }
 

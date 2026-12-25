@@ -337,8 +337,8 @@ class TournamentRewardsReadModel:
             participant_id = cls._int(standing.get('registration_id')) if standing else None
             identity = ctx.get('participant_identities', {}).get(participant_id) or {}
             display_name = (
-                (standing.get('team_name') if standing else '')
-                or identity.get('name')
+                identity.get('name')
+                or (standing.get('team_name') if standing else '')
                 or ''
             )
             image_url = identity.get('image_url') or identity.get('logo_url') or identity.get('avatar_url') or ''
@@ -379,7 +379,7 @@ class TournamentRewardsReadModel:
             tier = ctx['tier_by_rank'].get(rank) or {}
             certificate = ctx['certificates_by_participant'].get(participant_id)
             identity = ctx.get('participant_identities', {}).get(participant_id) or {}
-            display_name = standing.get('team_name') or identity.get('name') or ''
+            display_name = identity.get('name') or standing.get('team_name') or ''
             image_url = identity.get('image_url') or identity.get('logo_url') or identity.get('avatar_url') or ''
             rows.append({
                 'rank': rank,
@@ -1012,7 +1012,7 @@ class TournamentRewardsReadModel:
             participant_id = cls._int(standing.get('registration_id'))
             identity = ctx.get('participant_identities', {}).get(participant_id) or {}
             return {
-                'result_label': standing.get('team_name') or identity.get('name') or '',
+                'result_label': identity.get('name') or standing.get('team_name') or '',
                 'placement_unresolved': False,
                 'payout_blocked': False,
                 'block_reason': '',

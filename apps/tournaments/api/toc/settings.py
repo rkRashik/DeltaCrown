@@ -54,10 +54,12 @@ class TOCConfigurationView(TOCBaseView):
 
     resource_model = None
     resource_tournament_field = 'tournament'
-
+    staff_can_read = False
 
     def initial(self, request, *args, **kwargs):
         super().initial(request, *args, **kwargs)
+        if self.staff_can_read and request.method == 'GET':
+            return
         checker = StaffPermissionChecker(self.tournament, request.user)
         if not (checker.can_edit_settings() or checker.has_permission('full_access')):
             raise PermissionDenied('You do not have permission to configure this tournament.')
@@ -131,6 +133,8 @@ class GameConfigView(TOCConfigurationView):
 
 class MapPoolListView(TOCConfigurationView):
     """GET map pool / POST to add map."""
+
+    staff_can_read = True  # referees pick the map when they record a game
 
     def get(self, request, slug):
         data = TOCSettingsService.get_map_pool(self.tournament)
